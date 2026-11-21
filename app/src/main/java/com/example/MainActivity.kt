@@ -1,0 +1,395 @@
+package com.example
+
+import android.content.Intent
+import android.os.Bundle
+import android.view.KeyEvent
+import android.view.MotionEvent
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.activity.viewModels
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.example.ui.components.CockpitNavRail
+import com.example.ui.components.TopStatusStrip
+import com.example.ui.screens.AppDrawerScreen
+import com.example.ui.screens.DashboardScreen
+import com.example.ui.screens.DiagnosticsScreen
+import com.example.ui.screens.MediaHubScreen
+import com.example.ui.screens.PhoneScreen
+import com.example.ui.screens.ScreensaverOverlay
+import com.example.ui.screens.SettingsScreen
+import com.example.ui.screens.TripAndMaintenanceScreen
+import com.example.ui.screens.VehicleDetailsScreen
+import com.example.ui.strings.LocalizedStrings
+import com.example.ui.theme.QuickCockpitTheme
+import kotlinx.coroutines.delay
+
+class MainActivity : ComponentActivity() {
+
+    private val viewModel: CockpitViewModel by viewModels()
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        enableEdgeToEdge()
+        setContent {
+            CockpitRoot(viewModel = viewModel)
+        }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        viewModel.onResume()
+    }
+
+    override fun dispatchTouchEvent(ev: MotionEvent?): Boolean {
+        viewModel.onUserInteraction()
+        return super.dispatchTouchEvent(ev)
+    }
+
+    override fun onKeyDown(keyCode: Int, event: KeyEvent?): Boolean {
+        viewModel.onUserInteraction()
+        return when (keyCode) {
+            KeyEvent.KEYCODE_MEDIA_NEXT -> {
+                viewModel.mediaNext()
+                true
+            }
+            KeyEvent.KEYCODE_MEDIA_PREVIOUS -> {
+                viewModel.mediaPrev()
+                true
+            }
+            KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE,
+            KeyEvent.KEYCODE_MEDIA_PLAY,
+            KeyEvent.KEYCODE_MEDIA_PAUSE -> {
+                viewModel.mediaPlayPause()
+                true
+            }
+            else -> super.onKeyDown(keyCode, event)
+        }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        if (intent.action == Intent.ACTION_MAIN && intent.hasCategory(Intent.CATEGORY_HOME)) {
+            viewModel.navigateTo(CockpitRoute.DASHBOARD)
+        }
+    }
+}
+
+@Composable
+fun CockpitRoot(viewModel: CockpitViewModel) {
+    val settings by viewModel.settings.collectAsStateWithLifecycle()
+    val vehicleState by viewModel.vehicleState.collectAsStateWithLifecycle()
+    val mediaState by viewModel.mediaState.collectAsStateWithLifecycle()
+    val mcuAudio by viewModel.mcuAudio.collectAsStateWithLifecycle()
+    val connectivity by viewModel.connectivity.collectAsStateWithLifecycle()
+    val weather by viewModel.weather.collectAsStateWithLifecycle()
+    val apps by viewModel.apps.collectAsStateWithLifecycle()
+    val navApps by viewModel.navApps.collectAsStateWithLifecycle()
+    val liveTrip by viewModel.liveTrip.collectAsStateWithLifecycle()
+    val tripHistory by viewModel.tripHistory.collectAsStateWithLifecycle()
+    val fuelLogs by viewModel.fuelLogs.collectAsStateWithLifecycle()
+    val zeroToHundredMs by viewModel.zeroToHundredMs.collectAsStateWithLifecycle()
+    val maintenanceItems by viewModel.maintenanceItems.collectAsStateWithLifecycle()
+    val factoryReminders by viewModel.factoryReminders.collectAsStateWithLifecycle()
+    val activeAlerts by viewModel.activeAlerts.collectAsStateWithLifecycle()
+    val radioFavorites by viewModel.radioFavorites.collectAsStateWithLifecycle()
+    val customStreams by viewModel.customStreams.collectAsStateWithLifecycle()
+    val steeringMappings by viewModel.steeringMappings.collectAsStateWithLifecycle()
+    val manualContacts by viewModel.manualContacts.collectAsStateWithLifecycle()
+    val phoneProbeSummary by viewModel.phoneProbeSummary.collectAsStateWithLifecycle()
+    val obdState by viewModel.obdState.collectAsStateWithLifecycle()
+    val adaptersMap by viewModel.adapters.collectAsStateWithLifecycle()
+    val logs by viewModel.logs.collectAsStateWithLifecycle()
+    val rawFramesMap by viewModel.rawFrames.collectAsStateWithLifecycle()
+
+    val currentRoute by viewModel.currentRoute.collectAsStateWithLifecycle()
+    val previewLayout by viewModel.previewLayout.collectAsStateWithLifecycle()
+    val screensaverVisible by viewModel.screensaverVisible.collectAsStateWithLifecycle()
+    val lastHardKeyCode by viewModel.lastHardKeyCode.collectAsStateWithLifecycle()
+
+    val strings = remember(settings.language) { LocalizedStrings.get(settings.language) }
+    val pinnedApps = remember(apps) { apps.filter { it.isPinnedToDashboard } }
+    val adaptersList = remember(adaptersMap) { adaptersMap.values.sortedBy { it.name } }
+    val rawFramesList = remember(rawFramesMap) { rawFramesMap.values.sortedBy { it.frameId } }
+
+    val snackbarHostState = remember { SnackbarHostState() }
+    LaunchedEffect(Unit) {
+        viewModel.toastMessage.collect { msg ->
+            snackbarHostState.showSnackbar(msg)
+        }
+    }
+
+    LaunchedEffect(Unit) {
+        while (true) {
+            delay(10_000L)
+            viewModel.checkScreensaverIdleTimeout(System.currentTimeMillis())
+        }
+    }
+
+    val apkPickerLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri != null) {
+            viewModel.installApkFromUri(uri)
+        }
+    }
+
+    BackHandler(enabled = screensaverVisible || currentRoute != CockpitRoute.DASHBOARD) {
+        viewModel.navigateBack()
+    }
+
+    QuickCockpitTheme(
+        settings = settings,
+        illuminationOn = vehicleState.isIlluminationOn
+    ) {
+        Scaffold(
+            modifier = Modifier.fillMaxSize(),
+            contentWindowInsets = WindowInsets.safeDrawing,
+            snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
+            containerColor = MaterialTheme.colorScheme.background
+        ) { innerPadding ->
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(MaterialTheme.colorScheme.background)
+                    .padding(innerPadding)
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(horizontal = 8.dp, vertical = 6.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    TopStatusStrip(
+                        currentRoute = currentRoute,
+                        vehicleState = vehicleState,
+                        connectivity = connectivity,
+                        mediaState = mediaState,
+                        weather = weather,
+                        settings = settings,
+                        strings = strings,
+                        onToggleWifi = { viewModel.toggleWifi() },
+                        onToggleBt = { viewModel.toggleBluetooth() },
+                        onOpenGpsSettings = { viewModel.openLocationSettings() },
+                        onOpenMedia = { viewModel.navigateTo(CockpitRoute.MEDIA) },
+                        onLaunchNav = { viewModel.launchPreferredNavigation() },
+                        onNavigate = { viewModel.navigateTo(it) },
+                        onEmergencyExitLongPress = { viewModel.triggerEmergencyFactoryExit() }
+                    )
+
+                    Row(
+                        modifier = Modifier.weight(1f).fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        CockpitNavRail(
+                            currentRoute = currentRoute,
+                            strings = strings,
+                            onNavigate = { viewModel.navigateTo(it) }
+                        )
+
+                        Box(modifier = Modifier.weight(1f).fillMaxHeight()) {
+                            when (currentRoute) {
+                                CockpitRoute.DASHBOARD -> DashboardScreen(
+                                    vehicleState = vehicleState,
+                                    mediaState = mediaState,
+                                    liveTrip = liveTrip,
+                                    activeAlerts = activeAlerts,
+                                    pinnedApps = pinnedApps,
+                                    settings = settings,
+                                    previewLayout = previewLayout,
+                                    strings = strings,
+                                    onApplyPreview = { viewModel.applyDashboardLayout(it) },
+                                    onCancelPreview = { viewModel.previewDashboardLayout(null) },
+                                    onSelectMediaSource = { viewModel.selectMediaSource(it) },
+                                    onPlayPause = { viewModel.mediaPlayPause() },
+                                    onNext = { viewModel.mediaNext() },
+                                    onPrev = { viewModel.mediaPrev() },
+                                    onOpenFactoryMedia = { viewModel.openFactoryUsbMusic() },
+                                    onLaunchNav = { viewModel.launchPreferredNavigation() },
+                                    onLaunchPhoneLink = { viewModel.launchEasyConnected(7) },
+                                    onLaunchApp = { viewModel.launchApp(it) },
+                                    onNavigate = { viewModel.navigateTo(it) }
+                                )
+
+                                CockpitRoute.APP_DRAWER -> AppDrawerScreen(
+                                    apps = apps,
+                                    strings = strings,
+                                    onLaunchApp = { viewModel.launchApp(it) },
+                                    onToggleFavorite = { viewModel.toggleAppFavorite(it) },
+                                    onTogglePinned = { viewModel.toggleAppPinned(it) },
+                                    onOpenAppInfo = { viewModel.openAppInfo(it) },
+                                    onRequestUninstall = { viewModel.requestUninstall(it) },
+                                    onOpenFileManager = { viewModel.openFileManager() },
+                                    onOpenBrowser = { viewModel.openBrowser() },
+                                    onOpenAndroidSettings = { viewModel.openAndroidSettings() },
+                                    onOpenFactoryCarSettings = { viewModel.openFactoryCarSettings() },
+                                    onLaunchPhoneLink = { viewModel.launchEasyConnected(7) },
+                                    onPickApkToInstall = {
+                                        apkPickerLauncher.launch(arrayOf("application/vnd.android.package-archive", "*/*"))
+                                    }
+                                )
+
+                                CockpitRoute.MEDIA -> MediaHubScreen(
+                                    mediaState = mediaState,
+                                    vehicleState = vehicleState,
+                                    settings = settings,
+                                    radioFavorites = radioFavorites,
+                                    customStreams = customStreams,
+                                    strings = strings,
+                                    onSelectSource = { viewModel.selectMediaSource(it) },
+                                    onPlayPause = { viewModel.mediaPlayPause() },
+                                    onNext = { viewModel.mediaNext() },
+                                    onPrev = { viewModel.mediaPrev() },
+                                    onTuneFm = { viewModel.tuneFm(it) },
+                                    onTuneAmExperimental = { viewModel.tuneAmExperimental(it) },
+                                    onToggleRadioScan = { viewModel.toggleRadioScanExperimental(it) },
+                                    onSaveRadioFavorite = { band, freq, lbl -> viewModel.saveRadioFavorite(band, freq, lbl) },
+                                    onDeleteRadioFavorite = { viewModel.deleteRadioFavorite(it) },
+                                    onOpenFactoryRadio = { viewModel.openFactoryRadio() },
+                                    onOpenFactoryUsbMusic = { viewModel.openFactoryUsbMusic() },
+                                    onOpenFactoryUsbList = { viewModel.openFactoryUsbMusicList() },
+                                    onOpenFactoryBtMusic = { viewModel.openFactoryBtMusic() },
+                                    onOpenFactoryVideo = { viewModel.openFactoryVideo() },
+                                    onOpenFactoryPicture = { viewModel.openFactoryPicture() },
+                                    onOpenFactoryAux = { viewModel.openFactoryAux() },
+                                    onLaunchEasyConnected = { viewModel.launchEasyConnected(it) },
+                                    onAddCustomStream = { n, u -> viewModel.addCustomStream(n, u) },
+                                    onDeleteCustomStream = { viewModel.deleteCustomStream(it) }
+                                )
+
+                                CockpitRoute.VEHICLE_DETAILS -> VehicleDetailsScreen(
+                                    vehicleState = vehicleState,
+                                    obdState = obdState,
+                                    settings = settings,
+                                    strings = strings,
+                                    onOpenFactoryCarSettings = { viewModel.openFactoryCarSettings() },
+                                    onDiscoverObd = { viewModel.discoverObd() },
+                                    onConnectWifiObd = { viewModel.connectWifiObd() },
+                                    onDisconnectObd = { viewModel.disconnectObd() }
+                                )
+
+                                CockpitRoute.TRIP_MAINTENANCE -> TripAndMaintenanceScreen(
+                                    vehicleState = vehicleState,
+                                    liveTrip = liveTrip,
+                                    tripHistory = tripHistory,
+                                    fuelLogs = fuelLogs,
+                                    maintenanceItems = maintenanceItems,
+                                    factoryReminders = factoryReminders,
+                                    zeroToHundredMs = zeroToHundredMs,
+                                    settings = settings,
+                                    strings = strings,
+                                    onStartTrip = { viewModel.startManualTrip() },
+                                    onEndTrip = { viewModel.endManualTrip() },
+                                    onResetTrip = { viewModel.resetCurrentTrip() },
+                                    onArmZeroToHundred = { viewModel.armZeroToHundred() },
+                                    onClearTrips = { viewModel.clearTrips() },
+                                    onAddFuelLog = { l, c, o, full, note -> viewModel.addFuelLog(l, c, o, full, note) },
+                                    onDeleteFuelLog = { viewModel.deleteFuelLog(it) },
+                                    onUpdateMaintenance = { viewModel.updateMaintenanceItem(it) },
+                                    onMarkServiced = { viewModel.markMaintenanceServiced(it) }
+                                )
+
+                                CockpitRoute.PHONE -> PhoneScreen(
+                                    mediaState = mediaState,
+                                    connectivity = connectivity,
+                                    probeSummary = phoneProbeSummary,
+                                    manualContacts = manualContacts,
+                                    settings = settings,
+                                    strings = strings,
+                                    onOpenFactoryBtDialer = { viewModel.openFactoryBtDialer() },
+                                    onOpenFactoryBtSettings = { viewModel.openFactoryBtSettings() },
+                                    onLaunchPhoneLink = { viewModel.launchEasyConnected(7) },
+                                    onExperimentalCallControl = { viewModel.tryExperimentalCallControl() },
+                                    onAddManualContact = { n, p -> viewModel.addManualContact(n, p) },
+                                    onDeleteManualContact = { viewModel.deleteManualContact(it) }
+                                )
+
+                                CockpitRoute.SETTINGS -> SettingsScreen(
+                                    settings = settings,
+                                    mcuAudio = mcuAudio,
+                                    navApps = navApps,
+                                    steeringMappings = steeringMappings,
+                                    lastHardKeyCode = lastHardKeyCode,
+                                    currentBrightness = viewModel.readScreenBrightness(),
+                                    strings = strings,
+                                    onUpdateSettings = { viewModel.updateSettings(it) },
+                                    onPreviewLayout = { layout ->
+                                        viewModel.previewDashboardLayout(layout)
+                                        viewModel.navigateTo(CockpitRoute.DASHBOARD)
+                                    },
+                                    onApplyLayout = { viewModel.applyDashboardLayout(it) },
+                                    onLaunchScreensaver = { viewModel.showScreensaver() },
+                                    onRefreshWeather = { viewModel.refreshWeather() },
+                                    onSetMcuSoundKey = { k, v -> viewModel.setMcuSoundKey(k, v) },
+                                    onRestoreMcuAudio = { viewModel.restoreMcuAudio() },
+                                    onSetBrightness = { viewModel.setBrightness(it) },
+                                    onRestoreBrightness = { viewModel.restoreInitialBrightness() },
+                                    onTriggerBeep = { viewModel.triggerBeep() },
+                                    onScreenOff = { viewModel.triggerScreenOff() },
+                                    onOpenFactorySound = { viewModel.openFactorySoundSettings() },
+                                    onOpenFactoryEq = { viewModel.openFactoryEq() },
+                                    onTestArabicClip = { viewModel.testArabicClip(it) },
+                                    onSetFloatingReturn = { viewModel.setFloatingReturnEnabled(it) },
+                                    onEmergencyExit = { viewModel.triggerEmergencyFactoryExit() },
+                                    onUpdateSteeringMapping = { code, name, act -> viewModel.updateSteeringMapping(code, name, act) },
+                                    onResetSteeringMappings = { viewModel.resetSteeringMappings() },
+                                    onClearTrips = { viewModel.clearTrips() },
+                                    onClearAlerts = { viewModel.clearAlertHistory() },
+                                    onResetSettings = { viewModel.resetLauncherSettings() }
+                                )
+
+                                CockpitRoute.DIAGNOSTICS -> DiagnosticsScreen(
+                                    settings = settings,
+                                    adapters = adaptersList,
+                                    rawFrames = rawFramesList,
+                                    logs = logs,
+                                    onToggleSimulationMode = { enabled -> viewModel.updateSettings { it.copy(useSimulationMode = enabled) } },
+                                    onApplySimPreset = { viewModel.applySimulationPreset(it) },
+                                    onToggleSimDoor = { viewModel.toggleSimDoor(it) },
+                                    onToggleSimLight = { viewModel.toggleSimLight(it) },
+                                    onToggleSimRemoteKeyAnomaly = { viewModel.toggleSimRemoteKeyAnomaly(it) },
+                                    onBuildExportText = { viewModel.exportSanitizedDiagnostics() },
+                                    onClearLogs = { viewModel.clearDiagnosticLogs() }
+                                )
+                            }
+                        }
+                    }
+                }
+
+                if (screensaverVisible) {
+                    ScreensaverOverlay(
+                        vehicleState = vehicleState,
+                        weather = weather,
+                        settings = settings,
+                        strings = strings,
+                        onDismiss = { viewModel.dismissScreensaver() }
+                    )
+                }
+            }
+        }
+    }
+}

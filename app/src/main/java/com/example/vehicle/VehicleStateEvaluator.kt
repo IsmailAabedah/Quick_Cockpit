@@ -1,0 +1,158 @@
+package com.example.vehicle
+
+import com.example.model.EngineRunningState
+import com.example.model.GearPosition
+import com.example.model.PowerMode
+import com.example.model.SignalStatus
+import com.example.model.SpeedSource
+import kotlin.math.abs
+
+/**
+ * Stateful signal validation, debounce, corroboration, and freshness evaluator.
+ * Isolates temporal rules (shutdown debounce, indicator blink windows, GPS speed fallback,
+ * engine-running corroboration, transmission self-check filter) for clean unit testing.
+ */
+class VehicleStateEvaluator(
+    private val staleThresholdMs: Long = 5_000L,
+    private val unavailableThresholdMs: Long = 15_000L,
+    private val shutdownDebounceMs: Long = 2_000L,
+    private val blinkWindowMs: Long = 1_200L,
+    private val transWarningDebounceMs: Long = 3_000L,
+    private val gpsFallbackDelayMs: Long = 5_000L
+) {
+    private var offCandidateSinceMs: Long? = null
+    private var confirmedPowerMode: PowerMode = PowerMode.UNKNOWN
+
+    private var lastValidGear: GearPosition = GearPosition.UNKNOWN
+    private var lastValidGearAtMs: Long = 0L
+
+    private var lastLeftBlinkMs: Long = 0L
+    private var lastRightBlinkMs: Long = 0L
+    private var lastHazardBlinkMs: Long = 0L
+
+    private var transWarnSinceMs: Long? = null
+    private var canZeroWhileGpsMovingSinceMs: Long? = null
+
+    fun evaluateFreshness(updatedAtMs: Long, nowMs: Long): SignalStatus {
+        if (updatedAtMs <= 0L) return SignalStatus.UNKNOWN
+        val age = nowMs - updatedAtMs
+        return when {
+            age <= staleThresholdMs -> SignalStatus.LIVE
+            age <= unavailableThresholdMs -> SignalStatus.STALE
+            else -> SignalStatus.UNAVAILABLE
+        }
+    }
+
+    /**
+     * Confirms OFF only when PowerDistributionStatus == 0 continuously for >= 2000ms.
+     * Prevents ~0.8s cranking ACC drop from triggering shutdown.
+     */
+    fun evaluatePowerMode(rawPowerDist: Int, nowMs: Long): PowerMode {
+        val candidate = CanSignalDecoder.decodePowerMode(rawPowerDist)
+        if (candidate == PowerMode.OFF) {
+            val start = offCandidateSinceMs ?: nowMs.also { offCandidateSinceMs = it }
+            if (nowMs - start >= shutdownDebounceMs || confirmedPowerMode == PowerMode.UNKNOWN) {
+                confirmedPowerMode = PowerMode.OFF
+            }
+        } else {
+            offCandidateSinceMs = null
+            if (candidate != PowerMode.UNKNOWN) {
+                confirmedPowerMode = candidate
+            }
+        }
+        return confirmedPowerMode
+    }
+
+    /**
+     * Field-confirmed engine-running corroboration:
+     * Start_Stop_Green_LED_Output_Status (963): 1 = running, 0 = stopped.
+     * Anti_theft_status_indication (577): 0 = running, 1 = stopped (inverted).
+     */
+    fun evaluateEngineRunning(
+        greenLed: Int?,
+        antiTheftInd: Int?,
+        powerMode: PowerMode
+    ): EngineRunningState {
+        if (powerMode == PowerMode.OFF || powerMode == PowerMode.ACC) {
+            return EngineRunningState.STOPPED
+        }
+        if (greenLed == null || antiTheftInd == null) return EngineRunningState.UNKNOWN
+        return when {
+            greenLed == 1 && antiTheftInd == 0 -> EngineRunningState.RUNNING
+            greenLed == 0 && antiTheftInd == 1 -> EngineRunningState.STOPPED
+            else -> EngineRunningState.UNKNOWN
+        }
+    }
+
+    /**
+     * Preserves last valid gear briefly during transient shifter moves instead of mislabeling as D.
+     */
+    fun evaluateGear(decodedGear: GearPosition, nowMs: Long): GearPosition {
+        return if (decodedGear != GearPosition.UNKNOWN) {
+            lastValidGear = decodedGear
+            lastValidGearAtMs = nowMs
+            decodedGear
+        } else if (nowMs - lastValidGearAtMs <= 1_500L && lastValidGear != GearPosition.UNKNOWN) {
+            lastValidGear
+        } else {
+            GearPosition.UNKNOWN
+        }
+    }
+
+    fun evaluateBlinkingIndicators(
+        leftLamp: Boolean,
+        rightLamp: Boolean,
+        hazardLed: Boolean,
+        nowMs: Long
+    ): Triple<Boolean, Boolean, Boolean> {
+        if (leftLamp) lastLeftBlinkMs = nowMs
+        if (rightLamp) lastRightBlinkMs = nowMs
+        if (hazardLed) lastHazardBlinkMs = nowMs
+
+        val leftActive = (nowMs - lastLeftBlinkMs) <= blinkWindowMs && lastLeftBlinkMs > 0L
+        val rightActive = (nowMs - lastRightBlinkMs) <= blinkWindowMs && lastRightBlinkMs > 0L
+        val hazardActive = ((nowMs - lastHazardBlinkMs) <= blinkWindowMs && lastHazardBlinkMs > 0L) ||
+            (leftActive && rightActive)
+
+        return Triple(leftActive, rightActive, hazardActive)
+    }
+
+    fun evaluateTransmissionWarning(rawWarning: Boolean, nowMs: Long): Boolean {
+        if (!rawWarning) {
+            transWarnSinceMs = null
+            return false
+        }
+        val start = transWarnSinceMs ?: nowMs.also { transWarnSinceMs = it }
+        return (nowMs - start) >= transWarningDebounceMs
+    }
+
+    fun evaluateSpeed(
+        canSpeedKmh: Int?,
+        canUpdatedAtMs: Long,
+        gpsSpeedKmh: Int?,
+        nowMs: Long
+    ): Pair<Int?, SpeedSource> {
+        val canStatus = evaluateFreshness(canUpdatedAtMs, nowMs)
+        val canLive = canSpeedKmh != null && canStatus == SignalStatus.LIVE
+        if (canLive && (canSpeedKmh!! > 0 || gpsSpeedKmh == null || gpsSpeedKmh <= 10)) {
+            canZeroWhileGpsMovingSinceMs = null
+            return canSpeedKmh to SpeedSource.CAN
+        }
+        if (canLive && canSpeedKmh == 0 && gpsSpeedKmh != null && gpsSpeedKmh > 10) {
+            val since = canZeroWhileGpsMovingSinceMs ?: nowMs.also { canZeroWhileGpsMovingSinceMs = it }
+            if (nowMs - since >= gpsFallbackDelayMs) {
+                return gpsSpeedKmh to SpeedSource.GPS
+            }
+            return 0 to SpeedSource.CAN
+        }
+        if (!canLive && gpsSpeedKmh != null) {
+            return gpsSpeedKmh to SpeedSource.GPS
+        }
+        return null to SpeedSource.NONE
+    }
+
+    fun checkOdometerMismatch(icmKm: Double?, bcmKm: Double?, toleranceKm: Double = 5.0): Boolean {
+        if (icmKm == null || bcmKm == null) return false
+        return abs(icmKm - bcmKm) > toleranceKm
+    }
+}

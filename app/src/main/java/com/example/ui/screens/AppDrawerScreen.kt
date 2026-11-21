@@ -1,0 +1,293 @@
+package com.example.ui.screens
+
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.background
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Apps
+import androidx.compose.material.icons.filled.Build
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.FolderOpen
+import androidx.compose.material.icons.filled.GridView
+import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.Language
+import androidx.compose.material.icons.filled.List
+import androidx.compose.material.icons.filled.PushPin
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.outlined.StarBorder
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.AssistChip
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import com.example.model.AppCategory
+import com.example.model.AppInfo
+import com.example.ui.strings.CockpitStrings
+import com.example.ui.theme.CockpitColors
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+fun AppDrawerScreen(
+    apps: List<AppInfo>,
+    strings: CockpitStrings,
+    onLaunchApp: (AppInfo) -> Unit,
+    onToggleFavorite: (AppInfo) -> Unit,
+    onTogglePinned: (AppInfo) -> Unit,
+    onOpenAppInfo: (String) -> Unit,
+    onRequestUninstall: (String) -> Unit,
+    onOpenFileManager: () -> Unit,
+    onOpenBrowser: () -> Unit,
+    onOpenAndroidSettings: () -> Unit,
+    onOpenFactoryCarSettings: () -> Unit,
+    onLaunchPhoneLink: () -> Unit,
+    onPickApkToInstall: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    var search by remember { mutableStateOf("") }
+    var isGrid by remember { mutableStateOf(true) }
+    var showFactoryApps by remember { mutableStateOf(true) }
+    var selectedFilter by remember { mutableStateOf("ALL") }
+    var actionTarget by remember { mutableStateOf<AppInfo?>(null) }
+
+    val filtered = remember(apps, search, showFactoryApps, selectedFilter) {
+        apps.filter { app ->
+            val matchesSystem = showFactoryApps || !app.isFactoryZhongHong
+            val matchesSearch = search.isBlank() ||
+                app.label.contains(search, ignoreCase = true) ||
+                app.packageName.contains(search, ignoreCase = true)
+            val matchesFilter = when (selectedFilter) {
+                "ALL" -> true
+                "FAV" -> app.isFavorite
+                else -> app.category.name == selectedFilter
+            }
+            matchesSystem && matchesSearch && matchesFilter
+        }
+    }
+
+    Column(modifier = modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        // Search + View Toggle + System Filter
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            OutlinedTextField(
+                value = search,
+                onValueChange = { search = it },
+                placeholder = { Text(strings.searchApps) },
+                leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
+                singleLine = true,
+                modifier = Modifier.weight(1f).testTag("app_search_input")
+            )
+            FilterChip(
+                selected = showFactoryApps,
+                onClick = { showFactoryApps = !showFactoryApps },
+                label = { Text("OEM") }
+            )
+            IconButton(
+                onClick = { isGrid = !isGrid },
+                modifier = Modifier.size(48.dp).testTag("app_view_toggle")
+            ) {
+                Icon(
+                    if (isGrid) Icons.Filled.List else Icons.Filled.GridView,
+                    contentDescription = "Toggle Grid/List"
+                )
+            }
+        }
+
+        // Category chips + Factory quick shortcuts
+        Row(
+            modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            FilterChip(selected = selectedFilter == "ALL", onClick = { selectedFilter = "ALL" }, label = { Text(strings.allApps) })
+            FilterChip(selected = selectedFilter == "FAV", onClick = { selectedFilter = "FAV" }, label = { Text(strings.favorites) })
+            AppCategory.entries.forEach { cat ->
+                FilterChip(
+                    selected = selectedFilter == cat.name,
+                    onClick = { selectedFilter = cat.name },
+                    label = { Text(cat.name.lowercase().replaceFirstChar { it.uppercase() }) }
+                )
+            }
+        }
+
+        // Factory & System Tools Shortcut Row
+        Row(
+            modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            AssistChip(onClick = onLaunchPhoneLink, label = { Text(strings.phoneLinkLaunch) }, leadingIcon = { Icon(Icons.Filled.Apps, null, Modifier.size(16.dp)) })
+            AssistChip(onClick = onOpenFileManager, label = { Text("ES Files") }, leadingIcon = { Icon(Icons.Filled.FolderOpen, null, Modifier.size(16.dp)) })
+            AssistChip(onClick = onOpenBrowser, label = { Text("Browser") }, leadingIcon = { Icon(Icons.Filled.Language, null, Modifier.size(16.dp)) })
+            AssistChip(onClick = onOpenFactoryCarSettings, label = { Text("Car Settings") }, leadingIcon = { Icon(Icons.Filled.Build, null, Modifier.size(16.dp)) })
+            AssistChip(onClick = onOpenAndroidSettings, label = { Text("Android Settings") }, leadingIcon = { Icon(Icons.Filled.Settings, null, Modifier.size(16.dp)) })
+            AssistChip(onClick = onPickApkToInstall, label = { Text("Install APK") }, leadingIcon = { Icon(Icons.Filled.Apps, null, Modifier.size(16.dp)) })
+        }
+
+        // Apps Grid or List
+        if (filtered.isEmpty()) {
+            Box(modifier = Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+                Text(strings.unavailable, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        } else if (isGrid) {
+            LazyVerticalGrid(
+                columns = GridCells.Adaptive(minSize = 112.dp),
+                modifier = Modifier.weight(1f).fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                items(filtered, key = { "${it.packageName}/${it.activityName}" }) { app ->
+                    Column(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(MaterialTheme.colorScheme.surface)
+                            .combinedClickable(
+                                onClick = { onLaunchApp(app) },
+                                onLongClick = { actionTarget = app }
+                            )
+                            .padding(10.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(38.dp)
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(
+                                    if (app.isFactoryZhongHong) MaterialTheme.colorScheme.primary.copy(alpha = 0.22f)
+                                    else MaterialTheme.colorScheme.surfaceVariant
+                                ),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = app.label.take(2).uppercase(),
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.primary
+                            )
+                        }
+                        Text(
+                            text = app.label,
+                            style = MaterialTheme.typography.bodyMedium,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            textAlign = TextAlign.Center
+                        )
+                    }
+                }
+            }
+        } else {
+            LazyColumn(
+                modifier = Modifier.weight(1f).fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                items(filtered, key = { "${it.packageName}/${it.activityName}" }) { app ->
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(MaterialTheme.colorScheme.surface)
+                            .combinedClickable(
+                                onClick = { onLaunchApp(app) },
+                                onLongClick = { actionTarget = app }
+                            )
+                            .padding(horizontal = 12.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(app.label, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                            Text(app.packageName, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                        Row {
+                            IconButton(onClick = { onToggleFavorite(app) }, modifier = Modifier.size(48.dp)) {
+                                Icon(
+                                    if (app.isFavorite) Icons.Filled.Star else Icons.Outlined.StarBorder,
+                                    contentDescription = "Favorite",
+                                    tint = if (app.isFavorite) CockpitColors.StatusWarning else MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                            IconButton(onClick = { onTogglePinned(app) }, modifier = Modifier.size(48.dp)) {
+                                Icon(
+                                    Icons.Filled.PushPin,
+                                    contentDescription = "Pin",
+                                    tint = if (app.isPinnedToDashboard) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    actionTarget?.let { target ->
+        AlertDialog(
+            onDismissRequest = { actionTarget = null },
+            title = { Text(target.label) },
+            text = { Text(target.packageName) },
+            confirmButton = {
+                TextButton(onClick = {
+                    onToggleFavorite(target)
+                    actionTarget = null
+                }) {
+                    Text(if (target.isFavorite) "Unfavorite" else "Favorite")
+                }
+            },
+            dismissButton = {
+                Row {
+                    TextButton(onClick = {
+                        onTogglePinned(target)
+                        actionTarget = null
+                    }) { Text(if (target.isPinnedToDashboard) "Unpin" else "Pin") }
+                    TextButton(onClick = {
+                        onOpenAppInfo(target.packageName)
+                        actionTarget = null
+                    }) { Icon(Icons.Filled.Info, null) }
+                    if (!target.isSystemApp) {
+                        TextButton(onClick = {
+                            onRequestUninstall(target.packageName)
+                            actionTarget = null
+                        }) { Icon(Icons.Filled.Delete, null) }
+                    }
+                }
+            }
+        )
+    }
+}

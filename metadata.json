@@ -1,0 +1,6 @@
+{
+  "name": "Quick Cockpit",
+  "description": "Arabic-first automotive launcher and vehicle cockpit for Saipa Quick Automatic Full Plus on ZhongHong Android 7.1.2 head units.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

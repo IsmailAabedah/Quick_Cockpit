@@ -1,0 +1,4 @@
+<resources>
+    <string name="app_name">Quick Cockpit</string>
+    <string name="accessibility_service_description">Optional global Back, Home, and Recents navigation shortcuts for Quick Cockpit.</string>
+</resources>

@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Outer speedometer arc -->
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M28,68 A30,30 0 1,1 80,68"
+        android:strokeWidth="5.5"
+        android:strokeColor="#38BDF8"
+        android:strokeLineCap="round" />
+    <!-- Redline accent arc -->
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M73,37 A30,30 0 0,1 80,68"
+        android:strokeWidth="5.5"
+        android:strokeColor="#F59E0B"
+        android:strokeLineCap="round" />
+    <!-- Inner gauge ring -->
+    <path
+        android:fillColor="#111C2E"
+        android:pathData="M54,54 m-18,0 a18,18 0 1,0 36,0 a18,18 0 1,0 -36,0" />
+    <!-- Speedometer needle -->
+    <path
+        android:fillColor="#F59E0B"
+        android:pathData="M52.5,56 L68,35 L56.5,57.5 Z" />
+    <path
+        android:fillColor="#F8FAFC"
+        android:pathData="M54,54 m-4,0 a4,4 0 1,0 8,0 a4,4 0 1,0 -8,0" />
+    <!-- Stylized white Saipa Quick hatchback silhouette base -->
+    <path
+        android:fillColor="#F8FAFC"
+        android:pathData="M34,74 L41,65 L65,65 L74,73 L74,78 L34,78 Z" />
+    <!-- Black roof & window trim -->
+    <path
+        android:fillColor="#0F172A"
+        android:pathData="M43,66 L63,66 L67,71 L40,71 Z" />
+    <!-- Wheels -->
+    <path
+        android:fillColor="#38BDF8"
+        android:pathData="M42,78 m-3.5,0 a3.5,3.5 0 1,0 7,0 a3.5,3.5 0 1,0 -7,0" />
+    <path
+        android:fillColor="#38BDF8"
+        android:pathData="M66,78 m-3.5,0 a3.5,3.5 0 1,0 7,0 a3.5,3.5 0 1,0 -7,0" />
+</vector>

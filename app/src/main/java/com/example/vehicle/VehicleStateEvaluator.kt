@@ -98,18 +98,23 @@ class VehicleStateEvaluator(
     }
 
     /**
-     * Evaluates driver seatbelt from Frame 722 (SRS, values 1=unbuckled, 2=buckled) with
-     * fallback to Frame 564 byte 4 bit 4 (1=buckled, 0=unbuckled), respecting invertPolarity.
+     * Evaluates driver seatbelt from Frame 564 byte 4 bit 4 len 1 (and exposes Frame 722 byte 2 bit 0 len 2).
+     * Strictly requires Frame 564 to have arrived (`null != 0` -> UNKNOWN -> displayed as "—").
+     * Per specification: `0 = BUCKLED`, `1 = UNBUCKLED`, with configurable polarity inversion.
      */
     fun evaluateDriverSeatbelt(
         f564SwitchRaw: Int?,
         f722RecRaw: Int?,
         invertPolarity: Boolean = false
     ): SeatbeltState {
+        if (f564SwitchRaw == null) {
+            return SeatbeltState.UNKNOWN
+        }
         val base = when {
+            f564SwitchRaw == 0 -> SeatbeltState.BUCKLED
+            f564SwitchRaw == 1 -> SeatbeltState.UNBUCKLED
             f722RecRaw == 2 -> SeatbeltState.BUCKLED
             f722RecRaw == 1 -> SeatbeltState.UNBUCKLED
-            f564SwitchRaw != null -> if (f564SwitchRaw == 1) SeatbeltState.BUCKLED else SeatbeltState.UNBUCKLED
             else -> SeatbeltState.UNKNOWN
         }
         if (!invertPolarity || base == SeatbeltState.UNKNOWN) return base

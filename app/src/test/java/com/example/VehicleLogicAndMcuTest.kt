@@ -1,12 +1,17 @@
 package com.example
 
 import android.content.Context
+import android.content.Intent
+import android.media.AudioManager
+import android.os.Looper
+import android.view.KeyEvent
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import com.example.alerts.AlertEngine
 import com.example.alerts.ArabicAudioManager
 import com.example.data.AppDatabase
 import com.example.data.MaintenanceRepository
+import com.example.media.BluetoothRepository
 import com.example.media.RadioRepository
 import com.example.model.AlertType
 import com.example.model.AppLanguage
@@ -29,10 +34,13 @@ import com.example.model.TpmsState
 import com.example.model.TpmsWheelState
 import com.example.model.VehicleState
 import com.example.model.WheelPosition
+import com.example.service.UsbEjectGuardPolicy
 import com.example.ui.theme.NumeralFormatter
 import com.example.vehicle.AdapterCircuitBreaker
+import com.example.vehicle.CanSignalDecoder
 import com.example.vehicle.DiagnosticCenter
 import com.example.vehicle.ExperimentalRemoteKeyDetector
+import com.example.vehicle.LogicRepository
 import com.example.vehicle.McuRepository
 import com.example.vehicle.SystemStateRepository
 import com.example.vehicle.TpmsCacheStore
@@ -40,6 +48,10 @@ import com.example.vehicle.VehicleStateEvaluator
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -48,6 +60,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows
 import org.robolectric.annotation.Config
 import java.io.File
 import java.util.zip.ZipFile
@@ -114,15 +127,23 @@ class VehicleLogicAndMcuTest {
     }
 
     @Test
-    fun `evaluateDriverSeatbelt decodes SRS 722, raw 564 switch, and supports polarity inversion`() {
+    fun `evaluateDriverSeatbelt requires frame 564 non-null, uses 0=BUCKLED 1=UNBUCKLED, and supports inversion`() {
         val eval = VehicleStateEvaluator()
-        assertEquals(SeatbeltState.BUCKLED, eval.evaluateDriverSeatbelt(1, f722RecRaw = null, invertPolarity = false))
-        assertEquals(SeatbeltState.UNBUCKLED, eval.evaluateDriverSeatbelt(0, f722RecRaw = null, invertPolarity = false))
-        assertEquals(SeatbeltState.UNBUCKLED, eval.evaluateDriverSeatbelt(1, f722RecRaw = null, invertPolarity = true))
-        assertEquals(SeatbeltState.BUCKLED, eval.evaluateDriverSeatbelt(0, f722RecRaw = null, invertPolarity = true))
+        assertEquals(SeatbeltState.BUCKLED, eval.evaluateDriverSeatbelt(0, f722RecRaw = null, invertPolarity = false))
+        assertEquals(SeatbeltState.UNBUCKLED, eval.evaluateDriverSeatbelt(1, f722RecRaw = null, invertPolarity = false))
+        assertEquals(SeatbeltState.UNBUCKLED, eval.evaluateDriverSeatbelt(0, f722RecRaw = null, invertPolarity = true))
+        assertEquals(SeatbeltState.BUCKLED, eval.evaluateDriverSeatbelt(1, f722RecRaw = null, invertPolarity = true))
         assertEquals(SeatbeltState.BUCKLED, eval.evaluateDriverSeatbelt(0, f722RecRaw = 2, invertPolarity = false))
         assertEquals(SeatbeltState.UNBUCKLED, eval.evaluateDriverSeatbelt(1, f722RecRaw = 1, invertPolarity = false))
+        // Must NOT report buckled/unbuckled before Frame 564 arrives (null != 0), even if 722 is present
         assertEquals(SeatbeltState.UNKNOWN, eval.evaluateDriverSeatbelt(null, f722RecRaw = null, invertPolarity = false))
+        assertEquals(SeatbeltState.UNKNOWN, eval.evaluateDriverSeatbelt(null, f722RecRaw = 2, invertPolarity = false))
+
+        // Verify CAN bit extraction for 564 byte 4 bit 4 len 1 (plus 3-byte header)
+        val f564Unbuckled = ByteArray(11).apply { this[3 + 4] = (1 shl 4).toByte() }
+        val f564Buckled = ByteArray(11)
+        assertEquals(1, CanSignalDecoder.decodeFrame564(f564Unbuckled).driverSeatbeltSwitchRaw)
+        assertEquals(0, CanSignalDecoder.decodeFrame564(f564Buckled).driverSeatbeltSwitchRaw)
     }
 
     @Test
@@ -190,6 +211,149 @@ class VehicleLogicAndMcuTest {
         assertFalse(staleTypes.contains(AlertType.DANGEROUS_DOOR_WHILE_MOVING))
         assertFalse(staleTypes.contains(AlertType.DANGEROUS_SEATBELT_WHILE_MOVING))
         db.close()
+    }
+
+    @Test
+    fun `AlertEngine seatbelt triggers on engine running or speed gt 5 and suppresses voice repeats`() {
+        val ctx = ApplicationProvider.getApplicationContext<Context>()
+        val diag = DiagnosticCenter()
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
+        val db = Room.inMemoryDatabaseBuilder(ctx, AppDatabase::class.java).allowMainThreadQueries().build()
+        val audio = ArabicAudioManager(ctx, scope, diag)
+        val engine = AlertEngine(audio, db.alertHistoryDao(), scope)
+        val settings = LauncherSettings(
+            voiceAlertsEnabled = true,
+            startupGreetingEnabled = false,
+            alertSeatbeltEnabled = true,
+            dangerAlertsEnabled = true,
+            dangerSeatbeltWhileMovingEnabled = true,
+            dangerRepeatCooldownSec = 15
+        )
+
+        // Unknown seatbelt (before frame 564) -> zero seatbelt alerts
+        val unknownBelt = VehicleState(
+            providerMode = DataProviderMode.REAL,
+            powerMode = SignalValue(PowerMode.IGNITION_ON, SignalStatus.LIVE, 10_000L),
+            engineRunning = SignalValue(EngineRunningState.RUNNING, SignalStatus.LIVE, 10_000L),
+            driverSeatbelt = SignalValue(SeatbeltState.UNKNOWN, SignalStatus.UNKNOWN, 0L),
+            speedKmh = SignalValue(20, SignalStatus.LIVE, 10_000L),
+            lastCanUpdateMs = 10_000L
+        )
+        engine.evaluate(unknownBelt, settings, BtCallPhase.IDLE, nowMs = 10_000L)
+        assertTrue(engine.activeAlerts.value.none { it.type == AlertType.DRIVER_SEATBELT_UNBUCKLED || it.type == AlertType.DANGEROUS_SEATBELT_WHILE_MOVING })
+        assertEquals(0, audio.playClipCalls)
+
+        // Unbuckled + Engine RUNNING while stationary -> warning + 1 voice alert
+        val stationaryRunning = unknownBelt.copy(
+            speedKmh = SignalValue(0, SignalStatus.LIVE, 11_000L),
+            driverSeatbelt = SignalValue(SeatbeltState.UNBUCKLED, SignalStatus.LIVE, 11_000L)
+        )
+        engine.evaluate(stationaryRunning, settings, BtCallPhase.IDLE, nowMs = 11_000L)
+        assertTrue(engine.activeAlerts.value.any { it.type == AlertType.DRIVER_SEATBELT_UNBUCKLED })
+        assertEquals(1, audio.playClipCalls)
+
+        // Accelerate > 5 km/h within 15s cooldown -> escalates visual alert to CRITICAL, suppresses repeat audio
+        val movingFast = stationaryRunning.copy(speedKmh = SignalValue(12, SignalStatus.LIVE, 15_000L))
+        engine.evaluate(movingFast, settings, BtCallPhase.IDLE, nowMs = 15_000L)
+        assertTrue(engine.activeAlerts.value.any { it.type == AlertType.DANGEROUS_SEATBELT_WHILE_MOVING })
+        assertEquals(1, audio.playClipCalls)
+
+        // After cooldown (>= 15s later at 27_000ms with fresh CAN) -> critical repeat audio plays once more
+        engine.evaluate(movingFast.copy(lastCanUpdateMs = 27_000L), settings, BtCallPhase.IDLE, nowMs = 27_000L)
+        assertEquals(2, audio.playClipCalls)
+        Shadows.shadowOf(Looper.getMainLooper()).idle()
+        db.close()
+    }
+
+    @Test
+    fun `BluetoothRepository uses dispatchMediaKeyEvent 50ms DOWN-UP and on-demand acquire without MEDIA_BUTTON broadcast`() = runBlocking {
+        val ctx = ApplicationProvider.getApplicationContext<Context>()
+        val shadowApp = Shadows.shadowOf(ctx as android.app.Application)
+        val audioManager = ctx.getSystemService(Context.AUDIO_SERVICE) as AudioManager
+        val shadowAudio = Shadows.shadowOf(audioManager)
+        val diag = DiagnosticCenter()
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
+        val logic = LogicRepository(diag, scope, Dispatchers.Unconfined)
+        val bt = BluetoothRepository(ctx, logic, diag, scope, Dispatchers.Unconfined)
+
+        // start() must NOT send net.easyconn.a2dp.acquire automatically
+        bt.start()
+        assertTrue(shadowApp.broadcastIntents.none { it.action == "net.easyconn.a2dp.acquire" })
+
+        // Simulate source == 3 so handshake completes without waiting 2000ms timeout
+        logic.handleEvent("onSourceChanged", "3", "0")
+        bt.next()
+        kotlinx.coroutines.delay(120L)
+
+        val dispatched = shadowAudio.dispatchedMediaKeyEvents
+        assertTrue(dispatched.any { it.keyCode == KeyEvent.KEYCODE_MEDIA_NEXT && it.action == KeyEvent.ACTION_DOWN })
+        assertTrue(dispatched.any { it.keyCode == KeyEvent.KEYCODE_MEDIA_NEXT && it.action == KeyEvent.ACTION_UP })
+        val downEvt = dispatched.last { it.keyCode == KeyEvent.KEYCODE_MEDIA_NEXT && it.action == KeyEvent.ACTION_DOWN }
+        val upEvt = dispatched.last { it.keyCode == KeyEvent.KEYCODE_MEDIA_NEXT && it.action == KeyEvent.ACTION_UP }
+        assertTrue((upEvt.eventTime - downEvt.downTime) >= 40L)
+        assertTrue(shadowApp.broadcastIntents.none { it.action == Intent.ACTION_MEDIA_BUTTON })
+
+        // Test previous (88) and playPause (85 + 126 fallback since ShadowAudioManager isMusicActive=false)
+        bt.previous()
+        kotlinx.coroutines.delay(100L)
+        assertTrue(shadowAudio.dispatchedMediaKeyEvents.any { it.keyCode == KeyEvent.KEYCODE_MEDIA_PREVIOUS && it.action == KeyEvent.ACTION_UP })
+
+        bt.playPause()
+        kotlinx.coroutines.delay(450L)
+        assertTrue(shadowAudio.dispatchedMediaKeyEvents.any { it.keyCode == KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE })
+        assertTrue(shadowAudio.dispatchedMediaKeyEvents.any { it.keyCode == KeyEvent.KEYCODE_MEDIA_PLAY })
+
+        // When source != 3 and user taps next(), net.easyconn.a2dp.acquire targeted at com.zhonghong.bluetooth is sent
+        logic.handleEvent("onSourceChanged", "1", "3")
+        shadowApp.clearBroadcastIntents()
+        val job = bt.next()
+        assertTrue(job)
+        kotlinx.coroutines.delay(250L)
+        val acquireIntent = shadowApp.broadcastIntents.firstOrNull { it.action == "net.easyconn.a2dp.acquire" }
+        assertNotNull(acquireIntent)
+        assertEquals("com.zhonghong.bluetooth", acquireIntent!!.`package`)
+
+        bt.stop()
+        Shadows.shadowOf(Looper.getMainLooper()).idle()
+        scope.cancel()
+    }
+
+    @Test
+    fun `UsbEjectGuardPolicy and Logic onSourceChanged(0,4099) protect launcher without trapping external apps`() = runBlocking {
+        val policy = UsbEjectGuardPolicy(foregroundWindowMs = 3_000L, externalLaunchSuppressionMs = 3_000L)
+
+        // Launcher actively in foreground -> recovers
+        policy.onActivityResumed(10_000L)
+        assertTrue(policy.shouldRecoverOnUsbEject(10_200L))
+
+        // Paused by Radio < 3000ms ago without external launch -> recovers
+        policy.onActivityPaused(10_300L)
+        assertTrue(policy.shouldRecoverOnUsbEject(11_000L))
+
+        // After 3000ms away -> does NOT pull user back
+        assertFalse(policy.shouldRecoverOnUsbEject(13_400L))
+
+        // User opens Maps from Launcher -> suppressed even within < 3000ms
+        policy.onActivityResumed(20_000L)
+        policy.onUserLaunchedExternalApp(21_000L)
+        policy.onActivityPaused(21_050L)
+        assertFalse(policy.shouldRecoverOnUsbEject(21_800L))
+
+        // Returning to Launcher clears external launch suppression
+        policy.onActivityResumed(25_000L)
+        assertTrue(policy.shouldRecoverOnUsbEject(25_100L))
+
+        // Verify LogicRepository emits (0, 4099) sourceChangedEvent
+        val logicScope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
+        val logic = LogicRepository(DiagnosticCenter(), logicScope, Dispatchers.Unconfined)
+        val deferred = async(start = kotlinx.coroutines.CoroutineStart.UNDISPATCHED) {
+            logic.sourceChangedEvents.first()
+        }
+        logic.handleEvent("onSourceChanged", "0", "4099")
+        val evt = deferred.await()
+        assertEquals(0, evt.newSourceId)
+        assertEquals(4099, evt.extraCode)
+        logicScope.cancel()
     }
 
     @Test

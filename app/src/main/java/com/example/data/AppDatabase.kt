@@ -82,11 +82,23 @@ interface RadioFavoriteDao {
 
 @Dao
 interface CustomStreamDao {
-    @Query("SELECT * FROM custom_streams ORDER BY name ASC")
+    @Query("SELECT * FROM custom_streams ORDER BY isFavorite DESC, name ASC")
     fun observeAll(): Flow<List<CustomStreamEntity>>
+
+    @Query("SELECT url FROM custom_streams")
+    suspend fun getAllUrls(): List<String>
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insert(stream: CustomStreamEntity)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertAll(streams: List<CustomStreamEntity>)
+
+    @Query("UPDATE custom_streams SET isFavorite = :isFavorite WHERE id = :id")
+    suspend fun setFavorite(id: Long, isFavorite: Boolean)
+
+    @Query("UPDATE custom_streams SET lastPlayedMs = :timestampMs WHERE id = :id")
+    suspend fun markPlayed(id: Long, timestampMs: Long)
 
     @Query("DELETE FROM custom_streams WHERE id = :id")
     suspend fun deleteById(id: Long)
@@ -140,7 +152,7 @@ interface AppPreferenceDao {
         ManualContactEntity::class,
         AppPreferenceEntity::class
     ],
-    version = 1,
+    version = 2,
     exportSchema = false
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -158,13 +170,26 @@ abstract class AppDatabase : RoomDatabase() {
         @Volatile
         private var INSTANCE: AppDatabase? = null
 
+        val MIGRATION_1_2 = object : androidx.room.migration.Migration(1, 2) {
+            override fun migrate(db: androidx.sqlite.db.SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE custom_streams ADD COLUMN groupTitle TEXT NOT NULL DEFAULT ''")
+                db.execSQL("ALTER TABLE custom_streams ADD COLUMN logoUrl TEXT NOT NULL DEFAULT ''")
+                db.execSQL("ALTER TABLE custom_streams ADD COLUMN isFavorite INTEGER NOT NULL DEFAULT 0")
+                db.execSQL("ALTER TABLE custom_streams ADD COLUMN lastPlayedMs INTEGER NOT NULL DEFAULT 0")
+            }
+        }
+
         fun getInstance(context: Context): AppDatabase {
             return INSTANCE ?: synchronized(this) {
                 INSTANCE ?: Room.databaseBuilder(
                     context.applicationContext,
                     AppDatabase::class.java,
                     "quick_cockpit.db"
-                ).fallbackToDestructiveMigration(false).build().also { INSTANCE = it }
+                )
+                    .addMigrations(MIGRATION_1_2)
+                    .fallbackToDestructiveMigration(false)
+                    .build()
+                    .also { INSTANCE = it }
             }
         }
     }

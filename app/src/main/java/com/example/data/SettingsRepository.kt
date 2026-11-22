@@ -13,6 +13,7 @@ import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.example.model.AnimationIntensity
 import com.example.model.AppLanguage
+import com.example.model.AudioEqPreset
 import com.example.model.CalendarType
 import com.example.model.DashboardLayoutType
 import com.example.model.DayNightMode
@@ -53,6 +54,8 @@ class SettingsRepository(private val context: Context) {
         val SIM_MODE = booleanPreferencesKey("sim_mode")
         val AUTO_DETECT_MEDIA = booleanPreferencesKey("auto_detect_media")
         val PREFERRED_MEDIA = stringPreferencesKey("preferred_media")
+        val AUDIO_EQ_PRESET = stringPreferencesKey("audio_eq_preset")
+        val PREVENT_AUTO_DIM = booleanPreferencesKey("prevent_auto_dim")
         val EXP_BT_ACQUIRE = booleanPreferencesKey("exp_bt_acquire")
         val EXP_AM_RDS = booleanPreferencesKey("exp_am_rds")
         val EXP_CALL_CTRL = booleanPreferencesKey("exp_call_ctrl")
@@ -67,9 +70,11 @@ class SettingsRepository(private val context: Context) {
         val INVERT_SEATBELT = booleanPreferencesKey("invert_seatbelt")
         val ALERT_TPMS = booleanPreferencesKey("alert_tpms")
         val ALERT_OVERSPEED = booleanPreferencesKey("alert_overspeed")
+        val ALERT_OVERSPEED_VOICE = booleanPreferencesKey("alert_overspeed_voice")
         val OVERSPEED_KMH = intPreferencesKey("overspeed_kmh")
         val ALERT_LIGHTS = booleanPreferencesKey("alert_lights")
         val VOICE_VOL = intPreferencesKey("voice_vol")
+        val SMART_ALERT_FILTER = booleanPreferencesKey("smart_alert_filter")
         val QUIET_HOURS = booleanPreferencesKey("quiet_hours")
         val QUIET_START = intPreferencesKey("quiet_start")
         val QUIET_END = intPreferencesKey("quiet_end")
@@ -86,6 +91,7 @@ class SettingsRepository(private val context: Context) {
         val FLOATING_RETURN = booleanPreferencesKey("floating_return")
         val SCREENSAVER_SEC = intPreferencesKey("screensaver_sec")
         val SCREENSAVER_ENABLED = booleanPreferencesKey("screensaver_enabled")
+        val SCREENSAVER_NO_DRIVE = booleanPreferencesKey("screensaver_no_drive")
         val WEATHER_CITY = stringPreferencesKey("weather_city")
         val WEATHER_LAT = doublePreferencesKey("weather_lat")
         val WEATHER_LON = doublePreferencesKey("weather_lon")
@@ -115,6 +121,8 @@ class SettingsRepository(private val context: Context) {
         useSimulationMode = p[Keys.SIM_MODE] ?: false,
         autoDetectMediaSource = p[Keys.AUTO_DETECT_MEDIA] ?: true,
         preferredMediaSource = enumOrDefault(p[Keys.PREFERRED_MEDIA], MediaSourceType.RADIO),
+        audioEqPreset = enumOrDefault(p[Keys.AUDIO_EQ_PRESET], AudioEqPreset.STANDARD),
+        preventAutoBrightnessDim = p[Keys.PREVENT_AUTO_DIM] ?: true,
         experimentalBtAcquireEnabled = p[Keys.EXP_BT_ACQUIRE] ?: false,
         experimentalAmRdsEnabled = p[Keys.EXP_AM_RDS] ?: false,
         experimentalCallControlEnabled = p[Keys.EXP_CALL_CTRL] ?: false,
@@ -129,9 +137,11 @@ class SettingsRepository(private val context: Context) {
         invertSeatbeltPolarity = p[Keys.INVERT_SEATBELT] ?: false,
         alertTpmsEnabled = p[Keys.ALERT_TPMS] ?: true,
         alertOverspeedEnabled = p[Keys.ALERT_OVERSPEED] ?: true,
+        alertOverspeedVoiceEnabled = p[Keys.ALERT_OVERSPEED_VOICE] ?: false,
         overspeedThresholdKmh = p[Keys.OVERSPEED_KMH] ?: 120,
         alertLightsLeftOnEnabled = p[Keys.ALERT_LIGHTS] ?: true,
         alertVoiceVolumePercent = p[Keys.VOICE_VOL] ?: 85,
+        smartAlertFilteringEnabled = p[Keys.SMART_ALERT_FILTER] ?: true,
         quietHoursEnabled = p[Keys.QUIET_HOURS] ?: false,
         quietStartHour = p[Keys.QUIET_START] ?: 23,
         quietEndHour = p[Keys.QUIET_END] ?: 6,
@@ -148,6 +158,7 @@ class SettingsRepository(private val context: Context) {
         floatingReturnEnabled = p[Keys.FLOATING_RETURN] ?: false,
         screensaverIdleSeconds = p[Keys.SCREENSAVER_SEC] ?: 120,
         screensaverEnabled = p[Keys.SCREENSAVER_ENABLED] ?: false,
+        screensaverDisableWhileDriving = p[Keys.SCREENSAVER_NO_DRIVE] ?: true,
         weatherCityLabel = p[Keys.WEATHER_CITY] ?: "Tehran",
         weatherLat = p[Keys.WEATHER_LAT] ?: 35.6892,
         weatherLon = p[Keys.WEATHER_LON] ?: 51.3890,
@@ -183,6 +194,8 @@ class SettingsRepository(private val context: Context) {
             prefs[Keys.SIM_MODE] = next.useSimulationMode
             prefs[Keys.AUTO_DETECT_MEDIA] = next.autoDetectMediaSource
             prefs[Keys.PREFERRED_MEDIA] = next.preferredMediaSource.name
+            prefs[Keys.AUDIO_EQ_PRESET] = next.audioEqPreset.name
+            prefs[Keys.PREVENT_AUTO_DIM] = next.preventAutoBrightnessDim
             prefs[Keys.EXP_BT_ACQUIRE] = next.experimentalBtAcquireEnabled
             prefs[Keys.EXP_AM_RDS] = next.experimentalAmRdsEnabled
             prefs[Keys.EXP_CALL_CTRL] = next.experimentalCallControlEnabled
@@ -197,9 +210,11 @@ class SettingsRepository(private val context: Context) {
             prefs[Keys.INVERT_SEATBELT] = next.invertSeatbeltPolarity
             prefs[Keys.ALERT_TPMS] = next.alertTpmsEnabled
             prefs[Keys.ALERT_OVERSPEED] = next.alertOverspeedEnabled
+            prefs[Keys.ALERT_OVERSPEED_VOICE] = next.alertOverspeedVoiceEnabled
             prefs[Keys.OVERSPEED_KMH] = next.overspeedThresholdKmh
             prefs[Keys.ALERT_LIGHTS] = next.alertLightsLeftOnEnabled
             prefs[Keys.VOICE_VOL] = next.alertVoiceVolumePercent
+            prefs[Keys.SMART_ALERT_FILTER] = next.smartAlertFilteringEnabled
             prefs[Keys.QUIET_HOURS] = next.quietHoursEnabled
             prefs[Keys.QUIET_START] = next.quietStartHour
             prefs[Keys.QUIET_END] = next.quietEndHour
@@ -216,6 +231,7 @@ class SettingsRepository(private val context: Context) {
             prefs[Keys.FLOATING_RETURN] = next.floatingReturnEnabled
             prefs[Keys.SCREENSAVER_SEC] = next.screensaverIdleSeconds
             prefs[Keys.SCREENSAVER_ENABLED] = next.screensaverEnabled
+            prefs[Keys.SCREENSAVER_NO_DRIVE] = next.screensaverDisableWhileDriving
             prefs[Keys.WEATHER_CITY] = next.weatherCityLabel
             prefs[Keys.WEATHER_LAT] = next.weatherLat
             prefs[Keys.WEATHER_LON] = next.weatherLon

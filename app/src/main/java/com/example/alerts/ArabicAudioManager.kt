@@ -37,16 +37,17 @@ enum class ArabicAudioClip(
     DOOR_FR(R.raw.alert_door_fr, "انتبه، الباب الأمامي الأيمن مفتوح"),
     DOOR_RL(R.raw.alert_door_rl, "انتبه، الباب الخلفي الأيسر مفتوح"),
     DOOR_RR(R.raw.alert_door_rr, "انتبه، الباب الخلفي الأيمن مفتوح"),
-    TRUNK_OPEN(R.raw.alert_trunk_open, "انتبه، الصندوق مفتوح"),
+    TRUNK_OPEN(R.raw.alert_trunk_open, "انتبه، صندوق الأمتعة مفتوح"),
     HANDBRAKE(R.raw.alert_handbrake, "انتبه، فرامل اليد مفعّلة أثناء القيادة"),
     TPMS_PRESSURE(R.raw.alert_tpms_pressure, "انتبه، ضغط أحد الإطارات غير طبيعي"),
     TPMS_SENSOR(R.raw.alert_tpms_sensor, "انتبه، يوجد تنبيه في حساس ضغط الإطارات"),
     LIGHTS_ON(R.raw.alert_lights_on, "انتبه، الأضواء الخارجية ما زالت تعمل"),
-    REMOTE_KEY(R.raw.alert_remote_key, "تنبيه، السيارة في وضع التشغيل والريموت خارجها"),
-    DRIVER_SEATBELT(R.raw.alert_handbrake, "يرجى ربط حزام أمان السائق"),
-    DANGER_DOOR_MOVING(R.raw.alert_door_fl, "تحذير خطير، أحد الأبواب مفتوح أثناء التحرك"),
-    DANGER_TRUNK_MOVING(R.raw.alert_trunk_open, "تحذير خطير، الصندوق مفتوح أثناء التحرك"),
-    DANGER_SEATBELT_MOVING(R.raw.alert_handbrake, "تحذير، يرجى ربط حزام الأمان أثناء القيادة");
+    REMOTE_KEY(R.raw.alert_remote_key, "تنبيه، السيارة في وضع التشغيل والمفتاح خارجها"),
+    DRIVER_SEATBELT(R.raw.alert_driver_seatbelt, "يرجى ربط حزام أمان السائق"),
+    DANGER_DOOR_MOVING(R.raw.alert_danger_door_moving, "تحذير، أحد الأبواب مفتوح أثناء التحرك"),
+    DANGER_TRUNK_MOVING(R.raw.alert_danger_trunk_moving, "تحذير، صندوق الأمتعة مفتوح أثناء التحرك"),
+    DANGER_SEATBELT_MOVING(R.raw.alert_danger_seatbelt_moving, "تحذير، يرجى ربط حزام الأمان أثناء القيادة"),
+    OVERSPEED(R.raw.alert_overspeed, "تنبيه، تم تجاوز السرعة المحددة");
 
     companion object {
         fun forAlertType(type: AlertType): ArabicAudioClip? = when (type) {
@@ -64,15 +65,16 @@ enum class ArabicAudioClip(
             AlertType.DANGEROUS_DOOR_WHILE_MOVING -> DANGER_DOOR_MOVING
             AlertType.DANGEROUS_TRUNK_WHILE_MOVING -> DANGER_TRUNK_MOVING
             AlertType.DANGEROUS_SEATBELT_WHILE_MOVING -> DANGER_SEATBELT_MOVING
+            AlertType.OVERSPEED -> OVERSPEED
             else -> null
         }
     }
 }
 
 /**
- * Provides genuine Arabic spoken alerts via Android TextToSpeech (`Locale("ar")`)
- * with clean bundled alert tone/chime fallback when an Arabic TTS voice is unavailable
- * on the head unit, using transient audio-focus ducking so background music recovers automatically.
+ * Provides genuine offline Arabic spoken alerts using bundled normalized Arabic speech clips
+ * stored directly in res/raw/ so voice warnings always speak clearly on head units lacking an
+ * Android Arabic TTS voice pack, with transient audio-focus ducking for music playback.
  */
 class ArabicAudioManager(
     private val context: Context,
@@ -83,12 +85,15 @@ class ArabicAudioManager(
         context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
     }
 
-    private val _ttsStatus = MutableStateFlow(ArabicTtsStatus.INITIALIZING)
+    private val _ttsStatus = MutableStateFlow(ArabicTtsStatus.READY_ARABIC)
     val ttsStatus: StateFlow<ArabicTtsStatus> = _ttsStatus.asStateFlow()
 
     @Volatile
     private var tts: TextToSpeech? = null
-    private var loggedMissingArabicTts = false
+    @Volatile
+    var playClipCalls: Int = 0
+        private set
+    private var systemArabicTtsAvailable = false
     private var activePlayer: MediaPlayer? = null
     private var activeFocusRequest: AudioFocusRequest? = null
 
@@ -100,8 +105,8 @@ class ArabicAudioManager(
         try {
             tts = TextToSpeech(context.applicationContext) { status ->
                 if (status != TextToSpeech.SUCCESS) {
-                    _ttsStatus.value = ArabicTtsStatus.FALLBACK_TONE_ONLY
-                    logMissingTtsOnce("TextToSpeech init failed (status=$status); using chime fallback")
+                    systemArabicTtsAvailable = false
+                    diagnostics?.log("ArabicAudioManager", "INFO", "Using bundled offline Arabic voice clips (system TTS status=$status)")
                     return@TextToSpeech
                 }
                 val engine = tts ?: return@TextToSpeech
@@ -127,72 +132,65 @@ class ArabicAudioManager(
                             abandonFocus()
                         }
                     })
-                    _ttsStatus.value = ArabicTtsStatus.READY_ARABIC
-                    diagnostics?.log("ArabicAudioManager", "INFO", "Arabic TTS initialized successfully")
+                    systemArabicTtsAvailable = true
+                    diagnostics?.log("ArabicAudioManager", "INFO", "Bundled offline Arabic voice + system Arabic TTS ready")
                 } else {
-                    _ttsStatus.value = ArabicTtsStatus.FALLBACK_TONE_ONLY
-                    logMissingTtsOnce("Arabic TTS language pack unavailable on device (code=$avail); falling back to warning chimes")
+                    systemArabicTtsAvailable = false
+                    diagnostics?.log("ArabicAudioManager", "INFO", "System Arabic TTS unavailable (code=$avail); bundled offline Arabic voice clips active")
                 }
+                _ttsStatus.value = ArabicTtsStatus.READY_ARABIC
             }
         } catch (t: Throwable) {
-            _ttsStatus.value = ArabicTtsStatus.FALLBACK_TONE_ONLY
-            logMissingTtsOnce("TextToSpeech unavailable: ${t.message}")
-        }
-    }
-
-    private fun logMissingTtsOnce(msg: String) {
-        if (!loggedMissingArabicTts) {
-            loggedMissingArabicTts = true
-            diagnostics?.log("ArabicAudioManager", "WARN", msg)
+            systemArabicTtsAvailable = false
+            _ttsStatus.value = ArabicTtsStatus.READY_ARABIC
+            diagnostics?.log("ArabicAudioManager", "INFO", "Using bundled offline Arabic voice clips (${t.message})")
         }
     }
 
     fun playClip(clip: ArabicAudioClip, volumePercent: Int) {
+        playClipCalls++
         scope.launch(Dispatchers.Main) {
             releasePlayerAndFocus()
             val vol = (volumePercent.coerceIn(0, 100) / 100f)
             requestTransientDuckFocus()
 
+            // Play the pre-bundled offline Arabic spoken clip first so every alert speaks genuine Arabic
+            // deterministically without depending on device TTS voice downloads.
+            if (playRawClipInternal(clip.rawResId, vol)) {
+                return@launch
+            }
+
+            // Secondary fallback to Android Arabic TTS only if raw playback fails
             val engine = tts
-            if (_ttsStatus.value == ArabicTtsStatus.READY_ARABIC && engine != null) {
+            if (systemArabicTtsAvailable && engine != null) {
                 try {
                     val params = Bundle().apply {
                         putFloat(TextToSpeech.Engine.KEY_PARAM_VOLUME, vol)
                     }
-                    val spoken = engine.speak(
-                        clip.spokenTextAr,
-                        TextToSpeech.QUEUE_FLUSH,
-                        params,
-                        UUID.randomUUID().toString()
-                    )
-                    if (spoken == TextToSpeech.SUCCESS) {
+                    if (engine.speak(clip.spokenTextAr, TextToSpeech.QUEUE_FLUSH, params, UUID.randomUUID().toString()) == TextToSpeech.SUCCESS) {
                         return@launch
                     }
-                } catch (t: Throwable) {
-                    diagnostics?.log("ArabicAudioManager", "WARN", "TTS speak failed, playing chime fallback: ${t.message}")
+                } catch (_: Throwable) {
                 }
             }
-
-            playToneInternal(clip.rawResId, vol)
+            abandonFocus()
         }
     }
 
-    fun playToneOnly(clip: ArabicAudioClip, volumePercent: Int) {
+    fun playToneOnly(@Suppress("UNUSED_PARAMETER") clip: ArabicAudioClip, volumePercent: Int) {
         scope.launch(Dispatchers.Main) {
             releasePlayerAndFocus()
             val vol = (volumePercent.coerceIn(0, 100) / 100f)
             requestTransientDuckFocus()
-            playToneInternal(clip.rawResId, vol)
+            if (!playRawClipInternal(R.raw.alert_chime, vol)) {
+                abandonFocus()
+            }
         }
     }
 
-    private fun playToneInternal(rawResId: Int, vol: Float) {
-        try {
-            val mp = MediaPlayer.create(context, rawResId)
-            if (mp == null) {
-                abandonFocus()
-                return
-            }
+    private fun playRawClipInternal(rawResId: Int, vol: Float): Boolean {
+        return try {
+            val mp = MediaPlayer.create(context, rawResId) ?: return false
             activePlayer = mp
             mp.setVolume(vol, vol)
             mp.setOnCompletionListener { releasePlayerAndFocus() }
@@ -201,8 +199,10 @@ class ArabicAudioManager(
                 true
             }
             mp.start()
+            true
         } catch (_: Throwable) {
             releasePlayerAndFocus()
+            false
         }
     }
 

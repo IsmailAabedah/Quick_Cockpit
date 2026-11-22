@@ -33,7 +33,8 @@ import java.io.File
 class ConnectivityRepository(
     private val context: Context,
     private val appCatalogRepository: AppCatalogRepository,
-    private val diagnostics: DiagnosticCenter? = null
+    private val diagnostics: DiagnosticCenter? = null,
+    private val onExternalLaunch: (() -> Unit)? = null
 ) {
     private val _state = MutableStateFlow(ConnectivityState())
     val state: StateFlow<ConnectivityState> = _state.asStateFlow()
@@ -74,6 +75,9 @@ class ConnectivityRepository(
     fun start() {
         val filter = IntentFilter().apply {
             addAction(WifiManager.WIFI_STATE_CHANGED_ACTION)
+            addAction(WifiManager.NETWORK_STATE_CHANGED_ACTION)
+            addAction(BluetoothAdapter.ACTION_STATE_CHANGED)
+            addAction(BluetoothAdapter.ACTION_CONNECTION_STATE_CHANGED)
             addAction(ConnectivityManager.CONNECTIVITY_ACTION)
             addAction(LocationManager.PROVIDERS_CHANGED_ACTION)
         }
@@ -119,21 +123,47 @@ class ConnectivityRepository(
         } catch (_: Throwable) {
             null
         }
-        val wifiConnected = wifiInfo != null && wifiInfo.networkId != -1
-        val ssid = wifiInfo?.ssid?.trim('"')?.takeIf { it != "<unknown ssid>" } ?: ""
+        val wifiConnected = wifiEnabled && wifiInfo != null && wifiInfo.networkId != -1
+        val ssid = wifiInfo?.ssid?.trim('"')
+            ?.takeIf { it.isNotBlank() && it != "<unknown ssid>" }
+            ?: ""
         val rssi = wifiInfo?.rssi ?: -100
         val wifiLevel = WifiManager.calculateSignalLevel(rssi, 5).coerceIn(0, 4)
 
-        val btSys = try {
+        val btAdapter = try {
+            @Suppress("DEPRECATION")
+            BluetoothAdapter.getDefaultAdapter()
+        } catch (_: Throwable) {
+            null
+        }
+        val btAdapterEnabled = try {
+            btAdapter?.isEnabled == true
+        } catch (_: Throwable) {
+            false
+        }
+        val btSysConnected = try {
             Settings.System.getString(context.contentResolver, "bt_connected").equals("true", true)
         } catch (_: Throwable) {
             false
         }
-        val btPublic = try {
-            @Suppress("DEPRECATION")
-            BluetoothAdapter.getDefaultAdapter()?.isEnabled == true
+        val btProfileConnected = try {
+            btAdapter != null && btAdapterEnabled && (
+                btAdapter.getProfileConnectionState(android.bluetooth.BluetoothProfile.A2DP) ==
+                    android.bluetooth.BluetoothProfile.STATE_CONNECTED ||
+                    btAdapter.getProfileConnectionState(android.bluetooth.BluetoothProfile.HEADSET) ==
+                    android.bluetooth.BluetoothProfile.STATE_CONNECTED
+                )
         } catch (_: Throwable) {
             false
+        }
+        val btName = try {
+            Settings.System.getString(context.contentResolver, "bt_name")
+                ?.takeIf { it.isNotBlank() }
+                ?: Settings.System.getString(context.contentResolver, "bt_device_name")
+                    ?.takeIf { it.isNotBlank() }
+                ?: ""
+        } catch (_: Throwable) {
+            ""
         }
 
         val gpsEnabled = try {
@@ -153,7 +183,9 @@ class ConnectivityRepository(
         }
 
         _state.value = _state.value.copy(
-            bluetoothConnected = btSys || btPublic,
+            bluetoothEnabled = btAdapterEnabled || btSysConnected,
+            bluetoothConnected = btSysConnected || btProfileConnected,
+            bluetoothDeviceName = btName,
             wifiEnabled = wifiEnabled,
             wifiConnected = wifiConnected,
             wifiSsid = ssid,
@@ -163,6 +195,16 @@ class ConnectivityRepository(
             usbMounted = usbPaths.isNotEmpty(),
             usbPaths = usbPaths
         )
+    }
+
+    fun openWifiSettings(): Boolean {
+        return appCatalogRepository.launchPackageOrAction(action = Settings.ACTION_WIFI_SETTINGS) ||
+            appCatalogRepository.launchPackageOrAction(action = Settings.ACTION_SETTINGS)
+    }
+
+    fun openBluetoothSettings(): Boolean {
+        return appCatalogRepository.launchPackageOrAction(action = Settings.ACTION_BLUETOOTH_SETTINGS) ||
+            appCatalogRepository.launchPackageOrAction(action = Settings.ACTION_SETTINGS)
     }
 
     fun toggleWifiOrOpenSettings() {
@@ -178,7 +220,7 @@ class ConnectivityRepository(
             } catch (_: Throwable) {
             }
         }
-        appCatalogRepository.launchPackageOrAction(action = Settings.ACTION_WIFI_SETTINGS)
+        openWifiSettings()
     }
 
     fun toggleBluetoothOrOpenSettings() {
@@ -191,15 +233,15 @@ class ConnectivityRepository(
         if (adapter != null) {
             try {
                 @Suppress("DEPRECATION")
-                if (adapter.isEnabled) adapter.disable() else adapter.enable()
-                refreshState()
-                return
+                val ok = if (adapter.isEnabled) adapter.disable() else adapter.enable()
+                if (ok) {
+                    refreshState()
+                    return
+                }
             } catch (_: Throwable) {
             }
         }
-        if (!appCatalogRepository.openFactoryBtSettings()) {
-            appCatalogRepository.launchPackageOrAction(action = Settings.ACTION_BLUETOOTH_SETTINGS)
-        }
+        openBluetoothSettings()
     }
 
     fun openLocationSettings() {
@@ -230,6 +272,7 @@ class ConnectivityRepository(
             } else {
                 Intent(Settings.ACTION_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             }
+            onExternalLaunch?.invoke()
             context.startActivity(intent)
             true
         } catch (t: Throwable) {
@@ -254,6 +297,7 @@ class ConnectivityRepository(
             } else {
                 Intent(Settings.ACTION_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             }
+            onExternalLaunch?.invoke()
             context.startActivity(intent)
             true
         } catch (t: Throwable) {
@@ -262,13 +306,36 @@ class ConnectivityRepository(
         }
     }
 
-    fun setScreenBrightness(value: Int): Boolean {
+    fun applyBrightnessLock(preventAutoDim: Boolean): Boolean {
+        if (!canWriteSystemSettings()) return false
+        return try {
+            if (preventAutoDim) {
+                Settings.System.putInt(
+                    context.contentResolver,
+                    Settings.System.SCREEN_BRIGHTNESS_MODE,
+                    Settings.System.SCREEN_BRIGHTNESS_MODE_MANUAL
+                )
+            }
+            true
+        } catch (_: Throwable) {
+            false
+        }
+    }
+
+    fun setScreenBrightness(value: Int, lockManualMode: Boolean = true): Boolean {
         if (!canWriteSystemSettings()) {
             diagnostics?.log("ConnectivityRepository", "WARN", "WRITE_SETTINGS permission not granted for brightness")
             return false
         }
-        val clamped = value.coerceIn(20, 230)
+        val clamped = value.coerceIn(20, 255)
         return try {
+            if (lockManualMode) {
+                Settings.System.putInt(
+                    context.contentResolver,
+                    Settings.System.SCREEN_BRIGHTNESS_MODE,
+                    Settings.System.SCREEN_BRIGHTNESS_MODE_MANUAL
+                )
+            }
             Settings.System.putInt(context.contentResolver, Settings.System.SCREEN_BRIGHTNESS, clamped)
             true
         } catch (t: Throwable) {

@@ -7,6 +7,7 @@ import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -20,10 +21,10 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.OpenInNew
 import androidx.compose.material.icons.filled.BluetoothAudio
 import androidx.compose.material.icons.filled.Cable
 import androidx.compose.material.icons.filled.MusicNote
-import androidx.compose.material.icons.filled.OpenInNew
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PhoneAndroid
 import androidx.compose.material.icons.filled.PlayArrow
@@ -73,21 +74,24 @@ fun MediaCard(
         v
     } else 0f
 
+    val cardShape = RoundedCornerShape(14.dp)
+
     Column(
         modifier = modifier
-            .clip(RoundedCornerShape(16.dp))
+            .clip(cardShape)
             .background(
                 Brush.verticalGradient(
                     colors = listOf(
                         MaterialTheme.colorScheme.surface,
-                        MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f)
+                        MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.36f)
                     )
                 )
             )
+            .border(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.72f), cardShape)
             .padding(horizontal = 10.dp, vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        // Source selector pills
+        // Refined hairline source switcher pills (no heavy solid block near controls)
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -103,25 +107,45 @@ fun MediaCard(
             )
             sources.forEach { (src, label) ->
                 val selected = mediaState.activeSource == src
-                Text(
-                    text = label,
-                    style = MaterialTheme.typography.labelMedium,
-                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                    color = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
+                val chipShape = RoundedCornerShape(10.dp)
+                Row(
                     modifier = Modifier
-                        .clip(RoundedCornerShape(8.dp))
+                        .clip(chipShape)
                         .background(
-                            if (selected) MaterialTheme.colorScheme.primary
-                            else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.72f)
+                            if (selected) MaterialTheme.colorScheme.primary.copy(alpha = 0.14f)
+                            else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.42f)
+                        )
+                        .border(
+                            width = 1.dp,
+                            color = if (selected) MaterialTheme.colorScheme.primary.copy(alpha = 0.75f)
+                            else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f),
+                            shape = chipShape
                         )
                         .clickable { onSelectSource(src) }
-                        .padding(horizontal = 9.dp, vertical = 5.dp)
-                )
+                        .padding(horizontal = 10.dp, vertical = 5.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(5.dp)
+                ) {
+                    if (selected) {
+                        Box(
+                            modifier = Modifier
+                                .size(6.dp)
+                                .clip(CircleShape)
+                                .background(MaterialTheme.colorScheme.primary)
+                        )
+                    }
+                    Text(
+                        text = label,
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                        color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1
+                    )
+                }
             }
         }
 
-        // Metadata + Disc/Source badge + Transport Controls row
+        // Metadata + Disc/Source badge + Ergonomic Transport Deck
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
@@ -142,12 +166,18 @@ fun MediaCard(
                 }
                 Box(
                     modifier = Modifier
-                        .size(40.dp)
+                        .size(42.dp)
                         .graphicsLayer { rotationZ = spinDeg }
                         .clip(CircleShape)
                         .background(
-                            if (mediaState.isPlaying) MaterialTheme.colorScheme.primary.copy(alpha = 0.22f)
-                            else MaterialTheme.colorScheme.surfaceVariant
+                            if (mediaState.isPlaying) MaterialTheme.colorScheme.primary.copy(alpha = 0.18f)
+                            else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f)
+                        )
+                        .border(
+                            width = 1.dp,
+                            color = if (mediaState.isPlaying) MaterialTheme.colorScheme.primary.copy(alpha = 0.6f)
+                            else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f),
+                            shape = CircleShape
                         ),
                     contentAlignment = Alignment.Center
                 ) {
@@ -201,7 +231,14 @@ fun MediaCard(
                 }
             }
 
-            Row(verticalAlignment = Alignment.CenterVertically) {
+            Row(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(24.dp))
+                    .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f))
+                    .border(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f), RoundedCornerShape(24.dp))
+                    .padding(horizontal = 2.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
                 IconButton(
                     onClick = onPrev,
                     modifier = Modifier.size(48.dp).testTag("media_prev_button")
@@ -214,6 +251,7 @@ fun MediaCard(
                         .size(48.dp)
                         .clip(CircleShape)
                         .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.16f))
+                        .border(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.7f), CircleShape)
                         .testTag("media_play_pause_button")
                 ) {
                     Icon(
@@ -232,7 +270,7 @@ fun MediaCard(
                     onClick = onOpenFactory,
                     modifier = Modifier.size(48.dp).testTag("media_open_factory_button")
                 ) {
-                    Icon(Icons.Filled.OpenInNew, contentDescription = strings.openFactoryApp)
+                    Icon(Icons.AutoMirrored.Filled.OpenInNew, contentDescription = strings.openFactoryApp)
                 }
             }
         }

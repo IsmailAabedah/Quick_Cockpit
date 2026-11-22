@@ -1,6 +1,7 @@
 package com.example.ui.screens
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -54,6 +55,7 @@ import com.example.data.SteeringMappingEntity
 import com.example.model.AnimationIntensity
 import com.example.model.AppInfo
 import com.example.model.AppLanguage
+import com.example.model.AudioEqPreset
 import com.example.model.CalendarType
 import com.example.model.DashboardLayoutType
 import com.example.model.DayNightMode
@@ -88,6 +90,7 @@ fun SettingsScreen(
     onLaunchScreensaver: () -> Unit,
     onRefreshWeather: () -> Unit,
     onSetMcuSoundKey: (String, Int) -> Unit,
+    onApplyEqPreset: (AudioEqPreset) -> Unit = {},
     onRestoreMcuAudio: () -> Unit,
     onSetBrightness: (Int) -> Unit,
     onRequestWriteSettingsPermission: (Int?) -> Unit,
@@ -120,6 +123,17 @@ fun SettingsScreen(
         strings.settingsSteering,
         strings.settingsVehicleTrip
     )
+    val categoryKeywords = remember {
+        listOf(
+            "سمة ثيم لون تخطيط عداد سكون توقف شاشة theme layout gauge screensaver",
+            "لغة أرقام تقويم سرعة ضغط طقس ميل هجري language numeral calendar unit weather",
+            "صوت باس توازن توزيع سطوع خفوت معادل راديو بلوتوث شاشة audio eq bass treble brightness dim",
+            "تنبيه صوت عربي حزام باب صندوق فرامل سرعة ذكي alert voice seatbelt door tpms overspeed",
+            "ملاحة خريطة زر عائم طوارئ مصنع تطبيقات navigation floating return exit",
+            "مقود عجلة أزرار تحكم steering wheel key mode",
+            "عداد مسافة خصوصية رحلة سجل تفريغ إعادة ضبط odometer trip privacy reset"
+        )
+    }
 
     Column(modifier = modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         // Compact 42.dp Settings Search Bar (#5)
@@ -127,8 +141,9 @@ fun SettingsScreen(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(42.dp)
-                .clip(RoundedCornerShape(10.dp))
+                .clip(RoundedCornerShape(14.dp))
                 .background(MaterialTheme.colorScheme.surface)
+                .border(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f), RoundedCornerShape(14.dp))
                 .padding(horizontal = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -148,6 +163,8 @@ fun SettingsScreen(
                         searchQuery = it
                         if (it.isNotBlank()) {
                             val idx = categories.indexOfFirst { c -> c.contains(it, ignoreCase = true) }
+                                .takeIf { found -> found >= 0 }
+                                ?: categoryKeywords.indexOfFirst { kw -> kw.contains(it, ignoreCase = true) }
                             if (idx >= 0) selectedCategory = idx
                         }
                     },
@@ -166,6 +183,7 @@ fun SettingsScreen(
                     .fillMaxHeight()
                     .clip(RoundedCornerShape(14.dp))
                     .background(MaterialTheme.colorScheme.surface)
+                    .border(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f), RoundedCornerShape(14.dp))
                     .padding(6.dp),
                 verticalArrangement = Arrangement.spacedBy(4.dp)
             ) {
@@ -195,6 +213,7 @@ fun SettingsScreen(
                     .fillMaxHeight()
                     .clip(RoundedCornerShape(14.dp))
                     .background(MaterialTheme.colorScheme.surface)
+                    .border(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f), RoundedCornerShape(14.dp))
                     .padding(12.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
@@ -225,6 +244,7 @@ fun SettingsScreen(
                             strings = strings,
                             onUpdateSettings = onUpdateSettings,
                             onSetMcuSoundKey = onSetMcuSoundKey,
+                            onApplyEqPreset = onApplyEqPreset,
                             onRestoreMcuAudio = onRestoreMcuAudio,
                             onSetBrightness = onSetBrightness,
                             onRequestWriteSettingsPermission = onRequestWriteSettingsPermission,
@@ -313,17 +333,257 @@ private fun paletteLabel(p: ThemePalette, lang: AppLanguage): String = when (lan
     AppLanguage.AR -> when (p) {
         ThemePalette.MIDNIGHT_LUXURY -> "أزرق ليلي"
         ThemePalette.OBSIDIAN_SPORT -> "أحمر رياضي"
+        ThemePalette.ROYAL_SAPPHIRE -> "ياقوت ملكي"
+        ThemePalette.CHAMPAGNE_TITANIUM -> "تيتانيوم ذهبي"
+        ThemePalette.CARBON_AMBER -> "كربون كهرماني"
         ThemePalette.DAYLIGHT_SILVER -> "فضي نهاري"
         ThemePalette.EMERALD_DRIVE -> "زمردي"
         ThemePalette.CUSTOM_ACCENT -> "لون مخصص"
     }
-    AppLanguage.EN -> p.name.replace('_', ' ')
+    AppLanguage.EN -> when (p) {
+        ThemePalette.MIDNIGHT_LUXURY -> "Midnight Luxury"
+        ThemePalette.OBSIDIAN_SPORT -> "Obsidian Sport"
+        ThemePalette.ROYAL_SAPPHIRE -> "Royal Sapphire"
+        ThemePalette.CHAMPAGNE_TITANIUM -> "Champagne Titanium"
+        ThemePalette.CARBON_AMBER -> "Carbon Amber"
+        ThemePalette.DAYLIGHT_SILVER -> "Daylight Silver"
+        ThemePalette.EMERALD_DRIVE -> "Emerald Drive"
+        ThemePalette.CUSTOM_ACCENT -> "Custom Accent"
+    }
     AppLanguage.FA -> when (p) {
         ThemePalette.MIDNIGHT_LUXURY -> "سرمه‌ای شبانه"
         ThemePalette.OBSIDIAN_SPORT -> "قرمز اسپرت"
+        ThemePalette.ROYAL_SAPPHIRE -> "یاقوتی سلطنتی"
+        ThemePalette.CHAMPAGNE_TITANIUM -> "تیتانیوم طلایی"
+        ThemePalette.CARBON_AMBER -> "کربن کهربایی"
         ThemePalette.DAYLIGHT_SILVER -> "نقره‌ای روز"
         ThemePalette.EMERALD_DRIVE -> "زمردی"
         ThemePalette.CUSTOM_ACCENT -> "رنگ دلخواه"
+    }
+}
+
+private fun dayNightLabel(m: DayNightMode, lang: AppLanguage): String = when (lang) {
+    AppLanguage.AR -> when (m) {
+        DayNightMode.AUTO -> "تلقائي"
+        DayNightMode.DAY -> "نهاري"
+        DayNightMode.NIGHT -> "ليلي"
+    }
+    AppLanguage.EN -> when (m) {
+        DayNightMode.AUTO -> "Auto"
+        DayNightMode.DAY -> "Day"
+        DayNightMode.NIGHT -> "Night"
+    }
+    AppLanguage.FA -> when (m) {
+        DayNightMode.AUTO -> "خودکار"
+        DayNightMode.DAY -> "روز"
+        DayNightMode.NIGHT -> "شب"
+    }
+}
+
+private fun gaugeStyleLabel(g: GaugeStyle, lang: AppLanguage): String = when (lang) {
+    AppLanguage.AR -> when (g) {
+        GaugeStyle.DIGITAL -> "رقمي"
+        GaugeStyle.SEGMENTED -> "شرائط متدرجة"
+        GaugeStyle.CIRCULAR -> "دائري بإبرة"
+        GaugeStyle.MINIMALIST -> "مبسّط"
+    }
+    AppLanguage.EN -> when (g) {
+        GaugeStyle.DIGITAL -> "Digital"
+        GaugeStyle.SEGMENTED -> "Segmented"
+        GaugeStyle.CIRCULAR -> "Circular"
+        GaugeStyle.MINIMALIST -> "Minimal"
+    }
+    AppLanguage.FA -> when (g) {
+        GaugeStyle.DIGITAL -> "دیجیتال"
+        GaugeStyle.SEGMENTED -> "نوار قطعه‌ای"
+        GaugeStyle.CIRCULAR -> "عقربه‌ای"
+        GaugeStyle.MINIMALIST -> "ساده"
+    }
+}
+
+private fun animationLabel(a: AnimationIntensity, lang: AppLanguage): String = when (lang) {
+    AppLanguage.AR -> when (a) {
+        AnimationIntensity.OFF -> "إيقاف"
+        AnimationIntensity.SUBTLE -> "هادئ"
+        AnimationIntensity.NORMAL -> "كامل"
+    }
+    AppLanguage.EN -> when (a) {
+        AnimationIntensity.OFF -> "Off"
+        AnimationIntensity.SUBTLE -> "Subtle"
+        AnimationIntensity.NORMAL -> "Normal"
+    }
+    AppLanguage.FA -> when (a) {
+        AnimationIntensity.OFF -> "خاموش"
+        AnimationIntensity.SUBTLE -> "ملایم"
+        AnimationIntensity.NORMAL -> "کامل"
+    }
+}
+
+private fun numeralStyleLabel(n: NumeralStyle, lang: AppLanguage): String = when (lang) {
+    AppLanguage.AR -> when (n) {
+        NumeralStyle.WESTERN -> "أرقام غربية (123)"
+        NumeralStyle.ARABIC_INDIC -> "أرقام عربية (١٢٣)"
+    }
+    AppLanguage.EN -> when (n) {
+        NumeralStyle.WESTERN -> "Western (123)"
+        NumeralStyle.ARABIC_INDIC -> "Arabic Indic (١٢٣)"
+    }
+    AppLanguage.FA -> when (n) {
+        NumeralStyle.WESTERN -> "اعداد غربی (123)"
+        NumeralStyle.ARABIC_INDIC -> "اعداد فارسی/عربی"
+    }
+}
+
+private fun calendarLabel(c: CalendarType, lang: AppLanguage): String = when (lang) {
+    AppLanguage.AR -> when (c) {
+        CalendarType.GREGORIAN -> "ميلادي"
+        CalendarType.SOLAR_HIJRI -> "هجري شمسي"
+        CalendarType.HIJRI -> "هجري قمري"
+    }
+    AppLanguage.EN -> when (c) {
+        CalendarType.GREGORIAN -> "Gregorian"
+        CalendarType.SOLAR_HIJRI -> "Solar Hijri"
+        CalendarType.HIJRI -> "Hijri"
+    }
+    AppLanguage.FA -> when (c) {
+        CalendarType.GREGORIAN -> "میلادی"
+        CalendarType.SOLAR_HIJRI -> "هجری شمسی"
+        CalendarType.HIJRI -> "هجری قمری"
+    }
+}
+
+private fun speedUnitLabel(u: SpeedUnit, lang: AppLanguage): String = when (lang) {
+    AppLanguage.AR -> if (u == SpeedUnit.KMH) "كم/س" else "ميل/س"
+    AppLanguage.EN -> if (u == SpeedUnit.KMH) "km/h" else "mph"
+    AppLanguage.FA -> if (u == SpeedUnit.KMH) "کم/س" else "مایل/س"
+}
+
+private fun pressureUnitLabel(p: PressureUnit, lang: AppLanguage): String = when (lang) {
+    AppLanguage.AR -> if (p == PressureUnit.BAR) "بار" else "رطل (PSI)"
+    AppLanguage.EN -> if (p == PressureUnit.BAR) "Bar" else "PSI"
+    AppLanguage.FA -> if (p == PressureUnit.BAR) "بار" else "PSI"
+}
+
+private fun mediaSourceLabel(s: MediaSourceType, lang: AppLanguage): String = when (lang) {
+    AppLanguage.AR -> when (s) {
+        MediaSourceType.RADIO -> "الراديو"
+        MediaSourceType.USB_MUSIC -> "موسيقى USB"
+        MediaSourceType.VIDEO -> "الفيديو"
+        MediaSourceType.BLUETOOTH_MUSIC -> "موسيقى البلوتوث"
+        MediaSourceType.AUX -> "مدخل AUX"
+        MediaSourceType.PHONE_LINK -> "ربط الهاتف"
+        MediaSourceType.BT_CALL -> "مكالمة بلوتوث"
+        MediaSourceType.VOICE -> "الأوامر الصوتية"
+        MediaSourceType.THIRD_PARTY -> "تطبيق خارجي"
+        MediaSourceType.NONE -> "بدون مصدر"
+        MediaSourceType.UNKNOWN -> "غير معروف"
+    }
+    AppLanguage.EN -> when (s) {
+        MediaSourceType.RADIO -> "Radio"
+        MediaSourceType.USB_MUSIC -> "USB Music"
+        MediaSourceType.VIDEO -> "Video"
+        MediaSourceType.BLUETOOTH_MUSIC -> "Bluetooth Audio"
+        MediaSourceType.AUX -> "AUX"
+        MediaSourceType.PHONE_LINK -> "Phone Link"
+        MediaSourceType.BT_CALL -> "BT Call"
+        MediaSourceType.VOICE -> "Voice"
+        MediaSourceType.THIRD_PARTY -> "External App"
+        MediaSourceType.NONE -> "None"
+        MediaSourceType.UNKNOWN -> "Unknown"
+    }
+    AppLanguage.FA -> when (s) {
+        MediaSourceType.RADIO -> "رادیو"
+        MediaSourceType.USB_MUSIC -> "موزیک USB"
+        MediaSourceType.VIDEO -> "ویدیو"
+        MediaSourceType.BLUETOOTH_MUSIC -> "موزیک بلوتوث"
+        MediaSourceType.AUX -> "ورودی AUX"
+        MediaSourceType.PHONE_LINK -> "اتصال گوشی"
+        MediaSourceType.BT_CALL -> "تماس بلوتوث"
+        MediaSourceType.VOICE -> "دستور صوتی"
+        MediaSourceType.THIRD_PARTY -> "برنامه جانبی"
+        MediaSourceType.NONE -> "بدون منبع"
+        MediaSourceType.UNKNOWN -> "نامشخص"
+    }
+}
+
+private fun eqPresetLabel(p: AudioEqPreset, lang: AppLanguage): String = when (lang) {
+    AppLanguage.AR -> when (p) {
+        AudioEqPreset.STANDARD -> "متوازن قياسي"
+        AudioEqPreset.BASS_BOOST -> "جهير عميق"
+        AudioEqPreset.VOCAL_CLEAR -> "وضوح الصوت"
+        AudioEqPreset.CRYSTAL_HIFI -> "نقاء فائق"
+        AudioEqPreset.DYNAMIC_DRIVE -> "ديناميكي للقيادة"
+        AudioEqPreset.CUSTOM -> "مخصّص"
+    }
+    AppLanguage.EN -> when (p) {
+        AudioEqPreset.STANDARD -> "Standard"
+        AudioEqPreset.BASS_BOOST -> "Bass Boost"
+        AudioEqPreset.VOCAL_CLEAR -> "Vocal Clear"
+        AudioEqPreset.CRYSTAL_HIFI -> "Crystal Hi-Fi"
+        AudioEqPreset.DYNAMIC_DRIVE -> "Dynamic Drive"
+        AudioEqPreset.CUSTOM -> "Custom"
+    }
+    AppLanguage.FA -> when (p) {
+        AudioEqPreset.STANDARD -> "استاندارد"
+        AudioEqPreset.BASS_BOOST -> "تقویت بیس"
+        AudioEqPreset.VOCAL_CLEAR -> "شفافیت صدا"
+        AudioEqPreset.CRYSTAL_HIFI -> "کریستالی"
+        AudioEqPreset.DYNAMIC_DRIVE -> "پویا"
+        AudioEqPreset.CUSTOM -> "سفارشی"
+    }
+}
+
+private fun steeringActionLabel(a: SteeringButtonAction, lang: AppLanguage): String = when (lang) {
+    AppLanguage.AR -> when (a) {
+        SteeringButtonAction.NONE -> "دون إجراء"
+        SteeringButtonAction.VOLUME_UP -> "رفع الصوت"
+        SteeringButtonAction.VOLUME_DOWN -> "خفض الصوت"
+        SteeringButtonAction.MUTE -> "كتم الصوت"
+        SteeringButtonAction.MEDIA_NEXT -> "المقطع التالي"
+        SteeringButtonAction.MEDIA_PREVIOUS -> "المقطع السابق"
+        SteeringButtonAction.MEDIA_PLAY_PAUSE -> "تشغيل / إيقاف مؤقت"
+        SteeringButtonAction.HOME -> "العودة للرئيسية"
+        SteeringButtonAction.BACK -> "رجوع"
+        SteeringButtonAction.OPEN_MUSIC -> "فتح الموسيقى"
+        SteeringButtonAction.OPEN_RADIO -> "فتح الراديو"
+        SteeringButtonAction.OPEN_NAVIGATION -> "فتح الملاحة"
+        SteeringButtonAction.OPEN_APP_DRAWER -> "قائمة التطبيقات"
+        SteeringButtonAction.SWITCH_LAYOUT -> "تبديل تخطيط الشاشة"
+    }
+    AppLanguage.EN -> a.name.replace('_', ' ').lowercase().replaceFirstChar { it.uppercase() }
+    AppLanguage.FA -> when (a) {
+        SteeringButtonAction.NONE -> "بدون عملکرد"
+        SteeringButtonAction.VOLUME_UP -> "افزایش صدا"
+        SteeringButtonAction.VOLUME_DOWN -> "کاهش صدا"
+        SteeringButtonAction.MUTE -> "بی‌صدا"
+        SteeringButtonAction.MEDIA_NEXT -> "آهنگ بعدی"
+        SteeringButtonAction.MEDIA_PREVIOUS -> "آهنگ قبلی"
+        SteeringButtonAction.MEDIA_PLAY_PAUSE -> "پخش / توقف"
+        SteeringButtonAction.HOME -> "صفحه اصلی"
+        SteeringButtonAction.BACK -> "بازگشت"
+        SteeringButtonAction.OPEN_MUSIC -> "باز کردن موزیک"
+        SteeringButtonAction.OPEN_RADIO -> "باز کردن رادیو"
+        SteeringButtonAction.OPEN_NAVIGATION -> "باز کردن مسیریابی"
+        SteeringButtonAction.OPEN_APP_DRAWER -> "لیست برنامه‌ها"
+        SteeringButtonAction.SWITCH_LAYOUT -> "تغییر چیدمان"
+    }
+}
+
+private fun odometerPrefLabel(p: OdometerPreference, lang: AppLanguage): String = when (lang) {
+    AppLanguage.AR -> when (p) {
+        OdometerPreference.AUTO_ICM_FIRST -> "تلقائي (لوحة العدادات أولاً)"
+        OdometerPreference.ICM_ONLY -> "لوحة العدادات فقط"
+        OdometerPreference.BCM_ONLY -> "وحدة الهيكل BCM فقط"
+    }
+    AppLanguage.EN -> when (p) {
+        OdometerPreference.AUTO_ICM_FIRST -> "Auto (Cluster First)"
+        OdometerPreference.ICM_ONLY -> "Cluster Only"
+        OdometerPreference.BCM_ONLY -> "BCM Only"
+    }
+    AppLanguage.FA -> when (p) {
+        OdometerPreference.AUTO_ICM_FIRST -> "خودکار (کیلومتر اول)"
+        OdometerPreference.ICM_ONLY -> "فقط پشت آمپر"
+        OdometerPreference.BCM_ONLY -> "فقط BCM"
     }
 }
 
@@ -404,10 +664,10 @@ private fun AppearanceSection(
         )
         Row(modifier = Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             DayNightMode.entries.forEach { m ->
-                FilterChip(selected = settings.dayNightMode == m, onClick = { onUpdateSettings { it.copy(dayNightMode = m) } }, label = { Text(m.name) })
+                FilterChip(selected = settings.dayNightMode == m, onClick = { onUpdateSettings { it.copy(dayNightMode = m) } }, label = { Text(dayNightLabel(m, lang)) })
             }
             GaugeStyle.entries.forEach { g ->
-                FilterChip(selected = settings.gaugeStyle == g, onClick = { onUpdateSettings { it.copy(gaugeStyle = g) } }, label = { Text(g.name) })
+                FilterChip(selected = settings.gaugeStyle == g, onClick = { onUpdateSettings { it.copy(gaugeStyle = g) } }, label = { Text(gaugeStyleLabel(g, lang)) })
             }
         }
 
@@ -417,7 +677,7 @@ private fun AppearanceSection(
         )
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             AnimationIntensity.entries.forEach { a ->
-                FilterChip(selected = settings.animationIntensity == a, onClick = { onUpdateSettings { it.copy(animationIntensity = a) } }, label = { Text(a.name) })
+                FilterChip(selected = settings.animationIntensity == a, onClick = { onUpdateSettings { it.copy(animationIntensity = a) } }, label = { Text(animationLabel(a, lang)) })
             }
         }
 
@@ -444,9 +704,29 @@ private fun AppearanceSection(
             settings.showMediaCard
         ) { v -> onUpdateSettings { it.copy(showMediaCard = v) } }
         SettingSwitch(
-            when (lang) { AppLanguage.AR -> "تفعيل ساعة التوقف عند الخمول"; AppLanguage.EN -> "Idle Screensaver Enabled"; AppLanguage.FA -> "محافظ صفحه ساعت استندبای" },
+            when (lang) { AppLanguage.AR -> "تفعيل ساعة التوقف التلقائية عند الخمول"; AppLanguage.EN -> "Idle Screensaver Enabled"; AppLanguage.FA -> "محافظ صفحه ساعت استندبای" },
             settings.screensaverEnabled
         ) { v -> onUpdateSettings { it.copy(screensaverEnabled = v) } }
+        SettingSwitch(
+            strings.screensaverDisableDrivingLabel,
+            settings.screensaverDisableWhileDriving
+        ) { v -> onUpdateSettings { it.copy(screensaverDisableWhileDriving = v) } }
+
+        Text(strings.screensaverTimeoutLabel, fontWeight = FontWeight.SemiBold)
+        Row(modifier = Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            listOf(30, 60, 120, 300, 600).forEach { sec ->
+                val txt = when (lang) {
+                    AppLanguage.AR -> if (sec < 60) "$sec ثانية" else "${sec / 60} دقيقة"
+                    AppLanguage.EN -> if (sec < 60) "${sec}s" else "${sec / 60}m"
+                    AppLanguage.FA -> if (sec < 60) "$sec ثانیه" else "${sec / 60} دقیقه"
+                }
+                FilterChip(
+                    selected = settings.screensaverIdleSeconds == sec,
+                    onClick = { onUpdateSettings { it.copy(screensaverIdleSeconds = sec) } },
+                    label = { Text(txt) }
+                )
+            }
+        }
         OutlinedButton(onClick = onLaunchScreensaver) { Text(strings.screensaver) }
     }
 }
@@ -482,10 +762,10 @@ private fun LanguageUnitsSection(
         Text(when (lang) { AppLanguage.AR -> "الأرقام والتقويم"; AppLanguage.EN -> "Numerals & Calendar"; AppLanguage.FA -> "اعداد و تقویم" }, fontWeight = FontWeight.Bold)
         Row(modifier = Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             NumeralStyle.entries.forEach { n ->
-                FilterChip(selected = settings.numeralStyle == n, onClick = { onUpdateSettings { it.copy(numeralStyle = n) } }, label = { Text(n.name) })
+                FilterChip(selected = settings.numeralStyle == n, onClick = { onUpdateSettings { it.copy(numeralStyle = n) } }, label = { Text(numeralStyleLabel(n, lang)) })
             }
             CalendarType.entries.forEach { c ->
-                FilterChip(selected = settings.calendarType == c, onClick = { onUpdateSettings { it.copy(calendarType = c) } }, label = { Text(c.name) })
+                FilterChip(selected = settings.calendarType == c, onClick = { onUpdateSettings { it.copy(calendarType = c) } }, label = { Text(calendarLabel(c, lang)) })
             }
         }
         SettingSwitch(
@@ -498,10 +778,10 @@ private fun LanguageUnitsSection(
         ) { v -> onUpdateSettings { it.copy(useFahrenheit = v) } }
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             SpeedUnit.entries.forEach { u ->
-                FilterChip(selected = settings.speedUnit == u, onClick = { onUpdateSettings { it.copy(speedUnit = u) } }, label = { Text(u.name) })
+                FilterChip(selected = settings.speedUnit == u, onClick = { onUpdateSettings { it.copy(speedUnit = u) } }, label = { Text(speedUnitLabel(u, lang)) })
             }
             PressureUnit.entries.forEach { p ->
-                FilterChip(selected = settings.pressureUnit == p, onClick = { onUpdateSettings { it.copy(pressureUnit = p) } }, label = { Text(p.name) })
+                FilterChip(selected = settings.pressureUnit == p, onClick = { onUpdateSettings { it.copy(pressureUnit = p) } }, label = { Text(pressureUnitLabel(p, lang)) })
             }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -531,6 +811,7 @@ private fun MediaAudioDisplaySection(
     strings: CockpitStrings,
     onUpdateSettings: ((LauncherSettings) -> LauncherSettings) -> Unit,
     onSetMcuSoundKey: (String, Int) -> Unit,
+    onApplyEqPreset: (AudioEqPreset) -> Unit,
     onRestoreMcuAudio: () -> Unit,
     onSetBrightness: (Int) -> Unit,
     onRequestWriteSettingsPermission: (Int?) -> Unit,
@@ -541,11 +822,13 @@ private fun MediaAudioDisplaySection(
     onOpenFactoryEq: () -> Unit
 ) {
     val lang = settings.language
-    var volSlider by remember(mcuAudio.volume) { mutableFloatStateOf(mcuAudio.volume.toFloat()) }
-    var bassSlider by remember(mcuAudio.bass) { mutableFloatStateOf(mcuAudio.bass.toFloat()) }
-    var midSlider by remember(mcuAudio.mid) { mutableFloatStateOf(mcuAudio.mid.toFloat()) }
-    var trebSlider by remember(mcuAudio.treble) { mutableFloatStateOf(mcuAudio.treble.toFloat()) }
-    var brightSlider by remember(currentBrightness) { mutableFloatStateOf(currentBrightness.toFloat()) }
+    var volSlider by remember(mcuAudio.volume) { mutableFloatStateOf(mcuAudio.volume.toFloat().coerceIn(0f, 40f)) }
+    var bassSlider by remember(mcuAudio.bass) { mutableFloatStateOf(mcuAudio.bass.toFloat().coerceIn(0f, 14f)) }
+    var midSlider by remember(mcuAudio.mid) { mutableFloatStateOf(mcuAudio.mid.toFloat().coerceIn(0f, 14f)) }
+    var trebSlider by remember(mcuAudio.treble) { mutableFloatStateOf(mcuAudio.treble.toFloat().coerceIn(0f, 14f)) }
+    var balSlider by remember(mcuAudio.balance) { mutableFloatStateOf(mcuAudio.balance.toFloat().coerceIn(0f, 14f)) }
+    var fadeSlider by remember(mcuAudio.fade) { mutableFloatStateOf(mcuAudio.fade.toFloat().coerceIn(0f, 14f)) }
+    var brightSlider by remember(currentBrightness) { mutableFloatStateOf(currentBrightness.toFloat().coerceIn(20f, 255f)) }
 
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         SettingSwitch(
@@ -556,11 +839,11 @@ private fun MediaAudioDisplaySection(
         Text(when (lang) { AppLanguage.AR -> "المصدر المفضل"; AppLanguage.EN -> "Preferred Media Source"; AppLanguage.FA -> "منبع پیش‌فرض" }, fontWeight = FontWeight.Bold)
         Row(modifier = Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             listOf(MediaSourceType.RADIO, MediaSourceType.USB_MUSIC, MediaSourceType.BLUETOOTH_MUSIC, MediaSourceType.AUX).forEach { src ->
-                FilterChip(selected = settings.preferredMediaSource == src, onClick = { onUpdateSettings { it.copy(preferredMediaSource = src) } }, label = { Text(src.name) })
+                FilterChip(selected = settings.preferredMediaSource == src, onClick = { onUpdateSettings { it.copy(preferredMediaSource = src) } }, label = { Text(mediaSourceLabel(src, lang)) })
             }
         }
 
-        // Brightness WRITE_SETTINGS permission card (#16)
+        // Brightness WRITE_SETTINGS & anti-auto-dim (#9)
         if (!hasWriteSettingsPermission) {
             Row(
                 modifier = Modifier
@@ -586,8 +869,13 @@ private fun MediaAudioDisplaySection(
             }
         }
 
+        SettingSwitch(strings.preventAutoDimLabel, settings.preventAutoBrightnessDim) { v ->
+            onUpdateSettings { it.copy(preventAutoBrightnessDim = v) }
+        }
+        Text(strings.preventAutoDimHint, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+
         Text(
-            text = "${when (lang) { AppLanguage.AR -> "سطوع الشاشة"; AppLanguage.EN -> "Screen Brightness"; AppLanguage.FA -> "روشنایی صفحه" }}: ${brightSlider.toInt()} (20..230)",
+            text = "${when (lang) { AppLanguage.AR -> "سطوع الشاشة"; AppLanguage.EN -> "Screen Brightness"; AppLanguage.FA -> "روشنایی صفحه" }}: ${brightSlider.toInt()} / 255",
             fontWeight = FontWeight.Bold
         )
         Slider(
@@ -600,7 +888,7 @@ private fun MediaAudioDisplaySection(
                     onSetBrightness(brightSlider.toInt())
                 }
             },
-            valueRange = 20f..230f
+            valueRange = 20f..255f
         )
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             OutlinedButton(onClick = onRestoreBrightness) {
@@ -610,23 +898,50 @@ private fun MediaAudioDisplaySection(
         }
 
         Text(
-            text = "MCU (${if (mcuAudio.isMcuReachable) strings.liveBadge else strings.unavailable})",
+            text = "${when (lang) { AppLanguage.AR -> "وحدة الصوت الرئيسية"; AppLanguage.EN -> "System Audio Unit"; AppLanguage.FA -> "واحد صدای خودرو" }} (${if (mcuAudio.isMcuReachable) strings.liveBadge else strings.unavailable})",
             fontWeight = FontWeight.Bold
         )
-        Text("${when (lang) { AppLanguage.AR -> "مستوى الصوت"; AppLanguage.EN -> "Master Volume"; AppLanguage.FA -> "ولوم اصلی" }} (SYS_VOL): ${volSlider.toInt()}")
-        Slider(value = volSlider, onValueChange = { volSlider = it }, onValueChangeFinished = { onSetMcuSoundKey("SYS_VOL", volSlider.toInt()) }, valueRange = 0f..40f)
-        Text("${when (lang) { AppLanguage.AR -> "باس / ميد / تريبل"; AppLanguage.EN -> "Bass / Mid / Treble"; AppLanguage.FA -> "بیس / میدرنج / تریبل" }}: ${bassSlider.toInt()} / ${midSlider.toInt()} / ${trebSlider.toInt()}")
-        Slider(value = bassSlider, onValueChange = { bassSlider = it }, onValueChangeFinished = { onSetMcuSoundKey("bass", bassSlider.toInt()) }, valueRange = -10f..10f)
-        Slider(value = midSlider, onValueChange = { midSlider = it }, onValueChangeFinished = { onSetMcuSoundKey("SYS_MID", midSlider.toInt()) }, valueRange = -10f..10f)
-        Slider(value = trebSlider, onValueChange = { trebSlider = it }, onValueChangeFinished = { onSetMcuSoundKey("treb", trebSlider.toInt()) }, valueRange = -10f..10f)
 
-        SettingSwitch(when (lang) { AppLanguage.AR -> "كتم الصوت (SYS_MUTE)"; AppLanguage.EN -> "MCU Mute"; AppLanguage.FA -> "بی‌صدا" }, mcuAudio.isMuted) { onSetMcuSoundKey("SYS_MUTE", if (it) 1 else 0) }
-        SettingSwitch(when (lang) { AppLanguage.AR -> "تعزيز الجهير (Loudness)"; AppLanguage.EN -> "Loudness"; AppLanguage.FA -> "Loudness" }, mcuAudio.isLoudness) { onSetMcuSoundKey("SYS_LOUD", if (it) 1 else 0) }
-        SettingSwitch(when (lang) { AppLanguage.AR -> "نغمة اللمس (SYS_BEEP)"; AppLanguage.EN -> "Key Beep"; AppLanguage.FA -> "صدای لمس" }, mcuAudio.isBeepEnabled) { onSetMcuSoundKey("SYS_BEEP", if (it) 1 else 0) }
+        // Audio EQ Presets (#7)
+        Text(strings.eqPresetSectionTitle, fontWeight = FontWeight.SemiBold)
+        Row(modifier = Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            AudioEqPreset.entries.forEach { preset ->
+                FilterChip(
+                    selected = settings.audioEqPreset == preset,
+                    onClick = { onApplyEqPreset(preset) },
+                    label = { Text(eqPresetLabel(preset, lang)) }
+                )
+            }
+        }
+
+        val bassOff = bassSlider.toInt() - 7
+        val midOff = midSlider.toInt() - 7
+        val trebOff = trebSlider.toInt() - 7
+        val fmtSigned: (Int) -> String = { v -> if (v > 0) "+$v" else "$v" }
+
+        Text("${when (lang) { AppLanguage.AR -> "مستوى الصوت العام"; AppLanguage.EN -> "Master Volume"; AppLanguage.FA -> "ولوم اصلی" }}: ${volSlider.toInt()}")
+        Slider(value = volSlider, onValueChange = { volSlider = it }, onValueChangeFinished = { onSetMcuSoundKey("SYS_VOL", volSlider.toInt()) }, valueRange = 0f..40f)
+
+        Text("${when (lang) { AppLanguage.AR -> "الباس / الميد / التريبل"; AppLanguage.EN -> "Bass / Mid / Treble"; AppLanguage.FA -> "بیس / میدرنج / تریبل" }}: ${fmtSigned(bassOff)} / ${fmtSigned(midOff)} / ${fmtSigned(trebOff)}")
+        Slider(value = bassSlider, steps = 13, onValueChange = { bassSlider = it }, onValueChangeFinished = { onSetMcuSoundKey("bass", bassSlider.toInt()) }, valueRange = 0f..14f)
+        Slider(value = midSlider, steps = 13, onValueChange = { midSlider = it }, onValueChangeFinished = { onSetMcuSoundKey("SYS_MID", midSlider.toInt()) }, valueRange = 0f..14f)
+        Slider(value = trebSlider, steps = 13, onValueChange = { trebSlider = it }, onValueChangeFinished = { onSetMcuSoundKey("treb", trebSlider.toInt()) }, valueRange = 0f..14f)
+
+        Text("${strings.audioBalanceLabel}: ${fmtSigned(balSlider.toInt() - 7)}")
+        Slider(value = balSlider, steps = 13, onValueChange = { balSlider = it }, onValueChangeFinished = { onSetMcuSoundKey("audiobal", balSlider.toInt()) }, valueRange = 0f..14f)
+
+        Text("${strings.audioFadeLabel}: ${fmtSigned(fadeSlider.toInt() - 7)}")
+        Slider(value = fadeSlider, steps = 13, onValueChange = { fadeSlider = it }, onValueChangeFinished = { onSetMcuSoundKey("audiofade", fadeSlider.toInt()) }, valueRange = 0f..14f)
+
+        SettingSwitch(when (lang) { AppLanguage.AR -> "كتم الصوت بالكامل"; AppLanguage.EN -> "Mute Audio"; AppLanguage.FA -> "بی‌صدا" }, mcuAudio.isMuted) { onSetMcuSoundKey("SYS_MUTE", if (it) 1 else 0) }
+        SettingSwitch(when (lang) { AppLanguage.AR -> "تعزيز الجهير والعمق الصوتي"; AppLanguage.EN -> "Loudness Boost"; AppLanguage.FA -> "تقویت بلندی صدا" }, mcuAudio.isLoudness) { onSetMcuSoundKey("SYS_LOUD", if (it) 1 else 0) }
+        SettingSwitch(when (lang) { AppLanguage.AR -> "نغمة لمس الأزرار"; AppLanguage.EN -> "Touch Beep"; AppLanguage.FA -> "صدای لمس کلیدها" }, mcuAudio.isBeepEnabled) { onSetMcuSoundKey("SYS_BEEP", if (it) 1 else 0) }
 
         Row(modifier = Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             Button(onClick = onRestoreMcuAudio) { Text(strings.restoreAudio) }
-            OutlinedButton(onClick = onTriggerBeep) { Text("Beep") }
+            OutlinedButton(onClick = onTriggerBeep) {
+                Text(when (lang) { AppLanguage.AR -> "نغمة اختبار"; AppLanguage.EN -> "Test Beep"; AppLanguage.FA -> "بوق آزمایش" })
+            }
             OutlinedButton(onClick = onOpenFactorySound) { Text(strings.soundSettingsLabel) }
             OutlinedButton(onClick = onOpenFactoryEq) { Text(strings.equalizerLabel) }
         }
@@ -737,10 +1052,16 @@ private fun AlertsVoiceSection(
             }
         }
 
+        SettingSwitch(strings.smartAlertFilteringLabel, settings.smartAlertFilteringEnabled) { v ->
+            onUpdateSettings { it.copy(smartAlertFilteringEnabled = v) }
+        }
         SettingSwitch(
-            "${when (lang) { AppLanguage.AR -> "تنبيه تجاوز السرعة"; AppLanguage.EN -> "Overspeed Alert"; AppLanguage.FA -> "هشدار سرعت غیرمجاز" }} (${settings.overspeedThresholdKmh} km/h)",
+            "${when (lang) { AppLanguage.AR -> "تنبيه تجاوز السرعة"; AppLanguage.EN -> "Overspeed Alert"; AppLanguage.FA -> "هشدار سرعت غیرمجاز" }} (${settings.overspeedThresholdKmh} ${strings.speedUnitKmh})",
             settings.alertOverspeedEnabled
         ) { v -> onUpdateSettings { it.copy(alertOverspeedEnabled = v) } }
+        SettingSwitch(strings.overspeedVoiceLabel, settings.alertOverspeedVoiceEnabled) { v ->
+            onUpdateSettings { it.copy(alertOverspeedVoiceEnabled = v) }
+        }
         Slider(
             value = settings.overspeedThresholdKmh.toFloat(),
             onValueChange = { v -> onUpdateSettings { it.copy(overspeedThresholdKmh = v.toInt()) } },
@@ -868,9 +1189,9 @@ private fun SteeringMappingSection(
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
             Text(
                 text = when (lang) {
-                    AppLanguage.AR -> "آخر رمز زر من المقود (MCU): ${lastHardKeyCode?.toString() ?: "لم يُضغط"}"
-                    AppLanguage.EN -> "Last MCU Key Code: ${lastHardKeyCode?.toString() ?: "None pressed"}"
-                    AppLanguage.FA -> "آخرین کد کلید فرمان (MCU): ${lastHardKeyCode?.toString() ?: "نامشخص"}"
+                    AppLanguage.AR -> "آخر زر مضغوط من المقود: ${lastHardKeyCode?.toString() ?: "لم يُضغط"}"
+                    AppLanguage.EN -> "Last Steering Button Code: ${lastHardKeyCode?.toString() ?: "None"}"
+                    AppLanguage.FA -> "آخرین کلید فشرده‌شده فرمان: ${lastHardKeyCode?.toString() ?: "نامشخص"}"
                 },
                 fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.primary
@@ -882,6 +1203,9 @@ private fun SteeringMappingSection(
 
         mappings.forEach { m ->
             var expanded by remember(m.mcuCode) { mutableStateOf(false) }
+            val currentAction = remember(m.actionName) {
+                runCatching { SteeringButtonAction.valueOf(m.actionName) }.getOrDefault(SteeringButtonAction.NONE)
+            }
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -893,11 +1217,11 @@ private fun SteeringMappingSection(
             ) {
                 Text(m.defaultName, fontWeight = FontWeight.Medium)
                 Box {
-                    OutlinedButton(onClick = { expanded = true }) { Text(m.actionName) }
+                    OutlinedButton(onClick = { expanded = true }) { Text(steeringActionLabel(currentAction, lang)) }
                     DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
                         SteeringButtonAction.entries.forEach { action ->
                             DropdownMenuItem(
-                                text = { Text(action.name) },
+                                text = { Text(steeringActionLabel(action, lang)) },
                                 onClick = {
                                     onUpdateMapping(m.mcuCode, m.defaultName, action)
                                     expanded = false
@@ -926,12 +1250,12 @@ private fun VehiclePrivacySection(
             text = when (lang) { AppLanguage.AR -> "مصدر قراءة عداد المسافات"; AppLanguage.EN -> "Odometer Source Preference"; AppLanguage.FA -> "منبع کیلومترشمار" },
             fontWeight = FontWeight.Bold
         )
-        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        Row(modifier = Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             OdometerPreference.entries.forEach { pref ->
                 FilterChip(
                     selected = settings.odometerPreference == pref,
                     onClick = { onUpdateSettings { it.copy(odometerPreference = pref) } },
-                    label = { Text(pref.name) }
+                    label = { Text(odometerPrefLabel(pref, lang)) }
                 )
             }
         }

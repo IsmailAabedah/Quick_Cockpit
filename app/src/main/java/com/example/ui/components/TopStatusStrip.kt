@@ -1,6 +1,7 @@
 package com.example.ui.components
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
@@ -17,6 +18,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ExitToApp
 import androidx.compose.material.icons.filled.Bluetooth
+import androidx.compose.material.icons.filled.BluetoothConnected
 import androidx.compose.material.icons.filled.BluetoothDisabled
 import androidx.compose.material.icons.filled.Build
 import androidx.compose.material.icons.filled.GpsFixed
@@ -31,6 +33,9 @@ import androidx.compose.material.icons.filled.Wifi
 import androidx.compose.material.icons.filled.WifiOff
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -77,7 +82,9 @@ fun TopStatusStrip(
     settings: LauncherSettings,
     strings: CockpitStrings,
     onToggleWifi: () -> Unit,
+    onOpenWifiSettings: () -> Unit = onToggleWifi,
     onToggleBt: () -> Unit,
+    onOpenBtSettings: () -> Unit = onToggleBt,
     onOpenGpsSettings: () -> Unit,
     onOpenMedia: () -> Unit,
     onLaunchNav: () -> Unit,
@@ -87,6 +94,8 @@ fun TopStatusStrip(
 ) {
     var nowMs by remember { mutableLongStateOf(System.currentTimeMillis()) }
     var showFactoryExitConfirm by remember { mutableStateOf(false) }
+    var showWifiMenu by remember { mutableStateOf(false) }
+    var showBtMenu by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) {
         while (true) {
@@ -99,8 +108,9 @@ fun TopStatusStrip(
         modifier = modifier
             .fillMaxWidth()
             .height(50.dp)
-            .clip(RoundedCornerShape(12.dp))
+            .clip(RoundedCornerShape(14.dp))
             .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.94f))
+            .border(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f), RoundedCornerShape(14.dp))
             .padding(horizontal = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(6.dp)
@@ -229,22 +239,93 @@ fun TopStatusStrip(
                 )
             }
 
-            IconButton(onClick = onToggleWifi, modifier = Modifier.size(34.dp).testTag("top_wifi_button")) {
-                Icon(
-                    if (connectivity.wifiEnabled) Icons.Filled.Wifi else Icons.Filled.WifiOff,
-                    contentDescription = "Wi-Fi",
-                    tint = if (connectivity.wifiConnected) CockpitColors.StatusGood else if (connectivity.wifiEnabled) MaterialTheme.colorScheme.primary else CockpitColors.StatusMuted,
-                    modifier = Modifier.size(17.dp)
-                )
+            Box {
+                IconButton(onClick = { showWifiMenu = true }, modifier = Modifier.size(34.dp).testTag("top_wifi_button")) {
+                    Icon(
+                        if (connectivity.wifiEnabled) Icons.Filled.Wifi else Icons.Filled.WifiOff,
+                        contentDescription = strings.wifiSettingsLabel,
+                        tint = if (connectivity.wifiConnected) CockpitColors.StatusGood else if (connectivity.wifiEnabled) MaterialTheme.colorScheme.primary else CockpitColors.StatusMuted,
+                        modifier = Modifier.size(17.dp)
+                    )
+                }
+                DropdownMenu(expanded = showWifiMenu, onDismissRequest = { showWifiMenu = false }) {
+                    val wifiStatus = when {
+                        connectivity.wifiConnected && connectivity.wifiSsid.isNotBlank() -> "${strings.statusConnected}: ${connectivity.wifiSsid}"
+                        connectivity.wifiConnected -> strings.statusConnected
+                        connectivity.wifiEnabled -> strings.statusEnabled
+                        else -> strings.statusOff
+                    }
+                    DropdownMenuItem(
+                        text = { Text(wifiStatus, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary) },
+                        onClick = { showWifiMenu = false }
+                    )
+                    HorizontalDivider()
+                    DropdownMenuItem(
+                        text = { Text(strings.toggleActionLabel) },
+                        onClick = {
+                            showWifiMenu = false
+                            onToggleWifi()
+                        }
+                    )
+                    DropdownMenuItem(
+                        text = { Text(strings.wifiSettingsLabel) },
+                        onClick = {
+                            showWifiMenu = false
+                            onOpenWifiSettings()
+                        }
+                    )
+                }
             }
 
-            IconButton(onClick = onToggleBt, modifier = Modifier.size(34.dp).testTag("top_bt_button")) {
-                Icon(
-                    if (connectivity.bluetoothConnected || mediaState.btConnected) Icons.Filled.Bluetooth else Icons.Filled.BluetoothDisabled,
-                    contentDescription = strings.mediaBt,
-                    tint = if (connectivity.bluetoothConnected || mediaState.btConnected) MaterialTheme.colorScheme.primary else CockpitColors.StatusMuted,
-                    modifier = Modifier.size(17.dp)
-                )
+            Box {
+                val btConnected = connectivity.bluetoothConnected || mediaState.btConnected
+                val btEnabled = btConnected || connectivity.bluetoothEnabled
+                val btIcon = when {
+                    btConnected -> Icons.Filled.BluetoothConnected
+                    btEnabled -> Icons.Filled.Bluetooth
+                    else -> Icons.Filled.BluetoothDisabled
+                }
+                val btTint = when {
+                    btConnected -> CockpitColors.StatusGood
+                    btEnabled -> MaterialTheme.colorScheme.primary
+                    else -> CockpitColors.StatusMuted
+                }
+                IconButton(onClick = { showBtMenu = true }, modifier = Modifier.size(34.dp).testTag("top_bt_button")) {
+                    Icon(
+                        btIcon,
+                        contentDescription = strings.btSettingsBtn,
+                        tint = btTint,
+                        modifier = Modifier.size(17.dp)
+                    )
+                }
+                DropdownMenu(expanded = showBtMenu, onDismissRequest = { showBtMenu = false }) {
+                    val devName = connectivity.bluetoothDeviceName.ifBlank { mediaState.btDeviceName }
+                    val btStatus = when {
+                        btConnected && devName.isNotBlank() -> "${strings.statusConnected}: $devName"
+                        btConnected -> strings.statusConnected
+                        btEnabled -> strings.statusEnabled
+                        else -> strings.statusOff
+                    }
+                    DropdownMenuItem(
+                        text = { Text(btStatus, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary) },
+                        onClick = { showBtMenu = false }
+                    )
+                    HorizontalDivider()
+                    DropdownMenuItem(
+                        text = { Text(strings.toggleActionLabel) },
+                        onClick = {
+                            showBtMenu = false
+                            onToggleBt()
+                        }
+                    )
+                    DropdownMenuItem(
+                        text = { Text(strings.btSettingsBtn) },
+                        onClick = {
+                            showBtMenu = false
+                            onOpenBtSettings()
+                        }
+                    )
+                }
             }
 
             IconButton(onClick = onLaunchNav, modifier = Modifier.size(34.dp).testTag("nav_launch_maps")) {

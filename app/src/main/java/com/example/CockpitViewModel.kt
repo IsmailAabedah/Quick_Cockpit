@@ -16,12 +16,15 @@ import com.example.data.ManualContactEntity
 import com.example.data.RadioFavoriteEntity
 import com.example.data.SteeringMappingEntity
 import com.example.model.AppInfo
+import com.example.model.AudioEqPreset
 import com.example.model.BtCallPhase
 import com.example.model.DashboardLayoutType
+import com.example.model.GearPosition
 import com.example.model.LauncherSettings
 import com.example.model.MediaSourceType
 import com.example.model.SteeringButtonAction
 import com.example.service.CockpitAccessibilityService
+import com.example.service.FloatingReturnController
 import com.example.service.FloatingReturnService
 import com.example.ui.strings.CockpitStrings
 import com.example.ui.strings.LocalizedStrings
@@ -101,6 +104,10 @@ class CockpitViewModel(application: Application) : AndroidViewModel(application)
     val lastHardKeyCode: StateFlow<Int?> = _lastHardKeyCode.asStateFlow()
 
     private val _isLauncherForeground = MutableStateFlow(true)
+    private val _isWindowFocused = MutableStateFlow(true)
+    private val _lockedBrightnessOverride = MutableStateFlow<Float?>(null)
+    val lockedBrightnessOverride: StateFlow<Float?> = _lockedBrightnessOverride.asStateFlow()
+
     private var lastTouchMs = System.currentTimeMillis()
     private var lastFloatingHidden: Boolean? = null
     private var pendingBrightnessValue: Int? = null
@@ -117,7 +124,7 @@ class CockpitViewModel(application: Application) : AndroidViewModel(application)
             app.phoneIntegrationRepository.probeProviders()
         }
 
-        // Propagate settings & connectivity into coordinator, logger, alert engine, and trip repo
+        // Propagate settings & connectivity into coordinator, logger, alert engine, brightness lock, and trip repo
         viewModelScope.launch {
             combine(settings, connectivity, vehicleState, mediaState) { s, c, v, m ->
                 app.diagnostics.setFileLoggingEnabled(s.diagnosticFileLoggingEnabled)
@@ -126,6 +133,7 @@ class CockpitViewModel(application: Application) : AndroidViewModel(application)
                 app.tripRepository.onVehicleUpdate(v, c, s)
                 app.alertEngine.evaluate(v, s, m.btCallPhase)
                 syncFloatingReturnVisibility(s, v.isInReverse, m.btCallPhase, _isLauncherForeground.value)
+                syncBrightnessLock(s.preventAutoBrightnessDim)
             }.collect {}
         }
 
@@ -284,6 +292,9 @@ class CockpitViewModel(application: Application) : AndroidViewModel(application)
 
     fun setLauncherForeground(foreground: Boolean) {
         _isLauncherForeground.value = foreground
+        if (foreground) {
+            lastTouchMs = System.currentTimeMillis()
+        }
         syncFloatingReturnVisibility(
             settings = settings.value,
             inReverse = vehicleState.value.isInReverse,
@@ -292,18 +303,28 @@ class CockpitViewModel(application: Application) : AndroidViewModel(application)
         )
     }
 
+    fun setLauncherWindowFocused(hasFocus: Boolean) {
+        _isWindowFocused.value = hasFocus
+        FloatingReturnController.update(hasWindowFocus = hasFocus)
+        if (hasFocus) {
+            lastTouchMs = System.currentTimeMillis()
+        }
+    }
+
     fun onResume() {
+        lastTouchMs = System.currentTimeMillis()
         setLauncherForeground(true)
         app.mediaCoordinator.refreshOnResume()
         app.connectivityRepository.refreshState()
         app.appCatalogRepository.refreshInstalledApps()
         app.maintenanceRepository.refreshFactoryReminders(vehicleState.value.odometerIcmKm.value)
         app.vehicleCoordinator.refreshTpms()
+        syncBrightnessLock(settings.value.preventAutoBrightnessDim)
 
         val pendingBright = pendingBrightnessValue
         if (pendingBright != null && app.connectivityRepository.canWriteSystemSettings()) {
             pendingBrightnessValue = null
-            app.connectivityRepository.setScreenBrightness(pendingBright)
+            setBrightness(pendingBright)
         }
         if (pendingFloatingReturnEnable && app.connectivityRepository.canDrawOverlays()) {
             pendingFloatingReturnEnable = false
@@ -333,12 +354,32 @@ class CockpitViewModel(application: Application) : AndroidViewModel(application)
         viewModelScope.launch(Dispatchers.IO) { db.radioFavoriteDao().deleteById(id) }
     }
 
-    // MCU sound & brightness
+    // MCU sound, EQ & brightness
     fun setMcuSoundKey(key: String, value: Int) {
         viewModelScope.launch(Dispatchers.IO) {
             val ok = app.mcuRepository.writeConfirmedSoundKey(key, value)
             if (!ok) {
                 _toastMessage.tryEmit("${currentStrings().toastMcuUnconfirmed} ($key)")
+            } else if (key == "bass" || key == "SYS_MID" || key == "treb") {
+                val cur = app.mcuRepository.audioSettings.value
+                val matchesPreset = settings.value.audioEqPreset.let { p ->
+                    p != AudioEqPreset.CUSTOM && cur.bass == p.bass && cur.mid == p.mid && cur.treble == p.treble
+                }
+                if (!matchesPreset && settings.value.audioEqPreset != AudioEqPreset.CUSTOM) {
+                    app.settingsRepository.update { it.copy(audioEqPreset = AudioEqPreset.CUSTOM) }
+                }
+            }
+        }
+    }
+
+    fun applyEqPreset(preset: AudioEqPreset) {
+        viewModelScope.launch(Dispatchers.IO) {
+            app.settingsRepository.update { it.copy(audioEqPreset = preset) }
+            if (preset != AudioEqPreset.CUSTOM) {
+                val ok = app.mcuRepository.applyEqPreset(preset)
+                if (!ok) {
+                    _toastMessage.tryEmit(currentStrings().toastAudioUnavailable)
+                }
             }
         }
     }
@@ -346,6 +387,9 @@ class CockpitViewModel(application: Application) : AndroidViewModel(application)
     fun restoreMcuAudio() {
         viewModelScope.launch(Dispatchers.IO) {
             val ok = app.mcuRepository.restoreInitialAudioSettings()
+            if (ok) {
+                app.settingsRepository.update { it.copy(audioEqPreset = AudioEqPreset.STANDARD) }
+            }
             val s = currentStrings()
             _toastMessage.tryEmit(if (ok) s.toastAudioRestored else s.toastAudioUnavailable)
         }
@@ -361,10 +405,24 @@ class CockpitViewModel(application: Application) : AndroidViewModel(application)
     }
 
     fun setBrightness(value: Int) {
-        val ok = app.connectivityRepository.setScreenBrightness(value)
+        val lock = settings.value.preventAutoBrightnessDim
+        val ok = app.connectivityRepository.setScreenBrightness(value, lockManualMode = lock)
+        if (lock) {
+            _lockedBrightnessOverride.value = (value.coerceIn(20, 255) / 255f).coerceIn(0.08f, 1.0f)
+        }
         if (!ok) {
             pendingBrightnessValue = value
             _toastMessage.tryEmit(currentStrings().toastWriteSettingsRequired)
+        }
+    }
+
+    private fun syncBrightnessLock(preventAutoDim: Boolean) {
+        if (preventAutoDim) {
+            app.connectivityRepository.applyBrightnessLock(true)
+            val current = app.connectivityRepository.readScreenBrightness().coerceIn(20, 255)
+            _lockedBrightnessOverride.value = (current / 255f).coerceIn(0.08f, 1.0f)
+        } else {
+            _lockedBrightnessOverride.value = null
         }
     }
 
@@ -393,7 +451,9 @@ class CockpitViewModel(application: Application) : AndroidViewModel(application)
 
     // Connectivity quick actions
     fun toggleWifi() = app.connectivityRepository.toggleWifiOrOpenSettings()
+    fun openWifiSettings() = app.connectivityRepository.openWifiSettings()
     fun toggleBluetooth() = app.connectivityRepository.toggleBluetoothOrOpenSettings()
+    fun openBluetoothSettings() = app.connectivityRepository.openBluetoothSettings()
     fun openLocationSettings() = app.connectivityRepository.openLocationSettings()
 
     // App launches, Icons & Factory UI exit
@@ -517,11 +577,54 @@ class CockpitViewModel(application: Application) : AndroidViewModel(application)
     }
 
     fun addCustomStream(name: String, url: String) {
-        viewModelScope.launch(Dispatchers.IO) { db.customStreamDao().insert(CustomStreamEntity(name = name, url = url)) }
+        viewModelScope.launch(Dispatchers.IO) {
+            db.customStreamDao().insert(CustomStreamEntity(name = name, url = url))
+        }
     }
 
     fun deleteCustomStream(id: Long) {
         viewModelScope.launch(Dispatchers.IO) { db.customStreamDao().deleteById(id) }
+    }
+
+    fun importM3uPlaylist(rawOrUrl: String) {
+        viewModelScope.launch(Dispatchers.IO) {
+            val existingUrls = db.customStreamDao().getAllUrls().toSet()
+            val res = com.example.media.M3uPlaylistParser.importFromInput(rawOrUrl, existingUrls)
+            val s = currentStrings()
+            res.onSuccess { imported ->
+                if (imported.isNotEmpty()) {
+                    db.customStreamDao().insertAll(imported)
+                }
+                val msg = when (settings.value.language) {
+                    com.example.model.AppLanguage.AR ->
+                        if (imported.isEmpty()) "لم يتم العثور على قنوات جديدة في القائمة" else "تم استيراد ${imported.size} قناة بنجاح"
+                    com.example.model.AppLanguage.EN ->
+                        if (imported.isEmpty()) "No new channels found in playlist" else "Imported ${imported.size} channels"
+                    com.example.model.AppLanguage.FA ->
+                        if (imported.isEmpty()) "کانال جدیدی در لیست یافت نشد" else "${imported.size} کانال وارد شد"
+                }
+                _toastMessage.tryEmit(msg)
+            }.onFailure { err ->
+                val msg = when (settings.value.language) {
+                    com.example.model.AppLanguage.AR -> "تعذر استيراد القائمة: ${err.message ?: s.unavailable}"
+                    com.example.model.AppLanguage.EN -> "Playlist import failed: ${err.message ?: s.unavailable}"
+                    com.example.model.AppLanguage.FA -> "خطا در وارد کردن لیست: ${err.message ?: s.unavailable}"
+                }
+                _toastMessage.tryEmit(msg)
+            }
+        }
+    }
+
+    fun toggleStreamFavorite(id: Long, currentFavorite: Boolean) {
+        viewModelScope.launch(Dispatchers.IO) {
+            db.customStreamDao().setFavorite(id, !currentFavorite)
+        }
+    }
+
+    fun markStreamPlayed(id: Long) {
+        viewModelScope.launch(Dispatchers.IO) {
+            db.customStreamDao().markPlayed(id, System.currentTimeMillis())
+        }
     }
 
     // Weather & OBD
@@ -606,10 +709,18 @@ class CockpitViewModel(application: Application) : AndroidViewModel(application)
 
     fun checkScreensaverIdleTimeout(nowMs: Long) {
         val s = settings.value
-        if (s.screensaverEnabled && !_screensaverVisible.value) {
-            if (nowMs - lastTouchMs >= s.screensaverIdleSeconds * 1000L) {
-                _screensaverVisible.value = true
-            }
+        if (!s.screensaverEnabled || _screensaverVisible.value || !_isLauncherForeground.value) return
+        val v = vehicleState.value
+        val m = mediaState.value
+        if (v.isInReverse || m.btCallPhase == BtCallPhase.OUTGOING_OR_ACTIVE) return
+
+        val speed = v.speedKmh.value ?: 0
+        val gear = v.gear.value
+        val isDriving = speed > 0 || gear == GearPosition.D || gear == GearPosition.S || gear == GearPosition.R
+        if (s.screensaverDisableWhileDriving && isDriving) return
+
+        if (nowMs - lastTouchMs >= s.screensaverIdleSeconds * 1000L) {
+            _screensaverVisible.value = true
         }
     }
 
@@ -640,6 +751,7 @@ class CockpitViewModel(application: Application) : AndroidViewModel(application)
             )
         } else {
             lastFloatingHidden = null
+            FloatingReturnController.update(enabled = false)
             app.stopService(svcIntent)
         }
     }
@@ -654,8 +766,16 @@ class CockpitViewModel(application: Application) : AndroidViewModel(application)
         callPhase: BtCallPhase,
         foreground: Boolean
     ) {
+        val inCall = callPhase == BtCallPhase.OUTGOING_OR_ACTIVE
+        FloatingReturnController.update(
+            enabled = settings.floatingReturnEnabled,
+            launcherForeground = foreground,
+            hasWindowFocus = _isWindowFocused.value,
+            inReverse = inReverse,
+            inActiveCall = inCall
+        )
         if (!settings.floatingReturnEnabled) return
-        val shouldHide = foreground || inReverse || callPhase == BtCallPhase.OUTGOING_OR_ACTIVE
+        val shouldHide = foreground || _isWindowFocused.value || inReverse || inCall
         if (lastFloatingHidden != shouldHide) {
             lastFloatingHidden = shouldHide
             try {

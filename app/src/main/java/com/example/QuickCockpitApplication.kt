@@ -1,6 +1,8 @@
 package com.example
 
 import android.app.Application
+import android.content.Intent
+import android.os.Build
 import com.example.alerts.AlertEngine
 import com.example.alerts.ArabicAudioManager
 import com.example.data.AppCatalogRepository
@@ -16,6 +18,8 @@ import com.example.media.MediaSourceCoordinator
 import com.example.media.PhoneIntegrationRepository
 import com.example.media.RadioRepository
 import com.example.media.UsbMediaRepository
+import com.example.service.UsbEjectGuardPolicy
+import com.example.service.UsbEjectGuardService
 import com.example.vehicle.CanRepository
 import com.example.vehicle.DiagnosticCenter
 import com.example.vehicle.LogicRepository
@@ -36,6 +40,7 @@ class QuickCockpitApplication : Application() {
     val diagnostics by lazy { DiagnosticCenter() }
     val settingsRepository by lazy { SettingsRepository(this) }
     val tpmsCacheStore by lazy { TpmsCacheStore(this) }
+    val usbEjectGuardPolicy by lazy { UsbEjectGuardPolicy() }
 
     val canRepository by lazy { CanRepository(this, diagnostics, appScope) }
     val logicRepository by lazy { LogicRepository(diagnostics, appScope) }
@@ -58,7 +63,7 @@ class QuickCockpitApplication : Application() {
     }
 
     val usbMediaRepository by lazy { UsbMediaRepository(this, diagnostics, appScope) }
-    val bluetoothRepository by lazy { BluetoothRepository(this, logicRepository, diagnostics) }
+    val bluetoothRepository by lazy { BluetoothRepository(this, logicRepository, diagnostics, appScope) }
     val radioRepository by lazy { RadioRepository(mcuRepository, logicRepository, diagnostics, appScope) }
     val mediaCoordinator by lazy {
         MediaSourceCoordinator(
@@ -76,10 +81,21 @@ class QuickCockpitApplication : Application() {
         PhoneIntegrationRepository(this, bluetoothRepository, diagnostics)
     }
     val appCatalogRepository by lazy {
-        AppCatalogRepository(this, database.appPreferenceDao(), appScope, diagnostics = diagnostics)
+        AppCatalogRepository(
+            context = this,
+            appPreferenceDao = database.appPreferenceDao(),
+            scope = appScope,
+            diagnostics = diagnostics,
+            onExternalLaunch = { usbEjectGuardPolicy.onUserLaunchedExternalApp() }
+        )
     }
     val connectivityRepository by lazy {
-        ConnectivityRepository(this, appCatalogRepository, diagnostics = diagnostics)
+        ConnectivityRepository(
+            context = this,
+            appCatalogRepository = appCatalogRepository,
+            diagnostics = diagnostics,
+            onExternalLaunch = { usbEjectGuardPolicy.onUserLaunchedExternalApp() }
+        )
     }
     val tripRepository by lazy {
         TripRepository(database.tripDao(), database.fuelLogDao(), appScope)
@@ -108,6 +124,19 @@ class QuickCockpitApplication : Application() {
         appCatalogRepository.start()
         connectivityRepository.start()
         tripRepository.start()
+        startUsbEjectGuardService()
+    }
+
+    private fun startUsbEjectGuardService() {
+        try {
+            val svcIntent = Intent(this, UsbEjectGuardService::class.java)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                startForegroundService(svcIntent)
+            } else {
+                startService(svcIntent)
+            }
+        } catch (_: Throwable) {
+        }
     }
 
     private fun installUncaughtCrashLogger() {

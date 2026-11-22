@@ -144,9 +144,11 @@ class VehicleDataCoordinator(
         broker: SystemStateRepository.BrokerState
     ): VehicleState {
         val now = System.currentTimeMillis()
-        val f564 = canSnap.frames[564]?.let { CanSignalDecoder.decodeFrame564(it) }
+        val f564Bytes = canSnap.frames[564]?.takeIf { it.size >= CanSignalDecoder.FRAME_HEADER_BYTES + 5 }
+        val f722Bytes = canSnap.frames[722]?.takeIf { it.size >= CanSignalDecoder.FRAME_HEADER_BYTES + 3 }
+        val f564 = f564Bytes?.let { CanSignalDecoder.decodeFrame564(it) }
         val f577 = canSnap.frames[577]?.let { CanSignalDecoder.decodeFrame577(it) }
-        val f722 = canSnap.frames[722]?.let { CanSignalDecoder.decodeFrame722(it) }
+        val f722 = f722Bytes?.let { CanSignalDecoder.decodeFrame722(it) }
         val f963 = canSnap.frames[963]?.let { CanSignalDecoder.decodeFrame963(it) }
         val f1218 = canSnap.frames[1218]?.let { CanSignalDecoder.decodeFrame1218(it) }
         val odoIcm = canSnap.frames[1219]?.let { CanSignalDecoder.decodeOdometer32Km(it) }
@@ -223,15 +225,17 @@ class VehicleDataCoordinator(
         )
         val tEngine = maxOf(t963, t577)
 
+        val rawBelt564 = f564?.driverSeatbeltSwitchRaw
+        val rawBelt722 = f722?.driverSeatbeltRecognition
         val seatbeltState = evaluator.evaluateDriverSeatbelt(
-            f564SwitchRaw = f564?.driverSeatbeltSwitchRaw,
-            f722RecRaw = f722?.driverSeatbeltRecognition,
+            f564SwitchRaw = rawBelt564,
+            f722RecRaw = rawBelt722,
             invertPolarity = currentSettings.invertSeatbeltPolarity
         )
-        val tSeatbelt = maxOf(t722, t564)
-        if (powerMode == PowerMode.IGNITION_ON && seatbeltState == SeatbeltState.UNKNOWN && !loggedMissingSeatbelt && canRepository.isBound.value) {
+        val tSeatbelt = t564
+        if (powerMode == PowerMode.IGNITION_ON && rawBelt564 == null && !loggedMissingSeatbelt && canRepository.isBound.value) {
             loggedMissingSeatbelt = true
-            diagnostics.log("VehicleDataCoordinator", "INFO", "Driver seatbelt CAN frames (564/722) unavailable on bus")
+            diagnostics.log("VehicleDataCoordinator", "INFO", "Driver seatbelt CAN frame 564 not yet received")
         }
 
         val doors = if (f564 != null) {
@@ -316,10 +320,18 @@ class VehicleDataCoordinator(
             doors = doors,
             driverSeatbelt = SignalValue(
                 seatbeltState,
-                if (seatbeltState != SeatbeltState.UNKNOWN) evaluator.evaluateFreshness(tSeatbelt, now) else SignalStatus.UNAVAILABLE,
+                if (seatbeltState != SeatbeltState.UNKNOWN && tSeatbelt > 0L) evaluator.evaluateFreshness(tSeatbelt, now) else SignalStatus.UNKNOWN,
                 tSeatbelt,
-                if (f722 != null && (f722.driverSeatbeltRecognition == 1 || f722.driverSeatbeltRecognition == 2)) "CAN722" else "CAN564"
+                when {
+                    rawBelt564 != null && rawBelt722 != null -> "CAN564+722"
+                    rawBelt564 != null -> "CAN564"
+                    else -> "NONE"
+                }
             ),
+            driverSeatbelt564Raw = rawBelt564,
+            driverSeatbelt722Raw = rawBelt722,
+            frame564UpdatedAtMs = t564,
+            frame722UpdatedAtMs = t722,
             handbrakeEngaged = SignalValue(f564?.handbrakeEngaged, evaluator.evaluateFreshness(t564, now), t564, "CAN564"),
             brakePedalPressed = SignalValue(f564?.brakePedalPressed, evaluator.evaluateFreshness(t564, now), t564, "CAN564"),
             centralLocked = SignalValue(f564?.flhActuatorLocked, evaluator.evaluateFreshness(t564, now), t564, "CAN564"),

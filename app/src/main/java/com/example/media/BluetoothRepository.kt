@@ -16,19 +16,29 @@ import com.example.model.AdapterHealth
 import com.example.model.CapabilityConfidence
 import com.example.vehicle.DiagnosticCenter
 import com.example.vehicle.LogicRepository
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /**
  * Bluetooth audio, AVRCP/A2DP state, call status, and EasyConnected integration repository.
  * Never touches /dev/goc_serial or unconfirmed BtCtrlManagerService binds.
- * Experimental A2DP acquire is isolated behind owner opt-in and captures previous source for rollback.
+ * Uses AudioManager.dispatchMediaKeyEvent with 50ms DOWN->UP interval and
+ * on-demand `net.easyconn.a2dp.acquire` handshake when Logic sourceId != 3.
  */
 class BluetoothRepository(
     private val context: Context,
     private val logicRepository: LogicRepository,
-    private val diagnostics: DiagnosticCenter
+    private val diagnostics: DiagnosticCenter,
+    private val scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.IO),
+    private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO
 ) {
     data class BtState(
         val btConnected: Boolean = false,
@@ -233,46 +243,86 @@ class BluetoothRepository(
         )
     }
 
-    fun dispatchMediaKey(keyCode: Int): Boolean {
-        return try {
-            val now = SystemClock.uptimeMillis()
-            val down = KeyEvent(now, now, KeyEvent.ACTION_DOWN, keyCode, 0)
-            val up = KeyEvent(now, now, KeyEvent.ACTION_UP, keyCode, 0)
-            audioManager.dispatchMediaKeyEvent(down)
-            audioManager.dispatchMediaKeyEvent(up)
+    private suspend fun ensureBtSourceWithHandshake(): Int? = withContext(ioDispatcher) {
+        val current = logicRepository.querySourceIdSync() ?: logicRepository.state.value.sourceId
+        if (current == 3) return@withContext 3
 
-            // Fallback targeted ACTION_MEDIA_BUTTON for ZhongHong GOC Bluetooth stack
-            try {
-                val btPkgIntent = Intent(Intent.ACTION_MEDIA_BUTTON).apply {
-                    setPackage("com.zhonghong.bluetooth")
-                    putExtra(Intent.EXTRA_KEY_EVENT, down)
-                }
-                context.sendBroadcast(btPkgIntent)
-                val btPkgIntentUp = Intent(Intent.ACTION_MEDIA_BUTTON).apply {
-                    setPackage("com.zhonghong.bluetooth")
-                    putExtra(Intent.EXTRA_KEY_EVENT, up)
-                }
-                context.sendBroadcast(btPkgIntentUp)
-            } catch (_: Throwable) {
+        try {
+            val intent = Intent("net.easyconn.a2dp.acquire").apply {
+                setPackage("com.zhonghong.bluetooth")
             }
+            context.sendBroadcast(intent)
+            diagnostics.log("BluetoothRepository", "INFO", "Sent net.easyconn.a2dp.acquire (currentSource=$current)")
+        } catch (t: Throwable) {
+            diagnostics.log("BluetoothRepository", "WARN", "Failed sending net.easyconn.a2dp.acquire: ${t.message}")
+        }
+
+        // Wait up to 2000ms for Logic getSourceId == 3
+        repeat(20) {
+            delay(100L)
+            val polled = logicRepository.querySourceIdSync() ?: logicRepository.state.value.sourceId
+            if (polled == 3) {
+                diagnostics.log("BluetoothRepository", "INFO", "Logic source became 3 after ${(it + 1) * 100}ms")
+                return@withContext 3
+            }
+        }
+        val finalSrc = logicRepository.querySourceIdSync() ?: logicRepository.state.value.sourceId
+        diagnostics.log("BluetoothRepository", "WARN", "Timeout waiting source=3 after acquire (source=$finalSrc)")
+        finalSrc
+    }
+
+    private suspend fun sendAudioManagerKeyPair(keyCode: Int): Boolean {
+        return try {
+            val downTime = SystemClock.uptimeMillis()
+            val downEvent = KeyEvent(downTime, downTime, KeyEvent.ACTION_DOWN, keyCode, 0)
+            audioManager.dispatchMediaKeyEvent(downEvent)
+            delay(50L)
+            val upTime = maxOf(SystemClock.uptimeMillis(), downTime + 50L)
+            val upEvent = KeyEvent(downTime, upTime, KeyEvent.ACTION_UP, keyCode, 0)
+            audioManager.dispatchMediaKeyEvent(upEvent)
             true
         } catch (t: Throwable) {
-            diagnostics.log("BluetoothRepository", "WARN", "MediaKey($keyCode) failed: ${t.message}")
+            diagnostics.log("BluetoothRepository", "WARN", "dispatchMediaKeyEvent($keyCode) failed: ${t.message}")
             false
         }
     }
 
-    fun playPause(): Boolean {
-        val nextPlaying = !_state.value.isPlaying && !_state.value.audioManagerMusicActive
-        val ok = dispatchMediaKey(KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE)
-        if (ok) {
-            _state.value = _state.value.copy(isPlaying = nextPlaying)
+    fun dispatchMediaKey(keyCode: Int, withHandshake: Boolean = true): Boolean {
+        scope.launch(ioDispatcher) {
+            if (withHandshake) {
+                ensureBtSourceWithHandshake()
+            }
+            sendAudioManagerKeyPair(keyCode)
         }
-        return ok
+        return true
     }
 
-    fun next(): Boolean = dispatchMediaKey(KeyEvent.KEYCODE_MEDIA_NEXT)
-    fun previous(): Boolean = dispatchMediaKey(KeyEvent.KEYCODE_MEDIA_PREVIOUS)
+    fun playPause(): Boolean {
+        scope.launch(ioDispatcher) {
+            ensureBtSourceWithHandshake()
+            val wasActive = runCatching { audioManager.isMusicActive }.getOrDefault(_state.value.audioManagerMusicActive)
+            val sent = sendAudioManagerKeyPair(KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE) // 85
+            if (sent) {
+                delay(180L)
+                val nowActive = runCatching { audioManager.isMusicActive }.getOrDefault(wasActive)
+                if (nowActive == wasActive) {
+                    val fallbackCode = if (wasActive) KeyEvent.KEYCODE_MEDIA_PAUSE else KeyEvent.KEYCODE_MEDIA_PLAY // 127 / 126
+                    diagnostics.log("BluetoothRepository", "INFO", "Key 85 did not flip audio active ($wasActive); sending fallback $fallbackCode")
+                    sendAudioManagerKeyPair(fallbackCode)
+                    delay(120L)
+                }
+            }
+            val finalActive = runCatching { audioManager.isMusicActive }.getOrDefault(!wasActive)
+            _state.value = _state.value.copy(
+                audioManagerMusicActive = finalActive,
+                isPlaying = finalActive
+            )
+        }
+        return true
+    }
+
+    fun next(): Boolean = dispatchMediaKey(KeyEvent.KEYCODE_MEDIA_NEXT, withHandshake = true) // 87
+    fun previous(): Boolean = dispatchMediaKey(KeyEvent.KEYCODE_MEDIA_PREVIOUS, withHandshake = true) // 88
 
     /**
      * Opt-in experimental factory A2DP acquire with previous-source capture for rollback.

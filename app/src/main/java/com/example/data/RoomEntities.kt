@@ -70,7 +70,11 @@ data class RadioFavoriteEntity(
 data class CustomStreamEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
     val name: String,
-    val url: String
+    val url: String,
+    val groupTitle: String = "",
+    val logoUrl: String = "",
+    val isFavorite: Boolean = false,
+    val lastPlayedMs: Long = 0L
 )
 
 @Entity(tableName = "steering_mappings")

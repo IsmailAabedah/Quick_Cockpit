@@ -37,7 +37,8 @@ class AppCatalogRepository(
     private val appPreferenceDao: AppPreferenceDao,
     private val scope: CoroutineScope,
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
-    private val diagnostics: DiagnosticCenter? = null
+    private val diagnostics: DiagnosticCenter? = null,
+    private val onExternalLaunch: (() -> Unit)? = null
 ) {
     companion object {
         const val FACTORY_HOME_PKG = "com.zhonghong.launcher"
@@ -222,6 +223,7 @@ class AppCatalogRepository(
                 addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             }
             if (intent.resolveActivity(context.packageManager) != null) {
+                onExternalLaunch?.invoke()
                 context.startActivity(intent)
                 true
             } else false
@@ -277,6 +279,7 @@ class AppCatalogRepository(
         for (intent in candidates) {
             try {
                 if (intent.resolveActivity(pm) != null) {
+                    onExternalLaunch?.invoke()
                     context.startActivity(intent)
                     return true
                 }
@@ -300,6 +303,7 @@ class AppCatalogRepository(
         return try {
             val geo = Intent(Intent.ACTION_VIEW, Uri.parse("geo:0,0")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             if (geo.resolveActivity(context.packageManager) != null) {
+                onExternalLaunch?.invoke()
                 context.startActivity(geo)
                 true
             } else false
@@ -317,6 +321,7 @@ class AppCatalogRepository(
                 addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             }
             if (ecIntent.resolveActivity(context.packageManager) != null) {
+                onExternalLaunch?.invoke()
                 context.startActivity(ecIntent)
                 return true
             }
@@ -342,6 +347,7 @@ class AppCatalogRepository(
                 data = Uri.parse("package:$packageName")
                 addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             }
+            onExternalLaunch?.invoke()
             context.startActivity(intent)
         } catch (_: Throwable) {
         }
@@ -352,6 +358,7 @@ class AppCatalogRepository(
             val intent = Intent(Intent.ACTION_DELETE, Uri.parse("package:$packageName")).apply {
                 addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             }
+            onExternalLaunch?.invoke()
             context.startActivity(intent)
         } catch (_: Throwable) {
         }
@@ -369,6 +376,7 @@ class AppCatalogRepository(
                 addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_GRANT_READ_URI_PERMISSION)
             }
             if (intent.resolveActivity(context.packageManager) != null) {
+                onExternalLaunch?.invoke()
                 context.startActivity(intent)
                 true
             } else false

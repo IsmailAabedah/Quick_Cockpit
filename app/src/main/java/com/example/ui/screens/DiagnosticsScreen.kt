@@ -2,6 +2,7 @@ package com.example.ui.screens
 
 import android.content.Intent
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -41,6 +42,8 @@ import com.example.model.AppLanguage
 import com.example.model.DiagnosticLogEntry
 import com.example.model.LauncherSettings
 import com.example.model.RawCanFrameDebug
+import com.example.model.SeatbeltState
+import com.example.model.VehicleState
 import com.example.ui.strings.CockpitStrings
 import com.example.ui.theme.CockpitColors
 import com.example.vehicle.SimulationPreset
@@ -52,12 +55,14 @@ import java.util.Locale
 @Composable
 fun DiagnosticsScreen(
     settings: LauncherSettings,
+    vehicleState: VehicleState,
     adapters: List<AdapterDiagnosticInfo>,
     rawFrames: List<RawCanFrameDebug>,
     logs: List<DiagnosticLogEntry>,
     logFileStats: Pair<Int, Long>,
     strings: CockpitStrings,
     onToggleSimulationMode: (Boolean) -> Unit,
+    onToggleInvertSeatbelt: (Boolean) -> Unit,
     onApplySimPreset: (SimulationPreset) -> Unit,
     onToggleSimDoor: (String) -> Unit,
     onToggleSimLight: (String) -> Unit,
@@ -81,6 +86,7 @@ fun DiagnosticsScreen(
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(14.dp))
                 .background(MaterialTheme.colorScheme.surface)
+                .border(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f), RoundedCornerShape(14.dp))
                 .padding(horizontal = 12.dp, vertical = 8.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically
@@ -147,6 +153,7 @@ fun DiagnosticsScreen(
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(14.dp))
                     .background(CockpitColors.StatusWarning.copy(alpha = 0.12f))
+                    .border(1.dp, CockpitColors.StatusWarning.copy(alpha = 0.45f), RoundedCornerShape(14.dp))
                     .padding(10.dp),
                 verticalArrangement = Arrangement.spacedBy(6.dp)
             ) {
@@ -183,9 +190,73 @@ fun DiagnosticsScreen(
                     .fillMaxHeight()
                     .clip(RoundedCornerShape(14.dp))
                     .background(MaterialTheme.colorScheme.surface)
+                    .border(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f), RoundedCornerShape(14.dp))
                     .padding(10.dp),
                 verticalArrangement = Arrangement.spacedBy(6.dp)
             ) {
+                item {
+                    val beltStateText = when (vehicleState.driverSeatbelt.value) {
+                        SeatbeltState.BUCKLED -> strings.seatbeltBuckled
+                        SeatbeltState.UNBUCKLED -> strings.seatbeltUnbuckled
+                        else -> "—"
+                    }
+                    val beltColor = when (vehicleState.driverSeatbelt.value) {
+                        SeatbeltState.BUCKLED -> CockpitColors.StatusGood
+                        SeatbeltState.UNBUCKLED -> CockpitColors.StatusCritical
+                        else -> CockpitColors.StatusMuted
+                    }
+                    val raw564Text = vehicleState.driverSeatbelt564Raw?.toString() ?: "null"
+                    val raw722Text = vehicleState.driverSeatbelt722Raw?.toString() ?: "null"
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f))
+                            .padding(10.dp)
+                            .testTag("diag_seatbelt_raw_card"),
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = strings.seatbeltRawDiagTitle,
+                                style = MaterialTheme.typography.labelLarge,
+                                fontWeight = FontWeight.Bold
+                            )
+                            Text(
+                                text = beltStateText,
+                                style = MaterialTheme.typography.labelLarge,
+                                fontWeight = FontWeight.Bold,
+                                color = beltColor
+                            )
+                        }
+                        Text(
+                            text = "CAN 564 [b4.bit4 len1]: $raw564Text • CAN 722 [b2.bit0 len2]: $raw722Text",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = "${strings.seatbeltPolarityInvert} (${if (settings.invertSeatbeltPolarity) "1=Buckled" else "0=Buckled"})",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.weight(1f)
+                            )
+                            Switch(
+                                checked = settings.invertSeatbeltPolarity,
+                                onCheckedChange = onToggleInvertSeatbelt,
+                                modifier = Modifier.testTag("diag_seatbelt_invert_switch")
+                            )
+                        }
+                    }
+                }
                 item {
                     Text(
                         text = when (lang) {
@@ -243,6 +314,7 @@ fun DiagnosticsScreen(
                     .fillMaxHeight()
                     .clip(RoundedCornerShape(14.dp))
                     .background(MaterialTheme.colorScheme.surface)
+                    .border(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f), RoundedCornerShape(14.dp))
                     .padding(10.dp),
                 verticalArrangement = Arrangement.spacedBy(4.dp)
             ) {

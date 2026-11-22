@@ -24,6 +24,7 @@ data class AppInfo(
 )
 
 data class ConnectivityState(
+    val bluetoothEnabled: Boolean = false,
     val bluetoothConnected: Boolean = false,
     val bluetoothDeviceName: String = "",
     val wifiEnabled: Boolean = false,

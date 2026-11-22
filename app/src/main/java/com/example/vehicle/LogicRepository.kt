@@ -53,12 +53,16 @@ class LogicRepository(
     )
 
     data class LogicMediaButtonEvent(val keyCode: Int, val sourceId: Int, val timestampMs: Long)
+    data class LogicSourceChangedEvent(val newSourceId: Int, val extraCode: Int, val timestampMs: Long)
 
     private val _state = MutableStateFlow(LogicState())
     val state: StateFlow<LogicState> = _state.asStateFlow()
 
     private val _mediaButtons = MutableSharedFlow<LogicMediaButtonEvent>(extraBufferCapacity = 16)
     val mediaButtons: SharedFlow<LogicMediaButtonEvent> = _mediaButtons.asSharedFlow()
+
+    private val _sourceChangedEvents = MutableSharedFlow<LogicSourceChangedEvent>(extraBufferCapacity = 16)
+    val sourceChangedEvents: SharedFlow<LogicSourceChangedEvent> = _sourceChangedEvents.asSharedFlow()
 
     @Volatile
     private var logicBinder: IBinder? = null
@@ -128,6 +132,20 @@ class LogicRepository(
             setCmd("releaseSourceId", sourceId.toString(), "")
             refreshSnapshot()
         }
+    }
+
+    /**
+     * Synchronously queries `getSourceId` from _logic_service (must be called off main/inside IO or worker).
+     * Returns null if Logic binder is currently unavailable.
+     */
+    fun querySourceIdSync(): Int? {
+        val binder = logicBinder ?: return null
+        if (!binder.isBinderAlive) return null
+        val src = getValue("getSourceId", "").toIntOrNull()
+        if (src != null) {
+            _state.value = _state.value.copy(connected = true, sourceId = src)
+        }
+        return src
     }
 
     fun refreshSnapshot() {
@@ -264,7 +282,7 @@ class LogicRepository(
         }
     }
 
-    private fun handleEvent(event: String, value: String, extra: String) {
+    internal fun handleEvent(event: String, value: String, extra: String) {
         val cur = _state.value
         when (event) {
             "onAccStateChanged" -> _state.value = cur.copy(accOn = value.equals("true", true))
@@ -274,8 +292,15 @@ class LogicRepository(
             "onAuxStateChanged" -> _state.value = cur.copy(auxActive = value.equals("true", true))
             "onSourceChanged" -> {
                 val newSrc = value.toIntOrNull() ?: cur.sourceId
-                val prevSrc = extra.toIntOrNull() ?: cur.sourceId
-                _state.value = cur.copy(sourceId = newSrc, previousSourceId = prevSrc)
+                val extraCode = extra.toIntOrNull() ?: cur.sourceId
+                _state.value = cur.copy(sourceId = newSrc, previousSourceId = extraCode)
+                _sourceChangedEvents.tryEmit(
+                    LogicSourceChangedEvent(
+                        newSourceId = newSrc,
+                        extraCode = extraCode,
+                        timestampMs = System.currentTimeMillis()
+                    )
+                )
             }
             "onThirdSourceChanged" -> {
                 val third = value.toIntOrNull() ?: cur.thirdSourceId

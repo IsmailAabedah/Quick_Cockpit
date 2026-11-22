@@ -1,6 +1,7 @@
 package com.example.ui.screens
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -24,8 +25,10 @@ import com.example.data.ObdDiagnosticState
 import com.example.model.AppLanguage
 import com.example.model.EngineRunningState
 import com.example.model.LauncherSettings
+import com.example.model.PowerMode
 import com.example.model.SeatbeltState
 import com.example.model.VehicleState
+import com.example.model.WheelPosition
 import com.example.ui.components.QuickVehicleGraphic
 import com.example.ui.strings.CockpitStrings
 import com.example.ui.theme.CockpitColors
@@ -61,8 +64,9 @@ fun VehicleDetailsScreen(
             modifier = Modifier
                 .weight(0.85f)
                 .fillMaxHeight()
-                .clip(RoundedCornerShape(16.dp))
+                .clip(RoundedCornerShape(14.dp))
                 .background(MaterialTheme.colorScheme.surface)
+                .border(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f), RoundedCornerShape(14.dp))
                 .padding(10.dp),
             verticalArrangement = Arrangement.spacedBy(6.dp)
         ) {
@@ -78,7 +82,7 @@ fun VehicleDetailsScreen(
             QuickVehicleGraphic(
                 vehicleState = vehicleState,
                 animationIntensity = settings.animationIntensity,
-                hintLabel = strings.dragToRotateHint,
+                hintLabel = null,
                 modifier = Modifier.weight(1f).fillMaxWidth()
             )
             OutlinedButton(onClick = onOpenFactoryCarSettings, modifier = Modifier.fillMaxWidth()) {
@@ -101,13 +105,20 @@ fun VehicleDetailsScreen(
                         AppLanguage.FA -> "سیستم محرکه و ایمنی (خواندن CAN)"
                     }
                 ) {
+                    val pwrLabel = when (vehicleState.powerMode.value) {
+                        PowerMode.IGNITION_ON -> strings.ignitionOn
+                        PowerMode.ACC -> strings.accOn
+                        PowerMode.CRANKING -> strings.cranking
+                        PowerMode.OFF -> strings.powerOff
+                        else -> "--"
+                    }
                     InfoRow(
                         when (lang) {
                             AppLanguage.AR -> "وضع الطاقة"
                             AppLanguage.EN -> "Power Mode"
                             AppLanguage.FA -> "وضعیت سوئیچ"
                         },
-                        vehicleState.powerMode.value?.name ?: "--"
+                        pwrLabel
                     )
                     InfoRow(
                         when (lang) {
@@ -126,7 +137,7 @@ fun VehicleDetailsScreen(
                         when (vehicleState.driverSeatbelt.value) {
                             SeatbeltState.BUCKLED -> strings.seatbeltBuckled
                             SeatbeltState.UNBUCKLED -> strings.seatbeltUnbuckled
-                            else -> strings.unavailable
+                            else -> "—"
                         },
                         valueColor = when (vehicleState.driverSeatbelt.value) {
                             SeatbeltState.BUCKLED -> CockpitColors.StatusGood
@@ -205,26 +216,37 @@ fun VehicleDetailsScreen(
                         Text(strings.tpmsUnconfigured, color = CockpitColors.StatusMuted)
                     } else {
                         vehicleState.tpms.wheels.forEach { w ->
+                            val wheelLabel = when (lang) {
+                                AppLanguage.AR -> when (w.position) {
+                                    WheelPosition.FL -> "الأمامي الأيسر"
+                                    WheelPosition.FR -> "الأمامي الأيمن"
+                                    WheelPosition.RL -> "الخلفي الأيسر"
+                                    WheelPosition.RR -> "الخلفي الأيمن"
+                                }
+                                AppLanguage.FA -> when (w.position) {
+                                    WheelPosition.FL -> "جلو چپ"
+                                    WheelPosition.FR -> "جلو راست"
+                                    WheelPosition.RL -> "عقب چپ"
+                                    WheelPosition.RR -> "عقب راست"
+                                }
+                                AppLanguage.EN -> w.position.name
+                            }
                             val p = when {
-                                w.sensorError -> strings.tpmsSensorFault
+                                w.sensorError -> "--"
                                 w.pressureBar != null -> NumeralFormatter.formatPressure(w.pressureBar, settings.pressureUnit, settings.numeralStyle)
-                                else -> strings.tpmsNotReady
+                                else -> "--"
                             }
                             val t = if (w.temperatureC != null) {
                                 NumeralFormatter.formatTemp(w.temperatureC.toDouble(), settings.useFahrenheit, settings.numeralStyle)
                             } else "--"
-                            val badges = buildList {
-                                if (w.isCached && w.pressureBar != null) add(strings.tpmsCachedBadge)
-                                if (w.airLeakError) add("⚠")
-                                if (w.lowBattery) add("🔋")
-                            }.joinToString(" ")
+                            val statusText = strings.tpmsWheelConditionLabel(w)
                             val col = when {
-                                w.sensorError || w.airLeakError -> CockpitColors.StatusCritical
-                                w.isCached && w.pressureBar != null -> CockpitColors.StatusWarning
+                                w.sensorError || w.airLeakError || w.pressureStatus == 1 || w.pressureStatus == 4 -> CockpitColors.StatusCritical
+                                w.pressureStatus == 2 || w.pressureStatus == 3 || w.lowBattery || (w.isCached && w.pressureBar != null) -> CockpitColors.StatusWarning
                                 w.isReady -> CockpitColors.StatusGood
                                 else -> MaterialTheme.colorScheme.onSurfaceVariant
                             }
-                            InfoRow(w.position.name, "$p • $t ${if (badges.isNotBlank()) "($badges)" else ""}".trim(), col)
+                            InfoRow(wheelLabel, "$p • $t • $statusText", col)
                         }
                     }
                 }
@@ -323,6 +345,7 @@ private fun SectionCard(title: String, content: @Composable () -> Unit) {
             .fillMaxWidth()
             .clip(RoundedCornerShape(14.dp))
             .background(MaterialTheme.colorScheme.surface)
+            .border(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f), RoundedCornerShape(14.dp))
             .padding(12.dp),
         verticalArrangement = Arrangement.spacedBy(4.dp)
     ) {

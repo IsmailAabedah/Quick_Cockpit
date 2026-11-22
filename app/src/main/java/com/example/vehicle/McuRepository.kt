@@ -4,6 +4,7 @@ import android.os.Binder
 import android.os.IBinder
 import android.os.Parcel
 import com.example.model.AdapterHealth
+import com.example.model.AudioEqPreset
 import com.example.model.CapabilityConfidence
 import com.example.model.McuAudioSettings
 import kotlinx.coroutines.CoroutineDispatcher
@@ -236,6 +237,13 @@ class McuRepository(
         }
         readDomain2Sound()
         return true
+    }
+
+    suspend fun applyEqPreset(preset: AudioEqPreset): Boolean {
+        val bassOk = writeConfirmedSoundKey("bass", preset.bass)
+        val midOk = writeConfirmedSoundKey("SYS_MID", preset.mid)
+        val trebOk = writeConfirmedSoundKey("treb", preset.treble)
+        return bassOk || midOk || trebOk
     }
 
     suspend fun restoreInitialAudioSettings(): Boolean {

@@ -1,12 +1,20 @@
 package com.example.service
 
 import android.accessibilityservice.AccessibilityService
+import android.animation.ValueAnimator
 import android.annotation.SuppressLint
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
 import android.app.Service
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
+import android.graphics.Color
 import android.graphics.PixelFormat
+import android.graphics.drawable.GradientDrawable
+import android.hardware.usb.UsbManager
 import android.os.Build
 import android.os.IBinder
 import android.provider.Settings
@@ -15,9 +23,23 @@ import android.view.MotionEvent
 import android.view.View
 import android.view.WindowManager
 import android.view.accessibility.AccessibilityEvent
+import android.view.animation.DecelerateInterpolator
 import android.widget.ImageView
+import androidx.core.content.ContextCompat
 import com.example.MainActivity
+import com.example.QuickCockpitApplication
 import com.example.R
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import kotlin.math.abs
 
 class BootCompletedReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent?) {
@@ -50,19 +72,64 @@ class CockpitAccessibilityService : AccessibilityService() {
     fun triggerRecents() = performGlobalAction(GLOBAL_ACTION_RECENTS)
 }
 
+data class FloatingReturnPolicyState(
+    val enabled: Boolean = false,
+    val launcherForeground: Boolean = true,
+    val hasWindowFocus: Boolean = true,
+    val inReverse: Boolean = false,
+    val inActiveCall: Boolean = false
+) {
+    val shouldBeVisible: Boolean
+        get() = enabled && !launcherForeground && !hasWindowFocus && !inReverse && !inActiveCall
+}
+
+object FloatingReturnController {
+    private val _state = MutableStateFlow(FloatingReturnPolicyState())
+    val state = _state.asStateFlow()
+
+    fun update(
+        enabled: Boolean? = null,
+        launcherForeground: Boolean? = null,
+        hasWindowFocus: Boolean? = null,
+        inReverse: Boolean? = null,
+        inActiveCall: Boolean? = null
+    ) {
+        _state.update { cur ->
+            cur.copy(
+                enabled = enabled ?: cur.enabled,
+                launcherForeground = launcherForeground ?: cur.launcherForeground,
+                hasWindowFocus = hasWindowFocus ?: cur.hasWindowFocus,
+                inReverse = inReverse ?: cur.inReverse,
+                inActiveCall = inActiveCall ?: cur.inActiveCall
+            )
+        }
+    }
+
+    fun reset() {
+        _state.value = FloatingReturnPolicyState()
+    }
+}
+
 /**
  * Smart floating return-to-launcher button.
  * Only visible outside Quick Cockpit when owner enables it and SYSTEM_ALERT_WINDOW is granted;
- * automatically hides whenever Quick Cockpit is in the foreground, in reverse gear, or in a call.
+ * hides immediately (0ms) whenever Quick Cockpit is in the foreground, focused, in reverse gear,
+ * or in an active call, and uses a 450ms show debounce so gear shifts never cause flashes.
  */
 class FloatingReturnService : Service() {
     companion object {
         const val ACTION_SET_HIDDEN = "com.example.FLOATING_SET_HIDDEN"
         const val EXTRA_HIDDEN = "hidden"
+        private const val SHOW_DEBOUNCE_MS = 450L
     }
 
+    private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    private var debounceJob: Job? = null
+    private var snapAnimator: ValueAnimator? = null
     private var windowManager: WindowManager? = null
     private var buttonView: ImageView? = null
+    private var layoutParams: WindowManager.LayoutParams? = null
+    private var forcedHidden: Boolean = false
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -74,11 +141,24 @@ class FloatingReturnService : Service() {
             return
         }
         windowManager = getSystemService(Context.WINDOW_SERVICE) as? WindowManager
+        val density = resources.displayMetrics.density
+        val sizePx = (52f * density).toInt().coerceIn(72, 128)
+        val padPx = (8f * density).toInt()
+        val marginPx = (12f * density).toInt()
+
+        val pillBg = GradientDrawable().apply {
+            shape = GradientDrawable.OVAL
+            setColor(Color.argb(225, 16, 26, 46))
+            setStroke((1.5f * density).toInt().coerceAtLeast(1), Color.argb(210, 56, 189, 248))
+        }
+
         val img = ImageView(this).apply {
             setImageResource(R.mipmap.ic_launcher_round)
-            alpha = 0.88f
-            setPadding(8, 8, 8, 8)
-            visibility = View.GONE // Starts hidden until explicitly shown outside launcher
+            background = pillBg
+            alpha = 0.92f
+            setPadding(padPx, padPx, padPx, padPx)
+            elevation = 8f * density
+            visibility = View.GONE // Starts hidden until controller confirms outside launcher
             contentDescription = "العودة إلى واجهة Quick Cockpit"
         }
 
@@ -89,46 +169,62 @@ class FloatingReturnService : Service() {
             WindowManager.LayoutParams.TYPE_PHONE
         }
 
+        val screenWidth = resources.displayMetrics.widthPixels.coerceAtLeast(sizePx + marginPx * 2)
+        val screenHeight = resources.displayMetrics.heightPixels.coerceAtLeast(sizePx + marginPx * 2)
+
         val params = WindowManager.LayoutParams(
-            106,
-            106,
+            sizePx,
+            sizePx,
             type,
-            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE,
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
             PixelFormat.TRANSLUCENT
         ).apply {
-            gravity = Gravity.TOP or Gravity.END
-            x = 16
-            y = 110
+            gravity = Gravity.TOP or Gravity.START
+            x = screenWidth - sizePx - marginPx
+            y = (screenHeight * 0.24f).toInt().coerceIn(marginPx, screenHeight - sizePx - marginPx)
         }
+        layoutParams = params
 
         var downX = 0f
         var downY = 0f
         var startX = 0
         var startY = 0
         img.setOnTouchListener { _, event ->
-            when (event.action) {
+            when (event.actionMasked) {
                 MotionEvent.ACTION_DOWN -> {
+                    snapAnimator?.cancel()
                     downX = event.rawX
                     downY = event.rawY
                     startX = params.x
                     startY = params.y
+                    img.alpha = 1f
                     true
                 }
                 MotionEvent.ACTION_MOVE -> {
-                    params.x = startX - (event.rawX - downX).toInt()
-                    params.y = startY + (event.rawY - downY).toInt()
+                    val curW = resources.displayMetrics.widthPixels.coerceAtLeast(sizePx + marginPx * 2)
+                    val curH = resources.displayMetrics.heightPixels.coerceAtLeast(sizePx + marginPx * 2)
+                    params.x = (startX + (event.rawX - downX).toInt()).coerceIn(0, curW - sizePx)
+                    params.y = (startY + (event.rawY - downY).toInt()).coerceIn(marginPx, curH - sizePx - marginPx)
                     try {
                         windowManager?.updateViewLayout(img, params)
                     } catch (_: Throwable) {
                     }
                     true
                 }
-                MotionEvent.ACTION_UP -> {
-                    if (kotlin.math.abs(event.rawX - downX) < 12f && kotlin.math.abs(event.rawY - downY) < 12f) {
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                    img.alpha = 0.92f
+                    val moved = abs(event.rawX - downX) > 14f || abs(event.rawY - downY) > 14f
+                    if (!moved && event.actionMasked == MotionEvent.ACTION_UP) {
                         val homeIntent = Intent(this, MainActivity::class.java).apply {
-                            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT)
+                            addFlags(
+                                Intent.FLAG_ACTIVITY_NEW_TASK or
+                                    Intent.FLAG_ACTIVITY_REORDER_TO_FRONT or
+                                    Intent.FLAG_ACTIVITY_SINGLE_TOP
+                            )
                         }
                         startActivity(homeIntent)
+                    } else {
+                        snapToNearestEdge(img, params, sizePx, marginPx)
                     }
                     true
                 }
@@ -139,25 +235,245 @@ class FloatingReturnService : Service() {
         try {
             windowManager?.addView(img, params)
             buttonView = img
+            observeController()
         } catch (_: Throwable) {
             stopSelf()
         }
     }
 
+    private fun snapToNearestEdge(
+        view: View,
+        params: WindowManager.LayoutParams,
+        sizePx: Int,
+        marginPx: Int
+    ) {
+        val screenWidth = resources.displayMetrics.widthPixels.coerceAtLeast(sizePx + marginPx * 2)
+        val center = params.x + sizePx / 2
+        val targetX = if (center < screenWidth / 2) marginPx else (screenWidth - sizePx - marginPx)
+        snapAnimator?.cancel()
+        snapAnimator = ValueAnimator.ofInt(params.x, targetX).apply {
+            duration = 220L
+            interpolator = DecelerateInterpolator()
+            addUpdateListener { anim ->
+                params.x = anim.animatedValue as Int
+                try {
+                    if (view.isAttachedToWindow) {
+                        windowManager?.updateViewLayout(view, params)
+                    }
+                } catch (_: Throwable) {
+                }
+            }
+            start()
+        }
+    }
+
+    private fun observeController() {
+        serviceScope.launch {
+            FloatingReturnController.state.collect { policy ->
+                debounceJob?.cancel()
+                val allowShow = policy.shouldBeVisible && !forcedHidden
+                if (!allowShow) {
+                    // Instantaneous 0ms hide so it never flashes inside the launcher or during gear shifts
+                    buttonView?.visibility = View.GONE
+                } else {
+                    debounceJob = serviceScope.launch {
+                        delay(SHOW_DEBOUNCE_MS)
+                        val latest = FloatingReturnController.state.value
+                        if (latest.shouldBeVisible && !forcedHidden) {
+                            buttonView?.visibility = View.VISIBLE
+                        } else {
+                            buttonView?.visibility = View.GONE
+                        }
+                    }
+                }
+            }
+        }
+    }
+
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         if (intent?.action == ACTION_SET_HIDDEN) {
-            val hidden = intent.getBooleanExtra(EXTRA_HIDDEN, false)
-            buttonView?.visibility = if (hidden) View.GONE else View.VISIBLE
+            forcedHidden = intent.getBooleanExtra(EXTRA_HIDDEN, false)
+            debounceJob?.cancel()
+            val policy = FloatingReturnController.state.value
+            if (forcedHidden || !policy.shouldBeVisible) {
+                buttonView?.visibility = View.GONE
+            } else {
+                debounceJob = serviceScope.launch {
+                    delay(SHOW_DEBOUNCE_MS)
+                    val latest = FloatingReturnController.state.value
+                    if (!forcedHidden && latest.shouldBeVisible) {
+                        buttonView?.visibility = View.VISIBLE
+                    }
+                }
+            }
         }
         return START_NOT_STICKY
     }
 
     override fun onDestroy() {
+        debounceJob?.cancel()
+        snapAnimator?.cancel()
+        serviceScope.cancel()
         try {
             buttonView?.let { windowManager?.removeView(it) }
         } catch (_: Throwable) {
         }
         buttonView = null
+        layoutParams = null
+        super.onDestroy()
+    }
+}
+
+/**
+ * Foreground service dynamically monitoring USB eject / unmount / detachment and ZhongHong
+ * `onSourceChanged(0, 4099)` events so ejecting a USB drive returns the user cleanly to
+ * Quick Cockpit (500ms + 1500ms retry) if they were in the launcher, without pulling them out of
+ * other active apps and without issuing any setSourceId/releaseSourceId commands.
+ */
+class UsbEjectGuardService : Service() {
+    companion object {
+        private const val CHANNEL_ID = "quick_cockpit_usb_guard"
+        private const val NOTIFICATION_ID = 4099
+        private const val FIRST_DELAY_MS = 500L
+        private const val RETRY_DELTA_MS = 1_000L // total 1500ms after trigger
+    }
+
+    private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    private var recoveryJob: Job? = null
+    private var mediaReceiverRegistered = false
+    private var usbReceiverRegistered = false
+
+    private val ejectReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context?, intent: Intent?) {
+            val action = intent?.action ?: return
+            onEjectSignalDetected(action)
+        }
+    }
+
+    override fun onBind(intent: Intent?): IBinder? = null
+
+    override fun onCreate() {
+        super.onCreate()
+        startForegroundCompat()
+        registerDynamicReceivers()
+        observeLogicRadioFallback()
+    }
+
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        return START_STICKY
+    }
+
+    private fun startForegroundCompat() {
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                val nm = getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager
+                val channel = NotificationChannel(
+                    CHANNEL_ID,
+                    "USB Guard",
+                    NotificationManager.IMPORTANCE_MIN
+                ).apply {
+                    setShowBadge(false)
+                }
+                nm?.createNotificationChannel(channel)
+            }
+            val builder = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                Notification.Builder(this, CHANNEL_ID)
+            } else {
+                @Suppress("DEPRECATION")
+                Notification.Builder(this)
+            }
+            val notification = builder
+                .setSmallIcon(R.mipmap.ic_launcher)
+                .setContentTitle(getString(R.string.app_name))
+                .setContentText("USB & Launcher Guard Active")
+                .setOngoing(true)
+                .build()
+            startForeground(NOTIFICATION_ID, notification)
+        } catch (_: Throwable) {
+        }
+    }
+
+    private fun registerDynamicReceivers() {
+        val mediaFilter = IntentFilter().apply {
+            addAction(Intent.ACTION_MEDIA_EJECT)
+            addAction(Intent.ACTION_MEDIA_UNMOUNTED)
+            addAction(Intent.ACTION_MEDIA_REMOVED)
+            addDataScheme("file")
+        }
+        try {
+            ContextCompat.registerReceiver(this, ejectReceiver, mediaFilter, ContextCompat.RECEIVER_EXPORTED)
+            mediaReceiverRegistered = true
+        } catch (_: Throwable) {
+        }
+
+        val usbFilter = IntentFilter().apply {
+            addAction(UsbManager.ACTION_USB_DEVICE_DETACHED)
+        }
+        try {
+            ContextCompat.registerReceiver(this, ejectReceiver, usbFilter, ContextCompat.RECEIVER_EXPORTED)
+            usbReceiverRegistered = true
+        } catch (_: Throwable) {
+        }
+    }
+
+    private fun observeLogicRadioFallback() {
+        val app = application as? QuickCockpitApplication ?: return
+        serviceScope.launch {
+            app.logicRepository.sourceChangedEvents.collect { evt ->
+                if (evt.newSourceId == 0 && evt.extraCode == 4099) {
+                    onEjectSignalDetected("Logic.onSourceChanged(0,4099)")
+                }
+            }
+        }
+    }
+
+    private fun onEjectSignalDetected(reason: String) {
+        val app = application as? QuickCockpitApplication ?: return
+        val now = System.currentTimeMillis()
+        if (!app.usbEjectGuardPolicy.shouldRecoverOnUsbEject(now)) {
+            app.diagnostics.log("UsbEjectGuardService", "INFO", "Ignored $reason (launcher not recent or external app active)")
+            return
+        }
+        if (recoveryJob?.isActive == true) return
+        app.diagnostics.log("UsbEjectGuardService", "INFO", "Armed launcher recovery for $reason")
+
+        recoveryJob = serviceScope.launch {
+            delay(FIRST_DELAY_MS)
+            val t1 = System.currentTimeMillis()
+            if (!app.usbEjectGuardPolicy.isForeground && app.usbEjectGuardPolicy.shouldRecoverOnUsbEject(t1)) {
+                bringLauncherToFront()
+            }
+            delay(RETRY_DELTA_MS)
+            val t2 = System.currentTimeMillis()
+            if (!app.usbEjectGuardPolicy.isForeground && app.usbEjectGuardPolicy.shouldRecoverOnUsbEject(t2)) {
+                bringLauncherToFront()
+            }
+        }
+    }
+
+    private fun bringLauncherToFront() {
+        try {
+            val intent = Intent(this, MainActivity::class.java).apply {
+                addFlags(
+                    Intent.FLAG_ACTIVITY_NEW_TASK or
+                        Intent.FLAG_ACTIVITY_REORDER_TO_FRONT or
+                        Intent.FLAG_ACTIVITY_SINGLE_TOP
+                )
+            }
+            startActivity(intent)
+        } catch (_: Throwable) {
+        }
+    }
+
+    override fun onDestroy() {
+        recoveryJob?.cancel()
+        if (mediaReceiverRegistered || usbReceiverRegistered) {
+            try {
+                unregisterReceiver(ejectReceiver)
+            } catch (_: Throwable) {
+            }
+        }
+        serviceScope.cancel()
         super.onDestroy()
     }
 }

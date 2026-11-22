@@ -35,6 +35,8 @@
 
     <!-- Optional startup awareness; HOME category remains primary launcher mechanism -->
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
 
     <uses-feature android:name="android.hardware.bluetooth" android:required="false" />
     <uses-feature android:name="android.hardware.location.gps" android:required="false" />
@@ -65,6 +67,7 @@
         android:roundIcon="@mipmap/ic_launcher_round"
         android:supportsRtl="true"
         android:theme="@style/Theme.MyApplication"
+        android:usesCleartextTraffic="true"
         tools:targetApi="31">
 
         <activity
@@ -92,6 +95,15 @@
         <service
             android:name=".service.FloatingReturnService"
             android:exported="false" />
+
+        <service
+            android:name=".service.UsbEjectGuardService"
+            android:exported="false"
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="Dynamic USB eject and audio source fallback guard to restore the car launcher foreground" />
+        </service>
 
         <service
             android:name=".service.CockpitAccessibilityService"

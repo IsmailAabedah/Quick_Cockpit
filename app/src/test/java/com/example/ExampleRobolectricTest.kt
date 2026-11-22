@@ -53,6 +53,8 @@ class ExampleRobolectricTest {
         composeTestRule.onNodeWithTag("nav_diagnostics").performClick()
         composeTestRule.waitForIdle()
         composeTestRule.onNodeWithTag("diag_sim_switch").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("diag_seatbelt_raw_card").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("diag_seatbelt_invert_switch").assertIsDisplayed()
         composeTestRule.onNodeWithTag("diag_export_zip_btn").assertIsDisplayed()
         composeTestRule.onNodeWithTag("diag_export_usb_btn").assertIsDisplayed()
     }

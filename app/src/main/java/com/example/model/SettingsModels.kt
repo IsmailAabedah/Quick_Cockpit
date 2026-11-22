@@ -12,9 +12,25 @@ enum class DashboardLayoutType {
 enum class ThemePalette {
     OBSIDIAN_SPORT,
     MIDNIGHT_LUXURY,
+    ROYAL_SAPPHIRE,
+    CHAMPAGNE_TITANIUM,
+    CARBON_AMBER,
     DAYLIGHT_SILVER,
     EMERALD_DRIVE,
     CUSTOM_ACCENT
+}
+
+enum class AudioEqPreset(
+    val bass: Int,
+    val mid: Int,
+    val treble: Int
+) {
+    STANDARD(bass = 7, mid = 7, treble = 7),
+    BASS_BOOST(bass = 11, mid = 6, treble = 8),
+    VOCAL_CLEAR(bass = 6, mid = 10, treble = 9),
+    CRYSTAL_HIFI(bass = 9, mid = 8, treble = 11),
+    DYNAMIC_DRIVE(bass = 10, mid = 9, treble = 10),
+    CUSTOM(bass = 7, mid = 7, treble = 7)
 }
 
 enum class GaugeStyle {
@@ -91,6 +107,8 @@ data class LauncherSettings(
     val useSimulationMode: Boolean = false,
     val autoDetectMediaSource: Boolean = true,
     val preferredMediaSource: MediaSourceType = MediaSourceType.RADIO,
+    val audioEqPreset: AudioEqPreset = AudioEqPreset.STANDARD,
+    val preventAutoBrightnessDim: Boolean = true,
     val experimentalBtAcquireEnabled: Boolean = false,
     val experimentalAmRdsEnabled: Boolean = false,
     val experimentalCallControlEnabled: Boolean = false,
@@ -105,9 +123,11 @@ data class LauncherSettings(
     val invertSeatbeltPolarity: Boolean = false,
     val alertTpmsEnabled: Boolean = true,
     val alertOverspeedEnabled: Boolean = true,
+    val alertOverspeedVoiceEnabled: Boolean = false,
     val overspeedThresholdKmh: Int = 120,
     val alertLightsLeftOnEnabled: Boolean = true,
     val alertVoiceVolumePercent: Int = 85,
+    val smartAlertFilteringEnabled: Boolean = true,
     val quietHoursEnabled: Boolean = false,
     val quietStartHour: Int = 23,
     val quietEndHour: Int = 6,
@@ -124,6 +144,7 @@ data class LauncherSettings(
     val floatingReturnEnabled: Boolean = false,
     val screensaverIdleSeconds: Int = 120,
     val screensaverEnabled: Boolean = false,
+    val screensaverDisableWhileDriving: Boolean = true,
     val weatherCityLabel: String = "Tehran",
     val weatherLat: Double = 35.6892,
     val weatherLon: Double = 51.3890,

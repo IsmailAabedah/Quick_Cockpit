@@ -4,6 +4,7 @@ import android.content.Intent
 import android.os.Bundle
 import android.view.KeyEvent
 import android.view.MotionEvent
+import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -67,7 +68,18 @@ class MainActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
+        (application as? QuickCockpitApplication)?.usbEjectGuardPolicy?.onActivityResumed()
         viewModel.onResume()
+    }
+
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        viewModel.setLauncherWindowFocused(hasFocus)
+    }
+
+    override fun onPause() {
+        (application as? QuickCockpitApplication)?.usbEjectGuardPolicy?.onActivityPaused()
+        super.onPause()
     }
 
     override fun onStop() {
@@ -142,6 +154,22 @@ fun CockpitRoot(viewModel: CockpitViewModel) {
     val previewLayout by viewModel.previewLayout.collectAsStateWithLifecycle()
     val screensaverVisible by viewModel.screensaverVisible.collectAsStateWithLifecycle()
     val lastHardKeyCode by viewModel.lastHardKeyCode.collectAsStateWithLifecycle()
+    val lockedBrightness by viewModel.lockedBrightnessOverride.collectAsStateWithLifecycle()
+
+    val activity = androidx.compose.ui.platform.LocalContext.current as? android.app.Activity
+    LaunchedEffect(lockedBrightness, settings.preventAutoBrightnessDim) {
+        val win = activity?.window ?: return@LaunchedEffect
+        val lp = win.attributes
+        val target = if (settings.preventAutoBrightnessDim && lockedBrightness != null) {
+            lockedBrightness!!
+        } else {
+            WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE
+        }
+        if (lp.screenBrightness != target) {
+            lp.screenBrightness = target
+            win.attributes = lp
+        }
+    }
 
     val strings = remember(settings.language) { LocalizedStrings.get(settings.language) }
     val pinnedApps = remember(apps) { apps.filter { it.isPinnedToDashboard } }
@@ -157,7 +185,7 @@ fun CockpitRoot(viewModel: CockpitViewModel) {
 
     LaunchedEffect(Unit) {
         while (true) {
-            delay(10_000L)
+            delay(5_000L)
             viewModel.checkScreensaverIdleTimeout(System.currentTimeMillis())
         }
     }
@@ -205,7 +233,9 @@ fun CockpitRoot(viewModel: CockpitViewModel) {
                         settings = settings,
                         strings = strings,
                         onToggleWifi = { viewModel.toggleWifi() },
+                        onOpenWifiSettings = { viewModel.openWifiSettings() },
                         onToggleBt = { viewModel.toggleBluetooth() },
+                        onOpenBtSettings = { viewModel.openBluetoothSettings() },
                         onOpenGpsSettings = { viewModel.openLocationSettings() },
                         onOpenMedia = { viewModel.navigateTo(CockpitRoute.MEDIA) },
                         onLaunchNav = { viewModel.launchPreferredNavigation() },
@@ -293,7 +323,10 @@ fun CockpitRoot(viewModel: CockpitViewModel) {
                                     onOpenFactoryAux = { viewModel.openFactoryAux() },
                                     onLaunchEasyConnected = { viewModel.launchEasyConnected(it) },
                                     onAddCustomStream = { n, u -> viewModel.addCustomStream(n, u) },
-                                    onDeleteCustomStream = { viewModel.deleteCustomStream(it) }
+                                    onDeleteCustomStream = { viewModel.deleteCustomStream(it) },
+                                    onImportM3u = { viewModel.importM3uPlaylist(it) },
+                                    onToggleStreamFavorite = { id, fav -> viewModel.toggleStreamFavorite(id, fav) },
+                                    onMarkStreamPlayed = { viewModel.markStreamPlayed(it) }
                                 )
 
                                 CockpitRoute.VEHICLE_DETAILS -> VehicleDetailsScreen(
@@ -363,6 +396,7 @@ fun CockpitRoot(viewModel: CockpitViewModel) {
                                     onLaunchScreensaver = { viewModel.showScreensaver() },
                                     onRefreshWeather = { viewModel.refreshWeather() },
                                     onSetMcuSoundKey = { k, v -> viewModel.setMcuSoundKey(k, v) },
+                                    onApplyEqPreset = { viewModel.applyEqPreset(it) },
                                     onRestoreMcuAudio = { viewModel.restoreMcuAudio() },
                                     onSetBrightness = { viewModel.setBrightness(it) },
                                     onRequestWriteSettingsPermission = { viewModel.requestWriteSettingsPermission(it) },
@@ -385,12 +419,14 @@ fun CockpitRoot(viewModel: CockpitViewModel) {
 
                                 CockpitRoute.DIAGNOSTICS -> DiagnosticsScreen(
                                     settings = settings,
+                                    vehicleState = vehicleState,
                                     adapters = adaptersList,
                                     rawFrames = rawFramesList,
                                     logs = logs,
                                     logFileStats = logFileStats,
                                     strings = strings,
                                     onToggleSimulationMode = { enabled -> viewModel.updateSettings { it.copy(useSimulationMode = enabled) } },
+                                    onToggleInvertSeatbelt = { inverted -> viewModel.updateSettings { it.copy(invertSeatbeltPolarity = inverted) } },
                                     onApplySimPreset = { viewModel.applySimulationPreset(it) },
                                     onToggleSimDoor = { viewModel.toggleSimDoor(it) },
                                     onToggleSimLight = { viewModel.toggleSimLight(it) },

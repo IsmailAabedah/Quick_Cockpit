@@ -3,6 +3,7 @@ package com.example.vehicle
 import com.example.model.EngineRunningState
 import com.example.model.GearPosition
 import com.example.model.PowerMode
+import com.example.model.SeatbeltState
 import com.example.model.SignalStatus
 import com.example.model.SpeedSource
 import kotlin.math.abs
@@ -65,23 +66,54 @@ class VehicleStateEvaluator(
 
     /**
      * Field-confirmed engine-running corroboration:
-     * Start_Stop_Green_LED_Output_Status (963): 1 = running, 0 = stopped.
-     * Anti_theft_status_indication (577): 0 = running, 1 = stopped (inverted).
+     * Frame 963 byte 1 bit 6 is shared between DRL and Start_Stop_Green_LED_Output_Status.
+     * Turning exterior headlights ON drops DRL to 0 on some BCM revisions; therefore, when
+     * IGNITION_ON + antiTheftInd == 0 is corroborated with headlights ON, active speed > 0, or
+     * CVT overallRatio > 0, engine must remain RUNNING instead of flipping to STOPPED/UNKNOWN.
      */
     fun evaluateEngineRunning(
         greenLed: Int?,
         antiTheftInd: Int?,
-        powerMode: PowerMode
+        powerMode: PowerMode,
+        exteriorHeadlightsOn: Boolean = false,
+        speedKmh: Int? = null,
+        overallRatio: Int? = null
     ): EngineRunningState {
         if (powerMode == PowerMode.OFF || powerMode == PowerMode.ACC) {
             return EngineRunningState.STOPPED
         }
-        if (greenLed == null || antiTheftInd == null) return EngineRunningState.UNKNOWN
-        return when {
-            greenLed == 1 && antiTheftInd == 0 -> EngineRunningState.RUNNING
-            greenLed == 0 && antiTheftInd == 1 -> EngineRunningState.STOPPED
-            else -> EngineRunningState.UNKNOWN
+        if (powerMode == PowerMode.IGNITION_ON && ((speedKmh ?: 0) > 0 || (overallRatio ?: 0) > 0)) {
+            return EngineRunningState.RUNNING
         }
+        if (greenLed == 1 && antiTheftInd == 0) {
+            return EngineRunningState.RUNNING
+        }
+        if (exteriorHeadlightsOn && powerMode == PowerMode.IGNITION_ON && antiTheftInd == 0) {
+            return EngineRunningState.RUNNING
+        }
+        if (antiTheftInd == 1 && (speedKmh ?: 0) == 0 && (overallRatio ?: 0) == 0) {
+            return EngineRunningState.STOPPED
+        }
+        return EngineRunningState.UNKNOWN
+    }
+
+    /**
+     * Evaluates driver seatbelt from Frame 722 (SRS, values 1=unbuckled, 2=buckled) with
+     * fallback to Frame 564 byte 4 bit 4 (1=buckled, 0=unbuckled), respecting invertPolarity.
+     */
+    fun evaluateDriverSeatbelt(
+        f564SwitchRaw: Int?,
+        f722RecRaw: Int?,
+        invertPolarity: Boolean = false
+    ): SeatbeltState {
+        val base = when {
+            f722RecRaw == 2 -> SeatbeltState.BUCKLED
+            f722RecRaw == 1 -> SeatbeltState.UNBUCKLED
+            f564SwitchRaw != null -> if (f564SwitchRaw == 1) SeatbeltState.BUCKLED else SeatbeltState.UNBUCKLED
+            else -> SeatbeltState.UNKNOWN
+        }
+        if (!invertPolarity || base == SeatbeltState.UNKNOWN) return base
+        return if (base == SeatbeltState.BUCKLED) SeatbeltState.UNBUCKLED else SeatbeltState.BUCKLED
     }
 
     /**

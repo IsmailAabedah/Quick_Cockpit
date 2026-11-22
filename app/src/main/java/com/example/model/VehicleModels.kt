@@ -41,6 +41,12 @@ enum class DoorOpenState {
     UNKNOWN
 }
 
+enum class SeatbeltState {
+    BUCKLED,
+    UNBUCKLED,
+    UNKNOWN
+}
+
 enum class EngineRunningState {
     RUNNING,
     STOPPED,
@@ -102,6 +108,9 @@ data class LightsState(
 ) {
     val anyExteriorOn: Boolean
         get() = positionLamp || lowBeam || highBeam || frontFog || rearFog
+
+    val anyHeadlightOn: Boolean
+        get() = positionLamp || lowBeam || highBeam
 }
 
 data class TpmsWheelState(
@@ -116,11 +125,12 @@ data class TpmsWheelState(
     val selfLocalized: Boolean = false,
     val systemConfigured: Boolean = false,
     val isReady: Boolean = false,
+    val isCached: Boolean = false,
     val status: SignalStatus = SignalStatus.UNKNOWN,
     val updatedAtMs: Long = 0L
 ) {
     val hasWarning: Boolean
-        get() = isReady && (pressureStatus != 0 || tempStatus >= 3 || sensorError || airLeakError || lowBattery)
+        get() = (isReady || isCached) && (pressureStatus != 0 || tempStatus >= 3 || sensorError || airLeakError || lowBattery)
 }
 
 data class TpmsState(
@@ -134,6 +144,7 @@ data class TpmsState(
 ) {
     val wheels: List<TpmsWheelState> get() = listOf(fl, fr, rl, rr)
     val anyWarning: Boolean get() = wheels.any { it.hasWarning }
+    val hasAnyReadablePressure: Boolean get() = wheels.any { it.pressureBar != null }
 }
 
 data class PepsCandidateSnapshot(
@@ -160,6 +171,7 @@ data class VehicleState(
     val powerMode: SignalValue<PowerMode> = SignalValue(status = SignalStatus.UNKNOWN),
     val engineRunning: SignalValue<EngineRunningState> = SignalValue(status = SignalStatus.UNKNOWN),
     val doors: DoorsState = DoorsState(),
+    val driverSeatbelt: SignalValue<SeatbeltState> = SignalValue(status = SignalStatus.UNKNOWN),
     val handbrakeEngaged: SignalValue<Boolean> = SignalValue(status = SignalStatus.UNKNOWN),
     val brakePedalPressed: SignalValue<Boolean> = SignalValue(status = SignalStatus.UNKNOWN),
     val centralLocked: SignalValue<Boolean> = SignalValue(status = SignalStatus.UNKNOWN),

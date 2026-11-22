@@ -1,5 +1,6 @@
 package com.example.media
 
+import android.view.KeyEvent
 import com.example.model.BtCallPhase
 import com.example.model.MediaSourceType
 import com.example.model.MediaState
@@ -15,7 +16,8 @@ import kotlinx.coroutines.launch
 
 /**
  * Coordinates actual active audio source from Logic, MCU cross-check, USB, Bluetooth, and Radio
- * without seizing audio focus on launcher resume.
+ * without seizing audio focus on launcher resume, while keeping BT/media controls responsive
+ * across app switches.
  */
 class MediaSourceCoordinator(
     private val logicRepository: LogicRepository,
@@ -57,11 +59,25 @@ class MediaSourceCoordinator(
                         rad.isPlaying
                     )
                     MediaSourceType.BLUETOOTH_MUSIC, MediaSourceType.PHONE_LINK -> {
-                        val t = if (bt.easyConnLinkActive && bt.easyConnTrackTitle.isNotBlank()) bt.easyConnTrackTitle else ""
-                        val a = if (bt.easyConnLinkActive && bt.easyConnTrackArtist.isNotBlank()) bt.easyConnTrackArtist else bt.btDeviceName
-                        Quad(t, a, "", false)
+                        val t = when {
+                            bt.easyConnLinkActive && bt.easyConnTrackTitle.isNotBlank() -> bt.easyConnTrackTitle
+                            bt.btTrackTitle.isNotBlank() -> bt.btTrackTitle
+                            else -> ""
+                        }
+                        val a = when {
+                            bt.easyConnLinkActive && bt.easyConnTrackArtist.isNotBlank() -> bt.easyConnTrackArtist
+                            bt.btTrackArtist.isNotBlank() -> bt.btTrackArtist
+                            else -> bt.btDeviceName
+                        }
+                        Quad(t, a, bt.btTrackAlbum, bt.isPlaying || bt.audioManagerMusicActive)
                     }
-                    else -> Quad("", "", "", false)
+                    MediaSourceType.THIRD_PARTY -> Quad(
+                        bt.btTrackTitle,
+                        bt.btTrackArtist,
+                        bt.btTrackAlbum,
+                        bt.audioManagerMusicActive || bt.isPlaying
+                    )
+                    else -> Quad("", "", "", bt.audioManagerMusicActive)
                 }
 
                 MediaState(
@@ -100,6 +116,18 @@ class MediaSourceCoordinator(
         systemStateRepository.readSysBtCallProperty()
     }
 
+    fun onLogicMediaButton(event: LogicRepository.LogicMediaButtonEvent) {
+        when (event.keyCode) {
+            KeyEvent.KEYCODE_MEDIA_NEXT, 87, 90 -> nextCurrent()
+            KeyEvent.KEYCODE_MEDIA_PREVIOUS, 88, 89 -> prevCurrent()
+            KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE,
+            KeyEvent.KEYCODE_MEDIA_PLAY,
+            KeyEvent.KEYCODE_MEDIA_PAUSE,
+            KeyEvent.KEYCODE_HEADSETHOOK,
+            85, 79, 126, 127 -> playPauseCurrent()
+        }
+    }
+
     fun selectSource(target: MediaSourceType, experimentalBtAcquireEnabled: Boolean) {
         when (target) {
             MediaSourceType.RADIO -> radioRepository.activateRadioSource()
@@ -121,8 +149,15 @@ class MediaSourceCoordinator(
         when (_mediaState.value.activeSource) {
             MediaSourceType.USB_MUSIC -> usbMediaRepository.playPause()
             MediaSourceType.RADIO -> radioRepository.togglePlayPause(!_mediaState.value.radio.isPlaying)
-            MediaSourceType.BLUETOOTH_MUSIC, MediaSourceType.THIRD_PARTY -> bluetoothRepository.playPause()
-            else -> bluetoothRepository.playPause()
+            MediaSourceType.BLUETOOTH_MUSIC -> {
+                ensureBtSourceIfConnected()
+                bluetoothRepository.playPause()
+            }
+            MediaSourceType.THIRD_PARTY -> bluetoothRepository.playPause()
+            else -> {
+                ensureBtSourceIfConnected()
+                bluetoothRepository.playPause()
+            }
         }
     }
 
@@ -130,7 +165,11 @@ class MediaSourceCoordinator(
         when (_mediaState.value.activeSource) {
             MediaSourceType.USB_MUSIC -> usbMediaRepository.next()
             MediaSourceType.RADIO -> radioRepository.seekNext()
-            MediaSourceType.BLUETOOTH_MUSIC, MediaSourceType.THIRD_PARTY -> bluetoothRepository.next()
+            MediaSourceType.BLUETOOTH_MUSIC -> {
+                ensureBtSourceIfConnected()
+                bluetoothRepository.next()
+            }
+            MediaSourceType.THIRD_PARTY -> bluetoothRepository.next()
             else -> bluetoothRepository.next()
         }
     }
@@ -139,8 +178,19 @@ class MediaSourceCoordinator(
         when (_mediaState.value.activeSource) {
             MediaSourceType.USB_MUSIC -> usbMediaRepository.prev()
             MediaSourceType.RADIO -> radioRepository.seekPrevExperimental()
-            MediaSourceType.BLUETOOTH_MUSIC, MediaSourceType.THIRD_PARTY -> bluetoothRepository.previous()
+            MediaSourceType.BLUETOOTH_MUSIC -> {
+                ensureBtSourceIfConnected()
+                bluetoothRepository.previous()
+            }
+            MediaSourceType.THIRD_PARTY -> bluetoothRepository.previous()
             else -> bluetoothRepository.previous()
+        }
+    }
+
+    private fun ensureBtSourceIfConnected() {
+        val st = _mediaState.value
+        if (st.btConnected && st.activeSource == MediaSourceType.BLUETOOTH_MUSIC && !st.hasAudioFocus) {
+            logicRepository.setSourceId(3)
         }
     }
 

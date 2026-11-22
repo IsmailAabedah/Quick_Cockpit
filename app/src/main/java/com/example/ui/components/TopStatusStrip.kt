@@ -29,14 +29,18 @@ import androidx.compose.material.icons.filled.Usb
 import androidx.compose.material.icons.filled.WbSunny
 import androidx.compose.material.icons.filled.Wifi
 import androidx.compose.material.icons.filled.WifiOff
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -47,6 +51,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.example.CockpitRoute
 import com.example.model.ConnectivityState
 import com.example.model.DataProviderMode
@@ -58,6 +63,7 @@ import com.example.model.VehicleState
 import com.example.model.WeatherState
 import com.example.ui.strings.CockpitStrings
 import com.example.ui.theme.CockpitColors
+import com.example.ui.theme.DigitalSpeedFontFamily
 import com.example.ui.theme.NumeralFormatter
 import kotlinx.coroutines.delay
 
@@ -80,6 +86,8 @@ fun TopStatusStrip(
     modifier: Modifier = Modifier
 ) {
     var nowMs by remember { mutableLongStateOf(System.currentTimeMillis()) }
+    var showFactoryExitConfirm by remember { mutableStateOf(false) }
+
     LaunchedEffect(Unit) {
         while (true) {
             nowMs = System.currentTimeMillis()
@@ -90,18 +98,18 @@ fun TopStatusStrip(
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .height(48.dp)
+            .height(50.dp)
             .clip(RoundedCornerShape(12.dp))
-            .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.90f))
+            .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.94f))
             .padding(horizontal = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(6.dp)
     ) {
-        // Flexible Start + Center: ACC dot, Clock, Date, Demo badge, Active Media
+        // Flexible Start + Center: ACC dot, Enlarged Clock, Date, Demo badge, Active Media
         Row(
             modifier = Modifier.weight(1f),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp)
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             val accColor = when (vehicleState.powerMode.value) {
                 PowerMode.IGNITION_ON, PowerMode.CRANKING -> CockpitColors.StatusGood
@@ -111,20 +119,22 @@ fun TopStatusStrip(
             }
             Box(
                 modifier = Modifier
-                    .size(8.dp)
+                    .size(9.dp)
                     .clip(CircleShape)
                     .background(accColor)
             )
             Text(
                 text = NumeralFormatter.formatTime(nowMs, settings.use24HourClock, settings.numeralStyle),
-                style = MaterialTheme.typography.titleMedium,
+                fontFamily = DigitalSpeedFontFamily,
+                fontSize = 22.sp,
                 fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.onSurface,
                 maxLines = 1
             )
             Text(
                 text = NumeralFormatter.formatDate(nowMs, settings.calendarType, settings.language, settings.numeralStyle),
-                style = MaterialTheme.typography.labelMedium,
+                style = MaterialTheme.typography.bodyMedium,
+                fontWeight = FontWeight.SemiBold,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
@@ -163,11 +173,11 @@ fun TopStatusStrip(
                     .clip(RoundedCornerShape(8.dp))
                     .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.7f))
                     .clickable(onClick = onOpenMedia)
-                    .padding(horizontal = 6.dp, vertical = 4.dp),
+                    .padding(horizontal = 7.dp, vertical = 4.dp),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(3.dp)
+                horizontalArrangement = Arrangement.spacedBy(4.dp)
             ) {
-                Icon(Icons.Filled.MusicNote, contentDescription = srcLabel, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(13.dp))
+                Icon(Icons.Filled.MusicNote, contentDescription = srcLabel, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(14.dp))
                 Text(
                     text = srcLabel,
                     style = MaterialTheme.typography.labelMedium,
@@ -178,10 +188,10 @@ fun TopStatusStrip(
             }
         }
 
-        // Fixed End: Temps + Connectivity + Nav + Diagnostics + Settings + Emergency Exit
+        // Fixed End: Temps + Connectivity + Nav + Diagnostics + Settings + Labeled Factory Exit
         Row(
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(2.dp)
+            horizontalArrangement = Arrangement.spacedBy(3.dp)
         ) {
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(end = 2.dp)) {
                 Icon(Icons.Filled.Thermostat, contentDescription = strings.ambientTemp, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(14.dp))
@@ -207,7 +217,7 @@ fun TopStatusStrip(
             }
 
             if (connectivity.usbMounted || mediaState.usbMounted) {
-                Icon(Icons.Filled.Usb, contentDescription = "USB", tint = CockpitColors.StatusGood, modifier = Modifier.size(15.dp))
+                Icon(Icons.Filled.Usb, contentDescription = strings.mediaUsb, tint = CockpitColors.StatusGood, modifier = Modifier.size(15.dp))
             }
 
             IconButton(onClick = onOpenGpsSettings, modifier = Modifier.size(34.dp)) {
@@ -231,7 +241,7 @@ fun TopStatusStrip(
             IconButton(onClick = onToggleBt, modifier = Modifier.size(34.dp).testTag("top_bt_button")) {
                 Icon(
                     if (connectivity.bluetoothConnected || mediaState.btConnected) Icons.Filled.Bluetooth else Icons.Filled.BluetoothDisabled,
-                    contentDescription = "Bluetooth",
+                    contentDescription = strings.mediaBt,
                     tint = if (connectivity.bluetoothConnected || mediaState.btConnected) MaterialTheme.colorScheme.primary else CockpitColors.StatusMuted,
                     modifier = Modifier.size(17.dp)
                 )
@@ -265,23 +275,58 @@ fun TopStatusStrip(
                 )
             }
 
-            Box(
+            // Clear Factory UI Exit Pill (tap = confirmation dialog, long-press = immediate)
+            Row(
                 modifier = Modifier
-                    .size(36.dp)
+                    .height(34.dp)
                     .clip(RoundedCornerShape(8.dp))
+                    .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.72f))
                     .testTag("emergency_exit_rail_button")
                     .pointerInput(Unit) {
-                        detectTapGestures(onLongPress = { onEmergencyExitLongPress() })
-                    },
-                contentAlignment = Alignment.Center
+                        detectTapGestures(
+                            onTap = { showFactoryExitConfirm = true },
+                            onLongPress = { onEmergencyExitLongPress() }
+                        )
+                    }
+                    .padding(horizontal = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(4.dp)
             ) {
                 Icon(
                     Icons.AutoMirrored.Filled.ExitToApp,
                     contentDescription = strings.emergencyExitHold,
-                    tint = CockpitColors.StatusMuted,
-                    modifier = Modifier.size(17.dp)
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(15.dp)
+                )
+                Text(
+                    text = strings.factoryModeBtn,
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1
                 )
             }
         }
+    }
+
+    if (showFactoryExitConfirm) {
+        AlertDialog(
+            onDismissRequest = { showFactoryExitConfirm = false },
+            title = { Text(strings.emergencyExitTitle, fontWeight = FontWeight.Bold) },
+            text = { Text(strings.factoryExitConfirmBody) },
+            confirmButton = {
+                Button(onClick = {
+                    showFactoryExitConfirm = false
+                    onEmergencyExitLongPress()
+                }) {
+                    Text(strings.factoryExitConfirmOk)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showFactoryExitConfirm = false }) {
+                    Text(strings.cancel)
+                }
+            }
+        )
     }
 }

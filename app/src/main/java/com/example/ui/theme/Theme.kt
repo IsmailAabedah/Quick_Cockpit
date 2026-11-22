@@ -23,15 +23,13 @@ fun QuickCockpitTheme(
     val isDaylight = when (settings.dayNightMode) {
         DayNightMode.DAY -> true
         DayNightMode.NIGHT -> false
-        DayNightMode.AUTO -> !illuminationOn && settings.palette == ThemePalette.DAYLIGHT_SILVER
+        DayNightMode.AUTO -> settings.palette == ThemePalette.DAYLIGHT_SILVER && !illuminationOn
     }
 
-    val effectivePalette = if (settings.dayNightMode == DayNightMode.DAY) {
-        ThemePalette.DAYLIGHT_SILVER
-    } else if (settings.dayNightMode == DayNightMode.NIGHT && settings.palette == ThemePalette.DAYLIGHT_SILVER) {
-        ThemePalette.MIDNIGHT_LUXURY
-    } else {
-        settings.palette
+    val effectivePalette = when (settings.dayNightMode) {
+        DayNightMode.DAY -> if (settings.palette == ThemePalette.CUSTOM_ACCENT) ThemePalette.CUSTOM_ACCENT else ThemePalette.DAYLIGHT_SILVER
+        DayNightMode.NIGHT -> if (settings.palette == ThemePalette.DAYLIGHT_SILVER) ThemePalette.MIDNIGHT_LUXURY else settings.palette
+        DayNightMode.AUTO -> if (settings.palette == ThemePalette.DAYLIGHT_SILVER && illuminationOn) ThemePalette.MIDNIGHT_LUXURY else settings.palette
     }
 
     val colorScheme: ColorScheme = when (effectivePalette) {

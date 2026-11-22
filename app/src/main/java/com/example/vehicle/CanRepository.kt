@@ -63,6 +63,7 @@ class CanRepository(
     private var callbackRegistered = false
 
     private var reconnectJob: Job? = null
+    private var periodicPollJob: Job? = null
     private var backoffMs = 1500L
 
     private val canCallback = object : Binder() {
@@ -104,6 +105,7 @@ class CanRepository(
                 registerCallbackInternal(service)
                 refreshAllModules()
             }
+            startPeriodicModulePoll()
         }
 
         override fun onServiceDisconnected(name: ComponentName?) {
@@ -118,6 +120,7 @@ class CanRepository(
 
     fun stop() {
         reconnectJob?.cancel()
+        periodicPollJob?.cancel()
         val binder = canBinder
         if (binder != null && callbackRegistered) {
             scope.launch(ioDispatcher) {
@@ -135,6 +138,25 @@ class CanRepository(
         scope.launch(ioDispatcher) {
             listOf(MODULE_CAR_STATUS, MODULE_CAR_SET, MODULE_TPMS, MODULE_AMBIENT_TEMP).forEach {
                 refreshModule(it)
+            }
+        }
+    }
+
+    fun refreshTpmsModule() {
+        scope.launch(ioDispatcher) {
+            refreshModule(MODULE_TPMS)
+        }
+    }
+
+    private fun startPeriodicModulePoll() {
+        periodicPollJob?.cancel()
+        periodicPollJob = scope.launch(ioDispatcher) {
+            while (true) {
+                delay(12_000L)
+                if (canBinder?.isBinderAlive == true) {
+                    refreshModule(MODULE_TPMS)
+                    refreshModule(MODULE_AMBIENT_TEMP)
+                }
             }
         }
     }
@@ -249,6 +271,7 @@ class CanRepository(
     }
 
     private fun invalidateConnection(reason: String) {
+        periodicPollJob?.cancel()
         try {
             canBinder?.unlinkToDeath(deathRecipient, 0)
         } catch (_: Throwable) {

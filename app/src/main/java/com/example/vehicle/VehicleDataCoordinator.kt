@@ -15,6 +15,7 @@ import com.example.model.LightsState
 import com.example.model.OdometerPreference
 import com.example.model.PepsCandidateSnapshot
 import com.example.model.PowerMode
+import com.example.model.SeatbeltState
 import com.example.model.SignalStatus
 import com.example.model.SignalValue
 import com.example.model.TpmsState
@@ -39,10 +40,12 @@ class VehicleDataCoordinator(
     val systemStateRepository: SystemStateRepository,
     val simulationProvider: SimulationVehicleProvider,
     private val diagnostics: DiagnosticCenter,
-    private val scope: CoroutineScope
+    private val scope: CoroutineScope,
+    val tpmsCacheStore: TpmsCacheStore = TpmsCacheStore(context)
 ) {
     private val evaluator = VehicleStateEvaluator()
     private val remoteKeyDetector = ExperimentalRemoteKeyDetector()
+    private var loggedMissingSeatbelt = false
 
     private val _vehicleState = MutableStateFlow(VehicleState())
     val vehicleState: StateFlow<VehicleState> = _vehicleState.asStateFlow()
@@ -143,6 +146,7 @@ class VehicleDataCoordinator(
         val now = System.currentTimeMillis()
         val f564 = canSnap.frames[564]?.let { CanSignalDecoder.decodeFrame564(it) }
         val f577 = canSnap.frames[577]?.let { CanSignalDecoder.decodeFrame577(it) }
+        val f722 = canSnap.frames[722]?.let { CanSignalDecoder.decodeFrame722(it) }
         val f963 = canSnap.frames[963]?.let { CanSignalDecoder.decodeFrame963(it) }
         val f1218 = canSnap.frames[1218]?.let { CanSignalDecoder.decodeFrame1218(it) }
         val odoIcm = canSnap.frames[1219]?.let { CanSignalDecoder.decodeOdometer32Km(it) }
@@ -152,12 +156,15 @@ class VehicleDataCoordinator(
 
         val t564 = canSnap.frameTimestampsMs[564] ?: 0L
         val t577 = canSnap.frameTimestampsMs[577] ?: 0L
+        val t722 = canSnap.frameTimestampsMs[722] ?: 0L
         val t963 = canSnap.frameTimestampsMs[963] ?: 0L
         val t1218 = canSnap.frameTimestampsMs[1218] ?: 0L
         val t1219 = canSnap.frameTimestampsMs[1219] ?: 0L
         val t800 = canSnap.frameTimestampsMs[800] ?: 0L
         val t695 = canSnap.frameTimestampsMs[695] ?: 0L
-        val tTpms = minOf(canSnap.frameTimestampsMs[1042] ?: 0L, canSnap.frameTimestampsMs[1043] ?: 0L)
+        val t1042 = canSnap.frameTimestampsMs[1042] ?: 0L
+        val t1043 = canSnap.frameTimestampsMs[1043] ?: 0L
+        val tTpms = if (t1042 > 0L && t1043 > 0L) minOf(t1042, t1043) else 0L
 
         val powerMode = if (f577 != null) {
             evaluator.evaluatePowerMode(f577.powerDistributionStatus, now)
@@ -168,12 +175,6 @@ class VehicleDataCoordinator(
                 else -> PowerMode.UNKNOWN
             }
         }
-
-        val engineState = evaluator.evaluateEngineRunning(
-            greenLed = f963?.startStopGreenLed,
-            antiTheftInd = f577?.antiTheftIndication,
-            powerMode = powerMode
-        )
 
         val gear = if (f1218 != null) evaluator.evaluateGear(f1218.gear, now) else GearPosition.UNKNOWN
         val (speedVal, speedSrc) = evaluator.evaluateSpeed(
@@ -189,20 +190,6 @@ class VehicleDataCoordinator(
             hazardLed = f963?.hazardLedOutput == true,
             nowMs = now
         )
-
-        val doors = if (f564 != null) {
-            DoorsState(
-                frontLeft = f564.doorFl,
-                frontRight = f564.doorFr,
-                rearLeft = f564.doorRl,
-                rearRight = f564.doorRr,
-                trunk = f564.trunk,
-                updatedAtMs = t564,
-                status = evaluator.evaluateFreshness(t564, now)
-            )
-        } else {
-            DoorsState(status = SignalStatus.UNKNOWN)
-        }
 
         val lights = if (f963 != null) {
             LightsState(
@@ -226,14 +213,51 @@ class VehicleDataCoordinator(
             LightsState(status = SignalStatus.UNKNOWN)
         }
 
-        val tpmsFresh = evaluator.evaluateFreshness(tTpms, now)
-        val tpms = if (tTpms > 0L && tpmsFresh != SignalStatus.UNAVAILABLE) {
-            CanSignalDecoder.decodeTpms(canSnap.frames[1042], canSnap.frames[1043], tTpms).copy(
-                status = tpmsFresh
+        val engineState = evaluator.evaluateEngineRunning(
+            greenLed = f963?.startStopGreenLed,
+            antiTheftInd = f577?.antiTheftIndication,
+            powerMode = powerMode,
+            exteriorHeadlightsOn = lights.anyHeadlightOn,
+            speedKmh = speedVal,
+            overallRatio = f1218?.overallRatio
+        )
+        val tEngine = maxOf(t963, t577)
+
+        val seatbeltState = evaluator.evaluateDriverSeatbelt(
+            f564SwitchRaw = f564?.driverSeatbeltSwitchRaw,
+            f722RecRaw = f722?.driverSeatbeltRecognition,
+            invertPolarity = currentSettings.invertSeatbeltPolarity
+        )
+        val tSeatbelt = maxOf(t722, t564)
+        if (powerMode == PowerMode.IGNITION_ON && seatbeltState == SeatbeltState.UNKNOWN && !loggedMissingSeatbelt && canRepository.isBound.value) {
+            loggedMissingSeatbelt = true
+            diagnostics.log("VehicleDataCoordinator", "INFO", "Driver seatbelt CAN frames (564/722) unavailable on bus")
+        }
+
+        val doors = if (f564 != null) {
+            DoorsState(
+                frontLeft = f564.doorFl,
+                frontRight = f564.doorFr,
+                rearLeft = f564.doorRl,
+                rearRight = f564.doorRr,
+                trunk = f564.trunk,
+                updatedAtMs = t564,
+                status = evaluator.evaluateFreshness(t564, now)
             )
         } else {
-            TpmsState(status = if (tTpms == 0L) SignalStatus.UNKNOWN else SignalStatus.UNAVAILABLE)
+            DoorsState(status = SignalStatus.UNKNOWN)
         }
+
+        val tpmsFresh = evaluator.evaluateFreshness(tTpms, now)
+        val rawTpms = if (tTpms > 0L) {
+            CanSignalDecoder.decodeTpms(canSnap.frames[1042], canSnap.frames[1043], tTpms)
+        } else {
+            TpmsState(status = SignalStatus.UNKNOWN)
+        }
+        if (tpmsFresh == SignalStatus.LIVE || tpmsFresh == SignalStatus.STALE) {
+            tpmsCacheStore.saveIfValid(rawTpms)
+        }
+        val tpms = tpmsCacheStore.mergeWithCache(rawTpms, tpmsFresh)
 
         val settingsBackState = try {
             Settings.System.getString(context.contentResolver, "back_state").equals("true", true)
@@ -288,8 +312,14 @@ class VehicleDataCoordinator(
             odometerBcmKm = SignalValue(odoBcm, evaluator.evaluateFreshness(t800, now), t800, "BCM800"),
             odometerMismatch = odoMismatch,
             powerMode = SignalValue(powerMode, evaluator.evaluateFreshness(t577, now), t577, "CAN577"),
-            engineRunning = SignalValue(engineState, evaluator.evaluateFreshness(t963, now), t963, "CAN963+577"),
+            engineRunning = SignalValue(engineState, evaluator.evaluateFreshness(tEngine, now), tEngine, "CAN963+577+1218"),
             doors = doors,
+            driverSeatbelt = SignalValue(
+                seatbeltState,
+                if (seatbeltState != SeatbeltState.UNKNOWN) evaluator.evaluateFreshness(tSeatbelt, now) else SignalStatus.UNAVAILABLE,
+                tSeatbelt,
+                if (f722 != null && (f722.driverSeatbeltRecognition == 1 || f722.driverSeatbeltRecognition == 2)) "CAN722" else "CAN564"
+            ),
             handbrakeEngaged = SignalValue(f564?.handbrakeEngaged, evaluator.evaluateFreshness(t564, now), t564, "CAN564"),
             brakePedalPressed = SignalValue(f564?.brakePedalPressed, evaluator.evaluateFreshness(t564, now), t564, "CAN564"),
             centralLocked = SignalValue(f564?.flhActuatorLocked, evaluator.evaluateFreshness(t564, now), t564, "CAN564"),
@@ -309,6 +339,8 @@ class VehicleDataCoordinator(
             lastCanUpdateMs = canSnap.frameTimestampsMs.values.maxOrNull() ?: 0L
         )
     }
+
+    fun refreshTpms() = canRepository.refreshTpmsModule()
 
     fun stop() {
         simulationProvider.stop()

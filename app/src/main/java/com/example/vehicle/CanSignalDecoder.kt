@@ -42,7 +42,15 @@ object CanSignalDecoder {
         val handbrakeEngaged: Boolean,
         val reverseSwitch: Boolean,
         val flhActuatorLocked: Boolean,
-        val hazardSwitch: Boolean
+        val hazardSwitch: Boolean,
+        val driverSeatbeltSwitchRaw: Int = 0
+    )
+
+    data class DecodedFrame722(
+        val driverSeatbeltRecognition: Int,
+        val passengerSeatbeltRecognition: Int,
+        val airbagLiveCounter: Int,
+        val airbagErrorFlag: Boolean
     )
 
     data class DecodedFrame577(
@@ -194,8 +202,18 @@ object CanSignalDecoder {
             brakePedalPressed = extractIntelBits(bytes, 4, 1, 1) == 1,
             handbrakeEngaged = extractIntelBits(bytes, 4, 2, 1) == 1,
             reverseSwitch = extractIntelBits(bytes, 4, 3, 1) == 1,
-            flhActuatorLocked = extractIntelBits(bytes, 5, 4, 1) == 1,
-            hazardSwitch = extractIntelBits(bytes, 7, 0, 1) == 1
+            flhActuatorLocked = extractIntelBits(bytes, 5, 4, 1) == 0,
+            hazardSwitch = extractIntelBits(bytes, 7, 0, 1) == 1,
+            driverSeatbeltSwitchRaw = extractIntelBits(bytes, 4, 4, 1)
+        )
+    }
+
+    fun decodeFrame722(bytes: ByteArray): DecodedFrame722 {
+        return DecodedFrame722(
+            driverSeatbeltRecognition = extractIntelBits(bytes, 2, 0, 2),
+            passengerSeatbeltRecognition = extractIntelBits(bytes, 2, 2, 2),
+            airbagLiveCounter = extractIntelBits(bytes, 4, 4, 4),
+            airbagErrorFlag = extractIntelBits(bytes, 5, 1, 1) == 1
         )
     }
 
@@ -280,12 +298,14 @@ object CanSignalDecoder {
             val airLeak = extractIntelBits(frame1043, statusByte, 7, 1) == 1
             val localized = extractIntelBits(frame1043, 4, locBit, 2) == 1
             val lowBat = extractIntelBits(frame1043, 5, batBit, 1) == 1
-            val ready = sysConfig && localized && !tpmsError
+            val validRawPressure = rawP in 1..254
+            val validRawTemp = rawT in 0..254
+            val ready = sysConfig && localized && !tpmsError && validRawPressure
 
             return TpmsWheelState(
                 position = pos,
                 pressureBar = if (ready) decodeTpmsPressureBar(rawP) else null,
-                temperatureC = if (ready) decodeTpmsTempC(rawT) else null,
+                temperatureC = if (ready && validRawTemp) decodeTpmsTempC(rawT) else null,
                 pressureStatus = pStatus,
                 tempStatus = tStatus,
                 sensorError = tpmsError,
@@ -294,6 +314,7 @@ object CanSignalDecoder {
                 selfLocalized = localized,
                 systemConfigured = sysConfig,
                 isReady = ready,
+                isCached = false,
                 status = SignalStatus.LIVE,
                 updatedAtMs = timestampMs
             )

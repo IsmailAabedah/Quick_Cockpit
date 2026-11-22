@@ -13,12 +13,14 @@ import android.location.LocationListener
 import android.location.LocationManager
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
+import android.net.Uri
 import android.net.wifi.WifiManager
 import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
 import androidx.core.content.ContextCompat
 import com.example.model.ConnectivityState
+import com.example.vehicle.DiagnosticCenter
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -30,7 +32,8 @@ import java.io.File
  */
 class ConnectivityRepository(
     private val context: Context,
-    private val appCatalogRepository: AppCatalogRepository
+    private val appCatalogRepository: AppCatalogRepository,
+    private val diagnostics: DiagnosticCenter? = null
 ) {
     private val _state = MutableStateFlow(ConnectivityState())
     val state: StateFlow<ConnectivityState> = _state.asStateFlow()
@@ -217,13 +220,59 @@ class ConnectivityRepository(
         } else true
     }
 
+    fun openWriteSettingsPermission(): Boolean {
+        return try {
+            val intent = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                Intent(Settings.ACTION_MANAGE_WRITE_SETTINGS).apply {
+                    data = Uri.parse("package:${context.packageName}")
+                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                }
+            } else {
+                Intent(Settings.ACTION_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            context.startActivity(intent)
+            true
+        } catch (t: Throwable) {
+            diagnostics?.log("ConnectivityRepository", "WARN", "Unable to open Write Settings UI: ${t.message}")
+            false
+        }
+    }
+
+    fun canDrawOverlays(): Boolean {
+        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+            Settings.canDrawOverlays(context)
+        } else true
+    }
+
+    fun openOverlayPermission(): Boolean {
+        return try {
+            val intent = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION).apply {
+                    data = Uri.parse("package:${context.packageName}")
+                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                }
+            } else {
+                Intent(Settings.ACTION_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            context.startActivity(intent)
+            true
+        } catch (t: Throwable) {
+            diagnostics?.log("ConnectivityRepository", "WARN", "Unable to open Overlay permission UI: ${t.message}")
+            false
+        }
+    }
+
     fun setScreenBrightness(value: Int): Boolean {
-        if (!canWriteSystemSettings()) return false
+        if (!canWriteSystemSettings()) {
+            diagnostics?.log("ConnectivityRepository", "WARN", "WRITE_SETTINGS permission not granted for brightness")
+            return false
+        }
         val clamped = value.coerceIn(20, 230)
         return try {
             Settings.System.putInt(context.contentResolver, Settings.System.SCREEN_BRIGHTNESS, clamped)
             true
-        } catch (_: Throwable) {
+        } catch (t: Throwable) {
+            diagnostics?.log("ConnectivityRepository", "WARN", "Brightness write failed: ${t.message}")
             false
         }
     }

@@ -8,6 +8,7 @@ import com.example.model.GearPosition
 import com.example.model.LightsState
 import com.example.model.PepsCandidateSnapshot
 import com.example.model.PowerMode
+import com.example.model.SeatbeltState
 import com.example.model.SignalStatus
 import com.example.model.SignalValue
 import com.example.model.SpeedSource
@@ -125,6 +126,7 @@ class SimulationVehicleProvider(
                     updatedAtMs = now,
                     status = SignalStatus.LIVE
                 ),
+                driverSeatbelt = SignalValue(SeatbeltState.UNBUCKLED, SignalStatus.LIVE, now, "SIM"),
                 lights = buildInitialState().lights.copy(hazardActive = true, leftIndicatorActive = true, rightIndicatorActive = true),
                 lastCanUpdateMs = now
             )
@@ -207,6 +209,18 @@ class SimulationVehicleProvider(
         )
     }
 
+    fun toggleSimulatedSeatbelt() {
+        val cur = _state.value
+        val next = if (cur.driverSeatbelt.value == SeatbeltState.BUCKLED) {
+            SeatbeltState.UNBUCKLED
+        } else {
+            SeatbeltState.BUCKLED
+        }
+        _state.value = cur.copy(
+            driverSeatbelt = SignalValue(next, SignalStatus.LIVE, System.currentTimeMillis(), "SIM")
+        )
+    }
+
     private fun buildInitialState(): VehicleState {
         val now = System.currentTimeMillis()
         return VehicleState(
@@ -229,6 +243,7 @@ class SimulationVehicleProvider(
                 updatedAtMs = now,
                 status = SignalStatus.LIVE
             ),
+            driverSeatbelt = SignalValue(SeatbeltState.BUCKLED, SignalStatus.LIVE, now, "SIM"),
             handbrakeEngaged = SignalValue(false, SignalStatus.LIVE, now, "SIM"),
             brakePedalPressed = SignalValue(false, SignalStatus.LIVE, now, "SIM"),
             centralLocked = SignalValue(true, SignalStatus.LIVE, now, "SIM"),

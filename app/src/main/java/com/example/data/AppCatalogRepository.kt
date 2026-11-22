@@ -5,12 +5,18 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.drawable.BitmapDrawable
+import android.graphics.drawable.Drawable
 import android.net.Uri
 import android.os.Build
 import android.provider.Settings
+import android.util.LruCache
 import androidx.core.content.FileProvider
 import com.example.model.AppCategory
 import com.example.model.AppInfo
+import com.example.vehicle.DiagnosticCenter
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -22,14 +28,16 @@ import kotlinx.coroutines.launch
 import java.io.File
 
 /**
- * Dynamic app discovery, factory ZhongHong shortcuts, navigation app discovery,
- * Phone-Link/EasyConnected launch, APK USB install intent, and Emergency Factory UI exit.
+ * Dynamic app discovery, strictly package-scoped factory ZhongHong shortcuts,
+ * cached real launcher icon rendering, navigation discovery, Phone-Link launch,
+ * APK USB install intent, and Emergency Factory UI exit.
  */
 class AppCatalogRepository(
     private val context: Context,
     private val appPreferenceDao: AppPreferenceDao,
     private val scope: CoroutineScope,
-    private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO
+    private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
+    private val diagnostics: DiagnosticCenter? = null
 ) {
     companion object {
         const val FACTORY_HOME_PKG = "com.zhonghong.launcher"
@@ -53,6 +61,8 @@ class AppCatalogRepository(
 
     private val _phoneLinkApp = MutableStateFlow<AppInfo?>(null)
     val phoneLinkApp: StateFlow<AppInfo?> = _phoneLinkApp.asStateFlow()
+
+    private val iconCache = LruCache<String, Bitmap>(72)
 
     fun start() {
         scope.launch(ioDispatcher) {
@@ -123,6 +133,46 @@ class AppCatalogRepository(
         _rawApps.value = list
     }
 
+    fun loadAppIconBitmap(packageName: String, activityName: String): Bitmap? {
+        val cacheKey = "$packageName/$activityName"
+        iconCache.get(cacheKey)?.let { return it }
+        return try {
+            val pm = context.packageManager
+            val drawable = runCatching {
+                pm.getActivityIcon(ComponentName(packageName, activityName))
+            }.getOrNull() ?: runCatching {
+                pm.getApplicationIcon(packageName)
+            }.getOrNull() ?: return null
+
+            val bmp = drawableToBitmap(drawable, 96)
+            iconCache.put(cacheKey, bmp)
+            bmp
+        } catch (_: Throwable) {
+            null
+        }
+    }
+
+    private fun drawableToBitmap(drawable: Drawable, maxPx: Int): Bitmap {
+        if (drawable is BitmapDrawable && drawable.bitmap != null) {
+            val src = drawable.bitmap
+            if (src.width <= maxPx && src.height <= maxPx) return src
+            val scale = maxPx.toFloat() / maxOf(src.width, src.height).coerceAtLeast(1)
+            return Bitmap.createScaledBitmap(
+                src,
+                (src.width * scale).toInt().coerceAtLeast(1),
+                (src.height * scale).toInt().coerceAtLeast(1),
+                true
+            )
+        }
+        val w = drawable.intrinsicWidth.takeIf { it > 0 }?.coerceAtMost(maxPx) ?: maxPx
+        val h = drawable.intrinsicHeight.takeIf { it > 0 }?.coerceAtMost(maxPx) ?: maxPx
+        val bitmap = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(bitmap)
+        drawable.setBounds(0, 0, canvas.width, canvas.height)
+        drawable.draw(canvas)
+        return bitmap
+    }
+
     suspend fun toggleFavorite(app: AppInfo) {
         val key = "${app.packageName}/${app.activityName}"
         appPreferenceDao.upsert(
@@ -180,21 +230,50 @@ class AppCatalogRepository(
         }
     }
 
-    fun launchPackageOrAction(pkg: String? = null, action: String? = null, component: ComponentName? = null): Boolean {
+    /**
+     * Strictly packages-scoped launch helper: never emits an unscoped custom Intent action
+     * when `pkg` is supplied (prevents Android chooser / wrong gallery or player opening).
+     */
+    fun launchPackageOrAction(
+        pkg: String? = null,
+        action: String? = null,
+        component: ComponentName? = null,
+        fallbackPkgKeywords: List<String> = emptyList()
+    ): Boolean {
         val pm = context.packageManager
         val candidates = mutableListOf<Intent>()
         if (component != null) {
             candidates.add(Intent().setComponent(component).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         }
         if (action != null) {
-            candidates.add(Intent(action).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            val actIntent = Intent(action).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            if (!pkg.isNullOrBlank()) {
+                actIntent.setPackage(pkg)
+            }
+            candidates.add(actIntent)
         }
-        if (pkg != null) {
+        if (!pkg.isNullOrBlank()) {
             pm.getLaunchIntentForPackage(pkg)?.apply {
                 addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                 candidates.add(this)
             }
         }
+        if (fallbackPkgKeywords.isNotEmpty()) {
+            val matched = _rawApps.value.firstOrNull { app ->
+                val lp = app.packageName.lowercase()
+                (app.isFactoryZhongHong || lp.contains("zh") || lp.contains("car")) &&
+                    fallbackPkgKeywords.any { kw -> lp.contains(kw.lowercase()) }
+            }
+            if (matched != null) {
+                candidates.add(
+                    Intent(Intent.ACTION_MAIN).apply {
+                        setComponent(ComponentName(matched.packageName, matched.activityName))
+                        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    }
+                )
+            }
+        }
+
         for (intent in candidates) {
             try {
                 if (intent.resolveActivity(pm) != null) {
@@ -204,6 +283,11 @@ class AppCatalogRepository(
             } catch (_: Throwable) {
             }
         }
+        diagnostics?.log(
+            "AppCatalogRepository",
+            "WARN",
+            "Launch failed: pkg=$pkg, action=$action, cmp=${component?.flattenToShortString()}, keywords=$fallbackPkgKeywords"
+        )
         return false
     }
 
@@ -226,7 +310,9 @@ class AppCatalogRepository(
 
     fun launchEasyConnected(appType: Int = 7): Boolean {
         try {
+            val linkPkg = _phoneLinkApp.value?.packageName
             val ecIntent = Intent("net.easyconn.start.ec").apply {
+                if (!linkPkg.isNullOrBlank()) setPackage(linkPkg)
                 putExtra("ec_app_type", appType)
                 addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             }
@@ -237,7 +323,10 @@ class AppCatalogRepository(
         } catch (_: Throwable) {
         }
         val linkApp = _phoneLinkApp.value
-        return if (linkApp != null) launchApp(linkApp) else false
+        return if (linkApp != null) launchApp(linkApp) else {
+            diagnostics?.log("AppCatalogRepository", "WARN", "Phone-Link / EasyConnected app not installed")
+            false
+        }
     }
 
     fun launchEmergencyFactoryHome(): Boolean {
@@ -288,19 +377,78 @@ class AppCatalogRepository(
         }
     }
 
-    // Factory shortcuts per Appendix F
-    fun openFactoryUsbMusic() = launchPackageOrAction(pkg = "com.zhonghong.yzmusic", action = "com.zhonghong.usb_music_activity")
-    fun openFactoryUsbMusicList() = launchPackageOrAction(action = "com.zhonghong.usb_music_list")
-    fun openFactoryVideo() = launchPackageOrAction(pkg = "com.zhonghong.yzvideo", action = "com.zhonghong.video_activity")
-    fun openFactoryRadio() = launchPackageOrAction(component = ComponentName("com.zh.yzradio", "com.zh.yzradio.MainActivity"), pkg = "com.zh.yzradio")
-    fun openFactoryAux() = launchPackageOrAction(component = ComponentName("com.zh.auxin", "com.zh.auxin.MainActivity"), pkg = "com.zh.auxin")
-    fun openFactoryPicture() = launchPackageOrAction(pkg = "com.zhonghong.yzpicture")
-    fun openFactoryBtDialer() = launchPackageOrAction(action = "android.bluetooth_btdial", pkg = "com.zhonghong.bluetooth")
-    fun openFactoryBtSettings() = launchPackageOrAction(action = "android.bluetooth_btsettings", pkg = "com.zhonghong.bluetooth")
-    fun openFactoryBtMusic() = launchPackageOrAction(action = "android.bluetooth_btmusic", pkg = "com.zhonghong.bluetooth")
-    fun openFactoryCarSettings() = launchPackageOrAction(component = ComponentName("com.zhonghong.carsetting", "com.zhonghong.carsetting.MainActivity"), pkg = "com.zhonghong.carsetting")
-    fun openFactorySoundSettings() = launchPackageOrAction(action = "com.zhonghong.action.set", pkg = "com.zh.settings")
-    fun openFactoryEqualizer() = launchPackageOrAction(action = "com.zhonghong.action.eq", pkg = "com.zh.settings")
+    // Strictly scoped factory shortcuts with verified package keywords
+    fun openFactoryUsbMusic() = launchPackageOrAction(
+        pkg = "com.zhonghong.yzmusic",
+        action = "com.zhonghong.usb_music_activity",
+        fallbackPkgKeywords = listOf("yzmusic", "zhonghong.music")
+    )
+
+    fun openFactoryUsbMusicList() = launchPackageOrAction(
+        pkg = "com.zhonghong.yzmusic",
+        action = "com.zhonghong.usb_music_list",
+        fallbackPkgKeywords = listOf("yzmusic", "zhonghong.music")
+    )
+
+    fun openFactoryVideo() = launchPackageOrAction(
+        pkg = "com.zhonghong.yzvideo",
+        action = "com.zhonghong.video_activity",
+        fallbackPkgKeywords = listOf("yzvideo", "zhonghong.video")
+    )
+
+    fun openFactoryRadio() = launchPackageOrAction(
+        component = ComponentName("com.zh.yzradio", "com.zh.yzradio.MainActivity"),
+        pkg = "com.zh.yzradio",
+        fallbackPkgKeywords = listOf("yzradio", "radio")
+    )
+
+    fun openFactoryAux() = launchPackageOrAction(
+        component = ComponentName("com.zh.auxin", "com.zh.auxin.MainActivity"),
+        pkg = "com.zh.auxin",
+        fallbackPkgKeywords = listOf("auxin", "aux")
+    )
+
+    fun openFactoryPicture() = launchPackageOrAction(
+        pkg = "com.zhonghong.yzpicture",
+        fallbackPkgKeywords = listOf("yzpicture", "picture")
+    )
+
+    fun openFactoryBtDialer() = launchPackageOrAction(
+        action = "android.bluetooth_btdial",
+        pkg = "com.zhonghong.bluetooth",
+        fallbackPkgKeywords = listOf("zhonghong.bluetooth")
+    )
+
+    fun openFactoryBtSettings() = launchPackageOrAction(
+        action = "android.bluetooth_btsettings",
+        pkg = "com.zhonghong.bluetooth",
+        fallbackPkgKeywords = listOf("zhonghong.bluetooth")
+    )
+
+    fun openFactoryBtMusic() = launchPackageOrAction(
+        action = "android.bluetooth_btmusic",
+        pkg = "com.zhonghong.bluetooth",
+        fallbackPkgKeywords = listOf("zhonghong.bluetooth")
+    )
+
+    fun openFactoryCarSettings() = launchPackageOrAction(
+        component = ComponentName("com.zhonghong.carsetting", "com.zhonghong.carsetting.MainActivity"),
+        pkg = "com.zhonghong.carsetting",
+        fallbackPkgKeywords = listOf("carsetting")
+    )
+
+    fun openFactorySoundSettings() = launchPackageOrAction(
+        action = "com.zhonghong.action.set",
+        pkg = "com.zh.settings",
+        fallbackPkgKeywords = listOf("zh.settings")
+    )
+
+    fun openFactoryEqualizer() = launchPackageOrAction(
+        action = "com.zhonghong.action.eq",
+        pkg = "com.zh.settings",
+        fallbackPkgKeywords = listOf("zh.settings")
+    )
+
     fun openFileManager() = launchPackageOrAction(pkg = PKG_FILE_MANAGER) || launchPackageOrAction(action = Intent.ACTION_GET_CONTENT)
     fun openBrowser() = launchPackageOrAction(pkg = PKG_BROWSER)
     fun openAndroidSettings() = launchPackageOrAction(action = Settings.ACTION_SETTINGS, pkg = "com.android.settings")

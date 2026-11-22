@@ -1,6 +1,8 @@
 package com.example.ui.screens
 
+import android.graphics.Bitmap
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.horizontalScroll
@@ -8,7 +10,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -21,6 +22,7 @@ import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Apps
 import androidx.compose.material.icons.filled.Build
@@ -41,7 +43,6 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -52,6 +53,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -59,6 +63,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.model.AppCategory
 import com.example.model.AppInfo
+import com.example.model.AppLanguage
 import com.example.ui.strings.CockpitStrings
 import com.example.ui.theme.CockpitColors
 
@@ -66,7 +71,9 @@ import com.example.ui.theme.CockpitColors
 @Composable
 fun AppDrawerScreen(
     apps: List<AppInfo>,
+    language: AppLanguage,
     strings: CockpitStrings,
+    loadAppIcon: (String, String) -> Bitmap?,
     onLaunchApp: (AppInfo) -> Unit,
     onToggleFavorite: (AppInfo) -> Unit,
     onTogglePinned: (AppInfo) -> Unit,
@@ -101,38 +108,60 @@ fun AppDrawerScreen(
         }
     }
 
-    Column(modifier = modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        // Search + View Toggle + System Filter
+    Column(modifier = modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        // Compact Search Pill + OEM Filter + Grid/List Toggle
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            OutlinedTextField(
-                value = search,
-                onValueChange = { search = it },
-                placeholder = { Text(strings.searchApps) },
-                leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
-                singleLine = true,
-                modifier = Modifier.weight(1f).testTag("app_search_input")
-            )
+            Row(
+                modifier = Modifier
+                    .weight(1f)
+                    .height(42.dp)
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(MaterialTheme.colorScheme.surface)
+                    .padding(horizontal = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Icon(Icons.Filled.Search, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(18.dp))
+                Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
+                    if (search.isEmpty()) {
+                        Text(
+                            text = strings.searchApps,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1
+                        )
+                    }
+                    BasicTextField(
+                        value = search,
+                        onValueChange = { search = it },
+                        singleLine = true,
+                        textStyle = MaterialTheme.typography.bodyMedium.copy(color = MaterialTheme.colorScheme.onSurface),
+                        cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
+                        modifier = Modifier.fillMaxWidth().testTag("app_search_input")
+                    )
+                }
+            }
             FilterChip(
                 selected = showFactoryApps,
                 onClick = { showFactoryApps = !showFactoryApps },
-                label = { Text("OEM") }
+                label = { Text(strings.openFactoryApp) }
             )
             IconButton(
                 onClick = { isGrid = !isGrid },
-                modifier = Modifier.size(48.dp).testTag("app_view_toggle")
+                modifier = Modifier.size(44.dp).testTag("app_view_toggle")
             ) {
                 Icon(
                     if (isGrid) Icons.Filled.List else Icons.Filled.GridView,
-                    contentDescription = "Toggle Grid/List"
+                    contentDescription = strings.navApps
                 )
             }
         }
 
-        // Category chips + Factory quick shortcuts
+        // Category chips
         Row(
             modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
             horizontalArrangement = Arrangement.spacedBy(6.dp)
@@ -143,7 +172,7 @@ fun AppDrawerScreen(
                 FilterChip(
                     selected = selectedFilter == cat.name,
                     onClick = { selectedFilter = cat.name },
-                    label = { Text(cat.name.lowercase().replaceFirstChar { it.uppercase() }) }
+                    label = { Text(localizedCategory(cat, language)) }
                 )
             }
         }
@@ -154,26 +183,29 @@ fun AppDrawerScreen(
             horizontalArrangement = Arrangement.spacedBy(6.dp)
         ) {
             AssistChip(onClick = onLaunchPhoneLink, label = { Text(strings.phoneLinkLaunch) }, leadingIcon = { Icon(Icons.Filled.Apps, null, Modifier.size(16.dp)) })
-            AssistChip(onClick = onOpenFileManager, label = { Text("ES Files") }, leadingIcon = { Icon(Icons.Filled.FolderOpen, null, Modifier.size(16.dp)) })
-            AssistChip(onClick = onOpenBrowser, label = { Text("Browser") }, leadingIcon = { Icon(Icons.Filled.Language, null, Modifier.size(16.dp)) })
-            AssistChip(onClick = onOpenFactoryCarSettings, label = { Text("Car Settings") }, leadingIcon = { Icon(Icons.Filled.Build, null, Modifier.size(16.dp)) })
-            AssistChip(onClick = onOpenAndroidSettings, label = { Text("Android Settings") }, leadingIcon = { Icon(Icons.Filled.Settings, null, Modifier.size(16.dp)) })
-            AssistChip(onClick = onPickApkToInstall, label = { Text("Install APK") }, leadingIcon = { Icon(Icons.Filled.Apps, null, Modifier.size(16.dp)) })
+            AssistChip(onClick = onOpenFileManager, label = { Text(strings.fileManagerLabel) }, leadingIcon = { Icon(Icons.Filled.FolderOpen, null, Modifier.size(16.dp)) })
+            AssistChip(onClick = onOpenBrowser, label = { Text(strings.browserLabel) }, leadingIcon = { Icon(Icons.Filled.Language, null, Modifier.size(16.dp)) })
+            AssistChip(onClick = onOpenFactoryCarSettings, label = { Text(strings.carSettingsLabel) }, leadingIcon = { Icon(Icons.Filled.Build, null, Modifier.size(16.dp)) })
+            AssistChip(onClick = onOpenAndroidSettings, label = { Text(strings.androidSettingsLabel) }, leadingIcon = { Icon(Icons.Filled.Settings, null, Modifier.size(16.dp)) })
+            AssistChip(onClick = onPickApkToInstall, label = { Text(strings.installApkUsb) }, leadingIcon = { Icon(Icons.Filled.Apps, null, Modifier.size(16.dp)) })
         }
 
-        // Apps Grid or List
+        // Apps Grid or List with REAL cached Android icons
         if (filtered.isEmpty()) {
             Box(modifier = Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
                 Text(strings.unavailable, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         } else if (isGrid) {
             LazyVerticalGrid(
-                columns = GridCells.Adaptive(minSize = 112.dp),
+                columns = GridCells.Adaptive(minSize = 108.dp),
                 modifier = Modifier.weight(1f).fillMaxWidth(),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 items(filtered, key = { "${it.packageName}/${it.activityName}" }) { app ->
+                    val iconBmp = remember(app.packageName, app.activityName) {
+                        loadAppIcon(app.packageName, app.activityName)
+                    }
                     Column(
                         modifier = Modifier
                             .clip(RoundedCornerShape(12.dp))
@@ -182,25 +214,34 @@ fun AppDrawerScreen(
                                 onClick = { onLaunchApp(app) },
                                 onLongClick = { actionTarget = app }
                             )
-                            .padding(10.dp),
+                            .padding(8.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
-                        Box(
-                            modifier = Modifier
-                                .size(38.dp)
-                                .clip(RoundedCornerShape(10.dp))
-                                .background(
-                                    if (app.isFactoryZhongHong) MaterialTheme.colorScheme.primary.copy(alpha = 0.22f)
-                                    else MaterialTheme.colorScheme.surfaceVariant
-                                ),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Text(
-                                text = app.label.take(2).uppercase(),
-                                fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.primary
+                        if (iconBmp != null) {
+                            Image(
+                                bitmap = iconBmp.asImageBitmap(),
+                                contentDescription = app.label,
+                                contentScale = ContentScale.Fit,
+                                modifier = Modifier.size(42.dp).clip(RoundedCornerShape(10.dp))
                             )
+                        } else {
+                            Box(
+                                modifier = Modifier
+                                    .size(42.dp)
+                                    .clip(RoundedCornerShape(10.dp))
+                                    .background(
+                                        if (app.isFactoryZhongHong) MaterialTheme.colorScheme.primary.copy(alpha = 0.22f)
+                                        else MaterialTheme.colorScheme.surfaceVariant
+                                    ),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(
+                                    text = app.label.take(2).uppercase(),
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.primary
+                                )
+                            }
                         }
                         Text(
                             text = app.label,
@@ -218,6 +259,9 @@ fun AppDrawerScreen(
                 verticalArrangement = Arrangement.spacedBy(6.dp)
             ) {
                 items(filtered, key = { "${it.packageName}/${it.activityName}" }) { app ->
+                    val iconBmp = remember(app.packageName, app.activityName) {
+                        loadAppIcon(app.packageName, app.activityName)
+                    }
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -227,26 +271,34 @@ fun AppDrawerScreen(
                                 onClick = { onLaunchApp(app) },
                                 onLongClick = { actionTarget = app }
                             )
-                            .padding(horizontal = 12.dp, vertical = 10.dp),
+                            .padding(horizontal = 10.dp, vertical = 8.dp),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
+                        if (iconBmp != null) {
+                            Image(
+                                bitmap = iconBmp.asImageBitmap(),
+                                contentDescription = app.label,
+                                contentScale = ContentScale.Fit,
+                                modifier = Modifier.size(36.dp).clip(RoundedCornerShape(8.dp))
+                            )
+                        }
                         Column(modifier = Modifier.weight(1f)) {
-                            Text(app.label, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                            Text(app.packageName, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text(app.label, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(app.packageName, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
                         Row {
                             IconButton(onClick = { onToggleFavorite(app) }, modifier = Modifier.size(48.dp)) {
                                 Icon(
                                     if (app.isFavorite) Icons.Filled.Star else Icons.Outlined.StarBorder,
-                                    contentDescription = "Favorite",
+                                    contentDescription = strings.favoriteToggle,
                                     tint = if (app.isFavorite) CockpitColors.StatusWarning else MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                             }
                             IconButton(onClick = { onTogglePinned(app) }, modifier = Modifier.size(48.dp)) {
                                 Icon(
                                     Icons.Filled.PushPin,
-                                    contentDescription = "Pin",
+                                    contentDescription = strings.pinToHome,
                                     tint = if (app.isPinnedToDashboard) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                             }
@@ -267,7 +319,7 @@ fun AppDrawerScreen(
                     onToggleFavorite(target)
                     actionTarget = null
                 }) {
-                    Text(if (target.isFavorite) "Unfavorite" else "Favorite")
+                    Text(strings.favoriteToggle)
                 }
             },
             dismissButton = {
@@ -275,19 +327,46 @@ fun AppDrawerScreen(
                     TextButton(onClick = {
                         onTogglePinned(target)
                         actionTarget = null
-                    }) { Text(if (target.isPinnedToDashboard) "Unpin" else "Pin") }
+                    }) { Text(if (target.isPinnedToDashboard) strings.unpinFromHome else strings.pinToHome) }
                     TextButton(onClick = {
                         onOpenAppInfo(target.packageName)
                         actionTarget = null
-                    }) { Icon(Icons.Filled.Info, null) }
+                    }) { Icon(Icons.Filled.Info, contentDescription = strings.appInfoLabel) }
                     if (!target.isSystemApp) {
                         TextButton(onClick = {
                             onRequestUninstall(target.packageName)
                             actionTarget = null
-                        }) { Icon(Icons.Filled.Delete, null) }
+                        }) { Icon(Icons.Filled.Delete, contentDescription = strings.uninstallLabel) }
                     }
                 }
             }
         )
+    }
+}
+
+private fun localizedCategory(cat: AppCategory, lang: AppLanguage): String = when (lang) {
+    AppLanguage.AR -> when (cat) {
+        AppCategory.NAVIGATION -> "الملاحة"
+        AppCategory.MEDIA -> "الوسائط"
+        AppCategory.PHONE -> "الهاتف"
+        AppCategory.UTILITIES -> "الأدوات"
+        AppCategory.SYSTEM -> "النظام"
+        AppCategory.USER_APPS -> "تطبيقات المستخدم"
+    }
+    AppLanguage.EN -> when (cat) {
+        AppCategory.NAVIGATION -> "Navigation"
+        AppCategory.MEDIA -> "Media"
+        AppCategory.PHONE -> "Phone"
+        AppCategory.UTILITIES -> "Tools"
+        AppCategory.SYSTEM -> "System"
+        AppCategory.USER_APPS -> "User Apps"
+    }
+    AppLanguage.FA -> when (cat) {
+        AppCategory.NAVIGATION -> "مسیریابی"
+        AppCategory.MEDIA -> "رسانه"
+        AppCategory.PHONE -> "تلفن"
+        AppCategory.UTILITIES -> "ابزارها"
+        AppCategory.SYSTEM -> "سیستم"
+        AppCategory.USER_APPS -> "برنامه‌های کاربر"
     }
 }

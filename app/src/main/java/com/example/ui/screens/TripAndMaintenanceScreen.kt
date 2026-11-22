@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -18,12 +17,9 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Build
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.DirectionsCar
 import androidx.compose.material.icons.filled.LocalGasStation
-import androidx.compose.material.icons.filled.Speed
 import androidx.compose.material.icons.filled.Timer
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -51,6 +47,7 @@ import androidx.compose.ui.unit.dp
 import com.example.data.FuelLogEntity
 import com.example.data.MaintenanceEntity
 import com.example.data.TripEntity
+import com.example.model.AppLanguage
 import com.example.model.FactoryMaintenanceReminder
 import com.example.model.LauncherSettings
 import com.example.model.LiveTripMetrics
@@ -163,8 +160,8 @@ private fun TripsTab(
     onArmZeroToHundred: () -> Unit,
     onClearTrips: () -> Unit
 ) {
+    val lang = settings.language
     Row(modifier = Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        // Left: Live trip + 0-100 track test + last parking GPS
         Column(
             modifier = Modifier
                 .weight(1f)
@@ -186,14 +183,13 @@ private fun TripsTab(
             }
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 if (!liveTrip.isActive) {
-                    Button(onClick = onStartTrip, modifier = Modifier.weight(1f)) { Text("Start") }
+                    Button(onClick = onStartTrip, modifier = Modifier.weight(1f)) { Text(strings.startTripBtn) }
                 } else {
-                    OutlinedButton(onClick = onEndTrip, modifier = Modifier.weight(1f)) { Text("End") }
+                    OutlinedButton(onClick = onEndTrip, modifier = Modifier.weight(1f)) { Text(strings.endTripBtn) }
                 }
-                OutlinedButton(onClick = onResetTrip, modifier = Modifier.weight(1f)) { Text("Reset") }
+                OutlinedButton(onClick = onResetTrip, modifier = Modifier.weight(1f)) { Text(strings.resetTripBtn) }
             }
 
-            // Optional 0-100 km/h test (private track only, armed only at 0 km/h)
             val isStopped = (vehicleState.speedKmh.value ?: -1) == 0
             Row(
                 modifier = Modifier
@@ -209,7 +205,19 @@ private fun TripsTab(
                     Text(
                         text = zeroToHundredMs?.let {
                             NumeralFormatter.formatDigits(String.format(Locale.US, "%.2f s", it / 1000.0), settings.numeralStyle)
-                        } ?: if (isStopped) "Ready at 0 km/h" else "Stop car to arm",
+                        } ?: if (isStopped) {
+                            when (lang) {
+                                AppLanguage.AR -> "جاهز عند التوقف التام (0)"
+                                AppLanguage.EN -> "Ready at 0 km/h"
+                                AppLanguage.FA -> "آماده در سرعت ۰"
+                            }
+                        } else {
+                            when (lang) {
+                                AppLanguage.AR -> "أوقف السيارة للتجهيز"
+                                AppLanguage.EN -> "Stop car to arm"
+                                AppLanguage.FA -> "برای آماده‌سازی متوقف شوید"
+                            }
+                        },
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.primary
                     )
@@ -217,21 +225,25 @@ private fun TripsTab(
                 OutlinedButton(onClick = onArmZeroToHundred, enabled = isStopped) {
                     Icon(Icons.Filled.Timer, null, Modifier.size(16.dp))
                     Spacer(Modifier.width(4.dp))
-                    Text("Arm")
+                    Text(strings.armZeroToHundredBtn)
                 }
             }
 
             val parkedTrip = tripHistory.firstOrNull { it.endLat != null && it.endLon != null }
             if (parkedTrip != null) {
+                val gpsPrefix = when (lang) {
+                    AppLanguage.AR -> "آخر موقع ركن GPS"
+                    AppLanguage.EN -> "Last Parking GPS"
+                    AppLanguage.FA -> "آخرین موقعیت پارک GPS"
+                }
                 Text(
-                    text = "Last Parking GPS: ${String.format(Locale.US, "%.5f, %.5f", parkedTrip.endLat, parkedTrip.endLon)}",
+                    text = "$gpsPrefix: ${String.format(Locale.US, "%.5f, %.5f", parkedTrip.endLat, parkedTrip.endLon)}",
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
         }
 
-        // Right: Trip history
         Column(
             modifier = Modifier
                 .weight(1.1f)
@@ -244,7 +256,7 @@ private fun TripsTab(
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                 Text(strings.tripHistory, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                 if (tripHistory.isNotEmpty()) {
-                    TextButton(onClick = onClearTrips) { Text("Clear") }
+                    TextButton(onClick = onClearTrips) { Text(strings.clearHistoryBtn) }
                 }
             }
             if (tripHistory.isEmpty()) {
@@ -281,7 +293,7 @@ private fun TripsTab(
                                     color = MaterialTheme.colorScheme.primary
                                 )
                                 Text(
-                                    text = "Max ${NumeralFormatter.formatDigits("${trip.maxSpeedKmh}", settings.numeralStyle)}",
+                                    text = "${strings.tripMaxSpeed}: ${NumeralFormatter.formatDigits("${trip.maxSpeedKmh}", settings.numeralStyle)}",
                                     style = MaterialTheme.typography.labelMedium
                                 )
                             }
@@ -310,6 +322,7 @@ private fun FuelLogTab(
     onAddFuelLog: (Double, Double?, Double, Boolean, String) -> Unit,
     onDeleteFuelLog: (Long) -> Unit
 ) {
+    val lang = settings.language
     var litersText by remember { mutableStateOf("") }
     var costText by remember { mutableStateOf("") }
     var odoText by remember(currentOdoKm) {
@@ -318,7 +331,6 @@ private fun FuelLogTab(
     var fullTank by remember { mutableStateOf(true) }
     var noteText by remember { mutableStateOf("") }
 
-    // Compute L/100km between consecutive full-tank logs
     val fullSorted = remember(fuelLogs) {
         fuelLogs.filter { it.fullTank }.sortedBy { it.odometerKm }
     }
@@ -332,6 +344,14 @@ private fun FuelLogTab(
         } else null
     }
 
+    val litersLabel = when (lang) { AppLanguage.AR -> "اللتر"; AppLanguage.EN -> "Liters"; AppLanguage.FA -> "لیتر" }
+    val odoLabel = when (lang) { AppLanguage.AR -> "العداد (كم)"; AppLanguage.EN -> "ODO km"; AppLanguage.FA -> "کیلومتر" }
+    val costLabel = when (lang) { AppLanguage.AR -> "التكلفة (اختياري)"; AppLanguage.EN -> "Cost (opt)"; AppLanguage.FA -> "هزینه" }
+    val noteLabel = when (lang) { AppLanguage.AR -> "ملاحظة"; AppLanguage.EN -> "Note"; AppLanguage.FA -> "یادداشت" }
+    val fullLabel = when (lang) { AppLanguage.AR -> "تعبئة كاملة"; AppLanguage.EN -> "Full tank"; AppLanguage.FA -> "باک پر" }
+    val saveLabel = when (lang) { AppLanguage.AR -> "حفظ"; AppLanguage.EN -> "Save"; AppLanguage.FA -> "ذخیره" }
+    val avgLabel = when (lang) { AppLanguage.AR -> "متوسط الاستهلاك"; AppLanguage.EN -> "Avg Consumption"; AppLanguage.FA -> "مصرف میانگین" }
+
     Row(modifier = Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         Column(
             modifier = Modifier
@@ -344,17 +364,17 @@ private fun FuelLogTab(
         ) {
             Text(strings.addFuelLog, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedTextField(value = litersText, onValueChange = { litersText = it }, label = { Text("Liters") }, singleLine = true, modifier = Modifier.weight(1f))
-                OutlinedTextField(value = odoText, onValueChange = { odoText = it }, label = { Text("ODO km") }, singleLine = true, modifier = Modifier.weight(1f))
+                OutlinedTextField(value = litersText, onValueChange = { litersText = it }, label = { Text(litersLabel) }, singleLine = true, modifier = Modifier.weight(1f))
+                OutlinedTextField(value = odoText, onValueChange = { odoText = it }, label = { Text(odoLabel) }, singleLine = true, modifier = Modifier.weight(1f))
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedTextField(value = costText, onValueChange = { costText = it }, label = { Text("Cost (opt)") }, singleLine = true, modifier = Modifier.weight(1f))
-                OutlinedTextField(value = noteText, onValueChange = { noteText = it }, label = { Text("Note") }, singleLine = true, modifier = Modifier.weight(1f))
+                OutlinedTextField(value = costText, onValueChange = { costText = it }, label = { Text(costLabel) }, singleLine = true, modifier = Modifier.weight(1f))
+                OutlinedTextField(value = noteText, onValueChange = { noteText = it }, label = { Text(noteLabel) }, singleLine = true, modifier = Modifier.weight(1f))
             }
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Checkbox(checked = fullTank, onCheckedChange = { fullTank = it })
-                    Text("Full tank")
+                    Text(fullLabel)
                 }
                 Button(
                     onClick = {
@@ -371,12 +391,12 @@ private fun FuelLogTab(
                 ) {
                     Icon(Icons.Filled.LocalGasStation, null, Modifier.size(16.dp))
                     Spacer(Modifier.width(4.dp))
-                    Text("Save")
+                    Text(saveLabel)
                 }
             }
             avgLPer100?.let { avg ->
                 Text(
-                    text = "Avg Consumption: ${NumeralFormatter.formatDigits(String.format(Locale.US, "%.1f L/100km", avg), settings.numeralStyle)}",
+                    text = "$avgLabel: ${NumeralFormatter.formatDigits(String.format(Locale.US, "%.1f L/100km", avg), settings.numeralStyle)}",
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold,
                     color = CockpitColors.StatusGood
@@ -420,7 +440,7 @@ private fun FuelLogTab(
                             )
                         }
                         IconButton(onClick = { onDeleteFuelLog(log.id) }, modifier = Modifier.size(44.dp)) {
-                            Icon(Icons.Filled.Delete, contentDescription = "Delete")
+                            Icon(Icons.Filled.Delete, contentDescription = strings.uninstallLabel)
                         }
                     }
                 }
@@ -439,10 +459,18 @@ private fun MaintenanceTab(
     onUpdateItem: (MaintenanceEntity) -> Unit,
     onMarkServiced: (MaintenanceEntity) -> Unit
 ) {
+    val lang = settings.language
     var editingItem by remember { mutableStateOf<MaintenanceEntity?>(null) }
 
+    val noFactoryRemindersMsg = when (lang) {
+        AppLanguage.AR -> "لا توجد مفاتيح تذكير مصنعية مفعّلة في إعدادات النظام"
+        AppLanguage.EN -> "No ZhongHong factory reminder keys populated in Settings.System."
+        AppLanguage.FA -> "هیچ یادآور کارخانه‌ای در تنظیمات سیستم ثبت نشده است."
+    }
+    val editLabel = when (lang) { AppLanguage.AR -> "تعديل"; AppLanguage.EN -> "Edit"; AppLanguage.FA -> "ویرایش" }
+    val saveLabel = when (lang) { AppLanguage.AR -> "حفظ"; AppLanguage.EN -> "Save"; AppLanguage.FA -> "ذخیره" }
+
     LazyColumn(modifier = Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        // Factory Settings.System maintenance reminders
         item {
             Column(
                 modifier = Modifier
@@ -454,25 +482,26 @@ private fun MaintenanceTab(
             ) {
                 Text(strings.factoryRemindersTitle, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
                 if (factoryReminders.isEmpty()) {
-                    Text(
-                        text = "No ZhongHong factory reminder keys populated in Settings.System.",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
+                    Text(noFactoryRemindersMsg, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 } else {
                     factoryReminders.forEach { r ->
                         val title = strings.maintNames[r.labelKey] ?: r.labelKey
-                        val remStr = r.remainingKm?.let { "${it} km remaining" } ?: "Odometer unavailable"
+                        val remStr = r.remainingKm?.let {
+                            when (lang) {
+                                AppLanguage.AR -> "متبقي $it كم"
+                                AppLanguage.EN -> "$it km remaining"
+                                AppLanguage.FA -> "$it کم مانده"
+                            }
+                        } ?: strings.unavailable
                         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                             Text(title, fontWeight = FontWeight.Medium)
-                            Text("Interval ${r.targetIntervalKm} km • $remStr", color = CockpitColors.StatusInfo)
+                            Text("${r.targetIntervalKm} km • $remStr", color = CockpitColors.StatusInfo)
                         }
                     }
                 }
             }
         }
 
-        // 26-item Saipa Quick local maintenance book
         items(items, key = { it.id }) { item ->
             val title = item.customTitle.ifBlank { strings.maintNames[item.titleKey] ?: item.titleKey }
             val kmRemaining = if (item.intervalKm != null && item.lastServiceOdoKm != null && currentOdoKm != null) {
@@ -498,16 +527,30 @@ private fun MaintenanceTab(
             ) {
                 Column(modifier = Modifier.weight(1f)) {
                     Text("${item.sortOrder}. $title", fontWeight = FontWeight.Bold)
-                    val subtitle = buildString {
-                        if (item.intervalKm != null) append("Every ${item.intervalKm} km")
-                        else append("Tap to configure schedule")
-                        if (item.lastServiceOdoKm != null) append(" • Last ${item.lastServiceOdoKm.toInt()} km")
-                        if (kmRemaining != null) append(" • Remaining: $kmRemaining km")
+                    val subtitle = when (lang) {
+                        AppLanguage.AR -> buildString {
+                            if (item.intervalKm != null) append("كل ${item.intervalKm} كم")
+                            else append("انقر لضبط الجدول")
+                            if (item.lastServiceOdoKm != null) append(" • آخر خدمة: ${item.lastServiceOdoKm.toInt()} كم")
+                            if (kmRemaining != null) append(" • متبقي: $kmRemaining كم")
+                        }
+                        AppLanguage.EN -> buildString {
+                            if (item.intervalKm != null) append("Every ${item.intervalKm} km")
+                            else append("Tap to configure schedule")
+                            if (item.lastServiceOdoKm != null) append(" • Last ${item.lastServiceOdoKm.toInt()} km")
+                            if (kmRemaining != null) append(" • Remaining: $kmRemaining km")
+                        }
+                        AppLanguage.FA -> buildString {
+                            if (item.intervalKm != null) append("هر ${item.intervalKm} کم")
+                            else append("برای تنظیم ضربه بزنید")
+                            if (item.lastServiceOdoKm != null) append(" • آخرین سرویس: ${item.lastServiceOdoKm.toInt()} کم")
+                            if (kmRemaining != null) append(" • باقیمانده: $kmRemaining کم")
+                        }
                     }
                     Text(subtitle, style = MaterialTheme.typography.labelMedium, color = statusColor)
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    OutlinedButton(onClick = { editingItem = item }) { Text("Edit") }
+                    OutlinedButton(onClick = { editingItem = item }) { Text(editLabel) }
                     Button(onClick = { onMarkServiced(item) }) {
                         Icon(Icons.Filled.CheckCircle, null, Modifier.size(16.dp))
                         Spacer(Modifier.width(4.dp))
@@ -530,10 +573,38 @@ private fun MaintenanceTab(
             title = { Text(title) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(value = intervalKmText, onValueChange = { intervalKmText = it }, label = { Text("Interval (km)") }, singleLine = true)
-                    OutlinedTextField(value = intervalDaysText, onValueChange = { intervalDaysText = it }, label = { Text("Interval (days)") }, singleLine = true)
-                    OutlinedTextField(value = lastOdoText, onValueChange = { lastOdoText = it }, label = { Text("Last Service ODO (km)") }, singleLine = true)
-                    OutlinedTextField(value = notesText, onValueChange = { notesText = it }, label = { Text("Notes / Part Number") }, singleLine = true)
+                    OutlinedTextField(
+                        value = intervalKmText,
+                        onValueChange = { intervalKmText = it },
+                        label = {
+                            Text(when (lang) { AppLanguage.AR -> "الفاصل (كم)"; AppLanguage.EN -> "Interval (km)"; AppLanguage.FA -> "بازه (کیلومتر)" })
+                        },
+                        singleLine = true
+                    )
+                    OutlinedTextField(
+                        value = intervalDaysText,
+                        onValueChange = { intervalDaysText = it },
+                        label = {
+                            Text(when (lang) { AppLanguage.AR -> "الفاصل (أيام)"; AppLanguage.EN -> "Interval (days)"; AppLanguage.FA -> "بازه (روز)" })
+                        },
+                        singleLine = true
+                    )
+                    OutlinedTextField(
+                        value = lastOdoText,
+                        onValueChange = { lastOdoText = it },
+                        label = {
+                            Text(when (lang) { AppLanguage.AR -> "عداد آخر صيانة (كم)"; AppLanguage.EN -> "Last Service ODO (km)"; AppLanguage.FA -> "کیلومتر آخرین سرویس" })
+                        },
+                        singleLine = true
+                    )
+                    OutlinedTextField(
+                        value = notesText,
+                        onValueChange = { notesText = it },
+                        label = {
+                            Text(when (lang) { AppLanguage.AR -> "ملاحظات / رقم القطعة"; AppLanguage.EN -> "Notes / Part Number"; AppLanguage.FA -> "یادداشت / کد قطعه" })
+                        },
+                        singleLine = true
+                    )
                 }
             },
             confirmButton = {
@@ -547,7 +618,7 @@ private fun MaintenanceTab(
                         )
                     )
                     editingItem = null
-                }) { Text("Save") }
+                }) { Text(saveLabel) }
             },
             dismissButton = {
                 TextButton(onClick = { editingItem = null }) { Text(strings.cancelPreview) }

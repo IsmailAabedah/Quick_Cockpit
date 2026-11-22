@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.test.core.app.ApplicationProvider
 import org.junit.Assert.assertEquals
@@ -14,7 +15,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [36], qualifiers = "land-hdpi-952x600")
+@Config(sdk = [25, 36], qualifiers = "land-hdpi-952x600")
 class ExampleRobolectricTest {
 
     @get:Rule
@@ -28,14 +29,31 @@ class ExampleRobolectricTest {
     }
 
     @Test
-    fun cockpitRendersNavigationAndSwitchesTabs() {
+    fun cockpitRendersNavigationSwitchesTabsAndShowsFactoryConfirmDialog() {
         composeTestRule.waitForIdle()
         composeTestRule.onNodeWithTag("nav_home").assertIsDisplayed()
+
+        // Tap labeled Factory Exit button -> must show Arabic confirmation dialog cleanly
+        composeTestRule.onNodeWithTag("emergency_exit_rail_button").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("emergency_exit_rail_button").performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithText("الانتقال إلى واجهة المصنع").assertIsDisplayed()
+        composeTestRule.onNodeWithText("إلغاء").performClick()
+        composeTestRule.waitForIdle()
+
+        // Navigate across primary tabs on 952x600 landscape head unit layout
+        composeTestRule.onNodeWithTag("nav_apps").performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("app_search_input").assertIsDisplayed()
+
         composeTestRule.onNodeWithTag("nav_settings").performClick()
         composeTestRule.waitForIdle()
         composeTestRule.onNodeWithTag("settings_search_input").assertIsDisplayed()
+
         composeTestRule.onNodeWithTag("nav_diagnostics").performClick()
         composeTestRule.waitForIdle()
         composeTestRule.onNodeWithTag("diag_sim_switch").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("diag_export_zip_btn").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("diag_export_usb_btn").assertIsDisplayed()
     }
 }

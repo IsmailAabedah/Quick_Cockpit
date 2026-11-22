@@ -18,11 +18,24 @@ import java.net.InetSocketAddress
 import java.net.Socket
 import java.util.UUID
 
+enum class ObdStatusCode {
+    ADAPTER_REQUIRED,
+    NO_BT_USB_FOUND,
+    ENDPOINTS_DISCOVERED,
+    WIFI_CONNECTED,
+    WIFI_UNAVAILABLE,
+    BT_UNAVAILABLE,
+    BT_CONNECTED,
+    BT_FAILED,
+    DISCONNECTED
+}
+
 data class ObdDiagnosticState(
-    val statusMessage: String = "External ELM327 Adapter Required",
+    val statusCode: ObdStatusCode = ObdStatusCode.ADAPTER_REQUIRED,
+    val statusDetail: String = "",
     val discoveredAdapters: List<String> = emptyList(),
     val isConnected: Boolean = false,
-    val transportType: String = "None",
+    val transportType: String = "",
     val dtcCodes: List<String> = emptyList(),
     val rpm: Int? = null,
     val coolantTempC: Int? = null,
@@ -71,7 +84,8 @@ class ObdRepository(
 
         _state.value = _state.value.copy(
             discoveredAdapters = found,
-            statusMessage = if (found.size <= 1) "No paired BT/USB OBD adapter found; Wi-Fi probe available" else "Discovered ${found.size} candidate endpoints"
+            statusCode = if (found.size <= 1) ObdStatusCode.NO_BT_USB_FOUND else ObdStatusCode.ENDPOINTS_DISCOVERED,
+            statusDetail = found.size.toString()
         )
     }
 
@@ -90,12 +104,14 @@ class ObdRepository(
             _state.value = _state.value.copy(
                 isConnected = true,
                 transportType = "Wi-Fi $host:$port",
-                statusMessage = "Connected ($resp)"
+                statusCode = ObdStatusCode.WIFI_CONNECTED,
+                statusDetail = resp
             )
         } catch (t: Throwable) {
             _state.value = _state.value.copy(
                 isConnected = false,
-                statusMessage = "Wi-Fi ELM327 unavailable: ${t.message}"
+                statusCode = ObdStatusCode.WIFI_UNAVAILABLE,
+                statusDetail = t.message ?: ""
             )
         }
     }
@@ -106,7 +122,7 @@ class ObdRepository(
         try {
             @Suppress("DEPRECATION")
             val bt = BluetoothAdapter.getDefaultAdapter() ?: run {
-                _state.value = _state.value.copy(statusMessage = "Android BluetoothAdapter unavailable on head unit")
+                _state.value = _state.value.copy(statusCode = ObdStatusCode.BT_UNAVAILABLE, statusDetail = "")
                 return@withContext
             }
             val device: BluetoothDevice = bt.getRemoteDevice(address)
@@ -116,12 +132,14 @@ class ObdRepository(
             _state.value = _state.value.copy(
                 isConnected = true,
                 transportType = "Bluetooth SPP ($address)",
-                statusMessage = "Connected (Read-Only DTC/PID)"
+                statusCode = ObdStatusCode.BT_CONNECTED,
+                statusDetail = address
             )
         } catch (t: Throwable) {
             _state.value = _state.value.copy(
                 isConnected = false,
-                statusMessage = "BT SPP connect failed: ${t.message}"
+                statusCode = ObdStatusCode.BT_FAILED,
+                statusDetail = t.message ?: ""
             )
         }
     }
@@ -131,6 +149,10 @@ class ObdRepository(
         try { wifiSocket?.close() } catch (_: Throwable) {}
         btSocket = null
         wifiSocket = null
-        _state.value = _state.value.copy(isConnected = false, transportType = "None")
+        _state.value = _state.value.copy(
+            isConnected = false,
+            transportType = "",
+            statusCode = ObdStatusCode.DISCONNECTED
+        )
     }
 }

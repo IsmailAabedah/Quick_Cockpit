@@ -1,5 +1,7 @@
 package com.example.ui.screens
 
+import android.graphics.Bitmap
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -16,6 +18,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.AirlineSeatReclineNormal
 import androidx.compose.material.icons.filled.DirectionsCar
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.LockOpen
@@ -28,10 +31,17 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -49,6 +59,7 @@ import com.example.model.LiveTripMetrics
 import com.example.model.MediaSourceType
 import com.example.model.MediaState
 import com.example.model.OdometerPreference
+import com.example.model.SeatbeltState
 import com.example.model.SpeedUnit
 import com.example.model.TpmsWheelState
 import com.example.model.VehicleState
@@ -61,6 +72,7 @@ import com.example.ui.strings.CockpitStrings
 import com.example.ui.theme.CockpitColors
 import com.example.ui.theme.DigitalSpeedFontFamily
 import com.example.ui.theme.NumeralFormatter
+import kotlinx.coroutines.delay
 
 @Composable
 fun DashboardScreen(
@@ -72,6 +84,7 @@ fun DashboardScreen(
     settings: LauncherSettings,
     previewLayout: DashboardLayoutType?,
     strings: CockpitStrings,
+    loadAppIcon: (String, String) -> Bitmap?,
     onApplyPreview: (DashboardLayoutType) -> Unit,
     onCancelPreview: () -> Unit,
     onSelectMediaSource: (MediaSourceType) -> Unit,
@@ -97,7 +110,6 @@ fun DashboardScreen(
         modifier = modifier.fillMaxSize(),
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        // Preview banner when previewing a layout before applying
         if (previewLayout != null) {
             Row(
                 modifier = Modifier
@@ -121,7 +133,6 @@ fun DashboardScreen(
             }
         }
 
-        // Active highest-priority alert banner
         activeAlerts.firstOrNull()?.let { topAlert ->
             val bg = when (topAlert.severity) {
                 AlertSeverity.CRITICAL -> CockpitColors.StatusCritical
@@ -158,7 +169,6 @@ fun DashboardScreen(
             }
         }
 
-        // Main layout area
         Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
             when (activeLayout) {
                 DashboardLayoutType.SPORT_DIGITAL -> SportDigitalLayout(
@@ -167,24 +177,43 @@ fun DashboardScreen(
                 )
                 DashboardLayoutType.LUXURY_COCKPIT -> LuxuryCockpitLayout(
                     vehicleState, mediaState, odoKm, pinnedApps, settings, strings, unitLabel,
-                    onSelectMediaSource, onPlayPause, onNext, onPrev, onOpenFactoryMedia, onLaunchApp, onNavigate
+                    loadAppIcon, onSelectMediaSource, onPlayPause, onNext, onPrev, onOpenFactoryMedia, onLaunchApp, onNavigate
                 )
                 DashboardLayoutType.CLASSIC_AUTOMOTIVE -> ClassicAutomotiveLayout(
-                    vehicleState, liveTrip, odoKm, settings, strings, unitLabel, onNavigate
+                    vehicleState, mediaState, liveTrip, odoKm, settings, strings, unitLabel,
+                    onSelectMediaSource, onPlayPause, onNext, onPrev, onOpenFactoryMedia, onNavigate
                 )
                 DashboardLayoutType.MINIMAL_DRIVE -> MinimalDriveLayout(
                     vehicleState, mediaState, settings, strings, unitLabel,
-                    onSelectMediaSource, onPlayPause, onNext, onPrev, onOpenFactoryMedia
+                    onSelectMediaSource, onPlayPause, onNext, onPrev, onOpenFactoryMedia, onNavigate
                 )
                 DashboardLayoutType.INFORMATION_TRIP -> InformationTripLayout(
-                    vehicleState, liveTrip, odoKm, settings, strings, unitLabel, onNavigate
+                    vehicleState, mediaState, liveTrip, odoKm, settings, strings, unitLabel,
+                    onSelectMediaSource, onPlayPause, onNext, onPrev, onOpenFactoryMedia, onNavigate
                 )
                 DashboardLayoutType.WIDE_MEDIA -> WideMediaLayout(
-                    vehicleState, mediaState, settings, strings, unitLabel,
-                    onSelectMediaSource, onPlayPause, onNext, onPrev, onOpenFactoryMedia, onLaunchNav, onLaunchPhoneLink
+                    vehicleState, mediaState, pinnedApps, settings, strings, unitLabel,
+                    loadAppIcon, onSelectMediaSource, onPlayPause, onNext, onPrev, onOpenFactoryMedia,
+                    onLaunchNav, onLaunchPhoneLink, onLaunchApp, onNavigate
                 )
             }
         }
+    }
+}
+
+private fun engineStatusLabel(vehicle: VehicleState, strings: CockpitStrings): Pair<String, Color> {
+    return when (vehicle.engineRunning.value) {
+        EngineRunningState.RUNNING -> strings.engineRunning to CockpitColors.StatusGood
+        EngineRunningState.STOPPED -> strings.engineStopped to CockpitColors.StatusMuted
+        else -> strings.engineUnknown to CockpitColors.StatusWarning
+    }
+}
+
+private fun seatbeltStatusLabel(vehicle: VehicleState, strings: CockpitStrings): Pair<String, Color> {
+    return when (vehicle.driverSeatbelt.value) {
+        SeatbeltState.BUCKLED -> strings.seatbeltBuckled to CockpitColors.StatusGood
+        SeatbeltState.UNBUCKLED -> strings.seatbeltUnbuckled to CockpitColors.StatusCritical
+        else -> strings.unavailable to CockpitColors.StatusMuted
     }
 }
 
@@ -204,10 +233,13 @@ private fun SportDigitalLayout(
     onOpenFactoryMedia: () -> Unit,
     onNavigate: (CockpitRoute) -> Unit
 ) {
+    val (engLabel, engColor) = engineStatusLabel(vehicle, strings)
+    val (beltLabel, beltColor) = seatbeltStatusLabel(vehicle, strings)
+
     Row(modifier = Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        // Left: Large Segmented Digital Speed + Gear
+        // Left Sport Cluster: Segmented Digital Speedometer + Gear + Engine & Seatbelt Bar
         Column(
-            modifier = Modifier.weight(1.1f).fillMaxHeight(),
+            modifier = Modifier.weight(1.08f).fillMaxHeight(),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             SegmentedDigitalSpeedometer(
@@ -224,9 +256,29 @@ private fun SportDigitalLayout(
                 numeralStyle = settings.numeralStyle,
                 modifier = Modifier.fillMaxWidth()
             )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                MetricTile(
+                    label = engLabel,
+                    value = if (vehicle.handbrakeEngaged.value == true) strings.handbrake else if (vehicle.doors.anyOpenIncludingTrunk) strings.doorOpenAlert else strings.doorsAllClosed,
+                    valueColor = engColor,
+                    modifier = Modifier.weight(1f).clickable { onNavigate(CockpitRoute.VEHICLE_DETAILS) }
+                )
+                MetricTile(
+                    label = strings.seatbeltTitle,
+                    value = beltLabel,
+                    valueColor = beltColor,
+                    modifier = Modifier.weight(0.9f).clickable { onNavigate(CockpitRoute.VEHICLE_DETAILS) },
+                    leadingIcon = {
+                        Icon(Icons.Filled.AirlineSeatReclineNormal, null, tint = beltColor, modifier = Modifier.size(18.dp))
+                    }
+                )
+            }
         }
 
-        // Right: Compact Trip + Engine/Odo + Media
+        // Right Sport Telemetry: Trip & Avg Speed cards + Rich Media Card
         Column(
             modifier = Modifier.weight(1f).fillMaxHeight(),
             verticalArrangement = Arrangement.spacedBy(8.dp)
@@ -237,7 +289,7 @@ private fun SportDigitalLayout(
             ) {
                 MetricTile(
                     label = strings.odometer,
-                    value = odoKm?.let { NumeralFormatter.formatDigits(String.format("%.0f km", it), settings.numeralStyle) } ?: "--",
+                    value = odoKm?.let { NumeralFormatter.formatDigits(String.format("%.0f", it), settings.numeralStyle) } ?: "--",
                     modifier = Modifier.weight(1f).clickable { onNavigate(CockpitRoute.VEHICLE_DETAILS) }
                 )
                 MetricTile(
@@ -245,7 +297,13 @@ private fun SportDigitalLayout(
                     value = NumeralFormatter.formatDigits(String.format("%.1f km", trip.distanceKm), settings.numeralStyle),
                     modifier = Modifier.weight(1f).clickable { onNavigate(CockpitRoute.TRIP_MAINTENANCE) }
                 )
+                MetricTile(
+                    label = strings.tripMaxSpeed,
+                    value = NumeralFormatter.formatDigits("${trip.maxSpeedKmh}", settings.numeralStyle),
+                    modifier = Modifier.weight(0.85f).clickable { onNavigate(CockpitRoute.TRIP_MAINTENANCE) }
+                )
             }
+            TpmsCompactStrip(vehicle, settings, strings, Modifier.fillMaxWidth().clickable { onNavigate(CockpitRoute.VEHICLE_DETAILS) })
             if (settings.showMediaCard) {
                 MediaCard(
                     mediaState = media,
@@ -271,6 +329,7 @@ private fun LuxuryCockpitLayout(
     settings: LauncherSettings,
     strings: CockpitStrings,
     unitLabel: String,
+    loadAppIcon: (String, String) -> Bitmap?,
     onSelectMediaSource: (MediaSourceType) -> Unit,
     onPlayPause: () -> Unit,
     onNext: () -> Unit,
@@ -279,12 +338,20 @@ private fun LuxuryCockpitLayout(
     onLaunchApp: (AppInfo) -> Unit,
     onNavigate: (CockpitRoute) -> Unit
 ) {
+    val (engLabel, engColor) = engineStatusLabel(vehicle, strings)
+    val (beltLabel, beltColor) = seatbeltStatusLabel(vehicle, strings)
+
     Row(modifier = Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        // Left Column: Circular Speed + Gear + Status Pills
+        // Left Column: Circular Speedometer + Gear + Engine & Odometer Pill
         Column(
-            modifier = Modifier.weight(1.05f).fillMaxHeight(),
+            modifier = Modifier
+                .weight(1.02f)
+                .fillMaxHeight()
+                .clip(RoundedCornerShape(16.dp))
+                .background(MaterialTheme.colorScheme.surface)
+                .padding(8.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(8.dp)
+            verticalArrangement = Arrangement.spacedBy(6.dp)
         ) {
             CircularSpeedometer(
                 speedKmh = vehicle.speedKmh.value,
@@ -297,16 +364,19 @@ private fun LuxuryCockpitLayout(
             GearSelectorStrip(
                 gear = vehicle.gear.value ?: GearPosition.UNKNOWN,
                 sportStep = vehicle.sportStep,
-                numeralStyle = settings.numeralStyle
+                numeralStyle = settings.numeralStyle,
+                modifier = Modifier.fillMaxWidth()
             )
             Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = if (vehicle.engineRunning.value == EngineRunningState.RUNNING) strings.engineRunning else strings.engineStopped,
+                    text = engLabel,
                     style = MaterialTheme.typography.labelMedium,
-                    color = if (vehicle.engineRunning.value == EngineRunningState.RUNNING) CockpitColors.StatusGood else MaterialTheme.colorScheme.onSurfaceVariant
+                    fontWeight = FontWeight.Bold,
+                    color = engColor
                 )
                 Text(
                     text = odoKm?.let { NumeralFormatter.formatDigits(String.format("%.0f km", it), settings.numeralStyle) } ?: "--",
@@ -316,28 +386,29 @@ private fun LuxuryCockpitLayout(
             }
         }
 
-        // Center: White/Black Saipa Quick 2D Graphic (doors, trunk, lights, TPMS)
+        // Center: Interactive 3D Rotatable White/Black Saipa Quick Graphic
         if (settings.showVehicleGraphic) {
             Box(
                 modifier = Modifier
-                    .weight(0.9f)
+                    .weight(0.92f)
                     .fillMaxHeight()
                     .clip(RoundedCornerShape(16.dp))
                     .background(MaterialTheme.colorScheme.surface)
-                    .clickable { onNavigate(CockpitRoute.VEHICLE_DETAILS) }
                     .padding(6.dp)
             ) {
                 QuickVehicleGraphic(
                     vehicleState = vehicle,
                     animationIntensity = settings.animationIntensity,
+                    hintLabel = strings.dragToRotateHint,
+                    onClick = { onNavigate(CockpitRoute.VEHICLE_DETAILS) },
                     modifier = Modifier.fillMaxSize()
                 )
             }
         }
 
-        // Right Column: Media Card + Quick Pinned Shortcuts
+        // Right Column: Rich MediaCard + Vehicle Safety Status + Real-Icon Pinned Apps
         Column(
-            modifier = Modifier.weight(1.1f).fillMaxHeight(),
+            modifier = Modifier.weight(1.12f).fillMaxHeight(),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             if (settings.showMediaCard) {
@@ -353,16 +424,15 @@ private fun LuxuryCockpitLayout(
                 )
             }
 
-            // Central lock / Handbrake / Pinned app strip
             Row(
                 modifier = Modifier.fillMaxWidth().weight(1f),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 val locked = vehicle.centralLocked.value
                 MetricTile(
-                    label = if (locked == true) strings.centralLocked else if (locked == false) strings.centralUnlocked else "--",
+                    label = if (locked == true) strings.centralLocked else if (locked == false) strings.centralUnlocked else strings.unavailable,
                     value = if (vehicle.handbrakeEngaged.value == true) strings.handbrake else if (vehicle.doors.anyOpenIncludingTrunk) strings.doorOpenAlert else strings.doorsAllClosed,
-                    modifier = Modifier.weight(1f).fillMaxHeight(),
+                    modifier = Modifier.weight(1.1f).fillMaxHeight().clickable { onNavigate(CockpitRoute.VEHICLE_DETAILS) },
                     leadingIcon = {
                         Icon(
                             if (locked == true) Icons.Filled.Lock else Icons.Filled.LockOpen,
@@ -372,33 +442,29 @@ private fun LuxuryCockpitLayout(
                         )
                     }
                 )
+                MetricTile(
+                    label = strings.seatbeltTitle,
+                    value = beltLabel,
+                    valueColor = beltColor,
+                    modifier = Modifier.weight(0.9f).fillMaxHeight().clickable { onNavigate(CockpitRoute.VEHICLE_DETAILS) },
+                    leadingIcon = {
+                        Icon(
+                            Icons.Filled.AirlineSeatReclineNormal,
+                            contentDescription = null,
+                            tint = beltColor,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
+                )
             }
 
-            if (pinnedApps.isNotEmpty()) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    pinnedApps.take(3).forEach { app ->
-                        Box(
-                            modifier = Modifier
-                                .weight(1f)
-                                .clip(RoundedCornerShape(10.dp))
-                                .background(MaterialTheme.colorScheme.surfaceVariant)
-                                .clickable { onLaunchApp(app) }
-                                .padding(horizontal = 8.dp, vertical = 8.dp),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Text(
-                                text = app.label,
-                                style = MaterialTheme.typography.labelMedium,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        }
-                    }
-                }
-            }
+            PinnedAppsDock(
+                pinnedApps = pinnedApps,
+                strings = strings,
+                loadAppIcon = loadAppIcon,
+                onLaunchApp = onLaunchApp,
+                onOpenAppsDrawer = { onNavigate(CockpitRoute.APP_DRAWER) }
+            )
         }
     }
 }
@@ -406,19 +472,28 @@ private fun LuxuryCockpitLayout(
 @Composable
 private fun ClassicAutomotiveLayout(
     vehicle: VehicleState,
+    media: MediaState,
     trip: LiveTripMetrics,
     odoKm: Double?,
     settings: LauncherSettings,
     strings: CockpitStrings,
     unitLabel: String,
+    onSelectMediaSource: (MediaSourceType) -> Unit,
+    onPlayPause: () -> Unit,
+    onNext: () -> Unit,
+    onPrev: () -> Unit,
+    onOpenFactoryMedia: () -> Unit,
     onNavigate: (CockpitRoute) -> Unit
 ) {
+    val (engLabel, engColor) = engineStatusLabel(vehicle, strings)
+    val (beltLabel, beltColor) = seatbeltStatusLabel(vehicle, strings)
+
     Row(
         modifier = Modifier.fillMaxSize(),
         horizontalArrangement = Arrangement.spacedBy(10.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        // Left Dial: Speedometer
+        // Left Dial: Classic Analog Speedometer
         CircularSpeedometer(
             speedKmh = vehicle.speedKmh.value,
             speedUnit = settings.speedUnit,
@@ -426,20 +501,21 @@ private fun ClassicAutomotiveLayout(
             numeralStyle = settings.numeralStyle,
             unitLabel = unitLabel,
             modifier = Modifier
-                .weight(1f)
+                .weight(0.95f)
                 .fillMaxHeight()
                 .clip(RoundedCornerShape(18.dp))
                 .background(MaterialTheme.colorScheme.surface)
                 .padding(8.dp)
         )
 
-        // Center Tower: Gear + Engine + Doors + Brakes
+        // Center Twin-Tower Gauge: Gear + Engine + Seatbelt + Doors/Lock + Odo
         Column(
             modifier = Modifier
-                .weight(0.85f)
+                .weight(0.82f)
                 .fillMaxHeight()
                 .clip(RoundedCornerShape(18.dp))
                 .background(MaterialTheme.colorScheme.surface)
+                .clickable { onNavigate(CockpitRoute.VEHICLE_DETAILS) }
                 .padding(10.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.SpaceEvenly
@@ -450,46 +526,69 @@ private fun ClassicAutomotiveLayout(
                 numeralStyle = settings.numeralStyle
             )
             Text(
-                text = if (vehicle.engineRunning.value == EngineRunningState.RUNNING) strings.engineRunning else strings.engineStopped,
+                text = engLabel,
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.Bold,
-                color = if (vehicle.engineRunning.value == EngineRunningState.RUNNING) CockpitColors.StatusGood else CockpitColors.StatusMuted
+                color = engColor
+            )
+            Text(
+                text = "${strings.seatbeltTitle}: $beltLabel",
+                style = MaterialTheme.typography.bodyMedium,
+                fontWeight = FontWeight.SemiBold,
+                color = beltColor
             )
             Text(
                 text = "${strings.odometer}: ${odoKm?.let { NumeralFormatter.formatDigits(String.format("%.0f km", it), settings.numeralStyle) } ?: "--"}",
                 style = MaterialTheme.typography.bodyMedium
             )
             Text(
-                text = if (vehicle.handbrakeEngaged.value == true) "⚠ ${strings.handbrake}" else strings.doorsAllClosed,
+                text = if (vehicle.handbrakeEngaged.value == true) "⚠ ${strings.handbrake}" else if (vehicle.doors.anyOpenIncludingTrunk) "⚠ ${strings.doorOpenAlert}" else strings.doorsAllClosed,
                 style = MaterialTheme.typography.labelMedium,
                 color = if (vehicle.handbrakeEngaged.value == true || vehicle.doors.anyOpenIncludingTrunk) CockpitColors.StatusWarning else CockpitColors.StatusGood
             )
         }
 
-        // Right Dial: Trip & TPMS Summary
+        // Right Dial: Trip & Cache-Aware TPMS + Compact Media Control
         Column(
-            modifier = Modifier
-                .weight(1f)
-                .fillMaxHeight()
-                .clip(RoundedCornerShape(18.dp))
-                .background(MaterialTheme.colorScheme.surface)
-                .clickable { onNavigate(CockpitRoute.TRIP_MAINTENANCE) }
-                .padding(12.dp),
-            verticalArrangement = Arrangement.SpaceEvenly,
-            horizontalAlignment = Alignment.CenterHorizontally
+            modifier = Modifier.weight(1.1f).fillMaxHeight(),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            Text(strings.tripCurrent, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-            Text(
-                text = NumeralFormatter.formatDigits(String.format("%.1f km", trip.distanceKm), settings.numeralStyle),
-                fontFamily = DigitalSpeedFontFamily,
-                fontSize = 30.sp,
-                color = MaterialTheme.colorScheme.primary
-            )
-            Text(
-                text = "${strings.tripEngineTime}: ${NumeralFormatter.formatDuration(trip.engineRunningSec, settings.numeralStyle)}",
-                style = MaterialTheme.typography.bodyMedium
-            )
-            TpmsCompactBar(vehicle, settings, strings)
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(16.dp))
+                    .background(MaterialTheme.colorScheme.surface)
+                    .clickable { onNavigate(CockpitRoute.TRIP_MAINTENANCE) }
+                    .padding(10.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(strings.tripCurrent, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                    Text(
+                        text = NumeralFormatter.formatDigits(String.format("%.1f km", trip.distanceKm), settings.numeralStyle),
+                        fontFamily = DigitalSpeedFontFamily,
+                        fontSize = 24.sp,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                }
+                TpmsCompactStrip(vehicle, settings, strings, Modifier.fillMaxWidth())
+            }
+            if (settings.showMediaCard) {
+                MediaCard(
+                    mediaState = media,
+                    strings = strings,
+                    onSelectSource = onSelectMediaSource,
+                    onPlayPause = onPlayPause,
+                    onNext = onNext,
+                    onPrev = onPrev,
+                    onOpenFactory = onOpenFactoryMedia,
+                    modifier = Modifier.weight(1f).fillMaxWidth()
+                )
+            }
         }
     }
 }
@@ -505,24 +604,74 @@ private fun MinimalDriveLayout(
     onPlayPause: () -> Unit,
     onNext: () -> Unit,
     onPrev: () -> Unit,
-    onOpenFactoryMedia: () -> Unit
+    onOpenFactoryMedia: () -> Unit,
+    onNavigate: (CockpitRoute) -> Unit
 ) {
+    var nowMs by remember { mutableLongStateOf(System.currentTimeMillis()) }
+    LaunchedEffect(Unit) {
+        while (true) {
+            nowMs = System.currentTimeMillis()
+            delay(15_000L)
+        }
+    }
+    val (beltLabel, beltColor) = seatbeltStatusLabel(vehicle, strings)
+
     Column(
-        modifier = Modifier.fillMaxSize(),
+        modifier = Modifier
+            .fillMaxSize()
+            .clip(RoundedCornerShape(18.dp))
+            .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.72f))
+            .padding(12.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.SpaceBetween
     ) {
-        Spacer(Modifier.height(4.dp))
+        // Big clean time + quick safety strip
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = NumeralFormatter.formatTime(nowMs, settings.use24HourClock, settings.numeralStyle),
+                fontFamily = DigitalSpeedFontFamily,
+                fontSize = 30.sp,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.primary
+            )
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(
+                    text = "${strings.seatbeltTitle}: $beltLabel",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = beltColor,
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(8.dp))
+                        .background(beltColor.copy(alpha = 0.14f))
+                        .clickable { onNavigate(CockpitRoute.VEHICLE_DETAILS) }
+                        .padding(horizontal = 8.dp, vertical = 4.dp)
+                )
+                Text(
+                    text = if (vehicle.centralLocked.value == true) strings.centralLocked else strings.centralUnlocked,
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(8.dp))
+                        .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f))
+                        .padding(horizontal = 8.dp, vertical = 4.dp)
+                )
+            }
+        }
+
+        // Giant distraction-free Speed + Gear
         Row(
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(24.dp)
+            horizontalArrangement = Arrangement.spacedBy(28.dp)
         ) {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 Text(
                     text = NumeralFormatter.formatSpeed(vehicle.speedKmh.value, settings.speedUnit, settings.numeralStyle),
                     fontFamily = DigitalSpeedFontFamily,
                     fontWeight = FontWeight.Bold,
-                    fontSize = 84.sp,
+                    fontSize = 90.sp,
                     color = MaterialTheme.colorScheme.onBackground
                 )
                 Text(text = unitLabel, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -543,7 +692,7 @@ private fun MinimalDriveLayout(
                 onNext = onNext,
                 onPrev = onPrev,
                 onOpenFactory = onOpenFactoryMedia,
-                modifier = Modifier.fillMaxWidth(0.75f)
+                modifier = Modifier.fillMaxWidth(0.84f)
             )
         }
     }
@@ -552,13 +701,20 @@ private fun MinimalDriveLayout(
 @Composable
 private fun InformationTripLayout(
     vehicle: VehicleState,
+    media: MediaState,
     trip: LiveTripMetrics,
     odoKm: Double?,
     settings: LauncherSettings,
     strings: CockpitStrings,
     unitLabel: String,
+    onSelectMediaSource: (MediaSourceType) -> Unit,
+    onPlayPause: () -> Unit,
+    onNext: () -> Unit,
+    onPrev: () -> Unit,
+    onOpenFactoryMedia: () -> Unit,
     onNavigate: (CockpitRoute) -> Unit
 ) {
+    val (beltLabel, beltColor) = seatbeltStatusLabel(vehicle, strings)
     Row(modifier = Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         Column(modifier = Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -568,9 +724,9 @@ private fun InformationTripLayout(
                     modifier = Modifier.weight(1f)
                 )
                 MetricTile(
-                    label = "Gear",
+                    label = strings.navVehicle,
                     value = vehicle.gear.value?.name ?: "?",
-                    modifier = Modifier.weight(0.7f)
+                    modifier = Modifier.weight(0.75f)
                 )
             }
             MetricTile(
@@ -583,6 +739,19 @@ private fun InformationTripLayout(
                 value = "${NumeralFormatter.formatDigits(String.format("%.1f km", trip.distanceKm), settings.numeralStyle)} • ${NumeralFormatter.formatDuration(trip.ignitionElapsedSec, settings.numeralStyle)}",
                 modifier = Modifier.fillMaxWidth().clickable { onNavigate(CockpitRoute.TRIP_MAINTENANCE) }
             )
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                MetricTile(
+                    label = strings.tripAvgSpeed,
+                    value = "${NumeralFormatter.formatDigits(String.format("%.0f", trip.averageSpeedKmh), settings.numeralStyle)} $unitLabel",
+                    modifier = Modifier.weight(1f)
+                )
+                MetricTile(
+                    label = strings.seatbeltTitle,
+                    value = beltLabel,
+                    valueColor = beltColor,
+                    modifier = Modifier.weight(1f).clickable { onNavigate(CockpitRoute.VEHICLE_DETAILS) }
+                )
+            }
         }
 
         Column(modifier = Modifier.weight(1.2f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -599,16 +768,16 @@ private fun InformationTripLayout(
                 Text(strings.tpmsTitle, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                 TpmsGrid(vehicle, settings, strings)
             }
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                MetricTile(
-                    label = strings.ambientTemp,
-                    value = NumeralFormatter.formatTemp(vehicle.ambientTempC.value, settings.useFahrenheit, settings.numeralStyle),
-                    modifier = Modifier.weight(1f)
-                )
-                MetricTile(
-                    label = if (vehicle.centralLocked.value == true) strings.centralLocked else strings.centralUnlocked,
-                    value = if (vehicle.doors.anyOpenIncludingTrunk) strings.doorOpenAlert else strings.doorsAllClosed,
-                    modifier = Modifier.weight(1f)
+            if (settings.showMediaCard) {
+                MediaCard(
+                    mediaState = media,
+                    strings = strings,
+                    onSelectSource = onSelectMediaSource,
+                    onPlayPause = onPlayPause,
+                    onNext = onNext,
+                    onPrev = onPrev,
+                    onOpenFactory = onOpenFactoryMedia,
+                    modifier = Modifier.fillMaxWidth()
                 )
             }
         }
@@ -619,17 +788,24 @@ private fun InformationTripLayout(
 private fun WideMediaLayout(
     vehicle: VehicleState,
     media: MediaState,
+    pinnedApps: List<AppInfo>,
     settings: LauncherSettings,
     strings: CockpitStrings,
     unitLabel: String,
+    loadAppIcon: (String, String) -> Bitmap?,
     onSelectMediaSource: (MediaSourceType) -> Unit,
     onPlayPause: () -> Unit,
     onNext: () -> Unit,
     onPrev: () -> Unit,
     onOpenFactoryMedia: () -> Unit,
     onLaunchNav: () -> Unit,
-    onLaunchPhoneLink: () -> Unit
+    onLaunchPhoneLink: () -> Unit,
+    onLaunchApp: (AppInfo) -> Unit,
+    onNavigate: (CockpitRoute) -> Unit
 ) {
+    val (engLabel, engColor) = engineStatusLabel(vehicle, strings)
+    val (beltLabel, beltColor) = seatbeltStatusLabel(vehicle, strings)
+
     Row(modifier = Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         Column(
             modifier = Modifier.weight(1.45f).fillMaxHeight(),
@@ -648,7 +824,7 @@ private fun WideMediaLayout(
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Button(
                     onClick = onLaunchNav,
-                    modifier = Modifier.weight(1f).height(52.dp).testTag("wide_nav_button")
+                    modifier = Modifier.weight(1f).height(50.dp).testTag("wide_nav_button")
                 ) {
                     Icon(Icons.Filled.Navigation, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(6.dp))
@@ -656,13 +832,20 @@ private fun WideMediaLayout(
                 }
                 OutlinedButton(
                     onClick = onLaunchPhoneLink,
-                    modifier = Modifier.weight(1f).height(52.dp).testTag("wide_phonelink_button")
+                    modifier = Modifier.weight(1f).height(50.dp).testTag("wide_phonelink_button")
                 ) {
                     Icon(Icons.Filled.PhoneAndroid, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(6.dp))
                     Text(strings.phoneLinkLaunch)
                 }
             }
+            PinnedAppsDock(
+                pinnedApps = pinnedApps,
+                strings = strings,
+                loadAppIcon = loadAppIcon,
+                onLaunchApp = onLaunchApp,
+                onOpenAppsDrawer = { onNavigate(CockpitRoute.APP_DRAWER) }
+            )
         }
 
         Column(
@@ -671,6 +854,7 @@ private fun WideMediaLayout(
                 .fillMaxHeight()
                 .clip(RoundedCornerShape(16.dp))
                 .background(MaterialTheme.colorScheme.surface)
+                .clickable { onNavigate(CockpitRoute.VEHICLE_DETAILS) }
                 .padding(10.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.SpaceEvenly
@@ -679,7 +863,7 @@ private fun WideMediaLayout(
                 text = NumeralFormatter.formatSpeed(vehicle.speedKmh.value, settings.speedUnit, settings.numeralStyle),
                 fontFamily = DigitalSpeedFontFamily,
                 fontWeight = FontWeight.Bold,
-                fontSize = 54.sp,
+                fontSize = 56.sp,
                 color = MaterialTheme.colorScheme.primary
             )
             Text(text = unitLabel, style = MaterialTheme.typography.bodyMedium)
@@ -688,6 +872,97 @@ private fun WideMediaLayout(
                 sportStep = vehicle.sportStep,
                 numeralStyle = settings.numeralStyle
             )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceEvenly
+            ) {
+                Text(engLabel, style = MaterialTheme.typography.labelMedium, color = engColor, fontWeight = FontWeight.Bold)
+                Text(beltLabel, style = MaterialTheme.typography.labelMedium, color = beltColor, fontWeight = FontWeight.Bold)
+            }
+        }
+    }
+}
+
+@Composable
+private fun PinnedAppsDock(
+    pinnedApps: List<AppInfo>,
+    strings: CockpitStrings,
+    loadAppIcon: (String, String) -> Bitmap?,
+    onLaunchApp: (AppInfo) -> Unit,
+    onOpenAppsDrawer: () -> Unit
+) {
+    if (pinnedApps.isEmpty()) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(10.dp))
+                .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f))
+                .clickable { onOpenAppsDrawer() }
+                .padding(horizontal = 10.dp, vertical = 8.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = strings.noPinnedAppsHint,
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f)
+            )
+            Icon(Icons.Filled.DirectionsCar, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(16.dp))
+        }
+        return
+    }
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(6.dp)
+    ) {
+        pinnedApps.take(4).forEach { app ->
+            val iconBmp = remember(app.packageName, app.activityName) {
+                loadAppIcon(app.packageName, app.activityName)
+            }
+            Row(
+                modifier = Modifier
+                    .weight(1f)
+                    .height(48.dp)
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(MaterialTheme.colorScheme.surface)
+                    .clickable { onLaunchApp(app) }
+                    .padding(horizontal = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                if (iconBmp != null) {
+                    Image(
+                        bitmap = iconBmp.asImageBitmap(),
+                        contentDescription = app.label,
+                        contentScale = ContentScale.Fit,
+                        modifier = Modifier.size(26.dp).clip(RoundedCornerShape(6.dp))
+                    )
+                } else {
+                    Box(
+                        modifier = Modifier
+                            .size(26.dp)
+                            .clip(RoundedCornerShape(6.dp))
+                            .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.18f)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = app.label.take(2).uppercase(),
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                    }
+                }
+                Text(
+                    text = app.label,
+                    style = MaterialTheme.typography.labelMedium,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
         }
     }
 }
@@ -697,13 +972,14 @@ private fun MetricTile(
     label: String,
     value: String,
     modifier: Modifier = Modifier,
+    valueColor: Color = MaterialTheme.colorScheme.onSurface,
     leadingIcon: (@Composable () -> Unit)? = null
 ) {
     Row(
         modifier = modifier
             .clip(RoundedCornerShape(14.dp))
             .background(MaterialTheme.colorScheme.surface)
-            .padding(horizontal = 12.dp, vertical = 10.dp),
+            .padding(horizontal = 12.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp)
     ) {
@@ -713,13 +989,14 @@ private fun MetricTile(
                 text = label,
                 style = MaterialTheme.typography.labelMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
             )
             Text(
                 text = value,
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.onSurface,
+                color = valueColor,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
@@ -728,18 +1005,47 @@ private fun MetricTile(
 }
 
 @Composable
-private fun TpmsCompactBar(vehicle: VehicleState, settings: LauncherSettings, strings: CockpitStrings) {
-    if (!vehicle.tpms.systemConfigured) {
-        Text(strings.tpmsNotReady, style = MaterialTheme.typography.labelMedium, color = CockpitColors.StatusMuted)
+private fun TpmsCompactStrip(
+    vehicle: VehicleState,
+    settings: LauncherSettings,
+    strings: CockpitStrings,
+    modifier: Modifier = Modifier
+) {
+    val tpms = vehicle.tpms
+    if (!tpms.systemConfigured && !tpms.hasAnyReadablePressure) {
+        Text(
+            text = strings.tpmsUnconfigured,
+            style = MaterialTheme.typography.labelMedium,
+            color = CockpitColors.StatusMuted,
+            modifier = modifier
+        )
         return
     }
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        vehicle.tpms.wheels.forEach { w ->
-            val color = if (w.hasWarning) CockpitColors.StatusCritical else CockpitColors.StatusGood
+    Row(
+        modifier = modifier
+            .clip(RoundedCornerShape(10.dp))
+            .background(MaterialTheme.colorScheme.surface)
+            .padding(horizontal = 10.dp, vertical = 6.dp),
+        horizontalArrangement = Arrangement.SpaceBetween
+    ) {
+        tpms.wheels.forEach { w ->
+            val color = when {
+                w.sensorError || w.airLeakError || w.hasWarning -> CockpitColors.StatusCritical
+                w.isCached -> CockpitColors.StatusWarning
+                w.isReady -> CockpitColors.StatusGood
+                else -> CockpitColors.StatusMuted
+            }
+            val valTxt = if (w.pressureBar != null) {
+                NumeralFormatter.formatPressure(w.pressureBar, settings.pressureUnit, settings.numeralStyle)
+            } else {
+                "--"
+            }
             Text(
-                text = "${w.position.name}:${if (w.isReady) NumeralFormatter.formatPressure(w.pressureBar, settings.pressureUnit, settings.numeralStyle) else "--"}",
+                text = "${w.position.name}: $valTxt",
                 style = MaterialTheme.typography.labelMedium,
-                color = color
+                fontWeight = FontWeight.SemiBold,
+                color = color,
+                maxLines = 1
             )
         }
     }
@@ -763,9 +1069,10 @@ private fun TpmsGrid(vehicle: VehicleState, settings: LauncherSettings, strings:
 @Composable
 private fun TpmsCell(w: TpmsWheelState, settings: LauncherSettings, strings: CockpitStrings, modifier: Modifier) {
     val bg = when {
-        !w.isReady -> MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
-        w.hasWarning -> CockpitColors.StatusCritical.copy(alpha = 0.2f)
-        else -> CockpitColors.StatusGood.copy(alpha = 0.14f)
+        w.sensorError || w.airLeakError || (w.isReady && w.hasWarning) -> CockpitColors.StatusCritical.copy(alpha = 0.2f)
+        w.isCached && w.pressureBar != null -> CockpitColors.StatusWarning.copy(alpha = 0.16f)
+        w.isReady -> CockpitColors.StatusGood.copy(alpha = 0.14f)
+        else -> MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
     }
     Row(
         modifier = modifier
@@ -775,13 +1082,23 @@ private fun TpmsCell(w: TpmsWheelState, settings: LauncherSettings, strings: Coc
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Text(w.position.name, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
+        Column {
+            Text(w.position.name, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
+            if (w.isCached && w.pressureBar != null) {
+                Text(strings.tpmsCachedBadge, style = MaterialTheme.typography.labelMedium, color = CockpitColors.StatusWarning)
+            }
+        }
         Text(
-            text = if (w.isReady) NumeralFormatter.formatPressure(w.pressureBar, settings.pressureUnit, settings.numeralStyle) else strings.tpmsNotReady,
-            style = MaterialTheme.typography.bodyMedium
+            text = when {
+                w.sensorError -> strings.tpmsSensorFault
+                w.pressureBar != null -> NumeralFormatter.formatPressure(w.pressureBar, settings.pressureUnit, settings.numeralStyle)
+                else -> strings.tpmsNotReady
+            },
+            style = MaterialTheme.typography.bodyMedium,
+            fontWeight = FontWeight.SemiBold
         )
         Text(
-            text = if (w.isReady && w.temperatureC != null) NumeralFormatter.formatTemp(w.temperatureC.toDouble(), settings.useFahrenheit, settings.numeralStyle) else "--",
+            text = if (w.temperatureC != null) NumeralFormatter.formatTemp(w.temperatureC.toDouble(), settings.useFahrenheit, settings.numeralStyle) else "--",
             style = MaterialTheme.typography.labelMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )

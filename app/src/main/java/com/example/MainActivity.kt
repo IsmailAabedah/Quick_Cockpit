@@ -60,9 +60,19 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    override fun onStart() {
+        super.onStart()
+        viewModel.setLauncherForeground(true)
+    }
+
     override fun onResume() {
         super.onResume()
         viewModel.onResume()
+    }
+
+    override fun onStop() {
+        super.onStop()
+        viewModel.setLauncherForeground(false)
     }
 
     override fun dispatchTouchEvent(ev: MotionEvent?): Boolean {
@@ -125,6 +135,8 @@ fun CockpitRoot(viewModel: CockpitViewModel) {
     val adaptersMap by viewModel.adapters.collectAsStateWithLifecycle()
     val logs by viewModel.logs.collectAsStateWithLifecycle()
     val rawFramesMap by viewModel.rawFrames.collectAsStateWithLifecycle()
+    val logFileStats by viewModel.logFileStats.collectAsStateWithLifecycle()
+    val ttsStatus by viewModel.arabicTtsStatus.collectAsStateWithLifecycle()
 
     val currentRoute by viewModel.currentRoute.collectAsStateWithLifecycle()
     val previewLayout by viewModel.previewLayout.collectAsStateWithLifecycle()
@@ -222,13 +234,14 @@ fun CockpitRoot(viewModel: CockpitViewModel) {
                                     settings = settings,
                                     previewLayout = previewLayout,
                                     strings = strings,
+                                    loadAppIcon = { pkg, act -> viewModel.loadAppIconBitmap(pkg, act) },
                                     onApplyPreview = { viewModel.applyDashboardLayout(it) },
                                     onCancelPreview = { viewModel.previewDashboardLayout(null) },
                                     onSelectMediaSource = { viewModel.selectMediaSource(it) },
                                     onPlayPause = { viewModel.mediaPlayPause() },
                                     onNext = { viewModel.mediaNext() },
                                     onPrev = { viewModel.mediaPrev() },
-                                    onOpenFactoryMedia = { viewModel.openFactoryUsbMusic() },
+                                    onOpenFactoryMedia = { viewModel.openActiveFactoryMedia() },
                                     onLaunchNav = { viewModel.launchPreferredNavigation() },
                                     onLaunchPhoneLink = { viewModel.launchEasyConnected(7) },
                                     onLaunchApp = { viewModel.launchApp(it) },
@@ -237,7 +250,9 @@ fun CockpitRoot(viewModel: CockpitViewModel) {
 
                                 CockpitRoute.APP_DRAWER -> AppDrawerScreen(
                                     apps = apps,
+                                    language = settings.language,
                                     strings = strings,
+                                    loadAppIcon = { pkg, act -> viewModel.loadAppIconBitmap(pkg, act) },
                                     onLaunchApp = { viewModel.launchApp(it) },
                                     onToggleFavorite = { viewModel.toggleAppFavorite(it) },
                                     onTogglePinned = { viewModel.toggleAppPinned(it) },
@@ -335,6 +350,9 @@ fun CockpitRoot(viewModel: CockpitViewModel) {
                                     steeringMappings = steeringMappings,
                                     lastHardKeyCode = lastHardKeyCode,
                                     currentBrightness = viewModel.readScreenBrightness(),
+                                    hasWriteSettingsPermission = viewModel.hasWriteSettingsPermission(),
+                                    hasOverlayPermission = viewModel.hasOverlayPermission(),
+                                    ttsStatus = ttsStatus,
                                     strings = strings,
                                     onUpdateSettings = { viewModel.updateSettings(it) },
                                     onPreviewLayout = { layout ->
@@ -347,13 +365,16 @@ fun CockpitRoot(viewModel: CockpitViewModel) {
                                     onSetMcuSoundKey = { k, v -> viewModel.setMcuSoundKey(k, v) },
                                     onRestoreMcuAudio = { viewModel.restoreMcuAudio() },
                                     onSetBrightness = { viewModel.setBrightness(it) },
+                                    onRequestWriteSettingsPermission = { viewModel.requestWriteSettingsPermission(it) },
                                     onRestoreBrightness = { viewModel.restoreInitialBrightness() },
                                     onTriggerBeep = { viewModel.triggerBeep() },
                                     onScreenOff = { viewModel.triggerScreenOff() },
                                     onOpenFactorySound = { viewModel.openFactorySoundSettings() },
                                     onOpenFactoryEq = { viewModel.openFactoryEq() },
                                     onTestArabicClip = { viewModel.testArabicClip(it) },
+                                    onTestArabicToneOnly = { viewModel.testArabicToneOnly(it) },
                                     onSetFloatingReturn = { viewModel.setFloatingReturnEnabled(it) },
+                                    onRequestOverlayPermission = { viewModel.requestOverlayPermission() },
                                     onEmergencyExit = { viewModel.triggerEmergencyFactoryExit() },
                                     onUpdateSteeringMapping = { code, name, act -> viewModel.updateSteeringMapping(code, name, act) },
                                     onResetSteeringMappings = { viewModel.resetSteeringMappings() },
@@ -367,12 +388,17 @@ fun CockpitRoot(viewModel: CockpitViewModel) {
                                     adapters = adaptersList,
                                     rawFrames = rawFramesList,
                                     logs = logs,
+                                    logFileStats = logFileStats,
+                                    strings = strings,
                                     onToggleSimulationMode = { enabled -> viewModel.updateSettings { it.copy(useSimulationMode = enabled) } },
                                     onApplySimPreset = { viewModel.applySimulationPreset(it) },
                                     onToggleSimDoor = { viewModel.toggleSimDoor(it) },
                                     onToggleSimLight = { viewModel.toggleSimLight(it) },
+                                    onToggleSimSeatbelt = { viewModel.toggleSimSeatbelt() },
                                     onToggleSimRemoteKeyAnomaly = { viewModel.toggleSimRemoteKeyAnomaly(it) },
                                     onBuildExportText = { viewModel.exportSanitizedDiagnostics() },
+                                    onShareZip = { viewModel.shareDiagnosticsZipIntent() },
+                                    onExportUsb = { viewModel.exportDiagnosticsToUsb() },
                                     onClearLogs = { viewModel.clearDiagnosticLogs() }
                                 )
                             }

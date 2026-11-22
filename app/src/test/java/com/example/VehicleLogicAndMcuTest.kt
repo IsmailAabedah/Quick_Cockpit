@@ -1,25 +1,41 @@
 package com.example
 
+import android.content.Context
+import androidx.room.Room
+import androidx.test.core.app.ApplicationProvider
+import com.example.alerts.AlertEngine
+import com.example.alerts.ArabicAudioManager
+import com.example.data.AppDatabase
 import com.example.data.MaintenanceRepository
 import com.example.media.RadioRepository
+import com.example.model.AlertType
 import com.example.model.AppLanguage
 import com.example.model.BtCallPhase
 import com.example.model.CalendarType
+import com.example.model.DataProviderMode
 import com.example.model.DoorOpenState
 import com.example.model.DoorsState
 import com.example.model.EngineRunningState
 import com.example.model.GearPosition
+import com.example.model.LauncherSettings
 import com.example.model.NumeralStyle
 import com.example.model.PepsCandidateSnapshot
 import com.example.model.PowerMode
+import com.example.model.SeatbeltState
 import com.example.model.SignalStatus
+import com.example.model.SignalValue
 import com.example.model.SpeedSource
+import com.example.model.TpmsState
+import com.example.model.TpmsWheelState
+import com.example.model.VehicleState
+import com.example.model.WheelPosition
 import com.example.ui.theme.NumeralFormatter
 import com.example.vehicle.AdapterCircuitBreaker
 import com.example.vehicle.DiagnosticCenter
 import com.example.vehicle.ExperimentalRemoteKeyDetector
 import com.example.vehicle.McuRepository
 import com.example.vehicle.SystemStateRepository
+import com.example.vehicle.TpmsCacheStore
 import com.example.vehicle.VehicleStateEvaluator
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -33,7 +49,8 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
-import androidx.test.core.app.ApplicationProvider
+import java.io.File
+import java.util.zip.ZipFile
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [36])
@@ -43,24 +60,136 @@ class VehicleLogicAndMcuTest {
     fun `shutdown debounce ignores 800ms cranking transient and confirms at 2000ms`() {
         val eval = VehicleStateEvaluator(shutdownDebounceMs = 2_000L)
         assertEquals(PowerMode.IGNITION_ON, eval.evaluatePowerMode(2, 1_000L))
-        // Transient drop to 0 for 800ms
         assertEquals(PowerMode.IGNITION_ON, eval.evaluatePowerMode(0, 1_200L))
         assertEquals(PowerMode.IGNITION_ON, eval.evaluatePowerMode(0, 2_000L))
-        // Recovers to cranking / ignition
         assertEquals(PowerMode.CRANKING, eval.evaluatePowerMode(3, 2_200L))
-        // Real shutdown held >= 2000ms
         assertEquals(PowerMode.CRANKING, eval.evaluatePowerMode(0, 5_000L))
-        assertEquals(PowerMode.IGNITION_ON.let { PowerMode.CRANKING }, eval.evaluatePowerMode(0, 6_500L))
+        assertEquals(PowerMode.CRANKING, eval.evaluatePowerMode(0, 6_500L))
         assertEquals(PowerMode.OFF, eval.evaluatePowerMode(0, 7_100L))
     }
 
     @Test
-    fun `engine running requires corroborated green LED 1 and anti-theft 0`() {
+    fun `engine running stays RUNNING when exterior headlights dim DRL and anti-theft is 0`() {
         val eval = VehicleStateEvaluator()
-        assertEquals(EngineRunningState.RUNNING, eval.evaluateEngineRunning(1, 0, PowerMode.IGNITION_ON))
-        assertEquals(EngineRunningState.STOPPED, eval.evaluateEngineRunning(0, 1, PowerMode.IGNITION_ON))
-        assertEquals(EngineRunningState.UNKNOWN, eval.evaluateEngineRunning(1, 1, PowerMode.IGNITION_ON))
-        assertEquals(EngineRunningState.STOPPED, eval.evaluateEngineRunning(1, 0, PowerMode.ACC))
+        assertEquals(
+            EngineRunningState.RUNNING,
+            eval.evaluateEngineRunning(greenLed = 1, antiTheftInd = 0, powerMode = PowerMode.IGNITION_ON)
+        )
+        // Turning headlights on causes Frame 963 greenLed (DRL/start-stop) to drop to 0 -> must still corroborate RUNNING!
+        assertEquals(
+            EngineRunningState.RUNNING,
+            eval.evaluateEngineRunning(
+                greenLed = 0,
+                antiTheftInd = 0,
+                powerMode = PowerMode.IGNITION_ON,
+                exteriorHeadlightsOn = true
+            )
+        )
+        // Moving speed or active CVT ratio while greenLed == 0 also corroborates RUNNING
+        assertEquals(
+            EngineRunningState.RUNNING,
+            eval.evaluateEngineRunning(
+                greenLed = 0,
+                antiTheftInd = 0,
+                powerMode = PowerMode.IGNITION_ON,
+                speedKmh = 25
+            )
+        )
+        assertEquals(
+            EngineRunningState.STOPPED,
+            eval.evaluateEngineRunning(greenLed = 0, antiTheftInd = 1, powerMode = PowerMode.IGNITION_ON)
+        )
+        assertEquals(
+            EngineRunningState.STOPPED,
+            eval.evaluateEngineRunning(greenLed = 1, antiTheftInd = 1, powerMode = PowerMode.IGNITION_ON)
+        )
+        assertEquals(
+            EngineRunningState.UNKNOWN,
+            eval.evaluateEngineRunning(greenLed = null, antiTheftInd = null, powerMode = PowerMode.IGNITION_ON)
+        )
+        assertEquals(
+            EngineRunningState.STOPPED,
+            eval.evaluateEngineRunning(greenLed = 1, antiTheftInd = 0, powerMode = PowerMode.ACC)
+        )
+    }
+
+    @Test
+    fun `evaluateDriverSeatbelt decodes SRS 722, raw 564 switch, and supports polarity inversion`() {
+        val eval = VehicleStateEvaluator()
+        assertEquals(SeatbeltState.BUCKLED, eval.evaluateDriverSeatbelt(1, f722RecRaw = null, invertPolarity = false))
+        assertEquals(SeatbeltState.UNBUCKLED, eval.evaluateDriverSeatbelt(0, f722RecRaw = null, invertPolarity = false))
+        assertEquals(SeatbeltState.UNBUCKLED, eval.evaluateDriverSeatbelt(1, f722RecRaw = null, invertPolarity = true))
+        assertEquals(SeatbeltState.BUCKLED, eval.evaluateDriverSeatbelt(0, f722RecRaw = null, invertPolarity = true))
+        assertEquals(SeatbeltState.BUCKLED, eval.evaluateDriverSeatbelt(0, f722RecRaw = 2, invertPolarity = false))
+        assertEquals(SeatbeltState.UNBUCKLED, eval.evaluateDriverSeatbelt(1, f722RecRaw = 1, invertPolarity = false))
+        assertEquals(SeatbeltState.UNKNOWN, eval.evaluateDriverSeatbelt(null, f722RecRaw = null, invertPolarity = false))
+    }
+
+    @Test
+    fun `TpmsCacheStore persists valid wheels and merges cached readings on RF dropout`() {
+        val ctx = ApplicationProvider.getApplicationContext<Context>()
+        val store = TpmsCacheStore(ctx)
+        store.clear()
+
+        val liveTpms = TpmsState(
+            systemConfigured = true,
+            fl = TpmsWheelState(WheelPosition.FL, pressureBar = 2.25, temperatureC = 28, isReady = true, status = SignalStatus.LIVE, updatedAtMs = 5000L),
+            fr = TpmsWheelState(WheelPosition.FR, pressureBar = 2.20, temperatureC = 29, isReady = true, status = SignalStatus.LIVE, updatedAtMs = 5000L),
+            updatedAtMs = 5000L,
+            status = SignalStatus.LIVE
+        )
+        store.saveIfValid(liveTpms)
+
+        // Simulate cold restart (new TpmsCacheStore instance) and temporarily unavailable live frame
+        val storeReloaded = TpmsCacheStore(ctx)
+        val merged = storeReloaded.mergeWithCache(TpmsState(systemConfigured = false, status = SignalStatus.UNAVAILABLE), SignalStatus.UNAVAILABLE)
+        assertEquals(SignalStatus.STALE, merged.status)
+        assertTrue(merged.fl.isCached)
+        assertFalse(merged.fl.isReady)
+        assertEquals(2.25, merged.fl.pressureBar!!, 0.001)
+        assertEquals(2.20, merged.fr.pressureBar!!, 0.001)
+        store.clear()
+    }
+
+    @Test
+    fun `AlertEngine dangerous driving triggers only when CAN is fresh and respects disable toggle`() {
+        val ctx = ApplicationProvider.getApplicationContext<Context>()
+        val diag = DiagnosticCenter()
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
+        val db = Room.inMemoryDatabaseBuilder(ctx, AppDatabase::class.java).allowMainThreadQueries().build()
+        val audio = ArabicAudioManager(ctx, scope, diag)
+        val engine = AlertEngine(audio, db.alertHistoryDao(), scope)
+
+        val movingOpenState = VehicleState(
+            providerMode = DataProviderMode.REAL,
+            powerMode = SignalValue(PowerMode.IGNITION_ON, SignalStatus.LIVE, 10_000L),
+            speedKmh = SignalValue(22, SignalStatus.LIVE, 10_000L),
+            gear = SignalValue(GearPosition.D, SignalStatus.LIVE, 10_000L),
+            doors = DoorsState(frontLeft = DoorOpenState.OPEN),
+            driverSeatbelt = SignalValue(SeatbeltState.UNBUCKLED, SignalStatus.LIVE, 10_000L),
+            handbrakeEngaged = SignalValue(true, SignalStatus.LIVE, 10_000L),
+            lastCanUpdateMs = 9_500L
+        )
+        val settings = LauncherSettings(
+            dangerAlertsEnabled = true,
+            dangerDoorWhileMovingEnabled = true,
+            dangerSeatbeltWhileMovingEnabled = true,
+            dangerHandbrakeWhileMovingEnabled = true
+        )
+
+        // Fresh CAN at 10_000ms -> emits hazardous driving alerts
+        engine.evaluate(movingOpenState, settings, BtCallPhase.IDLE, nowMs = 10_000L)
+        val types = engine.activeAlerts.value.map { it.type }.toSet()
+        assertTrue(types.contains(AlertType.DANGEROUS_DOOR_WHILE_MOVING))
+        assertTrue(types.contains(AlertType.DANGEROUS_SEATBELT_WHILE_MOVING))
+        assertTrue(types.contains(AlertType.HANDBRAKE_WHILE_MOVING))
+
+        // Stale CAN (25_000ms > 6000ms age) -> must NOT raise dangerous moving alerts falsely
+        engine.evaluate(movingOpenState, settings, BtCallPhase.IDLE, nowMs = 25_000L)
+        val staleTypes = engine.activeAlerts.value.map { it.type }.toSet()
+        assertFalse(staleTypes.contains(AlertType.DANGEROUS_DOOR_WHILE_MOVING))
+        assertFalse(staleTypes.contains(AlertType.DANGEROUS_SEATBELT_WHILE_MOVING))
+        db.close()
     }
 
     @Test
@@ -119,7 +248,6 @@ class VehicleLogicAndMcuTest {
 
     @Test
     fun `AM frequency bitwise encoder packs band 3 at bits 14-15`() {
-        // (3 shl 14) or 900 = 49152 + 900 = 50052
         assertEquals(50052, RadioRepository.encodeAmFrequency(900))
     }
 
@@ -142,7 +270,7 @@ class VehicleLogicAndMcuTest {
 
     @Test
     fun `SystemStateRepository deduplicates paired notifyBTPhoneState events`() {
-        val ctx = ApplicationProvider.getApplicationContext<android.content.Context>()
+        val ctx = ApplicationProvider.getApplicationContext<Context>()
         val repo = SystemStateRepository(ctx, DiagnosticCenter(), CoroutineScope(SupervisorJob() + Dispatchers.Unconfined))
         repo.handleBtPhoneStateEvent(0, 1000L)
         repo.handleBtPhoneStateEvent(2, 1015L)
@@ -184,22 +312,49 @@ class VehicleLogicAndMcuTest {
         val doorsClosed = DoorsState(frontLeft = DoorOpenState.CLOSED)
         val anomaly = PepsCandidateSnapshot(pepsIcmAlarm = 2, pepsIcmInd = 1)
 
-        // Disabled -> false
         assertFalse(det.evaluate(false, 5, EngineRunningState.RUNNING, doorsOpen, anomaly, 1000L) {})
-        // Enabled, door opened then closed, before 5s threshold -> false
         assertFalse(det.evaluate(true, 5, EngineRunningState.RUNNING, doorsOpen, anomaly, 2000L) {})
         assertFalse(det.evaluate(true, 5, EngineRunningState.RUNNING, doorsClosed, anomaly, 4000L) {})
-        // Past sensitivity threshold (7500ms >= 2000ms + 5000ms) -> true
         assertTrue(det.evaluate(true, 5, EngineRunningState.RUNNING, doorsClosed, anomaly, 7500L) {})
     }
 
     @Test
-    fun `DiagnosticCenter sanitizes VIN and TUID tokens`() {
+    fun `DiagnosticCenter writes rotating logs, sanitizes VIN TUID MAC, and exports ZIP`() {
+        val tmpRoot = File.createTempFile("diag_test", "").let { f ->
+            f.delete()
+            File(f.parentFile, "diag_test_${System.nanoTime()}").apply { mkdirs() }
+        }
+        val logDir = File(tmpRoot, "logs")
+        val exportDir = File(tmpRoot, "exports")
+
         val dc = DiagnosticCenter()
-        dc.log("CanRepo", "INFO", "Received VIN_DATA=ABC123456 and TUID=999888")
+        dc.attachLogDirectory(logDir)
+        dc.log("CanRepo", "INFO", "Received VIN_DATA=ABC123456 TUID=999888 MAC=AA:BB:CC:DD:EE:FF")
+
         val report = dc.buildSanitizedExportText()
         assertFalse(report.contains("ABC123456"))
         assertFalse(report.contains("999888"))
-        assertTrue(report.contains("[REDACTED]"))
+        assertFalse(report.contains("AA:BB:CC:DD:EE:FF"))
+        assertTrue(report.contains("[REDACTED_VIN]"))
+        assertTrue(report.contains("[REDACTED_ID]"))
+        assertTrue(report.contains("[REDACTED_MAC]"))
+
+        val json = dc.buildSanitizedJsonReport()
+        assertTrue(json.contains("\"logs\""))
+        assertFalse(json.contains("ABC123456"))
+
+        val zipFile = dc.exportReportZip(exportDir)
+        assertNotNull(zipFile)
+        assertTrue(zipFile!!.exists() && zipFile.length() > 0L)
+        ZipFile(zipFile).use { zip ->
+            val names = zip.entries().toList().map { it.name }
+            assertTrue(names.contains("diagnostics_report.txt"))
+            assertTrue(names.contains("diagnostics_report.json"))
+            assertTrue(names.contains("logs/diag_log_0.txt"))
+        }
+
+        dc.clearLogs()
+        assertEquals(0, dc.logs.value.size)
+        tmpRoot.deleteRecursively()
     }
 }

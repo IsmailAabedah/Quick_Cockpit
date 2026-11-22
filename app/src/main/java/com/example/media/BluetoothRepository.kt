@@ -1,5 +1,8 @@
 package com.example.media
 
+import android.annotation.SuppressLint
+import android.bluetooth.BluetoothAdapter
+import android.bluetooth.BluetoothProfile
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
@@ -18,7 +21,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
 /**
- * Bluetooth audio, call status, and EasyConnected integration repository.
+ * Bluetooth audio, AVRCP/A2DP state, call status, and EasyConnected integration repository.
  * Never touches /dev/goc_serial or unconfirmed BtCtrlManagerService binds.
  * Experimental A2DP acquire is isolated behind owner opt-in and captures previous source for rollback.
  */
@@ -30,6 +33,11 @@ class BluetoothRepository(
     data class BtState(
         val btConnected: Boolean = false,
         val btDeviceName: String = "",
+        val isPlaying: Boolean = false,
+        val audioManagerMusicActive: Boolean = false,
+        val btTrackTitle: String = "",
+        val btTrackArtist: String = "",
+        val btTrackAlbum: String = "",
         val experimentalAcquireActive: Boolean = false,
         val previousLogicSourceBeforeAcquire: Int? = null,
         val easyConnMirrorActive: Boolean = false,
@@ -45,15 +53,44 @@ class BluetoothRepository(
         context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
     }
 
+    private var a2dpProxy: BluetoothProfile? = null
+
+    private val a2dpListener = object : BluetoothProfile.ServiceListener {
+        @SuppressLint("MissingPermission")
+        override fun onServiceConnected(profile: Int, proxy: BluetoothProfile?) {
+            a2dpProxy = proxy
+            try {
+                val devs = proxy?.connectedDevices.orEmpty()
+                val first = devs.firstOrNull()
+                if (first != null) {
+                    val name = first.name ?: ""
+                    _state.value = _state.value.copy(
+                        btConnected = true,
+                        btDeviceName = name.ifBlank { _state.value.btDeviceName }
+                    )
+                }
+            } catch (_: Throwable) {
+            }
+        }
+
+        override fun onServiceDisconnected(profile: Int) {
+            a2dpProxy = null
+        }
+    }
+
     private val receiver = object : BroadcastReceiver() {
         override fun onReceive(ctx: Context?, intent: Intent?) {
             val action = intent?.action ?: return
             when (action) {
-                "net.easyconn.bt.connected" -> {
-                    _state.value = _state.value.copy(btConnected = true)
+                "net.easyconn.bt.connected", "net.easyconn.bt.opened", "com.zhonghong.bt.connected" -> {
+                    val name = intent.getStringExtra("name") ?: intent.getStringExtra("device_name") ?: ""
+                    _state.value = _state.value.copy(
+                        btConnected = true,
+                        btDeviceName = name.ifBlank { _state.value.btDeviceName }
+                    )
                 }
                 "net.easyconn.bt.closed" -> {
-                    _state.value = _state.value.copy(btConnected = false)
+                    _state.value = _state.value.copy(btConnected = false, isPlaying = false)
                 }
                 "net.easyconn.mirror.in" -> {
                     _state.value = _state.value.copy(easyConnMirrorActive = true)
@@ -70,14 +107,44 @@ class BluetoothRepository(
                 "net.easyconn.music.status" -> {
                     val title = intent.getStringExtra("title") ?: intent.getStringExtra("music_name") ?: ""
                     val artist = intent.getStringExtra("artist") ?: ""
-                    if (title.isNotBlank()) {
-                        _state.value = _state.value.copy(easyConnTrackTitle = title, easyConnTrackArtist = artist)
+                    val playing = if (intent.hasExtra("playing")) {
+                        intent.getBooleanExtra("playing", _state.value.isPlaying)
+                    } else if (intent.hasExtra("isPlaying")) {
+                        intent.getBooleanExtra("isPlaying", _state.value.isPlaying)
+                    } else {
+                        _state.value.isPlaying
                     }
+                    _state.value = _state.value.copy(
+                        easyConnTrackTitle = title.ifBlank { _state.value.easyConnTrackTitle },
+                        easyConnTrackArtist = artist.ifBlank { _state.value.easyConnTrackArtist },
+                        isPlaying = playing
+                    )
+                }
+                "com.android.music.metachanged",
+                "com.android.music.playstatechanged",
+                "com.zhonghong.bluetooth.music",
+                "com.zhonghong.bt.music.info" -> {
+                    val title = intent.getStringExtra("track") ?: intent.getStringExtra("title") ?: ""
+                    val artist = intent.getStringExtra("artist") ?: ""
+                    val album = intent.getStringExtra("album") ?: ""
+                    val hasPlayExtra = intent.hasExtra("playing")
+                    val playing = if (hasPlayExtra) intent.getBooleanExtra("playing", false) else _state.value.isPlaying
+                    _state.value = _state.value.copy(
+                        btTrackTitle = title.ifBlank { _state.value.btTrackTitle },
+                        btTrackArtist = artist.ifBlank { _state.value.btTrackArtist },
+                        btTrackAlbum = album.ifBlank { _state.value.btTrackAlbum },
+                        isPlaying = playing,
+                        audioManagerMusicActive = runCatching { audioManager.isMusicActive }.getOrDefault(false)
+                    )
+                }
+                "com.android.music.playbackcomplete" -> {
+                    _state.value = _state.value.copy(isPlaying = false)
                 }
             }
         }
     }
 
+    @SuppressLint("MissingPermission")
     fun start() {
         val filter = IntentFilter().apply {
             addAction("net.easyconn.bt.connected")
@@ -88,16 +155,27 @@ class BluetoothRepository(
             addAction("net.easyconn.link.in")
             addAction("net.easyconn.link.out")
             addAction("net.easyconn.music.status")
+            addAction("com.android.music.metachanged")
+            addAction("com.android.music.playstatechanged")
+            addAction("com.android.music.playbackcomplete")
+            addAction("com.zhonghong.bluetooth.music")
+            addAction("com.zhonghong.bt.music.info")
+            addAction("com.zhonghong.bt.connected")
         }
         try {
             ContextCompat.registerReceiver(context, receiver, filter, ContextCompat.RECEIVER_EXPORTED)
+        } catch (_: Throwable) {
+        }
+        try {
+            @Suppress("DEPRECATION")
+            BluetoothAdapter.getDefaultAdapter()?.getProfileProxy(context, a2dpListener, BluetoothProfile.A2DP)
         } catch (_: Throwable) {
         }
         refreshCoarseState()
         diagnostics.updateAdapter(
             id = "bluetooth_media",
             name = "Bluetooth Media & EasyConnected",
-            activeRoute = "AudioManager MediaKey + Settings.System + SystemState",
+            activeRoute = "AudioManager MediaKey + A2DP + AVRCP + Settings.System",
             confidence = CapabilityConfidence.FIELD_CONFIRMED,
             health = AdapterHealth.ACTIVE,
             details = "GOC stack protected; no /dev/goc_serial access"
@@ -109,11 +187,18 @@ class BluetoothRepository(
             releaseExperimentalA2dp()
         }
         try {
+            @Suppress("DEPRECATION")
+            a2dpProxy?.let { BluetoothAdapter.getDefaultAdapter()?.closeProfileProxy(BluetoothProfile.A2DP, it) }
+        } catch (_: Throwable) {
+        }
+        a2dpProxy = null
+        try {
             context.unregisterReceiver(receiver)
         } catch (_: Throwable) {
         }
     }
 
+    @SuppressLint("MissingPermission")
     fun refreshCoarseState() {
         val sysConnected = try {
             Settings.System.getString(context.contentResolver, "bt_connected").equals("true", true) ||
@@ -121,16 +206,55 @@ class BluetoothRepository(
         } catch (_: Throwable) {
             false
         }
-        if (sysConnected) {
-            _state.value = _state.value.copy(btConnected = true)
+        val sysName = try {
+            Settings.System.getString(context.contentResolver, "bt_name")
+                ?: Settings.System.getString(context.contentResolver, "bt_dev_name")
+                ?: ""
+        } catch (_: Throwable) {
+            ""
         }
+        val a2dpName = try {
+            a2dpProxy?.connectedDevices?.firstOrNull()?.name ?: ""
+        } catch (_: Throwable) {
+            ""
+        }
+        val amPlaying = try {
+            audioManager.isMusicActive
+        } catch (_: Throwable) {
+            false
+        }
+        val resolvedName = a2dpName.ifBlank { sysName }.ifBlank { _state.value.btDeviceName }
+        val connected = sysConnected || a2dpName.isNotBlank() || _state.value.btConnected
+        _state.value = _state.value.copy(
+            btConnected = connected,
+            btDeviceName = resolvedName,
+            audioManagerMusicActive = amPlaying,
+            isPlaying = if (amPlaying) true else _state.value.isPlaying
+        )
     }
 
     fun dispatchMediaKey(keyCode: Int): Boolean {
         return try {
             val now = SystemClock.uptimeMillis()
-            audioManager.dispatchMediaKeyEvent(KeyEvent(now, now, KeyEvent.ACTION_DOWN, keyCode, 0))
-            audioManager.dispatchMediaKeyEvent(KeyEvent(now, now, KeyEvent.ACTION_UP, keyCode, 0))
+            val down = KeyEvent(now, now, KeyEvent.ACTION_DOWN, keyCode, 0)
+            val up = KeyEvent(now, now, KeyEvent.ACTION_UP, keyCode, 0)
+            audioManager.dispatchMediaKeyEvent(down)
+            audioManager.dispatchMediaKeyEvent(up)
+
+            // Fallback targeted ACTION_MEDIA_BUTTON for ZhongHong GOC Bluetooth stack
+            try {
+                val btPkgIntent = Intent(Intent.ACTION_MEDIA_BUTTON).apply {
+                    setPackage("com.zhonghong.bluetooth")
+                    putExtra(Intent.EXTRA_KEY_EVENT, down)
+                }
+                context.sendBroadcast(btPkgIntent)
+                val btPkgIntentUp = Intent(Intent.ACTION_MEDIA_BUTTON).apply {
+                    setPackage("com.zhonghong.bluetooth")
+                    putExtra(Intent.EXTRA_KEY_EVENT, up)
+                }
+                context.sendBroadcast(btPkgIntentUp)
+            } catch (_: Throwable) {
+            }
             true
         } catch (t: Throwable) {
             diagnostics.log("BluetoothRepository", "WARN", "MediaKey($keyCode) failed: ${t.message}")
@@ -138,9 +262,17 @@ class BluetoothRepository(
         }
     }
 
-    fun playPause() = dispatchMediaKey(KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE)
-    fun next() = dispatchMediaKey(KeyEvent.KEYCODE_MEDIA_NEXT)
-    fun previous() = dispatchMediaKey(KeyEvent.KEYCODE_MEDIA_PREVIOUS)
+    fun playPause(): Boolean {
+        val nextPlaying = !_state.value.isPlaying && !_state.value.audioManagerMusicActive
+        val ok = dispatchMediaKey(KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE)
+        if (ok) {
+            _state.value = _state.value.copy(isPlaying = nextPlaying)
+        }
+        return ok
+    }
+
+    fun next(): Boolean = dispatchMediaKey(KeyEvent.KEYCODE_MEDIA_NEXT)
+    fun previous(): Boolean = dispatchMediaKey(KeyEvent.KEYCODE_MEDIA_PREVIOUS)
 
     /**
      * Opt-in experimental factory A2DP acquire with previous-source capture for rollback.

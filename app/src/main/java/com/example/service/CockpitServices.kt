@@ -12,6 +12,7 @@ import android.os.IBinder
 import android.provider.Settings
 import android.view.Gravity
 import android.view.MotionEvent
+import android.view.View
 import android.view.WindowManager
 import android.view.accessibility.AccessibilityEvent
 import android.widget.ImageView
@@ -50,9 +51,9 @@ class CockpitAccessibilityService : AccessibilityService() {
 }
 
 /**
- * Optional floating return-to-launcher button.
- * Only shown when owner enables it and SYSTEM_ALERT_WINDOW is granted;
- * automatically hides during reverse gear or Bluetooth calls.
+ * Smart floating return-to-launcher button.
+ * Only visible outside Quick Cockpit when owner enables it and SYSTEM_ALERT_WINDOW is granted;
+ * automatically hides whenever Quick Cockpit is in the foreground, in reverse gear, or in a call.
  */
 class FloatingReturnService : Service() {
     companion object {
@@ -75,9 +76,10 @@ class FloatingReturnService : Service() {
         windowManager = getSystemService(Context.WINDOW_SERVICE) as? WindowManager
         val img = ImageView(this).apply {
             setImageResource(R.mipmap.ic_launcher_round)
-            alpha = 0.82f
+            alpha = 0.88f
             setPadding(8, 8, 8, 8)
-            contentDescription = "Return to Quick Cockpit"
+            visibility = View.GONE // Starts hidden until explicitly shown outside launcher
+            contentDescription = "العودة إلى واجهة Quick Cockpit"
         }
 
         val type = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
@@ -88,8 +90,8 @@ class FloatingReturnService : Service() {
         }
 
         val params = WindowManager.LayoutParams(
-            110,
-            110,
+            106,
+            106,
             type,
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE,
             PixelFormat.TRANSLUCENT
@@ -145,7 +147,7 @@ class FloatingReturnService : Service() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         if (intent?.action == ACTION_SET_HIDDEN) {
             val hidden = intent.getBooleanExtra(EXTRA_HIDDEN, false)
-            buttonView?.visibility = if (hidden) android.view.View.GONE else android.view.View.VISIBLE
+            buttonView?.visibility = if (hidden) View.GONE else View.VISIBLE
         }
         return START_NOT_STICKY
     }

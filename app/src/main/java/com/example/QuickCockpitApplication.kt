@@ -22,6 +22,7 @@ import com.example.vehicle.LogicRepository
 import com.example.vehicle.McuRepository
 import com.example.vehicle.SimulationVehicleProvider
 import com.example.vehicle.SystemStateRepository
+import com.example.vehicle.TpmsCacheStore
 import com.example.vehicle.VehicleDataCoordinator
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -34,6 +35,7 @@ class QuickCockpitApplication : Application() {
     val database by lazy { AppDatabase.getInstance(this) }
     val diagnostics by lazy { DiagnosticCenter() }
     val settingsRepository by lazy { SettingsRepository(this) }
+    val tpmsCacheStore by lazy { TpmsCacheStore(this) }
 
     val canRepository by lazy { CanRepository(this, diagnostics, appScope) }
     val logicRepository by lazy { LogicRepository(diagnostics, appScope) }
@@ -50,7 +52,8 @@ class QuickCockpitApplication : Application() {
             systemStateRepository = systemStateRepository,
             simulationProvider = simulationProvider,
             diagnostics = diagnostics,
-            scope = appScope
+            scope = appScope,
+            tpmsCacheStore = tpmsCacheStore
         )
     }
 
@@ -73,10 +76,10 @@ class QuickCockpitApplication : Application() {
         PhoneIntegrationRepository(this, bluetoothRepository, diagnostics)
     }
     val appCatalogRepository by lazy {
-        AppCatalogRepository(this, database.appPreferenceDao(), appScope)
+        AppCatalogRepository(this, database.appPreferenceDao(), appScope, diagnostics = diagnostics)
     }
     val connectivityRepository by lazy {
-        ConnectivityRepository(this, appCatalogRepository)
+        ConnectivityRepository(this, appCatalogRepository, diagnostics = diagnostics)
     }
     val tripRepository by lazy {
         TripRepository(database.tripDao(), database.fuelLogDao(), appScope)
@@ -87,15 +90,34 @@ class QuickCockpitApplication : Application() {
     val weatherRepository by lazy { WeatherRepository(this) }
     val obdRepository by lazy { ObdRepository(this) }
 
-    val arabicAudioManager by lazy { ArabicAudioManager(this, appScope) }
+    val arabicAudioManager by lazy { ArabicAudioManager(this, appScope, diagnostics = diagnostics) }
     val alertEngine by lazy { AlertEngine(arabicAudioManager, database.alertHistoryDao(), appScope) }
 
     override fun onCreate() {
         super.onCreate()
+        val versionName = try {
+            packageManager.getPackageInfo(packageName, 0).versionName ?: "1.0"
+        } catch (_: Throwable) {
+            "1.0"
+        }
+        diagnostics.attachContext(this, appVersion = versionName, packageName = packageName)
+        installUncaughtCrashLogger()
+
         vehicleCoordinator.start()
         mediaCoordinator.start()
         appCatalogRepository.start()
         connectivityRepository.start()
         tripRepository.start()
+    }
+
+    private fun installUncaughtCrashLogger() {
+        val previous = Thread.getDefaultUncaughtExceptionHandler()
+        Thread.setDefaultUncaughtExceptionHandler { thread, throwable ->
+            try {
+                diagnostics.recordUnhandledException(thread, throwable)
+            } catch (_: Throwable) {
+            }
+            previous?.uncaughtException(thread, throwable)
+        }
     }
 }

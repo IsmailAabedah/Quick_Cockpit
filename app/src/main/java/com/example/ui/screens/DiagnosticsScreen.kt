@@ -6,12 +6,10 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
@@ -39,9 +37,11 @@ import androidx.compose.ui.unit.dp
 import androidx.core.content.FileProvider
 import com.example.model.AdapterDiagnosticInfo
 import com.example.model.AdapterHealth
+import com.example.model.AppLanguage
 import com.example.model.DiagnosticLogEntry
 import com.example.model.LauncherSettings
 import com.example.model.RawCanFrameDebug
+import com.example.ui.strings.CockpitStrings
 import com.example.ui.theme.CockpitColors
 import com.example.vehicle.SimulationPreset
 import java.io.File
@@ -55,21 +55,27 @@ fun DiagnosticsScreen(
     adapters: List<AdapterDiagnosticInfo>,
     rawFrames: List<RawCanFrameDebug>,
     logs: List<DiagnosticLogEntry>,
+    logFileStats: Pair<Int, Long>,
+    strings: CockpitStrings,
     onToggleSimulationMode: (Boolean) -> Unit,
     onApplySimPreset: (SimulationPreset) -> Unit,
     onToggleSimDoor: (String) -> Unit,
     onToggleSimLight: (String) -> Unit,
+    onToggleSimSeatbelt: () -> Unit,
     onToggleSimRemoteKeyAnomaly: (Boolean) -> Unit,
     onBuildExportText: () -> String,
+    onShareZip: () -> Intent?,
+    onExportUsb: () -> Unit,
     onClearLogs: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val ctx = LocalContext.current
+    val lang = settings.language
     var exportedText by remember { mutableStateOf<String?>(null) }
     var pepsAnomaly by remember { mutableStateOf(false) }
 
     Column(modifier = modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        // Mode switch + Export
+        // Simulation Mode Switch + Persistent Log Stats + Share TXT / ZIP / USB Flash / Clear
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -84,19 +90,53 @@ fun DiagnosticsScreen(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 modifier = Modifier.weight(1f)
             ) {
-                Text("Simulation Mode", fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f, fill = false))
+                Column {
+                    Text(
+                        text = when (lang) {
+                            AppLanguage.AR -> "وضع المحاكاة"
+                            AppLanguage.EN -> "Simulation Mode"
+                            AppLanguage.FA -> "حالت شبیه‌سازی"
+                        },
+                        fontWeight = FontWeight.Bold
+                    )
+                    Text(
+                        text = when (lang) {
+                            AppLanguage.AR -> "${logFileStats.first} ملف • ${logFileStats.second / 1024} كيلوبايت"
+                            AppLanguage.EN -> "${logFileStats.first} files • ${logFileStats.second / 1024} KB"
+                            AppLanguage.FA -> "${logFileStats.first} فایل • ${logFileStats.second / 1024} KB"
+                        },
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
                 Switch(
                     checked = settings.useSimulationMode,
                     onCheckedChange = onToggleSimulationMode,
                     modifier = Modifier.testTag("diag_sim_switch")
                 )
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            Row(modifier = Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 Button(
+                    onClick = {
+                        val intent = onShareZip()
+                        if (intent != null) {
+                            try {
+                                ctx.startActivity(Intent.createChooser(intent, strings.exportZipShare).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                            } catch (_: Throwable) {
+                            }
+                        }
+                    },
+                    modifier = Modifier.testTag("diag_export_zip_btn")
+                ) { Text(strings.exportZipShare) }
+                OutlinedButton(
+                    onClick = onExportUsb,
+                    modifier = Modifier.testTag("diag_export_usb_btn")
+                ) { Text(strings.exportToUsb) }
+                OutlinedButton(
                     onClick = { exportedText = onBuildExportText() },
                     modifier = Modifier.testTag("diag_export_btn")
-                ) { Text("Export") }
-                OutlinedButton(onClick = onClearLogs) { Text("Clear") }
+                ) { Text(strings.copyReport) }
+                OutlinedButton(onClick = onClearLogs) { Text(strings.clearLogs) }
             }
         }
 
@@ -121,20 +161,21 @@ fun DiagnosticsScreen(
                 }
                 Row(modifier = Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     listOf("FL", "FR", "RL", "RR", "TRUNK").forEach { d ->
-                        OutlinedButton(onClick = { onToggleSimDoor(d) }) { Text("Door $d") }
+                        OutlinedButton(onClick = { onToggleSimDoor(d) }) { Text(d) }
                     }
+                    OutlinedButton(onClick = onToggleSimSeatbelt) { Text(strings.seatbeltTitle) }
                     listOf("LOW", "HIGH", "FOG", "LEFT", "RIGHT", "HAZARD").forEach { l ->
                         OutlinedButton(onClick = { onToggleSimLight(l) }) { Text(l) }
                     }
                     OutlinedButton(onClick = {
                         pepsAnomaly = !pepsAnomaly
                         onToggleSimRemoteKeyAnomaly(pepsAnomaly)
-                    }) { Text(if (pepsAnomaly) "Clear PEPS Key" else "Sim PEPS Key") }
+                    }) { Text(if (pepsAnomaly) "PEPS OFF" else "PEPS ON") }
                 }
             }
         }
 
-        // Split: Left Adapter Health + Raw CAN, Right Bounded Logs
+        // Split: Left Adapter Health + Raw CAN, Right Persistent Sanitized Logs
         Row(modifier = Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             LazyColumn(
                 modifier = Modifier
@@ -145,7 +186,17 @@ fun DiagnosticsScreen(
                     .padding(10.dp),
                 verticalArrangement = Arrangement.spacedBy(6.dp)
             ) {
-                item { Text("Adapter Health & Active Routes", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold) }
+                item {
+                    Text(
+                        text = when (lang) {
+                            AppLanguage.AR -> "صحة المحولات والمسارات"
+                            AppLanguage.EN -> "Adapter Health & Active Routes"
+                            AppLanguage.FA -> "وضعیت آداپتورها و مسیرها"
+                        },
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
                 items(adapters, key = { it.id }) { a ->
                     val color = when (a.health) {
                         AdapterHealth.ACTIVE -> CockpitColors.StatusGood
@@ -164,13 +215,19 @@ fun DiagnosticsScreen(
                             Text(a.name, fontWeight = FontWeight.Bold)
                             Text("${a.health.name} (${a.confidence.name})", style = MaterialTheme.typography.labelMedium, color = color)
                         }
-                        Text("Route: ${a.activeRoute} ${if (a.details.isNotBlank()) "• ${a.details}" else ""}", style = MaterialTheme.typography.labelMedium)
+                        Text("${a.activeRoute} ${if (a.details.isNotBlank()) "• ${a.details}" else ""}", style = MaterialTheme.typography.labelMedium)
                         a.lastError?.let { err ->
-                            Text("Error: $err", style = MaterialTheme.typography.labelMedium, color = CockpitColors.StatusCritical)
+                            Text(err, style = MaterialTheme.typography.labelMedium, color = CockpitColors.StatusCritical)
                         }
                     }
                 }
-                item { Text("Raw CAN Frames (${rawFrames.size})", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold) }
+                item {
+                    Text(
+                        text = "CAN (${rawFrames.size})",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
                 items(rawFrames.take(25)) { f ->
                     Text(
                         text = "mod=${f.moduleType} id=0x${f.frameId.toString(16).uppercase(Locale.US)} (${f.frameId}) [${f.hexPayload}]",
@@ -189,7 +246,17 @@ fun DiagnosticsScreen(
                     .padding(10.dp),
                 verticalArrangement = Arrangement.spacedBy(4.dp)
             ) {
-                item { Text("Sanitized Diagnostic Logs (${logs.size})", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold) }
+                item {
+                    Text(
+                        text = when (lang) {
+                            AppLanguage.AR -> "سجلات التشخيص الآمنة (${logs.size})"
+                            AppLanguage.EN -> "Sanitized Diagnostic Logs (${logs.size})"
+                            AppLanguage.FA -> "گزارش‌های ایمن عیب‌یابی (${logs.size})"
+                        },
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
                 items(logs.takeLast(80).reversed()) { log ->
                     val ts = SimpleDateFormat("HH:mm:ss", Locale.US).format(Date(log.timestampMs))
                     Text(
@@ -209,10 +276,10 @@ fun DiagnosticsScreen(
     exportedText?.let { report ->
         AlertDialog(
             onDismissRequest = { exportedText = null },
-            title = { Text("Sanitized Diagnostics Report") },
+            title = { Text(strings.navDiagnostics) },
             text = {
                 LazyColumn(modifier = Modifier.fillMaxWidth()) {
-                    item { Text(report.take(2000), style = MaterialTheme.typography.labelMedium) }
+                    item { Text(report.take(2500), style = MaterialTheme.typography.labelMedium) }
                 }
             },
             confirmButton = {
@@ -226,14 +293,14 @@ fun DiagnosticsScreen(
                             putExtra(Intent.EXTRA_STREAM, uri)
                             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
                         }
-                        ctx.startActivity(Intent.createChooser(share, "Share Diagnostics").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                        ctx.startActivity(Intent.createChooser(share, strings.exportZipShare).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
                     } catch (_: Throwable) {
                     }
                     exportedText = null
-                }) { Text("Share File") }
+                }) { Text(strings.exportZipShare) }
             },
             dismissButton = {
-                TextButton(onClick = { exportedText = null }) { Text("Close") }
+                TextButton(onClick = { exportedText = null }) { Text(strings.cancel) }
             }
         )
     }

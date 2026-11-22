@@ -2,9 +2,11 @@ package com.example
 
 import android.app.Application
 import android.content.Intent
+import android.graphics.Bitmap
 import android.media.AudioManager
 import android.os.Build
 import android.provider.Settings
+import androidx.core.content.FileProvider
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.alerts.ArabicAudioClip
@@ -21,6 +23,8 @@ import com.example.model.MediaSourceType
 import com.example.model.SteeringButtonAction
 import com.example.service.CockpitAccessibilityService
 import com.example.service.FloatingReturnService
+import com.example.ui.strings.CockpitStrings
+import com.example.ui.strings.LocalizedStrings
 import com.example.vehicle.SimulationPreset
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -33,6 +37,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import java.io.File
 
 enum class CockpitRoute {
     DASHBOARD,
@@ -77,6 +82,8 @@ class CockpitViewModel(application: Application) : AndroidViewModel(application)
     val adapters = app.diagnostics.adapters
     val logs = app.diagnostics.logs
     val rawFrames = app.diagnostics.rawFrames
+    val logFileStats = app.diagnostics.logFileCountAndBytes
+    val arabicTtsStatus = app.arabicAudioManager.ttsStatus
 
     private val _currentRoute = MutableStateFlow(CockpitRoute.DASHBOARD)
     val currentRoute: StateFlow<CockpitRoute> = _currentRoute.asStateFlow()
@@ -93,8 +100,13 @@ class CockpitViewModel(application: Application) : AndroidViewModel(application)
     private val _lastHardKeyCode = MutableStateFlow<Int?>(null)
     val lastHardKeyCode: StateFlow<Int?> = _lastHardKeyCode.asStateFlow()
 
+    private val _isLauncherForeground = MutableStateFlow(true)
     private var lastTouchMs = System.currentTimeMillis()
     private var lastFloatingHidden: Boolean? = null
+    private var pendingBrightnessValue: Int? = null
+    private var pendingFloatingReturnEnable: Boolean = false
+
+    private fun currentStrings(): CockpitStrings = LocalizedStrings.get(settings.value.language)
 
     init {
         viewModelScope.launch(Dispatchers.IO) {
@@ -105,14 +117,15 @@ class CockpitViewModel(application: Application) : AndroidViewModel(application)
             app.phoneIntegrationRepository.probeProviders()
         }
 
-        // Propagate settings & connectivity into coordinator, alert engine, and trip repo
+        // Propagate settings & connectivity into coordinator, logger, alert engine, and trip repo
         viewModelScope.launch {
             combine(settings, connectivity, vehicleState, mediaState) { s, c, v, m ->
+                app.diagnostics.setFileLoggingEnabled(s.diagnosticFileLoggingEnabled)
                 app.vehicleCoordinator.updateSettings(s)
                 app.vehicleCoordinator.updateConnectivity(c)
                 app.tripRepository.onVehicleUpdate(v, c, s)
                 app.alertEngine.evaluate(v, s, m.btCallPhase)
-                syncFloatingReturnVisibility(s, v.isInReverse, m.btCallPhase)
+                syncFloatingReturnVisibility(s, v.isInReverse, m.btCallPhase, _isLauncherForeground.value)
             }.collect {}
         }
 
@@ -123,20 +136,27 @@ class CockpitViewModel(application: Application) : AndroidViewModel(application)
                 dispatchSteeringKey(evt.rawCode)
             }
         }
+
+        // Listen to ZhongHong Logic Domain 2 media button callbacks (AVRCP / panel keys)
+        viewModelScope.launch {
+            app.logicRepository.mediaButtons.collect { evt ->
+                app.mediaCoordinator.onLogicMediaButton(evt)
+            }
+        }
     }
 
     private suspend fun seedSteeringDefaults() {
         if (db.steeringMappingDao().count() == 0) {
             db.steeringMappingDao().insertAll(
                 listOf(
-                    SteeringMappingEntity(23, "Volume Up (23)", SteeringButtonAction.NONE.name), // System handles native vol to avoid doubling
-                    SteeringMappingEntity(24, "Volume Down (24)", SteeringButtonAction.NONE.name),
+                    SteeringMappingEntity(23, "رفع الصوت (23)", SteeringButtonAction.NONE.name),
+                    SteeringMappingEntity(24, "خفض الصوت (24)", SteeringButtonAction.NONE.name),
                     SteeringMappingEntity(13, "MODE (13)", SteeringButtonAction.SWITCH_LAYOUT.name),
-                    SteeringMappingEntity(15, "MUTE (15)", SteeringButtonAction.MUTE.name),
-                    SteeringMappingEntity(93, "Phone Green (93)", SteeringButtonAction.NONE.name),
-                    SteeringMappingEntity(92, "Phone Red (92)", SteeringButtonAction.NONE.name),
-                    SteeringMappingEntity(100, "Steering Next (100)", SteeringButtonAction.MEDIA_NEXT.name),
-                    SteeringMappingEntity(99, "Steering Previous (99)", SteeringButtonAction.MEDIA_PREVIOUS.name)
+                    SteeringMappingEntity(15, "كتم الصوت (15)", SteeringButtonAction.MUTE.name),
+                    SteeringMappingEntity(93, "رد الهاتف (93)", SteeringButtonAction.NONE.name),
+                    SteeringMappingEntity(92, "إنهاء الهاتف (92)", SteeringButtonAction.NONE.name),
+                    SteeringMappingEntity(100, "المقطع التالي (100)", SteeringButtonAction.MEDIA_NEXT.name),
+                    SteeringMappingEntity(99, "المقطع السابق (99)", SteeringButtonAction.MEDIA_PREVIOUS.name)
                 )
             )
         }
@@ -159,8 +179,8 @@ class CockpitViewModel(application: Application) : AndroidViewModel(application)
             SteeringButtonAction.MEDIA_PLAY_PAUSE -> app.mediaCoordinator.playPauseCurrent()
             SteeringButtonAction.HOME -> navigateTo(CockpitRoute.DASHBOARD)
             SteeringButtonAction.BACK -> navigateBack()
-            SteeringButtonAction.OPEN_MUSIC -> app.appCatalogRepository.openFactoryUsbMusic()
-            SteeringButtonAction.OPEN_RADIO -> app.appCatalogRepository.openFactoryRadio()
+            SteeringButtonAction.OPEN_MUSIC -> openActiveFactoryMedia()
+            SteeringButtonAction.OPEN_RADIO -> openFactoryRadio()
             SteeringButtonAction.OPEN_NAVIGATION -> launchPreferredNavigation()
             SteeringButtonAction.OPEN_APP_DRAWER -> navigateTo(CockpitRoute.APP_DRAWER)
             SteeringButtonAction.SWITCH_LAYOUT -> cycleDashboardLayout()
@@ -185,14 +205,14 @@ class CockpitViewModel(application: Application) : AndroidViewModel(application)
         viewModelScope.launch(Dispatchers.IO) {
             db.steeringMappingDao().insertAll(
                 listOf(
-                    SteeringMappingEntity(23, "Volume Up (23)", SteeringButtonAction.NONE.name),
-                    SteeringMappingEntity(24, "Volume Down (24)", SteeringButtonAction.NONE.name),
+                    SteeringMappingEntity(23, "رفع الصوت (23)", SteeringButtonAction.NONE.name),
+                    SteeringMappingEntity(24, "خفض الصوت (24)", SteeringButtonAction.NONE.name),
                     SteeringMappingEntity(13, "MODE (13)", SteeringButtonAction.SWITCH_LAYOUT.name),
-                    SteeringMappingEntity(15, "MUTE (15)", SteeringButtonAction.MUTE.name),
-                    SteeringMappingEntity(93, "Phone Green (93)", SteeringButtonAction.NONE.name),
-                    SteeringMappingEntity(92, "Phone Red (92)", SteeringButtonAction.NONE.name),
-                    SteeringMappingEntity(100, "Steering Next (100)", SteeringButtonAction.MEDIA_NEXT.name),
-                    SteeringMappingEntity(99, "Steering Previous (99)", SteeringButtonAction.MEDIA_PREVIOUS.name)
+                    SteeringMappingEntity(15, "كتم الصوت (15)", SteeringButtonAction.MUTE.name),
+                    SteeringMappingEntity(93, "رد الهاتف (93)", SteeringButtonAction.NONE.name),
+                    SteeringMappingEntity(92, "إنهاء الهاتف (92)", SteeringButtonAction.NONE.name),
+                    SteeringMappingEntity(100, "المقطع التالي (100)", SteeringButtonAction.MEDIA_NEXT.name),
+                    SteeringMappingEntity(99, "المقطع السابق (99)", SteeringButtonAction.MEDIA_PREVIOUS.name)
                 )
             )
         }
@@ -223,6 +243,7 @@ class CockpitViewModel(application: Application) : AndroidViewModel(application)
     fun applyDashboardLayout(layout: DashboardLayoutType) {
         _previewLayout.value = null
         updateSettings { it.copy(layout = layout) }
+        _toastMessage.tryEmit(currentStrings().toastLayoutApplied)
     }
 
     fun cycleDashboardLayout() {
@@ -241,7 +262,7 @@ class CockpitViewModel(application: Application) : AndroidViewModel(application)
     fun resetLauncherSettings() {
         viewModelScope.launch {
             app.settingsRepository.resetDefaults()
-            _toastMessage.tryEmit("Launcher settings reset")
+            _toastMessage.tryEmit(currentStrings().toastSettingsReset)
         }
     }
 
@@ -261,11 +282,33 @@ class CockpitViewModel(application: Application) : AndroidViewModel(application)
         lastTouchMs = System.currentTimeMillis()
     }
 
+    fun setLauncherForeground(foreground: Boolean) {
+        _isLauncherForeground.value = foreground
+        syncFloatingReturnVisibility(
+            settings = settings.value,
+            inReverse = vehicleState.value.isInReverse,
+            callPhase = mediaState.value.btCallPhase,
+            foreground = foreground
+        )
+    }
+
     fun onResume() {
+        setLauncherForeground(true)
         app.mediaCoordinator.refreshOnResume()
         app.connectivityRepository.refreshState()
         app.appCatalogRepository.refreshInstalledApps()
         app.maintenanceRepository.refreshFactoryReminders(vehicleState.value.odometerIcmKm.value)
+        app.vehicleCoordinator.refreshTpms()
+
+        val pendingBright = pendingBrightnessValue
+        if (pendingBright != null && app.connectivityRepository.canWriteSystemSettings()) {
+            pendingBrightnessValue = null
+            app.connectivityRepository.setScreenBrightness(pendingBright)
+        }
+        if (pendingFloatingReturnEnable && app.connectivityRepository.canDrawOverlays()) {
+            pendingFloatingReturnEnable = false
+            setFloatingReturnEnabled(true)
+        }
     }
 
     // Media & Radio controls
@@ -295,7 +338,7 @@ class CockpitViewModel(application: Application) : AndroidViewModel(application)
         viewModelScope.launch(Dispatchers.IO) {
             val ok = app.mcuRepository.writeConfirmedSoundKey(key, value)
             if (!ok) {
-                _toastMessage.tryEmit("MCU write not confirmed ($key)")
+                _toastMessage.tryEmit("${currentStrings().toastMcuUnconfirmed} ($key)")
             }
         }
     }
@@ -303,21 +346,32 @@ class CockpitViewModel(application: Application) : AndroidViewModel(application)
     fun restoreMcuAudio() {
         viewModelScope.launch(Dispatchers.IO) {
             val ok = app.mcuRepository.restoreInitialAudioSettings()
-            _toastMessage.tryEmit(if (ok) "Audio restored" else "Audio restore unavailable")
+            val s = currentStrings()
+            _toastMessage.tryEmit(if (ok) s.toastAudioRestored else s.toastAudioUnavailable)
         }
+    }
+
+    fun hasWriteSettingsPermission(): Boolean = app.connectivityRepository.canWriteSystemSettings()
+
+    fun requestWriteSettingsPermission(pendingBrightness: Int? = null) {
+        if (pendingBrightness != null) {
+            pendingBrightnessValue = pendingBrightness
+        }
+        app.connectivityRepository.openWriteSettingsPermission()
     }
 
     fun setBrightness(value: Int) {
         val ok = app.connectivityRepository.setScreenBrightness(value)
         if (!ok) {
-            _toastMessage.tryEmit("Grant Write Settings permission to change brightness")
+            pendingBrightnessValue = value
+            _toastMessage.tryEmit(currentStrings().toastWriteSettingsRequired)
         }
     }
 
     fun restoreInitialBrightness() {
         viewModelScope.launch {
             val saved = app.settingsRepository.savedInitialBrightness.first()
-            if (saved != null) app.connectivityRepository.setScreenBrightness(saved)
+            if (saved != null) setBrightness(saved)
         }
     }
 
@@ -329,6 +383,10 @@ class CockpitViewModel(application: Application) : AndroidViewModel(application)
         app.arabicAudioManager.playClip(clip, settings.value.alertVoiceVolumePercent)
     }
 
+    fun testArabicToneOnly(clip: ArabicAudioClip) {
+        app.arabicAudioManager.playToneOnly(clip, settings.value.alertVoiceVolumePercent)
+    }
+
     fun clearAlertHistory() {
         viewModelScope.launch(Dispatchers.IO) { db.alertHistoryDao().clearAll() }
     }
@@ -338,10 +396,14 @@ class CockpitViewModel(application: Application) : AndroidViewModel(application)
     fun toggleBluetooth() = app.connectivityRepository.toggleBluetoothOrOpenSettings()
     fun openLocationSettings() = app.connectivityRepository.openLocationSettings()
 
-    // App launches & Emergency Exit
+    // App launches, Icons & Factory UI exit
+    fun loadAppIconBitmap(packageName: String, activityName: String): Bitmap? {
+        return app.appCatalogRepository.loadAppIconBitmap(packageName, activityName)
+    }
+
     fun launchApp(appInfo: AppInfo) {
         if (!app.appCatalogRepository.launchApp(appInfo)) {
-            _toastMessage.tryEmit("Unable to launch ${appInfo.label}")
+            _toastMessage.tryEmit("${currentStrings().toastLaunchFailed}: ${appInfo.label}")
         }
     }
 
@@ -355,39 +417,65 @@ class CockpitViewModel(application: Application) : AndroidViewModel(application)
 
     fun openAppInfo(pkg: String) = app.appCatalogRepository.openAppInfo(pkg)
     fun requestUninstall(pkg: String) = app.appCatalogRepository.requestUninstall(pkg)
+
     fun launchPreferredNavigation() {
         if (!app.appCatalogRepository.launchNavigation(settings.value.preferredNavPackage)) {
-            _toastMessage.tryEmit("No navigation app installed")
+            _toastMessage.tryEmit(currentStrings().toastNoNavApp)
         }
     }
 
     fun launchEasyConnected(appType: Int = 7) {
         if (!app.appCatalogRepository.launchEasyConnected(appType)) {
-            _toastMessage.tryEmit("Phone-Link app not found")
+            _toastMessage.tryEmit(currentStrings().toastNoPhoneLink)
         }
     }
 
     fun triggerEmergencyFactoryExit() {
         if (!app.appCatalogRepository.launchEmergencyFactoryHome()) {
-            _toastMessage.tryEmit("Factory HOME unavailable; opened Settings fallback")
+            _toastMessage.tryEmit(currentStrings().toastFactoryExitFallback)
         }
     }
 
-    fun openFactoryUsbMusic() = app.appCatalogRepository.openFactoryUsbMusic()
-    fun openFactoryUsbMusicList() = app.appCatalogRepository.openFactoryUsbMusicList()
-    fun openFactoryRadio() = app.appCatalogRepository.openFactoryRadio()
-    fun openFactoryBtDialer() = app.appCatalogRepository.openFactoryBtDialer()
-    fun openFactoryBtMusic() = app.appCatalogRepository.openFactoryBtMusic()
-    fun openFactoryBtSettings() = app.appCatalogRepository.openFactoryBtSettings()
-    fun openFactoryVideo() = app.appCatalogRepository.openFactoryVideo()
-    fun openFactoryPicture() = app.appCatalogRepository.openFactoryPicture()
-    fun openFactoryAux() = app.appCatalogRepository.openFactoryAux()
-    fun openFactoryCarSettings() = app.appCatalogRepository.openFactoryCarSettings()
-    fun openFactorySoundSettings() = app.appCatalogRepository.openFactorySoundSettings()
-    fun openFactoryEq() = app.appCatalogRepository.openFactoryEqualizer()
-    fun openFileManager() = app.appCatalogRepository.openFileManager()
-    fun openBrowser() = app.appCatalogRepository.openBrowser()
-    fun openAndroidSettings() = app.appCatalogRepository.openAndroidSettings()
+    fun openActiveFactoryMedia() {
+        val ok = when (mediaState.value.activeSource) {
+            MediaSourceType.RADIO -> app.appCatalogRepository.openFactoryRadio()
+            MediaSourceType.USB_MUSIC -> app.appCatalogRepository.openFactoryUsbMusic()
+            MediaSourceType.VIDEO -> app.appCatalogRepository.openFactoryVideo()
+            MediaSourceType.BLUETOOTH_MUSIC -> app.appCatalogRepository.openFactoryBtMusic()
+            MediaSourceType.AUX -> app.appCatalogRepository.openFactoryAux()
+            MediaSourceType.PHONE_LINK -> app.appCatalogRepository.launchEasyConnected(7)
+            MediaSourceType.BT_CALL -> app.appCatalogRepository.openFactoryBtDialer()
+            else -> {
+                navigateTo(CockpitRoute.MEDIA)
+                true
+            }
+        }
+        if (!ok) {
+            _toastMessage.tryEmit(currentStrings().toastLaunchFailed)
+        }
+    }
+
+    private fun launchOrToast(attempt: () -> Boolean) {
+        if (!attempt()) {
+            _toastMessage.tryEmit(currentStrings().toastLaunchFailed)
+        }
+    }
+
+    fun openFactoryUsbMusic() = launchOrToast { app.appCatalogRepository.openFactoryUsbMusic() }
+    fun openFactoryUsbMusicList() = launchOrToast { app.appCatalogRepository.openFactoryUsbMusicList() }
+    fun openFactoryRadio() = launchOrToast { app.appCatalogRepository.openFactoryRadio() }
+    fun openFactoryBtDialer() = launchOrToast { app.appCatalogRepository.openFactoryBtDialer() }
+    fun openFactoryBtMusic() = launchOrToast { app.appCatalogRepository.openFactoryBtMusic() }
+    fun openFactoryBtSettings() = launchOrToast { app.appCatalogRepository.openFactoryBtSettings() }
+    fun openFactoryVideo() = launchOrToast { app.appCatalogRepository.openFactoryVideo() }
+    fun openFactoryPicture() = launchOrToast { app.appCatalogRepository.openFactoryPicture() }
+    fun openFactoryAux() = launchOrToast { app.appCatalogRepository.openFactoryAux() }
+    fun openFactoryCarSettings() = launchOrToast { app.appCatalogRepository.openFactoryCarSettings() }
+    fun openFactorySoundSettings() = launchOrToast { app.appCatalogRepository.openFactorySoundSettings() }
+    fun openFactoryEq() = launchOrToast { app.appCatalogRepository.openFactoryEqualizer() }
+    fun openFileManager() = launchOrToast { app.appCatalogRepository.openFileManager() }
+    fun openBrowser() = launchOrToast { app.appCatalogRepository.openBrowser() }
+    fun openAndroidSettings() = launchOrToast { app.appCatalogRepository.openAndroidSettings() }
 
     // Phone experimental & manual contacts
     fun tryExperimentalCallControl() {
@@ -454,25 +542,64 @@ class CockpitViewModel(application: Application) : AndroidViewModel(application)
     fun applySimulationPreset(preset: SimulationPreset) = app.simulationProvider.applyPreset(preset)
     fun toggleSimDoor(door: String) = app.simulationProvider.toggleSimulatedDoor(door)
     fun toggleSimLight(light: String) = app.simulationProvider.toggleSimulatedLight(light)
+    fun toggleSimSeatbelt() = app.simulationProvider.toggleSimulatedSeatbelt()
     fun toggleSimRemoteKeyAnomaly(active: Boolean) = app.simulationProvider.triggerSimulatedRemoteKeyPepsAnomaly(active)
 
     // Diagnostics export & clear
     fun exportSanitizedDiagnostics(): String = app.diagnostics.buildSanitizedExportText()
-    fun clearDiagnosticLogs() = app.diagnostics.clearLogs()
+    fun exportDiagnosticsJson(): String = app.diagnostics.buildSanitizedJsonReport()
+
+    fun shareDiagnosticsZipIntent(): Intent? {
+        val dir = File(app.cacheDir, "diag_exports")
+        val zipFile = app.diagnostics.exportReportZip(dir) ?: run {
+            _toastMessage.tryEmit(currentStrings().toastZipFailed)
+            return null
+        }
+        return try {
+            val uri = FileProvider.getUriForFile(app, "${app.packageName}.fileprovider", zipFile)
+            _toastMessage.tryEmit(currentStrings().toastZipReady)
+            Intent(Intent.ACTION_SEND).apply {
+                type = "application/zip"
+                putExtra(Intent.EXTRA_STREAM, uri)
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            }
+        } catch (_: Throwable) {
+            _toastMessage.tryEmit(currentStrings().toastZipFailed)
+            null
+        }
+    }
+
+    fun exportDiagnosticsToUsb() {
+        viewModelScope.launch(Dispatchers.IO) {
+            val res = app.diagnostics.exportToUsbFlash()
+            val s = currentStrings()
+            if (res.isSuccess) {
+                _toastMessage.tryEmit("${s.toastUsbExportOk}: ${File(res.getOrThrow()).name}")
+            } else {
+                _toastMessage.tryEmit(s.toastUsbExportMissing)
+            }
+        }
+    }
+
+    fun clearDiagnosticLogs() {
+        app.diagnostics.clearLogs()
+        _toastMessage.tryEmit(currentStrings().toastLogsCleared)
+    }
+
     fun readScreenBrightness(): Int = app.connectivityRepository.readScreenBrightness()
 
     fun installApkFromUri(uri: android.net.Uri) {
         viewModelScope.launch(Dispatchers.IO) {
             try {
-                val tmpDir = java.io.File(app.cacheDir, "apk_install").apply { mkdirs() }
-                val outFile = java.io.File(tmpDir, "picked_installer.apk")
+                val tmpDir = File(app.cacheDir, "apk_install").apply { mkdirs() }
+                val outFile = File(tmpDir, "picked_installer.apk")
                 app.contentResolver.openInputStream(uri)?.use { input ->
                     outFile.outputStream().use { output -> input.copyTo(output) }
                 }
                 val ok = app.appCatalogRepository.launchApkInstaller(outFile)
-                if (!ok) _toastMessage.tryEmit("Unable to launch APK installer")
+                if (!ok) _toastMessage.tryEmit(currentStrings().toastApkLaunchFailed)
             } catch (_: Throwable) {
-                _toastMessage.tryEmit("Failed to read selected APK file")
+                _toastMessage.tryEmit(currentStrings().toastApkReadFailed)
             }
         }
     }
@@ -486,15 +613,35 @@ class CockpitViewModel(application: Application) : AndroidViewModel(application)
         }
     }
 
-    // Accessibility / Floating button
+    // Accessibility / Smart Floating Return Button (#21)
+    fun hasOverlayPermission(): Boolean = app.connectivityRepository.canDrawOverlays()
+
+    fun requestOverlayPermission() {
+        pendingFloatingReturnEnable = true
+        app.connectivityRepository.openOverlayPermission()
+    }
+
     fun setFloatingReturnEnabled(enabled: Boolean) {
-        if (enabled && Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && !Settings.canDrawOverlays(app)) {
-            _toastMessage.tryEmit("Overlay permission required")
+        if (enabled && !app.connectivityRepository.canDrawOverlays()) {
+            pendingFloatingReturnEnable = true
+            _toastMessage.tryEmit(currentStrings().toastOverlayRequired)
+            app.connectivityRepository.openOverlayPermission()
             return
         }
         updateSettings { it.copy(floatingReturnEnabled = enabled) }
         val svcIntent = Intent(app, FloatingReturnService::class.java)
-        if (enabled) app.startService(svcIntent) else app.stopService(svcIntent)
+        if (enabled) {
+            app.startService(svcIntent)
+            syncFloatingReturnVisibility(
+                settings = settings.value.copy(floatingReturnEnabled = true),
+                inReverse = vehicleState.value.isInReverse,
+                callPhase = mediaState.value.btCallPhase,
+                foreground = _isLauncherForeground.value
+            )
+        } else {
+            lastFloatingHidden = null
+            app.stopService(svcIntent)
+        }
     }
 
     fun triggerAccessibilityBack() {
@@ -504,10 +651,11 @@ class CockpitViewModel(application: Application) : AndroidViewModel(application)
     private fun syncFloatingReturnVisibility(
         settings: LauncherSettings,
         inReverse: Boolean,
-        callPhase: BtCallPhase
+        callPhase: BtCallPhase,
+        foreground: Boolean
     ) {
         if (!settings.floatingReturnEnabled) return
-        val shouldHide = inReverse || callPhase == BtCallPhase.OUTGOING_OR_ACTIVE
+        val shouldHide = foreground || inReverse || callPhase == BtCallPhase.OUTGOING_OR_ACTIVE
         if (lastFloatingHidden != shouldHide) {
             lastFloatingHidden = shouldHide
             try {

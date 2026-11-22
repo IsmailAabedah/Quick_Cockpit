@@ -1,3 +1,4 @@
+
 name: Build Android APK
 
 on:
@@ -27,7 +28,6 @@ jobs:
         with:
           gradle-version: '9.3.1'
 
-      
       - name: Prepare debug keystore
         run: |
           if [ -f debug.keystore.base64 ]; then
@@ -44,6 +44,25 @@ jobs:
               -dname "CN=Android Debug,O=Android,C=US"
           fi
 
+      - name: Run unit tests and build Debug APK
+        env:
+          JAVA_TOOL_OPTIONS: -Djava.awt.headless=true
+        run: |
+          if [ -f ./gradlew ]; then
+            chmod +x ./gradlew
+            ./gradlew :app:testDebugUnitTest :app:assembleDebug --stacktrace
+          else
+            gradle :app:testDebugUnitTest :app:assembleDebug --stacktrace
+          fi
+
+      - name: Verify APK
+        run: |
+          echo "Searching for generated APK..."
+          find app/build/outputs -type f -name "*.apk" -print
+          test -n "$(find app/build/outputs/apk/debug -type f -name "*.apk" -print -quit)" || {
+            echo "ERROR: Debug APK was not generated."
+            exit 1
+          }
 
       - name: Upload Debug APK
         uses: actions/upload-artifact@v7

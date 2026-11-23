@@ -8,6 +8,7 @@ import android.os.Looper
 import android.provider.Settings
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -209,12 +210,14 @@ class PhaseFourImprovementsTest {
         composeTestRule.onNodeWithTag("iptv_search_input").assertDoesNotExist()
 
         // Switch vehicle to PARKED_READY: IPTV search + M3U import must unlock and display
-        val app = composeTestRule.activity.application as QuickCockpitApplication
+        val vm = androidx.lifecycle.ViewModelProvider(composeTestRule.activity)[CockpitViewModel::class.java]
         composeTestRule.runOnUiThread {
-            app.simulationProvider.applyPreset(SimulationPreset.PARKED_READY)
+            vm.applySimulationPreset(SimulationPreset.PARKED_READY)
         }
-        Shadows.shadowOf(Looper.getMainLooper()).idle()
-        composeTestRule.waitForIdle()
+        composeTestRule.waitUntil(timeoutMillis = 5_000L) {
+            Shadows.shadowOf(Looper.getMainLooper()).idle()
+            composeTestRule.onAllNodesWithTag("iptv_search_input").fetchSemanticsNodes().isNotEmpty()
+        }
         composeTestRule.onNodeWithTag("iptv_search_input").assertIsDisplayed()
         composeTestRule.onNodeWithTag("iptv_open_m3u_dialog").assertIsDisplayed()
     }

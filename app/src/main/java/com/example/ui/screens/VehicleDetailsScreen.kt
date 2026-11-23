@@ -9,18 +9,38 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.rounded.ViewInAr
 import androidx.compose.material3.Button
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.example.QuickCockpitApplication
 import com.example.data.ObdDiagnosticState
 import com.example.model.AppLanguage
 import com.example.model.EngineRunningState
@@ -29,10 +49,11 @@ import com.example.model.PowerMode
 import com.example.model.SeatbeltState
 import com.example.model.VehicleState
 import com.example.model.WheelPosition
-import com.example.ui.components.QuickVehicleGraphic
+import com.example.ui.components.QuickGlbVehicleViewport
 import com.example.ui.strings.CockpitStrings
 import com.example.ui.theme.CockpitColors
 import com.example.ui.theme.NumeralFormatter
+import com.example.vehicle.gl3d.GlGpuCapabilityProbe
 
 @Composable
 fun VehicleDetailsScreen(
@@ -47,6 +68,15 @@ fun VehicleDetailsScreen(
     modifier: Modifier = Modifier
 ) {
     val lang = settings.language
+    val context = LocalContext.current
+    val diagnostics = remember(context) {
+        (context.applicationContext as? QuickCockpitApplication)?.diagnostics
+    }
+    val gpuCaps by GlGpuCapabilityProbe.state.collectAsStateWithLifecycle()
+    var hoodPreviewOpen by remember { mutableStateOf(false) }
+    var forceCanvasFallback by remember { mutableStateOf(false) }
+    var resetCameraToken by remember { mutableIntStateOf(0) }
+
     val onLabel = when (lang) {
         AppLanguage.AR -> "مفعّل"
         AppLanguage.EN -> "ON"
@@ -59,10 +89,10 @@ fun VehicleDetailsScreen(
     }
 
     Row(modifier = modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        // Left: Interactive 3D Saipa Quick Graphic + Factory Car Settings
+        // Left: True 3D Saipa Quick GLB Viewport + Interactive Controls + Factory Car Settings
         Column(
             modifier = Modifier
-                .weight(0.85f)
+                .weight(0.90f)
                 .fillMaxHeight()
                 .clip(RoundedCornerShape(14.dp))
                 .background(MaterialTheme.colorScheme.surface)
@@ -70,21 +100,114 @@ fun VehicleDetailsScreen(
                 .padding(10.dp),
             verticalArrangement = Arrangement.spacedBy(6.dp)
         ) {
-            Text(
-                text = when (lang) {
-                    AppLanguage.AR -> "سايبا كويك أوتوماتيك فل بلس"
-                    AppLanguage.EN -> "Saipa Quick Automatic Full Plus"
-                    AppLanguage.FA -> "سايپا کوئیک اتوماتیک فول پلاس"
-                },
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Bold
-            )
-            QuickVehicleGraphic(
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = when (lang) {
+                        AppLanguage.AR -> "سايبا كويك أوتوماتيك فل بلس"
+                        AppLanguage.EN -> "Saipa Quick Automatic Full Plus"
+                        AppLanguage.FA -> "سايپا کوئیک اتوماتیک فول پلاس"
+                    },
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.weight(1f)
+                )
+                Surface(
+                    shape = RoundedCornerShape(8.dp),
+                    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.7f)
+                ) {
+                    Text(
+                        text = if (forceCanvasFallback) "Canvas" else gpuCaps.shortBadgeText,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = if (gpuCaps.usingFallbackCanvas || forceCanvasFallback) {
+                            CockpitColors.StatusWarning
+                        } else {
+                            CockpitColors.StatusGood
+                        },
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                    )
+                }
+            }
+
+            QuickGlbVehicleViewport(
                 vehicleState = vehicleState,
                 animationIntensity = settings.animationIntensity,
-                hintLabel = null,
-                modifier = Modifier.weight(1f).fillMaxWidth()
+                hoodPreviewOpen = hoodPreviewOpen,
+                useFallbackCanvas = forceCanvasFallback,
+                resetCameraToken = resetCameraToken,
+                diagnostics = diagnostics,
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(10.dp))
             )
+
+            // Compact 3D viewport controls: Hood Preview (no fake CAN!), Reset View, 3D/Fallback toggle
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                FilterChip(
+                    selected = hoodPreviewOpen,
+                    onClick = { hoodPreviewOpen = !hoodPreviewOpen },
+                    modifier = Modifier.testTag("hood_preview_toggle"),
+                    label = {
+                        Text(
+                            text = when (lang) {
+                                AppLanguage.AR -> "معاينة الكبوت"
+                                AppLanguage.EN -> "Hood Preview"
+                                AppLanguage.FA -> "پیش‌نمایش کاپوت"
+                            },
+                            style = MaterialTheme.typography.labelMedium
+                        )
+                    }
+                )
+                FilterChip(
+                    selected = forceCanvasFallback,
+                    onClick = { forceCanvasFallback = !forceCanvasFallback },
+                    modifier = Modifier.testTag("render_mode_toggle"),
+                    leadingIcon = {
+                        Icon(
+                            imageVector = Icons.Rounded.ViewInAr,
+                            contentDescription = null,
+                            modifier = Modifier.size(16.dp)
+                        )
+                    },
+                    label = {
+                        Text(
+                            text = if (forceCanvasFallback) {
+                                when (lang) {
+                                    AppLanguage.AR -> "متجهي"
+                                    AppLanguage.EN -> "Canvas"
+                                    AppLanguage.FA -> "وکتور"
+                                }
+                            } else "GLB 3D",
+                            style = MaterialTheme.typography.labelMedium
+                        )
+                    }
+                )
+                Spacer(modifier = Modifier.weight(1f))
+                IconButton(
+                    onClick = { resetCameraToken++ },
+                    modifier = Modifier
+                        .size(48.dp)
+                        .testTag("reset_camera_btn")
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Refresh,
+                        contentDescription = when (lang) {
+                            AppLanguage.AR -> "إعادة زاوية الكاميرا"
+                            AppLanguage.EN -> "Reset Camera View"
+                            AppLanguage.FA -> "بازنشانی زاویه دوربین"
+                        }
+                    )
+                }
+            }
+
             OutlinedButton(onClick = onOpenFactoryCarSettings, modifier = Modifier.fillMaxWidth()) {
                 Text(strings.carSettingsLabel)
             }

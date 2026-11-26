@@ -858,8 +858,8 @@ private fun MinimalDriveLayout(
                         text = NumeralFormatter.formatSpeed(vehicle.speedKmh.value, settings.speedUnit, settings.numeralStyle),
                         fontFamily = DigitalSpeedFontFamily,
                         fontWeight = FontWeight.Bold,
-                        fontSize = if (compact) 48.sp else 86.sp,
-                        lineHeight = if (compact) 52.sp else 92.sp,
+                        fontSize = if (compact) 42.sp else 86.sp,
+                        lineHeight = if (compact) 44.sp else 92.sp,
                         color = MaterialTheme.colorScheme.onBackground
                     )
                     Text(

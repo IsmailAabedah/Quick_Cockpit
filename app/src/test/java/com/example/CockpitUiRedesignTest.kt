@@ -40,20 +40,14 @@ class CockpitUiRedesignTest {
         composeTestRule.runOnUiThread {
             vm.applySimulationPreset(SimulationPreset.CITY_DRIVE_D)
         }
+        composeTestRule.waitUntil(timeoutMillis = 5_000L) {
+            Shadows.shadowOf(Looper.getMainLooper()).idle()
+            vm.vehicleState.value.tpms.wheels.none { it.hasWarning || it.pressureStatus in 1..4 }
+        }
         composeTestRule.waitForIdle()
 
         // Verify ALL 6 dashboard layouts render without clipping primary nav/media controls and HIDE TPMS
         DashboardLayoutType.entries.forEach { layout ->
-            composeTestRule.runOnUiThread {
-                vm.applyDashboardLayout(layout)
-            }
-            composeTestRule.waitForIdle()
-            Shadows.shadowOf(Looper.getMainLooper()).idle()
-
-            composeTestRule.onNodeWithTag("nav_home").assertIsDisplayed()
-            composeTestRule.onNodeWithTag("dashboard_tpms_alert").assertDoesNotExist()
-            composeTestRule.onNodeWithTag("media_play_pause_button").assertIsDisplayed()
-
             val expectedNavTag = when (layout) {
                 DashboardLayoutType.LUXURY_COCKPIT,
                 DashboardLayoutType.SPORT_DIGITAL,
@@ -62,6 +56,20 @@ class CockpitUiRedesignTest {
                 DashboardLayoutType.MINIMAL_DRIVE -> "minimal_nav_button"
                 DashboardLayoutType.WIDE_MEDIA -> "wide_nav_button"
             }
+
+            composeTestRule.runOnUiThread {
+                vm.applyDashboardLayout(layout)
+            }
+            composeTestRule.waitUntil(timeoutMillis = 5_000L) {
+                Shadows.shadowOf(Looper.getMainLooper()).idle()
+                vm.settings.value.layout == layout &&
+                    composeTestRule.onAllNodesWithTag(expectedNavTag).fetchSemanticsNodes().isNotEmpty()
+            }
+            composeTestRule.waitForIdle()
+
+            composeTestRule.onNodeWithTag("nav_home").assertIsDisplayed()
+            composeTestRule.onNodeWithTag("dashboard_tpms_alert").assertDoesNotExist()
+            composeTestRule.onNodeWithTag("media_play_pause_button").assertIsDisplayed()
             composeTestRule.onNodeWithTag(expectedNavTag).assertIsDisplayed()
         }
 
@@ -72,7 +80,8 @@ class CockpitUiRedesignTest {
         }
         composeTestRule.waitUntil(timeoutMillis = 5_000L) {
             Shadows.shadowOf(Looper.getMainLooper()).idle()
-            composeTestRule.onAllNodesWithTag("dashboard_tpms_alert").fetchSemanticsNodes().isNotEmpty()
+            vm.settings.value.layout == DashboardLayoutType.LUXURY_COCKPIT &&
+                composeTestRule.onAllNodesWithTag("dashboard_tpms_alert").fetchSemanticsNodes().isNotEmpty()
         }
         composeTestRule.onNodeWithTag("dashboard_tpms_alert").assertIsDisplayed()
     }

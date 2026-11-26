@@ -161,7 +161,7 @@ fun CockpitRoot(viewModel: CockpitViewModel) {
     val lastHardKeyCode by viewModel.lastHardKeyCode.collectAsStateWithLifecycle()
     val lockedBrightness by viewModel.lockedBrightnessOverride.collectAsStateWithLifecycle()
 
-    val activity = androidx.compose.ui.platform.LocalContext.current as? android.app.Activity
+    val activity = androidx.activity.compose.LocalActivity.current
     LaunchedEffect(lockedBrightness, settings.preventAutoBrightnessDim) {
         val win = activity?.window ?: return@LaunchedEffect
         val lp = win.attributes

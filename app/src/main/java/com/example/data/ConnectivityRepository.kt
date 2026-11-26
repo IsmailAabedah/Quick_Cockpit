@@ -149,9 +149,9 @@ class ConnectivityRepository(
         val btProfileConnected = try {
             btAdapter != null && btAdapterEnabled && (
                 btAdapter.getProfileConnectionState(android.bluetooth.BluetoothProfile.A2DP) ==
-                    android.bluetooth.BluetoothProfile.STATE_CONNECTED ||
+                    BluetoothAdapter.STATE_CONNECTED ||
                     btAdapter.getProfileConnectionState(android.bluetooth.BluetoothProfile.HEADSET) ==
-                    android.bluetooth.BluetoothProfile.STATE_CONNECTED
+                    BluetoothAdapter.STATE_CONNECTED
                 )
         } catch (_: Throwable) {
             false
@@ -230,7 +230,14 @@ class ConnectivityRepository(
         } catch (_: Throwable) {
             null
         }
-        if (adapter != null) {
+        val canToggleBt = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            ContextCompat.checkSelfPermission(context, Manifest.permission.BLUETOOTH_CONNECT) ==
+                PackageManager.PERMISSION_GRANTED
+        } else {
+            ContextCompat.checkSelfPermission(context, Manifest.permission.BLUETOOTH_ADMIN) ==
+                PackageManager.PERMISSION_GRANTED
+        }
+        if (adapter != null && canToggleBt) {
             try {
                 @Suppress("DEPRECATION")
                 val ok = if (adapter.isEnabled) adapter.disable() else adapter.enable()
@@ -238,6 +245,7 @@ class ConnectivityRepository(
                     refreshState()
                     return
                 }
+            } catch (_: SecurityException) {
             } catch (_: Throwable) {
             }
         }

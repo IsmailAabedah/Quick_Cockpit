@@ -65,6 +65,9 @@ import androidx.compose.ui.unit.dp
 import com.example.model.AppCategory
 import com.example.model.AppInfo
 import com.example.model.AppLanguage
+import com.example.ui.components.CockpitGlassCard
+import com.example.ui.components.CockpitSegmentedTab
+import com.example.ui.components.LocalCockpitMetrics
 import com.example.ui.strings.CockpitStrings
 import com.example.ui.theme.CockpitColors
 
@@ -88,6 +91,8 @@ fun AppDrawerScreen(
     onPickApkToInstall: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val metrics = LocalCockpitMetrics.current
+    val compact = metrics.isCompactHeadUnit
     var search by remember { mutableStateOf("") }
     var isGrid by remember { mutableStateOf(true) }
     var showFactoryApps by remember { mutableStateOf(true) }
@@ -109,7 +114,7 @@ fun AppDrawerScreen(
         }
     }
 
-    Column(modifier = modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+    Column(modifier = modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(if (compact) 5.dp else 7.dp)) {
         // Compact Search Pill + OEM Filter + Grid/List Toggle
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -119,15 +124,15 @@ fun AppDrawerScreen(
             Row(
                 modifier = Modifier
                     .weight(1f)
-                    .height(42.dp)
-                    .clip(RoundedCornerShape(14.dp))
+                    .height(40.dp)
+                    .clip(RoundedCornerShape(13.dp))
                     .background(MaterialTheme.colorScheme.surface)
-                    .border(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f), RoundedCornerShape(14.dp))
+                    .border(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f), RoundedCornerShape(13.dp))
                     .padding(horizontal = 12.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                Icon(Icons.Filled.Search, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(18.dp))
+                Icon(Icons.Filled.Search, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(18.dp))
                 Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
                     if (search.isEmpty()) {
                         Text(
@@ -150,11 +155,16 @@ fun AppDrawerScreen(
             FilterChip(
                 selected = showFactoryApps,
                 onClick = { showFactoryApps = !showFactoryApps },
-                label = { Text(strings.openFactoryApp) }
+                label = { Text(strings.openFactoryApp, maxLines = 1) }
             )
             IconButton(
                 onClick = { isGrid = !isGrid },
-                modifier = Modifier.size(44.dp).testTag("app_view_toggle")
+                modifier = Modifier
+                    .size(40.dp)
+                    .clip(RoundedCornerShape(11.dp))
+                    .background(MaterialTheme.colorScheme.surface)
+                    .border(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f), RoundedCornerShape(11.dp))
+                    .testTag("app_view_toggle")
             ) {
                 Icon(
                     if (isGrid) Icons.Filled.List else Icons.Filled.GridView,
@@ -163,18 +173,18 @@ fun AppDrawerScreen(
             }
         }
 
-        // Category chips
+        // Category segmented tabs
         Row(
             modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
             horizontalArrangement = Arrangement.spacedBy(6.dp)
         ) {
-            FilterChip(selected = selectedFilter == "ALL", onClick = { selectedFilter = "ALL" }, label = { Text(strings.allApps) })
-            FilterChip(selected = selectedFilter == "FAV", onClick = { selectedFilter = "FAV" }, label = { Text(strings.favorites) })
+            CockpitSegmentedTab(label = strings.allApps, selected = selectedFilter == "ALL", onClick = { selectedFilter = "ALL" })
+            CockpitSegmentedTab(label = strings.favorites, selected = selectedFilter == "FAV", onClick = { selectedFilter = "FAV" })
             AppCategory.entries.forEach { cat ->
-                FilterChip(
+                CockpitSegmentedTab(
+                    label = localizedCategory(cat, language),
                     selected = selectedFilter == cat.name,
-                    onClick = { selectedFilter = cat.name },
-                    label = { Text(localizedCategory(cat, language)) }
+                    onClick = { selectedFilter = cat.name }
                 )
             }
         }
@@ -184,75 +194,95 @@ fun AppDrawerScreen(
             modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
             horizontalArrangement = Arrangement.spacedBy(6.dp)
         ) {
-            AssistChip(onClick = onLaunchPhoneLink, label = { Text(strings.phoneLinkLaunch) }, leadingIcon = { Icon(Icons.Filled.Apps, null, Modifier.size(16.dp)) })
-            AssistChip(onClick = onOpenFileManager, label = { Text(strings.fileManagerLabel) }, leadingIcon = { Icon(Icons.Filled.FolderOpen, null, Modifier.size(16.dp)) })
-            AssistChip(onClick = onOpenBrowser, label = { Text(strings.browserLabel) }, leadingIcon = { Icon(Icons.Filled.Language, null, Modifier.size(16.dp)) })
-            AssistChip(onClick = onOpenFactoryCarSettings, label = { Text(strings.carSettingsLabel) }, leadingIcon = { Icon(Icons.Filled.Build, null, Modifier.size(16.dp)) })
-            AssistChip(onClick = onOpenAndroidSettings, label = { Text(strings.androidSettingsLabel) }, leadingIcon = { Icon(Icons.Filled.Settings, null, Modifier.size(16.dp)) })
-            AssistChip(onClick = onPickApkToInstall, label = { Text(strings.installApkUsb) }, leadingIcon = { Icon(Icons.Filled.Apps, null, Modifier.size(16.dp)) })
+            AssistChip(onClick = onLaunchPhoneLink, label = { Text(strings.phoneLinkLaunch) }, leadingIcon = { Icon(Icons.Filled.Apps, null, Modifier.size(15.dp)) })
+            AssistChip(onClick = onOpenFileManager, label = { Text(strings.fileManagerLabel) }, leadingIcon = { Icon(Icons.Filled.FolderOpen, null, Modifier.size(15.dp)) })
+            AssistChip(onClick = onOpenBrowser, label = { Text(strings.browserLabel) }, leadingIcon = { Icon(Icons.Filled.Language, null, Modifier.size(15.dp)) })
+            AssistChip(onClick = onOpenFactoryCarSettings, label = { Text(strings.carSettingsLabel) }, leadingIcon = { Icon(Icons.Filled.Build, null, Modifier.size(15.dp)) })
+            AssistChip(onClick = onOpenAndroidSettings, label = { Text(strings.androidSettingsLabel) }, leadingIcon = { Icon(Icons.Filled.Settings, null, Modifier.size(15.dp)) })
+            AssistChip(onClick = onPickApkToInstall, label = { Text(strings.installApkUsb) }, leadingIcon = { Icon(Icons.Filled.Apps, null, Modifier.size(15.dp)) })
         }
 
-        // Apps Grid or List with REAL cached Android icons
         if (filtered.isEmpty()) {
-            Box(modifier = Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
-                Text(strings.unavailable, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            CockpitGlassCard(modifier = Modifier.weight(1f).fillMaxWidth()) {
+                Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    Text(strings.unavailable, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
             }
         } else if (isGrid) {
             LazyVerticalGrid(
-                columns = GridCells.Adaptive(minSize = 108.dp),
+                columns = GridCells.Adaptive(minSize = if (compact) 94.dp else 112.dp),
                 modifier = Modifier.weight(1f).fillMaxWidth(),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                verticalArrangement = Arrangement.spacedBy(if (compact) 6.dp else 8.dp),
+                horizontalArrangement = Arrangement.spacedBy(if (compact) 6.dp else 8.dp)
             ) {
                 items(filtered, key = { "${it.packageName}/${it.activityName}" }) { app ->
                     val iconBmp = remember(app.packageName, app.activityName) {
                         loadAppIcon(app.packageName, app.activityName)
                     }
-                    Column(
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(14.dp))
-                            .background(MaterialTheme.colorScheme.surface)
-                            .border(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f), RoundedCornerShape(14.dp))
-                            .combinedClickable(
-                                onClick = { onLaunchApp(app) },
-                                onLongClick = { actionTarget = app }
-                            )
-                            .padding(8.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    CockpitGlassCard(
+                        modifier = Modifier.combinedClickable(
+                            onClick = { onLaunchApp(app) },
+                            onLongClick = { actionTarget = app }
+                        ),
+                        highlighted = app.isPinnedToDashboard,
+                        contentPadding = if (compact) 7.dp else 9.dp
                     ) {
-                        if (iconBmp != null) {
-                            Image(
-                                bitmap = iconBmp.asImageBitmap(),
-                                contentDescription = app.label,
-                                contentScale = ContentScale.Fit,
-                                modifier = Modifier.size(42.dp).clip(RoundedCornerShape(10.dp))
-                            )
-                        } else {
-                            Box(
-                                modifier = Modifier
-                                    .size(42.dp)
-                                    .clip(RoundedCornerShape(10.dp))
-                                    .background(
-                                        if (app.isFactoryZhongHong) MaterialTheme.colorScheme.primary.copy(alpha = 0.22f)
-                                        else MaterialTheme.colorScheme.surfaceVariant
-                                    ),
-                                contentAlignment = Alignment.Center
+                        Box(modifier = Modifier.fillMaxWidth()) {
+                            Column(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.spacedBy(5.dp)
                             ) {
+                                if (iconBmp != null) {
+                                    Image(
+                                        bitmap = iconBmp.asImageBitmap(),
+                                        contentDescription = app.label,
+                                        contentScale = ContentScale.Fit,
+                                        modifier = Modifier.size(if (compact) 38.dp else 44.dp).clip(RoundedCornerShape(10.dp))
+                                    )
+                                } else {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(if (compact) 38.dp else 44.dp)
+                                            .clip(RoundedCornerShape(10.dp))
+                                            .background(
+                                                if (app.isFactoryZhongHong) MaterialTheme.colorScheme.primary.copy(alpha = 0.22f)
+                                                else MaterialTheme.colorScheme.surfaceVariant
+                                            ),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Text(
+                                            text = app.label.take(2).uppercase(),
+                                            fontWeight = FontWeight.Bold,
+                                            color = MaterialTheme.colorScheme.primary
+                                        )
+                                    }
+                                }
                                 Text(
-                                    text = app.label.take(2).uppercase(),
-                                    fontWeight = FontWeight.Bold,
-                                    color = MaterialTheme.colorScheme.primary
+                                    text = app.label,
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    textAlign = TextAlign.Center
+                                )
+                            }
+                            if (app.isFavorite) {
+                                Icon(
+                                    Icons.Filled.Star,
+                                    contentDescription = null,
+                                    tint = CockpitColors.StatusWarning,
+                                    modifier = Modifier.size(12.dp).align(Alignment.TopEnd)
+                                )
+                            }
+                            if (app.isPinnedToDashboard) {
+                                Icon(
+                                    Icons.Filled.PushPin,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.size(12.dp).align(Alignment.TopStart)
                                 )
                             }
                         }
-                        Text(
-                            text = app.label,
-                            style = MaterialTheme.typography.bodyMedium,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            textAlign = TextAlign.Center
-                        )
                     }
                 }
             }
@@ -265,46 +295,48 @@ fun AppDrawerScreen(
                     val iconBmp = remember(app.packageName, app.activityName) {
                         loadAppIcon(app.packageName, app.activityName)
                     }
-                    Row(
+                    CockpitGlassCard(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clip(RoundedCornerShape(14.dp))
-                            .background(MaterialTheme.colorScheme.surface)
-                            .border(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f), RoundedCornerShape(14.dp))
                             .combinedClickable(
                                 onClick = { onLaunchApp(app) },
                                 onLongClick = { actionTarget = app }
-                            )
-                            .padding(horizontal = 10.dp, vertical = 8.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                            ),
+                        highlighted = app.isPinnedToDashboard,
+                        contentPadding = 8.dp
                     ) {
-                        if (iconBmp != null) {
-                            Image(
-                                bitmap = iconBmp.asImageBitmap(),
-                                contentDescription = app.label,
-                                contentScale = ContentScale.Fit,
-                                modifier = Modifier.size(36.dp).clip(RoundedCornerShape(8.dp))
-                            )
-                        }
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(app.label, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            Text(app.packageName, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        }
-                        Row {
-                            IconButton(onClick = { onToggleFavorite(app) }, modifier = Modifier.size(48.dp)) {
-                                Icon(
-                                    if (app.isFavorite) Icons.Filled.Star else Icons.Outlined.StarBorder,
-                                    contentDescription = strings.favoriteToggle,
-                                    tint = if (app.isFavorite) CockpitColors.StatusWarning else MaterialTheme.colorScheme.onSurfaceVariant
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            if (iconBmp != null) {
+                                Image(
+                                    bitmap = iconBmp.asImageBitmap(),
+                                    contentDescription = app.label,
+                                    contentScale = ContentScale.Fit,
+                                    modifier = Modifier.size(36.dp).clip(RoundedCornerShape(8.dp))
                                 )
                             }
-                            IconButton(onClick = { onTogglePinned(app) }, modifier = Modifier.size(48.dp)) {
-                                Icon(
-                                    Icons.Filled.PushPin,
-                                    contentDescription = strings.pinToHome,
-                                    tint = if (app.isPinnedToDashboard) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
-                                )
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(app.label, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                Text(app.packageName, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            }
+                            Row {
+                                IconButton(onClick = { onToggleFavorite(app) }, modifier = Modifier.size(44.dp)) {
+                                    Icon(
+                                        if (app.isFavorite) Icons.Filled.Star else Icons.Outlined.StarBorder,
+                                        contentDescription = strings.favoriteToggle,
+                                        tint = if (app.isFavorite) CockpitColors.StatusWarning else MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                                IconButton(onClick = { onTogglePinned(app) }, modifier = Modifier.size(44.dp)) {
+                                    Icon(
+                                        Icons.Filled.PushPin,
+                                        contentDescription = strings.pinToHome,
+                                        tint = if (app.isPinnedToDashboard) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
                             }
                         }
                     }

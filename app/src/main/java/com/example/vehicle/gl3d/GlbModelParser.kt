@@ -73,7 +73,7 @@ data class GlbPrimitive(
     val joints0: IntArray?,         // vertexCount * 4 (skinned mesh only)
     val weights0: FloatArray?,      // vertexCount * 4 (skinned mesh only)
     val lampGroupIds: FloatArray,   // vertexCount (precomputed from dominant joint + primitive)
-    val indices: ShortArray         // unsigned 16-bit indices
+    val indices: IntArray           // raw GLB indices (supports 8/16/32-bit cleanly)
 )
 
 data class GlbMesh(
@@ -100,6 +100,16 @@ data class GlbAnimationClip(
     val durationSec: Float
 )
 
+data class VehicleControlMap(
+    val assetName: String,
+    val modelFile: String,
+    val skeletonJoints: Int,
+    val animations: List<String>,
+    val bonesByIndex: Map<Int, String>,
+    val nodesByName: Map<String, Int>,
+    val finishGroupMaterials: Map<String, Int>
+)
+
 data class GlbVehicleAsset(
     val nodes: List<GlbNode>,
     val nodeIndexByName: Map<String, Int>,
@@ -111,20 +121,22 @@ data class GlbVehicleAsset(
     val materials: List<GlbMaterial>,
     val images: List<GlbEmbeddedImage>,
     val animations: List<GlbAnimationClip>,
-    val animationsByName: Map<String, GlbAnimationClip>
+    val animationsByName: Map<String, GlbAnimationClip>,
+    val controlMap: VehicleControlMap? = null
 ) {
     val wheelInstanceNodes: List<Int> by lazy {
         listOfNotNull(
-            nodeIndexByName["wheel_lf_mesh_instance"],
-            nodeIndexByName["wheel_rf_mesh_instance"],
-            nodeIndexByName["wheel_lr_mesh_instance"],
-            nodeIndexByName["wheel_rr_mesh_instance"]
+            nodeIndexByName["wheel_lf_full_detail_mesh"] ?: nodeIndexByName["wheel_lf_mesh_instance"],
+            nodeIndexByName["wheel_rf_full_detail_mesh"] ?: nodeIndexByName["wheel_rf_mesh_instance"],
+            nodeIndexByName["wheel_lr_full_detail_mesh"] ?: nodeIndexByName["wheel_lr_mesh_instance"],
+            nodeIndexByName["wheel_rr_full_detail_mesh"] ?: nodeIndexByName["wheel_rr_mesh_instance"]
         )
     }
 }
 
 object GlbModelParser {
-    const val ASSET_PATH = "vehicle/saipa_quick_rigged_black_roof.glb"
+    const val ASSET_PATH = "vehicle/Quick_White_Black_Saipa_Refined.glb"
+    const val CONTROL_MAP_ASSET_PATH = "vehicle/Quick_White_Black_Saipa_Refined_Control_Map.json"
     private const val GLB_MAGIC = 0x46546C67 // "glTF"
     private const val CHUNK_JSON = 0x4E4F534A // "JSON"
     private const val CHUNK_BIN = 0x004E4942  // "BIN\0"
@@ -135,21 +147,81 @@ object GlbModelParser {
 
     fun peekCached(): GlbVehicleAsset? = cachedAsset
 
+    fun peekLightweightCached(): GlbLightweightScene? {
+        val asset = cachedAsset ?: return null
+        return GlbLightweightScene.getOrBuild(asset)
+    }
+
     suspend fun loadFromAssets(context: Context): GlbVehicleAsset = loadMutex.withLock {
         cachedAsset?.let { return it }
         return withContext(Dispatchers.IO) {
             val bytes = context.assets.open(ASSET_PATH).use { readAllBytesCompat(it) }
-            val parsed = parseBytes(bytes)
+            val controlMap = runCatching {
+                context.assets.open(CONTROL_MAP_ASSET_PATH).use { stream ->
+                    parseControlMapJson(stream.readBytes().toString(Charsets.UTF_8))
+                }
+            }.getOrNull()
+            val parsed = parseBytes(bytes, controlMap)
             cachedAsset = parsed
+            GlbLightweightScene.getOrBuild(parsed)
             parsed
         }
     }
 
-    fun parseStream(input: InputStream): GlbVehicleAsset {
-        return parseBytes(readAllBytesCompat(input))
+    suspend fun loadLightweightFromAssets(context: Context): GlbLightweightScene {
+        val asset = loadFromAssets(context)
+        return withContext(Dispatchers.Default) {
+            GlbLightweightScene.getOrBuild(asset)
+        }
     }
 
-    fun parseBytes(glbBytes: ByteArray): GlbVehicleAsset {
+    fun parseControlMapJson(jsonText: String): VehicleControlMap {
+        val obj = JSONObject(jsonText)
+        val preserved = obj.optJSONObject("preserved") ?: JSONObject()
+        val animArr = obj.optJSONArray("animations") ?: JSONArray()
+        val anims = List(animArr.length()) { i -> animArr.getString(i) }
+
+        val bonesObj = obj.optJSONObject("bones") ?: JSONObject()
+        val bonesMap = LinkedHashMap<Int, String>(bonesObj.length())
+        val boneKeys = bonesObj.keys()
+        while (boneKeys.hasNext()) {
+            val k = boneKeys.next()
+            k.toIntOrNull()?.let { idx -> bonesMap[idx] = bonesObj.getString(k) }
+        }
+
+        val nodesObj = obj.optJSONObject("nodes") ?: JSONObject()
+        val nodesMap = LinkedHashMap<String, Int>(nodesObj.length())
+        val nodeKeys = nodesObj.keys()
+        while (nodeKeys.hasNext()) {
+            val k = nodeKeys.next()
+            nodesMap[k] = nodesObj.getInt(k)
+        }
+
+        val finishObj = obj.optJSONObject("finish_groups") ?: JSONObject()
+        val finishMap = LinkedHashMap<String, Int>(finishObj.length())
+        val fKeys = finishObj.keys()
+        while (fKeys.hasNext()) {
+            val k = fKeys.next()
+            val gObj = finishObj.optJSONObject(k) ?: continue
+            finishMap[k] = gObj.optInt("material", -1)
+        }
+
+        return VehicleControlMap(
+            assetName = obj.optString("asset", ""),
+            modelFile = obj.optString("model_file", ""),
+            skeletonJoints = preserved.optInt("skeleton_joints", 58),
+            animations = anims,
+            bonesByIndex = bonesMap,
+            nodesByName = nodesMap,
+            finishGroupMaterials = finishMap
+        )
+    }
+
+    fun parseStream(input: InputStream, controlMap: VehicleControlMap? = null): GlbVehicleAsset {
+        return parseBytes(readAllBytesCompat(input), controlMap)
+    }
+
+    fun parseBytes(glbBytes: ByteArray, controlMap: VehicleControlMap? = null): GlbVehicleAsset {
         require(glbBytes.size >= 20) { "GLB file too small (${glbBytes.size} bytes)" }
         val bb = ByteBuffer.wrap(glbBytes).order(ByteOrder.LITTLE_ENDIAN)
         val magic = bb.int
@@ -176,10 +248,14 @@ object GlbModelParser {
 
         val root = JSONObject(requireNotNull(jsonText) { "Missing JSON chunk in GLB" })
         val bin = requireNotNull(binChunk) { "Missing BIN chunk in GLB" }
-        return parseGltfJson(root, bin)
+        return parseGltfJson(root, bin, controlMap)
     }
 
-    private fun parseGltfJson(root: JSONObject, bin: ByteArray): GlbVehicleAsset {
+    private fun parseGltfJson(
+        root: JSONObject,
+        bin: ByteArray,
+        controlMap: VehicleControlMap?
+    ): GlbVehicleAsset {
         val bufferViews = root.getJSONArray("bufferViews")
         val accessors = root.getJSONArray("accessors")
         val nodesArr = root.getJSONArray("nodes")
@@ -355,11 +431,12 @@ object GlbModelParser {
                 val weights0 = if (attrs.has("WEIGHTS_0")) {
                     readNormalizedVec4Accessor(accessors, bufferViews, bin, attrs.getInt("WEIGHTS_0"), vCount)
                 } else null
-                val indices = readIndicesUnsignedShort(accessors, bufferViews, bin, pObj.getInt("indices"))
+                val indices = readIndicesInt(accessors, bufferViews, bin, pObj.getInt("indices"))
 
                 val lampGroups = computeLampGroupsForPrimitive(
                     matName = materials.getOrNull(matIndex)?.name ?: "",
                     vertexCount = vCount,
+                    positions = positions,
                     joints0 = joints0,
                     weights0 = weights0,
                     jointNames = jointNames
@@ -435,25 +512,32 @@ object GlbModelParser {
             materials = materials,
             images = images,
             animations = clips,
-            animationsByName = clipsByName
+            animationsByName = clipsByName,
+            controlMap = controlMap
         )
     }
 
     private fun computeLampGroupsForPrimitive(
         matName: String,
         vertexCount: Int,
+        positions: FloatArray,
         joints0: IntArray?,
         weights0: FloatArray?,
         jointNames: Array<String>
     ): FloatArray {
         val out = FloatArray(vertexCount)
         if (joints0 == null || weights0 == null) return out
-        val isLampEligibleMat = matName == "YFT_Shader_5_Lens" ||
-            matName == "YFT_Shader_6_yellow" ||
-            matName == "YFT_Shader_7_red" ||
+        val isAmberLens = matName.contains("Amber", ignoreCase = true) || matName == "YFT_Shader_6_yellow"
+        val isRedLens = matName.contains("Red Tail", ignoreCase = true) || matName == "YFT_Shader_7_red"
+        val isReverseLens = matName.contains("Reverse", ignoreCase = true)
+        val isHeadlampLens = matName.contains("Headlamp", ignoreCase = true)
+        val isGlass = matName.contains("Glass", ignoreCase = true)
+        val isLegacyLens = matName == "YFT_Shader_5_Lens" ||
             matName == "YFT_Shader_14_glassqrx" ||
             matName == "YFT_Shader_15_lighttqrx"
-        if (!isLampEligibleMat) return out
+        if (!isAmberLens && !isRedLens && !isReverseLens && !isHeadlampLens && !isGlass && !isLegacyLens) {
+            return out
+        }
 
         for (v in 0 until vertexCount) {
             val base = v * 4
@@ -475,7 +559,16 @@ object GlbModelParser {
                 "taillight_l", "taillight_r" -> LampGroupId.TAILLIGHT.shaderId
                 "brakelight_m" -> LampGroupId.BRAKE_HIGH_MOUNT.shaderId
                 "reversinglight_l", "reversinglight_r" -> LampGroupId.REVERSE_LIGHT.shaderId
-                else -> LampGroupId.NONE.shaderId
+                "chassis", "bodyshell" -> if (isAmberLens) {
+                    // Front-fender amber side repeaters weighted to chassis: separate left vs right by X coordinate
+                    if (positions[v * 3] < 0f) LampGroupId.LEFT_INDICATOR.shaderId else LampGroupId.RIGHT_INDICATOR.shaderId
+                } else LampGroupId.NONE.shaderId
+                else -> when {
+                    isReverseLens -> LampGroupId.REVERSE_LIGHT.shaderId
+                    isHeadlampLens -> LampGroupId.HEADLIGHT.shaderId
+                    isRedLens -> LampGroupId.TAILLIGHT.shaderId
+                    else -> LampGroupId.NONE.shaderId
+                }
             }
         }
         return out
@@ -655,12 +748,12 @@ object GlbModelParser {
         return out
     }
 
-    private fun readIndicesUnsignedShort(
+    private fun readIndicesInt(
         accessors: JSONArray,
         bufferViews: JSONArray,
         bin: ByteArray,
         accessorIndex: Int
-    ): ShortArray {
+    ): IntArray {
         val acc = accessors.getJSONObject(accessorIndex)
         val bv = bufferViews.getJSONObject(acc.getInt("bufferView"))
         val count = acc.getInt("count")
@@ -668,15 +761,19 @@ object GlbModelParser {
         val offset = bv.optInt("byteOffset", 0) + acc.optInt("byteOffset", 0)
         val bb = ByteBuffer.wrap(bin).order(ByteOrder.LITTLE_ENDIAN)
         return when (compType) {
-            5123 -> { // UNSIGNED_SHORT (native OpenGL ES 2.0)
+            5125 -> { // UNSIGNED_INT
+                val stride = bv.optInt("byteStride", 4)
+                IntArray(count) { i -> bb.getInt(offset + i * stride) }
+            }
+            5123 -> { // UNSIGNED_SHORT
                 val stride = bv.optInt("byteStride", 2)
-                ShortArray(count) { i -> bb.getShort(offset + i * stride) }
+                IntArray(count) { i -> bb.getShort(offset + i * stride).toInt() and 0xFFFF }
             }
             5121 -> { // UNSIGNED_BYTE
                 val stride = bv.optInt("byteStride", 1)
-                ShortArray(count) { i -> (bin[offset + i * stride].toInt() and 0xFF).toShort() }
+                IntArray(count) { i -> bin[offset + i * stride].toInt() and 0xFF }
             }
-            else -> error("Unsupported index componentType=$compType (ES 2.0 requires <= 16-bit indices)")
+            else -> error("Unsupported index componentType=$compType")
         }
     }
 

@@ -44,6 +44,7 @@ import java.io.File
 
 enum class CockpitRoute {
     DASHBOARD,
+    NAVIGATION,
     APP_DRAWER,
     MEDIA,
     VEHICLE_DETAILS,
@@ -482,6 +483,10 @@ class CockpitViewModel(application: Application) : AndroidViewModel(application)
         if (!app.appCatalogRepository.launchNavigation(settings.value.preferredNavPackage)) {
             _toastMessage.tryEmit(currentStrings().toastNoNavApp)
         }
+    }
+
+    fun selectPreferredNavPackage(packageName: String) {
+        updateSettings { it.copy(preferredNavPackage = packageName) }
     }
 
     fun launchEasyConnected(appType: Int = 7) {

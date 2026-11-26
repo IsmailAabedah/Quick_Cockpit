@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -51,6 +52,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
@@ -58,6 +63,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.CockpitRoute
+import com.example.model.AppLanguage
 import com.example.model.ConnectivityState
 import com.example.model.DataProviderMode
 import com.example.model.LauncherSettings
@@ -97,6 +103,9 @@ fun TopStatusStrip(
     var showWifiMenu by remember { mutableStateOf(false) }
     var showBtMenu by remember { mutableStateOf(false) }
 
+    val metrics = LocalCockpitMetrics.current
+    val compact = metrics.isCompactWidth || metrics.isCompactHeight
+
     LaunchedEffect(Unit) {
         while (true) {
             nowMs = System.currentTimeMillis()
@@ -107,19 +116,37 @@ fun TopStatusStrip(
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .height(50.dp)
+            .height(metrics.topBarHeight)
             .clip(RoundedCornerShape(14.dp))
-            .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.94f))
-            .border(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f), RoundedCornerShape(14.dp))
-            .padding(horizontal = 8.dp),
+            .background(
+                Brush.horizontalGradient(
+                    colors = listOf(
+                        MaterialTheme.colorScheme.surface.copy(alpha = 0.96f),
+                        MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.42f),
+                        MaterialTheme.colorScheme.surface.copy(alpha = 0.96f)
+                    )
+                )
+            )
+            .drawBehind {
+                drawLine(
+                    brush = Brush.horizontalGradient(
+                        listOf(Color.Transparent, Color.White.copy(alpha = 0.14f), Color.Transparent)
+                    ),
+                    start = Offset(20f, 1.5f),
+                    end = Offset(size.width - 20f, 1.5f),
+                    strokeWidth = 1.2f
+                )
+            }
+            .border(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.58f), RoundedCornerShape(14.dp))
+            .padding(horizontal = if (compact) 7.dp else 10.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(6.dp)
+        horizontalArrangement = Arrangement.spacedBy(if (compact) 4.dp else 8.dp)
     ) {
-        // Flexible Start + Center: ACC dot, Enlarged Clock, Date, Demo badge, Active Media
+        // Start + Center: ACC Status LED, Enlarged Clock, Date, Demo badge, Active Media
         Row(
             modifier = Modifier.weight(1f),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
+            horizontalArrangement = Arrangement.spacedBy(if (compact) 6.dp else 8.dp)
         ) {
             val accColor = when (vehicleState.powerMode.value) {
                 PowerMode.IGNITION_ON, PowerMode.CRANKING -> CockpitColors.StatusGood
@@ -129,21 +156,23 @@ fun TopStatusStrip(
             }
             Box(
                 modifier = Modifier
-                    .size(9.dp)
+                    .size(8.dp)
                     .clip(CircleShape)
                     .background(accColor)
             )
             Text(
                 text = NumeralFormatter.formatTime(nowMs, settings.use24HourClock, settings.numeralStyle),
                 fontFamily = DigitalSpeedFontFamily,
-                fontSize = 22.sp,
+                fontSize = if (compact) 20.sp else 22.sp,
                 fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.onSurface,
-                maxLines = 1
+                maxLines = 1,
+                softWrap = false
             )
             Text(
                 text = NumeralFormatter.formatDate(nowMs, settings.calendarType, settings.language, settings.numeralStyle),
                 style = MaterialTheme.typography.bodyMedium,
+                fontSize = if (compact) 11.sp else 12.sp,
                 fontWeight = FontWeight.SemiBold,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1,
@@ -152,20 +181,29 @@ fun TopStatusStrip(
             )
 
             if (vehicleState.providerMode == DataProviderMode.SIMULATION) {
+                val demoTxt = if (compact) {
+                    when (settings.language) {
+                        AppLanguage.AR -> "محاكاة"
+                        AppLanguage.EN -> "DEMO"
+                        AppLanguage.FA -> "آزمایشی"
+                    }
+                } else strings.demoBanner
                 Box(
                     modifier = Modifier
                         .testTag("demo_banner")
                         .clip(RoundedCornerShape(8.dp))
-                        .background(CockpitColors.StatusWarning.copy(alpha = 0.22f))
+                        .background(CockpitColors.StatusWarning.copy(alpha = 0.20f))
+                        .border(1.dp, CockpitColors.StatusWarning.copy(alpha = 0.45f), RoundedCornerShape(8.dp))
                         .padding(horizontal = 6.dp, vertical = 2.dp)
                 ) {
                     Text(
-                        text = strings.demoBanner,
+                        text = demoTxt,
                         style = MaterialTheme.typography.labelMedium,
+                        fontSize = if (compact) 10.sp else 11.sp,
                         color = CockpitColors.StatusWarning,
                         fontWeight = FontWeight.Bold,
                         maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
+                        softWrap = false
                     )
                 }
             }
@@ -180,17 +218,20 @@ fun TopStatusStrip(
             }
             Row(
                 modifier = Modifier
-                    .clip(RoundedCornerShape(8.dp))
-                    .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.7f))
+                    .widthIn(max = if (compact) 96.dp else 150.dp)
+                    .clip(RoundedCornerShape(9.dp))
+                    .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f))
+                    .border(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f), RoundedCornerShape(9.dp))
                     .clickable(onClick = onOpenMedia)
                     .padding(horizontal = 7.dp, vertical = 4.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(4.dp)
             ) {
-                Icon(Icons.Filled.MusicNote, contentDescription = srcLabel, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(14.dp))
+                Icon(Icons.Filled.MusicNote, contentDescription = srcLabel, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(13.dp))
                 Text(
                     text = srcLabel,
                     style = MaterialTheme.typography.labelMedium,
+                    fontSize = if (compact) 10.sp else 11.sp,
                     color = MaterialTheme.colorScheme.onSurface,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
@@ -199,17 +240,22 @@ fun TopStatusStrip(
         }
 
         // Fixed End: Temps + Connectivity + Nav + Diagnostics + Settings + Labeled Factory Exit
+        val iconBtnSize = if (compact) 31.dp else 34.dp
+        val iconSize = if (compact) 16.dp else 17.dp
+
         Row(
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(3.dp)
+            horizontalArrangement = Arrangement.spacedBy(if (compact) 2.dp else 4.dp)
         ) {
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(end = 2.dp)) {
                 Icon(Icons.Filled.Thermostat, contentDescription = strings.ambientTemp, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(14.dp))
                 Text(
                     text = NumeralFormatter.formatTemp(vehicleState.ambientTempC.value, settings.useFahrenheit, settings.numeralStyle),
                     style = MaterialTheme.typography.labelMedium,
+                    fontSize = if (compact) 10.sp else 11.sp,
                     color = MaterialTheme.colorScheme.onSurface,
-                    maxLines = 1
+                    maxLines = 1,
+                    softWrap = false
                 )
             }
 
@@ -220,32 +266,34 @@ fun TopStatusStrip(
                     Text(
                         text = NumeralFormatter.formatTemp(weather.temperatureC, settings.useFahrenheit, settings.numeralStyle),
                         style = MaterialTheme.typography.labelMedium,
+                        fontSize = if (compact) 10.sp else 11.sp,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1
+                        maxLines = 1,
+                        softWrap = false
                     )
                 }
             }
 
             if (connectivity.usbMounted || mediaState.usbMounted) {
-                Icon(Icons.Filled.Usb, contentDescription = strings.mediaUsb, tint = CockpitColors.StatusGood, modifier = Modifier.size(15.dp))
+                Icon(Icons.Filled.Usb, contentDescription = strings.mediaUsb, tint = CockpitColors.StatusGood, modifier = Modifier.size(14.dp))
             }
 
-            IconButton(onClick = onOpenGpsSettings, modifier = Modifier.size(34.dp)) {
+            IconButton(onClick = onOpenGpsSettings, modifier = Modifier.size(iconBtnSize)) {
                 Icon(
                     if (connectivity.gpsEnabled) Icons.Filled.GpsFixed else Icons.Filled.GpsOff,
                     contentDescription = "GPS",
                     tint = if (connectivity.gpsHasFix) CockpitColors.StatusGood else if (connectivity.gpsEnabled) CockpitColors.StatusWarning else CockpitColors.StatusMuted,
-                    modifier = Modifier.size(17.dp)
+                    modifier = Modifier.size(iconSize)
                 )
             }
 
             Box {
-                IconButton(onClick = { showWifiMenu = true }, modifier = Modifier.size(34.dp).testTag("top_wifi_button")) {
+                IconButton(onClick = { showWifiMenu = true }, modifier = Modifier.size(iconBtnSize).testTag("top_wifi_button")) {
                     Icon(
                         if (connectivity.wifiEnabled) Icons.Filled.Wifi else Icons.Filled.WifiOff,
                         contentDescription = strings.wifiSettingsLabel,
                         tint = if (connectivity.wifiConnected) CockpitColors.StatusGood else if (connectivity.wifiEnabled) MaterialTheme.colorScheme.primary else CockpitColors.StatusMuted,
-                        modifier = Modifier.size(17.dp)
+                        modifier = Modifier.size(iconSize)
                     )
                 }
                 DropdownMenu(expanded = showWifiMenu, onDismissRequest = { showWifiMenu = false }) {
@@ -290,12 +338,12 @@ fun TopStatusStrip(
                     btEnabled -> MaterialTheme.colorScheme.primary
                     else -> CockpitColors.StatusMuted
                 }
-                IconButton(onClick = { showBtMenu = true }, modifier = Modifier.size(34.dp).testTag("top_bt_button")) {
+                IconButton(onClick = { showBtMenu = true }, modifier = Modifier.size(iconBtnSize).testTag("top_bt_button")) {
                     Icon(
                         btIcon,
                         contentDescription = strings.btSettingsBtn,
                         tint = btTint,
-                        modifier = Modifier.size(17.dp)
+                        modifier = Modifier.size(iconSize)
                     )
                 }
                 DropdownMenu(expanded = showBtMenu, onDismissRequest = { showBtMenu = false }) {
@@ -328,40 +376,41 @@ fun TopStatusStrip(
                 }
             }
 
-            IconButton(onClick = onLaunchNav, modifier = Modifier.size(34.dp).testTag("nav_launch_maps")) {
-                Icon(Icons.Filled.Navigation, contentDescription = strings.navigateNow, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(17.dp))
+            IconButton(onClick = onLaunchNav, modifier = Modifier.size(iconBtnSize).testTag("nav_launch_maps")) {
+                Icon(Icons.Filled.Navigation, contentDescription = strings.navigateNow, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(iconSize))
             }
 
             IconButton(
                 onClick = { onNavigate(CockpitRoute.DIAGNOSTICS) },
-                modifier = Modifier.size(36.dp).testTag("nav_diagnostics")
+                modifier = Modifier.size(iconBtnSize).testTag("nav_diagnostics")
             ) {
                 Icon(
                     Icons.Filled.Build,
                     contentDescription = strings.navDiagnostics,
                     tint = if (currentRoute == CockpitRoute.DIAGNOSTICS) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.size(17.dp)
+                    modifier = Modifier.size(iconSize)
                 )
             }
 
             IconButton(
                 onClick = { onNavigate(CockpitRoute.SETTINGS) },
-                modifier = Modifier.size(36.dp).testTag("nav_settings")
+                modifier = Modifier.size(iconBtnSize).testTag("nav_settings")
             ) {
                 Icon(
                     Icons.Filled.Settings,
                     contentDescription = strings.navSettings,
                     tint = if (currentRoute == CockpitRoute.SETTINGS) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.size(17.dp)
+                    modifier = Modifier.size(iconSize)
                 )
             }
 
             // Clear Factory UI Exit Pill (tap = confirmation dialog, long-press = immediate)
             Row(
                 modifier = Modifier
-                    .height(34.dp)
-                    .clip(RoundedCornerShape(8.dp))
+                    .height(if (compact) 30.dp else 34.dp)
+                    .clip(RoundedCornerShape(9.dp))
                     .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.72f))
+                    .border(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f), RoundedCornerShape(9.dp))
                     .testTag("emergency_exit_rail_button")
                     .pointerInput(Unit) {
                         detectTapGestures(
@@ -369,22 +418,24 @@ fun TopStatusStrip(
                             onLongPress = { onEmergencyExitLongPress() }
                         )
                     }
-                    .padding(horizontal = 8.dp),
+                    .padding(horizontal = if (compact) 6.dp else 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                horizontalArrangement = Arrangement.spacedBy(3.dp)
             ) {
                 Icon(
                     Icons.AutoMirrored.Filled.ExitToApp,
                     contentDescription = strings.emergencyExitHold,
                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.size(15.dp)
+                    modifier = Modifier.size(14.dp)
                 )
                 Text(
                     text = strings.factoryModeBtn,
                     style = MaterialTheme.typography.labelMedium,
+                    fontSize = if (compact) 10.sp else 11.sp,
                     fontWeight = FontWeight.SemiBold,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1
+                    maxLines = 1,
+                    softWrap = false
                 )
             }
         }

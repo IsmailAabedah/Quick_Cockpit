@@ -3,27 +3,28 @@ package com.example.ui.screens
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Refresh
-import androidx.compose.material.icons.rounded.ViewInAr
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -38,20 +39,29 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.QuickCockpitApplication
 import com.example.data.ObdDiagnosticState
 import com.example.model.AppLanguage
+import com.example.model.DoorOpenState
 import com.example.model.EngineRunningState
 import com.example.model.LauncherSettings
 import com.example.model.PowerMode
 import com.example.model.SeatbeltState
+import com.example.model.TpmsWheelState
 import com.example.model.VehicleState
 import com.example.model.WheelPosition
+import com.example.ui.components.CockpitGlassCard
+import com.example.ui.components.CockpitSectionHeader
+import com.example.ui.components.CockpitStatusPill
+import com.example.ui.components.LocalCockpitMetrics
 import com.example.ui.components.QuickGlbVehicleViewport
 import com.example.ui.strings.CockpitStrings
 import com.example.ui.theme.CockpitColors
+import com.example.ui.theme.DigitalSpeedFontFamily
 import com.example.ui.theme.NumeralFormatter
 import com.example.vehicle.gl3d.GlGpuCapabilityProbe
 
@@ -68,13 +78,14 @@ fun VehicleDetailsScreen(
     modifier: Modifier = Modifier
 ) {
     val lang = settings.language
+    val metrics = LocalCockpitMetrics.current
+    val compact = metrics.isCompactHeadUnit
     val context = LocalContext.current
     val diagnostics = remember(context) {
         (context.applicationContext as? QuickCockpitApplication)?.diagnostics
     }
     val gpuCaps by GlGpuCapabilityProbe.state.collectAsStateWithLifecycle()
     var hoodPreviewOpen by remember { mutableStateOf(false) }
-    var forceCanvasFallback by remember { mutableStateOf(false) }
     var resetCameraToken by remember { mutableIntStateOf(0) }
 
     val onLabel = when (lang) {
@@ -88,146 +99,148 @@ fun VehicleDetailsScreen(
         AppLanguage.FA -> "خاموش"
     }
 
-    Row(modifier = modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        // Left: True 3D Saipa Quick GLB Viewport + Interactive Controls + Factory Car Settings
-        Column(
+    Row(
+        modifier = modifier.fillMaxSize(),
+        horizontalArrangement = Arrangement.spacedBy(metrics.sectionGap)
+    ) {
+        // Left: Luxury 3D Saipa Quick Showroom + Interactive Controls + Quick Status Strip
+        CockpitGlassCard(
             modifier = Modifier
-                .weight(0.90f)
-                .fillMaxHeight()
-                .clip(RoundedCornerShape(14.dp))
-                .background(MaterialTheme.colorScheme.surface)
-                .border(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f), RoundedCornerShape(14.dp))
-                .padding(10.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp)
+                .weight(0.92f)
+                .fillMaxHeight(),
+            accentColor = MaterialTheme.colorScheme.primary,
+            contentPadding = if (compact) 8.dp else 12.dp
         ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
+            Column(
+                modifier = Modifier.fillMaxSize(),
+                verticalArrangement = Arrangement.spacedBy(if (compact) 5.dp else 8.dp)
             ) {
-                Text(
-                    text = when (lang) {
-                        AppLanguage.AR -> "سايبا كويك أوتوماتيك فل بلس"
-                        AppLanguage.EN -> "Saipa Quick Automatic Full Plus"
-                        AppLanguage.FA -> "سايپا کوئیک اتوماتیک فول پلاس"
+                CockpitSectionHeader(
+                    title = when (lang) {
+                        AppLanguage.AR -> "سايبا كويك أوتوماتيك"
+                        AppLanguage.EN -> "Saipa Quick Automatic"
+                        AppLanguage.FA -> "سايپا کوئیک اتوماتیک"
                     },
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold,
-                    modifier = Modifier.weight(1f)
+                    badge = gpuCaps.shortBadgeText,
+                    badgeColor = if (gpuCaps.usingFallbackCanvas) CockpitColors.StatusWarning else CockpitColors.StatusGood
                 )
-                Surface(
-                    shape = RoundedCornerShape(8.dp),
-                    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.7f)
+
+                QuickGlbVehicleViewport(
+                    vehicleState = vehicleState,
+                    animationIntensity = settings.animationIntensity,
+                    hoodPreviewOpen = hoodPreviewOpen,
+                    resetCameraToken = resetCameraToken,
+                    language = lang,
+                    diagnostics = diagnostics,
+                    showHudOverlay = true,
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(12.dp))
+                )
+
+                // Quick live summary pills under 3D car
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
-                    Text(
-                        text = if (forceCanvasFallback) "Canvas" else gpuCaps.shortBadgeText,
-                        style = MaterialTheme.typography.labelSmall,
-                        color = if (gpuCaps.usingFallbackCanvas || forceCanvasFallback) {
-                            CockpitColors.StatusWarning
-                        } else {
-                            CockpitColors.StatusGood
-                        },
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                    val doorOpenCount = listOf(
+                        vehicleState.doors.frontLeft,
+                        vehicleState.doors.frontRight,
+                        vehicleState.doors.rearLeft,
+                        vehicleState.doors.rearRight,
+                        vehicleState.doors.trunk
+                    ).count { it == DoorOpenState.OPEN }
+                    CockpitStatusPill(
+                        label = if (doorOpenCount > 0) "${strings.doorOpenAlert}: $doorOpenCount" else strings.doorsAllClosed,
+                        color = if (doorOpenCount > 0) CockpitColors.StatusWarning else CockpitColors.StatusGood,
+                        modifier = Modifier.weight(1f)
+                    )
+                    val beltColor = when (vehicleState.driverSeatbelt.value) {
+                        SeatbeltState.BUCKLED -> CockpitColors.StatusGood
+                        SeatbeltState.UNBUCKLED -> CockpitColors.StatusCritical
+                        else -> CockpitColors.StatusMuted
+                    }
+                    val beltShort = when (vehicleState.driverSeatbelt.value) {
+                        SeatbeltState.BUCKLED -> strings.seatbeltBuckled
+                        SeatbeltState.UNBUCKLED -> strings.seatbeltUnbuckled
+                        else -> "—"
+                    }
+                    CockpitStatusPill(
+                        label = beltShort,
+                        color = beltColor,
+                        modifier = Modifier.weight(1f)
                     )
                 }
-            }
 
-            QuickGlbVehicleViewport(
-                vehicleState = vehicleState,
-                animationIntensity = settings.animationIntensity,
-                hoodPreviewOpen = hoodPreviewOpen,
-                useFallbackCanvas = forceCanvasFallback,
-                resetCameraToken = resetCameraToken,
-                diagnostics = diagnostics,
-                modifier = Modifier
-                    .weight(1f)
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(10.dp))
-            )
-
-            // Compact 3D viewport controls: Hood Preview (no fake CAN!), Reset View, 3D/Fallback toggle
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                FilterChip(
-                    selected = hoodPreviewOpen,
-                    onClick = { hoodPreviewOpen = !hoodPreviewOpen },
-                    modifier = Modifier.testTag("hood_preview_toggle"),
-                    label = {
-                        Text(
-                            text = when (lang) {
-                                AppLanguage.AR -> "معاينة الكبوت"
-                                AppLanguage.EN -> "Hood Preview"
-                                AppLanguage.FA -> "پیش‌نمایش کاپوت"
-                            },
-                            style = MaterialTheme.typography.labelMedium
-                        )
-                    }
-                )
-                FilterChip(
-                    selected = forceCanvasFallback,
-                    onClick = { forceCanvasFallback = !forceCanvasFallback },
-                    modifier = Modifier.testTag("render_mode_toggle"),
-                    leadingIcon = {
-                        Icon(
-                            imageVector = Icons.Rounded.ViewInAr,
-                            contentDescription = null,
-                            modifier = Modifier.size(16.dp)
-                        )
-                    },
-                    label = {
-                        Text(
-                            text = if (forceCanvasFallback) {
-                                when (lang) {
-                                    AppLanguage.AR -> "متجهي"
-                                    AppLanguage.EN -> "Canvas"
-                                    AppLanguage.FA -> "وکتور"
-                                }
-                            } else "GLB 3D",
-                            style = MaterialTheme.typography.labelMedium
-                        )
-                    }
-                )
-                Spacer(modifier = Modifier.weight(1f))
-                IconButton(
-                    onClick = { resetCameraToken++ },
-                    modifier = Modifier
-                        .size(48.dp)
-                        .testTag("reset_camera_btn")
+                // Controls: Hood Preview & Reset Camera + Factory Car Settings
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Icon(
-                        imageVector = Icons.Rounded.Refresh,
-                        contentDescription = when (lang) {
-                            AppLanguage.AR -> "إعادة زاوية الكاميرا"
-                            AppLanguage.EN -> "Reset Camera View"
-                            AppLanguage.FA -> "بازنشانی زاویه دوربین"
+                    FilterChip(
+                        selected = hoodPreviewOpen,
+                        onClick = { hoodPreviewOpen = !hoodPreviewOpen },
+                        modifier = Modifier.testTag("hood_preview_toggle"),
+                        label = {
+                            Text(
+                                text = when (lang) {
+                                    AppLanguage.AR -> "معاينة الكبوت"
+                                    AppLanguage.EN -> "Hood Preview"
+                                    AppLanguage.FA -> "پیش‌نمایش کاپوت"
+                                },
+                                style = MaterialTheme.typography.labelMedium,
+                                maxLines = 1
+                            )
                         }
                     )
+                    IconButton(
+                        onClick = { resetCameraToken++ },
+                        modifier = Modifier
+                            .size(44.dp)
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f))
+                            .testTag("reset_camera_btn")
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Refresh,
+                            contentDescription = when (lang) {
+                                AppLanguage.AR -> "إعادة زاوية الكاميرا"
+                                AppLanguage.EN -> "Reset Camera View"
+                                AppLanguage.FA -> "بازنشانی زاویه دوربین"
+                            }
+                        )
+                    }
+                    OutlinedButton(
+                        onClick = onOpenFactoryCarSettings,
+                        modifier = Modifier.weight(1f).height(42.dp),
+                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)
+                    ) {
+                        Text(strings.carSettingsLabel, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
                 }
-            }
-
-            OutlinedButton(onClick = onOpenFactoryCarSettings, modifier = Modifier.fillMaxWidth()) {
-                Text(strings.carSettingsLabel)
             }
         }
 
-        // Right: Telemetry, Seatbelt, Cache-Aware TPMS, Lights, OBD-II, CVT Reference
+        // Right: Structured KPI Telemetry, Visual 2x2 TPMS, Lighting Matrix, OBD-II, CVT Guide
         LazyColumn(
             modifier = Modifier
-                .weight(1.3f)
+                .weight(1.28f)
                 .fillMaxHeight(),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
+            verticalArrangement = Arrangement.spacedBy(metrics.sectionGap)
         ) {
             item {
-                SectionCard(
-                    when (lang) {
-                        AppLanguage.AR -> "منظومة الدفع والأمان (قراءة CAN فقط)"
-                        AppLanguage.EN -> "Power & Drivetrain (Read-Only CAN)"
-                        AppLanguage.FA -> "سیستم محرکه و ایمنی (خواندن CAN)"
-                    }
-                ) {
+                CockpitGlassCard(contentPadding = metrics.cardPadding) {
+                    CockpitSectionHeader(
+                        title = when (lang) {
+                            AppLanguage.AR -> "منظومة الدفع والأمان"
+                            AppLanguage.EN -> "Power & Drivetrain"
+                            AppLanguage.FA -> "سیستم محرکه و ایمنی"
+                        },
+                        badge = "CAN"
+                    )
+                    Spacer(Modifier.height(6.dp))
                     val pwrLabel = when (vehicleState.powerMode.value) {
                         PowerMode.IGNITION_ON -> strings.ignitionOn
                         PowerMode.ACC -> strings.accOn
@@ -235,217 +248,229 @@ fun VehicleDetailsScreen(
                         PowerMode.OFF -> strings.powerOff
                         else -> "--"
                     }
-                    InfoRow(
-                        when (lang) {
-                            AppLanguage.AR -> "وضع الطاقة"
-                            AppLanguage.EN -> "Power Mode"
-                            AppLanguage.FA -> "وضعیت سوئیچ"
-                        },
-                        pwrLabel
-                    )
-                    InfoRow(
-                        when (lang) {
-                            AppLanguage.AR -> "حالة المحرك"
-                            AppLanguage.EN -> "Engine State"
-                            AppLanguage.FA -> "وضعیت موتور"
-                        },
-                        when (vehicleState.engineRunning.value) {
-                            EngineRunningState.RUNNING -> strings.engineRunning
-                            EngineRunningState.STOPPED -> strings.engineStopped
-                            else -> strings.engineUnknown
+                    val engineLabel = when (vehicleState.engineRunning.value) {
+                        EngineRunningState.RUNNING -> strings.engineRunning
+                        EngineRunningState.STOPPED -> strings.engineStopped
+                        else -> strings.engineUnknown
+                    }
+                    val beltText = when (vehicleState.driverSeatbelt.value) {
+                        SeatbeltState.BUCKLED -> strings.seatbeltBuckled
+                        SeatbeltState.UNBUCKLED -> strings.seatbeltUnbuckled
+                        else -> "—"
+                    }
+                    val beltCol = when (vehicleState.driverSeatbelt.value) {
+                        SeatbeltState.BUCKLED -> CockpitColors.StatusGood
+                        SeatbeltState.UNBUCKLED -> CockpitColors.StatusCritical
+                        else -> MaterialTheme.colorScheme.onSurfaceVariant
+                    }
+                    val gearText = "${vehicleState.gear.value?.name ?: "?"} ${vehicleState.sportStep?.let { "S$it" } ?: ""}".trim()
+
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            TelemetryGridTile(
+                                label = when (lang) { AppLanguage.AR -> "وضع الطاقة"; AppLanguage.EN -> "Power"; AppLanguage.FA -> "سوئیچ" },
+                                value = pwrLabel,
+                                modifier = Modifier.weight(1f)
+                            )
+                            TelemetryGridTile(
+                                label = when (lang) { AppLanguage.AR -> "المحرك"; AppLanguage.EN -> "Engine"; AppLanguage.FA -> "موتور" },
+                                value = engineLabel,
+                                valueColor = if (vehicleState.engineRunning.value == EngineRunningState.RUNNING) CockpitColors.StatusGood else MaterialTheme.colorScheme.onSurface,
+                                modifier = Modifier.weight(1f)
+                            )
                         }
-                    )
-                    InfoRow(
-                        strings.seatbeltTitle,
-                        when (vehicleState.driverSeatbelt.value) {
-                            SeatbeltState.BUCKLED -> strings.seatbeltBuckled
-                            SeatbeltState.UNBUCKLED -> strings.seatbeltUnbuckled
-                            else -> "—"
-                        },
-                        valueColor = when (vehicleState.driverSeatbelt.value) {
-                            SeatbeltState.BUCKLED -> CockpitColors.StatusGood
-                            SeatbeltState.UNBUCKLED -> CockpitColors.StatusCritical
-                            else -> MaterialTheme.colorScheme.onSurfaceVariant
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            TelemetryGridTile(
+                                label = strings.seatbeltTitle,
+                                value = beltText,
+                                valueColor = beltCol,
+                                modifier = Modifier.weight(1f)
+                            )
+                            TelemetryGridTile(
+                                label = when (lang) { AppLanguage.AR -> "القير / CVT"; AppLanguage.EN -> "Gear / CVT"; AppLanguage.FA -> "گیربکس" },
+                                value = "$gearText (${vehicleState.overallRatio.value?.toString() ?: "--"})",
+                                modifier = Modifier.weight(1f)
+                            )
                         }
-                    )
-                    InfoRow(
-                        when (lang) {
-                            AppLanguage.AR -> "ناقل الحركة / سبورت"
-                            AppLanguage.EN -> "Gear / Sport"
-                            AppLanguage.FA -> "دنده / اسپرت"
-                        },
-                        "${vehicleState.gear.value?.name ?: "?"} ${vehicleState.sportStep?.let { "S$it" } ?: ""}".trim()
-                    )
-                    InfoRow(
-                        when (lang) {
-                            AppLanguage.AR -> "نسبة CVT الكلية"
-                            AppLanguage.EN -> "Overall Ratio"
-                            AppLanguage.FA -> "نسبت کلی CVT"
-                        },
-                        vehicleState.overallRatio.value?.toString() ?: "--"
-                    )
-                    InfoRow(
-                        when (lang) {
-                            AppLanguage.AR -> "الوضع الشتوي"
-                            AppLanguage.EN -> "Winter Mode"
-                            AppLanguage.FA -> "حالت زمستانی"
-                        },
-                        if (vehicleState.winterModeOn.value == true) onLabel else offLabel
-                    )
-                    InfoRow(
-                        when (lang) {
-                            AppLanguage.AR -> "القفل المركزي"
-                            AppLanguage.EN -> "Central Lock"
-                            AppLanguage.FA -> "قفل مرکزی"
-                        },
-                        when (vehicleState.centralLocked.value) {
-                            true -> strings.centralLocked
-                            false -> strings.centralUnlocked
-                            null -> strings.unavailable
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            TelemetryGridTile(
+                                label = when (lang) { AppLanguage.AR -> "القفل المركزي"; AppLanguage.EN -> "Central Lock"; AppLanguage.FA -> "قفل مرکزی" },
+                                value = when (vehicleState.centralLocked.value) {
+                                    true -> strings.centralLocked
+                                    false -> strings.centralUnlocked
+                                    null -> strings.unavailable
+                                },
+                                modifier = Modifier.weight(1f)
+                            )
+                            TelemetryGridTile(
+                                label = when (lang) { AppLanguage.AR -> "الشتوي / الأطفال"; AppLanguage.EN -> "Winter / Child"; AppLanguage.FA -> "زمستانی / کودک" },
+                                value = "${if (vehicleState.winterModeOn.value == true) onLabel else offLabel} • ${if (vehicleState.childLockOn.value == true) onLabel else offLabel}",
+                                modifier = Modifier.weight(1f)
+                            )
                         }
-                    )
-                    InfoRow(
-                        when (lang) {
-                            AppLanguage.AR -> "قفل الأطفال"
-                            AppLanguage.EN -> "Child Lock"
-                            AppLanguage.FA -> "قفل کودک"
-                        },
-                        if (vehicleState.childLockOn.value == true) onLabel else offLabel
-                    )
-                    InfoRow(
-                        "${strings.odometer} (ICM)",
-                        vehicleState.odometerIcmKm.value?.let { NumeralFormatter.formatDigits(String.format("%.1f km", it), settings.numeralStyle) } ?: "--"
-                    )
-                    InfoRow(
-                        "${strings.odometer} (BCM)",
-                        vehicleState.odometerBcmKm.value?.let { NumeralFormatter.formatDigits(String.format("%.1f km", it), settings.numeralStyle) } ?: "--"
-                    )
-                    if (vehicleState.odometerMismatch) {
-                        Text(
-                            text = when (lang) {
-                                AppLanguage.AR -> "تنبيه: يوجد اختلاف بين قراءة عداد BCM و ICM"
-                                AppLanguage.EN -> "Warning: BCM/ICM odometer discrepancy detected"
-                                AppLanguage.FA -> "هشدار: اختلاف بین کیلومترشمار BCM و ICM"
-                            },
-                            color = CockpitColors.StatusWarning
-                        )
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            TelemetryGridTile(
+                                label = "${strings.odometer} (ICM)",
+                                value = vehicleState.odometerIcmKm.value?.let { NumeralFormatter.formatDigits(String.format("%.1f km", it), settings.numeralStyle) } ?: "--",
+                                useMono = true,
+                                modifier = Modifier.weight(1f)
+                            )
+                            TelemetryGridTile(
+                                label = "${strings.odometer} (BCM)",
+                                value = vehicleState.odometerBcmKm.value?.let { NumeralFormatter.formatDigits(String.format("%.1f km", it), settings.numeralStyle) } ?: "--",
+                                useMono = true,
+                                modifier = Modifier.weight(1f)
+                            )
+                        }
+                        if (vehicleState.odometerMismatch) {
+                            Text(
+                                text = when (lang) {
+                                    AppLanguage.AR -> "تنبيه: يوجد اختلاف بين قراءة عداد BCM و ICM"
+                                    AppLanguage.EN -> "Warning: BCM/ICM odometer discrepancy detected"
+                                    AppLanguage.FA -> "هشدار: اختلاف بین کیلومترشمار BCM و ICM"
+                                },
+                                color = CockpitColors.StatusWarning,
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                        }
                     }
                 }
             }
 
             item {
-                SectionCard(strings.tpmsTitle) {
+                CockpitGlassCard(contentPadding = metrics.cardPadding) {
+                    CockpitSectionHeader(title = strings.tpmsTitle, badge = if (vehicleState.tpms.systemConfigured) "4×TPMS" else null)
+                    Spacer(Modifier.height(6.dp))
                     if (!vehicleState.tpms.systemConfigured && !vehicleState.tpms.hasAnyReadablePressure) {
-                        Text(strings.tpmsUnconfigured, color = CockpitColors.StatusMuted)
+                        Text(strings.tpmsUnconfigured, color = CockpitColors.StatusMuted, style = MaterialTheme.typography.bodyMedium)
                     } else {
-                        vehicleState.tpms.wheels.forEach { w ->
-                            val wheelLabel = when (lang) {
-                                AppLanguage.AR -> when (w.position) {
-                                    WheelPosition.FL -> "الأمامي الأيسر"
-                                    WheelPosition.FR -> "الأمامي الأيمن"
-                                    WheelPosition.RL -> "الخلفي الأيسر"
-                                    WheelPosition.RR -> "الخلفي الأيمن"
-                                }
-                                AppLanguage.FA -> when (w.position) {
-                                    WheelPosition.FL -> "جلو چپ"
-                                    WheelPosition.FR -> "جلو راست"
-                                    WheelPosition.RL -> "عقب چپ"
-                                    WheelPosition.RR -> "عقب راست"
-                                }
-                                AppLanguage.EN -> w.position.name
+                        val fl = vehicleState.tpms.wheels.firstOrNull { it.position == WheelPosition.FL }
+                        val fr = vehicleState.tpms.wheels.firstOrNull { it.position == WheelPosition.FR }
+                        val rl = vehicleState.tpms.wheels.firstOrNull { it.position == WheelPosition.RL }
+                        val rr = vehicleState.tpms.wheels.firstOrNull { it.position == WheelPosition.RR }
+                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                fl?.let { TpmsDetailCard(it, settings, strings, Modifier.weight(1f)) }
+                                fr?.let { TpmsDetailCard(it, settings, strings, Modifier.weight(1f)) }
                             }
-                            val p = when {
-                                w.sensorError -> "--"
-                                w.pressureBar != null -> NumeralFormatter.formatPressure(w.pressureBar, settings.pressureUnit, settings.numeralStyle)
-                                else -> "--"
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                rl?.let { TpmsDetailCard(it, settings, strings, Modifier.weight(1f)) }
+                                rr?.let { TpmsDetailCard(it, settings, strings, Modifier.weight(1f)) }
                             }
-                            val t = if (w.temperatureC != null) {
-                                NumeralFormatter.formatTemp(w.temperatureC.toDouble(), settings.useFahrenheit, settings.numeralStyle)
-                            } else "--"
-                            val statusText = strings.tpmsWheelConditionLabel(w)
-                            val col = when {
-                                w.sensorError || w.airLeakError || w.pressureStatus == 1 || w.pressureStatus == 4 -> CockpitColors.StatusCritical
-                                w.pressureStatus == 2 || w.pressureStatus == 3 || w.lowBattery || (w.isCached && w.pressureBar != null) -> CockpitColors.StatusWarning
-                                w.isReady -> CockpitColors.StatusGood
-                                else -> MaterialTheme.colorScheme.onSurfaceVariant
-                            }
-                            InfoRow(wheelLabel, "$p • $t • $statusText", col)
                         }
                     }
                 }
             }
 
             item {
-                SectionCard(
-                    when (lang) {
-                        AppLanguage.AR -> "الإنارة الخارجية (إطار CAN 963)"
-                        AppLanguage.EN -> "Exterior Lighting Outputs (Frame 963)"
-                        AppLanguage.FA -> "روشنایی بیرونی (فریم CAN 963)"
-                    }
-                ) {
+                CockpitGlassCard(contentPadding = metrics.cardPadding) {
+                    CockpitSectionHeader(
+                        title = when (lang) {
+                            AppLanguage.AR -> "مصفوفة الإنارة الخارجية"
+                            AppLanguage.EN -> "Exterior Lighting Matrix"
+                            AppLanguage.FA -> "ماتریس روشنایی بیرونی"
+                        },
+                        badge = "963"
+                    )
+                    Spacer(Modifier.height(6.dp))
                     val l = vehicleState.lights
-                    InfoRow(
-                        when (lang) {
-                            AppLanguage.AR -> "النهاري DRL / الوضع"
-                            AppLanguage.EN -> "DRL / Position"
-                            AppLanguage.FA -> "دی‌لایت / کوچک"
-                        },
-                        "${if (l.drl) onLabel else offLabel} / ${if (l.positionLamp) onLabel else offLabel}"
-                    )
-                    InfoRow(
-                        when (lang) {
-                            AppLanguage.AR -> "الضوء الواطي / العالي"
-                            AppLanguage.EN -> "Low / High Beam"
-                            AppLanguage.FA -> "نور پایین / بالا"
-                        },
-                        "${if (l.lowBeam) onLabel else offLabel} / ${if (l.highBeam) onLabel else offLabel}"
-                    )
-                    InfoRow(
-                        when (lang) {
-                            AppLanguage.AR -> "كشاف الضباب أمامي / خلفي"
-                            AppLanguage.EN -> "Front / Rear Fog"
-                            AppLanguage.FA -> "مه‌شکن جلو / عقب"
-                        },
-                        "${if (l.frontFog) onLabel else offLabel} / ${if (l.rearFog) onLabel else offLabel}"
-                    )
-                    InfoRow(
-                        when (lang) {
-                            AppLanguage.AR -> "مزيل الضباب الخلفي"
-                            AppLanguage.EN -> "Rear Defroster"
-                            AppLanguage.FA -> "گرم‌کن شیشه عقب"
-                        },
-                        if (l.rearDefroster) onLabel else offLabel
-                    )
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            LightMatrixCell(
+                                label = when (lang) { AppLanguage.AR -> "النهاري DRL"; AppLanguage.EN -> "DRL"; AppLanguage.FA -> "دی‌لایت" },
+                                active = l.drl,
+                                onText = onLabel,
+                                offText = offLabel,
+                                modifier = Modifier.weight(1f)
+                            )
+                            LightMatrixCell(
+                                label = when (lang) { AppLanguage.AR -> "ضوء الوضع"; AppLanguage.EN -> "Position"; AppLanguage.FA -> "چراغ کوچک" },
+                                active = l.positionLamp,
+                                onText = onLabel,
+                                offText = offLabel,
+                                modifier = Modifier.weight(1f)
+                            )
+                        }
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            LightMatrixCell(
+                                label = when (lang) { AppLanguage.AR -> "الضوء الواطي"; AppLanguage.EN -> "Low Beam"; AppLanguage.FA -> "نور پایین" },
+                                active = l.lowBeam,
+                                onText = onLabel,
+                                offText = offLabel,
+                                modifier = Modifier.weight(1f)
+                            )
+                            LightMatrixCell(
+                                label = when (lang) { AppLanguage.AR -> "الضوء العالي"; AppLanguage.EN -> "High Beam"; AppLanguage.FA -> "نور بالا" },
+                                active = l.highBeam,
+                                onText = onLabel,
+                                offText = offLabel,
+                                modifier = Modifier.weight(1f)
+                            )
+                        }
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            LightMatrixCell(
+                                label = when (lang) { AppLanguage.AR -> "ضباب أمامي"; AppLanguage.EN -> "Front Fog"; AppLanguage.FA -> "مه‌شکن جلو" },
+                                active = l.frontFog,
+                                onText = onLabel,
+                                offText = offLabel,
+                                modifier = Modifier.weight(1f)
+                            )
+                            LightMatrixCell(
+                                label = when (lang) { AppLanguage.AR -> "ضباب خلفي"; AppLanguage.EN -> "Rear Fog"; AppLanguage.FA -> "مه‌شکن عقب" },
+                                active = l.rearFog,
+                                onText = onLabel,
+                                offText = offLabel,
+                                modifier = Modifier.weight(1f)
+                            )
+                            LightMatrixCell(
+                                label = when (lang) { AppLanguage.AR -> "مزيل الضباب"; AppLanguage.EN -> "Defroster"; AppLanguage.FA -> "گرم‌کن عقب" },
+                                active = l.rearDefroster,
+                                onText = onLabel,
+                                offText = offLabel,
+                                modifier = Modifier.weight(1f)
+                            )
+                        }
+                    }
                 }
             }
 
             item {
-                SectionCard(strings.obdTitle) {
+                CockpitGlassCard(contentPadding = metrics.cardPadding) {
+                    CockpitSectionHeader(
+                        title = strings.obdTitle,
+                        badge = if (obdState.isConnected) strings.liveBadge else null,
+                        badgeColor = CockpitColors.StatusGood
+                    )
+                    Spacer(Modifier.height(4.dp))
                     Text(
                         text = strings.obdStatusText(obdState.statusCode, obdState.statusDetail, lang),
                         style = MaterialTheme.typography.bodyMedium
                     )
+                    Spacer(Modifier.height(6.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Button(onClick = onDiscoverObd) { Text(strings.discoverObdBtn) }
-                        OutlinedButton(onClick = onConnectWifiObd) { Text(strings.connectWifiObdBtn) }
+                        Button(onClick = onDiscoverObd) { Text(strings.discoverObdBtn, maxLines = 1) }
+                        OutlinedButton(onClick = onConnectWifiObd) { Text(strings.connectWifiObdBtn, maxLines = 1) }
                         if (obdState.isConnected) {
-                            OutlinedButton(onClick = onDisconnectObd) { Text(strings.disconnectBtn) }
+                            OutlinedButton(onClick = onDisconnectObd) { Text(strings.disconnectBtn, maxLines = 1) }
                         }
                     }
                     obdState.discoveredAdapters.forEach { ep ->
-                        Text("• $ep", style = MaterialTheme.typography.labelMedium)
+                        Text("• $ep", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
                     }
                 }
             }
 
             item {
-                SectionCard(
-                    when (lang) {
-                        AppLanguage.AR -> "مرجع ناقل الحركة CVT والسلامة"
-                        AppLanguage.EN -> "CVT Selector & Safety Reference"
-                        AppLanguage.FA -> "راهنمای گیربکس CVT و ایمنی"
-                    }
-                ) {
+                CockpitGlassCard(contentPadding = metrics.cardPadding) {
+                    CockpitSectionHeader(
+                        title = when (lang) {
+                            AppLanguage.AR -> "مرجع ناقل الحركة CVT والسلامة"
+                            AppLanguage.EN -> "CVT Selector & Safety Reference"
+                            AppLanguage.FA -> "راهنمای گیربکس CVT و ایمنی"
+                        }
+                    )
+                    Spacer(Modifier.height(4.dp))
                     Text(
                         text = when (lang) {
                             AppLanguage.AR -> "P: التوقف (ارفع فرامل اليد في المنحدرات) • R: الرجوع (توقف تماماً قبل التعشيق) • N: الحياد • D: القيادة • S: الوضع الرياضي (S1–S6). المشغل للقراءة والمراقبة فقط ولا يرسل أي أوامر تحكم إلى القير أو السيارة."
@@ -462,29 +487,131 @@ fun VehicleDetailsScreen(
 }
 
 @Composable
-private fun SectionCard(title: String, content: @Composable () -> Unit) {
+private fun TelemetryGridTile(
+    label: String,
+    value: String,
+    modifier: Modifier = Modifier,
+    valueColor: Color = MaterialTheme.colorScheme.onSurface,
+    useMono: Boolean = false
+) {
     Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(14.dp))
-            .background(MaterialTheme.colorScheme.surface)
-            .border(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f), RoundedCornerShape(14.dp))
-            .padding(12.dp),
-        verticalArrangement = Arrangement.spacedBy(4.dp)
+        modifier = modifier
+            .clip(RoundedCornerShape(10.dp))
+            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f))
+            .border(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.42f), RoundedCornerShape(10.dp))
+            .padding(horizontal = 9.dp, vertical = 6.dp)
     ) {
-        Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
-        content()
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
+        Text(
+            text = value,
+            fontFamily = if (useMono) DigitalSpeedFontFamily else MaterialTheme.typography.bodyMedium.fontFamily,
+            style = MaterialTheme.typography.bodyMedium,
+            fontWeight = FontWeight.Bold,
+            color = valueColor,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
     }
 }
 
 @Composable
-private fun InfoRow(
-    label: String,
-    value: String,
-    valueColor: Color = MaterialTheme.colorScheme.onSurface
+private fun TpmsDetailCard(
+    wheel: TpmsWheelState,
+    settings: LauncherSettings,
+    strings: CockpitStrings,
+    modifier: Modifier = Modifier
 ) {
-    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-        Text(label, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Text(value, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium, color = valueColor)
+    val lang = settings.language
+    val wheelLabel = when (lang) {
+        AppLanguage.AR -> when (wheel.position) {
+            WheelPosition.FL -> "أمامي أيسر"
+            WheelPosition.FR -> "أمامي أيمن"
+            WheelPosition.RL -> "خلفي أيسر"
+            WheelPosition.RR -> "خلفي أيمن"
+        }
+        AppLanguage.FA -> when (wheel.position) {
+            WheelPosition.FL -> "جلو چپ"
+            WheelPosition.FR -> "جلو راست"
+            WheelPosition.RL -> "عقب چپ"
+            WheelPosition.RR -> "عقب راست"
+        }
+        AppLanguage.EN -> wheel.position.name
+    }
+    val pressureText = when {
+        wheel.sensorError -> "--"
+        wheel.pressureBar != null -> NumeralFormatter.formatPressure(wheel.pressureBar, settings.pressureUnit, settings.numeralStyle)
+        else -> "--"
+    }
+    val tempText = wheel.temperatureC?.let {
+        NumeralFormatter.formatTemp(it.toDouble(), settings.useFahrenheit, settings.numeralStyle)
+    } ?: "--"
+    val col = when {
+        wheel.sensorError || wheel.airLeakError || wheel.pressureStatus == 1 || wheel.pressureStatus == 4 -> CockpitColors.StatusCritical
+        wheel.pressureStatus == 2 || wheel.pressureStatus == 3 || wheel.lowBattery || (wheel.isCached && wheel.pressureBar != null) -> CockpitColors.StatusWarning
+        wheel.isReady -> CockpitColors.StatusGood
+        else -> MaterialTheme.colorScheme.onSurfaceVariant
+    }
+
+    Column(
+        modifier = modifier
+            .clip(RoundedCornerShape(11.dp))
+            .background(col.copy(alpha = 0.10f))
+            .border(1.dp, col.copy(alpha = 0.45f), RoundedCornerShape(11.dp))
+            .padding(horizontal = 9.dp, vertical = 7.dp),
+        verticalArrangement = Arrangement.spacedBy(2.dp)
+    ) {
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            Text(wheelLabel, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+            Text(tempText, style = MaterialTheme.typography.labelMedium, color = col, maxLines = 1)
+        }
+        Text(
+            text = pressureText,
+            fontFamily = DigitalSpeedFontFamily,
+            fontSize = 15.sp,
+            fontWeight = FontWeight.Bold,
+            color = col,
+            maxLines = 1
+        )
+        Text(
+            text = strings.tpmsWheelConditionLabel(wheel),
+            style = MaterialTheme.typography.labelSmall,
+            color = col,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
+    }
+}
+
+@Composable
+private fun LightMatrixCell(
+    label: String,
+    active: Boolean,
+    onText: String,
+    offText: String,
+    modifier: Modifier = Modifier
+) {
+    val activeColor = MaterialTheme.colorScheme.primary
+    val color = if (active) activeColor else MaterialTheme.colorScheme.onSurfaceVariant
+    Row(
+        modifier = modifier
+            .clip(RoundedCornerShape(10.dp))
+            .background(if (active) activeColor.copy(alpha = 0.15f) else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f))
+            .border(
+                1.dp,
+                if (active) activeColor.copy(alpha = 0.55f) else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.38f),
+                RoundedCornerShape(10.dp)
+            )
+            .padding(horizontal = 8.dp, vertical = 6.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+        Text(if (active) onText else offText, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = color, maxLines = 1)
     }
 }

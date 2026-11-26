@@ -12,9 +12,9 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
@@ -28,18 +28,23 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.example.ui.components.CockpitAmbientBackdrop
 import com.example.ui.components.CockpitNavRail
+import com.example.ui.components.CockpitViewportMetrics
+import com.example.ui.components.LocalCockpitMetrics
 import com.example.ui.components.TopStatusStrip
 import com.example.ui.screens.AppDrawerScreen
 import com.example.ui.screens.DashboardScreen
 import com.example.ui.screens.DiagnosticsScreen
 import com.example.ui.screens.MediaHubScreen
+import com.example.ui.screens.NavigationScreen
 import com.example.ui.screens.PhoneScreen
 import com.example.ui.screens.ScreensaverOverlay
 import com.example.ui.screens.SettingsScreen
@@ -173,6 +178,9 @@ fun CockpitRoot(viewModel: CockpitViewModel) {
 
     val strings = remember(settings.language) { LocalizedStrings.get(settings.language) }
     val pinnedApps = remember(apps) { apps.filter { it.isPinnedToDashboard } }
+    val preferredNavApp = remember(navApps, settings.preferredNavPackage) {
+        navApps.firstOrNull { it.packageName == settings.preferredNavPackage } ?: navApps.firstOrNull()
+    }
     val adaptersList = remember(adaptersMap) { adaptersMap.values.sortedBy { it.name } }
     val rawFramesList = remember(rawFramesMap) { rawFramesMap.values.sortedBy { it.frameId } }
 
@@ -212,71 +220,92 @@ fun CockpitRoot(viewModel: CockpitViewModel) {
             snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
             containerColor = MaterialTheme.colorScheme.background
         ) { innerPadding ->
-            Box(
+            CockpitAmbientBackdrop(
                 modifier = Modifier
                     .fillMaxSize()
-                    .background(MaterialTheme.colorScheme.background)
                     .padding(innerPadding)
             ) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(horizontal = 8.dp, vertical = 6.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    TopStatusStrip(
-                        currentRoute = currentRoute,
-                        vehicleState = vehicleState,
-                        connectivity = connectivity,
-                        mediaState = mediaState,
-                        weather = weather,
-                        settings = settings,
-                        strings = strings,
-                        onToggleWifi = { viewModel.toggleWifi() },
-                        onOpenWifiSettings = { viewModel.openWifiSettings() },
-                        onToggleBt = { viewModel.toggleBluetooth() },
-                        onOpenBtSettings = { viewModel.openBluetoothSettings() },
-                        onOpenGpsSettings = { viewModel.openLocationSettings() },
-                        onOpenMedia = { viewModel.navigateTo(CockpitRoute.MEDIA) },
-                        onLaunchNav = { viewModel.launchPreferredNavigation() },
-                        onNavigate = { viewModel.navigateTo(it) },
-                        onEmergencyExitLongPress = { viewModel.triggerEmergencyFactoryExit() }
-                    )
+                BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+                    val metrics = remember(maxWidth, maxHeight) {
+                        CockpitViewportMetrics(widthDp = maxWidth.value, heightDp = maxHeight.value)
+                    }
+                    CompositionLocalProvider(LocalCockpitMetrics provides metrics) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .padding(horizontal = metrics.outerPaddingH, vertical = metrics.outerPaddingV),
+                            verticalArrangement = Arrangement.spacedBy(metrics.sectionGap)
+                        ) {
+                            TopStatusStrip(
+                                currentRoute = currentRoute,
+                                vehicleState = vehicleState,
+                                connectivity = connectivity,
+                                mediaState = mediaState,
+                                weather = weather,
+                                settings = settings,
+                                strings = strings,
+                                onToggleWifi = { viewModel.toggleWifi() },
+                                onOpenWifiSettings = { viewModel.openWifiSettings() },
+                                onToggleBt = { viewModel.toggleBluetooth() },
+                                onOpenBtSettings = { viewModel.openBluetoothSettings() },
+                                onOpenGpsSettings = { viewModel.openLocationSettings() },
+                                onOpenMedia = { viewModel.navigateTo(CockpitRoute.MEDIA) },
+                                onLaunchNav = { viewModel.launchPreferredNavigation() },
+                                onNavigate = { viewModel.navigateTo(it) },
+                                onEmergencyExitLongPress = { viewModel.triggerEmergencyFactoryExit() }
+                            )
 
-                    Row(
-                        modifier = Modifier.weight(1f).fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        CockpitNavRail(
-                            currentRoute = currentRoute,
-                            strings = strings,
-                            onNavigate = { viewModel.navigateTo(it) }
-                        )
-
-                        Box(modifier = Modifier.weight(1f).fillMaxHeight()) {
-                            when (currentRoute) {
-                                CockpitRoute.DASHBOARD -> DashboardScreen(
-                                    vehicleState = vehicleState,
-                                    mediaState = mediaState,
-                                    liveTrip = liveTrip,
-                                    activeAlerts = activeAlerts,
-                                    pinnedApps = pinnedApps,
-                                    settings = settings,
-                                    previewLayout = previewLayout,
+                            Row(
+                                modifier = Modifier.weight(1f).fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(metrics.sectionGap)
+                            ) {
+                                CockpitNavRail(
+                                    currentRoute = currentRoute,
                                     strings = strings,
-                                    loadAppIcon = { pkg, act -> viewModel.loadAppIconBitmap(pkg, act) },
-                                    onApplyPreview = { viewModel.applyDashboardLayout(it) },
-                                    onCancelPreview = { viewModel.previewDashboardLayout(null) },
-                                    onSelectMediaSource = { viewModel.selectMediaSource(it) },
-                                    onPlayPause = { viewModel.mediaPlayPause() },
-                                    onNext = { viewModel.mediaNext() },
-                                    onPrev = { viewModel.mediaPrev() },
-                                    onOpenFactoryMedia = { viewModel.openActiveFactoryMedia() },
-                                    onLaunchNav = { viewModel.launchPreferredNavigation() },
-                                    onLaunchPhoneLink = { viewModel.launchEasyConnected(7) },
-                                    onLaunchApp = { viewModel.launchApp(it) },
                                     onNavigate = { viewModel.navigateTo(it) }
                                 )
+
+                                Box(modifier = Modifier.weight(1f).fillMaxHeight()) {
+                                    when (currentRoute) {
+                                        CockpitRoute.DASHBOARD -> DashboardScreen(
+                                            vehicleState = vehicleState,
+                                            mediaState = mediaState,
+                                            liveTrip = liveTrip,
+                                            activeAlerts = activeAlerts,
+                                            pinnedApps = pinnedApps,
+                                            settings = settings,
+                                            previewLayout = previewLayout,
+                                            strings = strings,
+                                            loadAppIcon = { pkg, act -> viewModel.loadAppIconBitmap(pkg, act) },
+                                            onApplyPreview = { viewModel.applyDashboardLayout(it) },
+                                            onCancelPreview = { viewModel.previewDashboardLayout(null) },
+                                            onSelectMediaSource = { viewModel.selectMediaSource(it) },
+                                            onPlayPause = { viewModel.mediaPlayPause() },
+                                            onNext = { viewModel.mediaNext() },
+                                            onPrev = { viewModel.mediaPrev() },
+                                            onOpenFactoryMedia = { viewModel.openActiveFactoryMedia() },
+                                            onLaunchNav = { viewModel.launchPreferredNavigation() },
+                                            onLaunchPhoneLink = { viewModel.launchEasyConnected(7) },
+                                            onLaunchApp = { viewModel.launchApp(it) },
+                                            onNavigate = { viewModel.navigateTo(it) },
+                                            preferredNavApp = preferredNavApp,
+                                            connectivity = connectivity
+                                        )
+
+                                        CockpitRoute.NAVIGATION -> NavigationScreen(
+                                            navApps = navApps,
+                                            connectivity = connectivity,
+                                            vehicleState = vehicleState,
+                                            liveTrip = liveTrip,
+                                            settings = settings,
+                                            strings = strings,
+                                            loadAppIcon = { pkg, act -> viewModel.loadAppIconBitmap(pkg, act) },
+                                            onLaunchPreferredNav = { viewModel.launchPreferredNavigation() },
+                                            onSelectPreferredNav = { viewModel.selectPreferredNavPackage(it) },
+                                            onLaunchNavApp = { viewModel.launchApp(it) },
+                                            onLaunchPhoneLink = { viewModel.launchEasyConnected(7) },
+                                            onOpenGpsSettings = { viewModel.openLocationSettings() }
+                                        )
 
                                 CockpitRoute.APP_DRAWER -> AppDrawerScreen(
                                     apps = apps,
@@ -439,6 +468,8 @@ fun CockpitRoot(viewModel: CockpitViewModel) {
                                 )
                             }
                         }
+                    }
+                }
                     }
                 }
 

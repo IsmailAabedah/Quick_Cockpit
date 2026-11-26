@@ -8,20 +8,28 @@ import androidx.compose.ui.test.performClick
 import androidx.test.core.app.ApplicationProvider
 import com.example.data.ObdDiagnosticState
 import com.example.model.AppLanguage
+import com.example.model.DashboardLayoutType
 import com.example.model.DoorOpenState
 import com.example.model.DoorsState
 import com.example.model.LauncherSettings
 import com.example.model.LightsState
+import com.example.model.LiveTripMetrics
+import com.example.model.MediaState
 import com.example.model.SignalStatus
 import com.example.model.SignalValue
 import com.example.model.VehicleState
+import com.example.ui.screens.DashboardScreen
 import com.example.ui.screens.VehicleDetailsScreen
 import com.example.ui.strings.LocalizedStrings
 import com.example.ui.theme.QuickCockpitTheme
 import com.example.vehicle.gl3d.GlGpuCapabilityProbe
 import com.example.vehicle.gl3d.GlbAlphaMode
+import com.example.vehicle.gl3d.GlbLightweightScene
 import com.example.vehicle.gl3d.GlbModelParser
 import com.example.vehicle.gl3d.GlbSkinAndAnimationEvaluator
+import com.example.vehicle.gl3d.LampGroupId
+import com.example.vehicle.gl3d.RigidPanelGroup
+import com.example.vehicle.gl3d.SurfaceShaderType
 import com.example.vehicle.gl3d.VehicleLightingUniforms
 import com.example.vehicle.gl3d.VehiclePanelPose
 import com.example.vehicle.gl3d.WheelKinematics
@@ -44,44 +52,43 @@ class GlbVehicleModelTest {
     @get:Rule
     val composeRule = createComposeRule()
 
-    private fun loadRealAsset() =
-        ApplicationProvider.getApplicationContext<Context>().assets
-            .open(GlbModelParser.ASSET_PATH)
-            .use { GlbModelParser.parseStream(it) }
+    private fun loadRealAsset(): com.example.vehicle.gl3d.GlbVehicleAsset {
+        val assets = ApplicationProvider.getApplicationContext<Context>().assets
+        val controlMap = assets.open(GlbModelParser.CONTROL_MAP_ASSET_PATH).use {
+            GlbModelParser.parseControlMapJson(it.readBytes().toString(Charsets.UTF_8))
+        }
+        return assets.open(GlbModelParser.ASSET_PATH).use {
+            GlbModelParser.parseStream(it, controlMap)
+        }
+    }
 
     @Test
-    fun stage1_glbAssetMatchesExactBakuSaipaQuickFacts() {
+    fun stage1_glbAssetMatchesExactRefinedModelAndControlMapFacts() {
         val asset = loadRealAsset()
+        val controlMap = asset.controlMap
+        assertNotNull("Expected parsed Control Map JSON", controlMap)
+        assertEquals("Quick_White_Black_Saipa_Refined.glb", controlMap!!.modelFile)
+        assertEquals(58, controlMap.skeletonJoints)
+        assertEquals(58, controlMap.bonesByIndex.size)
 
         assertEquals(64, asset.nodes.size)
-        assertEquals(2, asset.meshes.size)
-        assertEquals(31, asset.meshes[0].primitives.size)
-        assertEquals(4, asset.meshes[1].primitives.size)
+        assertEquals(5, asset.meshes.size)
+        assertEquals(17, asset.meshes[0].primitives.size)
+        assertEquals(4, asset.wheelInstanceNodes.size)
         assertEquals(58, asset.skinJoints.size)
-        assertEquals(20, asset.materials.size)
-        assertEquals(12, asset.images.size)
-        assertEquals(8, asset.animations.size)
+        assertEquals(15, asset.materials.size)
+        assertEquals(0, asset.images.size)
+        assertEquals(14, asset.animations.size)
+        assertEquals(controlMap.animations.toSet(), asset.animationsByName.keys)
 
-        val expectedClips = setOf(
-            "Open_Driver_Front_Door",
-            "Open_Passenger_Front_Door",
-            "Open_Driver_Rear_Door",
-            "Open_Passenger_Rear_Door",
-            "Open_Hood",
-            "Open_Trunk",
-            "Demo_Open_All_Panels",
-            "Wheel_Spin_Demo"
-        )
-        assertEquals(expectedClips, asset.animationsByName.keys)
-
-        // Verify original black roof + red accent materials + glass alpha blend preserved
-        val roofMat = asset.materials.first { it.name == "Roof_Black_Glossy" }
+        // Verify original refined PBR finishes: Pearl White body, Gloss Black roof, Matte Black grille, Silver badge, Black seats, Smoked Glass
+        val whiteBody = asset.materials.first { it.name == "Pearl White – Body Paint" }
+        assertTrue(whiteBody.baseColorFactor[0] > 0.98f && whiteBody.baseColorFactor[1] > 0.98f && whiteBody.baseColorFactor[2] > 0.98f)
+        val roofMat = asset.materials.first { it.name == "Gloss Black – Two Tone Roof" }
         assertTrue(roofMat.baseColorFactor[0] < 0.05f && roofMat.baseColorFactor[1] < 0.05f && roofMat.baseColorFactor[2] < 0.05f)
-        val redAccent = asset.materials.first { it.name == "YFT_Shader_17_red" }
-        assertTrue(redAccent.baseColorImageIndex >= 0)
-        assertEquals(GlbAlphaMode.BLEND, asset.materials.first { it.name == "YFT_Shader_12_Glass" }.alphaMode)
+        assertEquals(GlbAlphaMode.BLEND, asset.materials.first { it.name == "Deep Smoked Blue Grey Glass" }.alphaMode)
 
-        // Verify Mesh 0 retains unmodified JOINTS_0 & WEIGHTS_0 and 16-bit indices
+        // Verify Mesh 0 retains unmodified JOINTS_0 & WEIGHTS_0
         val prim0 = asset.meshes[0].primitives[0]
         assertNotNull(prim0.joints0)
         assertNotNull(prim0.weights0)
@@ -244,13 +251,177 @@ class GlbVehicleModelTest {
         }
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("hood_preview_toggle").assertIsDisplayed()
-        composeRule.onNodeWithTag("render_mode_toggle").assertIsDisplayed()
+        composeRule.onNodeWithTag("render_mode_toggle").assertDoesNotExist()
         composeRule.onNodeWithTag("reset_camera_btn").assertIsDisplayed()
+        composeRule.onNodeWithTag("vehicle_glb_viewport").assertIsDisplayed()
+        composeRule.onNodeWithTag("vehicle_canvas_fallback").assertDoesNotExist()
 
-        // Toggling Canvas fallback & Hood Preview must never crash
+        // Toggling Hood & Reset Camera must keep 3D viewport visible without vanishing
         composeRule.onNodeWithTag("hood_preview_toggle").performClick()
-        composeRule.onNodeWithTag("render_mode_toggle").performClick()
+        composeRule.onNodeWithTag("reset_camera_btn").performClick()
         composeRule.waitForIdle()
-        composeRule.onNodeWithTag("vehicle_canvas_fallback").assertIsDisplayed()
+        composeRule.onNodeWithTag("vehicle_glb_viewport").assertIsDisplayed()
+        composeRule.onNodeWithTag("vehicle_canvas_fallback").assertDoesNotExist()
+    }
+
+    @Test
+    fun stage4_lightweightSceneDecimatesSafelyWithoutDeletingPartsAndMatchesSkinning() {
+        val asset = loadRealAsset()
+        val scene = GlbLightweightScene.buildFrom(asset)
+
+        // Zero-deletion policy: nothing culled, while multi-resolution LOD reduces ~188k raw triangles smoothly
+        assertEquals(0, scene.stats.hiddenCulledTriangles)
+        assertTrue("Expected rawTriangles > 180000, got ${scene.stats.rawTriangles}", scene.stats.rawTriangles > 180000)
+        assertTrue(
+            "Expected optimized tris between 15000..42000 (from ${scene.stats.rawTriangles}), got ${scene.stats.optimizedTriangles}",
+            scene.stats.optimizedTriangles in 15000..42000
+        )
+        assertEquals(8, scene.wheelBatches.size)
+
+        val allBatches = scene.opaqueBodyBatches + scene.blendBodyBatches + scene.wheelBatches
+        assertTrue(allBatches.isNotEmpty())
+        allBatches.forEach { batch ->
+            assertTrue("16-bit VBO vertex limit exceeded: ${batch.vertexCount}", batch.vertexCount <= 65535)
+            for (f in batch.interleavedFloats) {
+                assertTrue("Non-finite float detected in ${batch.panelGroup}/${batch.material.name}", f.isFinite())
+            }
+        }
+
+        // Verify all key PBR finishes, mirrors, emblem, seats, & crystal glass/lamp shaders survived optimization
+        assertTrue(allBatches.any { it.material.name == "Pearl White – Body Paint" })
+        assertTrue(allBatches.any { it.material.name == "Gloss Black – Two Tone Roof" })
+        assertTrue(allBatches.any { it.material.name == "Matte Black – Exterior Plastic" })
+        assertTrue(allBatches.any { it.material.name == "Black Interior Upholstery" })
+        assertTrue(allBatches.any { it.material.name == "Machined Silver Alloy" })
+        assertTrue(allBatches.any { it.material.name == "White Mirror Housing" && it.panelGroup == RigidPanelGroup.DOOR_FL })
+        assertTrue(allBatches.any { it.material.name == "White Mirror Housing" && it.panelGroup == RigidPanelGroup.DOOR_FR })
+        assertTrue(allBatches.any { it.surfaceType == SurfaceShaderType.WINDOW_GLASS })
+        assertTrue(allBatches.any { it.surfaceType == SurfaceShaderType.LAMP_CLEAR_LENS })
+        assertTrue(allBatches.any { it.surfaceType == SurfaceShaderType.LAMP_JEWEL_REFLECTOR })
+
+        val presentLampIds = HashSet<Float>()
+        var leftIndVerts = 0
+        var rightIndVerts = 0
+        var reverseVerts = 0
+        for (batch in scene.opaqueBodyBatches + scene.blendBodyBatches) {
+            var idx = 12
+            while (idx < batch.interleavedFloats.size) {
+                val lid = batch.interleavedFloats[idx]
+                presentLampIds.add(lid)
+                if (lid == LampGroupId.LEFT_INDICATOR.shaderId) leftIndVerts++
+                if (lid == LampGroupId.RIGHT_INDICATOR.shaderId) rightIndVerts++
+                if (lid == LampGroupId.REVERSE_LIGHT.shaderId) reverseVerts++
+                idx += 13
+            }
+        }
+        assertTrue(presentLampIds.contains(LampGroupId.HEADLIGHT.shaderId))
+        assertTrue(presentLampIds.contains(LampGroupId.LEFT_INDICATOR.shaderId))
+        assertTrue(presentLampIds.contains(LampGroupId.RIGHT_INDICATOR.shaderId))
+        assertTrue(presentLampIds.contains(LampGroupId.TAILLIGHT.shaderId))
+        assertTrue(presentLampIds.contains(LampGroupId.BRAKE_HIGH_MOUNT.shaderId))
+        assertTrue(presentLampIds.contains(LampGroupId.REVERSE_LIGHT.shaderId))
+        assertTrue("Expected crisp left indicator + side repeater geometry (>=40 verts), got $leftIndVerts", leftIndVerts >= 40)
+        assertTrue("Expected crisp right indicator + side repeater geometry (>=40 verts), got $rightIndVerts", rightIndVerts >= 40)
+        assertTrue("Expected crisp reverse lens geometry (>=40 verts), got $reverseVerts", reverseVerts >= 40)
+
+        // Verify GPU Rigid Panel Matrices produce identical world vertex positions to full 58-joint CPU skinning!
+        val evaluator = GlbSkinAndAnimationEvaluator(asset)
+        val openAllPose = VehiclePanelPose(
+            frontLeftDoorFrac = 1f,
+            frontRightDoorFrac = 1f,
+            rearLeftDoorFrac = 1f,
+            rearRightDoorFrac = 1f,
+            hoodPreviewFrac = 1f,
+            trunkFrac = 1f
+        )
+        evaluator.evaluate(openAllPose)
+
+        val skinnedWorld = FloatArray(16)
+        evaluator.getWorldMatrixCopy(asset.skinnedMeshNodeIndex, skinnedWorld)
+        val rigidModel = FloatArray(16)
+
+        fun transformColMajor(m: FloatArray, off: Int, x: Float, y: Float, z: Float): FloatArray {
+            return floatArrayOf(
+                m[off + 0] * x + m[off + 4] * y + m[off + 8] * z + m[off + 12],
+                m[off + 1] * x + m[off + 5] * y + m[off + 9] * z + m[off + 13],
+                m[off + 2] * x + m[off + 6] * y + m[off + 10] * z + m[off + 14]
+            )
+        }
+
+        val checkPairs = listOf(
+            RigidPanelGroup.DOOR_FL to "door_dside_f",
+            RigidPanelGroup.DOOR_FL to "window_lf",
+            RigidPanelGroup.DOOR_FL to "handle_dside_f",
+            RigidPanelGroup.DOOR_FR to "door_pside_f",
+            RigidPanelGroup.DOOR_RL to "door_dside_r",
+            RigidPanelGroup.DOOR_RR to "door_pside_r",
+            RigidPanelGroup.BONNET to "bonnet",
+            RigidPanelGroup.BOOT to "boot",
+            RigidPanelGroup.BOOT to "brakelight_m",
+            RigidPanelGroup.BOOT to "reversinglight_l"
+        )
+
+        val testPt = floatArrayOf(-0.72f, 0.45f, 0.28f)
+        for ((group, nodeName) in checkPairs) {
+            val nodeIdx = asset.nodeIndexByName.getValue(nodeName)
+            val jointIdx = asset.skinJoints.indexOf(nodeIdx)
+            assertTrue(jointIdx >= 0)
+
+            evaluator.getRigidPanelMatrixCopy(group, rigidModel)
+            val rigidWorldPt = transformColMajor(rigidModel, 0, testPt[0], testPt[1], testPt[2])
+
+            val skinnedLocalPt = transformColMajor(evaluator.jointSkinMatrices, jointIdx * 16, testPt[0], testPt[1], testPt[2])
+            val cpuSkinnedWorldPt = transformColMajor(skinnedWorld, 0, skinnedLocalPt[0], skinnedLocalPt[1], skinnedLocalPt[2])
+
+            for (axis in 0..2) {
+                assertTrue(
+                    "Mismatch for $group / $nodeName axis $axis: rigid=${rigidWorldPt[axis]} vs skin=${cpuSkinnedWorldPt[axis]}",
+                    abs(rigidWorldPt[axis] - cpuSkinnedWorldPt[axis]) < 1e-4f
+                )
+            }
+        }
+    }
+
+    @Test
+    fun stage5_dashboardDefaultHomeThemeDisplaysReal3dGlbViewport() {
+        val state = VehicleState(
+            speedKmh = SignalValue(42, SignalStatus.LIVE),
+            doors = DoorsState(frontLeft = DoorOpenState.OPEN),
+            lights = LightsState(lowBeam = true, leftIndicatorActive = true)
+        )
+        val settings = LauncherSettings(
+            language = AppLanguage.AR,
+            layout = DashboardLayoutType.LUXURY_COCKPIT,
+            showVehicleGraphic = true
+        )
+        composeRule.setContent {
+            QuickCockpitTheme(settings = settings, illuminationOn = false) {
+                DashboardScreen(
+                    vehicleState = state,
+                    mediaState = MediaState(),
+                    liveTrip = LiveTripMetrics(),
+                    activeAlerts = emptyList(),
+                    pinnedApps = emptyList(),
+                    settings = settings,
+                    previewLayout = null,
+                    strings = LocalizedStrings.get(settings.language),
+                    loadAppIcon = { _, _ -> null },
+                    onApplyPreview = {},
+                    onCancelPreview = {},
+                    onSelectMediaSource = {},
+                    onPlayPause = {},
+                    onNext = {},
+                    onPrev = {},
+                    onOpenFactoryMedia = {},
+                    onLaunchNav = {},
+                    onLaunchPhoneLink = {},
+                    onLaunchApp = {},
+                    onNavigate = {}
+                )
+            }
+        }
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("vehicle_glb_viewport").assertIsDisplayed()
+        composeRule.onNodeWithTag("vehicle_canvas_fallback").assertDoesNotExist()
     }
 }

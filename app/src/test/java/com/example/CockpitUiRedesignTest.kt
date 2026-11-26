@@ -1,0 +1,119 @@
+package com.example
+
+import android.os.Looper
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performClick
+import androidx.lifecycle.ViewModelProvider
+import com.example.model.DashboardLayoutType
+import com.example.vehicle.SimulationPreset
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows
+import org.robolectric.annotation.Config
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [36], qualifiers = "land-hdpi-952x600")
+class CockpitUiRedesignTest {
+
+    @get:Rule
+    val composeTestRule = createAndroidComposeRule<MainActivity>()
+
+    @Test
+    fun navigationHubOpensAndDisplaysLaunchControlsOn952x600() {
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("nav_navigation").assertIsDisplayed().performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("nav_hub_launch_btn").assertIsDisplayed()
+    }
+
+    @Test
+    fun tpmsHiddenOnNormalTiresAcrossAllThemesAndShownOnLowTireAlert() {
+        composeTestRule.waitForIdle()
+        val vm = ViewModelProvider(composeTestRule.activity)[CockpitViewModel::class.java]
+
+        // Ensure normal tire pressures
+        composeTestRule.runOnUiThread {
+            vm.applySimulationPreset(SimulationPreset.CITY_DRIVE_D)
+        }
+        composeTestRule.waitForIdle()
+
+        // Verify ALL 6 dashboard layouts render without clipping primary nav/media controls and HIDE TPMS
+        DashboardLayoutType.entries.forEach { layout ->
+            composeTestRule.runOnUiThread {
+                vm.applyDashboardLayout(layout)
+            }
+            composeTestRule.waitForIdle()
+            Shadows.shadowOf(Looper.getMainLooper()).idle()
+
+            composeTestRule.onNodeWithTag("nav_home").assertIsDisplayed()
+            composeTestRule.onNodeWithTag("dashboard_tpms_alert").assertDoesNotExist()
+            composeTestRule.onNodeWithTag("media_play_pause_button").assertIsDisplayed()
+
+            val expectedNavTag = when (layout) {
+                DashboardLayoutType.LUXURY_COCKPIT,
+                DashboardLayoutType.SPORT_DIGITAL,
+                DashboardLayoutType.INFORMATION_TRIP -> "theme_nav_card"
+                DashboardLayoutType.CLASSIC_AUTOMOTIVE -> "classic_nav_button"
+                DashboardLayoutType.MINIMAL_DRIVE -> "minimal_nav_button"
+                DashboardLayoutType.WIDE_MEDIA -> "wide_nav_button"
+            }
+            composeTestRule.onNodeWithTag(expectedNavTag).assertIsDisplayed()
+        }
+
+        // Now trigger TPMS low warning -> dashboard TPMS alert MUST appear
+        composeTestRule.runOnUiThread {
+            vm.applyDashboardLayout(DashboardLayoutType.LUXURY_COCKPIT)
+            vm.applySimulationPreset(SimulationPreset.TPMS_LOW_WARNING)
+        }
+        composeTestRule.waitUntil(timeoutMillis = 5_000L) {
+            Shadows.shadowOf(Looper.getMainLooper()).idle()
+            composeTestRule.onAllNodesWithTag("dashboard_tpms_alert").fetchSemanticsNodes().isNotEmpty()
+        }
+        composeTestRule.onNodeWithTag("dashboard_tpms_alert").assertIsDisplayed()
+    }
+
+    @Test
+    fun allRedesignedScreensRenderCleanlyOnCompactHeadUnit() {
+        composeTestRule.waitForIdle()
+
+        composeTestRule.onNodeWithTag("nav_home").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("nav_navigation").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("nav_apps").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("nav_media").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("nav_vehicle").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("nav_trip").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("nav_phone").assertIsDisplayed()
+
+        composeTestRule.onNodeWithTag("nav_vehicle").performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("hood_preview_toggle").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("reset_camera_btn").assertIsDisplayed()
+
+        composeTestRule.onNodeWithTag("nav_media").performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("media_tab_iptv").assertIsDisplayed()
+
+        composeTestRule.onNodeWithTag("nav_trip").performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("tab_trips").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("tab_fuel").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("tab_maintenance").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("tab_fuel").performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("save_fuel_log_btn").assertIsDisplayed()
+
+        composeTestRule.onNodeWithTag("nav_phone").assertIsDisplayed().performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("open_factory_dialer_btn").assertIsDisplayed()
+
+        composeTestRule.onNodeWithTag("nav_apps").performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("app_search_input").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("app_view_toggle").assertIsDisplayed()
+    }
+}

@@ -7,13 +7,16 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -48,6 +51,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.alerts.ArabicAudioClip
 import com.example.alerts.ArabicTtsStatus
@@ -69,6 +73,9 @@ import com.example.model.PressureUnit
 import com.example.model.SpeedUnit
 import com.example.model.SteeringButtonAction
 import com.example.model.ThemePalette
+import com.example.ui.components.CockpitGlassCard
+import com.example.ui.components.CockpitSectionHeader
+import com.example.ui.components.LocalCockpitMetrics
 import com.example.ui.strings.CockpitStrings
 import com.example.ui.theme.CockpitColors
 
@@ -113,6 +120,9 @@ fun SettingsScreen(
 ) {
     var selectedCategory by remember { mutableIntStateOf(0) }
     var searchQuery by remember { mutableStateOf("") }
+    val metrics = LocalCockpitMetrics.current
+    val compact = metrics.isCompactHeadUnit
+    val primary = MaterialTheme.colorScheme.primary
 
     val categories = listOf(
         strings.settingsAppearance,
@@ -135,26 +145,26 @@ fun SettingsScreen(
         )
     }
 
-    Column(modifier = modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        // Compact 42.dp Settings Search Bar (#5)
+    Column(modifier = modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(metrics.sectionGap)) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(42.dp)
-                .clip(RoundedCornerShape(14.dp))
+                .height(40.dp)
+                .clip(RoundedCornerShape(13.dp))
                 .background(MaterialTheme.colorScheme.surface)
-                .border(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f), RoundedCornerShape(14.dp))
+                .border(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f), RoundedCornerShape(13.dp))
                 .padding(horizontal = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            Icon(Icons.Filled.Search, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(18.dp))
+            Icon(Icons.Filled.Search, contentDescription = null, tint = primary, modifier = Modifier.size(18.dp))
             Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
                 if (searchQuery.isEmpty()) {
                     Text(
                         text = strings.searchSettingsHint,
                         style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1
                     )
                 }
                 BasicTextField(
@@ -170,131 +180,145 @@ fun SettingsScreen(
                     },
                     singleLine = true,
                     textStyle = MaterialTheme.typography.bodyMedium.copy(color = MaterialTheme.colorScheme.onSurface),
-                    cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
+                    cursorBrush = SolidColor(primary),
                     modifier = Modifier.fillMaxWidth().testTag("settings_search_input")
                 )
             }
         }
 
-        Row(modifier = Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            LazyColumn(
+        Row(modifier = Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(metrics.sectionGap)) {
+            CockpitGlassCard(
                 modifier = Modifier
-                    .weight(0.42f)
-                    .fillMaxHeight()
-                    .clip(RoundedCornerShape(14.dp))
-                    .background(MaterialTheme.colorScheme.surface)
-                    .border(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f), RoundedCornerShape(14.dp))
-                    .padding(6.dp),
-                verticalArrangement = Arrangement.spacedBy(4.dp)
+                    .weight(if (compact) 0.44f else 0.40f)
+                    .fillMaxHeight(),
+                contentPadding = 6.dp
             ) {
-                items(categories.size) { idx ->
-                    val active = selectedCategory == idx
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(10.dp))
-                            .background(if (active) MaterialTheme.colorScheme.primary.copy(alpha = 0.2f) else Color.Transparent)
-                            .clickable { selectedCategory = idx }
-                            .padding(horizontal = 10.dp, vertical = 10.dp)
-                    ) {
-                        Text(
-                            text = categories[idx],
-                            style = MaterialTheme.typography.bodyMedium,
-                            fontWeight = if (active) FontWeight.Bold else FontWeight.Normal,
-                            color = if (active) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
-                        )
+                LazyColumn(
+                    modifier = Modifier.fillMaxSize(),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    items(categories.size) { idx ->
+                        val active = selectedCategory == idx
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(if (active) primary.copy(alpha = 0.18f) else Color.Transparent)
+                                .border(
+                                    1.dp,
+                                    if (active) primary.copy(alpha = 0.55f) else Color.Transparent,
+                                    RoundedCornerShape(10.dp)
+                                )
+                                .clickable { selectedCategory = idx }
+                                .padding(horizontal = 10.dp, vertical = if (compact) 8.dp else 10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            if (active) {
+                                Box(modifier = Modifier.width(3.dp).height(14.dp).clip(RoundedCornerShape(2.dp)).background(primary))
+                            }
+                            Text(
+                                text = categories[idx],
+                                style = MaterialTheme.typography.bodyMedium,
+                                fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
+                                color = if (active) primary else MaterialTheme.colorScheme.onSurface,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
                     }
                 }
             }
 
-            LazyColumn(
+            CockpitGlassCard(
                 modifier = Modifier
                     .weight(1f)
-                    .fillMaxHeight()
-                    .clip(RoundedCornerShape(14.dp))
-                    .background(MaterialTheme.colorScheme.surface)
-                    .border(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f), RoundedCornerShape(14.dp))
-                    .padding(12.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
+                    .fillMaxHeight(),
+                contentPadding = metrics.cardPadding
             ) {
-                when (selectedCategory) {
-                    0 -> item {
-                        AppearanceSection(
-                            settings = settings,
-                            strings = strings,
-                            onUpdateSettings = onUpdateSettings,
-                            onPreviewLayout = onPreviewLayout,
-                            onApplyLayout = onApplyLayout,
-                            onLaunchScreensaver = onLaunchScreensaver
-                        )
-                    }
-                    1 -> item {
-                        LanguageUnitsSection(
-                            settings = settings,
-                            onUpdateSettings = onUpdateSettings,
-                            onRefreshWeather = onRefreshWeather
-                        )
-                    }
-                    2 -> item {
-                        MediaAudioDisplaySection(
-                            settings = settings,
-                            mcuAudio = mcuAudio,
-                            currentBrightness = currentBrightness,
-                            hasWriteSettingsPermission = hasWriteSettingsPermission,
-                            strings = strings,
-                            onUpdateSettings = onUpdateSettings,
-                            onSetMcuSoundKey = onSetMcuSoundKey,
-                            onApplyEqPreset = onApplyEqPreset,
-                            onRestoreMcuAudio = onRestoreMcuAudio,
-                            onSetBrightness = onSetBrightness,
-                            onRequestWriteSettingsPermission = onRequestWriteSettingsPermission,
-                            onRestoreBrightness = onRestoreBrightness,
-                            onTriggerBeep = onTriggerBeep,
-                            onScreenOff = onScreenOff,
-                            onOpenFactorySound = onOpenFactorySound,
-                            onOpenFactoryEq = onOpenFactoryEq
-                        )
-                    }
-                    3 -> item {
-                        AlertsVoiceSection(
-                            settings = settings,
-                            ttsStatus = ttsStatus,
-                            strings = strings,
-                            onUpdateSettings = onUpdateSettings,
-                            onTestArabicClip = onTestArabicClip,
-                            onTestArabicToneOnly = onTestArabicToneOnly
-                        )
-                    }
-                    4 -> item {
-                        AppsNavExitSection(
-                            settings = settings,
-                            navApps = navApps,
-                            hasOverlayPermission = hasOverlayPermission,
-                            strings = strings,
-                            onUpdateSettings = onUpdateSettings,
-                            onSetFloatingReturn = onSetFloatingReturn,
-                            onRequestOverlayPermission = onRequestOverlayPermission,
-                            onEmergencyExit = onEmergencyExit
-                        )
-                    }
-                    5 -> item {
-                        SteeringMappingSection(
-                            lang = settings.language,
-                            mappings = steeringMappings,
-                            lastHardKeyCode = lastHardKeyCode,
-                            onUpdateMapping = onUpdateSteeringMapping,
-                            onReset = onResetSteeringMappings
-                        )
-                    }
-                    else -> item {
-                        VehiclePrivacySection(
-                            settings = settings,
-                            strings = strings,
-                            onUpdateSettings = onUpdateSettings,
-                            onClearTrips = onClearTrips,
-                            onClearAlerts = onClearAlerts,
-                            onResetSettings = onResetSettings
-                        )
+                LazyColumn(
+                    modifier = Modifier.fillMaxSize(),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    when (selectedCategory) {
+                        0 -> item {
+                            AppearanceSection(
+                                settings = settings,
+                                strings = strings,
+                                onUpdateSettings = onUpdateSettings,
+                                onPreviewLayout = onPreviewLayout,
+                                onApplyLayout = onApplyLayout,
+                                onLaunchScreensaver = onLaunchScreensaver
+                            )
+                        }
+                        1 -> item {
+                            LanguageUnitsSection(
+                                settings = settings,
+                                onUpdateSettings = onUpdateSettings,
+                                onRefreshWeather = onRefreshWeather
+                            )
+                        }
+                        2 -> item {
+                            MediaAudioDisplaySection(
+                                settings = settings,
+                                mcuAudio = mcuAudio,
+                                currentBrightness = currentBrightness,
+                                hasWriteSettingsPermission = hasWriteSettingsPermission,
+                                strings = strings,
+                                onUpdateSettings = onUpdateSettings,
+                                onSetMcuSoundKey = onSetMcuSoundKey,
+                                onApplyEqPreset = onApplyEqPreset,
+                                onRestoreMcuAudio = onRestoreMcuAudio,
+                                onSetBrightness = onSetBrightness,
+                                onRequestWriteSettingsPermission = onRequestWriteSettingsPermission,
+                                onRestoreBrightness = onRestoreBrightness,
+                                onTriggerBeep = onTriggerBeep,
+                                onScreenOff = onScreenOff,
+                                onOpenFactorySound = onOpenFactorySound,
+                                onOpenFactoryEq = onOpenFactoryEq
+                            )
+                        }
+                        3 -> item {
+                            AlertsVoiceSection(
+                                settings = settings,
+                                ttsStatus = ttsStatus,
+                                strings = strings,
+                                onUpdateSettings = onUpdateSettings,
+                                onTestArabicClip = onTestArabicClip,
+                                onTestArabicToneOnly = onTestArabicToneOnly
+                            )
+                        }
+                        4 -> item {
+                            AppsNavExitSection(
+                                settings = settings,
+                                navApps = navApps,
+                                hasOverlayPermission = hasOverlayPermission,
+                                strings = strings,
+                                onUpdateSettings = onUpdateSettings,
+                                onSetFloatingReturn = onSetFloatingReturn,
+                                onRequestOverlayPermission = onRequestOverlayPermission,
+                                onEmergencyExit = onEmergencyExit
+                            )
+                        }
+                        5 -> item {
+                            SteeringMappingSection(
+                                lang = settings.language,
+                                mappings = steeringMappings,
+                                lastHardKeyCode = lastHardKeyCode,
+                                onUpdateMapping = onUpdateSteeringMapping,
+                                onReset = onResetSteeringMappings
+                            )
+                        }
+                        else -> item {
+                            VehiclePrivacySection(
+                                settings = settings,
+                                strings = strings,
+                                onUpdateSettings = onUpdateSettings,
+                                onClearTrips = onClearTrips,
+                                onClearAlerts = onClearAlerts,
+                                onResetSettings = onResetSettings
+                            )
+                        }
                     }
                 }
             }
@@ -308,7 +332,7 @@ private fun layoutLabel(layout: DashboardLayoutType, lang: AppLanguage): String 
         DashboardLayoutType.SPORT_DIGITAL -> "رياضية رقمية (عداد أشرطة عريض)"
         DashboardLayoutType.CLASSIC_AUTOMOTIVE -> "كلاسيكية متناظرة (ثنائية الأبراج)"
         DashboardLayoutType.MINIMAL_DRIVE -> "قيادة هادئة (تركيز وساعة كبيرة)"
-        DashboardLayoutType.INFORMATION_TRIP -> "شاشة المعلومات والرحلة والضغط"
+        DashboardLayoutType.INFORMATION_TRIP -> "شاشة المعلومات والرحلة والملاحة"
         DashboardLayoutType.WIDE_MEDIA -> "الوسائط والملاحة العريضة"
     }
     AppLanguage.EN -> when (layout) {
@@ -316,7 +340,7 @@ private fun layoutLabel(layout: DashboardLayoutType, lang: AppLanguage): String 
         DashboardLayoutType.SPORT_DIGITAL -> "Sport Digital Bars"
         DashboardLayoutType.CLASSIC_AUTOMOTIVE -> "Classic Dual Cluster"
         DashboardLayoutType.MINIMAL_DRIVE -> "Minimal Night Drive"
-        DashboardLayoutType.INFORMATION_TRIP -> "Trip & TPMS Matrix"
+        DashboardLayoutType.INFORMATION_TRIP -> "Trip & Navigation Matrix"
         DashboardLayoutType.WIDE_MEDIA -> "Wide Media & Navigation"
     }
     AppLanguage.FA -> when (layout) {
@@ -324,7 +348,7 @@ private fun layoutLabel(layout: DashboardLayoutType, lang: AppLanguage): String 
         DashboardLayoutType.SPORT_DIGITAL -> "اسپرت دیجیتال"
         DashboardLayoutType.CLASSIC_AUTOMOTIVE -> "کلاسیک خودرویی"
         DashboardLayoutType.MINIMAL_DRIVE -> "رانندگی خلوت"
-        DashboardLayoutType.INFORMATION_TRIP -> "اطلاعات سفر و TPMS"
+        DashboardLayoutType.INFORMATION_TRIP -> "اطلاعات سفر و مسیریابی"
         DashboardLayoutType.WIDE_MEDIA -> "رسانه و مسیریابی عریض"
     }
 }
@@ -360,6 +384,17 @@ private fun paletteLabel(p: ThemePalette, lang: AppLanguage): String = when (lan
         ThemePalette.EMERALD_DRIVE -> "زمردی"
         ThemePalette.CUSTOM_ACCENT -> "رنگ دلخواه"
     }
+}
+
+private fun paletteSwatchColor(p: ThemePalette): Color = when (p) {
+    ThemePalette.MIDNIGHT_LUXURY -> Color(0xFF38BDF8)
+    ThemePalette.OBSIDIAN_SPORT -> Color(0xFFEF4444)
+    ThemePalette.ROYAL_SAPPHIRE -> Color(0xFF60A5FA)
+    ThemePalette.CHAMPAGNE_TITANIUM -> Color(0xFFD4AF37)
+    ThemePalette.CARBON_AMBER -> Color(0xFFF59E0B)
+    ThemePalette.DAYLIGHT_SILVER -> Color(0xFF0284C7)
+    ThemePalette.EMERALD_DRIVE -> Color(0xFF10B981)
+    ThemePalette.CUSTOM_ACCENT -> Color(0xFFA855F7)
 }
 
 private fun dayNightLabel(m: DayNightMode, lang: AppLanguage): String = when (lang) {
@@ -573,17 +608,17 @@ private fun odometerPrefLabel(p: OdometerPreference, lang: AppLanguage): String 
     AppLanguage.AR -> when (p) {
         OdometerPreference.AUTO_ICM_FIRST -> "تلقائي (لوحة العدادات أولاً)"
         OdometerPreference.ICM_ONLY -> "لوحة العدادات فقط"
-        OdometerPreference.BCM_ONLY -> "وحدة الهيكل BCM فقط"
+        OdometerPreference.BCM_ONLY -> "وحدة الهيكل فقط"
     }
     AppLanguage.EN -> when (p) {
         OdometerPreference.AUTO_ICM_FIRST -> "Auto (Cluster First)"
         OdometerPreference.ICM_ONLY -> "Cluster Only"
-        OdometerPreference.BCM_ONLY -> "BCM Only"
+        OdometerPreference.BCM_ONLY -> "Body Module Only"
     }
     AppLanguage.FA -> when (p) {
         OdometerPreference.AUTO_ICM_FIRST -> "خودکار (کیلومتر اول)"
         OdometerPreference.ICM_ONLY -> "فقط پشت آمپر"
-        OdometerPreference.BCM_ONLY -> "فقط BCM"
+        OdometerPreference.BCM_ONLY -> "فقط واحد بدنه"
     }
 }
 
@@ -597,34 +632,47 @@ private fun AppearanceSection(
     onLaunchScreensaver: () -> Unit
 ) {
     val lang = settings.language
+    val primary = MaterialTheme.colorScheme.primary
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Text(
-            text = when (lang) {
+        CockpitSectionHeader(
+            title = when (lang) {
                 AppLanguage.AR -> "السمات والتخطيطات الستة (6 أنماط متميزة)"
                 AppLanguage.EN -> "Dashboard Layouts (6 Styles)"
                 AppLanguage.FA -> "چیدمان‌های داشبورد (۶ طرح مجزا)"
-            },
-            style = MaterialTheme.typography.titleMedium,
-            fontWeight = FontWeight.Bold
+            }
         )
         DashboardLayoutType.entries.forEach { layout ->
             val activeLabel = when (lang) { AppLanguage.AR -> "نشط"; AppLanguage.EN -> "Active"; AppLanguage.FA -> "فعال" }
+            val isActive = settings.layout == layout
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(10.dp))
-                    .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f))
-                    .padding(horizontal = 10.dp, vertical = 6.dp),
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(if (isActive) primary.copy(alpha = 0.14f) else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.42f))
+                    .border(
+                        1.dp,
+                        if (isActive) primary.copy(alpha = 0.65f) else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f),
+                        RoundedCornerShape(12.dp)
+                    )
+                    .padding(horizontal = 10.dp, vertical = 7.dp),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text(layoutLabel(layout, lang), fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
+                Text(
+                    layoutLabel(layout, lang),
+                    fontWeight = if (isActive) FontWeight.Bold else FontWeight.Medium,
+                    color = if (isActive) primary else MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier.weight(1f),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    OutlinedButton(onClick = { onPreviewLayout(layout) }) { Text(strings.previewLayout) }
+                    OutlinedButton(onClick = { onPreviewLayout(layout) }, contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp)) { Text(strings.previewLayout) }
                     Button(
                         onClick = { onApplyLayout(layout) },
-                        enabled = settings.layout != layout
-                    ) { Text(if (settings.layout == layout) activeLabel else strings.applyLayout) }
+                        enabled = !isActive,
+                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp)
+                    ) { Text(if (isActive) activeLabel else strings.applyLayout) }
                 }
             }
         }
@@ -638,6 +686,9 @@ private fun AppearanceSection(
                 FilterChip(
                     selected = settings.palette == p,
                     onClick = { onUpdateSettings { it.copy(palette = p) } },
+                    leadingIcon = {
+                        Box(modifier = Modifier.size(12.dp).clip(CircleShape).background(paletteSwatchColor(p)))
+                    },
                     label = { Text(paletteLabel(p, lang)) }
                 )
             }
@@ -652,6 +703,11 @@ private fun AppearanceSection(
                             .size(32.dp)
                             .clip(CircleShape)
                             .background(Color(hex))
+                            .border(
+                                2.dp,
+                                if (settings.customAccentHex == hex) Color.White else Color.Transparent,
+                                CircleShape
+                            )
                             .clickable { onUpdateSettings { it.copy(customAccentHex = hex) } }
                     )
                 }
@@ -843,7 +899,6 @@ private fun MediaAudioDisplaySection(
             }
         }
 
-        // Brightness WRITE_SETTINGS & anti-auto-dim (#9)
         if (!hasWriteSettingsPermission) {
             Row(
                 modifier = Modifier
@@ -902,7 +957,6 @@ private fun MediaAudioDisplaySection(
             fontWeight = FontWeight.Bold
         )
 
-        // Audio EQ Presets (#7)
         Text(strings.eqPresetSectionTitle, fontWeight = FontWeight.SemiBold)
         Row(modifier = Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             AudioEqPreset.entries.forEach { preset ->
@@ -959,7 +1013,6 @@ private fun AlertsVoiceSection(
 ) {
     val lang = settings.language
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        // Real Arabic TTS Engine status badge (#17, #18)
         val ttsReady = ttsStatus == ArabicTtsStatus.READY_ARABIC
         Row(
             modifier = Modifier
@@ -1019,7 +1072,6 @@ private fun AlertsVoiceSection(
             settings.alertLightsLeftOnEnabled
         ) { v -> onUpdateSettings { it.copy(alertLightsLeftOnEnabled = v) } }
 
-        // Hazardous Driving Monitor section (#23)
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -1130,7 +1182,6 @@ private fun AppsNavExitSection(
             }
         }
 
-        // Smart Floating Return Overlay + Permission banner (#21)
         SettingSwitch(strings.floatingReturnLabel, settings.floatingReturnEnabled) {
             onSetFloatingReturn(it)
         }

@@ -124,12 +124,12 @@ class GlbSkinAndAnimationEvaluator(val asset: GlbVehicleAsset) {
 
     companion object {
         const val FLOATS_PER_VERTEX = 13 // px,py,pz, nx,ny,nz, u,v, r,g,b,a, lampId
-        const val CLIP_FL_DOOR = "Open_Driver_Front_Door"
-        const val CLIP_FR_DOOR = "Open_Passenger_Front_Door"
-        const val CLIP_RL_DOOR = "Open_Driver_Rear_Door"
-        const val CLIP_RR_DOOR = "Open_Passenger_Rear_Door"
-        const val CLIP_HOOD = "Open_Hood"
-        const val CLIP_TRUNK = "Open_Trunk"
+        const val CLIP_FL_DOOR = "door_dside_f_open"
+        const val CLIP_FR_DOOR = "door_pside_f_open"
+        const val CLIP_RL_DOOR = "door_dside_r_open"
+        const val CLIP_RR_DOOR = "door_pside_r_open"
+        const val CLIP_HOOD = "bonnet_open"
+        const val CLIP_TRUNK = "boot_open"
     }
 
     private val nodeCount = asset.nodes.size
@@ -141,6 +141,14 @@ class GlbSkinAndAnimationEvaluator(val asset: GlbVehicleAsset) {
 
     private val localMatrices = FloatArray(nodeCount * 16)
     val worldMatrices = FloatArray(nodeCount * 16)
+    private val restWorldMatrices = FloatArray(nodeCount * 16)
+    private val panelRootNodes = IntArray(RigidPanelGroup.entries.size) { idx ->
+        val name = RigidPanelGroup.entries[idx].rootNodeName
+        if (name == null) -1 else asset.nodeIndexByName[name] ?: -1
+    }
+    private val invRestPanelMatrices = FloatArray(RigidPanelGroup.entries.size * 16)
+    private val rigidPanelModelMatrices = FloatArray(RigidPanelGroup.entries.size * 16)
+
     private val invMeshWorld = FloatArray(16)
     private val tempMat = FloatArray(16)
     private val tempQuat = FloatArray(4)
@@ -149,15 +157,54 @@ class GlbSkinAndAnimationEvaluator(val asset: GlbVehicleAsset) {
 
     private var lastPoseEvaluated: VehiclePanelPose? = null
     private var lastPanelEvaluated: VehiclePanelPose? = null
+    private var restInitialized: Boolean = false
     var panelsDirty: Boolean = true
         private set
 
     init {
         evaluate(VehiclePanelPose())
+        System.arraycopy(worldMatrices, 0, restWorldMatrices, 0, worldMatrices.size)
+        for (gi in RigidPanelGroup.entries.indices) {
+            val rootNode = panelRootNodes[gi]
+            if (rootNode in 0 until nodeCount) {
+                invertRigidOrAffineMat4(invMeshWorld, restWorldMatrices, rootNode * 16)
+                System.arraycopy(invMeshWorld, 0, invRestPanelMatrices, gi * 16, 16)
+            }
+        }
+        restInitialized = true
+        updateRigidPanelMatrices()
     }
 
     fun markClean() {
         panelsDirty = false
+    }
+
+    fun getRigidPanelMatrixCopy(group: RigidPanelGroup, out16: FloatArray) {
+        System.arraycopy(rigidPanelModelMatrices, group.ordinal * 16, out16, 0, 16)
+    }
+
+    private fun updateRigidPanelMatrices() {
+        val skinnedNode = asset.skinnedMeshNodeIndex.coerceAtLeast(0)
+        for (gi in RigidPanelGroup.entries.indices) {
+            val outOff = gi * 16
+            val rootNode = panelRootNodes[gi]
+            if (rootNode < 0) {
+                System.arraycopy(worldMatrices, skinnedNode * 16, rigidPanelModelMatrices, outOff, 16)
+            } else {
+                // tempMat = world[panelRoot] * inv(worldRest[panelRoot])
+                mulMat4(
+                    out = tempMat, outOffset = 0,
+                    a = worldMatrices, aOffset = rootNode * 16,
+                    b = invRestPanelMatrices, bOffset = outOff
+                )
+                // rigidPanelModelMatrix = tempMat * world[skinnedMeshNode]
+                mulMat4(
+                    out = rigidPanelModelMatrices, outOffset = outOff,
+                    a = tempMat, aOffset = 0,
+                    b = worldMatrices, bOffset = skinnedNode * 16
+                )
+            }
+        }
     }
 
     fun evaluate(pose: VehiclePanelPose) {
@@ -254,6 +301,9 @@ class GlbSkinAndAnimationEvaluator(val asset: GlbVehicleAsset) {
                     a = invMeshWorld, aOffset = 0,
                     b = tempMat, bOffset = 0
                 )
+            }
+            if (restInitialized) {
+                updateRigidPanelMatrices()
             }
         }
     }

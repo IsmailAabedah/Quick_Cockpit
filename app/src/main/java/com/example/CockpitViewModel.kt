@@ -65,6 +65,7 @@ class CockpitViewModel(application: Application) : AndroidViewModel(application)
     val mediaState = app.mediaCoordinator.mediaState
     val mcuAudio = app.mcuRepository.audioSettings
     val connectivity = app.connectivityRepository.state
+    val currentBrightness: StateFlow<Int> = app.connectivityRepository.screenBrightness
     val weather = app.weatherRepository.weather
     val apps = app.appCatalogRepository.apps
     val navApps = app.appCatalogRepository.navApps
@@ -79,7 +80,7 @@ class CockpitViewModel(application: Application) : AndroidViewModel(application)
     val alertHistory = db.alertHistoryDao().observeRecent().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
     val radioFavorites = db.radioFavoriteDao().observeAll().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
     val customStreams = db.customStreamDao().observeAll().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
-    val steeringMappings = db.steeringMappingDao().observeAll().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+    val steeringMappings = db.steeringMappingDao().observeAll().stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
     val manualContacts = db.manualContactDao().observeAll().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
     val phoneProbeSummary = app.phoneIntegrationRepository.probeSummary
     val obdState = app.obdRepository.state
@@ -113,6 +114,10 @@ class CockpitViewModel(application: Application) : AndroidViewModel(application)
     private var lastFloatingHidden: Boolean? = null
     private var pendingBrightnessValue: Int? = null
     private var pendingFloatingReturnEnable: Boolean = false
+    private var lastAppliedLockState: Triple<Boolean, Int, Boolean>? = null
+    private var lastNetAvailable: Boolean = false
+    private var lastShowWeatherCard: Boolean = false
+    private var lastWeatherAutoFetchMs: Long = 0L
 
     private fun currentStrings(): CockpitStrings = LocalizedStrings.get(settings.value.language)
 
@@ -123,18 +128,46 @@ class CockpitViewModel(application: Application) : AndroidViewModel(application)
             app.settingsRepository.saveInitialBrightness(curBrightness)
             app.maintenanceRepository.seedAndRefresh(vehicleState.value.odometerIcmKm.value)
             app.phoneIntegrationRepository.probeProviders()
+            if (settings.value.showWeatherCard) {
+                lastWeatherAutoFetchMs = System.currentTimeMillis()
+                refreshWeather()
+            }
         }
 
-        // Propagate settings & connectivity into coordinator, logger, alert engine, brightness lock, and trip repo
+        // Propagate settings & connectivity into coordinator, logger, alert engine, brightness lock, weather, and trip repo
         viewModelScope.launch {
-            combine(settings, connectivity, vehicleState, mediaState) { s, c, v, m ->
+            combine(
+                settings,
+                connectivity,
+                vehicleState,
+                mediaState,
+                combine(_isLauncherForeground, _isWindowFocused) { fg, foc -> fg to foc }
+            ) { s, c, v, m, (fg, _) ->
                 app.diagnostics.setFileLoggingEnabled(s.diagnosticFileLoggingEnabled)
                 app.vehicleCoordinator.updateSettings(s)
                 app.vehicleCoordinator.updateConnectivity(c)
                 app.tripRepository.onVehicleUpdate(v, c, s)
                 app.alertEngine.evaluate(v, s, m.btCallPhase)
-                syncFloatingReturnVisibility(s, v.isInReverse, m.btCallPhase, _isLauncherForeground.value)
-                syncBrightnessLock(s.preventAutoBrightnessDim)
+                syncFloatingReturnVisibility(s, v.isInReverse, m.btCallPhase, fg)
+
+                val lockSig = Triple(s.preventAutoBrightnessDim, s.lockedBrightnessLevel, v.isIlluminationOn)
+                if (lastAppliedLockState != lockSig) {
+                    lastAppliedLockState = lockSig
+                    syncBrightnessLock(s)
+                }
+
+                val nowMs = System.currentTimeMillis()
+                val netJustConnected = c.networkAvailable && !lastNetAvailable
+                val weatherJustEnabled = s.showWeatherCard && !lastShowWeatherCard
+                val weatherMissing = weather.value.temperatureC == null && (nowMs - lastWeatherAutoFetchMs) > 60_000L
+                val weatherStale = (nowMs - weather.value.updatedAtMs) > 30 * 60_000L &&
+                    (nowMs - lastWeatherAutoFetchMs) > 60_000L
+                if (s.showWeatherCard && (weatherJustEnabled || (c.networkAvailable && (netJustConnected || weatherMissing || weatherStale)))) {
+                    lastWeatherAutoFetchMs = nowMs
+                    refreshWeather()
+                }
+                lastNetAvailable = c.networkAvailable
+                lastShowWeatherCard = s.showWeatherCard
             }.collect {}
         }
 
@@ -149,7 +182,13 @@ class CockpitViewModel(application: Application) : AndroidViewModel(application)
         // Listen to ZhongHong Logic Domain 2 media button callbacks (AVRCP / panel keys)
         viewModelScope.launch {
             app.logicRepository.mediaButtons.collect { evt ->
-                app.mediaCoordinator.onLogicMediaButton(evt)
+                _lastHardKeyCode.value = evt.keyCode
+                val customAction = resolvedSteeringAction(evt.keyCode)
+                if (customAction != SteeringButtonAction.NONE) {
+                    dispatchSteeringAction(customAction)
+                } else {
+                    app.mediaCoordinator.onLogicMediaButton(evt)
+                }
             }
         }
     }
@@ -171,17 +210,73 @@ class CockpitViewModel(application: Application) : AndroidViewModel(application)
         }
     }
 
-    private fun dispatchSteeringKey(rawCode: Int) {
-        val map = steeringMappings.value.firstOrNull { it.mcuCode == rawCode } ?: return
-        val action = try {
+    private fun resolvedSteeringAction(rawCode: Int): SteeringButtonAction {
+        val map = steeringMappings.value.firstOrNull { it.mcuCode == rawCode } ?: return SteeringButtonAction.NONE
+        return try {
             SteeringButtonAction.valueOf(map.actionName)
         } catch (_: Throwable) {
             SteeringButtonAction.NONE
         }
+    }
+
+    fun onAndroidKeyDown(keyCode: Int): Boolean {
+        if (keyCode != android.view.KeyEvent.KEYCODE_UNKNOWN &&
+            keyCode != android.view.KeyEvent.KEYCODE_HOME &&
+            keyCode != android.view.KeyEvent.KEYCODE_POWER &&
+            keyCode != android.view.KeyEvent.KEYCODE_APP_SWITCH
+        ) {
+            _lastHardKeyCode.value = keyCode
+        }
+        val mapped = resolvedSteeringAction(keyCode)
+        if (mapped != SteeringButtonAction.NONE) {
+            dispatchSteeringAction(mapped)
+            return true
+        }
+        return when (keyCode) {
+            android.view.KeyEvent.KEYCODE_MEDIA_NEXT -> {
+                mediaNext()
+                true
+            }
+            android.view.KeyEvent.KEYCODE_MEDIA_PREVIOUS -> {
+                mediaPrev()
+                true
+            }
+            android.view.KeyEvent.KEYCODE_MEDIA_STOP -> {
+                mediaStop()
+                true
+            }
+            android.view.KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE,
+            android.view.KeyEvent.KEYCODE_MEDIA_PLAY,
+            android.view.KeyEvent.KEYCODE_MEDIA_PAUSE -> {
+                mediaPlayPause()
+                true
+            }
+            else -> false
+        }
+    }
+
+    private fun dispatchSteeringKey(rawCode: Int) {
+        val action = resolvedSteeringAction(rawCode)
+        dispatchSteeringAction(action)
+    }
+
+    private fun dispatchSteeringAction(action: SteeringButtonAction) {
         when (action) {
             SteeringButtonAction.NONE -> {}
-            SteeringButtonAction.VOLUME_UP -> adjustAndroidVolume(AudioManager.ADJUST_RAISE)
-            SteeringButtonAction.VOLUME_DOWN -> adjustAndroidVolume(AudioManager.ADJUST_LOWER)
+            SteeringButtonAction.VOLUME_UP -> {
+                if (mcuAudio.value.isMcuReachable) {
+                    setMcuSoundKey("SYS_VOL", (mcuAudio.value.volume + 1).coerceIn(0, 40))
+                } else {
+                    adjustAndroidVolume(AudioManager.ADJUST_RAISE)
+                }
+            }
+            SteeringButtonAction.VOLUME_DOWN -> {
+                if (mcuAudio.value.isMcuReachable) {
+                    setMcuSoundKey("SYS_VOL", (mcuAudio.value.volume - 1).coerceIn(0, 40))
+                } else {
+                    adjustAndroidVolume(AudioManager.ADJUST_LOWER)
+                }
+            }
             SteeringButtonAction.MUTE -> setMcuSoundKey("SYS_MUTE", if (mcuAudio.value.isMuted) 0 else 1)
             SteeringButtonAction.MEDIA_NEXT -> app.mediaCoordinator.nextCurrent()
             SteeringButtonAction.MEDIA_PREVIOUS -> app.mediaCoordinator.prevCurrent()
@@ -306,10 +401,16 @@ class CockpitViewModel(application: Application) : AndroidViewModel(application)
 
     fun setLauncherWindowFocused(hasFocus: Boolean) {
         _isWindowFocused.value = hasFocus
-        FloatingReturnController.update(hasWindowFocus = hasFocus)
         if (hasFocus) {
             lastTouchMs = System.currentTimeMillis()
+            syncBrightnessLock(settings.value)
         }
+        syncFloatingReturnVisibility(
+            settings = settings.value,
+            inReverse = vehicleState.value.isInReverse,
+            callPhase = mediaState.value.btCallPhase,
+            foreground = _isLauncherForeground.value
+        )
     }
 
     fun onResume() {
@@ -320,7 +421,7 @@ class CockpitViewModel(application: Application) : AndroidViewModel(application)
         app.appCatalogRepository.refreshInstalledApps()
         app.maintenanceRepository.refreshFactoryReminders(vehicleState.value.odometerIcmKm.value)
         app.vehicleCoordinator.refreshTpms()
-        syncBrightnessLock(settings.value.preventAutoBrightnessDim)
+        syncBrightnessLock(settings.value)
 
         val pendingBright = pendingBrightnessValue
         if (pendingBright != null && app.connectivityRepository.canWriteSystemSettings()) {
@@ -339,8 +440,13 @@ class CockpitViewModel(application: Application) : AndroidViewModel(application)
     }
 
     fun mediaPlayPause() = app.mediaCoordinator.playPauseCurrent()
+    fun mediaStop() = app.mediaCoordinator.stopCurrent()
     fun mediaNext() = app.mediaCoordinator.nextCurrent()
     fun mediaPrev() = app.mediaCoordinator.prevCurrent()
+    fun btPlayPause() = app.mediaCoordinator.btPlayPause(settings.value.experimentalBtAcquireEnabled)
+    fun btStop() = app.mediaCoordinator.btStop(settings.value.experimentalBtAcquireEnabled)
+    fun btNext() = app.mediaCoordinator.btNext(settings.value.experimentalBtAcquireEnabled)
+    fun btPrev() = app.mediaCoordinator.btPrev(settings.value.experimentalBtAcquireEnabled)
     fun tuneFm(freq10Khz: Int) = app.radioRepository.tuneFm(freq10Khz)
     fun tuneAmExperimental(freqKhz: Int) = app.radioRepository.tuneAmExperimental(freqKhz)
     fun toggleRadioScanExperimental(start: Boolean) = app.radioRepository.toggleScanExperimental(start)
@@ -406,24 +512,37 @@ class CockpitViewModel(application: Application) : AndroidViewModel(application)
     }
 
     fun setBrightness(value: Int) {
+        val clamped = value.coerceIn(20, 255)
         val lock = settings.value.preventAutoBrightnessDim
-        val ok = app.connectivityRepository.setScreenBrightness(value, lockManualMode = lock)
+        updateSettings { it.copy(lockedBrightnessLevel = clamped) }
+        app.connectivityRepository.setBrightnessLockTarget(lock, clamped)
+        val ok = app.connectivityRepository.setScreenBrightness(clamped, lockManualMode = lock)
         if (lock) {
-            _lockedBrightnessOverride.value = (value.coerceIn(20, 255) / 255f).coerceIn(0.08f, 1.0f)
+            _lockedBrightnessOverride.value = (clamped / 255f).coerceIn(0.08f, 1.0f)
         }
         if (!ok) {
-            pendingBrightnessValue = value
+            pendingBrightnessValue = clamped
             _toastMessage.tryEmit(currentStrings().toastWriteSettingsRequired)
         }
     }
 
-    private fun syncBrightnessLock(preventAutoDim: Boolean) {
-        if (preventAutoDim) {
-            app.connectivityRepository.applyBrightnessLock(true)
-            val current = app.connectivityRepository.readScreenBrightness().coerceIn(20, 255)
-            _lockedBrightnessOverride.value = (current / 255f).coerceIn(0.08f, 1.0f)
+    private fun syncBrightnessLock(s: LauncherSettings) {
+        if (s.preventAutoBrightnessDim) {
+            val storedTarget = s.lockedBrightnessLevel
+            val target = if (storedTarget in 20..255) {
+                storedTarget
+            } else {
+                val initial = app.connectivityRepository.readScreenBrightness().coerceIn(20, 255)
+                updateSettings { cur ->
+                    if (cur.lockedBrightnessLevel in 20..255) cur else cur.copy(lockedBrightnessLevel = initial)
+                }
+                initial
+            }
+            _lockedBrightnessOverride.value = (target / 255f).coerceIn(0.08f, 1.0f)
+            app.connectivityRepository.applyBrightnessLock(true, target)
         } else {
             _lockedBrightnessOverride.value = null
+            app.connectivityRepository.applyBrightnessLock(false, null)
         }
     }
 
@@ -439,7 +558,13 @@ class CockpitViewModel(application: Application) : AndroidViewModel(application)
 
     // Alerts & Arabic audio
     fun testArabicClip(clip: ArabicAudioClip) {
-        app.arabicAudioManager.playClip(clip, settings.value.alertVoiceVolumePercent)
+        val current = settings.value
+        app.arabicAudioManager.playClip(
+            clip = clip,
+            volumePercent = current.alertVoiceVolumePercent,
+            speechRate = current.alertSpeechRate,
+            voicePersona = current.alertVoicePersona
+        )
     }
 
     fun testArabicToneOnly(clip: ArabicAudioClip) {

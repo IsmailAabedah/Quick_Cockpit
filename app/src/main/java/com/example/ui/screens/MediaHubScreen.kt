@@ -44,6 +44,7 @@ import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.SkipNext
 import androidx.compose.material.icons.filled.SkipPrevious
 import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material.icons.filled.Usb
 import androidx.compose.material.icons.outlined.StarBorder
 import androidx.compose.material3.AlertDialog
@@ -58,6 +59,7 @@ import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -73,12 +75,16 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.media3.common.AudioAttributes
+import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
@@ -101,6 +107,17 @@ import com.example.ui.strings.CockpitStrings
 import com.example.ui.theme.CockpitColors
 import com.example.ui.theme.DigitalSpeedFontFamily
 
+private fun tabIndexForSource(source: MediaSourceType): Int? = when (source) {
+    MediaSourceType.RADIO -> 0
+    MediaSourceType.USB_MUSIC -> 1
+    MediaSourceType.BLUETOOTH_MUSIC,
+    MediaSourceType.PHONE_LINK,
+    MediaSourceType.BT_CALL -> 2
+    MediaSourceType.VIDEO,
+    MediaSourceType.AUX -> 3
+    else -> null
+}
+
 @Composable
 fun MediaHubScreen(
     mediaState: MediaState,
@@ -111,8 +128,13 @@ fun MediaHubScreen(
     strings: CockpitStrings,
     onSelectSource: (MediaSourceType) -> Unit,
     onPlayPause: () -> Unit,
+    onStop: () -> Unit = {},
     onNext: () -> Unit,
     onPrev: () -> Unit,
+    onBtPlayPause: () -> Unit = onPlayPause,
+    onBtStop: () -> Unit = onStop,
+    onBtNext: () -> Unit = onNext,
+    onBtPrev: () -> Unit = onPrev,
     onTuneFm: (Int) -> Unit,
     onTuneAmExperimental: (Int) -> Unit,
     onToggleRadioScan: (Boolean) -> Unit,
@@ -133,7 +155,14 @@ fun MediaHubScreen(
     onMarkStreamPlayed: (Long) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
-    var selectedTab by remember { mutableIntStateOf(0) } // 0=Radio, 1=USB, 2=BT/Link, 3=Video/AUX/IPTV
+    var selectedTab by remember { mutableIntStateOf(tabIndexForSource(mediaState.activeSource) ?: 0) } // 0=Radio, 1=USB, 2=BT/Link, 3=Video/AUX/IPTV
+    var lastObservedSource by remember { mutableStateOf(mediaState.activeSource) }
+    LaunchedEffect(mediaState.activeSource) {
+        if (mediaState.activeSource != lastObservedSource) {
+            lastObservedSource = mediaState.activeSource
+            tabIndexForSource(mediaState.activeSource)?.let { selectedTab = it }
+        }
+    }
     val lang = settings.language
     val metrics = LocalCockpitMetrics.current
 
@@ -157,20 +186,32 @@ fun MediaHubScreen(
             CockpitSegmentedTab(
                 label = strings.mediaRadio,
                 selected = selectedTab == 0,
-                onClick = { selectedTab = 0 },
-                leadingIcon = { Icon(Icons.Filled.Radio, null, Modifier.size(16.dp)) }
+                onClick = {
+                    selectedTab = 0
+                    onSelectSource(MediaSourceType.RADIO)
+                },
+                leadingIcon = { Icon(Icons.Filled.Radio, null, Modifier.size(16.dp)) },
+                modifier = Modifier.testTag("media_tab_radio")
             )
             CockpitSegmentedTab(
                 label = strings.mediaUsb,
                 selected = selectedTab == 1,
-                onClick = { selectedTab = 1 },
-                leadingIcon = { Icon(Icons.Filled.Usb, null, Modifier.size(16.dp)) }
+                onClick = {
+                    selectedTab = 1
+                    onSelectSource(MediaSourceType.USB_MUSIC)
+                },
+                leadingIcon = { Icon(Icons.Filled.Usb, null, Modifier.size(16.dp)) },
+                modifier = Modifier.testTag("media_tab_usb")
             )
             CockpitSegmentedTab(
                 label = btTabLabel,
                 selected = selectedTab == 2,
-                onClick = { selectedTab = 2 },
-                leadingIcon = { Icon(Icons.Filled.Bluetooth, null, Modifier.size(16.dp)) }
+                onClick = {
+                    selectedTab = 2
+                    onSelectSource(MediaSourceType.BLUETOOTH_MUSIC)
+                },
+                leadingIcon = { Icon(Icons.Filled.Bluetooth, null, Modifier.size(16.dp)) },
+                modifier = Modifier.testTag("media_tab_bt")
             )
             CockpitSegmentedTab(
                 label = iptvTabLabel,
@@ -204,6 +245,7 @@ fun MediaHubScreen(
                     strings = strings,
                     onActivate = { onSelectSource(MediaSourceType.USB_MUSIC) },
                     onPlayPause = onPlayPause,
+                    onStop = onStop,
                     onNext = onNext,
                     onPrev = onPrev,
                     onOpenFactory = onOpenFactoryUsbMusic,
@@ -214,9 +256,10 @@ fun MediaHubScreen(
                     lang = lang,
                     strings = strings,
                     onActivateBt = { onSelectSource(MediaSourceType.BLUETOOTH_MUSIC) },
-                    onPlayPause = onPlayPause,
-                    onNext = onNext,
-                    onPrev = onPrev,
+                    onPlayPause = onBtPlayPause,
+                    onStop = onBtStop,
+                    onNext = onBtNext,
+                    onPrev = onBtPrev,
                     onOpenFactoryBtMusic = onOpenFactoryBtMusic,
                     onLaunchEasyConnected = onLaunchEasyConnected
                 )
@@ -227,7 +270,10 @@ fun MediaHubScreen(
                     strings = strings,
                     onOpenFactoryVideo = onOpenFactoryVideo,
                     onOpenFactoryPicture = onOpenFactoryPicture,
-                    onOpenFactoryAux = onOpenFactoryAux,
+                    onOpenFactoryAux = {
+                        onSelectSource(MediaSourceType.AUX)
+                        onOpenFactoryAux()
+                    },
                     onAddStream = onAddCustomStream,
                     onDeleteStream = onDeleteCustomStream,
                     onImportM3u = onImportM3u,
@@ -457,6 +503,7 @@ private fun UsbTab(
     strings: CockpitStrings,
     onActivate: () -> Unit,
     onPlayPause: () -> Unit,
+    onStop: () -> Unit,
     onNext: () -> Unit,
     onPrev: () -> Unit,
     onOpenFactory: () -> Unit,
@@ -527,17 +574,24 @@ private fun UsbTab(
                 }
 
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                    IconButton(onClick = onPrev, modifier = Modifier.size(44.dp)) { Icon(Icons.Filled.SkipPrevious, null) }
-                    IconButton(
-                        onClick = onPlayPause,
-                        modifier = Modifier
-                            .size(44.dp)
-                            .clip(CircleShape)
-                            .background(primary.copy(alpha = 0.22f))
-                    ) {
-                        Icon(if (mediaState.isPlaying) Icons.Filled.Pause else Icons.Filled.PlayArrow, null, tint = primary)
+                    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                            IconButton(onClick = onPrev, modifier = Modifier.size(44.dp)) { Icon(Icons.Filled.SkipPrevious, null) }
+                            IconButton(
+                                onClick = onPlayPause,
+                                modifier = Modifier
+                                    .size(44.dp)
+                                    .clip(CircleShape)
+                                    .background(primary.copy(alpha = 0.22f))
+                            ) {
+                                Icon(if (mediaState.isPlaying) Icons.Filled.Pause else Icons.Filled.PlayArrow, null, tint = primary)
+                            }
+                            IconButton(onClick = onStop, modifier = Modifier.size(42.dp).testTag("usb_stop_button")) {
+                                Icon(Icons.Filled.Stop, contentDescription = strings.mediaStopBtn)
+                            }
+                            IconButton(onClick = onNext, modifier = Modifier.size(44.dp)) { Icon(Icons.Filled.SkipNext, null) }
+                        }
                     }
-                    IconButton(onClick = onNext, modifier = Modifier.size(44.dp)) { Icon(Icons.Filled.SkipNext, null) }
                     Button(onClick = onActivate, contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp)) { Text(strings.mediaUsb, maxLines = 1) }
                     OutlinedButton(onClick = onOpenTrackList, contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp)) { Text(listBtn, maxLines = 1) }
                     IconButton(onClick = onOpenFactory, modifier = Modifier.size(44.dp)) { Icon(Icons.AutoMirrored.Filled.OpenInNew, contentDescription = strings.openFactoryApp) }
@@ -592,6 +646,7 @@ private fun BluetoothAndLinkTab(
     strings: CockpitStrings,
     onActivateBt: () -> Unit,
     onPlayPause: () -> Unit,
+    onStop: () -> Unit,
     onNext: () -> Unit,
     onPrev: () -> Unit,
     onOpenFactoryBtMusic: () -> Unit,
@@ -657,20 +712,41 @@ private fun BluetoothAndLinkTab(
 
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    horizontalArrangement = Arrangement.spacedBy(5.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Button(onClick = onActivateBt, modifier = Modifier.weight(1f).height(46.dp)) {
+                    Button(
+                        onClick = onActivateBt,
+                        modifier = Modifier.weight(1f).height(46.dp).testTag("bt_activate_button")
+                    ) {
                         Text(strings.mediaBt, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
-                    IconButton(onClick = onPrev, modifier = Modifier.size(46.dp)) { Icon(Icons.Filled.SkipPrevious, null) }
-                    IconButton(
-                        onClick = onPlayPause,
-                        modifier = Modifier.size(46.dp).clip(CircleShape).background(primary.copy(alpha = 0.2f))
-                    ) {
-                        Icon(if (mediaState.isPlaying) Icons.Filled.Pause else Icons.Filled.PlayArrow, null, tint = primary)
+                    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            IconButton(onClick = onPrev, modifier = Modifier.size(44.dp).testTag("bt_prev_button")) {
+                                Icon(Icons.Filled.SkipPrevious, null)
+                            }
+                            IconButton(
+                                onClick = onPlayPause,
+                                modifier = Modifier
+                                    .size(44.dp)
+                                    .clip(CircleShape)
+                                    .background(primary.copy(alpha = 0.2f))
+                                    .testTag("bt_play_pause_button")
+                            ) {
+                                Icon(if (mediaState.isPlaying) Icons.Filled.Pause else Icons.Filled.PlayArrow, null, tint = primary)
+                            }
+                            IconButton(onClick = onStop, modifier = Modifier.size(44.dp).testTag("bt_stop_button")) {
+                                Icon(Icons.Filled.Stop, contentDescription = strings.mediaStopBtn)
+                            }
+                            IconButton(onClick = onNext, modifier = Modifier.size(44.dp).testTag("bt_next_button")) {
+                                Icon(Icons.Filled.SkipNext, null)
+                            }
+                        }
                     }
-                    IconButton(onClick = onNext, modifier = Modifier.size(46.dp)) { Icon(Icons.Filled.SkipNext, null) }
                     OutlinedButton(onClick = onOpenFactoryBtMusic, modifier = Modifier.height(46.dp)) {
                         Icon(Icons.AutoMirrored.Filled.OpenInNew, contentDescription = strings.openFactoryApp, modifier = Modifier.size(16.dp))
                     }
@@ -764,7 +840,17 @@ private fun VideoAuxIptvTab(
     var playerErrorText by remember { mutableStateOf<String?>(null) }
 
     val exoPlayer = remember(ctx, activeStream != null && !isMoving) {
-        if (activeStream != null && !isMoving) ExoPlayer.Builder(ctx).build() else null
+        if (activeStream != null && !isMoving) {
+            ExoPlayer.Builder(ctx)
+                .setAudioAttributes(
+                    AudioAttributes.Builder()
+                        .setUsage(C.USAGE_MEDIA)
+                        .setContentType(C.AUDIO_CONTENT_TYPE_MOVIE)
+                        .build(),
+                    true
+                )
+                .build()
+        } else null
     }
 
     DisposableEffect(exoPlayer) {

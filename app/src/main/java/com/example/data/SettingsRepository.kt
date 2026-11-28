@@ -11,6 +11,7 @@ import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import com.example.model.AlertVoicePersona
 import com.example.model.AnimationIntensity
 import com.example.model.AppLanguage
 import com.example.model.AudioEqPreset
@@ -74,6 +75,8 @@ class SettingsRepository(private val context: Context) {
         val OVERSPEED_KMH = intPreferencesKey("overspeed_kmh")
         val ALERT_LIGHTS = booleanPreferencesKey("alert_lights")
         val VOICE_VOL = intPreferencesKey("voice_vol")
+        val ALERT_VOICE_PERSONA = stringPreferencesKey("alert_voice_persona")
+        val ALERT_SPEECH_RATE = floatPreferencesKey("alert_speech_rate")
         val SMART_ALERT_FILTER = booleanPreferencesKey("smart_alert_filter")
         val QUIET_HOURS = booleanPreferencesKey("quiet_hours")
         val QUIET_START = intPreferencesKey("quiet_start")
@@ -97,6 +100,19 @@ class SettingsRepository(private val context: Context) {
         val WEATHER_LON = doublePreferencesKey("weather_lon")
         val CUSTOM_BG_URI = stringPreferencesKey("custom_bg_uri")
         val SAVED_BRIGHTNESS = intPreferencesKey("saved_brightness")
+        val LOCKED_BRIGHTNESS_LEVEL = intPreferencesKey("locked_brightness_level")
+        val TOP_BAR_SCALE = floatPreferencesKey("top_bar_scale")
+        val TOP_BAR_CLOCK = booleanPreferencesKey("top_bar_clock")
+        val TOP_BAR_MEDIA = booleanPreferencesKey("top_bar_media")
+        val TOP_BAR_AMBIENT = booleanPreferencesKey("top_bar_ambient")
+        val TOP_BAR_USB = booleanPreferencesKey("top_bar_usb")
+        val TOP_BAR_GPS = booleanPreferencesKey("top_bar_gps")
+        val TOP_BAR_WIFI = booleanPreferencesKey("top_bar_wifi")
+        val TOP_BAR_BT = booleanPreferencesKey("top_bar_bt")
+        val TOP_BAR_NAV = booleanPreferencesKey("top_bar_nav")
+        val TOP_BAR_DIAG = booleanPreferencesKey("top_bar_diag")
+        val TOP_BAR_SETTINGS = booleanPreferencesKey("top_bar_settings")
+        val TOP_BAR_FACTORY = booleanPreferencesKey("top_bar_factory")
     }
 
     private fun readFromPreferences(p: Preferences): LauncherSettings = LauncherSettings(
@@ -123,6 +139,19 @@ class SettingsRepository(private val context: Context) {
         preferredMediaSource = enumOrDefault(p[Keys.PREFERRED_MEDIA], MediaSourceType.RADIO),
         audioEqPreset = enumOrDefault(p[Keys.AUDIO_EQ_PRESET], AudioEqPreset.STANDARD),
         preventAutoBrightnessDim = p[Keys.PREVENT_AUTO_DIM] ?: true,
+        lockedBrightnessLevel = p[Keys.LOCKED_BRIGHTNESS_LEVEL] ?: -1,
+        topBarElementScale = (p[Keys.TOP_BAR_SCALE] ?: 1.0f).coerceIn(0.80f, 1.15f),
+        topBarShowClock = p[Keys.TOP_BAR_CLOCK] ?: true,
+        topBarShowMediaPill = p[Keys.TOP_BAR_MEDIA] ?: true,
+        topBarShowAmbientTemp = p[Keys.TOP_BAR_AMBIENT] ?: true,
+        topBarShowUsb = p[Keys.TOP_BAR_USB] ?: true,
+        topBarShowGps = p[Keys.TOP_BAR_GPS] ?: true,
+        topBarShowWifi = p[Keys.TOP_BAR_WIFI] ?: true,
+        topBarShowBluetooth = p[Keys.TOP_BAR_BT] ?: true,
+        topBarShowNav = p[Keys.TOP_BAR_NAV] ?: true,
+        topBarShowDiagnostics = p[Keys.TOP_BAR_DIAG] ?: true,
+        topBarShowSettings = p[Keys.TOP_BAR_SETTINGS] ?: true,
+        topBarShowFactoryExit = p[Keys.TOP_BAR_FACTORY] ?: true,
         experimentalBtAcquireEnabled = p[Keys.EXP_BT_ACQUIRE] ?: false,
         experimentalAmRdsEnabled = p[Keys.EXP_AM_RDS] ?: false,
         experimentalCallControlEnabled = p[Keys.EXP_CALL_CTRL] ?: false,
@@ -141,6 +170,8 @@ class SettingsRepository(private val context: Context) {
         overspeedThresholdKmh = p[Keys.OVERSPEED_KMH] ?: 120,
         alertLightsLeftOnEnabled = p[Keys.ALERT_LIGHTS] ?: true,
         alertVoiceVolumePercent = p[Keys.VOICE_VOL] ?: 85,
+        alertVoicePersona = enumOrDefault(p[Keys.ALERT_VOICE_PERSONA], AlertVoicePersona.NEURAL_FEMALE),
+        alertSpeechRate = (p[Keys.ALERT_SPEECH_RATE] ?: 1.08f).coerceIn(0.85f, 1.45f),
         smartAlertFilteringEnabled = p[Keys.SMART_ALERT_FILTER] ?: true,
         quietHoursEnabled = p[Keys.QUIET_HOURS] ?: false,
         quietStartHour = p[Keys.QUIET_START] ?: 23,
@@ -196,6 +227,19 @@ class SettingsRepository(private val context: Context) {
             prefs[Keys.PREFERRED_MEDIA] = next.preferredMediaSource.name
             prefs[Keys.AUDIO_EQ_PRESET] = next.audioEqPreset.name
             prefs[Keys.PREVENT_AUTO_DIM] = next.preventAutoBrightnessDim
+            prefs[Keys.LOCKED_BRIGHTNESS_LEVEL] = next.lockedBrightnessLevel
+            prefs[Keys.TOP_BAR_SCALE] = next.topBarElementScale.coerceIn(0.80f, 1.15f)
+            prefs[Keys.TOP_BAR_CLOCK] = next.topBarShowClock
+            prefs[Keys.TOP_BAR_MEDIA] = next.topBarShowMediaPill
+            prefs[Keys.TOP_BAR_AMBIENT] = next.topBarShowAmbientTemp
+            prefs[Keys.TOP_BAR_USB] = next.topBarShowUsb
+            prefs[Keys.TOP_BAR_GPS] = next.topBarShowGps
+            prefs[Keys.TOP_BAR_WIFI] = next.topBarShowWifi
+            prefs[Keys.TOP_BAR_BT] = next.topBarShowBluetooth
+            prefs[Keys.TOP_BAR_NAV] = next.topBarShowNav
+            prefs[Keys.TOP_BAR_DIAG] = next.topBarShowDiagnostics
+            prefs[Keys.TOP_BAR_SETTINGS] = next.topBarShowSettings
+            prefs[Keys.TOP_BAR_FACTORY] = next.topBarShowFactoryExit
             prefs[Keys.EXP_BT_ACQUIRE] = next.experimentalBtAcquireEnabled
             prefs[Keys.EXP_AM_RDS] = next.experimentalAmRdsEnabled
             prefs[Keys.EXP_CALL_CTRL] = next.experimentalCallControlEnabled
@@ -214,6 +258,8 @@ class SettingsRepository(private val context: Context) {
             prefs[Keys.OVERSPEED_KMH] = next.overspeedThresholdKmh
             prefs[Keys.ALERT_LIGHTS] = next.alertLightsLeftOnEnabled
             prefs[Keys.VOICE_VOL] = next.alertVoiceVolumePercent
+            prefs[Keys.ALERT_VOICE_PERSONA] = next.alertVoicePersona.name
+            prefs[Keys.ALERT_SPEECH_RATE] = next.alertSpeechRate.coerceIn(0.85f, 1.45f)
             prefs[Keys.SMART_ALERT_FILTER] = next.smartAlertFilteringEnabled
             prefs[Keys.QUIET_HOURS] = next.quietHoursEnabled
             prefs[Keys.QUIET_START] = next.quietStartHour

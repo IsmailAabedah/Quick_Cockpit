@@ -8,6 +8,8 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.media.AudioManager
+import android.media.session.MediaSessionManager
+import android.os.Build
 import android.os.SystemClock
 import android.provider.Settings
 import android.view.KeyEvent
@@ -248,17 +250,21 @@ class BluetoothRepository(
         if (current == 3) return@withContext 3
 
         try {
+            logicRepository.setSourceId(3)
+        } catch (_: Throwable) {
+        }
+        try {
             val intent = Intent("net.easyconn.a2dp.acquire").apply {
                 setPackage("com.zhonghong.bluetooth")
             }
             context.sendBroadcast(intent)
-            diagnostics.log("BluetoothRepository", "INFO", "Sent net.easyconn.a2dp.acquire (currentSource=$current)")
+            diagnostics.log("BluetoothRepository", "INFO", "Requested BT source=3 + net.easyconn.a2dp.acquire (prevSource=$current)")
         } catch (t: Throwable) {
             diagnostics.log("BluetoothRepository", "WARN", "Failed sending net.easyconn.a2dp.acquire: ${t.message}")
         }
 
-        // Wait up to 2000ms for Logic getSourceId == 3
-        repeat(20) {
+        // Wait up to 1000ms for Logic getSourceId == 3
+        repeat(10) {
             delay(100L)
             val polled = logicRepository.querySourceIdSync() ?: logicRepository.state.value.sourceId
             if (polled == 3) {
@@ -269,6 +275,12 @@ class BluetoothRepository(
         val finalSrc = logicRepository.querySourceIdSync() ?: logicRepository.state.value.sourceId
         diagnostics.log("BluetoothRepository", "WARN", "Timeout waiting source=3 after acquire (source=$finalSrc)")
         finalSrc
+    }
+
+    fun acquireA2dpSource() {
+        scope.launch(ioDispatcher) {
+            ensureBtSourceWithHandshake()
+        }
     }
 
     private suspend fun sendAudioManagerKeyPair(keyCode: Int): Boolean {
@@ -287,12 +299,43 @@ class BluetoothRepository(
         }
     }
 
+    private fun tryActiveMediaSessionAction(action: (android.media.session.MediaController.TransportControls) -> Unit): Boolean {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.LOLLIPOP) return false
+        return try {
+            val msm = context.getSystemService(Context.MEDIA_SESSION_SERVICE) as? MediaSessionManager ?: return false
+            val controllers = msm.getActiveSessions(null)
+            var handled = false
+            controllers.forEach { controller ->
+                runCatching {
+                    action(controller.transportControls)
+                    handled = true
+                }
+            }
+            handled
+        } catch (_: SecurityException) {
+            false
+        } catch (_: Throwable) {
+            false
+        }
+    }
+
     fun dispatchMediaKey(keyCode: Int, withHandshake: Boolean = true): Boolean {
         scope.launch(ioDispatcher) {
             if (withHandshake) {
                 ensureBtSourceWithHandshake()
             }
-            sendAudioManagerKeyPair(keyCode)
+            val ok = sendAudioManagerKeyPair(keyCode)
+            if (!ok) {
+                tryActiveMediaSessionAction { controls ->
+                    when (keyCode) {
+                        KeyEvent.KEYCODE_MEDIA_NEXT -> controls.skipToNext()
+                        KeyEvent.KEYCODE_MEDIA_PREVIOUS -> controls.skipToPrevious()
+                        KeyEvent.KEYCODE_MEDIA_STOP -> controls.stop()
+                        KeyEvent.KEYCODE_MEDIA_PAUSE -> controls.pause()
+                        KeyEvent.KEYCODE_MEDIA_PLAY -> controls.play()
+                    }
+                }
+            }
         }
         return true
     }
@@ -300,29 +343,86 @@ class BluetoothRepository(
     fun playPause(): Boolean {
         scope.launch(ioDispatcher) {
             ensureBtSourceWithHandshake()
-            val wasActive = runCatching { audioManager.isMusicActive }.getOrDefault(_state.value.audioManagerMusicActive)
+            val amWasActive = runCatching { audioManager.isMusicActive }.getOrDefault(_state.value.audioManagerMusicActive)
+            // MCU A2DP audio bypasses Android AudioFlinger so isMusicActive often stays false;
+            // track effective state across both AudioManager and BtState.isPlaying.
+            val wasPlaying = _state.value.isPlaying || amWasActive
             val sent = sendAudioManagerKeyPair(KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE) // 85
             if (sent) {
                 delay(180L)
-                val nowActive = runCatching { audioManager.isMusicActive }.getOrDefault(wasActive)
-                if (nowActive == wasActive) {
-                    val fallbackCode = if (wasActive) KeyEvent.KEYCODE_MEDIA_PAUSE else KeyEvent.KEYCODE_MEDIA_PLAY // 127 / 126
-                    diagnostics.log("BluetoothRepository", "INFO", "Key 85 did not flip audio active ($wasActive); sending fallback $fallbackCode")
+                val amNowActive = runCatching { audioManager.isMusicActive }.getOrDefault(amWasActive)
+                if (amNowActive == amWasActive) {
+                    val fallbackCode = if (wasPlaying) KeyEvent.KEYCODE_MEDIA_PAUSE else KeyEvent.KEYCODE_MEDIA_PLAY // 127 / 126
+                    diagnostics.log("BluetoothRepository", "INFO", "Key 85 fallback $fallbackCode (wasPlaying=$wasPlaying, amActive=$amNowActive)")
                     sendAudioManagerKeyPair(fallbackCode)
                     delay(120L)
                 }
+            } else {
+                tryActiveMediaSessionAction { controls ->
+                    if (wasPlaying) controls.pause() else controls.play()
+                }
             }
-            val finalActive = runCatching { audioManager.isMusicActive }.getOrDefault(!wasActive)
+            val amFinal = runCatching { audioManager.isMusicActive }.getOrDefault(false)
+            val nextPlaying = if (amFinal != amWasActive) amFinal else !wasPlaying
             _state.value = _state.value.copy(
-                audioManagerMusicActive = finalActive,
-                isPlaying = finalActive
+                audioManagerMusicActive = amFinal,
+                isPlaying = nextPlaying
             )
         }
         return true
     }
 
-    fun next(): Boolean = dispatchMediaKey(KeyEvent.KEYCODE_MEDIA_NEXT, withHandshake = true) // 87
-    fun previous(): Boolean = dispatchMediaKey(KeyEvent.KEYCODE_MEDIA_PREVIOUS, withHandshake = true) // 88
+    fun stopPlayback(): Boolean {
+        scope.launch(ioDispatcher) {
+            ensureBtSourceWithHandshake()
+            val sentStop = sendAudioManagerKeyPair(KeyEvent.KEYCODE_MEDIA_STOP) // 86
+            delay(80L)
+            sendAudioManagerKeyPair(KeyEvent.KEYCODE_MEDIA_PAUSE) // 127
+            if (!sentStop) {
+                tryActiveMediaSessionAction { controls ->
+                    controls.stop()
+                    controls.pause()
+                }
+            }
+            _state.value = _state.value.copy(
+                audioManagerMusicActive = false,
+                isPlaying = false
+            )
+        }
+        return true
+    }
+
+    fun next(): Boolean {
+        scope.launch(ioDispatcher) {
+            ensureBtSourceWithHandshake()
+            val ok = sendAudioManagerKeyPair(KeyEvent.KEYCODE_MEDIA_NEXT) // 87
+            if (!ok) {
+                tryActiveMediaSessionAction { it.skipToNext() }
+            }
+            val amActive = runCatching { audioManager.isMusicActive }.getOrDefault(false)
+            _state.value = _state.value.copy(
+                audioManagerMusicActive = amActive,
+                isPlaying = if (amActive) true else _state.value.isPlaying
+            )
+        }
+        return true
+    }
+
+    fun previous(): Boolean {
+        scope.launch(ioDispatcher) {
+            ensureBtSourceWithHandshake()
+            val ok = sendAudioManagerKeyPair(KeyEvent.KEYCODE_MEDIA_PREVIOUS) // 88
+            if (!ok) {
+                tryActiveMediaSessionAction { it.skipToPrevious() }
+            }
+            val amActive = runCatching { audioManager.isMusicActive }.getOrDefault(false)
+            _state.value = _state.value.copy(
+                audioManagerMusicActive = amActive,
+                isPlaying = if (amActive) true else _state.value.isPlaying
+            )
+        }
+        return true
+    }
 
     /**
      * Opt-in experimental factory A2DP acquire with previous-source capture for rollback.

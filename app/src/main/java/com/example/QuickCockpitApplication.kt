@@ -31,6 +31,7 @@ import com.example.vehicle.VehicleDataCoordinator
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
 
 class QuickCockpitApplication : Application() {
 
@@ -73,7 +74,8 @@ class QuickCockpitApplication : Application() {
             usbMediaRepository = usbMediaRepository,
             bluetoothRepository = bluetoothRepository,
             radioRepository = radioRepository,
-            scope = appScope
+            scope = appScope,
+            context = this
         )
     }
 
@@ -119,6 +121,11 @@ class QuickCockpitApplication : Application() {
         diagnostics.attachContext(this, appVersion = versionName, packageName = packageName)
         installUncaughtCrashLogger()
 
+        arabicAudioManager.onExternalSourceDuckChanged = { ducked ->
+            appScope.launch(Dispatchers.IO) {
+                mcuRepository.setDuckingActive(ducked)
+            }
+        }
         vehicleCoordinator.start()
         mediaCoordinator.start()
         appCatalogRepository.start()

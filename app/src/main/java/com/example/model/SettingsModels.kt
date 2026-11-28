@@ -85,6 +85,11 @@ enum class OdometerPreference {
     BCM_ONLY
 }
 
+enum class AlertVoicePersona {
+    NEURAL_FEMALE,
+    NEURAL_MALE
+}
+
 data class LauncherSettings(
     val layout: DashboardLayoutType = DashboardLayoutType.LUXURY_COCKPIT,
     val palette: ThemePalette = ThemePalette.MIDNIGHT_LUXURY,
@@ -109,6 +114,19 @@ data class LauncherSettings(
     val preferredMediaSource: MediaSourceType = MediaSourceType.RADIO,
     val audioEqPreset: AudioEqPreset = AudioEqPreset.STANDARD,
     val preventAutoBrightnessDim: Boolean = true,
+    val lockedBrightnessLevel: Int = -1,
+    val topBarElementScale: Float = 1.0f,
+    val topBarShowClock: Boolean = true,
+    val topBarShowMediaPill: Boolean = true,
+    val topBarShowAmbientTemp: Boolean = true,
+    val topBarShowUsb: Boolean = true,
+    val topBarShowGps: Boolean = true,
+    val topBarShowWifi: Boolean = true,
+    val topBarShowBluetooth: Boolean = true,
+    val topBarShowNav: Boolean = true,
+    val topBarShowDiagnostics: Boolean = true,
+    val topBarShowSettings: Boolean = true,
+    val topBarShowFactoryExit: Boolean = true,
     val experimentalBtAcquireEnabled: Boolean = false,
     val experimentalAmRdsEnabled: Boolean = false,
     val experimentalCallControlEnabled: Boolean = false,
@@ -127,6 +145,8 @@ data class LauncherSettings(
     val overspeedThresholdKmh: Int = 120,
     val alertLightsLeftOnEnabled: Boolean = true,
     val alertVoiceVolumePercent: Int = 85,
+    val alertVoicePersona: AlertVoicePersona = AlertVoicePersona.NEURAL_FEMALE,
+    val alertSpeechRate: Float = 1.08f,
     val smartAlertFilteringEnabled: Boolean = true,
     val quietHoursEnabled: Boolean = false,
     val quietStartHour: Int = 23,

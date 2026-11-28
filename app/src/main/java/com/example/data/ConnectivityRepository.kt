@@ -8,6 +8,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.content.pm.PackageManager
+import android.database.ContentObserver
 import android.location.Location
 import android.location.LocationListener
 import android.location.LocationManager
@@ -17,6 +18,9 @@ import android.net.Uri
 import android.net.wifi.WifiManager
 import android.os.Build
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
+import android.os.SystemClock
 import android.provider.Settings
 import androidx.core.content.ContextCompat
 import com.example.model.ConnectivityState
@@ -38,6 +42,22 @@ class ConnectivityRepository(
 ) {
     private val _state = MutableStateFlow(ConnectivityState())
     val state: StateFlow<ConnectivityState> = _state.asStateFlow()
+
+    private val _screenBrightness = MutableStateFlow(readScreenBrightness())
+    val screenBrightness: StateFlow<Int> = _screenBrightness.asStateFlow()
+
+    @Volatile
+    private var brightnessLockEnabled: Boolean = false
+    @Volatile
+    private var lockedTargetBrightness: Int? = null
+    @Volatile
+    private var lastSelfBrightnessWriteMs: Long = 0L
+
+    private val brightnessObserver = object : ContentObserver(Handler(Looper.getMainLooper())) {
+        override fun onChange(selfChange: Boolean) {
+            onSystemBrightnessChanged()
+        }
+    }
 
     private val wifiManager: WifiManager? by lazy {
         context.applicationContext.getSystemService(Context.WIFI_SERVICE) as? WifiManager
@@ -100,6 +120,16 @@ class ConnectivityRepository(
             } catch (_: Throwable) {
             }
         }
+        try {
+            val cr = context.contentResolver
+            Settings.System.getUriFor(Settings.System.SCREEN_BRIGHTNESS)?.let {
+                cr.registerContentObserver(it, false, brightnessObserver)
+            }
+            Settings.System.getUriFor(Settings.System.SCREEN_BRIGHTNESS_MODE)?.let {
+                cr.registerContentObserver(it, false, brightnessObserver)
+            }
+        } catch (_: Throwable) {
+        }
         refreshState()
     }
 
@@ -110,6 +140,10 @@ class ConnectivityRepository(
         }
         try {
             locationManager?.removeUpdates(locationListener)
+        } catch (_: Throwable) {
+        }
+        try {
+            context.contentResolver.unregisterContentObserver(brightnessObserver)
         } catch (_: Throwable) {
         }
     }
@@ -314,15 +348,50 @@ class ConnectivityRepository(
         }
     }
 
-    fun applyBrightnessLock(preventAutoDim: Boolean): Boolean {
+    fun setBrightnessLockTarget(enabled: Boolean, targetBrightness: Int?) {
+        brightnessLockEnabled = enabled
+        if (enabled && targetBrightness != null && targetBrightness in 20..255) {
+            lockedTargetBrightness = targetBrightness
+        } else if (!enabled) {
+            lockedTargetBrightness = null
+        }
+    }
+
+    private fun onSystemBrightnessChanged() {
+        val current = readScreenBrightness()
+        if (brightnessLockEnabled) {
+            val target = lockedTargetBrightness
+            val withinSelfWriteWindow = (SystemClock.elapsedRealtime() - lastSelfBrightnessWriteMs) < 300L
+            if (!withinSelfWriteWindow && target != null && target in 20..255 && canWriteSystemSettings()) {
+                val mode = runCatching {
+                    Settings.System.getInt(context.contentResolver, Settings.System.SCREEN_BRIGHTNESS_MODE)
+                }.getOrNull()
+                if (current != target || mode != Settings.System.SCREEN_BRIGHTNESS_MODE_MANUAL) {
+                    diagnostics?.log("ConnectivityRepository", "INFO", "Re-enforcing locked brightness=$target (external=$current, mode=$mode)")
+                    setScreenBrightness(target, lockManualMode = true)
+                    return
+                }
+            }
+        }
+        _screenBrightness.value = current
+    }
+
+    fun applyBrightnessLock(preventAutoDim: Boolean, targetBrightness: Int? = lockedTargetBrightness): Boolean {
+        setBrightnessLockTarget(preventAutoDim, targetBrightness)
         if (!canWriteSystemSettings()) return false
         return try {
             if (preventAutoDim) {
+                lastSelfBrightnessWriteMs = SystemClock.elapsedRealtime()
                 Settings.System.putInt(
                     context.contentResolver,
                     Settings.System.SCREEN_BRIGHTNESS_MODE,
                     Settings.System.SCREEN_BRIGHTNESS_MODE_MANUAL
                 )
+                val target = (targetBrightness ?: lockedTargetBrightness)?.takeIf { it in 20..255 }
+                if (target != null) {
+                    Settings.System.putInt(context.contentResolver, Settings.System.SCREEN_BRIGHTNESS, target)
+                    _screenBrightness.value = target
+                }
             }
             true
         } catch (_: Throwable) {
@@ -331,12 +400,16 @@ class ConnectivityRepository(
     }
 
     fun setScreenBrightness(value: Int, lockManualMode: Boolean = true): Boolean {
+        val clamped = value.coerceIn(20, 255)
+        if (lockManualMode) {
+            lockedTargetBrightness = clamped
+        }
         if (!canWriteSystemSettings()) {
             diagnostics?.log("ConnectivityRepository", "WARN", "WRITE_SETTINGS permission not granted for brightness")
             return false
         }
-        val clamped = value.coerceIn(20, 255)
         return try {
+            lastSelfBrightnessWriteMs = SystemClock.elapsedRealtime()
             if (lockManualMode) {
                 Settings.System.putInt(
                     context.contentResolver,
@@ -345,6 +418,7 @@ class ConnectivityRepository(
                 )
             }
             Settings.System.putInt(context.contentResolver, Settings.System.SCREEN_BRIGHTNESS, clamped)
+            _screenBrightness.value = clamped
             true
         } catch (t: Throwable) {
             diagnostics?.log("ConnectivityRepository", "WARN", "Brightness write failed: ${t.message}")

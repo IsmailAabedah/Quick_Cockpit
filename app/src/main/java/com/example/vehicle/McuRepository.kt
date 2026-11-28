@@ -18,6 +18,8 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import org.json.JSONObject
 import java.nio.charset.StandardCharsets
 
@@ -70,6 +72,8 @@ class McuRepository(
     val hardKeyEvents: SharedFlow<HardKeyEvent> = _hardKeyEvents.asSharedFlow()
 
     private var savedInitialSoundSnapshot: Map<String, Int>? = null
+    private val duckMutex = Mutex()
+    private var savedPreDuckVolume: Int? = null
 
     @Volatile
     private var mcuBinder: IBinder? = null
@@ -88,20 +92,18 @@ class McuRepository(
                 val domain = data.readInt()
                 val cmd = data.readInt()
                 val arg = data.readInt()
-                if (domain == DOMAIN_HARD_KEY && cmd == 3 && arg == 4) {
-                    // Remaining payload contains integers [2, 0, 2, X]
-                    val ints = IntArray(4)
-                    var readOk = true
-                    for (i in 0 until 4) {
-                        if (data.dataAvail() >= 4) {
-                            ints[i] = data.readInt()
-                        } else {
-                            readOk = false
-                            break
-                        }
+                if (domain == DOMAIN_HARD_KEY) {
+                    val remaining = mutableListOf<Int>()
+                    while (data.dataAvail() >= 4 && remaining.size < 8) {
+                        remaining.add(data.readInt())
                     }
-                    if (readOk) {
-                        val rawCode = ints[3] and 0xFF
+                    val rawCode = when {
+                        cmd == 3 && arg == 4 && remaining.size >= 4 -> remaining[3] and 0xFF
+                        remaining.isNotEmpty() -> remaining.last() and 0xFF
+                        arg > 0 -> arg and 0xFF
+                        else -> 0
+                    }
+                    if (rawCode > 0) {
                         _hardKeyEvents.tryEmit(HardKeyEvent(rawCode, System.currentTimeMillis()))
                     }
                 }
@@ -257,6 +259,29 @@ class McuRepository(
         delay(450L)
         readDomain2Sound()
         return allOk
+    }
+
+    suspend fun setDuckingActive(ducked: Boolean): Boolean = duckMutex.withLock {
+        val currentSettings = _audioSettings.value
+        if (!currentSettings.isMcuReachable) return@withLock false
+        if (ducked) {
+            if (savedPreDuckVolume != null || currentSettings.isMuted || currentSettings.volume <= 2) {
+                return@withLock false
+            }
+            val curVol = currentSettings.volume
+            val duckedVol = (curVol * 0.45f).toInt().coerceIn(1, curVol - 1)
+            savedPreDuckVolume = curVol
+            val ok = sendInfoRaw(DOMAIN_SOUND, JSONObject().put("SYS_VOL", duckedVol).toString())
+            if (!ok) {
+                savedPreDuckVolume = null
+            }
+            ok
+        } else {
+            val restoreVol = savedPreDuckVolume ?: return@withLock false
+            savedPreDuckVolume = null
+            val ok = sendInfoRaw(DOMAIN_SOUND, JSONObject().put("SYS_VOL", restoreVol).toString())
+            ok
+        }
     }
 
     suspend fun sendRadioCommand(domain: Int, payload: JSONObject): Boolean {

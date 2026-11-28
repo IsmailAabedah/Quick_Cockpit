@@ -23,8 +23,8 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.VolumeUp
 import androidx.compose.material.icons.filled.Search
-import androidx.compose.material.icons.filled.VolumeUp
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DropdownMenu
@@ -56,6 +56,7 @@ import androidx.compose.ui.unit.dp
 import com.example.alerts.ArabicAudioClip
 import com.example.alerts.ArabicTtsStatus
 import com.example.data.SteeringMappingEntity
+import com.example.model.AlertVoicePersona
 import com.example.model.AnimationIntensity
 import com.example.model.AppInfo
 import com.example.model.AppLanguage
@@ -78,6 +79,7 @@ import com.example.ui.components.CockpitSectionHeader
 import com.example.ui.components.LocalCockpitMetrics
 import com.example.ui.strings.CockpitStrings
 import com.example.ui.theme.CockpitColors
+import java.util.Locale
 
 @Composable
 fun SettingsScreen(
@@ -138,7 +140,7 @@ fun SettingsScreen(
             "سمة ثيم لون تخطيط عداد سكون توقف شاشة theme layout gauge screensaver",
             "لغة أرقام تقويم سرعة ضغط طقس ميل هجري language numeral calendar unit weather",
             "صوت باس توازن توزيع سطوع خفوت معادل راديو بلوتوث شاشة audio eq bass treble brightness dim",
-            "تنبيه صوت عربي حزام باب صندوق فرامل سرعة ذكي alert voice seatbelt door tpms overspeed",
+            "تنبيه صوت عربي حزام باب صندوق فرامل سرعة ذكي نطق نبرة speech rate persona alert voice seatbelt door tpms overspeed",
             "ملاحة خريطة زر عائم طوارئ مصنع تطبيقات navigation floating return exit",
             "مقود عجلة أزرار تحكم steering wheel key mode",
             "عداد مسافة خصوصية رحلة سجل تفريغ إعادة ضبط odometer trip privacy reset"
@@ -248,7 +250,8 @@ fun SettingsScreen(
                                 onUpdateSettings = onUpdateSettings,
                                 onPreviewLayout = onPreviewLayout,
                                 onApplyLayout = onApplyLayout,
-                                onLaunchScreensaver = onLaunchScreensaver
+                                onLaunchScreensaver = onLaunchScreensaver,
+                                onRefreshWeather = onRefreshWeather
                             )
                         }
                         1 -> item {
@@ -629,7 +632,8 @@ private fun AppearanceSection(
     onUpdateSettings: ((LauncherSettings) -> LauncherSettings) -> Unit,
     onPreviewLayout: (DashboardLayoutType) -> Unit,
     onApplyLayout: (DashboardLayoutType) -> Unit,
-    onLaunchScreensaver: () -> Unit
+    onLaunchScreensaver: () -> Unit,
+    onRefreshWeather: () -> Unit
 ) {
     val lang = settings.language
     val primary = MaterialTheme.colorScheme.primary
@@ -754,7 +758,10 @@ private fun AppearanceSection(
         SettingSwitch(
             when (lang) { AppLanguage.AR -> "إظهار حرارة الطقس بالشريط العلوي"; AppLanguage.EN -> "Show Weather Temp"; AppLanguage.FA -> "نمایش دمای هوا در نوار بالا" },
             settings.showWeatherCard
-        ) { v -> onUpdateSettings { it.copy(showWeatherCard = v) } }
+        ) { v ->
+            onUpdateSettings { it.copy(showWeatherCard = v) }
+            if (v) onRefreshWeather()
+        }
         SettingSwitch(
             when (lang) { AppLanguage.AR -> "إظهار بطاقة الموسيقى بالرئيسية"; AppLanguage.EN -> "Show Media Card"; AppLanguage.FA -> "نمایش کارت پخش در خانه" },
             settings.showMediaCard
@@ -767,6 +774,61 @@ private fun AppearanceSection(
             strings.screensaverDisableDrivingLabel,
             settings.screensaverDisableWhileDriving
         ) { v -> onUpdateSettings { it.copy(screensaverDisableWhileDriving = v) } }
+
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(12.dp))
+                .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.36f))
+                .border(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f), RoundedCornerShape(12.dp))
+                .padding(10.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            Text(strings.topBarSectionTitle, fontWeight = FontWeight.Bold, color = primary)
+            Text(
+                text = "${strings.topBarScaleLabel}: ${(settings.topBarElementScale * 100).toInt()}%",
+                fontWeight = FontWeight.SemiBold
+            )
+            Slider(
+                value = settings.topBarElementScale,
+                onValueChange = { v -> onUpdateSettings { it.copy(topBarElementScale = v.coerceIn(0.80f, 1.15f)) } },
+                valueRange = 0.80f..1.15f,
+                modifier = Modifier.testTag("topbar_scale_slider")
+            )
+            SettingSwitchWithTag(strings.topBarClockLabel, settings.topBarShowClock, "topbar_toggle_clock") { v ->
+                onUpdateSettings { it.copy(topBarShowClock = v) }
+            }
+            SettingSwitchWithTag(strings.topBarMediaLabel, settings.topBarShowMediaPill, "topbar_toggle_media") { v ->
+                onUpdateSettings { it.copy(topBarShowMediaPill = v) }
+            }
+            SettingSwitchWithTag(strings.topBarAmbientLabel, settings.topBarShowAmbientTemp, "topbar_toggle_ambient") { v ->
+                onUpdateSettings { it.copy(topBarShowAmbientTemp = v) }
+            }
+            SettingSwitchWithTag(strings.topBarUsbLabel, settings.topBarShowUsb, "topbar_toggle_usb") { v ->
+                onUpdateSettings { it.copy(topBarShowUsb = v) }
+            }
+            SettingSwitchWithTag(strings.topBarGpsLabel, settings.topBarShowGps, "topbar_toggle_gps") { v ->
+                onUpdateSettings { it.copy(topBarShowGps = v) }
+            }
+            SettingSwitchWithTag(strings.topBarWifiLabel, settings.topBarShowWifi, "topbar_toggle_wifi") { v ->
+                onUpdateSettings { it.copy(topBarShowWifi = v) }
+            }
+            SettingSwitchWithTag(strings.topBarBtLabel, settings.topBarShowBluetooth, "topbar_toggle_bt") { v ->
+                onUpdateSettings { it.copy(topBarShowBluetooth = v) }
+            }
+            SettingSwitchWithTag(strings.topBarNavLabel, settings.topBarShowNav, "topbar_toggle_nav") { v ->
+                onUpdateSettings { it.copy(topBarShowNav = v) }
+            }
+            SettingSwitchWithTag(strings.topBarDiagLabel, settings.topBarShowDiagnostics, "topbar_toggle_diag") { v ->
+                onUpdateSettings { it.copy(topBarShowDiagnostics = v) }
+            }
+            SettingSwitchWithTag(strings.topBarSettingsLabel, settings.topBarShowSettings, "topbar_toggle_settings") { v ->
+                onUpdateSettings { it.copy(topBarShowSettings = v) }
+            }
+            SettingSwitchWithTag(strings.topBarFactoryLabel, settings.topBarShowFactoryExit, "topbar_toggle_factory") { v ->
+                onUpdateSettings { it.copy(topBarShowFactoryExit = v) }
+            }
+        }
 
         Text(strings.screensaverTimeoutLabel, fontWeight = FontWeight.SemiBold)
         Row(modifier = Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -1043,6 +1105,34 @@ private fun AlertsVoiceSection(
             when (lang) { AppLanguage.AR -> "تحية بدء التشغيل"; AppLanguage.EN -> "Startup Greeting"; AppLanguage.FA -> "خوشامدگویی شروع" },
             settings.startupGreetingEnabled
         ) { v -> onUpdateSettings { it.copy(startupGreetingEnabled = v) } }
+        Text(strings.alertVoicePersonaLabel, fontWeight = FontWeight.SemiBold)
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FilterChip(
+                selected = settings.alertVoicePersona == AlertVoicePersona.NEURAL_FEMALE,
+                onClick = { onUpdateSettings { it.copy(alertVoicePersona = AlertVoicePersona.NEURAL_FEMALE) } },
+                label = { Text(strings.alertVoiceFemaleLabel) },
+                modifier = Modifier.testTag("alert_voice_female_chip")
+            )
+            FilterChip(
+                selected = settings.alertVoicePersona == AlertVoicePersona.NEURAL_MALE,
+                onClick = { onUpdateSettings { it.copy(alertVoicePersona = AlertVoicePersona.NEURAL_MALE) } },
+                label = { Text(strings.alertVoiceMaleLabel) },
+                modifier = Modifier.testTag("alert_voice_male_chip")
+            )
+        }
+        Text("${strings.alertSpeechRateLabel}: ${String.format(Locale.US, "%.2fx", settings.alertSpeechRate)}")
+        Slider(
+            value = settings.alertSpeechRate,
+            onValueChange = { v -> onUpdateSettings { it.copy(alertSpeechRate = v.coerceIn(0.85f, 1.45f)) } },
+            valueRange = 0.85f..1.45f,
+            modifier = Modifier.testTag("alert_speech_rate_slider")
+        )
+        Text("${when (lang) { AppLanguage.AR -> "مستوى صوت التنبيهات"; AppLanguage.EN -> "Voice Volume"; AppLanguage.FA -> "شدت صدای هشدار" }}: ${settings.alertVoiceVolumePercent}%")
+        Slider(
+            value = settings.alertVoiceVolumePercent.toFloat(),
+            onValueChange = { v -> onUpdateSettings { it.copy(alertVoiceVolumePercent = v.toInt()) } },
+            valueRange = 10f..100f
+        )
         SettingSwitch(
             when (lang) { AppLanguage.AR -> "تنبيه فتح الأبواب"; AppLanguage.EN -> "Door Open Alerts"; AppLanguage.FA -> "هشدار باز بودن درب‌ها" },
             settings.alertDoorEnabled
@@ -1119,12 +1209,6 @@ private fun AlertsVoiceSection(
             onValueChange = { v -> onUpdateSettings { it.copy(overspeedThresholdKmh = v.toInt()) } },
             valueRange = 80f..180f
         )
-        Text("${when (lang) { AppLanguage.AR -> "مستوى صوت التنبيهات"; AppLanguage.EN -> "Voice Volume"; AppLanguage.FA -> "شدت صدای هشدار" }}: ${settings.alertVoiceVolumePercent}%")
-        Slider(
-            value = settings.alertVoiceVolumePercent.toFloat(),
-            onValueChange = { v -> onUpdateSettings { it.copy(alertVoiceVolumePercent = v.toInt()) } },
-            valueRange = 10f..100f
-        )
         SettingSwitch(
             "${when (lang) { AppLanguage.AR -> "ساعات الهدوء"; AppLanguage.EN -> "Quiet Hours"; AppLanguage.FA -> "ساعات سکوت" }} (${settings.quietStartHour}:00–${settings.quietEndHour}:00)",
             settings.quietHoursEnabled
@@ -1146,8 +1230,8 @@ private fun AlertsVoiceSection(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text(clip.spokenTextAr)
-                Icon(Icons.Filled.VolumeUp, contentDescription = strings.testArabicVoiceBtn, tint = MaterialTheme.colorScheme.primary)
+                Text(clip.labelAr)
+                Icon(Icons.AutoMirrored.Filled.VolumeUp, contentDescription = strings.testArabicVoiceBtn, tint = MaterialTheme.colorScheme.primary)
             }
         }
     }
@@ -1252,6 +1336,60 @@ private fun SteeringMappingSection(
             }
         }
 
+        if (lastHardKeyCode != null) {
+            val existing = mappings.firstOrNull { it.mcuCode == lastHardKeyCode }
+            val currentLastAction = remember(existing?.actionName) {
+                existing?.let { runCatching { SteeringButtonAction.valueOf(it.actionName) }.getOrNull() }
+                    ?: SteeringButtonAction.NONE
+            }
+            val labelName = existing?.defaultName ?: when (lang) {
+                AppLanguage.AR -> "زر مقود مخصص ($lastHardKeyCode)"
+                AppLanguage.EN -> "Custom Key ($lastHardKeyCode)"
+                AppLanguage.FA -> "کلید سفارشی ($lastHardKeyCode)"
+            }
+            var assignExpanded by remember(lastHardKeyCode) { mutableStateOf(false) }
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.14f))
+                    .border(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.45f), RoundedCornerShape(10.dp))
+                    .padding(horizontal = 10.dp, vertical = 6.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = when (lang) {
+                        AppLanguage.AR -> "تخصيص الزر المضغوط (#$lastHardKeyCode)"
+                        AppLanguage.EN -> "Assign Pressed Key (#$lastHardKeyCode)"
+                        AppLanguage.FA -> "تخصیص کلید فشرده‌شده (#$lastHardKeyCode)"
+                    },
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.primary
+                )
+                Box {
+                    Button(
+                        onClick = { assignExpanded = true },
+                        modifier = Modifier.testTag("steering_assign_last_key_btn")
+                    ) {
+                        Text(steeringActionLabel(currentLastAction, lang))
+                    }
+                    DropdownMenu(expanded = assignExpanded, onDismissRequest = { assignExpanded = false }) {
+                        SteeringButtonAction.entries.forEach { action ->
+                            DropdownMenuItem(
+                                modifier = Modifier.testTag("steering_assign_action_${action.name}"),
+                                text = { Text(steeringActionLabel(action, lang)) },
+                                onClick = {
+                                    onUpdateMapping(lastHardKeyCode, labelName, action)
+                                    assignExpanded = false
+                                }
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
         mappings.forEach { m ->
             var expanded by remember(m.mcuCode) { mutableStateOf(false) }
             val currentAction = remember(m.actionName) {
@@ -1341,5 +1479,26 @@ private fun SettingSwitch(label: String, checked: Boolean, onCheckedChange: (Boo
     ) {
         Text(label, modifier = Modifier.weight(1f))
         Switch(checked = checked, onCheckedChange = onCheckedChange)
+    }
+}
+
+@Composable
+private fun SettingSwitchWithTag(
+    label: String,
+    checked: Boolean,
+    tag: String,
+    onCheckedChange: (Boolean) -> Unit
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(label, modifier = Modifier.weight(1f))
+        Switch(
+            checked = checked,
+            onCheckedChange = onCheckedChange,
+            modifier = Modifier.testTag(tag)
+        )
     }
 }

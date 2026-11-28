@@ -79,7 +79,7 @@ import com.example.ui.components.CockpitStatusPill
 import com.example.ui.components.GearSelectorStrip
 import com.example.ui.components.LocalCockpitMetrics
 import com.example.ui.components.MediaCard
-import com.example.ui.components.QuickGlbVehicleViewport
+import com.example.ui.components.QuickSpriteVehicleViewport
 import com.example.ui.components.SegmentedDigitalSpeedometer
 import com.example.ui.components.hasLowOrAlertTire
 import com.example.ui.components.isAlertingOnDashboard
@@ -114,7 +114,8 @@ fun DashboardScreen(
     onNavigate: (CockpitRoute) -> Unit,
     modifier: Modifier = Modifier,
     preferredNavApp: AppInfo? = null,
-    connectivity: ConnectivityState = ConnectivityState()
+    connectivity: ConnectivityState = ConnectivityState(),
+    onMediaStop: () -> Unit = {}
 ) {
     val activeLayout = previewLayout ?: settings.layout
     val metrics = LocalCockpitMetrics.current
@@ -215,27 +216,27 @@ fun DashboardScreen(
             when (activeLayout) {
                 DashboardLayoutType.SPORT_DIGITAL -> SportDigitalLayout(
                     vehicleState, mediaState, liveTrip, odoKm, preferredNavApp, connectivity, settings, strings, unitLabel,
-                    loadAppIcon, onSelectMediaSource, onPlayPause, onNext, onPrev, onOpenFactoryMedia, onLaunchNav, onNavigate
+                    loadAppIcon, onSelectMediaSource, onPlayPause, onMediaStop, onNext, onPrev, onOpenFactoryMedia, onLaunchNav, onNavigate
                 )
                 DashboardLayoutType.LUXURY_COCKPIT -> LuxuryCockpitLayout(
                     vehicleState, mediaState, liveTrip, odoKm, pinnedApps, preferredNavApp, connectivity, settings, strings, unitLabel,
-                    loadAppIcon, onSelectMediaSource, onPlayPause, onNext, onPrev, onOpenFactoryMedia, onLaunchNav, onLaunchApp, onNavigate
+                    loadAppIcon, onSelectMediaSource, onPlayPause, onMediaStop, onNext, onPrev, onOpenFactoryMedia, onLaunchNav, onLaunchApp, onNavigate
                 )
                 DashboardLayoutType.CLASSIC_AUTOMOTIVE -> ClassicAutomotiveLayout(
                     vehicleState, mediaState, liveTrip, odoKm, preferredNavApp, connectivity, settings, strings, unitLabel,
-                    loadAppIcon, onSelectMediaSource, onPlayPause, onNext, onPrev, onOpenFactoryMedia, onLaunchNav, onNavigate
+                    loadAppIcon, onSelectMediaSource, onPlayPause, onMediaStop, onNext, onPrev, onOpenFactoryMedia, onLaunchNav, onNavigate
                 )
                 DashboardLayoutType.MINIMAL_DRIVE -> MinimalDriveLayout(
                     vehicleState, mediaState, settings, strings, unitLabel,
-                    onSelectMediaSource, onPlayPause, onNext, onPrev, onOpenFactoryMedia, onLaunchNav, onNavigate
+                    onSelectMediaSource, onPlayPause, onMediaStop, onNext, onPrev, onOpenFactoryMedia, onLaunchNav, onNavigate
                 )
                 DashboardLayoutType.INFORMATION_TRIP -> InformationTripLayout(
                     vehicleState, mediaState, liveTrip, odoKm, preferredNavApp, connectivity, settings, strings, unitLabel,
-                    loadAppIcon, onSelectMediaSource, onPlayPause, onNext, onPrev, onOpenFactoryMedia, onLaunchNav, onNavigate
+                    loadAppIcon, onSelectMediaSource, onPlayPause, onMediaStop, onNext, onPrev, onOpenFactoryMedia, onLaunchNav, onNavigate
                 )
                 DashboardLayoutType.WIDE_MEDIA -> WideMediaLayout(
                     vehicleState, mediaState, pinnedApps, settings, strings, unitLabel,
-                    loadAppIcon, onSelectMediaSource, onPlayPause, onNext, onPrev, onOpenFactoryMedia,
+                    loadAppIcon, onSelectMediaSource, onPlayPause, onMediaStop, onNext, onPrev, onOpenFactoryMedia,
                     onLaunchNav, onLaunchPhoneLink, onLaunchApp, onNavigate
                 )
             }
@@ -274,6 +275,7 @@ private fun LuxuryCockpitLayout(
     loadAppIcon: (String, String) -> Bitmap?,
     onSelectMediaSource: (MediaSourceType) -> Unit,
     onPlayPause: () -> Unit,
+    onStop: () -> Unit,
     onNext: () -> Unit,
     onPrev: () -> Unit,
     onOpenFactoryMedia: () -> Unit,
@@ -359,7 +361,7 @@ private fun LuxuryCockpitLayout(
                     modifier = Modifier.fillMaxSize(),
                     verticalArrangement = Arrangement.spacedBy(if (compact) 5.dp else 6.dp)
                 ) {
-                    QuickGlbVehicleViewport(
+                    QuickSpriteVehicleViewport(
                         vehicleState = vehicle,
                         animationIntensity = settings.animationIntensity,
                         language = settings.language,
@@ -455,6 +457,7 @@ private fun LuxuryCockpitLayout(
                     onNext = onNext,
                     onPrev = onPrev,
                     onOpenFactory = onOpenFactoryMedia,
+                    onStop = onStop,
                     modifier = Modifier.weight(1f).fillMaxWidth()
                 )
             } else {
@@ -503,6 +506,7 @@ private fun SportDigitalLayout(
     loadAppIcon: (String, String) -> Bitmap?,
     onSelectMediaSource: (MediaSourceType) -> Unit,
     onPlayPause: () -> Unit,
+    onStop: () -> Unit,
     onNext: () -> Unit,
     onPrev: () -> Unit,
     onOpenFactoryMedia: () -> Unit,
@@ -610,6 +614,7 @@ private fun SportDigitalLayout(
                     onNext = onNext,
                     onPrev = onPrev,
                     onOpenFactory = onOpenFactoryMedia,
+                    onStop = onStop,
                     modifier = Modifier.weight(1f).fillMaxWidth()
                 )
             }
@@ -631,6 +636,7 @@ private fun ClassicAutomotiveLayout(
     loadAppIcon: (String, String) -> Bitmap?,
     onSelectMediaSource: (MediaSourceType) -> Unit,
     onPlayPause: () -> Unit,
+    onStop: () -> Unit,
     onNext: () -> Unit,
     onPrev: () -> Unit,
     onOpenFactoryMedia: () -> Unit,
@@ -766,6 +772,7 @@ private fun ClassicAutomotiveLayout(
                     onNext = onNext,
                     onPrev = onPrev,
                     onOpenFactory = onOpenFactoryMedia,
+                    onStop = onStop,
                     modifier = Modifier.weight(1f).fillMaxWidth()
                 )
             }
@@ -782,6 +789,7 @@ private fun MinimalDriveLayout(
     unitLabel: String,
     onSelectMediaSource: (MediaSourceType) -> Unit,
     onPlayPause: () -> Unit,
+    onStop: () -> Unit,
     onNext: () -> Unit,
     onPrev: () -> Unit,
     onOpenFactoryMedia: () -> Unit,
@@ -858,8 +866,8 @@ private fun MinimalDriveLayout(
                         text = NumeralFormatter.formatSpeed(vehicle.speedKmh.value, settings.speedUnit, settings.numeralStyle),
                         fontFamily = DigitalSpeedFontFamily,
                         fontWeight = FontWeight.Bold,
-                        fontSize = if (compact) 42.sp else 86.sp,
-                        lineHeight = if (compact) 44.sp else 92.sp,
+                        fontSize = if (compact) 36.sp else 84.sp,
+                        lineHeight = if (compact) 38.sp else 90.sp,
                         color = MaterialTheme.colorScheme.onBackground
                     )
                     Text(
@@ -884,6 +892,7 @@ private fun MinimalDriveLayout(
                     onNext = onNext,
                     onPrev = onPrev,
                     onOpenFactory = onOpenFactoryMedia,
+                    onStop = onStop,
                     modifier = Modifier.fillMaxWidth(if (compact) 0.98f else 0.86f)
                 )
             }
@@ -905,6 +914,7 @@ private fun InformationTripLayout(
     loadAppIcon: (String, String) -> Bitmap?,
     onSelectMediaSource: (MediaSourceType) -> Unit,
     onPlayPause: () -> Unit,
+    onStop: () -> Unit,
     onNext: () -> Unit,
     onPrev: () -> Unit,
     onOpenFactoryMedia: () -> Unit,
@@ -1030,6 +1040,7 @@ private fun InformationTripLayout(
                     onNext = onNext,
                     onPrev = onPrev,
                     onOpenFactory = onOpenFactoryMedia,
+                    onStop = onStop,
                     modifier = Modifier.fillMaxWidth()
                 )
             }
@@ -1048,6 +1059,7 @@ private fun WideMediaLayout(
     loadAppIcon: (String, String) -> Bitmap?,
     onSelectMediaSource: (MediaSourceType) -> Unit,
     onPlayPause: () -> Unit,
+    onStop: () -> Unit,
     onNext: () -> Unit,
     onPrev: () -> Unit,
     onOpenFactoryMedia: () -> Unit,
@@ -1075,6 +1087,7 @@ private fun WideMediaLayout(
                 onNext = onNext,
                 onPrev = onPrev,
                 onOpenFactory = onOpenFactoryMedia,
+                onStop = onStop,
                 modifier = Modifier.weight(1f).fillMaxWidth()
             )
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {

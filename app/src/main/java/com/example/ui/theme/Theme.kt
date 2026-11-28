@@ -17,6 +17,17 @@ import com.example.model.DayNightMode
 import com.example.model.LauncherSettings
 import com.example.model.ThemePalette
 
+import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.staticCompositionLocalOf
+
+@Immutable
+data class CockpitThemeSpec(
+    val effectivePalette: ThemePalette = ThemePalette.MIDNIGHT_LUXURY,
+    val isDaylight: Boolean = false
+)
+
+val LocalCockpitThemeSpec = staticCompositionLocalOf { CockpitThemeSpec() }
+
 val CockpitShapes = Shapes(
     extraSmall = RoundedCornerShape(8.dp),
     small = RoundedCornerShape(10.dp),
@@ -191,7 +202,13 @@ fun QuickCockpitTheme(
     val dir = if (settings.language == AppLanguage.EN) LayoutDirection.Ltr else LayoutDirection.Rtl
     val typography = buildCockpitTypography(settings.language, settings.fontScale)
 
-    CompositionLocalProvider(LocalLayoutDirection provides dir) {
+    CompositionLocalProvider(
+        LocalLayoutDirection provides dir,
+        LocalCockpitThemeSpec provides CockpitThemeSpec(
+            effectivePalette = effectivePalette,
+            isDaylight = isDaylight
+        )
+    ) {
         MaterialTheme(
             colorScheme = colorScheme,
             typography = typography,

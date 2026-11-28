@@ -99,23 +99,10 @@ class MainActivity : ComponentActivity() {
 
     override fun onKeyDown(keyCode: Int, event: KeyEvent?): Boolean {
         viewModel.onUserInteraction()
-        return when (keyCode) {
-            KeyEvent.KEYCODE_MEDIA_NEXT -> {
-                viewModel.mediaNext()
-                true
-            }
-            KeyEvent.KEYCODE_MEDIA_PREVIOUS -> {
-                viewModel.mediaPrev()
-                true
-            }
-            KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE,
-            KeyEvent.KEYCODE_MEDIA_PLAY,
-            KeyEvent.KEYCODE_MEDIA_PAUSE -> {
-                viewModel.mediaPlayPause()
-                true
-            }
-            else -> super.onKeyDown(keyCode, event)
+        if (viewModel.onAndroidKeyDown(keyCode)) {
+            return true
         }
+        return super.onKeyDown(keyCode, event)
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -160,6 +147,7 @@ fun CockpitRoot(viewModel: CockpitViewModel) {
     val screensaverVisible by viewModel.screensaverVisible.collectAsStateWithLifecycle()
     val lastHardKeyCode by viewModel.lastHardKeyCode.collectAsStateWithLifecycle()
     val lockedBrightness by viewModel.lockedBrightnessOverride.collectAsStateWithLifecycle()
+    val currentBrightness by viewModel.currentBrightness.collectAsStateWithLifecycle()
 
     val activity = androidx.activity.compose.LocalActivity.current
     LaunchedEffect(lockedBrightness, settings.preventAutoBrightnessDim) {
@@ -262,6 +250,7 @@ fun CockpitRoot(viewModel: CockpitViewModel) {
                                 CockpitNavRail(
                                     currentRoute = currentRoute,
                                     strings = strings,
+                                    showSettingsShortcut = !settings.topBarShowSettings,
                                     onNavigate = { viewModel.navigateTo(it) }
                                 )
 
@@ -289,7 +278,8 @@ fun CockpitRoot(viewModel: CockpitViewModel) {
                                             onLaunchApp = { viewModel.launchApp(it) },
                                             onNavigate = { viewModel.navigateTo(it) },
                                             preferredNavApp = preferredNavApp,
-                                            connectivity = connectivity
+                                            connectivity = connectivity,
+                                            onMediaStop = { viewModel.mediaStop() }
                                         )
 
                                         CockpitRoute.NAVIGATION -> NavigationScreen(
@@ -336,8 +326,13 @@ fun CockpitRoot(viewModel: CockpitViewModel) {
                                     strings = strings,
                                     onSelectSource = { viewModel.selectMediaSource(it) },
                                     onPlayPause = { viewModel.mediaPlayPause() },
+                                    onStop = { viewModel.mediaStop() },
                                     onNext = { viewModel.mediaNext() },
                                     onPrev = { viewModel.mediaPrev() },
+                                    onBtPlayPause = { viewModel.btPlayPause() },
+                                    onBtStop = { viewModel.btStop() },
+                                    onBtNext = { viewModel.btNext() },
+                                    onBtPrev = { viewModel.btPrev() },
                                     onTuneFm = { viewModel.tuneFm(it) },
                                     onTuneAmExperimental = { viewModel.tuneAmExperimental(it) },
                                     onToggleRadioScan = { viewModel.toggleRadioScanExperimental(it) },
@@ -411,7 +406,7 @@ fun CockpitRoot(viewModel: CockpitViewModel) {
                                     navApps = navApps,
                                     steeringMappings = steeringMappings,
                                     lastHardKeyCode = lastHardKeyCode,
-                                    currentBrightness = viewModel.readScreenBrightness(),
+                                    currentBrightness = currentBrightness,
                                     hasWriteSettingsPermission = viewModel.hasWriteSettingsPermission(),
                                     hasOverlayPermission = viewModel.hasOverlayPermission(),
                                     ttsStatus = ttsStatus,

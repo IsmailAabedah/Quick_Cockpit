@@ -74,7 +74,12 @@ class AlertEngine(
             wasPowerOffOrUnknown = false
             greetingPlayedThisIgnition = true
             if (canPlayVoice(settings, vehicle, btCallPhase) && settings.startupGreetingEnabled) {
-                audioManager.playClip(ArabicAudioClip.GREETING_ISMAIL, settings.alertVoiceVolumePercent)
+                audioManager.playClip(
+                    clip = ArabicAudioClip.GREETING_ISMAIL,
+                    volumePercent = settings.alertVoiceVolumePercent,
+                    speechRate = settings.alertSpeechRate,
+                    voicePersona = settings.alertVoicePersona
+                )
             }
         }
 
@@ -155,11 +160,12 @@ class AlertEngine(
             alerts.add(ActiveAlert("handbrake", AlertType.HANDBRAKE_WHILE_MOVING, AlertSeverity.CRITICAL, "handbrake", ArabicAudioClip.HANDBRAKE.labelAr, nowMs))
         }
 
-        // Driver Seatbelt Indicator / Reminder (#1): unbuckled + (engine running or speed > 5)
+        // Driver Seatbelt Alert (#7): trigger only when placed in drive/reverse gear (D/S/R) or moving (speed > 0)
+        // Stationary P/N/idling continues to display unbuckled status pill without raising an alert.
         if (settings.alertSeatbeltEnabled &&
             canFresh &&
             vehicle.driverSeatbelt.value == SeatbeltState.UNBUCKLED &&
-            (vehicle.engineRunning.value == EngineRunningState.RUNNING || speed > 5) &&
+            (inDriveGear || speed > 0) &&
             alerts.none { it.type == AlertType.DANGEROUS_SEATBELT_WHILE_MOVING }
         ) {
             alerts.add(
@@ -309,7 +315,12 @@ class AlertEngine(
                 if (tpmsFingerprint != null && (audioCandidate.type == AlertType.TPMS_LOW_PRESSURE || audioCandidate.type == AlertType.TPMS_SENSOR_ERROR)) {
                     lastTpmsWarningFingerprint = tpmsFingerprint
                 }
-                audioManager.playClip(clip, settings.alertVoiceVolumePercent)
+                audioManager.playClip(
+                    clip = clip,
+                    volumePercent = settings.alertVoiceVolumePercent,
+                    speechRate = settings.alertSpeechRate,
+                    voicePersona = settings.alertVoicePersona
+                )
             }
         }
     }

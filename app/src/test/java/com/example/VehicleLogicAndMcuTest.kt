@@ -210,11 +210,14 @@ class VehicleLogicAndMcuTest {
         val staleTypes = engine.activeAlerts.value.map { it.type }.toSet()
         assertFalse(staleTypes.contains(AlertType.DANGEROUS_DOOR_WHILE_MOVING))
         assertFalse(staleTypes.contains(AlertType.DANGEROUS_SEATBELT_WHILE_MOVING))
+        Shadows.shadowOf(Looper.getMainLooper()).idle()
+        scope.cancel()
+        runBlocking { scope.coroutineContext[kotlinx.coroutines.Job]?.children?.forEach { it.join() } }
         db.close()
     }
 
     @Test
-    fun `AlertEngine seatbelt triggers on engine running or speed gt 5 and suppresses voice repeats`() {
+    fun `AlertEngine seatbelt stays silent in P or N and triggers on drive gear or movement`() {
         val ctx = ApplicationProvider.getApplicationContext<Context>()
         val diag = DiagnosticCenter()
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
@@ -230,38 +233,63 @@ class VehicleLogicAndMcuTest {
             dangerRepeatCooldownSec = 15
         )
 
-        // Unknown seatbelt (before frame 564) -> zero seatbelt alerts
+        // Unknown seatbelt -> zero seatbelt alerts
         val unknownBelt = VehicleState(
             providerMode = DataProviderMode.REAL,
             powerMode = SignalValue(PowerMode.IGNITION_ON, SignalStatus.LIVE, 10_000L),
             engineRunning = SignalValue(EngineRunningState.RUNNING, SignalStatus.LIVE, 10_000L),
+            gear = SignalValue(GearPosition.P, SignalStatus.LIVE, 10_000L),
             driverSeatbelt = SignalValue(SeatbeltState.UNKNOWN, SignalStatus.UNKNOWN, 0L),
-            speedKmh = SignalValue(20, SignalStatus.LIVE, 10_000L),
+            speedKmh = SignalValue(0, SignalStatus.LIVE, 10_000L),
             lastCanUpdateMs = 10_000L
         )
         engine.evaluate(unknownBelt, settings, BtCallPhase.IDLE, nowMs = 10_000L)
         assertTrue(engine.activeAlerts.value.none { it.type == AlertType.DRIVER_SEATBELT_UNBUCKLED || it.type == AlertType.DANGEROUS_SEATBELT_WHILE_MOVING })
         assertEquals(0, audio.playClipCalls)
 
-        // Unbuckled + Engine RUNNING while stationary -> warning + 1 voice alert
-        val stationaryRunning = unknownBelt.copy(
+        // Unbuckled + Engine RUNNING in Park (P) or Neutral (N) -> status shown in UI, NO alert & NO voice clip
+        val stationaryPark = unknownBelt.copy(
             speedKmh = SignalValue(0, SignalStatus.LIVE, 11_000L),
-            driverSeatbelt = SignalValue(SeatbeltState.UNBUCKLED, SignalStatus.LIVE, 11_000L)
+            gear = SignalValue(GearPosition.P, SignalStatus.LIVE, 11_000L),
+            driverSeatbelt = SignalValue(SeatbeltState.UNBUCKLED, SignalStatus.LIVE, 11_000L),
+            lastCanUpdateMs = 11_000L
         )
-        engine.evaluate(stationaryRunning, settings, BtCallPhase.IDLE, nowMs = 11_000L)
+        engine.evaluate(stationaryPark, settings, BtCallPhase.IDLE, nowMs = 11_000L)
+        assertTrue(engine.activeAlerts.value.none { it.type == AlertType.DRIVER_SEATBELT_UNBUCKLED || it.type == AlertType.DANGEROUS_SEATBELT_WHILE_MOVING })
+        assertEquals(0, audio.playClipCalls)
+
+        val stationaryNeutral = stationaryPark.copy(
+            gear = SignalValue(GearPosition.N, SignalStatus.LIVE, 11_500L),
+            lastCanUpdateMs = 11_500L
+        )
+        engine.evaluate(stationaryNeutral, settings, BtCallPhase.IDLE, nowMs = 11_500L)
+        assertTrue(engine.activeAlerts.value.none { it.type == AlertType.DRIVER_SEATBELT_UNBUCKLED || it.type == AlertType.DANGEROUS_SEATBELT_WHILE_MOVING })
+        assertEquals(0, audio.playClipCalls)
+
+        // Shifted to Drive (D) while unbuckled at 0 km/h -> warning alert + 1 voice alert
+        val shiftedDrive = stationaryPark.copy(
+            gear = SignalValue(GearPosition.D, SignalStatus.LIVE, 12_000L),
+            lastCanUpdateMs = 12_000L
+        )
+        engine.evaluate(shiftedDrive, settings, BtCallPhase.IDLE, nowMs = 12_000L)
         assertTrue(engine.activeAlerts.value.any { it.type == AlertType.DRIVER_SEATBELT_UNBUCKLED })
         assertEquals(1, audio.playClipCalls)
 
         // Accelerate > 5 km/h within 15s cooldown -> escalates visual alert to CRITICAL, suppresses repeat audio
-        val movingFast = stationaryRunning.copy(speedKmh = SignalValue(12, SignalStatus.LIVE, 15_000L))
+        val movingFast = shiftedDrive.copy(
+            speedKmh = SignalValue(12, SignalStatus.LIVE, 15_000L),
+            lastCanUpdateMs = 15_000L
+        )
         engine.evaluate(movingFast, settings, BtCallPhase.IDLE, nowMs = 15_000L)
         assertTrue(engine.activeAlerts.value.any { it.type == AlertType.DANGEROUS_SEATBELT_WHILE_MOVING })
         assertEquals(1, audio.playClipCalls)
 
-        // After cooldown (>= 15s later at 27_000ms with fresh CAN) -> critical repeat audio plays once more
-        engine.evaluate(movingFast.copy(lastCanUpdateMs = 27_000L), settings, BtCallPhase.IDLE, nowMs = 27_000L)
+        // After cooldown (>= 15s later at 28_000ms with fresh CAN) -> critical repeat audio plays once more
+        engine.evaluate(movingFast.copy(lastCanUpdateMs = 28_000L), settings, BtCallPhase.IDLE, nowMs = 28_000L)
         assertEquals(2, audio.playClipCalls)
         Shadows.shadowOf(Looper.getMainLooper()).idle()
+        scope.cancel()
+        runBlocking { scope.coroutineContext[kotlinx.coroutines.Job]?.children?.forEach { it.join() } }
         db.close()
     }
 

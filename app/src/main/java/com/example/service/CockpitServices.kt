@@ -37,6 +37,7 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlin.math.abs
@@ -77,13 +78,19 @@ data class FloatingReturnPolicyState(
     val launcherForeground: Boolean = true,
     val hasWindowFocus: Boolean = true,
     val inReverse: Boolean = false,
-    val inActiveCall: Boolean = false
+    val inActiveCall: Boolean = false,
+    val reverseExitGraceActive: Boolean = false
 ) {
     val shouldBeVisible: Boolean
-        get() = enabled && !launcherForeground && !hasWindowFocus && !inReverse && !inActiveCall
+        get() = enabled && !launcherForeground && !hasWindowFocus && !inReverse && !inActiveCall && !reverseExitGraceActive
 }
 
 object FloatingReturnController {
+    private val controllerScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    private var reverseExitGraceJob: Job? = null
+    @Volatile
+    var reverseExitGraceMs: Long = 2_200L
+
     private val _state = MutableStateFlow(FloatingReturnPolicyState())
     val state = _state.asStateFlow()
 
@@ -94,18 +101,40 @@ object FloatingReturnController {
         inReverse: Boolean? = null,
         inActiveCall: Boolean? = null
     ) {
+        val prevReverse = _state.value.inReverse
+        val nextReverse = inReverse ?: prevReverse
+        var graceActive = _state.value.reverseExitGraceActive
+
+        if (nextReverse) {
+            reverseExitGraceJob?.cancel()
+            graceActive = false
+        } else if (prevReverse && !nextReverse) {
+            graceActive = true
+            reverseExitGraceJob?.cancel()
+            val delayMs = reverseExitGraceMs
+            reverseExitGraceJob = controllerScope.launch {
+                delay(delayMs)
+                _state.update { cur ->
+                    if (!cur.inReverse) cur.copy(reverseExitGraceActive = false) else cur
+                }
+            }
+        }
+
         _state.update { cur ->
             cur.copy(
                 enabled = enabled ?: cur.enabled,
                 launcherForeground = launcherForeground ?: cur.launcherForeground,
                 hasWindowFocus = hasWindowFocus ?: cur.hasWindowFocus,
-                inReverse = inReverse ?: cur.inReverse,
-                inActiveCall = inActiveCall ?: cur.inActiveCall
+                inReverse = nextReverse,
+                inActiveCall = inActiveCall ?: cur.inActiveCall,
+                reverseExitGraceActive = if (nextReverse) false else graceActive
             )
         }
     }
 
     fun reset() {
+        reverseExitGraceJob?.cancel()
+        reverseExitGraceJob = null
         _state.value = FloatingReturnPolicyState()
     }
 }
@@ -114,13 +143,13 @@ object FloatingReturnController {
  * Smart floating return-to-launcher button.
  * Only visible outside Quick Cockpit when owner enables it and SYSTEM_ALERT_WINDOW is granted;
  * hides immediately (0ms) whenever Quick Cockpit is in the foreground, focused, in reverse gear,
- * or in an active call, and uses a 450ms show debounce so gear shifts never cause flashes.
+ * or in an active call, and suppresses transient flashes when exiting the reverse camera.
  */
 class FloatingReturnService : Service() {
     companion object {
         const val ACTION_SET_HIDDEN = "com.example.FLOATING_SET_HIDDEN"
         const val EXTRA_HIDDEN = "hidden"
-        private const val SHOW_DEBOUNCE_MS = 450L
+        private const val SHOW_DEBOUNCE_MS = 500L
     }
 
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
@@ -129,7 +158,7 @@ class FloatingReturnService : Service() {
     private var windowManager: WindowManager? = null
     private var buttonView: ImageView? = null
     private var layoutParams: WindowManager.LayoutParams? = null
-    private var forcedHidden: Boolean = false
+    private val forcedHidden = MutableStateFlow(false)
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -269,17 +298,18 @@ class FloatingReturnService : Service() {
 
     private fun observeController() {
         serviceScope.launch {
-            FloatingReturnController.state.collect { policy ->
+            combine(FloatingReturnController.state, forcedHidden) { policy, hidden ->
+                policy.shouldBeVisible && !hidden
+            }.collect { allowShow ->
                 debounceJob?.cancel()
-                val allowShow = policy.shouldBeVisible && !forcedHidden
                 if (!allowShow) {
-                    // Instantaneous 0ms hide so it never flashes inside the launcher or during gear shifts
+                    // Instantaneous 0ms hide so it never lingers inside launcher or after reverse camera exit
                     buttonView?.visibility = View.GONE
                 } else {
                     debounceJob = serviceScope.launch {
                         delay(SHOW_DEBOUNCE_MS)
                         val latest = FloatingReturnController.state.value
-                        if (latest.shouldBeVisible && !forcedHidden) {
+                        if (latest.shouldBeVisible && !forcedHidden.value) {
                             buttonView?.visibility = View.VISIBLE
                         } else {
                             buttonView?.visibility = View.GONE
@@ -292,19 +322,11 @@ class FloatingReturnService : Service() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         if (intent?.action == ACTION_SET_HIDDEN) {
-            forcedHidden = intent.getBooleanExtra(EXTRA_HIDDEN, false)
-            debounceJob?.cancel()
-            val policy = FloatingReturnController.state.value
-            if (forcedHidden || !policy.shouldBeVisible) {
+            val hidden = intent.getBooleanExtra(EXTRA_HIDDEN, false)
+            forcedHidden.value = hidden
+            if (hidden || !FloatingReturnController.state.value.shouldBeVisible) {
+                debounceJob?.cancel()
                 buttonView?.visibility = View.GONE
-            } else {
-                debounceJob = serviceScope.launch {
-                    delay(SHOW_DEBOUNCE_MS)
-                    val latest = FloatingReturnController.state.value
-                    if (!forcedHidden && latest.shouldBeVisible) {
-                        buttonView?.visibility = View.VISIBLE
-                    }
-                }
             }
         }
         return START_NOT_STICKY

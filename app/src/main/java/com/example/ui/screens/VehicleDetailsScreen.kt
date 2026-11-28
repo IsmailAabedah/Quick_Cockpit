@@ -42,7 +42,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.QuickCockpitApplication
 import com.example.data.ObdDiagnosticState
 import com.example.model.AppLanguage
@@ -58,12 +57,11 @@ import com.example.ui.components.CockpitGlassCard
 import com.example.ui.components.CockpitSectionHeader
 import com.example.ui.components.CockpitStatusPill
 import com.example.ui.components.LocalCockpitMetrics
-import com.example.ui.components.QuickGlbVehicleViewport
+import com.example.ui.components.QuickSpriteVehicleViewport
 import com.example.ui.strings.CockpitStrings
 import com.example.ui.theme.CockpitColors
 import com.example.ui.theme.DigitalSpeedFontFamily
 import com.example.ui.theme.NumeralFormatter
-import com.example.vehicle.gl3d.GlGpuCapabilityProbe
 
 @Composable
 fun VehicleDetailsScreen(
@@ -84,7 +82,6 @@ fun VehicleDetailsScreen(
     val diagnostics = remember(context) {
         (context.applicationContext as? QuickCockpitApplication)?.diagnostics
     }
-    val gpuCaps by GlGpuCapabilityProbe.state.collectAsStateWithLifecycle()
     var hoodPreviewOpen by remember { mutableStateOf(false) }
     var resetCameraToken by remember { mutableIntStateOf(0) }
 
@@ -103,7 +100,7 @@ fun VehicleDetailsScreen(
         modifier = modifier.fillMaxSize(),
         horizontalArrangement = Arrangement.spacedBy(metrics.sectionGap)
     ) {
-        // Left: Luxury 3D Saipa Quick Showroom + Interactive Controls + Quick Status Strip
+        // Left: Pre-rendered WebP Saipa Quick Showroom + Interactive Controls + Quick Status Strip
         CockpitGlassCard(
             modifier = Modifier
                 .weight(0.92f)
@@ -121,11 +118,11 @@ fun VehicleDetailsScreen(
                         AppLanguage.EN -> "Saipa Quick Automatic"
                         AppLanguage.FA -> "سايپا کوئیک اتوماتیک"
                     },
-                    badge = gpuCaps.shortBadgeText,
-                    badgeColor = if (gpuCaps.usingFallbackCanvas) CockpitColors.StatusWarning else CockpitColors.StatusGood
+                    badge = "360° HD",
+                    badgeColor = CockpitColors.StatusGood
                 )
 
-                QuickGlbVehicleViewport(
+                QuickSpriteVehicleViewport(
                     vehicleState = vehicleState,
                     animationIntensity = settings.animationIntensity,
                     hoodPreviewOpen = hoodPreviewOpen,

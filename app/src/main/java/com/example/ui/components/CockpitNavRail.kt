@@ -26,6 +26,7 @@ import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.LibraryMusic
 import androidx.compose.material.icons.filled.Phone
 import androidx.compose.material.icons.filled.Route
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -49,7 +50,8 @@ fun CockpitNavRail(
     currentRoute: CockpitRoute,
     strings: CockpitStrings,
     onNavigate: (CockpitRoute) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    showSettingsShortcut: Boolean = false
 ) {
     val metrics = LocalCockpitMetrics.current
     val showLabels = !metrics.isCompactHeight && !metrics.isCompactWidth
@@ -104,6 +106,11 @@ fun CockpitNavRail(
             }
             RailItem(Icons.Filled.Phone, strings.navPhone, currentRoute == CockpitRoute.PHONE, "nav_phone", showLabels, metrics.isCompactHeight, itemModifier) {
                 onNavigate(CockpitRoute.PHONE)
+            }
+            if (showSettingsShortcut) {
+                RailItem(Icons.Filled.Settings, strings.navSettings, currentRoute == CockpitRoute.SETTINGS, "nav_settings_rail", showLabels, metrics.isCompactHeight, itemModifier) {
+                    onNavigate(CockpitRoute.SETTINGS)
+                }
             }
         }
     }

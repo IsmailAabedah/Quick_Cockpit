@@ -264,18 +264,16 @@ class VehicleSpriteShowcaseTest {
             }
         }
 
-        // Check Midnight Luxury, Daylight Silver & Obsidian Sport on DashboardScreen
-        listOf(
-            ThemePalette.MIDNIGHT_LUXURY to DayNightMode.NIGHT,
-            ThemePalette.DAYLIGHT_SILVER to DayNightMode.DAY,
-            ThemePalette.OBSIDIAN_SPORT to DayNightMode.AUTO
-        ).forEach { (palette, mode) ->
-            composeRule.runOnUiThread {
-                settingsState = settingsState.copy(palette = palette, dayNightMode = mode)
+        // Check all 8 ThemePalettes across DAY & NIGHT on DashboardScreen
+        for (palette in ThemePalette.entries) {
+            for (mode in listOf(DayNightMode.DAY, DayNightMode.NIGHT)) {
+                composeRule.runOnUiThread {
+                    settingsState = settingsState.copy(palette = palette, dayNightMode = mode)
+                }
+                composeRule.waitForIdle()
+                composeRule.onNodeWithTag("vehicle_sprite_viewport").assertIsDisplayed()
+                composeRule.onNodeWithTag("vehicle_canvas_fallback").assertDoesNotExist()
             }
-            composeRule.waitForIdle()
-            composeRule.onNodeWithTag("vehicle_sprite_viewport").assertIsDisplayed()
-            composeRule.onNodeWithTag("vehicle_canvas_fallback").assertDoesNotExist()
         }
 
         // Switch to VehicleDetailsScreen & verify controls work cleanly without vanishing

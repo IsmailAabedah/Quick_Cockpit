@@ -1076,4 +1076,80 @@ object LocalizedStrings {
             "maint_int_fuel_filter" to "تعویض فیلتر سوخت داخلی"
         )
     )
+
+    fun settings(language: AppLanguage): SettingsUiStrings = when (language) {
+        AppLanguage.AR -> SettingsUiStrings(
+            settingsDisplayAppearance = "الشاشة والمظهر",
+            settingsAudioMedia = "الصوت والوسائط",
+            settingsLanguageWeather = "اللغة والوحدات والطقس",
+            settingsNavSteering = "الملاحة والتطبيقات والمقود",
+            settingsVehicleSystem = "المركبة والنظام والخصوصية",
+            dayNightSectionTitle = "الوضع النهاري والليلي",
+            gaugeStyleSectionTitle = "نمط عداد السرعة",
+            daylightStatusBadge = "نشط: نهاري",
+            nightStatusBadge = "نشط: ليلي",
+            autoViaHeadlightsLabel = "تلقائي عبر أنوار السيارة (ILL)",
+            autoViaClockLabel = "تلقائي عبر التوقيت المحلي",
+            voiceClipsExpandLabel = "عرض مكتبة التجارب الصوتية",
+            voiceClipsCollapseLabel = "إخفاء مكتبة التجارب الصوتية",
+            weatherQuickCitiesLabel = "مدن سريعة",
+            confirmResetTitle = "تأكيد إعادة ضبط المشغل",
+            confirmResetBody = "سيتم إرجاع جميع إعدادات المظهر والصوت والتنبيهات إلى القيم الافتراضية دون حذف سجل الصيانة. هل تريد المتابعة؟"
+        )
+        AppLanguage.EN -> SettingsUiStrings(
+            settingsDisplayAppearance = "Display & Appearance",
+            settingsAudioMedia = "Audio & Media",
+            settingsLanguageWeather = "Language, Units & Weather",
+            settingsNavSteering = "Nav, Apps & Steering",
+            settingsVehicleSystem = "Vehicle, System & Privacy",
+            dayNightSectionTitle = "Day / Night Mode",
+            gaugeStyleSectionTitle = "Speedometer Gauge Style",
+            daylightStatusBadge = "Active: Day",
+            nightStatusBadge = "Active: Night",
+            autoViaHeadlightsLabel = "Auto via Headlights (ILL)",
+            autoViaClockLabel = "Auto via Local Clock",
+            voiceClipsExpandLabel = "Show Voice Audition Library",
+            voiceClipsCollapseLabel = "Hide Voice Audition Library",
+            weatherQuickCitiesLabel = "Quick Cities",
+            confirmResetTitle = "Confirm Launcher Reset",
+            confirmResetBody = "All appearance, audio, and alert settings will return to defaults while keeping maintenance records. Continue?"
+        )
+        AppLanguage.FA -> SettingsUiStrings(
+            settingsDisplayAppearance = "نمایشگر و ظاهر",
+            settingsAudioMedia = "صدا و رسانه",
+            settingsLanguageWeather = "زبان، واحدها و آب‌وهوا",
+            settingsNavSteering = "مسیریابی، برنامه‌ها و فرمان",
+            settingsVehicleSystem = "خودرو، سیستم و حریم خصوصی",
+            dayNightSectionTitle = "حالت روز و شب",
+            gaugeStyleSectionTitle = "سبک صفحه کیلومترشمار",
+            daylightStatusBadge = "فعال: روز",
+            nightStatusBadge = "فعال: شب",
+            autoViaHeadlightsLabel = "خودکار با چراغ خودرو (ILL)",
+            autoViaClockLabel = "خودکار با ساعت محلی",
+            voiceClipsExpandLabel = "نمایش آرشیو تست صدا",
+            voiceClipsCollapseLabel = "بستن آرشیو تست صدا",
+            weatherQuickCitiesLabel = "شهرهای سریع",
+            confirmResetTitle = "تایید بازنشانی تنظیمات",
+            confirmResetBody = "تمامی تنظیمات ظاهر، صدا و هشدارها بدون حذف دفترچه سرویس به پیش‌فرض برمی‌گردد. ادامه می‌دهید؟"
+        )
+    }
 }
+
+data class SettingsUiStrings(
+    val settingsDisplayAppearance: String,
+    val settingsAudioMedia: String,
+    val settingsLanguageWeather: String,
+    val settingsNavSteering: String,
+    val settingsVehicleSystem: String,
+    val dayNightSectionTitle: String,
+    val gaugeStyleSectionTitle: String,
+    val daylightStatusBadge: String,
+    val nightStatusBadge: String,
+    val autoViaHeadlightsLabel: String,
+    val autoViaClockLabel: String,
+    val voiceClipsExpandLabel: String,
+    val voiceClipsCollapseLabel: String,
+    val weatherQuickCitiesLabel: String,
+    val confirmResetTitle: String,
+    val confirmResetBody: String
+)

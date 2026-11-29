@@ -31,10 +31,13 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.example.model.DataProviderMode
 import com.example.ui.components.CockpitAmbientBackdrop
 import com.example.ui.components.CockpitNavRail
 import com.example.ui.components.CockpitViewportMetrics
@@ -53,6 +56,7 @@ import com.example.ui.screens.VehicleDetailsScreen
 import com.example.ui.strings.LocalizedStrings
 import com.example.ui.theme.QuickCockpitTheme
 import kotlinx.coroutines.delay
+import java.util.Calendar
 
 class MainActivity : ComponentActivity() {
 
@@ -179,9 +183,11 @@ fun CockpitRoot(viewModel: CockpitViewModel) {
         }
     }
 
+    var currentHourOfDay by remember { mutableIntStateOf(Calendar.getInstance().get(Calendar.HOUR_OF_DAY)) }
     LaunchedEffect(Unit) {
         while (true) {
             delay(5_000L)
+            currentHourOfDay = Calendar.getInstance().get(Calendar.HOUR_OF_DAY)
             viewModel.checkScreensaverIdleTimeout(System.currentTimeMillis())
         }
     }
@@ -198,9 +204,15 @@ fun CockpitRoot(viewModel: CockpitViewModel) {
         viewModel.navigateBack()
     }
 
+    val hasLiveIlluminationSignal = vehicleState.lights.updatedAtMs > 0L ||
+        vehicleState.isIlluminationOn ||
+        vehicleState.providerMode == DataProviderMode.SIMULATION
+
     QuickCockpitTheme(
         settings = settings,
-        illuminationOn = vehicleState.isIlluminationOn
+        illuminationOn = vehicleState.isIlluminationOn,
+        hasLiveIlluminationSignal = hasLiveIlluminationSignal,
+        hourOfDay = currentHourOfDay
     ) {
         Scaffold(
             modifier = Modifier.fillMaxSize(),
@@ -438,7 +450,9 @@ fun CockpitRoot(viewModel: CockpitViewModel) {
                                     onResetSteeringMappings = { viewModel.resetSteeringMappings() },
                                     onClearTrips = { viewModel.clearTrips() },
                                     onClearAlerts = { viewModel.clearAlertHistory() },
-                                    onResetSettings = { viewModel.resetLauncherSettings() }
+                                    onResetSettings = { viewModel.resetLauncherSettings() },
+                                    vehicleIlluminationOn = vehicleState.isIlluminationOn,
+                                    hasLiveIlluminationSignal = hasLiveIlluminationSignal
                                 )
 
                                 CockpitRoute.DIAGNOSTICS -> DiagnosticsScreen(

@@ -34,6 +34,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.model.GaugeStyle
 import com.example.model.GearPosition
 import com.example.model.NumeralStyle
 import com.example.model.SpeedSource
@@ -44,6 +45,52 @@ import com.example.ui.theme.NumeralFormatter
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
+
+@Composable
+fun AdaptiveSpeedometer(
+    gaugeStyle: GaugeStyle,
+    speedKmh: Int?,
+    speedUnit: SpeedUnit,
+    speedSource: SpeedSource,
+    numeralStyle: NumeralStyle,
+    unitLabel: String,
+    modifier: Modifier = Modifier
+) {
+    when (gaugeStyle) {
+        GaugeStyle.CIRCULAR -> CircularSpeedometer(
+            speedKmh = speedKmh,
+            speedUnit = speedUnit,
+            speedSource = speedSource,
+            numeralStyle = numeralStyle,
+            unitLabel = unitLabel,
+            modifier = modifier
+        )
+        GaugeStyle.SEGMENTED -> SegmentedDigitalSpeedometer(
+            speedKmh = speedKmh,
+            speedUnit = speedUnit,
+            speedSource = speedSource,
+            numeralStyle = numeralStyle,
+            unitLabel = unitLabel,
+            modifier = modifier
+        )
+        GaugeStyle.DIGITAL -> DigitalHudSpeedometer(
+            speedKmh = speedKmh,
+            speedUnit = speedUnit,
+            speedSource = speedSource,
+            numeralStyle = numeralStyle,
+            unitLabel = unitLabel,
+            modifier = modifier
+        )
+        GaugeStyle.MINIMALIST -> MinimalistRingSpeedometer(
+            speedKmh = speedKmh,
+            speedUnit = speedUnit,
+            speedSource = speedSource,
+            numeralStyle = numeralStyle,
+            unitLabel = unitLabel,
+            modifier = modifier
+        )
+    }
+}
 
 @Composable
 fun CircularSpeedometer(
@@ -276,6 +323,132 @@ fun SegmentedDigitalSpeedometer(
                         .background(barColor)
                 )
             }
+        }
+    }
+}
+
+@Composable
+fun DigitalHudSpeedometer(
+    speedKmh: Int?,
+    speedUnit: SpeedUnit,
+    speedSource: SpeedSource,
+    numeralStyle: NumeralStyle,
+    unitLabel: String,
+    modifier: Modifier = Modifier
+) {
+    val primary = MaterialTheme.colorScheme.primary
+    val secondary = MaterialTheme.colorScheme.secondary
+    val formatted = NumeralFormatter.formatSpeed(speedKmh, speedUnit, numeralStyle)
+    val ratio = ((speedKmh ?: 0).coerceIn(0, 200)) / 200f
+    val animRatio by animateFloatAsState(
+        targetValue = ratio,
+        animationSpec = spring(dampingRatio = 0.85f, stiffness = Spring.StiffnessMediumLow),
+        label = "hudSpeedRatio"
+    )
+
+    Column(
+        modifier = modifier
+            .clip(RoundedCornerShape(14.dp))
+            .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.85f))
+            .border(1.dp, primary.copy(alpha = 0.35f), RoundedCornerShape(14.dp))
+            .padding(horizontal = 16.dp, vertical = 12.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center
+    ) {
+        Text(
+            text = formatted,
+            fontFamily = DigitalSpeedFontFamily,
+            fontWeight = FontWeight.ExtraBold,
+            fontSize = 62.sp,
+            color = MaterialTheme.colorScheme.onSurface
+        )
+        Text(
+            text = if (speedSource == SpeedSource.GPS) "$unitLabel • GPS" else unitLabel,
+            style = MaterialTheme.typography.titleMedium,
+            color = primary,
+            fontWeight = FontWeight.SemiBold
+        )
+        Spacer(Modifier.height(10.dp))
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(10.dp)
+                .clip(RoundedCornerShape(5.dp))
+                .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f))
+        ) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth(animRatio.coerceAtLeast(0.03f))
+                    .height(10.dp)
+                    .clip(RoundedCornerShape(5.dp))
+                    .background(Brush.horizontalGradient(listOf(primary, secondary)))
+            )
+        }
+    }
+}
+
+@Composable
+fun MinimalistRingSpeedometer(
+    speedKmh: Int?,
+    speedUnit: SpeedUnit,
+    speedSource: SpeedSource,
+    numeralStyle: NumeralStyle,
+    unitLabel: String,
+    modifier: Modifier = Modifier
+) {
+    val primary = MaterialTheme.colorScheme.primary
+    val trackColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)
+    val formatted = NumeralFormatter.formatSpeed(speedKmh, speedUnit, numeralStyle)
+    val ratio = ((speedKmh ?: 0).coerceIn(0, 200)) / 200f
+    val animRatio by animateFloatAsState(
+        targetValue = ratio,
+        animationSpec = spring(dampingRatio = 0.9f, stiffness = Spring.StiffnessMediumLow),
+        label = "minimalRingRatio"
+    )
+
+    Box(modifier = modifier, contentAlignment = Alignment.Center) {
+        Canvas(modifier = Modifier.fillMaxSize().padding(10.dp)) {
+            val minDim = size.minDimension
+            val center = Offset(size.width / 2f, size.height / 2f)
+            val stroke = minDim * 0.04f
+            val r = (minDim - stroke) / 2f
+            val tl = Offset(center.x - r, center.y - r)
+            val sz = Size(r * 2f, r * 2f)
+
+            drawArc(
+                color = trackColor,
+                startAngle = 140f,
+                sweepAngle = 260f,
+                useCenter = false,
+                topLeft = tl,
+                size = sz,
+                style = Stroke(width = stroke, cap = StrokeCap.Round)
+            )
+            if (animRatio > 0.005f) {
+                drawArc(
+                    color = primary,
+                    startAngle = 140f,
+                    sweepAngle = 260f * animRatio,
+                    useCenter = false,
+                    topLeft = tl,
+                    size = sz,
+                    style = Stroke(width = stroke, cap = StrokeCap.Round)
+                )
+            }
+        }
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Text(
+                text = formatted,
+                fontFamily = DigitalSpeedFontFamily,
+                fontWeight = FontWeight.Bold,
+                fontSize = 44.sp,
+                color = MaterialTheme.colorScheme.onSurface
+            )
+            Text(
+                text = if (speedSource == SpeedSource.GPS) "$unitLabel • GPS" else unitLabel,
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
         }
     }
 }

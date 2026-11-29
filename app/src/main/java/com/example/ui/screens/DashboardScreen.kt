@@ -72,7 +72,7 @@ import com.example.model.SeatbeltState
 import com.example.model.SpeedUnit
 import com.example.model.TpmsWheelState
 import com.example.model.VehicleState
-import com.example.ui.components.CircularSpeedometer
+import com.example.ui.components.AdaptiveSpeedometer
 import com.example.ui.components.CockpitGlassCard
 import com.example.ui.components.CockpitSectionHeader
 import com.example.ui.components.CockpitStatusPill
@@ -80,7 +80,6 @@ import com.example.ui.components.GearSelectorStrip
 import com.example.ui.components.LocalCockpitMetrics
 import com.example.ui.components.MediaCard
 import com.example.ui.components.QuickSpriteVehicleViewport
-import com.example.ui.components.SegmentedDigitalSpeedometer
 import com.example.ui.components.hasLowOrAlertTire
 import com.example.ui.components.isAlertingOnDashboard
 import com.example.ui.strings.CockpitStrings
@@ -303,13 +302,14 @@ private fun LuxuryCockpitLayout(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(if (compact) 4.dp else 6.dp)
             ) {
-                CircularSpeedometer(
+                AdaptiveSpeedometer(
+                    gaugeStyle = settings.gaugeStyle,
                     speedKmh = vehicle.speedKmh.value,
                     speedUnit = settings.speedUnit,
                     speedSource = vehicle.speedSource,
                     numeralStyle = settings.numeralStyle,
                     unitLabel = unitLabel,
-                    modifier = Modifier.weight(1f).fillMaxWidth()
+                    modifier = Modifier.weight(1f).fillMaxWidth().testTag("dashboard_speed_gauge")
                 )
                 GearSelectorStrip(
                     gear = vehicle.gear.value ?: GearPosition.UNKNOWN,
@@ -524,13 +524,14 @@ private fun SportDigitalLayout(
             modifier = Modifier.weight(1.06f).fillMaxHeight(),
             verticalArrangement = Arrangement.spacedBy(metrics.sectionGap)
         ) {
-            SegmentedDigitalSpeedometer(
+            AdaptiveSpeedometer(
+                gaugeStyle = settings.gaugeStyle,
                 speedKmh = vehicle.speedKmh.value,
                 speedUnit = settings.speedUnit,
                 speedSource = vehicle.speedSource,
                 numeralStyle = settings.numeralStyle,
                 unitLabel = unitLabel,
-                modifier = Modifier.weight(1f).fillMaxWidth()
+                modifier = Modifier.weight(1f).fillMaxWidth().testTag("dashboard_speed_gauge")
             )
             GearSelectorStrip(
                 gear = vehicle.gear.value ?: GearPosition.UNKNOWN,
@@ -659,13 +660,14 @@ private fun ClassicAutomotiveLayout(
             modifier = Modifier.weight(0.95f).fillMaxHeight(),
             contentPadding = if (compact) 6.dp else 10.dp
         ) {
-            CircularSpeedometer(
+            AdaptiveSpeedometer(
+                gaugeStyle = settings.gaugeStyle,
                 speedKmh = vehicle.speedKmh.value,
                 speedUnit = settings.speedUnit,
                 speedSource = vehicle.speedSource,
                 numeralStyle = settings.numeralStyle,
                 unitLabel = unitLabel,
-                modifier = Modifier.fillMaxSize()
+                modifier = Modifier.fillMaxSize().testTag("dashboard_speed_gauge")
             )
         }
 

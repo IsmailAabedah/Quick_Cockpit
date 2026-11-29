@@ -8,6 +8,8 @@ import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.LayoutDirection
@@ -16,9 +18,7 @@ import com.example.model.AppLanguage
 import com.example.model.DayNightMode
 import com.example.model.LauncherSettings
 import com.example.model.ThemePalette
-
-import androidx.compose.runtime.Immutable
-import androidx.compose.runtime.staticCompositionLocalOf
+import java.util.Calendar
 
 @Immutable
 data class CockpitThemeSpec(
@@ -36,167 +36,54 @@ val CockpitShapes = Shapes(
     extraLarge = RoundedCornerShape(20.dp)
 )
 
+/**
+ * Resolves real Day/Night polarity independently of theme palette:
+ * - DAY: always light mode
+ * - NIGHT: always dark mode
+ * - AUTO: uses live vehicle illumination signal (headlights / ILL wire) when available,
+ *         switching to Night when illumination is ON and Day when illumination is OFF;
+ *         falls back to local clock hours (06:00..18:59 Day, 19:00..05:59 Night) if no CAN/MCU signal yet.
+ */
+fun resolveDaylightState(
+    dayNightMode: DayNightMode,
+    illuminationOn: Boolean,
+    hasLiveIlluminationSignal: Boolean = false,
+    hourOfDay: Int = Calendar.getInstance().get(Calendar.HOUR_OF_DAY)
+): Boolean = when (dayNightMode) {
+    DayNightMode.DAY -> true
+    DayNightMode.NIGHT -> false
+    DayNightMode.AUTO -> when {
+        illuminationOn -> false
+        hasLiveIlluminationSignal -> true
+        else -> hourOfDay in 6..18
+    }
+}
+
 @Composable
 fun QuickCockpitTheme(
     settings: LauncherSettings,
     illuminationOn: Boolean,
+    hasLiveIlluminationSignal: Boolean = false,
+    hourOfDay: Int = Calendar.getInstance().get(Calendar.HOUR_OF_DAY),
     content: @Composable () -> Unit
 ) {
-    val isDaylight = when (settings.dayNightMode) {
-        DayNightMode.DAY -> true
-        DayNightMode.NIGHT -> false
-        DayNightMode.AUTO -> settings.palette == ThemePalette.DAYLIGHT_SILVER && !illuminationOn
-    }
+    val isDaylight = resolveDaylightState(
+        dayNightMode = settings.dayNightMode,
+        illuminationOn = illuminationOn,
+        hasLiveIlluminationSignal = hasLiveIlluminationSignal,
+        hourOfDay = hourOfDay
+    )
 
     val effectivePalette = when (settings.dayNightMode) {
-        DayNightMode.DAY -> if (settings.palette == ThemePalette.CUSTOM_ACCENT) ThemePalette.CUSTOM_ACCENT else ThemePalette.DAYLIGHT_SILVER
+        DayNightMode.DAY -> settings.palette
         DayNightMode.NIGHT -> if (settings.palette == ThemePalette.DAYLIGHT_SILVER) ThemePalette.MIDNIGHT_LUXURY else settings.palette
-        DayNightMode.AUTO -> if (settings.palette == ThemePalette.DAYLIGHT_SILVER && illuminationOn) ThemePalette.MIDNIGHT_LUXURY else settings.palette
+        DayNightMode.AUTO -> settings.palette
     }
 
-    val colorScheme: ColorScheme = when (effectivePalette) {
-        ThemePalette.OBSIDIAN_SPORT -> darkColorScheme(
-            primary = CockpitColors.SportPrimary,
-            onPrimary = Color.White,
-            secondary = CockpitColors.SportAccent,
-            onSecondary = Color.Black,
-            tertiary = CockpitColors.StatusWarning,
-            background = CockpitColors.SportBg,
-            onBackground = Color(0xFFF8FAFC),
-            surface = CockpitColors.SportSurface,
-            onSurface = Color(0xFFF8FAFC),
-            surfaceVariant = CockpitColors.SportSurfaceAlt,
-            onSurfaceVariant = Color(0xFFCBD5E1),
-            outline = CockpitColors.SportBorder,
-            outlineVariant = CockpitColors.SportBorder,
-            error = CockpitColors.StatusCritical
-        )
-        ThemePalette.ROYAL_SAPPHIRE -> darkColorScheme(
-            primary = CockpitColors.SapphirePrimary,
-            onPrimary = Color(0xFF041024),
-            secondary = CockpitColors.SapphireAccent,
-            onSecondary = Color.Black,
-            tertiary = CockpitColors.StatusGood,
-            background = CockpitColors.SapphireBg,
-            onBackground = Color(0xFFF1F5F9),
-            surface = CockpitColors.SapphireSurface,
-            onSurface = Color(0xFFF1F5F9),
-            surfaceVariant = CockpitColors.SapphireSurfaceAlt,
-            onSurfaceVariant = Color(0xFFBFDBFE),
-            outline = CockpitColors.SapphireBorder,
-            outlineVariant = CockpitColors.SapphireBorder,
-            error = CockpitColors.StatusCritical
-        )
-        ThemePalette.CHAMPAGNE_TITANIUM -> darkColorScheme(
-            primary = CockpitColors.TitaniumPrimary,
-            onPrimary = Color(0xFF1F1609),
-            secondary = CockpitColors.TitaniumAccent,
-            onSecondary = Color.Black,
-            tertiary = CockpitColors.StatusGood,
-            background = CockpitColors.TitaniumBg,
-            onBackground = Color(0xFFFAF6F0),
-            surface = CockpitColors.TitaniumSurface,
-            onSurface = Color(0xFFFAF6F0),
-            surfaceVariant = CockpitColors.TitaniumSurfaceAlt,
-            onSurfaceVariant = Color(0xFFD6CEC2),
-            outline = CockpitColors.TitaniumBorder,
-            outlineVariant = CockpitColors.TitaniumBorder,
-            error = CockpitColors.StatusCritical
-        )
-        ThemePalette.CARBON_AMBER -> darkColorScheme(
-            primary = CockpitColors.CarbonPrimary,
-            onPrimary = Color(0xFF1B1102),
-            secondary = CockpitColors.CarbonAccent,
-            onSecondary = Color.Black,
-            tertiary = CockpitColors.StatusGood,
-            background = CockpitColors.CarbonBg,
-            onBackground = Color(0xFFF8FAFC),
-            surface = CockpitColors.CarbonSurface,
-            onSurface = Color(0xFFF8FAFC),
-            surfaceVariant = CockpitColors.CarbonSurfaceAlt,
-            onSurfaceVariant = Color(0xFFCBD5E1),
-            outline = CockpitColors.CarbonBorder,
-            outlineVariant = CockpitColors.CarbonBorder,
-            error = CockpitColors.StatusCritical
-        )
-        ThemePalette.DAYLIGHT_SILVER -> lightColorScheme(
-            primary = CockpitColors.DayPrimary,
-            onPrimary = Color.White,
-            secondary = CockpitColors.StatusWarning,
-            onSecondary = Color.Black,
-            tertiary = CockpitColors.StatusGood,
-            background = CockpitColors.DayBg,
-            onBackground = CockpitColors.DayOnBg,
-            surface = CockpitColors.DaySurface,
-            onSurface = CockpitColors.DayOnBg,
-            surfaceVariant = CockpitColors.DaySurfaceAlt,
-            onSurfaceVariant = Color(0xFF334155),
-            outline = CockpitColors.DayBorder,
-            outlineVariant = CockpitColors.DayBorder,
-            error = CockpitColors.StatusCritical
-        )
-        ThemePalette.EMERALD_DRIVE -> darkColorScheme(
-            primary = CockpitColors.EmeraldPrimary,
-            onPrimary = Color.Black,
-            secondary = CockpitColors.EmeraldAccent,
-            onSecondary = Color.Black,
-            tertiary = CockpitColors.StatusWarning,
-            background = CockpitColors.EmeraldBg,
-            onBackground = Color(0xFFECFDF5),
-            surface = CockpitColors.EmeraldSurface,
-            onSurface = Color(0xFFECFDF5),
-            surfaceVariant = CockpitColors.EmeraldSurfaceAlt,
-            onSurfaceVariant = Color(0xFFA7F3D0),
-            outline = CockpitColors.EmeraldBorder,
-            outlineVariant = CockpitColors.EmeraldBorder,
-            error = CockpitColors.StatusCritical
-        )
-        ThemePalette.CUSTOM_ACCENT -> {
-            val accent = Color(settings.customAccentHex)
-            if (isDaylight) {
-                lightColorScheme(
-                    primary = accent,
-                    background = CockpitColors.DayBg,
-                    onBackground = CockpitColors.DayOnBg,
-                    surface = CockpitColors.DaySurface,
-                    onSurface = CockpitColors.DayOnBg,
-                    surfaceVariant = CockpitColors.DaySurfaceAlt,
-                    onSurfaceVariant = Color(0xFF334155),
-                    outline = CockpitColors.DayBorder,
-                    outlineVariant = CockpitColors.DayBorder
-                )
-            } else {
-                darkColorScheme(
-                    primary = accent,
-                    onPrimary = Color.Black,
-                    secondary = CockpitColors.MidnightAccent,
-                    background = CockpitColors.MidnightBg,
-                    onBackground = Color(0xFFF8FAFC),
-                    surface = CockpitColors.MidnightSurface,
-                    onSurface = Color(0xFFF8FAFC),
-                    surfaceVariant = CockpitColors.MidnightSurfaceAlt,
-                    onSurfaceVariant = Color(0xFFCBD5E1),
-                    outline = CockpitColors.MidnightBorder,
-                    outlineVariant = CockpitColors.MidnightBorder
-                )
-            }
-        }
-        ThemePalette.MIDNIGHT_LUXURY -> darkColorScheme(
-            primary = CockpitColors.MidnightPrimary,
-            onPrimary = Color(0xFF041423),
-            secondary = CockpitColors.MidnightAccent,
-            onSecondary = Color.Black,
-            tertiary = CockpitColors.StatusGood,
-            background = CockpitColors.MidnightBg,
-            onBackground = Color(0xFFF8FAFC),
-            surface = CockpitColors.MidnightSurface,
-            onSurface = Color(0xFFF8FAFC),
-            surfaceVariant = CockpitColors.MidnightSurfaceAlt,
-            onSurfaceVariant = Color(0xFFCBD5E1),
-            outline = CockpitColors.MidnightBorder,
-            outlineVariant = CockpitColors.MidnightBorder,
-            error = CockpitColors.StatusCritical
-        )
+    val colorScheme: ColorScheme = if (isDaylight) {
+        buildDaylightScheme(effectivePalette, settings.customAccentHex)
+    } else {
+        buildNightScheme(effectivePalette, settings.customAccentHex)
     }
 
     val dir = if (settings.language == AppLanguage.EN) LayoutDirection.Ltr else LayoutDirection.Rtl
@@ -214,6 +101,173 @@ fun QuickCockpitTheme(
             typography = typography,
             shapes = CockpitShapes,
             content = content
+        )
+    }
+}
+
+private fun buildDaylightScheme(palette: ThemePalette, customAccentHex: Long): ColorScheme {
+    val (primary, secondary) = when (palette) {
+        ThemePalette.OBSIDIAN_SPORT -> Color(0xFFDC2626) to Color(0xFF0284C7)
+        ThemePalette.ROYAL_SAPPHIRE -> Color(0xFF2563EB) to Color(0xFFD97706)
+        ThemePalette.CHAMPAGNE_TITANIUM -> Color(0xFFB45309) to Color(0xFF475569)
+        ThemePalette.CARBON_AMBER -> Color(0xFFD97706) to Color(0xFF0284C7)
+        ThemePalette.EMERALD_DRIVE -> Color(0xFF059669) to Color(0xFF0D9488)
+        ThemePalette.CUSTOM_ACCENT -> Color(customAccentHex) to CockpitColors.DayPrimary
+        ThemePalette.MIDNIGHT_LUXURY, ThemePalette.DAYLIGHT_SILVER -> CockpitColors.DayPrimary to Color(0xFFD97706)
+    }
+    return lightColorScheme(
+        primary = primary,
+        onPrimary = Color.White,
+        primaryContainer = primary.copy(alpha = 0.14f),
+        onPrimaryContainer = primary,
+        secondary = secondary,
+        onSecondary = Color.White,
+        tertiary = CockpitColors.StatusGood,
+        background = CockpitColors.DayBg,
+        onBackground = CockpitColors.DayOnBg,
+        surface = CockpitColors.DaySurface,
+        onSurface = CockpitColors.DayOnBg,
+        surfaceVariant = CockpitColors.DaySurfaceAlt,
+        surfaceContainerHighest = Color(0xFFCBD5E1),
+        surfaceContainerHigh = Color(0xFFE2E8F0),
+        onSurfaceVariant = Color(0xFF334155),
+        outline = Color(0xFF64748B),
+        outlineVariant = Color(0xFF94A3B8),
+        error = CockpitColors.StatusCritical,
+        onError = Color.White
+    )
+}
+
+private fun buildNightScheme(palette: ThemePalette, customAccentHex: Long): ColorScheme {
+    // Crisp high-visibility dark outline & switch container tones prevent inactive/off buttons from blending in
+    val visibleSlateOutline = Color(0xFF526680)
+    return when (palette) {
+        ThemePalette.OBSIDIAN_SPORT -> darkColorScheme(
+            primary = CockpitColors.SportPrimary,
+            onPrimary = Color.White,
+            secondary = CockpitColors.SportAccent,
+            onSecondary = Color.Black,
+            tertiary = CockpitColors.StatusWarning,
+            background = CockpitColors.SportBg,
+            onBackground = Color(0xFFF8FAFC),
+            surface = CockpitColors.SportSurface,
+            onSurface = Color(0xFFF8FAFC),
+            surfaceVariant = CockpitColors.SportSurfaceAlt,
+            surfaceContainerHighest = Color(0xFF2B2E42),
+            surfaceContainerHigh = Color(0xFF232638),
+            onSurfaceVariant = Color(0xFFCBD5E1),
+            outline = visibleSlateOutline,
+            outlineVariant = CockpitColors.SportBorder,
+            error = CockpitColors.StatusCritical
+        )
+        ThemePalette.ROYAL_SAPPHIRE -> darkColorScheme(
+            primary = CockpitColors.SapphirePrimary,
+            onPrimary = Color(0xFF041024),
+            secondary = CockpitColors.SapphireAccent,
+            onSecondary = Color.Black,
+            tertiary = CockpitColors.StatusGood,
+            background = CockpitColors.SapphireBg,
+            onBackground = Color(0xFFF1F5F9),
+            surface = CockpitColors.SapphireSurface,
+            onSurface = Color(0xFFF1F5F9),
+            surfaceVariant = CockpitColors.SapphireSurfaceAlt,
+            surfaceContainerHighest = Color(0xFF1F335E),
+            surfaceContainerHigh = Color(0xFF18284B),
+            onSurfaceVariant = Color(0xFFBFDBFE),
+            outline = visibleSlateOutline,
+            outlineVariant = CockpitColors.SapphireBorder,
+            error = CockpitColors.StatusCritical
+        )
+        ThemePalette.CHAMPAGNE_TITANIUM -> darkColorScheme(
+            primary = CockpitColors.TitaniumPrimary,
+            onPrimary = Color(0xFF1F1609),
+            secondary = CockpitColors.TitaniumAccent,
+            onSecondary = Color.Black,
+            tertiary = CockpitColors.StatusGood,
+            background = CockpitColors.TitaniumBg,
+            onBackground = Color(0xFFFAF6F0),
+            surface = CockpitColors.TitaniumSurface,
+            onSurface = Color(0xFFFAF6F0),
+            surfaceVariant = CockpitColors.TitaniumSurfaceAlt,
+            surfaceContainerHighest = Color(0xFF332D25),
+            surfaceContainerHigh = Color(0xFF29241E),
+            onSurfaceVariant = Color(0xFFD6CEC2),
+            outline = Color(0xFF6B5E4E),
+            outlineVariant = CockpitColors.TitaniumBorder,
+            error = CockpitColors.StatusCritical
+        )
+        ThemePalette.CARBON_AMBER -> darkColorScheme(
+            primary = CockpitColors.CarbonPrimary,
+            onPrimary = Color(0xFF1B1102),
+            secondary = CockpitColors.CarbonAccent,
+            onSecondary = Color.Black,
+            tertiary = CockpitColors.StatusGood,
+            background = CockpitColors.CarbonBg,
+            onBackground = Color(0xFFF8FAFC),
+            surface = CockpitColors.CarbonSurface,
+            onSurface = Color(0xFFF8FAFC),
+            surfaceVariant = CockpitColors.CarbonSurfaceAlt,
+            surfaceContainerHighest = Color(0xFF29303B),
+            surfaceContainerHigh = Color(0xFF212731),
+            onSurfaceVariant = Color(0xFFCBD5E1),
+            outline = visibleSlateOutline,
+            outlineVariant = CockpitColors.CarbonBorder,
+            error = CockpitColors.StatusCritical
+        )
+        ThemePalette.EMERALD_DRIVE -> darkColorScheme(
+            primary = CockpitColors.EmeraldPrimary,
+            onPrimary = Color.Black,
+            secondary = CockpitColors.EmeraldAccent,
+            onSecondary = Color.Black,
+            tertiary = CockpitColors.StatusWarning,
+            background = CockpitColors.EmeraldBg,
+            onBackground = Color(0xFFECFDF5),
+            surface = CockpitColors.EmeraldSurface,
+            onSurface = Color(0xFFECFDF5),
+            surfaceVariant = CockpitColors.EmeraldSurfaceAlt,
+            surfaceContainerHighest = Color(0xFF1A463C),
+            surfaceContainerHigh = Color(0xFF143830),
+            onSurfaceVariant = Color(0xFFA7F3D0),
+            outline = Color(0xFF47786B),
+            outlineVariant = CockpitColors.EmeraldBorder,
+            error = CockpitColors.StatusCritical
+        )
+        ThemePalette.CUSTOM_ACCENT -> {
+            val accent = Color(customAccentHex)
+            darkColorScheme(
+                primary = accent,
+                onPrimary = Color.Black,
+                secondary = CockpitColors.MidnightAccent,
+                background = CockpitColors.MidnightBg,
+                onBackground = Color(0xFFF8FAFC),
+                surface = CockpitColors.MidnightSurface,
+                onSurface = Color(0xFFF8FAFC),
+                surfaceVariant = CockpitColors.MidnightSurfaceAlt,
+                surfaceContainerHighest = Color(0xFF24344E),
+                surfaceContainerHigh = Color(0xFF1D2B42),
+                onSurfaceVariant = Color(0xFFCBD5E1),
+                outline = visibleSlateOutline,
+                outlineVariant = CockpitColors.MidnightBorder,
+                error = CockpitColors.StatusCritical
+            )
+        }
+        ThemePalette.MIDNIGHT_LUXURY, ThemePalette.DAYLIGHT_SILVER -> darkColorScheme(
+            primary = CockpitColors.MidnightPrimary,
+            onPrimary = Color(0xFF041423),
+            secondary = CockpitColors.MidnightAccent,
+            onSecondary = Color.Black,
+            tertiary = CockpitColors.StatusGood,
+            background = CockpitColors.MidnightBg,
+            onBackground = Color(0xFFF8FAFC),
+            surface = CockpitColors.MidnightSurface,
+            onSurface = Color(0xFFF8FAFC),
+            surfaceVariant = CockpitColors.MidnightSurfaceAlt,
+            surfaceContainerHighest = Color(0xFF24344E),
+            surfaceContainerHigh = Color(0xFF1D2B42),
+            onSurfaceVariant = Color(0xFFCBD5E1),
+            outline = visibleSlateOutline,
+            outlineVariant = CockpitColors.MidnightBorder,
+            error = CockpitColors.StatusCritical
         )
     }
 }

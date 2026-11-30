@@ -1,24 +1,59 @@
 package com.example.vehicle.sprite
 
 import android.content.Context
+import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.Matrix
 import android.graphics.Paint
 import android.graphics.RadialGradient
 import android.graphics.RectF
 import android.graphics.Shader
 import android.os.SystemClock
+import android.view.Choreographer
 import android.view.View
 import com.example.model.AnimationIntensity
 import com.example.model.VehicleState
+import kotlin.math.abs
 import kotlin.math.roundToInt
 
+object VehicleFrameLayout {
+    fun computeFittedFrameRect(
+        vw: Float,
+        vh: Float,
+        frameWidth: Int = 640,
+        frameHeight: Int = 400,
+        out: RectF
+    ) {
+        val aspect = frameWidth.toFloat() / frameHeight.toFloat().coerceAtLeast(1f)
+        val availW = vw * 0.99f
+        val availH = vh * 0.96f
+        val fitW: Float
+        val fitH: Float
+        if (availW / availH > aspect) {
+            fitH = availH
+            fitW = fitH * aspect
+        } else {
+            fitW = availW
+            fitH = fitW / aspect
+        }
+        val left = (vw - fitW) * 0.5f
+        val top = (vh - fitH) * 0.50f
+        out.set(left, top, left + fitW, top + fitH)
+    }
+}
+
 /**
- * Pure Canvas 2D View for rendering the Saipa Quick pre-rendered WebP sprite stack.
- * - Zero OpenGL, zero external rendering dependencies.
- * - Zero per-frame allocations inside onDraw().
- * - Paced smoothly (~30fps during orbit spins, ~60fps during crisp panel cross-fades),
- *   and completely stops invalidating when idle to minimize CPU load on Android 7.1.2 head units.
+ * Pure Canvas 2D View for rendering the Quick Pack 3 (v2) pre-rendered WebP sprite stack.
+ * Implements `compose_reference.py` draw order:
+ *   0) Exact affine ground-plane chassis AO & 4-wheel tire contact shadows (ground.matrices[k])
+ *   1) Physically affine-transformed ground light pools (ground.matrices[k], drawn UNDER orbit frame)
+ *   2) Base orbit frame `orbit[k]`
+ *   3) Opened door / bonnet / boot patches (`patches[k]`)
+ *   4) Lamp glow layers (`layers[k]` + raised `bootlamp_*` tailgate lamps)
+ *
+ * Uses VSync-locked `postOnAnimation` and renders one crisp flipbook frame `k = round(y/7.5) mod 48`
+ * at alpha 1.0 (`blend=False`) with exact synchronized fallback & ±8 directional background preloading.
  */
 class VehicleSpriteCanvasView(
     context: Context,
@@ -35,32 +70,115 @@ class VehicleSpriteCanvasView(
 
     private val framePaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
     private val overlayPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
-    private val fogPaint = Paint(Paint.ANTI_ALIAS_FLAG)
+
+    private val outerPenumbraPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        shader = RadialGradient(
+            0f, 0f, 1f,
+            intArrayOf(
+                Color.argb(95, 0, 0, 0),
+                Color.argb(40, 0, 0, 0),
+                Color.TRANSPARENT
+            ),
+            floatArrayOf(0f, 0.55f, 1f),
+            Shader.TileMode.CLAMP
+        )
+    }
+
+    private val underbodyShadowPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        shader = RadialGradient(
+            0f, 0f, 1f,
+            intArrayOf(
+                Color.argb(200, 0, 0, 0),
+                Color.argb(128, 0, 0, 0),
+                Color.argb(38, 0, 0, 0),
+                Color.TRANSPARENT
+            ),
+            floatArrayOf(0f, 0.48f, 0.78f, 1f),
+            Shader.TileMode.CLAMP
+        )
+    }
+
+    private val tireShadowPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        shader = RadialGradient(
+            0f, 0f, 1f,
+            intArrayOf(
+                Color.argb(235, 0, 0, 0),
+                Color.argb(145, 0, 0, 0),
+                Color.TRANSPARENT
+            ),
+            floatArrayOf(0f, 0.52f, 1f),
+            Shader.TileMode.CLAMP
+        )
+    }
+
     private val dstFrameRect = RectF()
     private val layerDstRect = RectF()
+    private val groundMatrix = Matrix()
+    private val groundMatrixValues = FloatArray(9)
 
+    private var hasInitializedInputs = false
     private var currentVehicleState = VehicleState()
     private var currentHoodPreviewOpen = false
     private var currentAnimationIntensity = AnimationIntensity.SUBTLE
+    private var currentIsDaylight = false
     private var isPaused = false
     private var tickerScheduled = false
+    private var choreoScheduled = false
+    private var lastFrameNanos = -1L
+    private var virtualVsyncNowMs = -1L
+    private var lastTickUptimeMs = -1L
+    private var clockStalledInTest = false
     private var lastDrawPlan: SpriteDrawPlan? = null
-    private var lastFloorGlow: FloorLightingGlow? = null
-    private var cachedFogWidth = -1f
-    private var cachedFogShader: RadialGradient? = null
+    private var lastReportedAmbientGlow: FloorLightingGlow? = null
 
     private val invalidateCallback = {
         postInvalidateOnAnimation()
     }
 
-    private val tickRunnable = Runnable {
-        tickerScheduled = false
+    private val vsyncFrameCallback = Choreographer.FrameCallback { frameTimeNanos ->
+        choreoScheduled = false
         if (!isPaused && isAttachedToWindow) {
+            val sysNowMs = SystemClock.uptimeMillis()
+            val dtFromChoreo = if (lastFrameNanos > 0L && frameTimeNanos > lastFrameNanos) {
+                ((frameTimeNanos - lastFrameNanos) / 1_000_000L).coerceIn(1L, 64L)
+            } else {
+                0L
+            }
+            lastFrameNanos = frameTimeNanos
+
+            val nextNowMs = if (dtFromChoreo > 0L && virtualVsyncNowMs >= 0L) {
+                virtualVsyncNowMs + dtFromChoreo
+            } else {
+                clockStalledInTest = lastTickUptimeMs >= 0L && sysNowMs <= lastTickUptimeMs
+                sysNowMs
+            }
+            virtualVsyncNowMs = nextNowMs
+            lastTickUptimeMs = sysNowMs
+
             stateMachine.update(
                 vehicleState = currentVehicleState,
                 hoodPreviewOpen = currentHoodPreviewOpen,
                 animationIntensity = currentAnimationIntensity,
-                nowMs = SystemClock.uptimeMillis()
+                nowMs = nextNowMs
+            )
+            invalidate()
+            scheduleNextTickIfNeeded()
+        }
+    }
+
+    private val tickRunnable = Runnable {
+        tickerScheduled = false
+        if (!isPaused && isAttachedToWindow) {
+            val nowMs = SystemClock.uptimeMillis()
+            lastFrameNanos = -1L
+            virtualVsyncNowMs = nowMs
+            clockStalledInTest = lastTickUptimeMs >= 0L && nowMs <= lastTickUptimeMs
+            lastTickUptimeMs = nowMs
+            stateMachine.update(
+                vehicleState = currentVehicleState,
+                hoodPreviewOpen = currentHoodPreviewOpen,
+                animationIntensity = currentAnimationIntensity,
+                nowMs = nowMs
             )
             invalidate()
             scheduleNextTickIfNeeded()
@@ -69,75 +187,133 @@ class VehicleSpriteCanvasView(
 
     init {
         setWillNotDraw(false)
-        // Software/regular view layer performs best for simple drawBitmap composition on legacy Mali/Adreno GPUs
         isFocusable = false
+        cache.prewarmStartupFrames(manifest)
+        stateMachine.activeSchedulePathFrames()?.let { path ->
+            cache.pinSchedulePathFrames(manifest, path, stateMachine)
+        }
     }
 
     fun updateInputs(
         vehicleState: VehicleState,
         hoodPreviewOpen: Boolean,
-        animationIntensity: AnimationIntensity
+        animationIntensity: AnimationIntensity,
+        isDaylight: Boolean = currentIsDaylight
     ) {
+        val daylightChanged = isDaylight != currentIsDaylight
+        val inputsChanged = !hasInitializedInputs ||
+            vehicleState != currentVehicleState ||
+            hoodPreviewOpen != currentHoodPreviewOpen ||
+            animationIntensity != currentAnimationIntensity
+
+        if (!inputsChanged && !daylightChanged) {
+            return
+        }
+
+        hasInitializedInputs = true
         currentVehicleState = vehicleState
         currentHoodPreviewOpen = hoodPreviewOpen
         currentAnimationIntensity = animationIntensity
-        stateMachine.update(
-            vehicleState = vehicleState,
-            hoodPreviewOpen = hoodPreviewOpen,
-            animationIntensity = animationIntensity,
-            nowMs = SystemClock.uptimeMillis()
-        )
-        invalidate()
+        currentIsDaylight = isDaylight
+
+        if (inputsChanged) {
+            val nowMs = SystemClock.uptimeMillis()
+            virtualVsyncNowMs = nowMs
+            lastFrameNanos = -1L
+            stateMachine.update(
+                vehicleState = vehicleState,
+                hoodPreviewOpen = hoodPreviewOpen,
+                animationIntensity = animationIntensity,
+                nowMs = nowMs
+            )
+            stateMachine.activeSchedulePathFrames()?.let { path ->
+                cache.pinSchedulePathFrames(manifest, path, stateMachine)
+            }
+        }
+        postInvalidateOnAnimation()
         scheduleNextTickIfNeeded()
     }
 
     fun beginDrag() {
+        cancelScheduledTicks()
         stateMachine.beginDrag()
-        invalidate()
+        postInvalidateOnAnimation()
         scheduleNextTickIfNeeded()
     }
 
     fun dragHorizontal(dxPx: Float) {
+        if (abs(dxPx) < 0.05f) return
         val w = width.coerceAtLeast(1).toFloat()
-        // Dragging full view width rotates ~240° intuitively
-        val deltaDeg = -(dxPx / w) * 240f
+        val deltaDeg = -(dxPx / w) * 180f
         stateMachine.dragByAngleDelta(deltaDeg)
-        invalidate()
+        val plan = stateMachine.buildDrawPlan(manifest)
+        cache.prewarmDirectionalOrbitFrames(
+            manifest = manifest,
+            currentIndex = plan.frameA.orbitIndex,
+            directionSign = plan.motionDirectionSign,
+            aheadCount = 8,
+            stateMachine = stateMachine
+        )
+        postInvalidateOnAnimation()
     }
 
     fun endDrag() {
-        stateMachine.endDrag(SystemClock.uptimeMillis())
+        val nowMs = SystemClock.uptimeMillis()
+        virtualVsyncNowMs = nowMs
+        lastFrameNanos = -1L
+        stateMachine.endDrag(nowMs)
         stateMachine.update(
             vehicleState = currentVehicleState,
             hoodPreviewOpen = currentHoodPreviewOpen,
             animationIntensity = currentAnimationIntensity,
-            nowMs = SystemClock.uptimeMillis()
+            nowMs = nowMs
         )
-        invalidate()
+        postInvalidateOnAnimation()
         scheduleNextTickIfNeeded()
     }
 
     fun resetCamera() {
-        stateMachine.resetCamera(SystemClock.uptimeMillis())
-        invalidate()
+        val nowMs = SystemClock.uptimeMillis()
+        virtualVsyncNowMs = nowMs
+        lastFrameNanos = -1L
+        stateMachine.resetCamera(nowMs)
+        stateMachine.activeSchedulePathFrames()?.let { path ->
+            cache.pinSchedulePathFrames(manifest, path, stateMachine)
+        }
+        postInvalidateOnAnimation()
         scheduleNextTickIfNeeded()
     }
 
     fun setPaused(paused: Boolean) {
         isPaused = paused
         if (paused) {
-            removeCallbacks(tickRunnable)
-            tickerScheduled = false
+            cancelScheduledTicks()
         } else {
+            val nowMs = SystemClock.uptimeMillis()
+            virtualVsyncNowMs = nowMs
+            lastFrameNanos = -1L
             stateMachine.update(
                 vehicleState = currentVehicleState,
                 hoodPreviewOpen = currentHoodPreviewOpen,
                 animationIntensity = currentAnimationIntensity,
-                nowMs = SystemClock.uptimeMillis()
+                nowMs = nowMs
             )
-            invalidate()
+            stateMachine.activeSchedulePathFrames()?.let { path ->
+                cache.pinSchedulePathFrames(manifest, path, stateMachine)
+            }
+            postInvalidateOnAnimation()
             scheduleNextTickIfNeeded()
         }
+    }
+
+    private fun cancelScheduledTicks() {
+        removeCallbacks(tickRunnable)
+        tickerScheduled = false
+        if (choreoScheduled) {
+            Choreographer.getInstance().removeFrameCallback(vsyncFrameCallback)
+            choreoScheduled = false
+        }
+        lastFrameNanos = -1L
     }
 
     override fun onAttachedToWindow() {
@@ -146,16 +322,19 @@ class VehicleSpriteCanvasView(
     }
 
     override fun onDetachedFromWindow() {
-        removeCallbacks(tickRunnable)
-        tickerScheduled = false
+        cancelScheduledTicks()
         super.onDetachedFromWindow()
     }
 
     override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
         super.onSizeChanged(w, h, oldw, oldh)
-        computeFittedFrameRect(w.toFloat(), h.toFloat(), dstFrameRect)
-        cachedFogWidth = -1f
-        cachedFogShader = null
+        VehicleFrameLayout.computeFittedFrameRect(
+            vw = w.toFloat(),
+            vh = h.toFloat(),
+            frameWidth = manifest.frameWidth,
+            frameHeight = manifest.frameHeight,
+            out = dstFrameRect
+        )
     }
 
     override fun onDraw(canvas: Canvas) {
@@ -164,33 +343,132 @@ class VehicleSpriteCanvasView(
         val vh = height.toFloat()
         if (vw <= 4f || vh <= 4f) return
         if (dstFrameRect.isEmpty) {
-            computeFittedFrameRect(vw, vh, dstFrameRect)
+            VehicleFrameLayout.computeFittedFrameRect(
+                vw = vw,
+                vh = vh,
+                frameWidth = manifest.frameWidth,
+                frameHeight = manifest.frameHeight,
+                out = dstFrameRect
+            )
         }
 
         val plan = stateMachine.buildDrawPlan(manifest)
         lastDrawPlan = plan
-        if (plan.floorGlow != lastFloorGlow) {
-            lastFloorGlow = plan.floorGlow
-            onFloorGlowChanged?.invoke(plan.floorGlow)
+
+        // Quantize / omit per-frame yaw from backdrop callback so Compose NEVER recomposes during rotation
+        val ambientGlow = FloorLightingGlow(
+            headlightAlpha = (plan.floorGlow.headlightAlpha * 10f).roundToInt() / 10f,
+            rearAlpha = (plan.floorGlow.rearAlpha * 10f).roundToInt() / 10f,
+            frontFogAlpha = 0f,
+            leftIndicatorAlpha = if (plan.floorGlow.leftIndicatorAlpha > 0.25f) 1f else 0f,
+            rightIndicatorAlpha = if (plan.floorGlow.rightIndicatorAlpha > 0.25f) 1f else 0f,
+            facingAngleDeg = 90f
+        )
+        if (ambientGlow != lastReportedAmbientGlow) {
+            lastReportedAmbientGlow = ambientGlow
+            onFloorGlowChanged?.let { cb -> post { cb(ambientGlow) } }
         }
 
         val sx = dstFrameRect.width() / manifest.frameWidth.toFloat()
         val sy = dstFrameRect.height() / manifest.frameHeight.toFloat()
 
-        // 1. Base orbit frame
-        val baseBmp = cache.getOrbitFrameOrRequest(manifest, plan.orbitIndex, invalidateCallback)
+        val desiredK = plan.frameA.orbitIndex
+        val readyK = cache.resolveReadyOrbitIndex(manifest, desiredK, invalidateCallback)
+        if (readyK != null) {
+            val compositeFrame = if (readyK == desiredK) {
+                plan.frameA
+            } else {
+                stateMachine.buildFrameCompositePlan(manifest, readyK)
+            }
+            val baseBmp = cache.peekOrbitFrame(manifest, readyK)
+            drawFrameComposite(canvas, compositeFrame, baseBmp, sx, sy)
+        }
+
+        // Prefetch ±8 adjacent orbit frames + active overlays on background threads when moving or dragging
+        if (stateMachine.isActivelyAnimating() || stateMachine.manualOverride) {
+            cache.prewarmDirectionalOrbitFrames(
+                manifest = manifest,
+                currentIndex = desiredK,
+                directionSign = plan.motionDirectionSign,
+                aheadCount = 8,
+                stateMachine = stateMachine
+            )
+        }
+    }
+
+    private fun computeGroundMatrix(orbitIndex: Int, sx: Float, sy: Float): Boolean {
+        val m = manifest.ground.matrices.getOrNull(orbitIndex) ?: return false
+        groundMatrixValues[0] = m[0]; groundMatrixValues[1] = m[1]; groundMatrixValues[2] = m[2]
+        groundMatrixValues[3] = m[3]; groundMatrixValues[4] = m[4]; groundMatrixValues[5] = m[5]
+        groundMatrixValues[6] = 0f; groundMatrixValues[7] = 0f; groundMatrixValues[8] = 1f
+        groundMatrix.setValues(groundMatrixValues)
+        groundMatrix.postScale(sx, sy)
+        groundMatrix.postTranslate(dstFrameRect.left, dstFrameRect.top)
+        return true
+    }
+
+    private fun drawFrameComposite(
+        canvas: Canvas,
+        frame: FrameCompositePlan,
+        baseBmp: Bitmap?,
+        sx: Float,
+        sy: Float
+    ) {
+        val hasGroundMatrix = computeGroundMatrix(frame.orbitIndex, sx, sy)
+
+        // 0. Physically grounded chassis AO + 4-wheel tire contact shadows transformed onto the 3D floor plane
+        if (hasGroundMatrix) {
+            val clipSave = canvas.save()
+            canvas.clipRect(dstFrameRect)
+            canvas.concat(groundMatrix)
+
+            outerPenumbraPaint.alpha = if (currentIsDaylight) 140 else 185
+            canvas.save()
+            canvas.translate(128f, 288f)
+            canvas.scale(52f, 88f)
+            canvas.drawCircle(0f, 0f, 1f, outerPenumbraPaint)
+            canvas.restore()
+
+            underbodyShadowPaint.alpha = if (currentIsDaylight) 195 else 235
+            canvas.save()
+            canvas.translate(128f, 288f)
+            canvas.scale(36f, 74f)
+            canvas.drawCircle(0f, 0f, 1f, underbodyShadowPaint)
+            canvas.restore()
+
+            tireShadowPaint.alpha = if (currentIsDaylight) 215 else 245
+            drawTireGroundPad(canvas, 102.5f, 243f)
+            drawTireGroundPad(canvas, 153.5f, 243f)
+            drawTireGroundPad(canvas, 102.5f, 333f)
+            drawTireGroundPad(canvas, 153.5f, 333f)
+
+            canvas.restoreToCount(clipSave)
+        }
+
+        // 1. Ground light pools (drawn BEFORE orbit frame via exact 2D affine matrix from manifest)
+        if (hasGroundMatrix) {
+            val pools = frame.groundPools
+            for (i in 0 until pools.size) {
+                val poolCmd = pools[i]
+                val poolBmp = cache.getOverlayOrRequest(poolCmd.assetPath, invalidateCallback) ?: continue
+                if (poolBmp.isRecycled) continue
+                overlayPaint.alpha = (poolCmd.alpha * 255f).roundToInt().coerceIn(0, 255)
+                val clipSave = canvas.save()
+                canvas.clipRect(dstFrameRect)
+                canvas.concat(groundMatrix)
+                canvas.drawBitmap(poolBmp, 0f, 0f, overlayPaint)
+                canvas.restoreToCount(clipSave)
+            }
+        }
+
+        // 2. Base orbit frame (closed body + baked ground shadow/reflection at crisp alpha 1.0)
         if (baseBmp != null && !baseBmp.isRecycled) {
+            framePaint.alpha = 255
             canvas.drawBitmap(baseBmp, null, dstFrameRect, framePaint)
         }
 
-        // Prewarm adjacent orbit frames smoothly on background thread when animating
-        if (stateMachine.isActivelyAnimating()) {
-            cache.prewarmOrbitFrame(manifest, plan.orbitIndex + 1)
-            cache.prewarmOrbitFrame(manifest, plan.orbitIndex - 1)
-        }
-
-        // 2. Active panel patches (door/bonnet/boot)
-        val patches = plan.patches
+        // 3. Opened component patches (door / bonnet / boot across 3 smooth steps)
+        val patches = frame.patches
         for (i in 0 until patches.size) {
             val p = patches[i]
             val bmp = cache.getOverlayOrRequest(p.layer.assetPath, invalidateCallback)
@@ -206,18 +484,8 @@ class VehicleSpriteCanvasView(
             }
         }
 
-        // 3. Optional subtle front fog glow under front bumper when settled on front poses
-        val poseDeg = plan.settledPoseDeg
-        if (poseDeg != null &&
-            plan.overlayFade > 0.05f &&
-            plan.floorGlow.frontFogAlpha > 0.05f &&
-            (poseDeg == 0 || poseDeg == 45 || poseDeg == 315)
-        ) {
-            drawSubtleFrontFogGlow(canvas, poseDeg, plan.overlayFade * plan.floorGlow.frontFogAlpha, sx, sy)
-        }
-
-        // 4. Active lamps (SRC_OVER with Paint.alpha)
-        val lamps = plan.lamps
+        // 4. Lamp glow layers (body lamps + bootlamp moving tailgate lamps)
+        val lamps = frame.lamps
         for (i in 0 until lamps.size) {
             val l = lamps[i]
             val bmp = cache.getOverlayOrRequest(l.layer.assetPath, invalidateCallback)
@@ -232,100 +500,35 @@ class VehicleSpriteCanvasView(
                 canvas.drawBitmap(bmp, null, layerDstRect, overlayPaint)
             }
         }
-
-        // Prewarm step1/step2/lamp assets for current settled pose so subsequent state toggles are instant
-        if (poseDeg != null) {
-            val poseSpec = manifest.poses[poseDeg]
-            if (poseSpec != null) {
-                for (c in SpriteComponentId.entries) {
-                    if (stateMachine.panelProgressOf(c) > 0f) {
-                        poseSpec.doors[c]?.let { (s1, s2) ->
-                            cache.prewarmOverlay(s1.assetPath)
-                            cache.prewarmOverlay(s2.assetPath)
-                        }
-                    }
-                }
-            }
-        }
     }
 
-    private fun drawSubtleFrontFogGlow(
-        canvas: Canvas,
-        poseDeg: Int,
-        alpha: Float,
-        sx: Float,
-        sy: Float
-    ) {
-        val radius = 26f * sx
-        if (cachedFogShader == null || cachedFogWidth != radius) {
-            cachedFogWidth = radius
-            cachedFogShader = RadialGradient(
-                0f, 0f, radius,
-                intArrayOf(Color.argb(190, 255, 224, 115), Color.argb(0, 255, 224, 115)),
-                floatArrayOf(0f, 1f),
-                Shader.TileMode.CLAMP
-            )
-            fogPaint.shader = cachedFogShader
-        }
-        fogPaint.alpha = (alpha * 185f).roundToInt().coerceIn(0, 255)
-
-        val leftX: Float
-        val rightX: Float
-        val yPos: Float
-        when (poseDeg) {
-            0 -> {
-                leftX = dstFrameRect.left + 392f * sx
-                rightX = dstFrameRect.left + 248f * sx
-                yPos = dstFrameRect.top + 286f * sy
-            }
-            45 -> {
-                leftX = dstFrameRect.left + 240f * sx
-                rightX = dstFrameRect.left + 128f * sx
-                yPos = dstFrameRect.top + 278f * sy
-            }
-            else -> { // 315
-                leftX = dstFrameRect.left + 512f * sx
-                rightX = dstFrameRect.left + 400f * sx
-                yPos = dstFrameRect.top + 278f * sy
-            }
-        }
-
+    private fun drawTireGroundPad(canvas: Canvas, cx: Float, cy: Float) {
         canvas.save()
-        canvas.translate(leftX, yPos)
-        canvas.drawCircle(0f, 0f, radius, fogPaint)
+        canvas.translate(cx, cy)
+        canvas.scale(11.5f, 19.5f)
+        canvas.drawCircle(0f, 0f, 1f, tireShadowPaint)
         canvas.restore()
-
-        canvas.save()
-        canvas.translate(rightX, yPos)
-        canvas.drawCircle(0f, 0f, radius, fogPaint)
-        canvas.restore()
-    }
-
-    private fun computeFittedFrameRect(vw: Float, vh: Float, out: RectF) {
-        val aspect = manifest.frameWidth.toFloat() / manifest.frameHeight.toFloat()
-        val availW = vw * 0.96f
-        val availH = vh * 0.94f
-        val fitW: Float
-        val fitH: Float
-        if (availW / availH > aspect) {
-            fitH = availH
-            fitW = fitH * aspect
-        } else {
-            fitW = availW
-            fitH = fitW / aspect
-        }
-        val left = (vw - fitW) * 0.5f
-        val top = (vh - fitH) * 0.52f
-        out.set(left, top, left + fitW, top + fitH)
     }
 
     private fun scheduleNextTickIfNeeded() {
-        if (isPaused || !isAttachedToWindow || tickerScheduled) return
-        if (stateMachine.isActivelyAnimating()) {
-            // GUIDE_FOR_AI §8: ~30fps cap during orbit transitions, ~60fps during crisp fades
-            val delayMs = if (stateMachine.settledPoseDeg == null) 33L else 16L
+        if (isPaused || !isAttachedToWindow || tickerScheduled || choreoScheduled) return
+        if (stateMachine.isMotionOrPanelAnimating()) {
+            stateMachine.activeSchedulePathFrames()?.let { path ->
+                cache.pinSchedulePathFrames(manifest, path, stateMachine)
+            }
+            // True Choreographer VSync frame timing (Section 5-b Rule 3)
+            if (clockStalledInTest) {
+                clockStalledInTest = false
+                tickerScheduled = true
+                postDelayed(tickRunnable, 16L)
+            } else {
+                choreoScheduled = true
+                Choreographer.getInstance().postFrameCallback(vsyncFrameCallback)
+            }
+        } else if (stateMachine.isActivelyAnimating()) {
+            // Continuous turn-signal/hazard soft fade paced cleanly at ~30fps
             tickerScheduled = true
-            postDelayed(tickRunnable, delayMs)
+            postDelayed(tickRunnable, 33L)
         } else {
             val wakeDelay = stateMachine.nextIdleWakeDelayMs(SystemClock.uptimeMillis())
             if (wakeDelay != null) {

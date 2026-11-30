@@ -16,16 +16,31 @@ enum class SpriteComponentId(val key: String) {
     }
 }
 
-enum class SpriteLampGroup(val key: String) {
+enum class SpriteLampKey(val key: String, val isBootMounted: Boolean = false) {
     HEAD("head"),
-    REAR("rear"),
-    BRAKE3("brake3"),
+    IND_L("indL"),
+    IND_R("indR"),
+    TAIL_BODY("tail_body"),
+    TAIL_BOOT("tail_boot", isBootMounted = true),
+    REV("rev", isBootMounted = true),
+    BRAKE3("brake3", isBootMounted = true);
+
+    companion object {
+        fun fromKey(key: String): SpriteLampKey? = entries.firstOrNull { it.key == key }
+    }
+}
+
+enum class GroundPoolKey(val key: String) {
+    HEAD_LOW("head_low"),
+    HEAD_HIGH("head_high"),
+    TAIL("tail"),
+    BRAKE("brake"),
     REV("rev"),
     IND_L("indL"),
     IND_R("indR");
 
     companion object {
-        fun fromKey(key: String): SpriteLampGroup? = entries.firstOrNull { it.key == key }
+        fun fromKey(key: String): GroundPoolKey? = entries.firstOrNull { it.key == key }
     }
 }
 
@@ -37,26 +52,32 @@ data class SpriteLayerSpec(
     val h: Int
 )
 
-data class SpritePoseSpec(
-    val poseDeg: Int,
-    val orbitFrame: Int,
-    val doors: Map<SpriteComponentId, Pair<SpriteLayerSpec, SpriteLayerSpec>>,
-    val lamps: Map<SpriteLampGroup, SpriteLayerSpec>
+data class SpritePatchStepSpec(
+    val step: Int,
+    val layer: SpriteLayerSpec,
+    val bootLamps: Map<SpriteLampKey, SpriteLayerSpec> = emptyMap()
+)
+
+data class GroundSpec(
+    val textures: Map<GroundPoolKey, String>,
+    val textureWidth: Int,
+    val textureHeight: Int,
+    val matrices: List<FloatArray>
 )
 
 data class VehicleSpriteManifest(
     val frameWidth: Int,
     val frameHeight: Int,
+    val orbitStepDeg: Float,
     val orbitAssetPaths: List<String>,
-    val poses: Map<Int, SpritePoseSpec>
-) {
-    val supportedPosesSorted: List<Int> = poses.keys.sorted()
-}
+    val layersByFrame: Map<Int, Map<SpriteLampKey, SpriteLayerSpec>>,
+    val patchesByFrame: Map<Int, Map<SpriteComponentId, Map<Int, SpritePatchStepSpec>>>,
+    val ground: GroundSpec
+)
 
 object SpriteManifestParser {
-    const val ASSET_BASE_DIR = "vehicle/quick_pack/"
+    const val ASSET_BASE_DIR = "vehicle/quick_pack_3/"
     const val MANIFEST_ASSET_PATH = "${ASSET_BASE_DIR}sprites_manifest.json"
-    val SUPPORTED_POSES = intArrayOf(0, 45, 90, 135, 225, 270, 315)
 
     @Volatile
     private var cachedManifest: VehicleSpriteManifest? = null
@@ -79,6 +100,7 @@ object SpriteManifestParser {
         val frameArr = root.getJSONArray("frame_size")
         val frameW = frameArr.getInt(0)
         val frameH = frameArr.getInt(1)
+        val orbitStepDeg = root.optDouble("orbit_step_deg", 7.5).toFloat()
 
         val orbitArr = root.getJSONArray("orbit")
         val orbitPaths = ArrayList<String>(orbitArr.length())
@@ -86,53 +108,104 @@ object SpriteManifestParser {
             orbitPaths.add(normalizeAssetPath(orbitArr.getString(i)))
         }
 
-        val posesObj = root.getJSONObject("poses")
-        val posesMap = HashMap<Int, SpritePoseSpec>()
-        val poseKeys = posesObj.keys()
-        while (poseKeys.hasNext()) {
-            val poseKey = poseKeys.next()
-            val poseDeg = poseKey.toInt()
-            val poseJson = posesObj.getJSONObject(poseKey)
-            val orbitFrame = poseJson.getInt("orbit_frame")
+        val layersByFrame = HashMap<Int, Map<SpriteLampKey, SpriteLayerSpec>>()
+        val layersRoot = root.optJSONObject("layers")
+        if (layersRoot != null) {
+            val frameKeys = layersRoot.keys()
+            while (frameKeys.hasNext()) {
+                val frameKey = frameKeys.next()
+                val frameIdx = frameKey.toIntOrNull() ?: continue
+                val frameLayersObj = layersRoot.getJSONObject(frameKey)
+                val map = HashMap<SpriteLampKey, SpriteLayerSpec>()
+                val lampKeys = frameLayersObj.keys()
+                while (lampKeys.hasNext()) {
+                    val lk = lampKeys.next()
+                    val lampEnum = SpriteLampKey.fromKey(lk) ?: continue
+                    map[lampEnum] = parseLayer(frameLayersObj.getJSONObject(lk))
+                }
+                layersByFrame[frameIdx] = map
+            }
+        }
 
-            val doorsMap = HashMap<SpriteComponentId, Pair<SpriteLayerSpec, SpriteLayerSpec>>()
-            val doorsObj = poseJson.optJSONObject("doors")
-            if (doorsObj != null) {
-                val compKeys = doorsObj.keys()
+        val patchesByFrame = HashMap<Int, Map<SpriteComponentId, Map<Int, SpritePatchStepSpec>>>()
+        val patchesRoot = root.optJSONObject("patches")
+        if (patchesRoot != null) {
+            val frameKeys = patchesRoot.keys()
+            while (frameKeys.hasNext()) {
+                val frameKey = frameKeys.next()
+                val frameIdx = frameKey.toIntOrNull() ?: continue
+                val framePatchesObj = patchesRoot.getJSONObject(frameKey)
+                val compMap = HashMap<SpriteComponentId, Map<Int, SpritePatchStepSpec>>()
+                val compKeys = framePatchesObj.keys()
                 while (compKeys.hasNext()) {
                     val compKey = compKeys.next()
                     val compId = SpriteComponentId.fromKey(compKey) ?: continue
-                    val stepsObj = doorsObj.getJSONObject(compKey)
-                    val step1 = parseLayer(stepsObj.getJSONObject("1"))
-                    val step2 = parseLayer(stepsObj.getJSONObject("2"))
-                    doorsMap[compId] = step1 to step2
+                    val stepsObj = framePatchesObj.getJSONObject(compKey)
+                    val stepMap = HashMap<Int, SpritePatchStepSpec>()
+                    val stepKeys = stepsObj.keys()
+                    while (stepKeys.hasNext()) {
+                        val stepKey = stepKeys.next()
+                        val stepNum = stepKey.toIntOrNull() ?: continue
+                        val stepObj = stepsObj.getJSONObject(stepKey)
+                        val baseLayer = parseLayer(stepObj)
+                        val bootLamps = HashMap<SpriteLampKey, SpriteLayerSpec>()
+                        val nestedLamps = stepObj.optJSONObject("lamps")
+                        if (nestedLamps != null) {
+                            val blKeys = nestedLamps.keys()
+                            while (blKeys.hasNext()) {
+                                val blKey = blKeys.next()
+                                val blEnum = SpriteLampKey.fromKey(blKey) ?: continue
+                                bootLamps[blEnum] = parseLayer(nestedLamps.getJSONObject(blKey))
+                            }
+                        }
+                        stepMap[stepNum] = SpritePatchStepSpec(
+                            step = stepNum,
+                            layer = baseLayer,
+                            bootLamps = bootLamps
+                        )
+                    }
+                    compMap[compId] = stepMap
                 }
+                patchesByFrame[frameIdx] = compMap
             }
+        }
 
-            val lampsMap = HashMap<SpriteLampGroup, SpriteLayerSpec>()
-            val lampsObj = poseJson.optJSONObject("lamps")
-            if (lampsObj != null) {
-                val lampKeys = lampsObj.keys()
-                while (lampKeys.hasNext()) {
-                    val lampKey = lampKeys.next()
-                    val group = SpriteLampGroup.fromKey(lampKey) ?: continue
-                    lampsMap[group] = parseLayer(lampsObj.getJSONObject(lampKey))
-                }
+        val groundObj = root.getJSONObject("ground")
+        val texturesObj = groundObj.getJSONObject("textures")
+        val textures = HashMap<GroundPoolKey, String>()
+        val texKeys = texturesObj.keys()
+        while (texKeys.hasNext()) {
+            val tk = texKeys.next()
+            val gKey = GroundPoolKey.fromKey(tk) ?: continue
+            textures[gKey] = normalizeAssetPath(texturesObj.getString(tk))
+        }
+        val texSizeArr = groundObj.getJSONArray("texture_size")
+        val texW = texSizeArr.getInt(0)
+        val texH = texSizeArr.getInt(1)
+        val matricesArr = groundObj.getJSONArray("matrices")
+        val matrices = ArrayList<FloatArray>(matricesArr.length())
+        for (i in 0 until matricesArr.length()) {
+            val row = matricesArr.getJSONArray(i)
+            val m = FloatArray(6)
+            for (c in 0 until 6) {
+                m[c] = row.getDouble(c).toFloat()
             }
-
-            posesMap[poseDeg] = SpritePoseSpec(
-                poseDeg = poseDeg,
-                orbitFrame = orbitFrame,
-                doors = doorsMap,
-                lamps = lampsMap
-            )
+            matrices.add(m)
         }
 
         return VehicleSpriteManifest(
             frameWidth = frameW,
             frameHeight = frameH,
+            orbitStepDeg = orbitStepDeg,
             orbitAssetPaths = orbitPaths,
-            poses = posesMap
+            layersByFrame = layersByFrame,
+            patchesByFrame = patchesByFrame,
+            ground = GroundSpec(
+                textures = textures,
+                textureWidth = texW,
+                textureHeight = texH,
+                matrices = matrices
+            )
         )
     }
 

@@ -44,6 +44,7 @@ import com.example.model.AppLanguage
 import com.example.model.DoorOpenState
 import com.example.model.VehicleState
 import com.example.ui.theme.CockpitColors
+import com.example.ui.theme.LocalCockpitThemeSpec
 import com.example.vehicle.DiagnosticCenter
 import com.example.vehicle.sprite.FloorLightingGlow
 import com.example.vehicle.sprite.SpriteManifestParser
@@ -112,6 +113,10 @@ fun QuickSpriteVehicleViewport(
     }
 
     val cache = remember(context) { VehicleSpriteCache.shared(context) }
+    val isDaylight = LocalCockpitThemeSpec.current.isDaylight
+    LaunchedEffect(cache, manifest) {
+        cache.prewarmStartupFrames(manifest)
+    }
     val shouldPlayStartupSpin = remember {
         if (!VehicleStartupSessionGate.startupSpinPlayed) {
             VehicleStartupSessionGate.startupSpinPlayed = true
@@ -193,12 +198,12 @@ fun QuickSpriteVehicleViewport(
                     onFloorGlowChanged = { nextGlow -> floorGlow = nextGlow }
                 ).also { view ->
                     spriteViewRef = view
-                    view.updateInputs(vehicleState, hoodPreviewOpen, animationIntensity)
+                    view.updateInputs(vehicleState, hoodPreviewOpen, animationIntensity, isDaylight)
                 }
             },
             update = { view ->
                 spriteViewRef = view
-                view.updateInputs(vehicleState, hoodPreviewOpen, animationIntensity)
+                view.updateInputs(vehicleState, hoodPreviewOpen, animationIntensity, isDaylight)
             }
         )
 

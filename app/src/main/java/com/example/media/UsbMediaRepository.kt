@@ -21,6 +21,7 @@ import com.example.vehicle.DiagnosticCenter
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -78,6 +79,18 @@ class UsbMediaRepository(
     @Volatile
     private var listenerRegistered = false
 
+    @Volatile
+    var userExplicitlyPaused: Boolean = false
+        private set
+
+    @Volatile
+    private var lastConfirmedPlayingAtMs: Long = 0L
+
+    @Volatile
+    private var lastServicePausedAtMs: Long = 0L
+
+    private var trackSeekJob: Job? = null
+
     private val listener = object : Binder() {
         init {
             attachInterface(null, LISTENER_DESC)
@@ -98,6 +111,13 @@ class UsbMediaRepository(
                     data.enforceInterface(LISTENER_DESC)
                     val playing = data.readInt() != 0
                     reply?.writeNoException()
+                    if (playing) {
+                        userExplicitlyPaused = false
+                        lastConfirmedPlayingAtMs = System.currentTimeMillis()
+                        lastServicePausedAtMs = 0L
+                    } else if (_state.value.isPlaying) {
+                        lastServicePausedAtMs = System.currentTimeMillis()
+                    }
                     _state.value = _state.value.copy(isPlaying = playing)
                     // Re-query isPlaying() to avoid flicker during track changes
                     scope.launch(ioDispatcher) {
@@ -220,6 +240,9 @@ class UsbMediaRepository(
     }
 
     fun clearStaleMetadata() {
+        userExplicitlyPaused = false
+        lastConfirmedPlayingAtMs = 0L
+        lastServicePausedAtMs = 0L
         _state.value = _state.value.copy(
             isPlaying = false,
             title = "",
@@ -228,12 +251,151 @@ class UsbMediaRepository(
         )
     }
 
-    fun playPause() = sendSimpleCommand(TX_PLAY_PAUSE)
-    fun play() = sendSimpleCommand(TX_PLAY)
-    fun pause() = sendSimpleCommand(TX_PAUSE)
-    fun next() = sendSimpleCommand(TX_NEXT)
-    fun prev() = sendSimpleCommand(TX_PREV)
-    fun setMusicSource() = sendSimpleCommand(TX_SET_MUSIC_SOURCE)
+    fun shouldAutoResumeOnReturn(
+        recentPlayWindowMs: Long = 120_000L,
+        transitionDropWindowMs: Long = 4_000L
+    ): Boolean {
+        if (userExplicitlyPaused) return false
+        if (_state.value.isPlaying) return true
+        val now = System.currentTimeMillis()
+        val playedRecently = lastConfirmedPlayingAtMs > 0L && (now - lastConfirmedPlayingAtMs) <= recentPlayWindowMs
+        if (!playedRecently) return false
+        val stoppedAt = lastServicePausedAtMs
+        return stoppedAt == 0L || (now - stoppedAt) <= transitionDropWindowMs
+    }
+
+    fun playPause() {
+        userExplicitlyPaused = _state.value.isPlaying
+        sendSimpleCommand(TX_PLAY_PAUSE)
+    }
+
+    fun play() {
+        userExplicitlyPaused = false
+        lastConfirmedPlayingAtMs = System.currentTimeMillis()
+        sendSimpleCommand(TX_PLAY)
+    }
+
+    fun pause() {
+        userExplicitlyPaused = true
+        lastConfirmedPlayingAtMs = 0L
+        lastServicePausedAtMs = 0L
+        sendSimpleCommand(TX_PAUSE)
+    }
+
+    fun next() {
+        userExplicitlyPaused = false
+        sendSimpleCommand(TX_NEXT)
+    }
+
+    fun prev() {
+        userExplicitlyPaused = false
+        sendSimpleCommand(TX_PREV)
+    }
+
+    fun setMusicSource() {
+        sendSimpleCommand(TX_SET_MUSIC_SOURCE)
+    }
+
+    /**
+     * Switches directly to a tapped track inside UsbMusicService via shortest wrap-around
+     * TX_NEXT / TX_PREV stepping without leaving the launcher for com.zhonghong.yzmusic.
+     */
+    fun selectTrackAtIndex(
+        targetIndex: Int,
+        targetTrack: UsbTrackItem,
+        onEnsureUsbSource: () -> Unit = {}
+    ) {
+        userExplicitlyPaused = false
+        trackSeekJob?.cancel()
+        trackSeekJob = scope.launch(ioDispatcher) {
+            onEnsureUsbSource()
+            val b = binder
+            if (b == null || !b.isBinderAlive) {
+                diagnostics.log("UsbMediaRepository", "WARN", "selectTrackAtIndex(${targetTrack.title}): binder unavailable")
+                return@launch
+            }
+            transactSimpleSync(b, TX_SET_MUSIC_SOURCE)
+            delay(40L)
+            queryCurrentSnapshot()
+
+            val tracks = _state.value.tracks
+            if (targetIndex !in tracks.indices) {
+                transactSimpleSync(b, TX_PLAY)
+                delay(120L)
+                queryCurrentSnapshot()
+                return@launch
+            }
+
+            var currentIdx = findMatchingTrackIndex(tracks, _state.value.title, _state.value.artist)
+            if (currentIdx == null && _state.value.title.isBlank()) {
+                transactSimpleSync(b, TX_PLAY)
+                delay(160L)
+                queryCurrentSnapshot()
+                currentIdx = findMatchingTrackIndex(tracks, _state.value.title, _state.value.artist)
+            }
+            if (currentIdx == null && tracks.size > 1) {
+                // Probe one step to discover active cursor when initial ID3 matches nothing
+                transactSimpleSync(b, TX_NEXT)
+                delay(120L)
+                queryCurrentSnapshot()
+                currentIdx = findMatchingTrackIndex(tracks, _state.value.title, _state.value.artist)
+            }
+
+            if (currentIdx != null) {
+                if (currentIdx != targetIndex) {
+                    val n = tracks.size
+                    val forward = (targetIndex - currentIdx + n) % n
+                    val backward = (currentIdx - targetIndex + n) % n
+                    val useNext = forward <= backward
+                    val steps = minOf(if (useNext) forward else backward, n)
+                    val tx = if (useNext) TX_NEXT else TX_PREV
+                    repeat(steps) {
+                        transactSimpleSync(b, tx)
+                        delay(55L)
+                    }
+                    delay(140L)
+                    queryCurrentSnapshot()
+                }
+            } else {
+                diagnostics.log("UsbMediaRepository", "INFO", "selectTrackAtIndex fallback play for '${targetTrack.title}'")
+            }
+
+            if (!_state.value.isPlaying) {
+                transactSimpleSync(b, TX_PLAY)
+                delay(120L)
+                queryCurrentSnapshot()
+            }
+        }
+    }
+
+    private fun findMatchingTrackIndex(
+        tracks: List<UsbTrackItem>,
+        curTitle: String,
+        curArtist: String
+    ): Int? {
+        val normTitle = normalizeTrackKey(curTitle)
+        if (normTitle.isBlank()) return null
+        val normArtist = normalizeTrackKey(curArtist)
+        val candidates = tracks.indices.filter { idx ->
+            val tr = tracks[idx]
+            val t = normalizeTrackKey(tr.title)
+            val n = normalizeTrackKey(tr.name)
+            val file = normalizeTrackKey(tr.path.substringAfterLast('/'))
+            t == normTitle || n == normTitle || file == normTitle
+        }
+        if (candidates.isEmpty()) return null
+        if (candidates.size > 1 && normArtist.isNotBlank()) {
+            candidates.firstOrNull { normalizeTrackKey(tracks[it].artist) == normArtist }?.let { return it }
+        }
+        return candidates.first()
+    }
+
+    private fun normalizeTrackKey(raw: String): String {
+        return raw.trim()
+            .lowercase()
+            .replace(Regex("\\.(mp3|flac|wav|aac|m4a|ogg|wma|opus|ape)$"), "")
+            .replace(Regex("\\s+"), " ")
+    }
 
     fun refreshMountAndLibrary() {
         val mounts = listOf("/storage/udisk1", "/storage/udisk2").filter { path ->
@@ -252,23 +414,30 @@ class UsbMediaRepository(
         )
     }
 
+    private fun transactSimpleSync(b: IBinder, txCode: Int): Boolean {
+        val data = Parcel.obtain()
+        val reply = Parcel.obtain()
+        return try {
+            data.writeInterfaceToken(IFACE)
+            b.transact(txCode, data, reply, 0)
+            reply.readException()
+            true
+        } catch (t: Throwable) {
+            diagnostics.log("UsbMediaRepository", "WARN", "tx=$txCode failed: ${t.message}")
+            false
+        } finally {
+            data.recycle()
+            reply.recycle()
+        }
+    }
+
     private fun sendSimpleCommand(txCode: Int) {
         scope.launch(ioDispatcher) {
             val b = binder ?: return@launch
             if (!b.isBinderAlive) return@launch
-            val data = Parcel.obtain()
-            val reply = Parcel.obtain()
-            try {
-                data.writeInterfaceToken(IFACE)
-                b.transact(txCode, data, reply, 0)
-                reply.readException()
+            if (transactSimpleSync(b, txCode)) {
                 delay(150L)
                 queryCurrentSnapshot()
-            } catch (t: Throwable) {
-                diagnostics.log("UsbMediaRepository", "WARN", "tx=$txCode failed: ${t.message}")
-            } finally {
-                data.recycle()
-                reply.recycle()
             }
         }
     }
@@ -280,6 +449,13 @@ class UsbMediaRepository(
         val title = transactString(b, TX_GET_TITLE) ?: ""
         val album = transactString(b, TX_GET_ALBUM) ?: ""
         val artist = transactString(b, TX_GET_ARTIST) ?: ""
+        if (playing) {
+            userExplicitlyPaused = false
+            lastConfirmedPlayingAtMs = System.currentTimeMillis()
+            lastServicePausedAtMs = 0L
+        } else if (_state.value.isPlaying) {
+            lastServicePausedAtMs = System.currentTimeMillis()
+        }
         _state.value = _state.value.copy(
             isPlaying = playing,
             title = title,
@@ -304,7 +480,6 @@ class UsbMediaRepository(
     }
 
     private fun queryMediaLibraryTracks(): List<UsbTrackItem> {
-        if (!isProviderAvailable("com.zhonghong.media")) return emptyList()
         val list = mutableListOf<UsbTrackItem>()
         return try {
             val uri = Uri.parse("content://com.zhonghong.media/audio")

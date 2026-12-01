@@ -287,7 +287,8 @@ class VehicleDataCoordinator(
             false
         }
         val isInReverse = logic.inReverse ?: broker.inReverse ?: settingsBackState || (gear == GearPosition.R)
-        val isIllum = logic.illuminationOn ?: f963?.positionLamp ?: false
+        val canIllumOn = lights.positionLamp || lights.lowBeam || lights.highBeam || (f564?.positionLampSwitch == true)
+        val isIllum = (logic.illuminationOn == true) || canIllumOn || (broker.headlampState == true)
 
         val peps = if (f577 != null) {
             PepsCandidateSnapshot(
@@ -374,6 +375,12 @@ class VehicleDataCoordinator(
     }
 
     fun refreshTpms() = canRepository.refreshTpmsModule()
+
+    fun refreshOnResume() {
+        canRepository.refreshAllModules()
+        logicRepository.refreshSnapshot()
+        systemStateRepository.readSysBtCallProperty()
+    }
 
     fun stop() {
         simulationProvider.stop()

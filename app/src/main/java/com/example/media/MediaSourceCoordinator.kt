@@ -10,9 +10,12 @@ import android.view.KeyEvent
 import com.example.model.BtCallPhase
 import com.example.model.MediaSourceType
 import com.example.model.MediaState
+import com.example.model.RadioState
+import com.example.model.UsbTrackItem
 import com.example.vehicle.LogicRepository
 import com.example.vehicle.McuRepository
 import com.example.vehicle.SystemStateRepository
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -25,8 +28,8 @@ import kotlinx.coroutines.launch
 
 /**
  * Coordinates actual active audio source from Logic, MCU cross-check, USB, Bluetooth, and Radio
- * without seizing audio focus on launcher resume, while genuinely switching sources and silencing
- * competing external audio apps when the user switches inside MediaHub or MediaCard.
+ * while preserving the active music source across leaving/returning to the launcher, recovering
+ * dropped USB playback on return from factory USB UI, and stepping tracks directly.
  */
 class MediaSourceCoordinator(
     private val logicRepository: LogicRepository,
@@ -36,14 +39,23 @@ class MediaSourceCoordinator(
     val bluetoothRepository: BluetoothRepository,
     val radioRepository: RadioRepository,
     private val scope: CoroutineScope,
-    private val context: Context? = null
+    private val context: Context? = null,
+    private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO
 ) {
     private val _mediaState = MutableStateFlow(MediaState())
     val mediaState: StateFlow<MediaState> = _mediaState.asStateFlow()
 
     private val _optimisticSource = MutableStateFlow<Pair<MediaSourceType, Long>?>(null)
     private var optimisticTimeoutJob: Job? = null
+    private var resumeRecoveryJob: Job? = null
     private var lastObservedLogicSourceId: Int? = null
+
+    @Volatile
+    private var lastStickyMusicSource: MediaSourceType? = null
+    @Volatile
+    private var pausedMusicSource: MediaSourceType? = null
+    @Volatile
+    private var pausedWasPlaying: Boolean = false
 
     private val audioManager: AudioManager? by lazy {
         context?.getSystemService(Context.AUDIO_SERVICE) as? AudioManager
@@ -73,7 +85,19 @@ class MediaSourceCoordinator(
                 lastObservedLogicSourceId = logic.sourceId
 
                 val activeOpt = opt?.takeIf { (System.currentTimeMillis() - it.second) < 2_500L }?.first
-                val resolvedSource = activeOpt ?: resolveActiveSource(logic.sourceId, logic.thirdSourceId, broker.btCallPhase)
+                val resolvedSource = activeOpt ?: resolveActiveSource(
+                    logicSourceId = logic.sourceId,
+                    thirdSourceId = logic.thirdSourceId,
+                    callPhase = broker.btCallPhase,
+                    usb = usb,
+                    bt = bt,
+                    rad = rad
+                )
+                if (isPreservableMusicSource(resolvedSource)) {
+                    if (resolvedSource != MediaSourceType.USB_MUSIC || usb.usbMounted) {
+                        lastStickyMusicSource = resolvedSource
+                    }
+                }
                 val (title, artist, album, playing) = when (resolvedSource) {
                     MediaSourceType.USB_MUSIC -> Quad(
                         usb.title.ifBlank { "" },
@@ -137,12 +161,132 @@ class MediaSourceCoordinator(
         }
     }
 
+    fun onLauncherPaused() {
+        val cur = _mediaState.value
+        if (isPreservableMusicSource(cur.activeSource)) {
+            pausedMusicSource = cur.activeSource
+            pausedWasPlaying = cur.isPlaying
+            lastStickyMusicSource = cur.activeSource
+        } else {
+            pausedMusicSource = null
+            pausedWasPlaying = false
+        }
+    }
+
     fun refreshOnResume() {
+        resumeRecoveryJob?.cancel()
+        resumeRecoveryJob = scope.launch(ioDispatcher) {
+            refreshHardwareMediaSnapshots()
+            recoverSourceAndUsbPlaybackAfterResume()
+
+            // ZhongHong yzmusic / Logic often drops playback 100-350ms after Activity transition; re-check once
+            delay(320L)
+            refreshHardwareMediaSnapshots()
+            recoverUsbPlaybackIfDropped()
+        }
+    }
+
+    private fun refreshHardwareMediaSnapshots() {
+        logicRepository.querySourceIdSync()
         logicRepository.refreshSnapshot()
+        mcuRepository.readDomain3System()
+        mcuRepository.readDomain1Radio()
         usbMediaRepository.queryCurrentSnapshot()
         usbMediaRepository.refreshMountAndLibrary()
         bluetoothRepository.refreshCoarseState()
         systemStateRepository.readSysBtCallProperty()
+    }
+
+    private fun recoverSourceAndUsbPlaybackAfterResume() {
+        val logic = logicRepository.state.value
+        val callPhase = systemStateRepository.state.value.btCallPhase
+        if (callPhase == BtCallPhase.OUTGOING_OR_ACTIVE || logic.thirdSourceId == 13) return
+
+        val usb = usbMediaRepository.state.value
+        val bt = bluetoothRepository.state.value
+        val rad = radioRepository.state.value
+        val amActive = bt.audioManagerMusicActive || runCatching { audioManager?.isMusicActive == true }.getOrDefault(false)
+        val preLeave = pausedMusicSource ?: lastStickyMusicSource
+
+        val droppedToNoneOrIdle = logic.sourceId == 4096 ||
+            logic.sourceId == -1 ||
+            logic.sourceId == 4099 ||
+            (logic.sourceId == 15 && !amActive && !bt.isPlaying && !usb.isPlaying && !rad.isPlaying)
+
+        if (preLeave != null && droppedToNoneOrIdle) {
+            if (preLeave != MediaSourceType.USB_MUSIC || usb.usbMounted) {
+                logicIdForSource(preLeave)?.let { logicRepository.setSourceId(it) }
+                when (preLeave) {
+                    MediaSourceType.RADIO -> {
+                        radioRepository.activateRadioSource()
+                        if (pausedWasPlaying && !rad.isPlaying) {
+                            radioRepository.togglePlayPause(true)
+                        }
+                    }
+                    MediaSourceType.USB_MUSIC -> {
+                        usbMediaRepository.setMusicSource()
+                    }
+                    MediaSourceType.BLUETOOTH_MUSIC -> {
+                        bluetoothRepository.acquireA2dpSource()
+                    }
+                    else -> {}
+                }
+            }
+        }
+        recoverUsbPlaybackIfDropped()
+    }
+
+    private fun recoverUsbPlaybackIfDropped() {
+        val logic = logicRepository.state.value
+        val callPhase = systemStateRepository.state.value.btCallPhase
+        if (callPhase == BtCallPhase.OUTGOING_OR_ACTIVE || logic.thirdSourceId == 13) return
+
+        val usb = usbMediaRepository.state.value
+        val bt = bluetoothRepository.state.value
+        val rad = radioRepository.state.value
+        val amActive = bt.audioManagerMusicActive || runCatching { audioManager?.isMusicActive == true }.getOrDefault(false)
+        val preLeave = pausedMusicSource ?: lastStickyMusicSource
+
+        val usbShouldBePlaying = ((preLeave == MediaSourceType.USB_MUSIC && pausedWasPlaying) ||
+            usbMediaRepository.shouldAutoResumeOnReturn()) &&
+            !usbMediaRepository.userExplicitlyPaused
+
+        val noCompetingAudio = (logic.sourceId == 1 || logic.sourceId == 4096 || logic.sourceId == -1 || logic.sourceId == 4099 ||
+            (logic.sourceId == 15 && !amActive)) &&
+            !rad.isPlaying &&
+            !(logic.sourceId == 3 || bt.isPlaying)
+
+        if (usbShouldBePlaying && usb.usbMounted && noCompetingAudio && !usb.isPlaying) {
+            if (logic.sourceId != 1) {
+                logicRepository.setSourceId(1)
+            }
+            usbMediaRepository.setMusicSource()
+            usbMediaRepository.play()
+        }
+    }
+
+    fun selectUsbTrack(index: Int, track: UsbTrackItem) {
+        val target = MediaSourceType.USB_MUSIC
+        lastStickyMusicSource = target
+        pausedMusicSource = target
+        pausedWasPlaying = true
+        if (_mediaState.value.activeSource != MediaSourceType.USB_MUSIC) {
+            if (radioRepository.state.value.isPlaying) {
+                radioRepository.togglePlayPause(false)
+            }
+            silenceCompetingAndroidApps(sendPauseKey = true)
+            _optimisticSource.value = target to System.currentTimeMillis()
+            optimisticTimeoutJob?.cancel()
+            optimisticTimeoutJob = scope.launch(ioDispatcher) {
+                delay(2_500L)
+                _optimisticSource.value = null
+            }
+        }
+        usbMediaRepository.selectTrackAtIndex(index, track) {
+            if (logicRepository.state.value.sourceId != 1) {
+                logicRepository.setSourceId(1)
+            }
+        }
     }
 
     fun onLogicMediaButton(event: LogicRepository.LogicMediaButtonEvent) {
@@ -158,11 +302,19 @@ class MediaSourceCoordinator(
         }
     }
 
-    fun selectSource(target: MediaSourceType, experimentalBtAcquireEnabled: Boolean = false) {
+    fun selectSource(
+        target: MediaSourceType,
+        experimentalBtAcquireEnabled: Boolean = false,
+        triggerBtAcquire: Boolean = true
+    ) {
         val prev = _mediaState.value.activeSource
+        if (isPreservableMusicSource(target)) {
+            lastStickyMusicSource = target
+            pausedMusicSource = target
+        }
         _optimisticSource.value = target to System.currentTimeMillis()
         optimisticTimeoutJob?.cancel()
-        optimisticTimeoutJob = scope.launch(Dispatchers.IO) {
+        optimisticTimeoutJob = scope.launch(ioDispatcher) {
             delay(2_500L)
             _optimisticSource.value = null
         }
@@ -199,7 +351,9 @@ class MediaSourceCoordinator(
                 if (experimentalBtAcquireEnabled) {
                     bluetoothRepository.acquireExperimentalA2dp(true)
                 }
-                bluetoothRepository.acquireA2dpSource()
+                if (triggerBtAcquire) {
+                    bluetoothRepository.acquireA2dpSource()
+                }
             }
             MediaSourceType.AUX -> logicRepository.setSourceId(11)
             MediaSourceType.PHONE_LINK -> logicRepository.setSourceId(12)
@@ -207,7 +361,7 @@ class MediaSourceCoordinator(
             else -> {}
         }
 
-        scope.launch(Dispatchers.IO) {
+        scope.launch(ioDispatcher) {
             delay(250L)
             logicRepository.refreshSnapshot()
             mcuRepository.readDomain3System()
@@ -301,30 +455,49 @@ class MediaSourceCoordinator(
 
     fun btPlayPause(experimentalBtAcquireEnabled: Boolean = false) {
         if (_mediaState.value.activeSource != MediaSourceType.BLUETOOTH_MUSIC) {
-            selectSource(MediaSourceType.BLUETOOTH_MUSIC, experimentalBtAcquireEnabled)
+            selectSource(MediaSourceType.BLUETOOTH_MUSIC, experimentalBtAcquireEnabled, triggerBtAcquire = false)
         }
         bluetoothRepository.playPause()
     }
 
     fun btStop(experimentalBtAcquireEnabled: Boolean = false) {
         if (_mediaState.value.activeSource != MediaSourceType.BLUETOOTH_MUSIC) {
-            selectSource(MediaSourceType.BLUETOOTH_MUSIC, experimentalBtAcquireEnabled)
+            selectSource(MediaSourceType.BLUETOOTH_MUSIC, experimentalBtAcquireEnabled, triggerBtAcquire = false)
         }
         bluetoothRepository.stopPlayback()
     }
 
     fun btNext(experimentalBtAcquireEnabled: Boolean = false) {
         if (_mediaState.value.activeSource != MediaSourceType.BLUETOOTH_MUSIC) {
-            selectSource(MediaSourceType.BLUETOOTH_MUSIC, experimentalBtAcquireEnabled)
+            selectSource(MediaSourceType.BLUETOOTH_MUSIC, experimentalBtAcquireEnabled, triggerBtAcquire = false)
         }
         bluetoothRepository.next()
     }
 
     fun btPrev(experimentalBtAcquireEnabled: Boolean = false) {
         if (_mediaState.value.activeSource != MediaSourceType.BLUETOOTH_MUSIC) {
-            selectSource(MediaSourceType.BLUETOOTH_MUSIC, experimentalBtAcquireEnabled)
+            selectSource(MediaSourceType.BLUETOOTH_MUSIC, experimentalBtAcquireEnabled, triggerBtAcquire = false)
         }
         bluetoothRepository.previous()
+    }
+
+    private fun isPreservableMusicSource(source: MediaSourceType): Boolean = when (source) {
+        MediaSourceType.RADIO,
+        MediaSourceType.USB_MUSIC,
+        MediaSourceType.BLUETOOTH_MUSIC,
+        MediaSourceType.AUX,
+        MediaSourceType.PHONE_LINK -> true
+        else -> false
+    }
+
+    private fun logicIdForSource(source: MediaSourceType): Int? = when (source) {
+        MediaSourceType.RADIO -> 0
+        MediaSourceType.USB_MUSIC -> 1
+        MediaSourceType.VIDEO -> 2
+        MediaSourceType.BLUETOOTH_MUSIC -> 3
+        MediaSourceType.AUX -> 11
+        MediaSourceType.PHONE_LINK -> 12
+        else -> null
     }
 
     private fun sourceTypeMatchesLogic(source: MediaSourceType, logicId: Int): Boolean = when (source) {
@@ -337,15 +510,38 @@ class MediaSourceCoordinator(
         else -> false
     }
 
-    private fun resolveActiveSource(logicSourceId: Int, thirdSourceId: Int, callPhase: BtCallPhase): MediaSourceType {
+    private fun resolveActiveSource(
+        logicSourceId: Int,
+        thirdSourceId: Int,
+        callPhase: BtCallPhase,
+        usb: UsbMediaRepository.UsbState,
+        bt: BluetoothRepository.BtState,
+        rad: RadioState
+    ): MediaSourceType {
         if (callPhase == BtCallPhase.OUTGOING_OR_ACTIVE || thirdSourceId == 13) {
             return MediaSourceType.BT_CALL
         }
-        return MediaSourceType.fromLogicId(logicSourceId)
+        val mapped = MediaSourceType.fromLogicId(logicSourceId)
+        if (mapped != MediaSourceType.NONE &&
+            mapped != MediaSourceType.UNKNOWN &&
+            !(mapped == MediaSourceType.THIRD_PARTY && !bt.audioManagerMusicActive && !bt.isPlaying)
+        ) {
+            return mapped
+        }
+        if (usb.isPlaying && usb.usbMounted) return MediaSourceType.USB_MUSIC
+        if (rad.isPlaying) return MediaSourceType.RADIO
+        if (bt.isPlaying && !bt.audioManagerMusicActive) return MediaSourceType.BLUETOOTH_MUSIC
+        if (mapped == MediaSourceType.THIRD_PARTY && bt.audioManagerMusicActive) return MediaSourceType.THIRD_PARTY
+
+        val sticky = (pausedMusicSource ?: lastStickyMusicSource)
+            ?.takeIf { it != MediaSourceType.USB_MUSIC || usb.usbMounted }
+        if (sticky != null) return sticky
+        return mapped
     }
 
     fun stop() {
         optimisticTimeoutJob?.cancel()
+        resumeRecoveryJob?.cancel()
         usbMediaRepository.stop()
         bluetoothRepository.stop()
     }

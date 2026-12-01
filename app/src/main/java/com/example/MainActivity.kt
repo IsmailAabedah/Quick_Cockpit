@@ -4,6 +4,7 @@ import android.content.Intent
 import android.os.Bundle
 import android.view.KeyEvent
 import android.view.MotionEvent
+import android.view.Window
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
@@ -79,14 +80,29 @@ class MainActivity : ComponentActivity() {
         super.onResume()
         (application as? QuickCockpitApplication)?.usbEjectGuardPolicy?.onActivityResumed()
         viewModel.onResume()
+        applyWindowBrightnessLock(
+            win = window,
+            preventAutoDim = viewModel.settings.value.preventAutoBrightnessDim,
+            lockedBrightness = viewModel.lockedBrightnessOverride.value,
+            screensaverVisible = viewModel.screensaverVisible.value
+        )
     }
 
     override fun onWindowFocusChanged(hasFocus: Boolean) {
         super.onWindowFocusChanged(hasFocus)
         viewModel.setLauncherWindowFocused(hasFocus)
+        if (hasFocus) {
+            applyWindowBrightnessLock(
+                win = window,
+                preventAutoDim = viewModel.settings.value.preventAutoBrightnessDim,
+                lockedBrightness = viewModel.lockedBrightnessOverride.value,
+                screensaverVisible = viewModel.screensaverVisible.value
+            )
+        }
     }
 
     override fun onPause() {
+        viewModel.onLauncherPaused()
         (application as? QuickCockpitApplication)?.usbEjectGuardPolicy?.onActivityPaused()
         super.onPause()
     }
@@ -154,18 +170,18 @@ fun CockpitRoot(viewModel: CockpitViewModel) {
     val currentBrightness by viewModel.currentBrightness.collectAsStateWithLifecycle()
 
     val activity = androidx.activity.compose.LocalActivity.current
-    LaunchedEffect(lockedBrightness, settings.preventAutoBrightnessDim) {
-        val win = activity?.window ?: return@LaunchedEffect
-        val lp = win.attributes
-        val target = if (settings.preventAutoBrightnessDim && lockedBrightness != null) {
-            lockedBrightness!!
-        } else {
-            WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE
-        }
-        if (lp.screenBrightness != target) {
-            lp.screenBrightness = target
-            win.attributes = lp
-        }
+    LaunchedEffect(
+        lockedBrightness,
+        settings.preventAutoBrightnessDim,
+        settings.lockedBrightnessLevel,
+        screensaverVisible
+    ) {
+        applyWindowBrightnessLock(
+            win = activity?.window,
+            preventAutoDim = settings.preventAutoBrightnessDim,
+            lockedBrightness = lockedBrightness,
+            screensaverVisible = screensaverVisible
+        )
     }
 
     val strings = remember(settings.language) { LocalizedStrings.get(settings.language) }
@@ -186,9 +202,10 @@ fun CockpitRoot(viewModel: CockpitViewModel) {
     var currentHourOfDay by remember { mutableIntStateOf(Calendar.getInstance().get(Calendar.HOUR_OF_DAY)) }
     LaunchedEffect(Unit) {
         while (true) {
-            delay(5_000L)
+            delay(2_000L)
             currentHourOfDay = Calendar.getInstance().get(Calendar.HOUR_OF_DAY)
             viewModel.checkScreensaverIdleTimeout(System.currentTimeMillis())
+            viewModel.enforceBrightnessLockTick()
         }
     }
 
@@ -353,6 +370,7 @@ fun CockpitRoot(viewModel: CockpitViewModel) {
                                     onOpenFactoryRadio = { viewModel.openFactoryRadio() },
                                     onOpenFactoryUsbMusic = { viewModel.openFactoryUsbMusic() },
                                     onOpenFactoryUsbList = { viewModel.openFactoryUsbMusicList() },
+                                    onSelectUsbTrack = { idx, tr -> viewModel.selectUsbTrack(idx, tr) },
                                     onOpenFactoryBtMusic = { viewModel.openFactoryBtMusic() },
                                     onOpenFactoryVideo = { viewModel.openFactoryVideo() },
                                     onOpenFactoryPicture = { viewModel.openFactoryPicture() },
@@ -493,5 +511,30 @@ fun CockpitRoot(viewModel: CockpitViewModel) {
                 }
             }
         }
+    }
+}
+
+internal fun applyWindowBrightnessLock(
+    win: Window?,
+    preventAutoDim: Boolean,
+    lockedBrightness: Float?,
+    screensaverVisible: Boolean
+) {
+    if (win == null) return
+    val keepScreenOn = preventAutoDim && !screensaverVisible
+    if (keepScreenOn) {
+        win.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+    } else {
+        win.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+    }
+    val lp = win.attributes
+    val target = if (preventAutoDim && lockedBrightness != null) {
+        lockedBrightness
+    } else {
+        WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE
+    }
+    if (lp.screenBrightness != target) {
+        lp.screenBrightness = target
+        win.attributes = lp
     }
 }

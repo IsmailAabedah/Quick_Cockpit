@@ -10,6 +10,7 @@ import android.os.Process
 import android.os.SystemClock
 import android.provider.Settings
 import android.view.KeyEvent
+import android.view.WindowManager
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
@@ -28,6 +29,7 @@ import com.example.alerts.ArabicAudioManager
 import com.example.data.AppCatalogRepository
 import com.example.data.AppDatabase
 import com.example.data.ConnectivityRepository
+import com.example.data.SettingsRepository
 import com.example.media.BluetoothRepository
 import com.example.media.MediaSourceCoordinator
 import com.example.media.RadioRepository
@@ -35,9 +37,11 @@ import com.example.media.UsbMediaRepository
 import com.example.model.AlertVoicePersona
 import com.example.model.AppLanguage
 import com.example.model.DashboardLayoutType
+import com.example.model.DayNightMode
 import com.example.model.LauncherSettings
 import com.example.model.MediaSourceType
 import com.example.model.SteeringButtonAction
+import com.example.model.ThemePalette
 import com.example.service.FloatingReturnController
 import com.example.vehicle.DiagnosticCenter
 import com.example.vehicle.LogicRepository
@@ -153,7 +157,9 @@ class CockpitTwelveFixesTest {
         delay(200L)
         assertFalse(bt.state.value.isPlaying)
         assertTrue(shadowAudio.dispatchedMediaKeyEvents.any { it.keyCode == KeyEvent.KEYCODE_MEDIA_STOP })
-        assertTrue(shadowApp.broadcastIntents.none { it.action == android.content.Intent.ACTION_MEDIA_BUTTON })
+        val mediaBtns = shadowApp.broadcastIntents.filter { it.action == android.content.Intent.ACTION_MEDIA_BUTTON }
+        assertTrue(mediaBtns.isNotEmpty())
+        assertTrue(mediaBtns.all { it.`package` == "com.zhonghong.bluetooth" })
 
         bt.stop()
         Shadows.shadowOf(Looper.getMainLooper()).idle()
@@ -438,6 +444,54 @@ class CockpitTwelveFixesTest {
                 Shadows.shadowOf(Looper.getMainLooper()).idle()
                 vm.settings.value.alertVoicePersona == AlertVoicePersona.NEURAL_FEMALE
             }
+        }
+    }
+
+    @Test
+    fun windowFlagKeepScreenOnPreventsTenSecondDimAndThemeFastCachePersistsAcrossRecreation() = runBlocking {
+        composeTestRule.waitForIdle()
+        val window = composeTestRule.activity.window
+        composeTestRule.runOnUiThread {
+            applyWindowBrightnessLock(
+                win = window,
+                preventAutoDim = true,
+                lockedBrightness = 0.72f,
+                screensaverVisible = false
+            )
+        }
+        assertTrue((window.attributes.flags and WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) != 0)
+        assertEquals(0.72f, window.attributes.screenBrightness, 0.01f)
+
+        // Turning off preventAutoBrightnessDim or showing screensaver clears FLAG_KEEP_SCREEN_ON
+        composeTestRule.runOnUiThread {
+            applyWindowBrightnessLock(
+                win = window,
+                preventAutoDim = false,
+                lockedBrightness = null,
+                screensaverVisible = false
+            )
+        }
+        assertTrue((window.attributes.flags and WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) == 0)
+
+        // Verify fast-cache keeps user palette & dayNightMode synchronously upon SettingsRepository recreation
+        val ctx = ApplicationProvider.getApplicationContext<Context>()
+        val scope1 = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
+        val repo1 = SettingsRepository(ctx, scope1)
+        try {
+            repo1.update {
+                it.copy(
+                    palette = ThemePalette.OBSIDIAN_SPORT,
+                    dayNightMode = DayNightMode.NIGHT
+                )
+            }
+            val scope2 = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
+            val repo2 = SettingsRepository(ctx, scope2)
+            assertEquals(ThemePalette.OBSIDIAN_SPORT, repo2.settingsState.value.palette)
+            assertEquals(DayNightMode.NIGHT, repo2.settingsState.value.dayNightMode)
+            scope2.cancel()
+        } finally {
+            repo1.resetDefaults()
+            scope1.cancel()
         }
     }
 }

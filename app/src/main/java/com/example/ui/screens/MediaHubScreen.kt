@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -97,6 +98,7 @@ import com.example.model.AppLanguage
 import com.example.model.LauncherSettings
 import com.example.model.MediaSourceType
 import com.example.model.MediaState
+import com.example.model.UsbTrackItem
 import com.example.model.VehicleState
 import com.example.ui.components.CockpitGlassCard
 import com.example.ui.components.CockpitSectionHeader
@@ -143,6 +145,7 @@ fun MediaHubScreen(
     onOpenFactoryRadio: () -> Unit,
     onOpenFactoryUsbMusic: () -> Unit,
     onOpenFactoryUsbList: () -> Unit,
+    onSelectUsbTrack: (Int, UsbTrackItem) -> Unit = { _, _ -> },
     onOpenFactoryBtMusic: () -> Unit,
     onOpenFactoryVideo: () -> Unit,
     onOpenFactoryPicture: () -> Unit,
@@ -249,7 +252,8 @@ fun MediaHubScreen(
                     onNext = onNext,
                     onPrev = onPrev,
                     onOpenFactory = onOpenFactoryUsbMusic,
-                    onOpenTrackList = onOpenFactoryUsbList
+                    onOpenTrackList = onOpenFactoryUsbList,
+                    onSelectTrack = onSelectUsbTrack
                 )
                 2 -> BluetoothAndLinkTab(
                     mediaState = mediaState,
@@ -507,7 +511,8 @@ private fun UsbTab(
     onNext: () -> Unit,
     onPrev: () -> Unit,
     onOpenFactory: () -> Unit,
-    onOpenTrackList: () -> Unit
+    onOpenTrackList: () -> Unit,
+    onSelectTrack: (Int, UsbTrackItem) -> Unit
 ) {
     val metrics = LocalCockpitMetrics.current
     val primary = MaterialTheme.colorScheme.primary
@@ -618,18 +623,47 @@ private fun UsbTab(
                     modifier = Modifier.weight(1f).fillMaxWidth(),
                     verticalArrangement = Arrangement.spacedBy(5.dp)
                 ) {
-                    items(mediaState.usbTracks, key = { it.id }) { tr ->
+                    val activeTitle = mediaState.title.trim().lowercase()
+                    itemsIndexed(mediaState.usbTracks, key = { _, tr -> tr.id }) { index, tr ->
+                        val isCurrent = activeTitle.isNotEmpty() && (
+                            tr.title.trim().lowercase() == activeTitle ||
+                                tr.name.trim().lowercase().substringBeforeLast('.') == activeTitle.substringBeforeLast('.')
+                            )
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .clip(RoundedCornerShape(10.dp))
-                                .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.42f))
-                                .clickable { onOpenTrackList() }
+                                .background(
+                                    if (isCurrent) primary.copy(alpha = 0.18f)
+                                    else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.42f)
+                                )
+                                .border(
+                                    width = if (isCurrent) 1.dp else 0.dp,
+                                    color = if (isCurrent) primary.copy(alpha = 0.65f) else Color.Transparent,
+                                    shape = RoundedCornerShape(10.dp)
+                                )
+                                .clickable { onSelectTrack(index, tr) }
+                                .testTag("usb_track_item_${tr.id}")
                                 .padding(horizontal = 10.dp, vertical = 8.dp),
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Text(tr.title, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Row(
+                                modifier = Modifier.weight(1f),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                if (isCurrent) {
+                                    Icon(Icons.Filled.MusicNote, null, tint = primary, modifier = Modifier.size(16.dp))
+                                }
+                                Text(
+                                    text = tr.title,
+                                    fontWeight = if (isCurrent) FontWeight.Bold else FontWeight.Medium,
+                                    color = if (isCurrent) primary else MaterialTheme.colorScheme.onSurface,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
                             Text(tr.artist, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
                         }
                     }

@@ -39,7 +39,7 @@ class QuickCockpitApplication : Application() {
 
     val database by lazy { AppDatabase.getInstance(this) }
     val diagnostics by lazy { DiagnosticCenter() }
-    val settingsRepository by lazy { SettingsRepository(this) }
+    val settingsRepository by lazy { SettingsRepository(this, appScope) }
     val tpmsCacheStore by lazy { TpmsCacheStore(this) }
     val usbEjectGuardPolicy by lazy { UsbEjectGuardPolicy() }
 

@@ -399,6 +399,20 @@ class ConnectivityRepository(
         }
     }
 
+    fun enforceBrightnessLockIfNeeded(): Boolean {
+        if (!brightnessLockEnabled) return false
+        val target = lockedTargetBrightness?.takeIf { it in 20..255 } ?: return false
+        if (!canWriteSystemSettings()) return false
+        val current = readScreenBrightness()
+        val mode = runCatching {
+            Settings.System.getInt(context.contentResolver, Settings.System.SCREEN_BRIGHTNESS_MODE)
+        }.getOrNull()
+        if (current != target || mode != Settings.System.SCREEN_BRIGHTNESS_MODE_MANUAL) {
+            return setScreenBrightness(target, lockManualMode = true)
+        }
+        return true
+    }
+
     fun setScreenBrightness(value: Int, lockManualMode: Boolean = true): Boolean {
         val clamped = value.coerceIn(20, 255)
         if (lockManualMode) {

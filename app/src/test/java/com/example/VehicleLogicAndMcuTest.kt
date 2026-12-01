@@ -1,8 +1,13 @@
 package com.example
 
+import android.content.ContentProvider
+import android.content.ContentValues
 import android.content.Context
 import android.content.Intent
+import android.database.Cursor
+import android.database.MatrixCursor
 import android.media.AudioManager
+import android.net.Uri
 import android.os.Looper
 import android.view.KeyEvent
 import androidx.room.Room
@@ -13,12 +18,15 @@ import com.example.alerts.ArabicAudioManager
 import com.example.data.AppDatabase
 import com.example.data.MaintenanceRepository
 import com.example.media.BluetoothRepository
+import com.example.media.MediaSourceCoordinator
 import com.example.media.RadioRepository
+import com.example.media.UsbMediaRepository
 import com.example.model.AlertType
 import com.example.model.AppLanguage
 import com.example.model.BtCallPhase
 import com.example.model.CalendarType
 import com.example.model.DataProviderMode
+import com.example.model.DayNightMode
 import com.example.model.DoorOpenState
 import com.example.model.DoorsState
 import com.example.model.EngineRunningState
@@ -33,20 +41,25 @@ import com.example.model.SeatbeltState
 import com.example.model.SignalStatus
 import com.example.model.SignalValue
 import com.example.model.SpeedSource
+import com.example.model.ThemePalette
 import com.example.model.TpmsState
 import com.example.model.TpmsWheelState
+import com.example.model.UsbTrackItem
 import com.example.model.VehicleState
 import com.example.model.WheelPosition
 import com.example.service.UsbEjectGuardPolicy
 import com.example.ui.theme.NumeralFormatter
 import com.example.vehicle.AdapterCircuitBreaker
+import com.example.vehicle.CanRepository
 import com.example.vehicle.CanSignalDecoder
 import com.example.vehicle.DiagnosticCenter
 import com.example.vehicle.ExperimentalRemoteKeyDetector
 import com.example.vehicle.LogicRepository
 import com.example.vehicle.McuRepository
+import com.example.vehicle.SimulationVehicleProvider
 import com.example.vehicle.SystemStateRepository
 import com.example.vehicle.TpmsCacheStore
+import com.example.vehicle.VehicleDataCoordinator
 import com.example.vehicle.VehicleStateEvaluator
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -60,6 +73,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import org.robolectric.Robolectric
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -297,7 +311,7 @@ class VehicleLogicAndMcuTest {
     }
 
     @Test
-    fun `BluetoothRepository uses dispatchMediaKeyEvent 50ms DOWN-UP and on-demand acquire without MEDIA_BUTTON broadcast`() = runBlocking {
+    fun `BluetoothRepository uses dispatchMediaKeyEvent and strictly scoped MEDIA_BUTTON to com_zhonghong_bluetooth`() = runBlocking {
         val ctx = ApplicationProvider.getApplicationContext<Context>()
         val shadowApp = Shadows.shadowOf(ctx as android.app.Application)
         val audioManager = ctx.getSystemService(Context.AUDIO_SERVICE) as AudioManager
@@ -311,10 +325,10 @@ class VehicleLogicAndMcuTest {
         bt.start()
         assertTrue(shadowApp.broadcastIntents.none { it.action == "net.easyconn.a2dp.acquire" })
 
-        // Simulate source == 3 so handshake completes without waiting 2000ms timeout
+        // Simulate source == 3 so handshake completes without waiting timeout
         logic.handleEvent("onSourceChanged", "3", "0")
         bt.next()
-        kotlinx.coroutines.delay(120L)
+        kotlinx.coroutines.delay(140L)
 
         val dispatched = shadowAudio.dispatchedMediaKeyEvents
         assertTrue(dispatched.any { it.keyCode == KeyEvent.KEYCODE_MEDIA_NEXT && it.action == KeyEvent.ACTION_DOWN })
@@ -322,17 +336,21 @@ class VehicleLogicAndMcuTest {
         val downEvt = dispatched.last { it.keyCode == KeyEvent.KEYCODE_MEDIA_NEXT && it.action == KeyEvent.ACTION_DOWN }
         val upEvt = dispatched.last { it.keyCode == KeyEvent.KEYCODE_MEDIA_NEXT && it.action == KeyEvent.ACTION_UP }
         assertTrue((upEvt.eventTime - downEvt.downTime) >= 40L)
-        assertTrue(shadowApp.broadcastIntents.none { it.action == Intent.ACTION_MEDIA_BUTTON })
 
-        // Test previous (88) and playPause (85 + 126 fallback since ShadowAudioManager isMusicActive=false)
+        // All ACTION_MEDIA_BUTTON broadcasts MUST be package-scoped strictly to com.zhonghong.bluetooth
+        val mediaBtnBroadcasts = shadowApp.broadcastIntents.filter { it.action == Intent.ACTION_MEDIA_BUTTON }
+        assertTrue(mediaBtnBroadcasts.isNotEmpty())
+        assertTrue(mediaBtnBroadcasts.all { it.`package` == "com.zhonghong.bluetooth" })
+
+        // Test previous (88) and clean playPause (sends 85 without double-toggling 126 when isMusicActive=false)
         bt.previous()
-        kotlinx.coroutines.delay(100L)
+        kotlinx.coroutines.delay(140L)
         assertTrue(shadowAudio.dispatchedMediaKeyEvents.any { it.keyCode == KeyEvent.KEYCODE_MEDIA_PREVIOUS && it.action == KeyEvent.ACTION_UP })
 
         bt.playPause()
-        kotlinx.coroutines.delay(450L)
+        kotlinx.coroutines.delay(350L)
         assertTrue(shadowAudio.dispatchedMediaKeyEvents.any { it.keyCode == KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE })
-        assertTrue(shadowAudio.dispatchedMediaKeyEvents.any { it.keyCode == KeyEvent.KEYCODE_MEDIA_PLAY })
+        assertFalse(shadowAudio.dispatchedMediaKeyEvents.any { it.keyCode == KeyEvent.KEYCODE_MEDIA_PLAY })
 
         // When source != 3 and user taps next(), net.easyconn.a2dp.acquire targeted at com.zhonghong.bluetooth is sent
         logic.handleEvent("onSourceChanged", "1", "3")
@@ -751,4 +769,236 @@ class VehicleLogicAndMcuTest {
 
         scope.cancel()
     }
+
+    @Test
+    fun `VehicleDataCoordinator keeps CAN illumination ON even when analog isIllon reports false on resume`() {
+        val ctx = ApplicationProvider.getApplicationContext<Context>()
+        val diag = DiagnosticCenter()
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
+        val canRepo = CanRepository(ctx, diag, scope, Dispatchers.Unconfined)
+        val logicRepo = LogicRepository(diag, scope, Dispatchers.Unconfined)
+        val mcuRepo = McuRepository(diag, scope, Dispatchers.Unconfined)
+        val sysRepo = SystemStateRepository(ctx, diag, scope)
+        val simRepo = SimulationVehicleProvider(scope)
+        val coordinator = VehicleDataCoordinator(ctx, canRepo, logicRepo, mcuRepo, sysRepo, simRepo, diag, scope)
+
+        // Inject Frame 963 with positionLamp ON (byte0 bits 4..5 = 1)
+        val f963Bytes = ByteArray(11).apply { this[3] = (1 shl 4).toByte() }
+        val snapField = CanRepository::class.java.getDeclaredField("_snapshot").apply { isAccessible = true }
+        @Suppress("UNCHECKED_CAST")
+        val snapFlow = snapField.get(canRepo) as kotlinx.coroutines.flow.MutableStateFlow<CanRepository.CanFrameSnapshot>
+        val now = System.currentTimeMillis()
+        snapFlow.value = CanRepository.CanFrameSnapshot(
+            frames = mapOf(963 to f963Bytes),
+            frameTimestampsMs = mapOf(963 to now)
+        )
+
+        // Analog ILL wire disconnected -> Logic reports isIllon = false; CAN headlights must NOT be overridden!
+        logicRepo.handleEvent("onIllStateChanged", "false", "")
+
+        val method = VehicleDataCoordinator::class.java.getDeclaredMethod(
+            "buildRealVehicleState",
+            CanRepository.CanFrameSnapshot::class.java,
+            LogicRepository.LogicState::class.java,
+            SystemStateRepository.BrokerState::class.java
+        ).apply { isAccessible = true }
+        val built = method.invoke(
+            coordinator,
+            canRepo.snapshot.value,
+            logicRepo.state.value,
+            sysRepo.state.value
+        ) as VehicleState
+
+        assertTrue(built.lights.positionLamp)
+        assertTrue(built.isIlluminationOn)
+        scope.cancel()
+    }
+
+    @Test
+    fun `UsbMediaRepository steps directly to tapped track and MediaSourceCoordinator preserves source and resumes dropped USB`() = runBlocking {
+        val ctx = ApplicationProvider.getApplicationContext<Context>()
+        val diag = DiagnosticCenter()
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
+        val logic = LogicRepository(diag, scope, Dispatchers.Unconfined)
+        val mcu = McuRepository(diag, scope, Dispatchers.Unconfined)
+        val sys = SystemStateRepository(ctx, diag, scope)
+        val usb = UsbMediaRepository(ctx, diag, scope, Dispatchers.Unconfined)
+        val bt = BluetoothRepository(ctx, logic, diag, scope, Dispatchers.Unconfined)
+        val radio = RadioRepository(mcu, logic, diag, scope)
+        val coordinator = MediaSourceCoordinator(logic, mcu, sys, usb, bt, radio, scope, ctx, Dispatchers.Unconfined)
+
+        val tracks = listOf(
+            UsbTrackItem(1L, "/udisk1/01.mp3", "01.mp3", "/udisk1", "Track Zero", "Artist A", "Album"),
+            UsbTrackItem(2L, "/udisk1/02.mp3", "02.mp3", "/udisk1", "Track One", "Artist A", "Album"),
+            UsbTrackItem(3L, "/udisk1/03.mp3", "03.mp3", "/udisk1", "Track Two", "Artist B", "Album"),
+            UsbTrackItem(4L, "/udisk1/04.mp3", "04.mp3", "/udisk1", "Track Three", "Artist C", "Album"),
+            UsbTrackItem(5L, "/udisk1/05.mp3", "05.mp3", "/udisk1", "Track Four", "Artist D", "Album")
+        )
+        var currentIndex = 0
+        var playing = true
+        val txLog = mutableListOf<Int>()
+
+        val fakeUsbBinder = object : android.os.Binder() {
+            override fun onTransact(code: Int, data: android.os.Parcel, reply: android.os.Parcel?, flags: Int): Boolean {
+                data.enforceInterface(UsbMediaRepository.IFACE)
+                txLog.add(code)
+                when (code) {
+                    UsbMediaRepository.TX_IS_PLAYING -> {
+                        reply?.writeNoException()
+                        reply?.writeInt(if (playing) 1 else 0)
+                        return true
+                    }
+                    UsbMediaRepository.TX_GET_TITLE -> {
+                        reply?.writeNoException()
+                        reply?.writeString(tracks[currentIndex].title)
+                        return true
+                    }
+                    UsbMediaRepository.TX_GET_ALBUM -> {
+                        reply?.writeNoException()
+                        reply?.writeString(tracks[currentIndex].album)
+                        return true
+                    }
+                    UsbMediaRepository.TX_GET_ARTIST -> {
+                        reply?.writeNoException()
+                        reply?.writeString(tracks[currentIndex].artist)
+                        return true
+                    }
+                    UsbMediaRepository.TX_SET_MUSIC_SOURCE -> {
+                        reply?.writeNoException()
+                        return true
+                    }
+                    UsbMediaRepository.TX_NEXT -> {
+                        currentIndex = (currentIndex + 1) % tracks.size
+                        reply?.writeNoException()
+                        return true
+                    }
+                    UsbMediaRepository.TX_PREV -> {
+                        currentIndex = (currentIndex - 1 + tracks.size) % tracks.size
+                        reply?.writeNoException()
+                        return true
+                    }
+                    UsbMediaRepository.TX_PLAY -> {
+                        playing = true
+                        reply?.writeNoException()
+                        return true
+                    }
+                    UsbMediaRepository.TX_PAUSE -> {
+                        playing = false
+                        reply?.writeNoException()
+                        return true
+                    }
+                }
+                return super.onTransact(code, data, reply, flags)
+            }
+        }
+
+        FakeZhonghongMediaProvider.tracks = tracks
+        Shadows.shadowOf(ctx.packageManager).addOrUpdateProvider(
+            android.content.pm.ProviderInfo().apply {
+                authority = "com.zhonghong.media"
+                packageName = "com.zhonghong.yzmusic"
+                name = FakeZhonghongMediaProvider::class.java.name
+                applicationInfo = android.content.pm.ApplicationInfo().apply {
+                    packageName = "com.zhonghong.yzmusic"
+                }
+            }
+        )
+        Robolectric.setupContentProvider(FakeZhonghongMediaProvider::class.java, "com.zhonghong.media")
+
+        coordinator.start()
+
+        // Inject fake USB binder and live playing state
+        val binderField = UsbMediaRepository::class.java.getDeclaredField("binder").apply { isAccessible = true }
+        binderField.set(usb, fakeUsbBinder)
+        val usbStateField = UsbMediaRepository::class.java.getDeclaredField("_state").apply { isAccessible = true }
+        @Suppress("UNCHECKED_CAST")
+        val usbStateFlow = usbStateField.get(usb) as kotlinx.coroutines.flow.MutableStateFlow<UsbMediaRepository.UsbState>
+        usbStateFlow.value = usbStateFlow.value.copy(
+            serviceBound = true,
+            usbMounted = true,
+            isPlaying = true,
+            title = tracks[0].title,
+            artist = tracks[0].artist,
+            album = tracks[0].album,
+            tracks = tracks
+        )
+
+        logic.handleEvent("onSourceChanged", "1", "4096")
+        kotlinx.coroutines.delay(50L)
+
+        // Tap track index 4 from index 0 -> shortest wrap-around path is 1x TX_PREV!
+        txLog.clear()
+        coordinator.selectUsbTrack(4, tracks[4])
+        kotlinx.coroutines.delay(350L)
+        assertEquals(4, currentIndex)
+        assertEquals("Track Four", usb.state.value.title)
+        assertTrue(txLog.contains(UsbMediaRepository.TX_PREV))
+        assertFalse(txLog.contains(UsbMediaRepository.TX_NEXT))
+
+        // Leaving to external app and returning: Logic temporarily reports 4096 (NONE) & yzmusic pauses USB
+        coordinator.onLauncherPaused()
+        playing = false
+        usb.queryCurrentSnapshot()
+        logic.handleEvent("onSourceChanged", "4096", "1")
+        txLog.clear()
+
+        coordinator.refreshOnResume()
+        kotlinx.coroutines.delay(450L)
+        assertEquals(MediaSourceType.USB_MUSIC, coordinator.mediaState.value.activeSource)
+        assertTrue(playing)
+        assertTrue(txLog.contains(UsbMediaRepository.TX_PLAY))
+
+        // Explicit user pause MUST NOT be overridden on resume
+        usb.pause()
+        kotlinx.coroutines.delay(200L)
+        assertFalse(playing)
+        txLog.clear()
+        coordinator.onLauncherPaused()
+        coordinator.refreshOnResume()
+        kotlinx.coroutines.delay(450L)
+        assertFalse(playing)
+        assertFalse(txLog.contains(UsbMediaRepository.TX_PLAY))
+
+        // Preserving RADIO source across leave -> idle/NONE -> return
+        coordinator.selectSource(MediaSourceType.RADIO)
+        logic.handleEvent("onSourceChanged", "0", "1")
+        kotlinx.coroutines.delay(60L)
+        coordinator.onLauncherPaused()
+        logic.handleEvent("onSourceChanged", "4096", "0")
+        coordinator.refreshOnResume()
+        kotlinx.coroutines.delay(120L)
+        assertEquals(MediaSourceType.RADIO, coordinator.mediaState.value.activeSource)
+
+        coordinator.stop()
+        FakeZhonghongMediaProvider.tracks = emptyList()
+        Shadows.shadowOf(Looper.getMainLooper()).idle()
+        scope.cancel()
+    }
+}
+
+class FakeZhonghongMediaProvider : ContentProvider() {
+    companion object {
+        var tracks: List<UsbTrackItem> = emptyList()
+    }
+
+    override fun onCreate(): Boolean = true
+
+    override fun query(
+        uri: Uri,
+        projection: Array<out String>?,
+        selection: String?,
+        selectionArgs: Array<out String>?,
+        sortOrder: String?
+    ): Cursor {
+        val cursor = MatrixCursor(arrayOf("_id", "path", "name", "parent_path", "title", "album", "artist"))
+        tracks.forEach { t ->
+            cursor.addRow(arrayOf<Any>(t.id, t.path, t.name, t.parentPath, t.title, t.album, t.artist))
+        }
+        return cursor
+    }
+
+    override fun getType(uri: Uri): String? = null
+    override fun insert(uri: Uri, values: ContentValues?): Uri? = null
+    override fun delete(uri: Uri, selection: String?, selectionArgs: Array<out String>?): Int = 0
+    override fun update(uri: Uri, values: ContentValues?, selection: String?, selectionArgs: Array<out String>?): Int = 0
 }

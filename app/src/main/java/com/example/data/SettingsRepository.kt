@@ -1,6 +1,7 @@
 package com.example.data
 
 import android.content.Context
+import android.content.SharedPreferences
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
@@ -26,12 +27,32 @@ import com.example.model.OdometerPreference
 import com.example.model.PressureUnit
 import com.example.model.SpeedUnit
 import com.example.model.ThemePalette
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onEach
+import kotlinx.coroutines.launch
 
 private val Context.cockpitDataStore: DataStore<Preferences> by preferencesDataStore(name = "quick_cockpit_settings")
 
-class SettingsRepository(private val context: Context) {
+class SettingsRepository(
+    private val context: Context,
+    private val scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+) {
+
+    private val fastCache: SharedPreferences by lazy {
+        context.applicationContext.getSharedPreferences("quick_cockpit_settings_fast_cache", Context.MODE_PRIVATE)
+    }
+
+    private val _settingsState by lazy {
+        MutableStateFlow(readFromFastCacheOrDefault())
+    }
+    val settingsState: StateFlow<LauncherSettings> by lazy { _settingsState.asStateFlow() }
 
     private object Keys {
         val LAYOUT = stringPreferencesKey("layout")
@@ -196,14 +217,28 @@ class SettingsRepository(private val context: Context) {
         customBackgroundUri = p[Keys.CUSTOM_BG_URI] ?: ""
     )
 
-    val settings: Flow<LauncherSettings> = context.cockpitDataStore.data.map { p ->
-        readFromPreferences(p)
+    val settings: Flow<LauncherSettings> = context.cockpitDataStore.data
+        .map { p -> readFromPreferences(p) }
+        .onEach { synced ->
+            writeFastCache(synced)
+            _settingsState.value = synced
+        }
+
+    init {
+        scope.launch {
+            settings.collect { synced ->
+                writeFastCache(synced)
+                _settingsState.value = synced
+            }
+        }
     }
 
     suspend fun update(transform: (LauncherSettings) -> LauncherSettings) {
+        var nextSnapshot: LauncherSettings? = null
         context.cockpitDataStore.edit { prefs ->
             val cur = readFromPreferences(prefs)
             val next = transform(cur)
+            nextSnapshot = next
             prefs[Keys.LAYOUT] = next.layout.name
             prefs[Keys.PALETTE] = next.palette.name
             prefs[Keys.CUSTOM_ACCENT] = next.customAccentHex
@@ -283,10 +318,88 @@ class SettingsRepository(private val context: Context) {
             prefs[Keys.WEATHER_LON] = next.weatherLon
             prefs[Keys.CUSTOM_BG_URI] = next.customBackgroundUri
         }
+        nextSnapshot?.let {
+            writeFastCache(it)
+            _settingsState.value = it
+        }
     }
 
     suspend fun resetDefaults() {
         context.cockpitDataStore.edit { it.clear() }
+        val defaults = LauncherSettings()
+        writeFastCache(defaults)
+        _settingsState.value = defaults
+    }
+
+    private fun readFromFastCacheOrDefault(): LauncherSettings {
+        val defaults = LauncherSettings()
+        val sp = fastCache
+        if (!sp.contains("cached_once")) return defaults
+        return LauncherSettings(
+            layout = enumOrDefault(sp.getString("layout", null), defaults.layout),
+            palette = enumOrDefault(sp.getString("palette", null), defaults.palette),
+            customAccentHex = sp.getLong("custom_accent", defaults.customAccentHex),
+            gaugeStyle = enumOrDefault(sp.getString("gauge_style", null), defaults.gaugeStyle),
+            numeralStyle = enumOrDefault(sp.getString("numeral_style", null), defaults.numeralStyle),
+            language = enumOrDefault(sp.getString("language", null), defaults.language),
+            calendarType = enumOrDefault(sp.getString("calendar_type", null), defaults.calendarType),
+            use24HourClock = sp.getBoolean("use_24h", defaults.use24HourClock),
+            animationIntensity = enumOrDefault(sp.getString("anim_intensity", null), defaults.animationIntensity),
+            speedUnit = enumOrDefault(sp.getString("speed_unit", null), defaults.speedUnit),
+            pressureUnit = enumOrDefault(sp.getString("pressure_unit", null), defaults.pressureUnit),
+            useFahrenheit = sp.getBoolean("use_fahrenheit", defaults.useFahrenheit),
+            dayNightMode = enumOrDefault(sp.getString("day_night", null), defaults.dayNightMode),
+            fontScale = sp.getFloat("font_scale", defaults.fontScale).coerceIn(0.85f, 1.25f),
+            showVehicleGraphic = sp.getBoolean("show_vehicle", defaults.showVehicleGraphic),
+            showWeatherCard = sp.getBoolean("show_weather", defaults.showWeatherCard),
+            showMediaCard = sp.getBoolean("show_media", defaults.showMediaCard),
+            showTripCard = sp.getBoolean("show_trip", defaults.showTripCard),
+            useSimulationMode = sp.getBoolean("sim_mode", defaults.useSimulationMode),
+            autoDetectMediaSource = sp.getBoolean("auto_detect_media", defaults.autoDetectMediaSource),
+            preferredMediaSource = enumOrDefault(sp.getString("preferred_media", null), defaults.preferredMediaSource),
+            audioEqPreset = enumOrDefault(sp.getString("audio_eq_preset", null), defaults.audioEqPreset),
+            preventAutoBrightnessDim = sp.getBoolean("prevent_auto_dim", defaults.preventAutoBrightnessDim),
+            lockedBrightnessLevel = sp.getInt("locked_brightness_level", defaults.lockedBrightnessLevel),
+            topBarElementScale = sp.getFloat("top_bar_scale", defaults.topBarElementScale).coerceIn(0.80f, 1.15f),
+            floatingReturnEnabled = sp.getBoolean("floating_return", defaults.floatingReturnEnabled),
+            customBackgroundUri = sp.getString("custom_bg_uri", defaults.customBackgroundUri) ?: defaults.customBackgroundUri
+        )
+    }
+
+    private fun writeFastCache(s: LauncherSettings) {
+        try {
+            fastCache.edit()
+                .putBoolean("cached_once", true)
+                .putString("layout", s.layout.name)
+                .putString("palette", s.palette.name)
+                .putLong("custom_accent", s.customAccentHex)
+                .putString("gauge_style", s.gaugeStyle.name)
+                .putString("numeral_style", s.numeralStyle.name)
+                .putString("language", s.language.name)
+                .putString("calendar_type", s.calendarType.name)
+                .putBoolean("use_24h", s.use24HourClock)
+                .putString("anim_intensity", s.animationIntensity.name)
+                .putString("speed_unit", s.speedUnit.name)
+                .putString("pressure_unit", s.pressureUnit.name)
+                .putBoolean("use_fahrenheit", s.useFahrenheit)
+                .putString("day_night", s.dayNightMode.name)
+                .putFloat("font_scale", s.fontScale)
+                .putBoolean("show_vehicle", s.showVehicleGraphic)
+                .putBoolean("show_weather", s.showWeatherCard)
+                .putBoolean("show_media", s.showMediaCard)
+                .putBoolean("show_trip", s.showTripCard)
+                .putBoolean("sim_mode", s.useSimulationMode)
+                .putBoolean("auto_detect_media", s.autoDetectMediaSource)
+                .putString("preferred_media", s.preferredMediaSource.name)
+                .putString("audio_eq_preset", s.audioEqPreset.name)
+                .putBoolean("prevent_auto_dim", s.preventAutoBrightnessDim)
+                .putInt("locked_brightness_level", s.lockedBrightnessLevel)
+                .putFloat("top_bar_scale", s.topBarElementScale)
+                .putBoolean("floating_return", s.floatingReturnEnabled)
+                .putString("custom_bg_uri", s.customBackgroundUri)
+                .commit()
+        } catch (_: Throwable) {
+        }
     }
 
     suspend fun saveInitialBrightness(value: Int) {

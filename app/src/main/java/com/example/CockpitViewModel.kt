@@ -23,6 +23,7 @@ import com.example.model.GearPosition
 import com.example.model.LauncherSettings
 import com.example.model.MediaSourceType
 import com.example.model.SteeringButtonAction
+import com.example.model.UsbTrackItem
 import com.example.service.CockpitAccessibilityService
 import com.example.service.FloatingReturnController
 import com.example.service.FloatingReturnService
@@ -59,8 +60,7 @@ class CockpitViewModel(application: Application) : AndroidViewModel(application)
     private val app = application as QuickCockpitApplication
     private val db = app.database
 
-    val settings: StateFlow<LauncherSettings> = app.settingsRepository.settings
-        .stateIn(viewModelScope, SharingStarted.Eagerly, LauncherSettings())
+    val settings: StateFlow<LauncherSettings> = app.settingsRepository.settingsState
 
     val vehicleState = app.vehicleCoordinator.vehicleState
     val mediaState = app.mediaCoordinator.mediaState
@@ -424,14 +424,24 @@ class CockpitViewModel(application: Application) : AndroidViewModel(application)
         )
     }
 
+    fun onLauncherPaused() {
+        app.mediaCoordinator.onLauncherPaused()
+    }
+
+    fun enforceBrightnessLockTick() {
+        if (settings.value.preventAutoBrightnessDim && _isLauncherForeground.value) {
+            app.connectivityRepository.enforceBrightnessLockIfNeeded()
+        }
+    }
+
     fun onResume() {
         lastTouchMs = System.currentTimeMillis()
         setLauncherForeground(true)
+        app.vehicleCoordinator.refreshOnResume()
         app.mediaCoordinator.refreshOnResume()
         app.connectivityRepository.refreshState()
         app.appCatalogRepository.refreshInstalledApps()
         app.maintenanceRepository.refreshFactoryReminders(vehicleState.value.odometerIcmKm.value)
-        app.vehicleCoordinator.refreshTpms()
         syncBrightnessLock(settings.value)
 
         val pendingBright = pendingBrightnessValue
@@ -448,6 +458,10 @@ class CockpitViewModel(application: Application) : AndroidViewModel(application)
     // Media & Radio controls
     fun selectMediaSource(source: MediaSourceType) {
         app.mediaCoordinator.selectSource(source, settings.value.experimentalBtAcquireEnabled)
+    }
+
+    fun selectUsbTrack(index: Int, track: UsbTrackItem) {
+        app.mediaCoordinator.selectUsbTrack(index, track)
     }
 
     fun mediaPlayPause() = app.mediaCoordinator.playPauseCurrent()

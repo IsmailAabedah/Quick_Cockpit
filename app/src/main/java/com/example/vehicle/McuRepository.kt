@@ -7,6 +7,7 @@ import com.example.model.AdapterHealth
 import com.example.model.AudioEqPreset
 import com.example.model.CapabilityConfidence
 import com.example.model.McuAudioSettings
+import com.example.model.MediaSourceType
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -73,7 +74,7 @@ class McuRepository(
 
     private var savedInitialSoundSnapshot: Map<String, Int>? = null
     private val duckMutex = Mutex()
-    private var savedPreDuckVolume: Int? = null
+    private var savedPreDuckBtVolume: Int? = null
 
     @Volatile
     private var mcuBinder: IBinder? = null
@@ -261,26 +262,35 @@ class McuRepository(
         return allOk
     }
 
-    suspend fun setDuckingActive(ducked: Boolean): Boolean = duckMutex.withLock {
+    /**
+     * Attenuates only per-source MCU channels (currently `SYS_BTVOL` for hardware BT A2DP) during
+     * voice alerts. Master `SYS_VOL` is intentionally NOT lowered because it attenuates the Android
+     * alert playback channel simultaneously with the external source; Android sources duck via
+     * `AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK`.
+     */
+    suspend fun setDuckingActive(
+        ducked: Boolean,
+        activeSource: MediaSourceType = MediaSourceType.NONE
+    ): Boolean = duckMutex.withLock {
         val currentSettings = _audioSettings.value
         if (!currentSettings.isMcuReachable) return@withLock false
         if (ducked) {
-            if (savedPreDuckVolume != null || currentSettings.isMuted || currentSettings.volume <= 2) {
+            val isBtHardware = activeSource == MediaSourceType.BLUETOOTH_MUSIC || _mcuSourceId.value == 3
+            if (!isBtHardware || savedPreDuckBtVolume != null || currentSettings.isMuted || currentSettings.btVolume <= 2) {
                 return@withLock false
             }
-            val curVol = currentSettings.volume
-            val duckedVol = (curVol * 0.45f).toInt().coerceIn(1, curVol - 1)
-            savedPreDuckVolume = curVol
-            val ok = sendInfoRaw(DOMAIN_SOUND, JSONObject().put("SYS_VOL", duckedVol).toString())
+            val curBtVol = currentSettings.btVolume
+            val duckedBtVol = (curBtVol * 0.40f).toInt().coerceIn(1, curBtVol - 1)
+            savedPreDuckBtVolume = curBtVol
+            val ok = sendInfoRaw(DOMAIN_SOUND, JSONObject().put("SYS_BTVOL", duckedBtVol).toString())
             if (!ok) {
-                savedPreDuckVolume = null
+                savedPreDuckBtVolume = null
             }
             ok
         } else {
-            val restoreVol = savedPreDuckVolume ?: return@withLock false
-            savedPreDuckVolume = null
-            val ok = sendInfoRaw(DOMAIN_SOUND, JSONObject().put("SYS_VOL", restoreVol).toString())
-            ok
+            val restoreBtVol = savedPreDuckBtVolume ?: return@withLock false
+            savedPreDuckBtVolume = null
+            sendInfoRaw(DOMAIN_SOUND, JSONObject().put("SYS_BTVOL", restoreBtVol).toString())
         }
     }
 

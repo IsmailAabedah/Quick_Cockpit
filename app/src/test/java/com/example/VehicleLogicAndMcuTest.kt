@@ -8,6 +8,7 @@ import android.view.KeyEvent
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import com.example.alerts.AlertEngine
+import com.example.alerts.ArabicAudioClip
 import com.example.alerts.ArabicAudioManager
 import com.example.data.AppDatabase
 import com.example.data.MaintenanceRepository
@@ -23,6 +24,8 @@ import com.example.model.DoorsState
 import com.example.model.EngineRunningState
 import com.example.model.GearPosition
 import com.example.model.LauncherSettings
+import com.example.model.LightsState
+import com.example.model.MediaSourceType
 import com.example.model.NumeralStyle
 import com.example.model.PepsCandidateSnapshot
 import com.example.model.PowerMode
@@ -548,5 +551,204 @@ class VehicleLogicAndMcuTest {
         dc.clearLogs()
         assertEquals(0, dc.logs.value.size)
         tmpRoot.deleteRecursively()
+    }
+
+    @Test
+    fun `AlertEngine LIGHTS_LEFT_ON triggers in OFF, ACC, and STOPPED+door-open while silent when engine running`() {
+        val ctx = ApplicationProvider.getApplicationContext<Context>()
+        val diag = DiagnosticCenter()
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
+        val db = Room.inMemoryDatabaseBuilder(ctx, AppDatabase::class.java).allowMainThreadQueries().build()
+        val audio = ArabicAudioManager(ctx, scope, diag)
+        val engine = AlertEngine(audio, db.alertHistoryDao(), scope)
+        val settings = LauncherSettings(
+            voiceAlertsEnabled = true,
+            startupGreetingEnabled = false,
+            alertLightsLeftOnEnabled = true,
+            smartAlertFilteringEnabled = true
+        )
+
+        val baseState = VehicleState(
+            providerMode = DataProviderMode.REAL,
+            powerMode = SignalValue(PowerMode.IGNITION_ON, SignalStatus.LIVE, 10_000L),
+            engineRunning = SignalValue(EngineRunningState.RUNNING, SignalStatus.LIVE, 10_000L),
+            lights = LightsState(positionLamp = true, lowBeam = true, status = SignalStatus.LIVE, updatedAtMs = 10_000L),
+            lastCanUpdateMs = 10_000L
+        )
+
+        // Engine running -> NO LIGHTS_LEFT_ON alert
+        engine.evaluate(baseState, settings, BtCallPhase.IDLE, nowMs = 10_000L)
+        assertFalse(engine.activeAlerts.value.any { it.type == AlertType.LIGHTS_LEFT_ON })
+
+        // ACC with engine stopped + lights ON -> triggers after 600ms hysteresis and plays LIGHTS_ON voice
+        val accLightsOn = baseState.copy(
+            powerMode = SignalValue(PowerMode.ACC, SignalStatus.LIVE, 11_000L),
+            engineRunning = SignalValue(EngineRunningState.STOPPED, SignalStatus.LIVE, 11_000L)
+        )
+        engine.evaluate(accLightsOn, settings, BtCallPhase.IDLE, nowMs = 11_000L)
+        assertTrue(engine.hasPendingHysteresis())
+        assertFalse(engine.activeAlerts.value.any { it.type == AlertType.LIGHTS_LEFT_ON })
+        engine.evaluate(accLightsOn, settings, BtCallPhase.IDLE, nowMs = 11_700L)
+        assertTrue(engine.activeAlerts.value.any { it.type == AlertType.LIGHTS_LEFT_ON })
+        assertEquals(ArabicAudioClip.LIGHTS_ON.rawResId, audio.lastPlayedRawResId)
+
+        // Power OFF + driver door open -> triggers immediately (0ms hold) even right after transition
+        val offDoorOpen = baseState.copy(
+            powerMode = SignalValue(PowerMode.OFF, SignalStatus.LIVE, 15_000L),
+            engineRunning = SignalValue(EngineRunningState.STOPPED, SignalStatus.LIVE, 15_000L),
+            doors = DoorsState(frontLeft = DoorOpenState.OPEN, updatedAtMs = 15_000L, status = SignalStatus.LIVE)
+        )
+        engine.evaluate(offDoorOpen, settings, BtCallPhase.IDLE, nowMs = 15_000L)
+        assertTrue(engine.activeAlerts.value.any { it.type == AlertType.LIGHTS_LEFT_ON })
+
+        // Only DRL ON (exterior position/low/high/fog OFF) -> must NOT trigger LIGHTS_LEFT_ON
+        val drlOnlyOff = offDoorOpen.copy(lights = LightsState(drl = true, positionLamp = false, lowBeam = false))
+        engine.evaluate(drlOnlyOff, settings, BtCallPhase.IDLE, nowMs = 16_000L)
+        assertFalse(engine.activeAlerts.value.any { it.type == AlertType.LIGHTS_LEFT_ON })
+
+        Shadows.shadowOf(Looper.getMainLooper()).idle()
+        scope.cancel()
+        runBlocking { scope.coroutineContext[kotlinx.coroutines.Job]?.children?.forEach { it.join() } }
+        db.close()
+    }
+
+    @Test
+    fun `AlertEngine comprehensive audit covers all doors, trunk, TPMS variants, CVT, overspeed, and remote key`() {
+        val ctx = ApplicationProvider.getApplicationContext<Context>()
+        val diag = DiagnosticCenter()
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
+        val db = Room.inMemoryDatabaseBuilder(ctx, AppDatabase::class.java).allowMainThreadQueries().build()
+        val audio = ArabicAudioManager(ctx, scope, diag)
+        val engine = AlertEngine(audio, db.alertHistoryDao(), scope)
+        val settings = LauncherSettings(
+            voiceAlertsEnabled = false,
+            startupGreetingEnabled = false,
+            smartAlertFilteringEnabled = false,
+            overspeedThresholdKmh = 110,
+            experimentalRemoteKeyAlertEnabled = true
+        )
+
+        val state = VehicleState(
+            providerMode = DataProviderMode.REAL,
+            powerMode = SignalValue(PowerMode.IGNITION_ON, SignalStatus.LIVE, 10_000L),
+            engineRunning = SignalValue(EngineRunningState.RUNNING, SignalStatus.LIVE, 10_000L),
+            gear = SignalValue(GearPosition.D, SignalStatus.LIVE, 10_000L),
+            speedKmh = SignalValue(115, SignalStatus.LIVE, 10_000L),
+            doors = DoorsState(
+                frontLeft = DoorOpenState.OPEN,
+                frontRight = DoorOpenState.OPEN,
+                rearLeft = DoorOpenState.OPEN,
+                rearRight = DoorOpenState.OPEN,
+                trunk = DoorOpenState.OPEN,
+                updatedAtMs = 10_000L,
+                status = SignalStatus.LIVE
+            ),
+            driverSeatbelt = SignalValue(SeatbeltState.UNBUCKLED, SignalStatus.LIVE, 10_000L),
+            handbrakeEngaged = SignalValue(true, SignalStatus.LIVE, 10_000L),
+            transmissionWarning = SignalValue(true, SignalStatus.LIVE, 10_000L),
+            remoteKeyLeftWarningActive = true,
+            tpms = TpmsState(
+                systemConfigured = true,
+                fl = TpmsWheelState(WheelPosition.FL, pressureBar = null, pressureStatus = 1, airLeakError = true, isReady = false, status = SignalStatus.LIVE, updatedAtMs = 10_000L),
+                fr = TpmsWheelState(WheelPosition.FR, pressureBar = 2.9, pressureStatus = 3, tempStatus = 3, isReady = true, status = SignalStatus.LIVE, updatedAtMs = 10_000L),
+                rl = TpmsWheelState(WheelPosition.RL, pressureBar = 1.6, pressureStatus = 1, sensorError = true, isReady = false, status = SignalStatus.LIVE, updatedAtMs = 10_000L),
+                rr = TpmsWheelState(WheelPosition.RR, pressureBar = 2.2, pressureStatus = 0, lowBattery = true, isReady = true, status = SignalStatus.LIVE, updatedAtMs = 10_000L),
+                status = SignalStatus.LIVE,
+                updatedAtMs = 10_000L
+            ),
+            lastCanUpdateMs = 10_000L
+        )
+
+        engine.evaluate(state, settings, BtCallPhase.IDLE, nowMs = 10_000L)
+        val types = engine.activeAlerts.value.map { it.type }.toSet()
+        assertTrue(types.contains(AlertType.DOOR_FL_OPEN))
+        assertTrue(types.contains(AlertType.DOOR_FR_OPEN))
+        assertTrue(types.contains(AlertType.DOOR_RL_OPEN))
+        assertTrue(types.contains(AlertType.DOOR_RR_OPEN))
+        assertTrue(types.contains(AlertType.TRUNK_OPEN))
+        assertTrue(types.contains(AlertType.DANGEROUS_DOOR_WHILE_MOVING))
+        assertTrue(types.contains(AlertType.DANGEROUS_TRUNK_WHILE_MOVING))
+        assertTrue(types.contains(AlertType.HANDBRAKE_WHILE_MOVING))
+        assertTrue(types.contains(AlertType.DANGEROUS_SEATBELT_WHILE_MOVING))
+        assertTrue(types.contains(AlertType.TPMS_LEAK))
+        assertTrue(types.contains(AlertType.TPMS_HIGH_PRESSURE))
+        assertTrue(types.contains(AlertType.TPMS_HIGH_TEMP))
+        assertTrue(types.contains(AlertType.TPMS_SENSOR_ERROR))
+        assertTrue(types.contains(AlertType.TPMS_LOW_BATTERY))
+        assertTrue(types.contains(AlertType.TRANSMISSION_WARNING))
+        assertTrue(types.contains(AlertType.OVERSPEED))
+        assertTrue(types.contains(AlertType.REMOTE_KEY_LEFT_EXPERIMENTAL))
+
+        // Stationary running engine with side door open -> ENGINE_RUNNING_DOOR_OPEN
+        engine.evaluate(
+            state.copy(speedKmh = SignalValue(0, SignalStatus.LIVE, 11_000L), gear = SignalValue(GearPosition.P, SignalStatus.LIVE, 11_000L)),
+            settings,
+            BtCallPhase.IDLE,
+            nowMs = 11_000L
+        )
+        assertTrue(engine.activeAlerts.value.any { it.type == AlertType.ENGINE_RUNNING_DOOR_OPEN })
+
+        Shadows.shadowOf(Looper.getMainLooper()).idle()
+        scope.cancel()
+        runBlocking { scope.coroutineContext[kotlinx.coroutines.Job]?.children?.forEach { it.join() } }
+        db.close()
+    }
+
+    @Test
+    fun `McuRepository ducking never modifies SYS_VOL and only ducks SYS_BTVOL for hardware Bluetooth`() = runBlocking {
+        val sentPayloads = mutableListOf<String>()
+        val fakeMcuBinder = object : android.os.Binder() {
+            override fun onTransact(code: Int, data: android.os.Parcel, reply: android.os.Parcel?, flags: Int): Boolean {
+                if (code == McuRepository.TX_OBTAIN_INFO) {
+                    data.enforceInterface(McuRepository.INTERFACE_DESCRIPTOR)
+                    val domain = data.readInt()
+                    val json = if (domain == McuRepository.DOMAIN_SOUND) {
+                        "{\"status\":\"on\",\"result\":\"{\\\"SYS_VOL\\\":18,\\\"SYS_BTVOL\\\":15,\\\"SYS_MUTE\\\":false}\"}\u0000"
+                    } else {
+                        "{\"status\":\"on\",\"result\":\"{}\"}\u0000"
+                    }
+                    val bytes = json.toByteArray()
+                    reply?.writeInt(bytes.size)
+                    reply?.writeInt(1)
+                    reply?.writeByteArray(bytes)
+                    reply?.writeInt(1)
+                    return true
+                } else if (code == McuRepository.TX_SEND_INFO) {
+                    data.enforceInterface(McuRepository.INTERFACE_DESCRIPTOR)
+                    data.readInt()
+                    data.readInt()
+                    val payloadBytes = data.createByteArray() ?: ByteArray(0)
+                    sentPayloads.add(String(payloadBytes))
+                    reply?.writeInt(1)
+                    return true
+                }
+                return super.onTransact(code, data, reply, flags)
+            }
+        }
+
+        val diag = DiagnosticCenter()
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
+        val mcu = McuRepository(diag, scope, Dispatchers.Unconfined)
+
+        // Inject fake binder via reflection to verify exact MCU commands without SystemProperties
+        val field = McuRepository::class.java.getDeclaredField("mcuBinder").apply { isAccessible = true }
+        field.set(mcu, fakeMcuBinder)
+        assertTrue(mcu.readDomain2Sound())
+
+        // Android USB/Video sources must NOT touch SYS_VOL or SYS_BTVOL (Android AudioFocus handles ducking)
+        assertFalse(mcu.setDuckingActive(true, MediaSourceType.USB_MUSIC))
+        assertFalse(mcu.setDuckingActive(true, MediaSourceType.RADIO))
+        assertTrue(sentPayloads.isEmpty())
+
+        // Hardware Bluetooth source ducks SYS_BTVOL only and restores SYS_BTVOL, never touching SYS_VOL
+        assertTrue(mcu.setDuckingActive(true, MediaSourceType.BLUETOOTH_MUSIC))
+        assertTrue(sentPayloads.last().contains("\"SYS_BTVOL\":6"))
+        assertTrue(sentPayloads.none { it.contains("SYS_VOL") })
+
+        assertTrue(mcu.setDuckingActive(false, MediaSourceType.BLUETOOTH_MUSIC))
+        assertTrue(sentPayloads.last().contains("\"SYS_BTVOL\":15"))
+        assertTrue(sentPayloads.none { it.contains("SYS_VOL") })
+
+        scope.cancel()
     }
 }

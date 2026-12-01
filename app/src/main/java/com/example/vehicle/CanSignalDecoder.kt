@@ -43,7 +43,12 @@ object CanSignalDecoder {
         val reverseSwitch: Boolean,
         val flhActuatorLocked: Boolean,
         val hazardSwitch: Boolean,
-        val driverSeatbeltSwitchRaw: Int = 0
+        val driverSeatbeltSwitchRaw: Int = 0,
+        val positionLampSwitch: Boolean = false,
+        val lowBeamSwitch: Boolean = false,
+        val highBeamSwitch: Boolean = false,
+        val frontFogSwitch: Boolean = false,
+        val rearFogSwitch: Boolean = false
     )
 
     data class DecodedFrame722(
@@ -204,7 +209,12 @@ object CanSignalDecoder {
             reverseSwitch = extractIntelBits(bytes, 4, 3, 1) == 1,
             flhActuatorLocked = extractIntelBits(bytes, 5, 4, 1) == 0,
             hazardSwitch = extractIntelBits(bytes, 7, 0, 1) == 1,
-            driverSeatbeltSwitchRaw = extractIntelBits(bytes, 4, 4, 1)
+            driverSeatbeltSwitchRaw = extractIntelBits(bytes, 4, 4, 1),
+            positionLampSwitch = extractIntelBits(bytes, 0, 2, 1) == 1,
+            lowBeamSwitch = extractIntelBits(bytes, 0, 3, 1) == 1,
+            highBeamSwitch = extractIntelBits(bytes, 0, 4, 1) == 1,
+            frontFogSwitch = extractIntelBits(bytes, 0, 5, 1) == 1,
+            rearFogSwitch = extractIntelBits(bytes, 0, 6, 1) == 1
         )
     }
 

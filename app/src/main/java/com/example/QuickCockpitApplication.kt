@@ -122,8 +122,9 @@ class QuickCockpitApplication : Application() {
         installUncaughtCrashLogger()
 
         arabicAudioManager.onExternalSourceDuckChanged = { ducked ->
+            val activeSource = mediaCoordinator.mediaState.value.activeSource
             appScope.launch(Dispatchers.IO) {
-                mcuRepository.setDuckingActive(ducked)
+                mcuRepository.setDuckingActive(ducked, activeSource)
             }
         }
         vehicleCoordinator.start()

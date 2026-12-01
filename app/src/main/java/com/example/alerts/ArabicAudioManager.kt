@@ -148,7 +148,7 @@ enum class ArabicAudioClip(
             AlertType.DOOR_RR_OPEN -> DOOR_RR
             AlertType.TRUNK_OPEN -> TRUNK_OPEN
             AlertType.HANDBRAKE_WHILE_MOVING -> HANDBRAKE
-            AlertType.TPMS_LOW_PRESSURE, AlertType.TPMS_HIGH_PRESSURE, AlertType.TPMS_LEAK -> TPMS_PRESSURE
+            AlertType.TPMS_LOW_PRESSURE, AlertType.TPMS_HIGH_PRESSURE, AlertType.TPMS_LEAK, AlertType.TPMS_HIGH_TEMP -> TPMS_PRESSURE
             AlertType.TPMS_SENSOR_ERROR, AlertType.TPMS_LOW_BATTERY -> TPMS_SENSOR
             AlertType.LIGHTS_LEFT_ON -> LIGHTS_ON
             AlertType.REMOTE_KEY_LEFT_EXPERIMENTAL -> REMOTE_KEY
@@ -187,6 +187,7 @@ class ArabicAudioManager(
     private var systemArabicTtsAvailable = false
     private var activePlayer: MediaPlayer? = null
     private var activeFocusRequest: AudioFocusRequest? = null
+    private val focusChangeListener = AudioManager.OnAudioFocusChangeListener { }
     private var duckSafetyJob: Job? = null
 
     @Volatile
@@ -267,7 +268,7 @@ class ArabicAudioManager(
         lastPlayedPersona = voicePersona
         lastPlayedRawResId = rawResId
         scope.launch(Dispatchers.Main) {
-            releasePlayerAndFocus()
+            stopCurrentPlayerOnly()
             val vol = (volumePercent.coerceIn(0, 100) / 100f)
             requestTransientDuckFocus(clampedRate)
 
@@ -297,7 +298,7 @@ class ArabicAudioManager(
 
     fun playToneOnly(@Suppress("UNUSED_PARAMETER") clip: ArabicAudioClip, volumePercent: Int) {
         scope.launch(Dispatchers.Main) {
-            releasePlayerAndFocus()
+            stopCurrentPlayerOnly()
             val vol = (volumePercent.coerceIn(0, 100) / 100f)
             requestTransientDuckFocus(1.0f)
             if (!playRawClipInternal(R.raw.alert_chime, vol, 1.0f)) {
@@ -379,13 +380,14 @@ class ArabicAudioManager(
                     .build()
                 val req = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK)
                     .setAudioAttributes(attrs)
+                    .setOnAudioFocusChangeListener(focusChangeListener)
                     .build()
                 activeFocusRequest = req
                 audioManager.requestAudioFocus(req)
             } else {
                 @Suppress("DEPRECATION")
                 audioManager.requestAudioFocus(
-                    null,
+                    focusChangeListener,
                     AudioManager.STREAM_MUSIC,
                     AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK
                 )
@@ -407,13 +409,13 @@ class ArabicAudioManager(
                 activeFocusRequest = null
             } else {
                 @Suppress("DEPRECATION")
-                audioManager.abandonAudioFocus(null)
+                audioManager.abandonAudioFocus(focusChangeListener)
             }
         } catch (_: Throwable) {
         }
     }
 
-    fun releasePlayerAndFocus() {
+    private fun stopCurrentPlayerOnly() {
         try {
             tts?.stop()
         } catch (_: Throwable) {
@@ -427,6 +429,10 @@ class ArabicAudioManager(
         } catch (_: Throwable) {
         }
         activePlayer = null
+    }
+
+    fun releasePlayerAndFocus() {
+        stopCurrentPlayerOnly()
         abandonFocus()
     }
 }

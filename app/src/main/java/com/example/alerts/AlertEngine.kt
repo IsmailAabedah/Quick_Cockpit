@@ -13,6 +13,7 @@ import com.example.model.GearPosition
 import com.example.model.LauncherSettings
 import com.example.model.PowerMode
 import com.example.model.SeatbeltState
+import com.example.model.SignalStatus
 import com.example.model.VehicleState
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -42,6 +43,9 @@ class AlertEngine(
     private var lastTpmsWarningFingerprint: String? = null
     private var greetingPlayedThisIgnition = false
     private var wasPowerOffOrUnknown = true
+
+    fun hasPendingHysteresis(): Boolean =
+        firstSeenConditionAtMs.keys.any { it !in activeConditionTypes }
 
     fun evaluate(
         vehicle: VehicleState,
@@ -117,7 +121,7 @@ class AlertEngine(
                     )
                 )
             }
-            if (settings.dangerDoorWhileMovingEnabled && vehicle.doors.trunk == DoorOpenState.OPEN && speed > 4) {
+            if (settings.dangerDoorWhileMovingEnabled && vehicle.doors.trunk == DoorOpenState.OPEN && (speed > 4 || (inDriveGear && speed > 1))) {
                 alerts.add(
                     ActiveAlert(
                         "danger_trunk_moving",
@@ -156,7 +160,13 @@ class AlertEngine(
                     )
                 )
             }
-        } else if (settings.alertHandbrakeEnabled && canFresh && vehicle.handbrakeEngaged.value == true && speed > 5) {
+        }
+        if (settings.alertHandbrakeEnabled &&
+            canFresh &&
+            vehicle.handbrakeEngaged.value == true &&
+            speed > 5 &&
+            alerts.none { it.type == AlertType.HANDBRAKE_WHILE_MOVING }
+        ) {
             alerts.add(ActiveAlert("handbrake", AlertType.HANDBRAKE_WHILE_MOVING, AlertSeverity.CRITICAL, "handbrake", ArabicAudioClip.HANDBRAKE.labelAr, nowMs))
         }
 
@@ -168,13 +178,14 @@ class AlertEngine(
             (inDriveGear || speed > 0) &&
             alerts.none { it.type == AlertType.DANGEROUS_SEATBELT_WHILE_MOVING }
         ) {
+            val escalateToCritical = speed > 5 && settings.dangerAlertsEnabled && settings.dangerSeatbeltWhileMovingEnabled
             alerts.add(
                 ActiveAlert(
                     "driver_seatbelt",
-                    if (speed > 5) AlertType.DANGEROUS_SEATBELT_WHILE_MOVING else AlertType.DRIVER_SEATBELT_UNBUCKLED,
-                    if (speed > 5) AlertSeverity.CRITICAL else AlertSeverity.WARNING,
+                    if (escalateToCritical) AlertType.DANGEROUS_SEATBELT_WHILE_MOVING else AlertType.DRIVER_SEATBELT_UNBUCKLED,
+                    if (escalateToCritical) AlertSeverity.CRITICAL else AlertSeverity.WARNING,
                     "driver_seatbelt",
-                    if (speed > 5) ArabicAudioClip.DANGER_SEATBELT_MOVING.labelAr else ArabicAudioClip.DRIVER_SEATBELT.labelAr,
+                    if (escalateToCritical) ArabicAudioClip.DANGER_SEATBELT_MOVING.labelAr else ArabicAudioClip.DRIVER_SEATBELT.labelAr,
                     nowMs
                 )
             )
@@ -189,20 +200,41 @@ class AlertEngine(
             alerts.add(ActiveAlert("eng_door", AlertType.ENGINE_RUNNING_DOOR_OPEN, AlertSeverity.INFO, "eng_door", "المحرك يعمل وأحد الأبواب مفتوح", nowMs))
         }
 
-        // TPMS warnings (only live/ready wheels trigger active critical alerts, never cached stale zeros)
+        // TPMS warnings (live/ready wheels & live leaks/errors trigger active alerts, never cached stale zeros)
         var tpmsFingerprint: String? = null
         if (settings.alertTpmsEnabled && vehicle.tpms.systemConfigured) {
-            val pressureWheels = vehicle.tpms.wheels.filter { it.isReady && (it.pressureStatus in 1..4 || it.airLeakError) }
-            val sensorWheels = vehicle.tpms.wheels.filter { !it.isCached && (it.sensorError || it.lowBattery) }
-            if (pressureWheels.isNotEmpty()) {
+            val liveWheels = vehicle.tpms.wheels.filter { !it.isCached && (it.isReady || it.status == SignalStatus.LIVE) }
+            val leakWheels = liveWheels.filter { it.airLeakError }
+            val lowPressureWheels = liveWheels.filter { !it.airLeakError && it.pressureStatus in 1..2 }
+            val highPressureWheels = liveWheels.filter { !it.airLeakError && it.pressureStatus in 3..4 }
+            val highTempWheels = liveWheels.filter { it.tempStatus >= 3 }
+            val sensorErrWheels = vehicle.tpms.wheels.filter { !it.isCached && it.sensorError }
+            val lowBatWheels = vehicle.tpms.wheels.filter { !it.isCached && !it.sensorError && it.lowBattery }
+
+            if (leakWheels.isNotEmpty()) {
+                alerts.add(ActiveAlert("tpms_leak", AlertType.TPMS_LEAK, AlertSeverity.CRITICAL, "tpms_leak", "تحذير، تسرب هواء سريع في أحد الإطارات", nowMs))
+            }
+            if (lowPressureWheels.isNotEmpty()) {
                 alerts.add(ActiveAlert("tpms_p", AlertType.TPMS_LOW_PRESSURE, AlertSeverity.CRITICAL, "tpms_p", ArabicAudioClip.TPMS_PRESSURE.labelAr, nowMs))
             }
-            if (sensorWheels.isNotEmpty()) {
+            if (highPressureWheels.isNotEmpty()) {
+                alerts.add(ActiveAlert("tpms_hp", AlertType.TPMS_HIGH_PRESSURE, AlertSeverity.WARNING, "tpms_hp", "انتبه، ضغط أحد الإطارات مرتفع", nowMs))
+            }
+            if (highTempWheels.isNotEmpty()) {
+                alerts.add(ActiveAlert("tpms_temp", AlertType.TPMS_HIGH_TEMP, AlertSeverity.CRITICAL, "tpms_temp", "تحذير، حرارة أحد الإطارات مرتفعة", nowMs))
+            }
+            if (sensorErrWheels.isNotEmpty()) {
                 alerts.add(ActiveAlert("tpms_err", AlertType.TPMS_SENSOR_ERROR, AlertSeverity.WARNING, "tpms_err", ArabicAudioClip.TPMS_SENSOR.labelAr, nowMs))
             }
-            if (pressureWheels.isNotEmpty() || sensorWheels.isNotEmpty()) {
-                tpmsFingerprint = (pressureWheels.map { "${it.position}:${it.pressureStatus}:${it.airLeakError}" } +
-                    sensorWheels.map { "${it.position}:${it.sensorError}:${it.lowBattery}" }).joinToString("|")
+            if (lowBatWheels.isNotEmpty()) {
+                alerts.add(ActiveAlert("tpms_bat", AlertType.TPMS_LOW_BATTERY, AlertSeverity.WARNING, "tpms_bat", "انتبه، بطارية حساس ضغط الإطارات منخفضة", nowMs))
+            }
+            if (leakWheels.isNotEmpty() || lowPressureWheels.isNotEmpty() || highPressureWheels.isNotEmpty() ||
+                highTempWheels.isNotEmpty() || sensorErrWheels.isNotEmpty() || lowBatWheels.isNotEmpty()
+            ) {
+                tpmsFingerprint = vehicle.tpms.wheels
+                    .filter { !it.isCached && (it.pressureStatus in 1..4 || it.tempStatus >= 3 || it.airLeakError || it.sensorError || it.lowBattery) }
+                    .joinToString("|") { "${it.position}:${it.pressureStatus}:${it.tempStatus}:${it.airLeakError}:${it.sensorError}:${it.lowBattery}" }
             }
         }
         val tpmsChangedSignificantly = tpmsFingerprint != null && tpmsFingerprint != lastTpmsWarningFingerprint
@@ -222,12 +254,17 @@ class AlertEngine(
             }
         }
 
-        // Lights left on after power off (with slight hysteresis so transient ACC->OFF switch settles cleanly)
+        // Lights left on while engine is off (Power OFF, Power ACC, or engine explicitly STOPPED with driver door open)
+        val engineIsOffForLights = (power == PowerMode.OFF || power == PowerMode.ACC) ||
+            (vehicle.engineRunning.value == EngineRunningState.STOPPED &&
+                (power != PowerMode.IGNITION_ON || vehicle.doors.frontLeft == DoorOpenState.OPEN))
         if (settings.alertLightsLeftOnEnabled &&
-            power == PowerMode.OFF &&
+            engineIsOffForLights &&
+            vehicle.engineRunning.value != EngineRunningState.RUNNING &&
             vehicle.lights.anyExteriorOn
         ) {
-            if (hasHeldLongEnough(AlertType.LIGHTS_LEFT_ON, if (settings.smartAlertFilteringEnabled) 1_200L else 0L)) {
+            val holdMs = if (!settings.smartAlertFilteringEnabled || vehicle.doors.frontLeft == DoorOpenState.OPEN) 0L else 600L
+            if (hasHeldLongEnough(AlertType.LIGHTS_LEFT_ON, holdMs)) {
                 alerts.add(ActiveAlert("lights_on", AlertType.LIGHTS_LEFT_ON, AlertSeverity.WARNING, "lights_on", ArabicAudioClip.LIGHTS_ON.labelAr, nowMs))
             }
         }
@@ -295,12 +332,20 @@ class AlertEngine(
             return lastType == null || (nowMs - lastType) >= cooldownMs
         }
 
+        fun isTpmsType(t: AlertType) =
+            t == AlertType.TPMS_LOW_PRESSURE ||
+                t == AlertType.TPMS_HIGH_PRESSURE ||
+                t == AlertType.TPMS_HIGH_TEMP ||
+                t == AlertType.TPMS_LEAK ||
+                t == AlertType.TPMS_SENSOR_ERROR ||
+                t == AlertType.TPMS_LOW_BATTERY
+
         val criticalRepeats = sorted.filter {
             it.severity == AlertSeverity.CRITICAL && canPlayAlertType(it.type)
         }
         val audioCandidate = newlyTriggered.firstOrNull { canPlayAlertType(it.type) }
             ?: if (tpmsChangedSignificantly) {
-                sorted.firstOrNull { (it.type == AlertType.TPMS_LOW_PRESSURE || it.type == AlertType.TPMS_SENSOR_ERROR) && canPlayAlertType(it.type) }
+                sorted.firstOrNull { isTpmsType(it.type) && canPlayAlertType(it.type) }
             } else {
                 null
             }
@@ -312,7 +357,7 @@ class AlertEngine(
                 if (isSeatbeltType(audioCandidate.type)) {
                     lastSeatbeltAudioAtMs = nowMs
                 }
-                if (tpmsFingerprint != null && (audioCandidate.type == AlertType.TPMS_LOW_PRESSURE || audioCandidate.type == AlertType.TPMS_SENSOR_ERROR)) {
+                if (tpmsFingerprint != null && isTpmsType(audioCandidate.type)) {
                     lastTpmsWarningFingerprint = tpmsFingerprint
                 }
                 audioManager.playClip(

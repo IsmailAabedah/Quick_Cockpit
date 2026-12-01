@@ -168,12 +168,13 @@ class VehicleDataCoordinator(
         val t1043 = canSnap.frameTimestampsMs[1043] ?: 0L
         val tTpms = if (t1042 > 0L && t1043 > 0L) minOf(t1042, t1043) else 0L
 
-        val powerMode = if (f577 != null) {
+        val f577Fresh = evaluator.evaluateFreshness(t577, now)
+        val powerMode = if (f577 != null && (f577Fresh == SignalStatus.LIVE || logic.accOn != false && broker.acc != false)) {
             evaluator.evaluatePowerMode(f577.powerDistributionStatus, now)
         } else {
             when {
                 logic.accOn == true || broker.acc == true -> PowerMode.ACC
-                logic.accOn == false && broker.acc == false -> PowerMode.OFF
+                logic.accOn == false || broker.acc == false -> PowerMode.OFF
                 else -> PowerMode.UNKNOWN
             }
         }
@@ -193,7 +194,8 @@ class VehicleDataCoordinator(
             nowMs = now
         )
 
-        val lights = if (f963 != null) {
+        val f963Fresh = evaluator.evaluateFreshness(t963, now)
+        val lights = if (f963 != null && (f963Fresh != SignalStatus.UNAVAILABLE || f564 == null)) {
             LightsState(
                 drl = f963.daylight,
                 positionLamp = f963.positionLamp,
@@ -210,6 +212,22 @@ class VehicleDataCoordinator(
                 rearDefroster = f963.screenHeaterRelay,
                 updatedAtMs = t963,
                 status = evaluator.evaluateFreshness(t963, now)
+            )
+        } else if (f564 != null || logic.illuminationOn == true || broker.headlampState == true) {
+            val fallbackPos = (f564?.positionLampSwitch == true) ||
+                (logic.illuminationOn == true) ||
+                (broker.headlampState == true)
+            LightsState(
+                positionLamp = fallbackPos,
+                lowBeam = (f564?.lowBeamSwitch == true) || (broker.headlampState == true),
+                highBeam = f564?.highBeamSwitch == true,
+                frontFog = f564?.frontFogSwitch == true,
+                rearFog = f564?.rearFogSwitch == true,
+                leftIndicatorActive = leftInd,
+                rightIndicatorActive = rightInd,
+                hazardActive = hazardInd,
+                updatedAtMs = t564,
+                status = if (t564 > 0L) evaluator.evaluateFreshness(t564, now) else SignalStatus.STALE
             )
         } else {
             LightsState(status = SignalStatus.UNKNOWN)
@@ -301,8 +319,11 @@ class VehicleDataCoordinator(
             diagnostics.log("OdometerCheck", "WARN", "BCM/ICM mismatch: ICM=$odoIcm, BCM=$odoBcm")
         }
 
+        val rawTransWarn = f1218?.transmissionWarningLamp == true ||
+            f1218?.clutchTempWarning == true ||
+            f1218?.transTempWarning == true
         val transWarnPersisted = evaluator.evaluateTransmissionWarning(
-            f1218?.transmissionWarningLamp == true,
+            rawTransWarn,
             now
         )
 

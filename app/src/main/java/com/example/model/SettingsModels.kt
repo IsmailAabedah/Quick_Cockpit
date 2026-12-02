@@ -90,6 +90,12 @@ enum class AlertVoicePersona {
     NEURAL_MALE
 }
 
+enum class BtControlRoute {
+    A1_80MS,
+    A2_250MS,
+    B_MEDIA_SESSION
+}
+
 data class LauncherSettings(
     val layout: DashboardLayoutType = DashboardLayoutType.LUXURY_COCKPIT,
     val palette: ThemePalette = ThemePalette.MIDNIGHT_LUXURY,
@@ -113,6 +119,9 @@ data class LauncherSettings(
     val autoDetectMediaSource: Boolean = true,
     val preferredMediaSource: MediaSourceType = MediaSourceType.RADIO,
     val audioEqPreset: AudioEqPreset = AudioEqPreset.STANDARD,
+    val btPlayPauseRoute: BtControlRoute = BtControlRoute.A1_80MS,
+    val btNextRoute: BtControlRoute = BtControlRoute.A1_80MS,
+    val btPrevRoute: BtControlRoute = BtControlRoute.A1_80MS,
     val preventAutoBrightnessDim: Boolean = true,
     val lockedBrightnessLevel: Int = -1,
     val topBarElementScale: Float = 1.0f,
@@ -155,7 +164,7 @@ data class LauncherSettings(
     val dangerDoorWhileMovingEnabled: Boolean = true,
     val dangerSeatbeltWhileMovingEnabled: Boolean = true,
     val dangerHandbrakeWhileMovingEnabled: Boolean = true,
-    val dangerRepeatCooldownSec: Int = 25,
+    val dangerRepeatCooldownSec: Int = 5,
     val diagnosticFileLoggingEnabled: Boolean = true,
     val preferredNavPackage: String = "",
     val saveGpsTripLocations: Boolean = false,

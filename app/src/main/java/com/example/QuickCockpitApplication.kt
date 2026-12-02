@@ -121,6 +121,9 @@ class QuickCockpitApplication : Application() {
         diagnostics.attachContext(this, appVersion = versionName, packageName = packageName)
         installUncaughtCrashLogger()
 
+        arabicAudioManager.externalGpsMixVolumeProvider = {
+            mcuRepository.audioSettings.value.let { if (it.isMcuReachable) it.gpsVolume else null }
+        }
         arabicAudioManager.onExternalSourceDuckChanged = { ducked ->
             val activeSource = mediaCoordinator.mediaState.value.activeSource
             appScope.launch(Dispatchers.IO) {
@@ -129,6 +132,15 @@ class QuickCockpitApplication : Application() {
         }
         vehicleCoordinator.start()
         mediaCoordinator.start()
+        appScope.launch {
+            settingsRepository.settingsState.collect { s ->
+                bluetoothRepository.updateConfiguredRoutes(
+                    playPause = s.btPlayPauseRoute,
+                    next = s.btNextRoute,
+                    prev = s.btPrevRoute
+                )
+            }
+        }
         appCatalogRepository.start()
         connectivityRepository.start()
         tripRepository.start()

@@ -8,6 +8,7 @@ import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.Service
 import android.content.BroadcastReceiver
+import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
@@ -18,6 +19,7 @@ import android.hardware.usb.UsbManager
 import android.os.Build
 import android.os.IBinder
 import android.provider.Settings
+import android.service.notification.NotificationListenerService
 import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
@@ -71,6 +73,40 @@ class CockpitAccessibilityService : AccessibilityService() {
     fun triggerHome() = performGlobalAction(GLOBAL_ACTION_HOME)
     fun triggerBack() = performGlobalAction(GLOBAL_ACTION_BACK)
     fun triggerRecents() = performGlobalAction(GLOBAL_ACTION_RECENTS)
+}
+
+class CockpitNotificationListenerService : NotificationListenerService() {
+    companion object {
+        @Volatile
+        var isConnected: Boolean = false
+            private set
+
+        fun componentName(context: Context): ComponentName =
+            ComponentName(context.applicationContext, CockpitNotificationListenerService::class.java)
+
+        fun isEnabled(context: Context): Boolean {
+            if (isConnected) return true
+            val enabled = runCatching {
+                Settings.Secure.getString(context.contentResolver, "enabled_notification_listeners")
+            }.getOrNull().orEmpty()
+            if (enabled.isBlank()) return false
+            val comp = componentName(context)
+            return enabled.split(':').any { token ->
+                val parsed = ComponentName.unflattenFromString(token)
+                parsed == comp || token == comp.flattenToString() || token == comp.flattenToShortString()
+            }
+        }
+    }
+
+    override fun onListenerConnected() {
+        super.onListenerConnected()
+        isConnected = true
+    }
+
+    override fun onListenerDisconnected() {
+        isConnected = false
+        super.onListenerDisconnected()
+    }
 }
 
 data class FloatingReturnPolicyState(

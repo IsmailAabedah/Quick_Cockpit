@@ -66,6 +66,7 @@ import com.example.model.AlertVoicePersona
 import com.example.model.AnimationIntensity
 import com.example.model.AppLanguage
 import com.example.model.AudioEqPreset
+import com.example.model.BtControlRoute
 import com.example.model.DashboardLayoutType
 import com.example.model.DayNightMode
 import com.example.model.GaugeStyle
@@ -302,15 +303,9 @@ internal fun DisplayAppearanceSection(
 
         // 3. Separated Day / Night Polarity Block
         val sStrings = remember(lang) { LocalizedStrings.settings(lang) }
-        val autoSubtitle = if (hasLiveIlluminationSignal) {
-            val stateWord = if (vehicleIlluminationOn) "ON" else "OFF"
-            "${sStrings.autoViaHeadlightsLabel} ($stateWord)"
-        } else {
-            sStrings.autoViaClockLabel
-        }
         SettingsSectionBlock(
             title = sStrings.dayNightSectionTitle,
-            subtitle = if (settings.dayNightMode == DayNightMode.AUTO) autoSubtitle else null,
+            subtitle = if (settings.dayNightMode == DayNightMode.AUTO) sStrings.autoViaClockLabel else null,
             badge = if (themeSpec.isDaylight) sStrings.daylightStatusBadge else sStrings.nightStatusBadge,
             icon = if (themeSpec.isDaylight) Icons.Filled.LightMode else Icons.Filled.DarkMode,
             accentColor = if (themeSpec.isDaylight) CockpitColors.StatusWarning else primary
@@ -330,9 +325,7 @@ internal fun DisplayAppearanceSection(
                         selected = settings.dayNightMode == mode,
                         onClick = { onUpdateSettings { it.copy(dayNightMode = mode) } },
                         icon = modeIcon,
-                        subtitle = if (mode == DayNightMode.AUTO) {
-                            if (hasLiveIlluminationSignal) "ILL / CAN" else "06:00–19:00"
-                        } else null,
+                        subtitle = if (mode == DayNightMode.AUTO) "06:00–19:00" else null,
                         modifier = Modifier
                             .weight(1f)
                             .testTag("day_night_${mode.name}")
@@ -656,7 +649,11 @@ internal fun AudioMediaSection(
     onRestoreMcuAudio: () -> Unit,
     onTriggerBeep: () -> Unit,
     onOpenFactorySound: () -> Unit,
-    onOpenFactoryEq: () -> Unit
+    onOpenFactoryEq: () -> Unit,
+    logicSourceId: Int = 4096,
+    isBtRouteBAvailable: () -> Boolean = { false },
+    onTestBtControlButton: (Int, BtControlRoute) -> Unit = { _, _ -> },
+    onAdoptBtControlRoute: (Int, BtControlRoute) -> Unit = { _, _ -> }
 ) {
     val lang = settings.language
     var volSlider by remember(mcuAudio.volume) { mutableFloatStateOf(mcuAudio.volume.toFloat().coerceIn(0f, 40f)) }
@@ -705,6 +702,15 @@ internal fun AudioMediaSection(
                 }
             }
         }
+
+        // 1b. Bluetooth Music Button Test & Route Adoption
+        BluetoothControlTestBlock(
+            settings = settings,
+            logicSourceId = logicSourceId,
+            isBtRouteBAvailable = isBtRouteBAvailable,
+            onTestBtControlButton = onTestBtControlButton,
+            onAdoptBtControlRoute = onAdoptBtControlRoute
+        )
 
         // 2. System Volume & Equalizer Sliders
         SettingsSectionBlock(
@@ -1128,9 +1134,9 @@ internal fun AlertsVoiceSection(
                 CockpitModernSlider(
                     label = strings.dangerCooldownLabel,
                     valueText = "${settings.dangerRepeatCooldownSec}s",
-                    value = settings.dangerRepeatCooldownSec.toFloat(),
-                    onValueChange = { v -> onUpdateSettings { it.copy(dangerRepeatCooldownSec = v.toInt()) } },
-                    valueRange = 8f..60f,
+                    value = settings.dangerRepeatCooldownSec.coerceIn(4, 60).toFloat(),
+                    onValueChange = { v -> onUpdateSettings { it.copy(dangerRepeatCooldownSec = v.toInt().coerceIn(4, 60)) } },
+                    valueRange = 4f..60f,
                     accentColor = CockpitColors.StatusWarning
                 )
             }

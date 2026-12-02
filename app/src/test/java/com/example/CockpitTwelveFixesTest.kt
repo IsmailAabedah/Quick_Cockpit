@@ -5,6 +5,7 @@ import android.app.AppOpsManager
 import android.app.Application
 import android.content.Context
 import android.media.AudioManager
+import android.net.Uri
 import android.os.Looper
 import android.os.Process
 import android.os.SystemClock
@@ -36,6 +37,7 @@ import com.example.media.RadioRepository
 import com.example.media.UsbMediaRepository
 import com.example.model.AlertVoicePersona
 import com.example.model.AppLanguage
+import com.example.model.BtControlRoute
 import com.example.model.DashboardLayoutType
 import com.example.model.DayNightMode
 import com.example.model.LauncherSettings
@@ -63,6 +65,8 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows
 import org.robolectric.annotation.Config
+import org.robolectric.shadows.ShadowMediaPlayer
+import org.robolectric.shadows.util.DataSource
 import java.time.Duration
 import kotlin.math.abs
 
@@ -129,6 +133,7 @@ class CockpitTwelveFixesTest {
         val audioManager = ctx.getSystemService(Context.AUDIO_SERVICE) as AudioManager
         val shadowAudio = Shadows.shadowOf(audioManager)
         val shadowApp = Shadows.shadowOf(ctx as Application)
+        val shadowMainLooper = Shadows.shadowOf(Looper.getMainLooper())
         val diag = DiagnosticCenter()
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
         val logic = LogicRepository(diag, scope, Dispatchers.Unconfined)
@@ -138,31 +143,29 @@ class CockpitTwelveFixesTest {
         bt.start()
         assertFalse(bt.state.value.isPlaying)
 
-        // First play/pause -> transitions to playing even though AudioManager.isMusicActive stays false
+        // First play/pause -> dispatches 85 and waits 80ms on MainLooper -> playing becomes true
         bt.playPause()
-        delay(500L)
+        shadowMainLooper.idleFor(Duration.ofMillis(90))
         assertTrue(bt.state.value.isPlaying)
 
-        // Second play/pause -> toggles back to paused!
+        // Second play/pause -> toggles back to paused
         bt.playPause()
-        delay(500L)
+        shadowMainLooper.idleFor(Duration.ofMillis(90))
         assertFalse(bt.state.value.isPlaying)
 
-        // Resume, then stop dispatches KEYCODE_MEDIA_STOP and sets playing false
+        // Resume, then stop dispatches KEYCODE_MEDIA_STOP (86) once and sets playing false
         bt.playPause()
-        delay(500L)
+        shadowMainLooper.idleFor(Duration.ofMillis(90))
         assertTrue(bt.state.value.isPlaying)
 
         bt.stopPlayback()
-        delay(200L)
+        shadowMainLooper.idleFor(Duration.ofMillis(90))
         assertFalse(bt.state.value.isPlaying)
         assertTrue(shadowAudio.dispatchedMediaKeyEvents.any { it.keyCode == KeyEvent.KEYCODE_MEDIA_STOP })
-        val mediaBtns = shadowApp.broadcastIntents.filter { it.action == android.content.Intent.ACTION_MEDIA_BUTTON }
-        assertTrue(mediaBtns.isNotEmpty())
-        assertTrue(mediaBtns.all { it.`package` == "com.zhonghong.bluetooth" })
+        assertTrue(shadowApp.broadcastIntents.none { it.action == android.content.Intent.ACTION_MEDIA_BUTTON })
 
         bt.stop()
-        Shadows.shadowOf(Looper.getMainLooper()).idle()
+        shadowMainLooper.idle()
         scope.cancel()
     }
 
@@ -235,22 +238,46 @@ class CockpitTwelveFixesTest {
     @Test
     fun arabicAudioManagerInvokesDuckCallbackDuringAlertClip() {
         val ctx = ApplicationProvider.getApplicationContext<Context>()
+        val audioManager = ctx.getSystemService(Context.AUDIO_SERVICE) as AudioManager
+        val maxMusic = audioManager.getStreamMaxVolume(AudioManager.STREAM_MUSIC).coerceAtLeast(10)
+        val initialMusic = (maxMusic * 8 / 10).coerceAtLeast(4)
+        audioManager.setStreamVolume(AudioManager.STREAM_MUSIC, initialMusic, 0)
+        val maxAlarm = audioManager.getStreamMaxVolume(AudioManager.STREAM_ALARM).coerceAtLeast(5)
+        audioManager.setStreamVolume(AudioManager.STREAM_ALARM, maxAlarm, 0)
+
+        val overspeedUri = Uri.parse("android.resource://${ctx.packageName}/${ArabicAudioClip.OVERSPEED.rawResId}")
+        ShadowMediaPlayer.addMediaInfo(
+            DataSource.toDataSource(ctx, overspeedUri),
+            ShadowMediaPlayer.MediaInfo(2_500, 0)
+        )
+
         val diag = DiagnosticCenter()
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
-        val audio = ArabicAudioManager(ctx, scope, diag)
+        val audio = ArabicAudioManager(ctx, scope, diag, Dispatchers.Unconfined)
         val events = mutableListOf<Boolean>()
         audio.onExternalSourceDuckChanged = { events.add(it) }
 
-        audio.playClip(ArabicAudioClip.OVERSPEED, 80)
-        Shadows.shadowOf(Looper.getMainLooper()).idle()
-        assertTrue(events.contains(true))
+        try {
+            audio.playClip(ArabicAudioClip.OVERSPEED, 85)
+            // Dispatchers.Unconfined runs playClip setup synchronously before MainLooper drains playback completion
+            assertTrue(events.contains(true))
+            assertTrue(audio.isDuckingActive)
+            assertTrue(audio.isPlaybackActive())
+            assertTrue(audio.isMusicStreamDucked)
+            assertTrue(audio.lastAlertStreamType != AudioManager.STREAM_MUSIC)
+            // STREAM_MUSIC must drop substantially while alert stream stays loud (never lowered)
+            assertTrue(audioManager.getStreamVolume(AudioManager.STREAM_MUSIC) < initialMusic)
+            assertEquals(maxAlarm, audioManager.getStreamVolume(AudioManager.STREAM_ALARM))
 
-        audio.releasePlayerAndFocus()
-        Shadows.shadowOf(Looper.getMainLooper()).idle()
-        assertFalse(audio.isDuckingActive)
-        assertEquals(false, events.lastOrNull())
-
-        scope.cancel()
+            audio.releasePlayerAndFocus()
+            Shadows.shadowOf(Looper.getMainLooper()).idle()
+            assertFalse(audio.isDuckingActive)
+            assertFalse(audio.isMusicStreamDucked)
+            assertEquals(initialMusic, audioManager.getStreamVolume(AudioManager.STREAM_MUSIC))
+            assertEquals(false, events.lastOrNull())
+        } finally {
+            scope.cancel()
+        }
     }
 
     @Test
@@ -488,10 +515,74 @@ class CockpitTwelveFixesTest {
             val repo2 = SettingsRepository(ctx, scope2)
             assertEquals(ThemePalette.OBSIDIAN_SPORT, repo2.settingsState.value.palette)
             assertEquals(DayNightMode.NIGHT, repo2.settingsState.value.dayNightMode)
+            assertEquals(5, LauncherSettings().dangerRepeatCooldownSec)
+            assertEquals(5, repo2.settingsState.value.dangerRepeatCooldownSec)
             scope2.cancel()
+
+            // Verify legacy fast-cache value 25 without migration flag upgrades to 5s automatically
+            val fastPrefs = ctx.applicationContext.getSharedPreferences("quick_cockpit_settings_fast_cache", Context.MODE_PRIVATE)
+            fastPrefs.edit()
+                .putBoolean("cached_once", true)
+                .putInt("danger_cooldown_sec", 25)
+                .remove("migrated_danger_cooldown_v2")
+                .commit()
+            val scope3 = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
+            val repo3 = SettingsRepository(ctx, scope3)
+            assertEquals(5, repo3.settingsState.value.dangerRepeatCooldownSec)
+            scope3.cancel()
         } finally {
             repo1.resetDefaults()
             scope1.cancel()
+        }
+    }
+
+    @Test
+    fun bluetoothButtonTestSectionPersistsYesNoChoicesAndHidesUnavailableRouteB() {
+        composeTestRule.waitForIdle()
+        val vm = ViewModelProvider(composeTestRule.activity)[CockpitViewModel::class.java]
+        val app = composeTestRule.activity.application as QuickCockpitApplication
+        app.logicRepository.handleEvent("onSourceChanged", "3", "0")
+        Shadows.shadowOf(Looper.getMainLooper()).idle()
+
+        try {
+            composeTestRule.onNodeWithTag("nav_settings").performClick()
+            composeTestRule.waitForIdle()
+            composeTestRule.onNodeWithTag("settings_cat_1").performClick()
+            composeTestRule.waitForIdle()
+
+            composeTestRule.onNodeWithText("اختبار أزرار موسيقى البلوتوث").performScrollTo().assertIsDisplayed()
+            composeTestRule.onNodeWithTag("bt_test_toggle_btn").performScrollTo().performClick()
+            composeTestRule.waitForIdle()
+
+            // Route B is unavailable in default environment -> silently absent & displays small note
+            composeTestRule.onNodeWithTag("bt_test_route_b_unavailable").performScrollTo().assertIsDisplayed()
+            composeTestRule.onNodeWithText("المسار B غير متاح").assertIsDisplayed()
+            assertTrue(composeTestRule.onAllNodesWithTag("bt_test_route_B").fetchSemanticsNodes().isEmpty())
+
+            // Test Next (87): send A1, judge No -> advances to A2 -> send -> judge Yes -> persists A2_250MS
+            composeTestRule.onNodeWithTag("bt_test_btn_87").performScrollTo().performClick()
+            composeTestRule.onNodeWithTag("bt_test_send_btn").performScrollTo().performClick()
+            Shadows.shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(90))
+            composeTestRule.onNodeWithTag("bt_test_judge_no_btn").performScrollTo().performClick()
+            composeTestRule.waitForIdle()
+
+            composeTestRule.onNodeWithTag("bt_test_send_btn").performScrollTo().performClick()
+            Shadows.shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(260))
+            composeTestRule.onNodeWithTag("bt_test_judge_yes_btn").performScrollTo().performClick()
+
+            composeTestRule.waitUntil(timeoutMillis = 5_000L) {
+                Shadows.shadowOf(Looper.getMainLooper()).idle()
+                vm.settings.value.btNextRoute == BtControlRoute.A2_250MS
+            }
+            assertEquals(BtControlRoute.A2_250MS, vm.settings.value.btNextRoute)
+        } finally {
+            composeTestRule.runOnUiThread {
+                vm.updateSettings { LauncherSettings() }
+            }
+            composeTestRule.waitUntil(timeoutMillis = 5_000L) {
+                Shadows.shadowOf(Looper.getMainLooper()).idle()
+                vm.settings.value.btNextRoute == BtControlRoute.A1_80MS
+            }
         }
     }
 }

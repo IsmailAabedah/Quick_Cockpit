@@ -1,6 +1,9 @@
 package com.example
 
+import android.content.BroadcastReceiver
+import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.os.Bundle
 import android.view.KeyEvent
 import android.view.MotionEvent
@@ -30,13 +33,19 @@ import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import androidx.core.content.ContextCompat
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.model.DataProviderMode
 import com.example.ui.components.CockpitAmbientBackdrop
@@ -200,6 +209,34 @@ fun CockpitRoot(viewModel: CockpitViewModel) {
     }
 
     var currentHourOfDay by remember { mutableIntStateOf(Calendar.getInstance().get(Calendar.HOUR_OF_DAY)) }
+    val appContext = LocalContext.current
+    val lifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(appContext, lifecycleOwner) {
+        val timeReceiver = object : BroadcastReceiver() {
+            override fun onReceive(context: Context?, intent: Intent?) {
+                currentHourOfDay = Calendar.getInstance().get(Calendar.HOUR_OF_DAY)
+            }
+        }
+        val timeFilter = IntentFilter().apply {
+            addAction(Intent.ACTION_TIME_CHANGED)
+            addAction(Intent.ACTION_TIMEZONE_CHANGED)
+            addAction(Intent.ACTION_DATE_CHANGED)
+            addAction(Intent.ACTION_TIME_TICK)
+        }
+        runCatching {
+            ContextCompat.registerReceiver(appContext, timeReceiver, timeFilter, ContextCompat.RECEIVER_EXPORTED)
+        }
+        val lifecycleObserver = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                currentHourOfDay = Calendar.getInstance().get(Calendar.HOUR_OF_DAY)
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(lifecycleObserver)
+        onDispose {
+            lifecycleOwner.lifecycle.removeObserver(lifecycleObserver)
+            runCatching { appContext.unregisterReceiver(timeReceiver) }
+        }
+    }
     LaunchedEffect(Unit) {
         while (true) {
             delay(2_000L)
@@ -470,7 +507,11 @@ fun CockpitRoot(viewModel: CockpitViewModel) {
                                     onClearAlerts = { viewModel.clearAlertHistory() },
                                     onResetSettings = { viewModel.resetLauncherSettings() },
                                     vehicleIlluminationOn = vehicleState.isIlluminationOn,
-                                    hasLiveIlluminationSignal = hasLiveIlluminationSignal
+                                    hasLiveIlluminationSignal = hasLiveIlluminationSignal,
+                                    logicSourceId = mediaState.rawLogicSourceId,
+                                    isBtRouteBAvailable = { viewModel.isBtRouteBAvailable() },
+                                    onTestBtControlButton = { code, route -> viewModel.testBtControlButton(code, route) },
+                                    onAdoptBtControlRoute = { code, route -> viewModel.adoptBtControlRoute(code, route) }
                                 )
 
                                 CockpitRoute.DIAGNOSTICS -> DiagnosticsScreen(

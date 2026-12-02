@@ -36,17 +36,24 @@ class SettingsRedesignTest {
 
     @Test
     fun resolveDaylightStateWorksForAutoWithHeadlightsAndClockFallback() {
-        // Explicit Day/Night override illumination & clock
+        // Explicit Day/Night override clock and CAN signals
         assertTrue(resolveDaylightState(DayNightMode.DAY, illuminationOn = true, hasLiveIlluminationSignal = true, hourOfDay = 23))
         assertFalse(resolveDaylightState(DayNightMode.NIGHT, illuminationOn = false, hasLiveIlluminationSignal = true, hourOfDay = 12))
 
-        // AUTO with live vehicle illumination signal
-        assertTrue(resolveDaylightState(DayNightMode.AUTO, illuminationOn = false, hasLiveIlluminationSignal = true, hourOfDay = 22))
-        assertFalse(resolveDaylightState(DayNightMode.AUTO, illuminationOn = true, hasLiveIlluminationSignal = true, hourOfDay = 12))
-
-        // AUTO without live signal falls back to daytime/nighttime clock hours
-        assertTrue(resolveDaylightState(DayNightMode.AUTO, illuminationOn = false, hasLiveIlluminationSignal = false, hourOfDay = 11))
-        assertFalse(resolveDaylightState(DayNightMode.AUTO, illuminationOn = false, hasLiveIlluminationSignal = false, hourOfDay = 21))
+        // AUTO strictly follows head unit clock (06:00..18:59 Day, 19:00..05:59 Night)
+        // and does NOT flip randomly when illuminationOn / hasLiveIlluminationSignal changes
+        for (live in listOf(false, true)) {
+            for (ill in listOf(false, true)) {
+                assertFalse(resolveDaylightState(DayNightMode.AUTO, illuminationOn = ill, hasLiveIlluminationSignal = live, hourOfDay = 0))
+                assertFalse(resolveDaylightState(DayNightMode.AUTO, illuminationOn = ill, hasLiveIlluminationSignal = live, hourOfDay = 5))
+                assertTrue(resolveDaylightState(DayNightMode.AUTO, illuminationOn = ill, hasLiveIlluminationSignal = live, hourOfDay = 6))
+                assertTrue(resolveDaylightState(DayNightMode.AUTO, illuminationOn = ill, hasLiveIlluminationSignal = live, hourOfDay = 12))
+                assertTrue(resolveDaylightState(DayNightMode.AUTO, illuminationOn = ill, hasLiveIlluminationSignal = live, hourOfDay = 18))
+                assertFalse(resolveDaylightState(DayNightMode.AUTO, illuminationOn = ill, hasLiveIlluminationSignal = live, hourOfDay = 19))
+                assertFalse(resolveDaylightState(DayNightMode.AUTO, illuminationOn = ill, hasLiveIlluminationSignal = live, hourOfDay = 22))
+                assertFalse(resolveDaylightState(DayNightMode.AUTO, illuminationOn = ill, hasLiveIlluminationSignal = live, hourOfDay = 23))
+            }
+        }
     }
 
     @Test

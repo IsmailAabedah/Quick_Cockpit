@@ -18,6 +18,7 @@ import com.example.data.SteeringMappingEntity
 import com.example.model.AppInfo
 import com.example.model.AudioEqPreset
 import com.example.model.BtCallPhase
+import com.example.model.BtControlRoute
 import com.example.model.DashboardLayoutType
 import com.example.model.GearPosition
 import com.example.model.LauncherSettings
@@ -472,6 +473,34 @@ class CockpitViewModel(application: Application) : AndroidViewModel(application)
     fun btStop() = app.mediaCoordinator.btStop(settings.value.experimentalBtAcquireEnabled)
     fun btNext() = app.mediaCoordinator.btNext(settings.value.experimentalBtAcquireEnabled)
     fun btPrev() = app.mediaCoordinator.btPrev(settings.value.experimentalBtAcquireEnabled)
+
+    fun isBtRouteBAvailable(): Boolean = app.bluetoothRepository.isRouteBAvailable()
+
+    fun testBtControlButton(keyCode: Int, route: BtControlRoute) {
+        app.bluetoothRepository.testBtControlRoute(keyCode, route)
+    }
+
+    fun adoptBtControlRoute(keyCode: Int, route: BtControlRoute) {
+        val current = settings.value
+        val nextSettings = when (keyCode) {
+            android.view.KeyEvent.KEYCODE_MEDIA_NEXT, 87 -> current.copy(btNextRoute = route)
+            android.view.KeyEvent.KEYCODE_MEDIA_PREVIOUS, 88 -> current.copy(btPrevRoute = route)
+            else -> current.copy(btPlayPauseRoute = route)
+        }
+        app.bluetoothRepository.updateConfiguredRoutes(
+            playPause = nextSettings.btPlayPauseRoute,
+            next = nextSettings.btNextRoute,
+            prev = nextSettings.btPrevRoute
+        )
+        updateSettings { cur ->
+            when (keyCode) {
+                android.view.KeyEvent.KEYCODE_MEDIA_NEXT, 87 -> cur.copy(btNextRoute = route)
+                android.view.KeyEvent.KEYCODE_MEDIA_PREVIOUS, 88 -> cur.copy(btPrevRoute = route)
+                else -> cur.copy(btPlayPauseRoute = route)
+            }
+        }
+    }
+
     fun tuneFm(freq10Khz: Int) = app.radioRepository.tuneFm(freq10Khz)
     fun tuneAmExperimental(freqKhz: Int) = app.radioRepository.tuneAmExperimental(freqKhz)
     fun toggleRadioScanExperimental(start: Boolean) = app.radioRepository.toggleScanExperimental(start)

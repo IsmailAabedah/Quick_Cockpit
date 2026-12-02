@@ -234,6 +234,68 @@ class VehicleLogicAndMcuTest {
     }
 
     @Test
+    fun `AlertEngine repeats dangerous door and trunk alerts every 5 seconds continuously while moving`() {
+        val ctx = ApplicationProvider.getApplicationContext<Context>()
+        val diag = DiagnosticCenter()
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
+        val db = Room.inMemoryDatabaseBuilder(ctx, AppDatabase::class.java).allowMainThreadQueries().build()
+        val audio = ArabicAudioManager(ctx, scope, diag)
+        val engine = AlertEngine(audio, db.alertHistoryDao(), scope)
+        val settings = LauncherSettings(
+            voiceAlertsEnabled = true,
+            startupGreetingEnabled = false,
+            dangerAlertsEnabled = true,
+            dangerDoorWhileMovingEnabled = true,
+            alertDoorEnabled = true,
+            alertTrunkEnabled = true
+        )
+
+        val movingDoorAndTrunk = VehicleState(
+            providerMode = DataProviderMode.REAL,
+            powerMode = SignalValue(PowerMode.IGNITION_ON, SignalStatus.LIVE, 10_000L),
+            speedKmh = SignalValue(18, SignalStatus.LIVE, 10_000L),
+            gear = SignalValue(GearPosition.D, SignalStatus.LIVE, 10_000L),
+            doors = DoorsState(frontLeft = DoorOpenState.OPEN, trunk = DoorOpenState.OPEN),
+            lastCanUpdateMs = 10_000L
+        )
+
+        // Default cooldown is 5s
+        assertEquals(5, settings.dangerRepeatCooldownSec)
+
+        // t=10s -> door moving plays immediately
+        engine.evaluate(movingDoorAndTrunk, settings, BtCallPhase.IDLE, nowMs = 10_000L)
+        assertEquals(1, audio.playClipCalls)
+        assertEquals(ArabicAudioClip.DANGER_DOOR_MOVING.rawResId, audio.lastPlayedRawResId)
+
+        // t=13s -> release previous audio & evaluate -> trunk moving plays next without re-playing door prematurely
+        audio.releasePlayerAndFocus()
+        engine.evaluate(movingDoorAndTrunk.copy(lastCanUpdateMs = 13_000L), settings, BtCallPhase.IDLE, nowMs = 13_000L)
+        assertEquals(2, audio.playClipCalls)
+        assertEquals(ArabicAudioClip.DANGER_TRUNK_MOVING.rawResId, audio.lastPlayedRawResId)
+
+        // t=14s -> both within 5s cooldown -> silent
+        audio.releasePlayerAndFocus()
+        engine.evaluate(movingDoorAndTrunk.copy(lastCanUpdateMs = 14_000L), settings, BtCallPhase.IDLE, nowMs = 14_000L)
+        assertEquals(2, audio.playClipCalls)
+
+        // t=15s (5s after door at 10s) -> door moving repeats!
+        engine.evaluate(movingDoorAndTrunk.copy(lastCanUpdateMs = 15_000L), settings, BtCallPhase.IDLE, nowMs = 15_000L)
+        assertEquals(3, audio.playClipCalls)
+        assertEquals(ArabicAudioClip.DANGER_DOOR_MOVING.rawResId, audio.lastPlayedRawResId)
+
+        // t=18s (5s after trunk at 13s) -> trunk moving repeats!
+        audio.releasePlayerAndFocus()
+        engine.evaluate(movingDoorAndTrunk.copy(lastCanUpdateMs = 18_000L), settings, BtCallPhase.IDLE, nowMs = 18_000L)
+        assertEquals(4, audio.playClipCalls)
+        assertEquals(ArabicAudioClip.DANGER_TRUNK_MOVING.rawResId, audio.lastPlayedRawResId)
+
+        Shadows.shadowOf(Looper.getMainLooper()).idle()
+        scope.cancel()
+        runBlocking { scope.coroutineContext[kotlinx.coroutines.Job]?.children?.forEach { it.join() } }
+        db.close()
+    }
+
+    @Test
     fun `AlertEngine seatbelt stays silent in P or N and triggers on drive gear or movement`() {
         val ctx = ApplicationProvider.getApplicationContext<Context>()
         val diag = DiagnosticCenter()
@@ -311,11 +373,12 @@ class VehicleLogicAndMcuTest {
     }
 
     @Test
-    fun `BluetoothRepository uses dispatchMediaKeyEvent and strictly scoped MEDIA_BUTTON to com_zhonghong_bluetooth`() = runBlocking {
+    fun `BluetoothRepository uses A1 80ms and A2 250ms AudioManager keys, Route B MediaController, single acquire, and zero MEDIA_BUTTON broadcasts`() = runBlocking {
         val ctx = ApplicationProvider.getApplicationContext<Context>()
         val shadowApp = Shadows.shadowOf(ctx as android.app.Application)
         val audioManager = ctx.getSystemService(Context.AUDIO_SERVICE) as AudioManager
         val shadowAudio = Shadows.shadowOf(audioManager)
+        val shadowMainLooper = Shadows.shadowOf(Looper.getMainLooper())
         val diag = DiagnosticCenter()
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
         val logic = LogicRepository(diag, scope, Dispatchers.Unconfined)
@@ -324,47 +387,142 @@ class VehicleLogicAndMcuTest {
         // start() must NOT send net.easyconn.a2dp.acquire automatically
         bt.start()
         assertTrue(shadowApp.broadcastIntents.none { it.action == "net.easyconn.a2dp.acquire" })
+        assertFalse(bt.isRouteBAvailable())
 
-        // Simulate source == 3 so handshake completes without waiting timeout
+        // Simulate source == 3 so handshake completes immediately
         logic.handleEvent("onSourceChanged", "3", "0")
+
+        // A1_80MS on Next (87): DOWN immediate, UP after 80ms
+        bt.updateConfiguredRoutes(
+            playPause = com.example.model.BtControlRoute.A1_80MS,
+            next = com.example.model.BtControlRoute.A1_80MS,
+            prev = com.example.model.BtControlRoute.A1_80MS
+        )
         bt.next()
-        kotlinx.coroutines.delay(140L)
+        shadowMainLooper.idleFor(java.time.Duration.ofMillis(40))
+        assertTrue(shadowAudio.dispatchedMediaKeyEvents.any { it.keyCode == KeyEvent.KEYCODE_MEDIA_NEXT && it.action == KeyEvent.ACTION_DOWN })
+        assertFalse(shadowAudio.dispatchedMediaKeyEvents.any { it.keyCode == KeyEvent.KEYCODE_MEDIA_NEXT && it.action == KeyEvent.ACTION_UP })
+        shadowMainLooper.idleFor(java.time.Duration.ofMillis(50))
+        val downA1 = shadowAudio.dispatchedMediaKeyEvents.last { it.keyCode == KeyEvent.KEYCODE_MEDIA_NEXT && it.action == KeyEvent.ACTION_DOWN }
+        val upA1 = shadowAudio.dispatchedMediaKeyEvents.last { it.keyCode == KeyEvent.KEYCODE_MEDIA_NEXT && it.action == KeyEvent.ACTION_UP }
+        assertTrue((upA1.eventTime - downA1.downTime) >= 80L)
 
-        val dispatched = shadowAudio.dispatchedMediaKeyEvents
-        assertTrue(dispatched.any { it.keyCode == KeyEvent.KEYCODE_MEDIA_NEXT && it.action == KeyEvent.ACTION_DOWN })
-        assertTrue(dispatched.any { it.keyCode == KeyEvent.KEYCODE_MEDIA_NEXT && it.action == KeyEvent.ACTION_UP })
-        val downEvt = dispatched.last { it.keyCode == KeyEvent.KEYCODE_MEDIA_NEXT && it.action == KeyEvent.ACTION_DOWN }
-        val upEvt = dispatched.last { it.keyCode == KeyEvent.KEYCODE_MEDIA_NEXT && it.action == KeyEvent.ACTION_UP }
-        assertTrue((upEvt.eventTime - downEvt.downTime) >= 40L)
-
-        // All ACTION_MEDIA_BUTTON broadcasts MUST be package-scoped strictly to com.zhonghong.bluetooth
-        val mediaBtnBroadcasts = shadowApp.broadcastIntents.filter { it.action == Intent.ACTION_MEDIA_BUTTON }
-        assertTrue(mediaBtnBroadcasts.isNotEmpty())
-        assertTrue(mediaBtnBroadcasts.all { it.`package` == "com.zhonghong.bluetooth" })
-
-        // Test previous (88) and clean playPause (sends 85 without double-toggling 126 when isMusicActive=false)
+        // A2_250MS on Previous (88): DOWN immediate, still held at 150ms, UP after >= 250ms
+        bt.updateConfiguredRoutes(
+            playPause = com.example.model.BtControlRoute.A1_80MS,
+            next = com.example.model.BtControlRoute.A1_80MS,
+            prev = com.example.model.BtControlRoute.A2_250MS
+        )
         bt.previous()
-        kotlinx.coroutines.delay(140L)
-        assertTrue(shadowAudio.dispatchedMediaKeyEvents.any { it.keyCode == KeyEvent.KEYCODE_MEDIA_PREVIOUS && it.action == KeyEvent.ACTION_UP })
+        shadowMainLooper.idleFor(java.time.Duration.ofMillis(150))
+        assertTrue(shadowAudio.dispatchedMediaKeyEvents.any { it.keyCode == KeyEvent.KEYCODE_MEDIA_PREVIOUS && it.action == KeyEvent.ACTION_DOWN })
+        assertFalse(shadowAudio.dispatchedMediaKeyEvents.any { it.keyCode == KeyEvent.KEYCODE_MEDIA_PREVIOUS && it.action == KeyEvent.ACTION_UP })
+        shadowMainLooper.idleFor(java.time.Duration.ofMillis(110))
+        val downA2 = shadowAudio.dispatchedMediaKeyEvents.last { it.keyCode == KeyEvent.KEYCODE_MEDIA_PREVIOUS && it.action == KeyEvent.ACTION_DOWN }
+        val upA2 = shadowAudio.dispatchedMediaKeyEvents.last { it.keyCode == KeyEvent.KEYCODE_MEDIA_PREVIOUS && it.action == KeyEvent.ACTION_UP }
+        assertTrue((upA2.eventTime - downA2.downTime) >= 250L)
 
-        bt.playPause()
-        kotlinx.coroutines.delay(350L)
-        assertTrue(shadowAudio.dispatchedMediaKeyEvents.any { it.keyCode == KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE })
-        assertFalse(shadowAudio.dispatchedMediaKeyEvents.any { it.keyCode == KeyEvent.KEYCODE_MEDIA_PLAY })
+        // Zero ACTION_MEDIA_BUTTON broadcasts sent anywhere
+        assertTrue(shadowApp.broadcastIntents.none { it.action == Intent.ACTION_MEDIA_BUTTON })
 
-        // When source != 3 and user taps next(), net.easyconn.a2dp.acquire targeted at com.zhonghong.bluetooth is sent
-        logic.handleEvent("onSourceChanged", "1", "3")
+        // Single-shot net.easyconn.a2dp.acquire when source == 4099 (non-3) and no repeat on next press
+        logic.handleEvent("onSourceChanged", "4099", "3")
         shadowApp.clearBroadcastIntents()
-        val job = bt.next()
-        assertTrue(job)
-        kotlinx.coroutines.delay(250L)
-        val acquireIntent = shadowApp.broadcastIntents.firstOrNull { it.action == "net.easyconn.a2dp.acquire" }
-        assertNotNull(acquireIntent)
-        assertEquals("com.zhonghong.bluetooth", acquireIntent!!.`package`)
+        val btNonMainScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+        val btAsync = BluetoothRepository(ctx, logic, diag, btNonMainScope, Dispatchers.IO)
+        btAsync.start()
+        btAsync.playPause()
+        kotlinx.coroutines.delay(150L)
+        assertEquals(1, shadowApp.broadcastIntents.count { it.action == "net.easyconn.a2dp.acquire" && it.`package` == "com.zhonghong.bluetooth" })
+        // Simulate Logic becoming 3 during 200ms polling
+        logic.handleEvent("onSourceChanged", "3", "4099")
+        kotlinx.coroutines.delay(300L)
+        shadowMainLooper.idleFor(java.time.Duration.ofMillis(100))
+        assertTrue(shadowAudio.dispatchedMediaKeyEvents.any { it.keyCode == KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE && it.action == KeyEvent.ACTION_UP })
+        // Drop to 4099, press once -> sends acquire once; press second time without reaching 3 -> NOT repeated
+        logic.handleEvent("onSourceChanged", "4099", "3")
+        shadowApp.clearBroadcastIntents()
+        bt.next()
+        kotlinx.coroutines.delay(3_200L)
+        shadowMainLooper.idleFor(java.time.Duration.ofMillis(100))
+        assertEquals(1, shadowApp.broadcastIntents.count { it.action == "net.easyconn.a2dp.acquire" })
+        bt.previous()
+        shadowMainLooper.idleFor(java.time.Duration.ofMillis(100))
+        assertEquals(1, shadowApp.broadcastIntents.count { it.action == "net.easyconn.a2dp.acquire" })
 
+        btAsync.stop()
+        btNonMainScope.cancel()
         bt.stop()
-        Shadows.shadowOf(Looper.getMainLooper()).idle()
+        shadowMainLooper.idle()
         scope.cancel()
+    }
+
+    @Test
+    fun `BluetoothRepository Route B requires NotificationListenerService enabled and active com_zhonghong_bluetooth session`() = runBlocking {
+        val ctx = ApplicationProvider.getApplicationContext<Context>()
+        val shadowAudio = Shadows.shadowOf(ctx.getSystemService(Context.AUDIO_SERVICE) as AudioManager)
+        val msm = ctx.getSystemService(Context.MEDIA_SESSION_SERVICE) as android.media.session.MediaSessionManager
+        val shadowMsm = Shadows.shadowOf(msm)
+        val shadowMainLooper = Shadows.shadowOf(Looper.getMainLooper())
+        val diag = DiagnosticCenter()
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
+        val logic = LogicRepository(diag, scope, Dispatchers.Unconfined)
+        val bt = BluetoothRepository(ctx, logic, diag, scope, Dispatchers.Unconfined)
+
+        logic.handleEvent("onSourceChanged", "3", "0")
+        bt.start()
+
+        val prevListeners = android.provider.Settings.Secure.getString(
+            ctx.contentResolver,
+            "enabled_notification_listeners"
+        )
+
+        val session = android.media.session.MediaSession(ctx, "BtTestSession").apply {
+            isActive = true
+        }
+        val controller = session.controller
+        val shadowController = Shadows.shadowOf(controller)
+        shadowController.setPackageName("com.zhonghong.bluetooth")
+
+        try {
+            // Disabled NotificationListenerService + active session -> Route B MUST remain unavailable
+            android.provider.Settings.Secure.putString(ctx.contentResolver, "enabled_notification_listeners", "")
+            shadowMsm.addController(controller)
+            assertFalse(com.example.service.CockpitNotificationListenerService.isEnabled(ctx))
+            assertFalse(bt.isRouteBAvailable())
+
+            // Test Route B when unavailable -> does NOT send Route A fallback and logs unavailable
+            val keysWhenDisabled = shadowAudio.dispatchedMediaKeyEvents.size
+            bt.testBtControlRoute(KeyEvent.KEYCODE_MEDIA_NEXT, com.example.model.BtControlRoute.B_MEDIA_SESSION)
+            shadowMainLooper.idle()
+            assertEquals(keysWhenDisabled, shadowAudio.dispatchedMediaKeyEvents.size)
+            assertTrue(diag.logs.value.any { it.message.contains("Route B unavailable for test key=${KeyEvent.KEYCODE_MEDIA_NEXT}") })
+
+            // Enable NotificationListenerService for launcher -> Route B becomes available
+            val compStr = com.example.service.CockpitNotificationListenerService.componentName(ctx).flattenToString()
+            android.provider.Settings.Secure.putString(ctx.contentResolver, "enabled_notification_listeners", compStr)
+            assertTrue(com.example.service.CockpitNotificationListenerService.isEnabled(ctx))
+            assertTrue(bt.isRouteBAvailable())
+
+            // Dispatch via Route B only -> calls MediaController.transportControls.skipToNext and sends ZERO AudioManager keys
+            val beforeKeyCount = shadowAudio.dispatchedMediaKeyEvents.size
+            bt.testBtControlRoute(KeyEvent.KEYCODE_MEDIA_NEXT, com.example.model.BtControlRoute.B_MEDIA_SESSION)
+            shadowMainLooper.idle()
+            assertEquals(beforeKeyCount, shadowAudio.dispatchedMediaKeyEvents.size)
+            assertTrue(diag.logs.value.any {
+                it.message.contains("Dispatched Route B MediaController key=${KeyEvent.KEYCODE_MEDIA_NEXT} pkg=com.zhonghong.bluetooth")
+            })
+        } finally {
+            android.provider.Settings.Secure.putString(
+                ctx.contentResolver,
+                "enabled_notification_listeners",
+                prevListeners.orEmpty()
+            )
+            session.release()
+            bt.stop()
+            shadowMainLooper.idle()
+            scope.cancel()
+        }
     }
 
     @Test
@@ -893,17 +1051,28 @@ class VehicleLogicAndMcuTest {
         }
 
         FakeZhonghongMediaProvider.tracks = tracks
-        Shadows.shadowOf(ctx.packageManager).addOrUpdateProvider(
-            android.content.pm.ProviderInfo().apply {
-                authority = "com.zhonghong.media"
+        val zhonghongProviderInfo = android.content.pm.ProviderInfo().apply {
+            authority = "com.zhonghong.media"
+            packageName = "com.zhonghong.yzmusic"
+            name = FakeZhonghongMediaProvider::class.java.name
+            enabled = true
+            exported = true
+            applicationInfo = android.content.pm.ApplicationInfo().apply {
                 packageName = "com.zhonghong.yzmusic"
-                name = FakeZhonghongMediaProvider::class.java.name
-                applicationInfo = android.content.pm.ApplicationInfo().apply {
-                    packageName = "com.zhonghong.yzmusic"
-                }
+                enabled = true
+                flags = android.content.pm.ApplicationInfo.FLAG_INSTALLED
+                uid = 10200
             }
-        )
+        }
+        val zhonghongPkg = android.content.pm.PackageInfo().apply {
+            packageName = "com.zhonghong.yzmusic"
+            applicationInfo = zhonghongProviderInfo.applicationInfo
+            providers = arrayOf(zhonghongProviderInfo)
+        }
+        Shadows.shadowOf(ctx.packageManager).installPackage(zhonghongPkg)
+        Shadows.shadowOf(ctx.packageManager).addOrUpdateProvider(zhonghongProviderInfo)
         Robolectric.setupContentProvider(FakeZhonghongMediaProvider::class.java, "com.zhonghong.media")
+        assertNotNull("resolveContentProvider(0) null", ctx.packageManager.resolveContentProvider("com.zhonghong.media", 0))
 
         coordinator.start()
 

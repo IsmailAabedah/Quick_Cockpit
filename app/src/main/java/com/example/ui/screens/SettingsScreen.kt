@@ -55,6 +55,7 @@ import com.example.alerts.ArabicTtsStatus
 import com.example.data.SteeringMappingEntity
 import com.example.model.AppInfo
 import com.example.model.AudioEqPreset
+import com.example.model.BtControlRoute
 import com.example.model.DashboardLayoutType
 import com.example.model.LauncherSettings
 import com.example.model.McuAudioSettings
@@ -109,6 +110,10 @@ fun SettingsScreen(
     onResetSettings: () -> Unit,
     vehicleIlluminationOn: Boolean = false,
     hasLiveIlluminationSignal: Boolean = false,
+    logicSourceId: Int = 4096,
+    isBtRouteBAvailable: () -> Boolean = { false },
+    onTestBtControlButton: (Int, BtControlRoute) -> Unit = { _, _ -> },
+    onAdoptBtControlRoute: (Int, BtControlRoute) -> Unit = { _, _ -> },
     modifier: Modifier = Modifier
 ) {
     var selectedCategory by remember { mutableIntStateOf(0) }
@@ -131,7 +136,7 @@ fun SettingsScreen(
             SettingsCategoryTab(
                 title = sStrings.settingsAudioMedia,
                 icon = Icons.Filled.Equalizer,
-                keywords = "صوت باس توازن توزيع معادل راديو وسائط بلوتوث كتم audio eq bass treble balance fade media volume mute loudness beep"
+                keywords = "صوت باس توازن توزيع معادل راديو وسائط بلوتوث اختبار أزرار موسيقى البلوتوث مسار كتم audio eq bass treble balance fade media volume mute loudness beep bluetooth button test a2dp"
             ),
             SettingsCategoryTab(
                 title = strings.settingsAlertsVoice,
@@ -328,7 +333,11 @@ fun SettingsScreen(
                             onRestoreMcuAudio = onRestoreMcuAudio,
                             onTriggerBeep = onTriggerBeep,
                             onOpenFactorySound = onOpenFactorySound,
-                            onOpenFactoryEq = onOpenFactoryEq
+                            onOpenFactoryEq = onOpenFactoryEq,
+                            logicSourceId = logicSourceId,
+                            isBtRouteBAvailable = isBtRouteBAvailable,
+                            onTestBtControlButton = onTestBtControlButton,
+                            onAdoptBtControlRoute = onAdoptBtControlRoute
                         )
                         2 -> AlertsVoiceSection(
                             settings = settings,

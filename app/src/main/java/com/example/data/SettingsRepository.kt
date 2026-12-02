@@ -16,6 +16,7 @@ import com.example.model.AlertVoicePersona
 import com.example.model.AnimationIntensity
 import com.example.model.AppLanguage
 import com.example.model.AudioEqPreset
+import com.example.model.BtControlRoute
 import com.example.model.CalendarType
 import com.example.model.DashboardLayoutType
 import com.example.model.DayNightMode
@@ -77,6 +78,9 @@ class SettingsRepository(
         val AUTO_DETECT_MEDIA = booleanPreferencesKey("auto_detect_media")
         val PREFERRED_MEDIA = stringPreferencesKey("preferred_media")
         val AUDIO_EQ_PRESET = stringPreferencesKey("audio_eq_preset")
+        val BT_PLAY_PAUSE_ROUTE = stringPreferencesKey("bt_play_pause_route")
+        val BT_NEXT_ROUTE = stringPreferencesKey("bt_next_route")
+        val BT_PREV_ROUTE = stringPreferencesKey("bt_prev_route")
         val PREVENT_AUTO_DIM = booleanPreferencesKey("prevent_auto_dim")
         val EXP_BT_ACQUIRE = booleanPreferencesKey("exp_bt_acquire")
         val EXP_AM_RDS = booleanPreferencesKey("exp_am_rds")
@@ -107,6 +111,7 @@ class SettingsRepository(
         val DANGER_SEATBELT_MOVING = booleanPreferencesKey("danger_seatbelt_moving")
         val DANGER_HANDBRAKE_MOVING = booleanPreferencesKey("danger_handbrake_moving")
         val DANGER_COOLDOWN_SEC = intPreferencesKey("danger_cooldown_sec")
+        val MIGRATED_DANGER_COOLDOWN_V2 = booleanPreferencesKey("migrated_danger_cooldown_v2")
         val DIAG_FILE_LOGGING = booleanPreferencesKey("diag_file_logging")
         val PREFERRED_NAV = stringPreferencesKey("preferred_nav")
         val SAVE_GPS_TRIPS = booleanPreferencesKey("save_gps_trips")
@@ -134,7 +139,10 @@ class SettingsRepository(
         val TOP_BAR_DIAG = booleanPreferencesKey("top_bar_diag")
         val TOP_BAR_SETTINGS = booleanPreferencesKey("top_bar_settings")
         val TOP_BAR_FACTORY = booleanPreferencesKey("top_bar_factory")
+        val WRITE_SEQ = longPreferencesKey("write_seq")
     }
+
+    private val cacheLock = Any()
 
     private fun readFromPreferences(p: Preferences): LauncherSettings = LauncherSettings(
         layout = enumOrDefault(p[Keys.LAYOUT], DashboardLayoutType.LUXURY_COCKPIT),
@@ -159,6 +167,9 @@ class SettingsRepository(
         autoDetectMediaSource = p[Keys.AUTO_DETECT_MEDIA] ?: true,
         preferredMediaSource = enumOrDefault(p[Keys.PREFERRED_MEDIA], MediaSourceType.RADIO),
         audioEqPreset = enumOrDefault(p[Keys.AUDIO_EQ_PRESET], AudioEqPreset.STANDARD),
+        btPlayPauseRoute = enumOrDefault(p[Keys.BT_PLAY_PAUSE_ROUTE], BtControlRoute.A1_80MS),
+        btNextRoute = enumOrDefault(p[Keys.BT_NEXT_ROUTE], BtControlRoute.A1_80MS),
+        btPrevRoute = enumOrDefault(p[Keys.BT_PREV_ROUTE], BtControlRoute.A1_80MS),
         preventAutoBrightnessDim = p[Keys.PREVENT_AUTO_DIM] ?: true,
         lockedBrightnessLevel = p[Keys.LOCKED_BRIGHTNESS_LEVEL] ?: -1,
         topBarElementScale = (p[Keys.TOP_BAR_SCALE] ?: 1.0f).coerceIn(0.80f, 1.15f),
@@ -201,7 +212,11 @@ class SettingsRepository(
         dangerDoorWhileMovingEnabled = p[Keys.DANGER_DOOR_MOVING] ?: true,
         dangerSeatbeltWhileMovingEnabled = p[Keys.DANGER_SEATBELT_MOVING] ?: true,
         dangerHandbrakeWhileMovingEnabled = p[Keys.DANGER_HANDBRAKE_MOVING] ?: true,
-        dangerRepeatCooldownSec = p[Keys.DANGER_COOLDOWN_SEC] ?: 25,
+        dangerRepeatCooldownSec = run {
+            val raw = p[Keys.DANGER_COOLDOWN_SEC]
+            val migrated = p[Keys.MIGRATED_DANGER_COOLDOWN_V2] == true
+            if (!migrated && (raw == null || raw == 25)) 5 else (raw ?: 5).coerceIn(4, 60)
+        },
         diagnosticFileLoggingEnabled = p[Keys.DIAG_FILE_LOGGING] ?: true,
         preferredNavPackage = p[Keys.PREFERRED_NAV] ?: "",
         saveGpsTripLocations = p[Keys.SAVE_GPS_TRIPS] ?: false,
@@ -218,27 +233,33 @@ class SettingsRepository(
     )
 
     val settings: Flow<LauncherSettings> = context.cockpitDataStore.data
-        .map { p -> readFromPreferences(p) }
-        .onEach { synced ->
-            writeFastCache(synced)
-            _settingsState.value = synced
+        .map { p -> (p[Keys.WRITE_SEQ] ?: 0L) to readFromPreferences(p) }
+        .onEach { (seq, synced) ->
+            synchronized(cacheLock) {
+                val cachedSeq = fastCache.getLong("write_seq", 0L)
+                if (seq >= cachedSeq) {
+                    writeFastCache(synced, seq)
+                    _settingsState.value = synced
+                }
+            }
         }
+        .map { (_, synced) -> synced }
 
     init {
         scope.launch {
-            settings.collect { synced ->
-                writeFastCache(synced)
-                _settingsState.value = synced
-            }
+            settings.collect { }
         }
     }
 
     suspend fun update(transform: (LauncherSettings) -> LauncherSettings) {
         var nextSnapshot: LauncherSettings? = null
+        var nextSeq = 0L
         context.cockpitDataStore.edit { prefs ->
             val cur = readFromPreferences(prefs)
             val next = transform(cur)
             nextSnapshot = next
+            nextSeq = (prefs[Keys.WRITE_SEQ] ?: 0L) + 1L
+            prefs[Keys.WRITE_SEQ] = nextSeq
             prefs[Keys.LAYOUT] = next.layout.name
             prefs[Keys.PALETTE] = next.palette.name
             prefs[Keys.CUSTOM_ACCENT] = next.customAccentHex
@@ -261,6 +282,9 @@ class SettingsRepository(
             prefs[Keys.AUTO_DETECT_MEDIA] = next.autoDetectMediaSource
             prefs[Keys.PREFERRED_MEDIA] = next.preferredMediaSource.name
             prefs[Keys.AUDIO_EQ_PRESET] = next.audioEqPreset.name
+            prefs[Keys.BT_PLAY_PAUSE_ROUTE] = next.btPlayPauseRoute.name
+            prefs[Keys.BT_NEXT_ROUTE] = next.btNextRoute.name
+            prefs[Keys.BT_PREV_ROUTE] = next.btPrevRoute.name
             prefs[Keys.PREVENT_AUTO_DIM] = next.preventAutoBrightnessDim
             prefs[Keys.LOCKED_BRIGHTNESS_LEVEL] = next.lockedBrightnessLevel
             prefs[Keys.TOP_BAR_SCALE] = next.topBarElementScale.coerceIn(0.80f, 1.15f)
@@ -303,7 +327,8 @@ class SettingsRepository(
             prefs[Keys.DANGER_DOOR_MOVING] = next.dangerDoorWhileMovingEnabled
             prefs[Keys.DANGER_SEATBELT_MOVING] = next.dangerSeatbeltWhileMovingEnabled
             prefs[Keys.DANGER_HANDBRAKE_MOVING] = next.dangerHandbrakeWhileMovingEnabled
-            prefs[Keys.DANGER_COOLDOWN_SEC] = next.dangerRepeatCooldownSec
+            prefs[Keys.DANGER_COOLDOWN_SEC] = next.dangerRepeatCooldownSec.coerceIn(4, 60)
+            prefs[Keys.MIGRATED_DANGER_COOLDOWN_V2] = true
             prefs[Keys.DIAG_FILE_LOGGING] = next.diagnosticFileLoggingEnabled
             prefs[Keys.PREFERRED_NAV] = next.preferredNavPackage
             prefs[Keys.SAVE_GPS_TRIPS] = next.saveGpsTripLocations
@@ -319,16 +344,20 @@ class SettingsRepository(
             prefs[Keys.CUSTOM_BG_URI] = next.customBackgroundUri
         }
         nextSnapshot?.let {
-            writeFastCache(it)
-            _settingsState.value = it
+            synchronized(cacheLock) {
+                writeFastCache(it, nextSeq)
+                _settingsState.value = it
+            }
         }
     }
 
     suspend fun resetDefaults() {
         context.cockpitDataStore.edit { it.clear() }
         val defaults = LauncherSettings()
-        writeFastCache(defaults)
-        _settingsState.value = defaults
+        synchronized(cacheLock) {
+            writeFastCache(defaults, 0L)
+            _settingsState.value = defaults
+        }
     }
 
     private fun readFromFastCacheOrDefault(): LauncherSettings {
@@ -358,18 +387,27 @@ class SettingsRepository(
             autoDetectMediaSource = sp.getBoolean("auto_detect_media", defaults.autoDetectMediaSource),
             preferredMediaSource = enumOrDefault(sp.getString("preferred_media", null), defaults.preferredMediaSource),
             audioEqPreset = enumOrDefault(sp.getString("audio_eq_preset", null), defaults.audioEqPreset),
+            btPlayPauseRoute = enumOrDefault(sp.getString("bt_play_pause_route", null), defaults.btPlayPauseRoute),
+            btNextRoute = enumOrDefault(sp.getString("bt_next_route", null), defaults.btNextRoute),
+            btPrevRoute = enumOrDefault(sp.getString("bt_prev_route", null), defaults.btPrevRoute),
             preventAutoBrightnessDim = sp.getBoolean("prevent_auto_dim", defaults.preventAutoBrightnessDim),
             lockedBrightnessLevel = sp.getInt("locked_brightness_level", defaults.lockedBrightnessLevel),
             topBarElementScale = sp.getFloat("top_bar_scale", defaults.topBarElementScale).coerceIn(0.80f, 1.15f),
+            dangerRepeatCooldownSec = run {
+                val raw = sp.getInt("danger_cooldown_sec", defaults.dangerRepeatCooldownSec)
+                val migrated = sp.getBoolean("migrated_danger_cooldown_v2", false)
+                if (!migrated && raw == 25) defaults.dangerRepeatCooldownSec else raw.coerceIn(4, 60)
+            },
             floatingReturnEnabled = sp.getBoolean("floating_return", defaults.floatingReturnEnabled),
             customBackgroundUri = sp.getString("custom_bg_uri", defaults.customBackgroundUri) ?: defaults.customBackgroundUri
         )
     }
 
-    private fun writeFastCache(s: LauncherSettings) {
+    private fun writeFastCache(s: LauncherSettings, writeSeq: Long = fastCache.getLong("write_seq", 0L)) {
         try {
             fastCache.edit()
                 .putBoolean("cached_once", true)
+                .putLong("write_seq", writeSeq)
                 .putString("layout", s.layout.name)
                 .putString("palette", s.palette.name)
                 .putLong("custom_accent", s.customAccentHex)
@@ -392,9 +430,14 @@ class SettingsRepository(
                 .putBoolean("auto_detect_media", s.autoDetectMediaSource)
                 .putString("preferred_media", s.preferredMediaSource.name)
                 .putString("audio_eq_preset", s.audioEqPreset.name)
+                .putString("bt_play_pause_route", s.btPlayPauseRoute.name)
+                .putString("bt_next_route", s.btNextRoute.name)
+                .putString("bt_prev_route", s.btPrevRoute.name)
                 .putBoolean("prevent_auto_dim", s.preventAutoBrightnessDim)
                 .putInt("locked_brightness_level", s.lockedBrightnessLevel)
                 .putFloat("top_bar_scale", s.topBarElementScale)
+                .putInt("danger_cooldown_sec", s.dangerRepeatCooldownSec)
+                .putBoolean("migrated_danger_cooldown_v2", true)
                 .putBoolean("floating_return", s.floatingReturnEnabled)
                 .putString("custom_bg_uri", s.customBackgroundUri)
                 .commit()

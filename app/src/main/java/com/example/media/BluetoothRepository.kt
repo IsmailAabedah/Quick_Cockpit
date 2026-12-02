@@ -4,40 +4,47 @@ import android.annotation.SuppressLint
 import android.bluetooth.BluetoothAdapter
 import android.bluetooth.BluetoothProfile
 import android.content.BroadcastReceiver
-import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
-import android.content.pm.PackageManager
 import android.media.AudioManager
+import android.media.session.MediaController
 import android.media.session.MediaSessionManager
+import android.media.session.PlaybackState
 import android.os.Build
+import android.os.Handler
+import android.os.Looper
 import android.os.SystemClock
 import android.provider.Settings
 import android.view.KeyEvent
 import androidx.core.content.ContextCompat
 import com.example.model.AdapterHealth
+import com.example.model.BtControlRoute
 import com.example.model.CapabilityConfidence
+import com.example.service.CockpitNotificationListenerService
 import com.example.vehicle.DiagnosticCenter
 import com.example.vehicle.LogicRepository
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import kotlin.coroutines.resume
 
 /**
  * Bluetooth audio, AVRCP/A2DP state, call status, and EasyConnected integration repository.
- * Never touches /dev/goc_serial or unconfirmed BtCtrlManagerService binds.
- * Uses AudioManager.dispatchMediaKeyEvent with 50ms DOWN->UP interval and
- * on-demand `net.easyconn.a2dp.acquire` handshake when Logic sourceId != 3.
+ * Never touches /dev/goc_serial, never sends ACTION_MEDIA_BUTTON broadcasts, never runs `input keyevent`
+ * or Instrumentation. Supports user-tested per-button routing (A1 80ms, A2 250ms, B MediaController)
+ * and one-shot `net.easyconn.a2dp.acquire` handshake polling up to 3s when Logic sourceId != 3.
  */
 class BluetoothRepository(
     private val context: Context,
@@ -46,6 +53,20 @@ class BluetoothRepository(
     private val scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.IO),
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO
 ) {
+    companion object {
+        const val ZHONGHONG_BT_PACKAGE = "com.zhonghong.bluetooth"
+        const val A1_HOLD_MS = 80L
+        const val A2_HOLD_MS = 250L
+        private const val HANDSHAKE_POLL_INTERVAL_MS = 200L
+        private const val HANDSHAKE_MAX_POLLS = 15 // 15 * 200ms = 3,000ms
+    }
+
+    data class BtButtonRoutes(
+        val playPause: BtControlRoute = BtControlRoute.A1_80MS,
+        val next: BtControlRoute = BtControlRoute.A1_80MS,
+        val prev: BtControlRoute = BtControlRoute.A1_80MS
+    )
+
     data class BtState(
         val btConnected: Boolean = false,
         val btDeviceName: String = "",
@@ -68,9 +89,17 @@ class BluetoothRepository(
     private val audioManager: AudioManager by lazy {
         context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
     }
+    private val mainHandler: Handler by lazy { Handler(Looper.getMainLooper()) }
 
     private val commandMutex = Mutex()
     private var a2dpProxy: BluetoothProfile? = null
+    private var logicObserverJob: Job? = null
+
+    @Volatile
+    private var configuredRoutes = BtButtonRoutes()
+
+    @Volatile
+    private var acquireSentForCurrentSession: Boolean = false
 
     private val a2dpListener = object : BluetoothProfile.ServiceListener {
         @SuppressLint("MissingPermission")
@@ -107,6 +136,7 @@ class BluetoothRepository(
                     )
                 }
                 "net.easyconn.bt.closed" -> {
+                    acquireSentForCurrentSession = false
                     _state.value = _state.value.copy(btConnected = false, isPlaying = false)
                 }
                 "net.easyconn.mirror.in" -> {
@@ -161,6 +191,20 @@ class BluetoothRepository(
         }
     }
 
+    fun updateConfiguredRoutes(
+        playPause: BtControlRoute,
+        next: BtControlRoute,
+        prev: BtControlRoute
+    ) {
+        configuredRoutes = BtButtonRoutes(
+            playPause = playPause,
+            next = next,
+            prev = prev
+        )
+    }
+
+    fun isRouteBAvailable(): Boolean = findActiveBtController() != null
+
     @SuppressLint("MissingPermission")
     fun start() {
         val filter = IntentFilter().apply {
@@ -188,18 +232,30 @@ class BluetoothRepository(
             BluetoothAdapter.getDefaultAdapter()?.getProfileProxy(context, a2dpListener, BluetoothProfile.A2DP)
         } catch (_: Throwable) {
         }
+        logicObserverJob?.cancel()
+        logicObserverJob = scope.launch {
+            logicRepository.state.collect { st ->
+                val sid = st.sourceId
+                if (sid == 3 || sid == 0 || sid == 1 || sid == 2 || sid == 11 || sid == 12) {
+                    acquireSentForCurrentSession = false
+                }
+            }
+        }
         refreshCoarseState()
         diagnostics.updateAdapter(
             id = "bluetooth_media",
             name = "Bluetooth Media & EasyConnected",
-            activeRoute = "AudioManager MediaKey + A2DP + AVRCP + Settings.System",
+            activeRoute = "AudioManager.dispatchMediaKeyEvent / MediaSession + Single A2DP Acquire",
             confidence = CapabilityConfidence.FIELD_CONFIRMED,
             health = AdapterHealth.ACTIVE,
-            details = "GOC stack protected; no /dev/goc_serial access"
+            details = "No MEDIA_BUTTON broadcasts; GOC stack protected"
         )
     }
 
     fun stop() {
+        logicObserverJob?.cancel()
+        logicObserverJob = null
+        acquireSentForCurrentSession = false
         if (_state.value.experimentalAcquireActive) {
             releaseExperimentalA2dp()
         }
@@ -250,35 +306,43 @@ class BluetoothRepository(
         )
     }
 
+    /**
+     * Logic source 3 = BT with focus, 4099 = BT without focus.
+     * If current source != 3, sends `net.easyconn.a2dp.acquire` ONCE only (never repeated on each tap)
+     * and polls getSourceId() every 200ms for up to 3,000ms waiting for 3.
+     */
     private suspend fun ensureBtSourceWithHandshake(): Int? = withContext(ioDispatcher) {
         val current = logicRepository.querySourceIdSync() ?: logicRepository.state.value.sourceId
-        if (current == 3) return@withContext 3
-
-        try {
-            logicRepository.setSourceId(3)
-        } catch (_: Throwable) {
+        if (current == 3) {
+            acquireSentForCurrentSession = false
+            return@withContext 3
         }
+        if (acquireSentForCurrentSession) {
+            return@withContext current
+        }
+
+        acquireSentForCurrentSession = true
         try {
             val intent = Intent("net.easyconn.a2dp.acquire").apply {
-                setPackage("com.zhonghong.bluetooth")
+                setPackage(ZHONGHONG_BT_PACKAGE)
             }
             context.sendBroadcast(intent)
-            diagnostics.log("BluetoothRepository", "INFO", "Requested BT source=3 + net.easyconn.a2dp.acquire (prevSource=$current)")
+            diagnostics.log("BluetoothRepository", "INFO", "Sent one-shot net.easyconn.a2dp.acquire (prevSource=$current)")
         } catch (t: Throwable) {
             diagnostics.log("BluetoothRepository", "WARN", "Failed sending net.easyconn.a2dp.acquire: ${t.message}")
         }
 
-        // Wait up to 1000ms for Logic getSourceId == 3
-        repeat(10) {
-            delay(100L)
+        repeat(HANDSHAKE_MAX_POLLS) { step ->
+            delay(HANDSHAKE_POLL_INTERVAL_MS)
             val polled = logicRepository.querySourceIdSync() ?: logicRepository.state.value.sourceId
             if (polled == 3) {
-                diagnostics.log("BluetoothRepository", "INFO", "Logic source became 3 after ${(it + 1) * 100}ms")
+                acquireSentForCurrentSession = false
+                diagnostics.log("BluetoothRepository", "INFO", "Logic source became 3 after ${(step + 1) * HANDSHAKE_POLL_INTERVAL_MS}ms")
                 return@withContext 3
             }
         }
         val finalSrc = logicRepository.querySourceIdSync() ?: logicRepository.state.value.sourceId
-        diagnostics.log("BluetoothRepository", "WARN", "Timeout waiting source=3 after acquire (source=$finalSrc)")
+        diagnostics.log("BluetoothRepository", "WARN", "Timeout waiting source=3 after 3000ms (source=$finalSrc)")
         finalSrc
     }
 
@@ -290,151 +354,152 @@ class BluetoothRepository(
         }
     }
 
-    private data class MediaKeyDispatchResult(
-        val manifestHandled: Boolean,
-        val audioManagerDispatched: Boolean
-    )
-
-    private suspend fun sendMediaKeyUnified(
-        keyCode: Int,
-        dispatchViaAudioManagerWhenManifestEmpty: Boolean = true
-    ): MediaKeyDispatchResult {
-        val btPkg = "com.zhonghong.bluetooth"
-        val resolvedComponents = runCatching {
-            val query = Intent(Intent.ACTION_MEDIA_BUTTON).setPackage(btPkg)
-            val matches = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                context.packageManager.queryBroadcastReceivers(query, PackageManager.ResolveInfoFlags.of(0L))
-            } else {
-                @Suppress("DEPRECATION")
-                context.packageManager.queryBroadcastReceivers(query, 0)
-            }
-            matches.mapNotNull { ri ->
-                ri.activityInfo?.let { ComponentName(it.packageName, it.name) }
-            }
-        }.getOrDefault(emptyList())
-
-        val targetPackages = buildList {
-            add(btPkg)
-            if (_state.value.easyConnLinkActive) add("net.easyconn")
-        }
-
-        val manifestHandled = resolvedComponents.isNotEmpty()
-        val shouldDispatchAm = dispatchViaAudioManagerWhenManifestEmpty && !manifestHandled
-        val downTime = SystemClock.uptimeMillis()
-        val downEvent = KeyEvent(downTime, downTime, KeyEvent.ACTION_DOWN, keyCode, 0)
-
-        try {
-            resolvedComponents.forEach { comp ->
-                context.sendBroadcast(
-                    Intent(Intent.ACTION_MEDIA_BUTTON).apply {
-                        component = comp
-                        addFlags(Intent.FLAG_RECEIVER_FOREGROUND)
-                        putExtra(Intent.EXTRA_KEY_EVENT, downEvent)
-                    }
-                )
-            }
-            targetPackages.forEach { pkg ->
-                context.sendBroadcast(
-                    Intent(Intent.ACTION_MEDIA_BUTTON).apply {
-                        setPackage(pkg)
-                        addFlags(Intent.FLAG_RECEIVER_FOREGROUND)
-                        putExtra(Intent.EXTRA_KEY_EVENT, downEvent)
-                    }
-                )
-            }
-        } catch (t: Throwable) {
-            diagnostics.log("BluetoothRepository", "WARN", "Scoped MEDIA_BUTTON DOWN($keyCode) failed: ${t.message}")
-        }
-
-        val amDownOk = if (shouldDispatchAm) {
-            runCatching {
-                audioManager.dispatchMediaKeyEvent(downEvent)
-                true
-            }.getOrElse { t ->
-                diagnostics.log("BluetoothRepository", "WARN", "dispatchMediaKeyEvent DOWN($keyCode) failed: ${t.message}")
-                false
-            }
-        } else {
-            false
-        }
-
-        delay(50L)
-        val upTime = maxOf(SystemClock.uptimeMillis(), downTime + 50L)
-        val upEvent = KeyEvent(downTime, upTime, KeyEvent.ACTION_UP, keyCode, 0)
-
-        try {
-            resolvedComponents.forEach { comp ->
-                context.sendBroadcast(
-                    Intent(Intent.ACTION_MEDIA_BUTTON).apply {
-                        component = comp
-                        addFlags(Intent.FLAG_RECEIVER_FOREGROUND)
-                        putExtra(Intent.EXTRA_KEY_EVENT, upEvent)
-                    }
-                )
-            }
-            targetPackages.forEach { pkg ->
-                context.sendBroadcast(
-                    Intent(Intent.ACTION_MEDIA_BUTTON).apply {
-                        setPackage(pkg)
-                        addFlags(Intent.FLAG_RECEIVER_FOREGROUND)
-                        putExtra(Intent.EXTRA_KEY_EVENT, upEvent)
-                    }
-                )
-            }
-        } catch (t: Throwable) {
-            diagnostics.log("BluetoothRepository", "WARN", "Scoped MEDIA_BUTTON UP($keyCode) failed: ${t.message}")
-        }
-
-        val amUpOk = if (shouldDispatchAm && amDownOk) {
-            runCatching {
-                audioManager.dispatchMediaKeyEvent(upEvent)
-                true
-            }.getOrElse { t ->
-                diagnostics.log("BluetoothRepository", "WARN", "dispatchMediaKeyEvent UP($keyCode) failed: ${t.message}")
-                false
-            }
-        } else {
-            false
-        }
-
-        return MediaKeyDispatchResult(
-            manifestHandled = manifestHandled,
-            audioManagerDispatched = amDownOk && amUpOk
-        )
-    }
-
-    private fun tryActiveMediaSessionAction(action: (android.media.session.MediaController.TransportControls) -> Unit): Boolean {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.LOLLIPOP) return false
+    private fun findActiveBtController(): MediaController? {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.LOLLIPOP) return null
+        if (!CockpitNotificationListenerService.isEnabled(context)) return null
         return try {
-            val msm = context.getSystemService(Context.MEDIA_SESSION_SERVICE) as? MediaSessionManager ?: return false
-            val controllers = msm.getActiveSessions(null)
-            var handled = false
-            controllers.forEach { controller ->
-                if (controller.packageName == context.packageName) return@forEach
-                runCatching {
-                    action(controller.transportControls)
-                    handled = true
-                }
+            val msm = context.getSystemService(Context.MEDIA_SESSION_SERVICE) as? MediaSessionManager ?: return null
+            val comp = CockpitNotificationListenerService.componentName(context)
+            msm.getActiveSessions(comp).firstOrNull { controller ->
+                controller.packageName == ZHONGHONG_BT_PACKAGE
             }
-            handled
         } catch (_: SecurityException) {
-            false
+            null
         } catch (_: Throwable) {
+            null
+        }
+    }
+
+    private fun dispatchMediaSessionForController(
+        keyCode: Int,
+        controller: MediaController
+    ): Boolean {
+        val controls = controller.transportControls
+        return try {
+            val dispatched = when (keyCode) {
+                KeyEvent.KEYCODE_MEDIA_NEXT, 87, 90 -> {
+                    controls.skipToNext()
+                    true
+                }
+                KeyEvent.KEYCODE_MEDIA_PREVIOUS, 88, 89 -> {
+                    controls.skipToPrevious()
+                    true
+                }
+                KeyEvent.KEYCODE_MEDIA_STOP, 86 -> {
+                    controls.stop()
+                    true
+                }
+                KeyEvent.KEYCODE_MEDIA_PAUSE, 127 -> {
+                    controls.pause()
+                    true
+                }
+                KeyEvent.KEYCODE_MEDIA_PLAY, 126 -> {
+                    controls.play()
+                    true
+                }
+                KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE, 85 -> {
+                    val pbState = controller.playbackState?.state
+                    val isCurrentlyPlaying = pbState == PlaybackState.STATE_PLAYING ||
+                        pbState == PlaybackState.STATE_BUFFERING ||
+                        (pbState == null && _state.value.isPlaying)
+                    if (isCurrentlyPlaying) controls.pause() else controls.play()
+                    true
+                }
+                else -> false
+            }
+            if (dispatched) {
+                diagnostics.log("BluetoothRepository", "INFO", "Dispatched Route B MediaController key=$keyCode pkg=${controller.packageName}")
+            }
+            dispatched
+        } catch (t: Throwable) {
+            diagnostics.log("BluetoothRepository", "WARN", "MediaController transportControls($keyCode) failed: ${t.message}")
             false
         }
     }
 
-    private fun dispatchMediaSessionForKey(keyCode: Int): Boolean {
-        return tryActiveMediaSessionAction { controls ->
-            when (keyCode) {
-                KeyEvent.KEYCODE_MEDIA_NEXT -> controls.skipToNext()
-                KeyEvent.KEYCODE_MEDIA_PREVIOUS -> controls.skipToPrevious()
-                KeyEvent.KEYCODE_MEDIA_STOP -> controls.stop()
-                KeyEvent.KEYCODE_MEDIA_PAUSE -> controls.pause()
-                KeyEvent.KEYCODE_MEDIA_PLAY -> controls.play()
-                KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE -> {
-                    if (_state.value.isPlaying) controls.pause() else controls.play()
+    private suspend fun dispatchAudioManagerMediaKeyOnMain(code: Int, holdMs: Long) {
+        suspendCancellableCoroutine<Unit> { cont ->
+            val dispatchRunnable = Runnable {
+                try {
+                    val t = SystemClock.uptimeMillis()
+                    audioManager.dispatchMediaKeyEvent(KeyEvent(t, t, KeyEvent.ACTION_DOWN, code, 0))
+                    val upRunnable = Runnable {
+                        try {
+                            val t2 = SystemClock.uptimeMillis()
+                            audioManager.dispatchMediaKeyEvent(KeyEvent(t, t2, KeyEvent.ACTION_UP, code, 0))
+                        } catch (tUp: Throwable) {
+                            diagnostics.log("BluetoothRepository", "WARN", "dispatchMediaKeyEvent UP($code) failed: ${tUp.message}")
+                        } finally {
+                            if (cont.isActive) cont.resume(Unit)
+                        }
+                    }
+                    mainHandler.postDelayed(upRunnable, holdMs)
+                    cont.invokeOnCancellation { mainHandler.removeCallbacks(upRunnable) }
+                } catch (tDown: Throwable) {
+                    diagnostics.log("BluetoothRepository", "WARN", "dispatchMediaKeyEvent DOWN($code) failed: ${tDown.message}")
+                    if (cont.isActive) cont.resume(Unit)
                 }
+            }
+
+            if (Looper.myLooper() == Looper.getMainLooper()) {
+                dispatchRunnable.run()
+            } else {
+                mainHandler.post(dispatchRunnable)
+                cont.invokeOnCancellation { mainHandler.removeCallbacks(dispatchRunnable) }
+            }
+        }
+    }
+
+    /**
+     * Dispatches strictly via ONE candidate route per press — never two routes together.
+     */
+    private suspend fun dispatchSingleRoute(
+        keyCode: Int,
+        route: BtControlRoute,
+        allowFallbackToA1IfRouteBUnavailable: Boolean
+    ): Boolean {
+        return when (route) {
+            BtControlRoute.A1_80MS -> {
+                dispatchAudioManagerMediaKeyOnMain(keyCode, A1_HOLD_MS)
+                true
+            }
+            BtControlRoute.A2_250MS -> {
+                dispatchAudioManagerMediaKeyOnMain(keyCode, A2_HOLD_MS)
+                true
+            }
+            BtControlRoute.B_MEDIA_SESSION -> {
+                val controller = findActiveBtController()
+                if (controller != null) {
+                    dispatchMediaSessionForController(keyCode, controller)
+                } else if (allowFallbackToA1IfRouteBUnavailable) {
+                    dispatchAudioManagerMediaKeyOnMain(keyCode, A1_HOLD_MS)
+                    true
+                } else {
+                    diagnostics.log("BluetoothRepository", "WARN", "Route B unavailable for test key=$keyCode")
+                    false
+                }
+            }
+        }
+    }
+
+    private fun routeForKey(keyCode: Int): BtControlRoute = when (keyCode) {
+        KeyEvent.KEYCODE_MEDIA_NEXT, 87, 90 -> configuredRoutes.next
+        KeyEvent.KEYCODE_MEDIA_PREVIOUS, 88, 89 -> configuredRoutes.prev
+        else -> configuredRoutes.playPause
+    }
+
+    /**
+     * Triggered strictly by the Settings manual BT button tester for an explicit candidate route.
+     */
+    fun testBtControlRoute(keyCode: Int, route: BtControlRoute) {
+        scope.launch(ioDispatcher) {
+            commandMutex.withLock {
+                ensureBtSourceWithHandshake()
+                dispatchSingleRoute(
+                    keyCode = keyCode,
+                    route = route,
+                    allowFallbackToA1IfRouteBUnavailable = false
+                )
             }
         }
     }
@@ -445,10 +510,11 @@ class BluetoothRepository(
                 if (withHandshake) {
                     ensureBtSourceWithHandshake()
                 }
-                val res = sendMediaKeyUnified(keyCode)
-                if (!res.manifestHandled && !res.audioManagerDispatched) {
-                    dispatchMediaSessionForKey(keyCode)
-                }
+                dispatchSingleRoute(
+                    keyCode = keyCode,
+                    route = routeForKey(keyCode),
+                    allowFallbackToA1IfRouteBUnavailable = true
+                )
             }
         }
         return true
@@ -460,24 +526,15 @@ class BluetoothRepository(
                 ensureBtSourceWithHandshake()
                 val amWasActive = runCatching { audioManager.isMusicActive }.getOrDefault(_state.value.audioManagerMusicActive)
                 val wasPlaying = _state.value.isPlaying || amWasActive
-                val res = sendMediaKeyUnified(KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE)
-                if (res.manifestHandled || res.audioManagerDispatched) {
-                    delay(140L)
-                    val amNowActive = runCatching { audioManager.isMusicActive }.getOrDefault(amWasActive)
-                    if (wasPlaying && amWasActive && amNowActive) {
-                        diagnostics.log("BluetoothRepository", "INFO", "AudioManager stayed active after 85; sending PAUSE(127)")
-                        sendMediaKeyUnified(KeyEvent.KEYCODE_MEDIA_PAUSE)
-                        delay(80L)
-                    }
-                } else {
-                    tryActiveMediaSessionAction { controls ->
-                        if (wasPlaying) controls.pause() else controls.play()
-                    }
-                }
-                val amFinal = runCatching { audioManager.isMusicActive }.getOrDefault(false)
-                val nextPlaying = if (amFinal != amWasActive) amFinal else !wasPlaying
+                dispatchSingleRoute(
+                    keyCode = KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE,
+                    route = configuredRoutes.playPause,
+                    allowFallbackToA1IfRouteBUnavailable = true
+                )
+                val amNowActive = runCatching { audioManager.isMusicActive }.getOrDefault(amWasActive)
+                val nextPlaying = if (amNowActive != amWasActive) amNowActive else !wasPlaying
                 _state.value = _state.value.copy(
-                    audioManagerMusicActive = amFinal,
+                    audioManagerMusicActive = amNowActive,
                     isPlaying = nextPlaying
                 )
             }
@@ -489,19 +546,15 @@ class BluetoothRepository(
         scope.launch(ioDispatcher) {
             commandMutex.withLock {
                 ensureBtSourceWithHandshake()
-                val stopRes = sendMediaKeyUnified(KeyEvent.KEYCODE_MEDIA_STOP)
+                dispatchSingleRoute(
+                    keyCode = KeyEvent.KEYCODE_MEDIA_STOP,
+                    route = configuredRoutes.playPause,
+                    allowFallbackToA1IfRouteBUnavailable = true
+                )
                 _state.value = _state.value.copy(
                     audioManagerMusicActive = false,
                     isPlaying = false
                 )
-                delay(45L)
-                val pauseRes = sendMediaKeyUnified(KeyEvent.KEYCODE_MEDIA_PAUSE)
-                if (!stopRes.manifestHandled && !stopRes.audioManagerDispatched && !pauseRes.audioManagerDispatched) {
-                    tryActiveMediaSessionAction { controls ->
-                        controls.stop()
-                        controls.pause()
-                    }
-                }
             }
         }
         return true
@@ -511,10 +564,11 @@ class BluetoothRepository(
         scope.launch(ioDispatcher) {
             commandMutex.withLock {
                 ensureBtSourceWithHandshake()
-                val res = sendMediaKeyUnified(KeyEvent.KEYCODE_MEDIA_NEXT)
-                if (!res.manifestHandled && !res.audioManagerDispatched) {
-                    tryActiveMediaSessionAction { it.skipToNext() }
-                }
+                dispatchSingleRoute(
+                    keyCode = KeyEvent.KEYCODE_MEDIA_NEXT,
+                    route = configuredRoutes.next,
+                    allowFallbackToA1IfRouteBUnavailable = true
+                )
                 val amActive = runCatching { audioManager.isMusicActive }.getOrDefault(false)
                 _state.value = _state.value.copy(
                     audioManagerMusicActive = amActive,
@@ -529,10 +583,11 @@ class BluetoothRepository(
         scope.launch(ioDispatcher) {
             commandMutex.withLock {
                 ensureBtSourceWithHandshake()
-                val res = sendMediaKeyUnified(KeyEvent.KEYCODE_MEDIA_PREVIOUS)
-                if (!res.manifestHandled && !res.audioManagerDispatched) {
-                    tryActiveMediaSessionAction { it.skipToPrevious() }
-                }
+                dispatchSingleRoute(
+                    keyCode = KeyEvent.KEYCODE_MEDIA_PREVIOUS,
+                    route = configuredRoutes.prev,
+                    allowFallbackToA1IfRouteBUnavailable = true
+                )
                 val amActive = runCatching { audioManager.isMusicActive }.getOrDefault(false)
                 _state.value = _state.value.copy(
                     audioManagerMusicActive = amActive,
@@ -556,7 +611,7 @@ class BluetoothRepository(
         return try {
             val prev = currentLogic.sourceId
             val intent = Intent("net.easyconn.a2dp.acquire").apply {
-                setPackage("com.zhonghong.bluetooth")
+                setPackage(ZHONGHONG_BT_PACKAGE)
             }
             context.sendBroadcast(intent)
             _state.value = _state.value.copy(

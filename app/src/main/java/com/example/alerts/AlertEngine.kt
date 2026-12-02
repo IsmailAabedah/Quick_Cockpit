@@ -40,6 +40,8 @@ class AlertEngine(
     private val firstSeenConditionAtMs = mutableMapOf<AlertType, Long>()
     private val lastAudioPlayedAtMs = mutableMapOf<AlertType, Long>()
     private var lastSeatbeltAudioAtMs: Long? = null
+    private var lastAudioTriggerAtMs: Long? = null
+    private var lastPlayedSeverity: AlertSeverity? = null
     private var lastTpmsWarningFingerprint: String? = null
     private var greetingPlayedThisIgnition = false
     private var wasPowerOffOrUnknown = true
@@ -313,7 +315,7 @@ class AlertEngine(
         }
 
         // Audio playback with anti-spam repeat cooldown, severity prioritization, and meaningful-change support
-        val cooldownMs = settings.dangerRepeatCooldownSec.coerceIn(5, 120) * 1000L
+        val cooldownMs = settings.dangerRepeatCooldownSec.coerceIn(4, 120) * 1000L
         fun isSeatbeltType(t: AlertType) =
             t == AlertType.DRIVER_SEATBELT_UNBUCKLED || t == AlertType.DANGEROUS_SEATBELT_WHILE_MOVING
 
@@ -340,20 +342,30 @@ class AlertEngine(
                 t == AlertType.TPMS_SENSOR_ERROR ||
                 t == AlertType.TPMS_LOW_BATTERY
 
-        val criticalRepeats = sorted.filter {
-            it.severity == AlertSeverity.CRITICAL && canPlayAlertType(it.type)
+        val criticalOngoing = lastPlayedSeverity == AlertSeverity.CRITICAL &&
+            lastAudioTriggerAtMs != null &&
+            (nowMs - lastAudioTriggerAtMs!!) in 0L until minOf(2_800L, cooldownMs - 1L) &&
+            audioManager.isPlaybackActive()
+
+        val criticalRepeats = sorted
+            .filter { it.severity == AlertSeverity.CRITICAL && canPlayAlertType(it.type) }
+            .sortedBy { lastAudioPlayedAtMs[it.type] ?: 0L }
+
+        val audioCandidate = newlyTriggered.firstOrNull {
+            canPlayAlertType(it.type) && (!criticalOngoing || it.severity == AlertSeverity.CRITICAL)
         }
-        val audioCandidate = newlyTriggered.firstOrNull { canPlayAlertType(it.type) }
-            ?: if (tpmsChangedSignificantly) {
+            ?: if (tpmsChangedSignificantly && !criticalOngoing) {
                 sorted.firstOrNull { isTpmsType(it.type) && canPlayAlertType(it.type) }
             } else {
                 null
             }
-            ?: criticalRepeats.firstOrNull()
+            ?: if (!criticalOngoing) criticalRepeats.firstOrNull() else null
 
         if (audioCandidate != null && canPlayVoice(settings, vehicle, btCallPhase)) {
             ArabicAudioClip.forAlertType(audioCandidate.type)?.let { clip ->
                 lastAudioPlayedAtMs[audioCandidate.type] = nowMs
+                lastAudioTriggerAtMs = nowMs
+                lastPlayedSeverity = audioCandidate.severity
                 if (isSeatbeltType(audioCandidate.type)) {
                     lastSeatbeltAudioAtMs = nowMs
                 }

@@ -40,29 +40,24 @@ val CockpitShapes = Shapes(
  * Resolves real Day/Night polarity independently of theme palette:
  * - DAY: always light mode
  * - NIGHT: always dark mode
- * - AUTO: uses live vehicle illumination signal (headlights / ILL wire) when available,
- *         switching to Night when illumination is ON and Day when illumination is OFF;
- *         falls back to local clock hours (06:00..18:59 Day, 19:00..05:59 Night) if no CAN/MCU signal yet.
+ * - AUTO: strictly follows the head unit's local clock hours
+ *         (06:00..18:59 Day, 19:00..05:59 Night) without flickering from CAN/ILL signals.
  */
 fun resolveDaylightState(
     dayNightMode: DayNightMode,
-    illuminationOn: Boolean,
+    illuminationOn: Boolean = false,
     hasLiveIlluminationSignal: Boolean = false,
     hourOfDay: Int = Calendar.getInstance().get(Calendar.HOUR_OF_DAY)
 ): Boolean = when (dayNightMode) {
     DayNightMode.DAY -> true
     DayNightMode.NIGHT -> false
-    DayNightMode.AUTO -> when {
-        illuminationOn -> false
-        hasLiveIlluminationSignal -> true
-        else -> hourOfDay in 6..18
-    }
+    DayNightMode.AUTO -> hourOfDay in 6..18
 }
 
 @Composable
 fun QuickCockpitTheme(
     settings: LauncherSettings,
-    illuminationOn: Boolean,
+    illuminationOn: Boolean = false,
     hasLiveIlluminationSignal: Boolean = false,
     hourOfDay: Int = Calendar.getInstance().get(Calendar.HOUR_OF_DAY),
     content: @Composable () -> Unit
@@ -74,10 +69,10 @@ fun QuickCockpitTheme(
         hourOfDay = hourOfDay
     )
 
-    val effectivePalette = when (settings.dayNightMode) {
-        DayNightMode.DAY -> settings.palette
-        DayNightMode.NIGHT -> if (settings.palette == ThemePalette.DAYLIGHT_SILVER) ThemePalette.MIDNIGHT_LUXURY else settings.palette
-        DayNightMode.AUTO -> settings.palette
+    val effectivePalette = if (!isDaylight && settings.palette == ThemePalette.DAYLIGHT_SILVER) {
+        ThemePalette.MIDNIGHT_LUXURY
+    } else {
+        settings.palette
     }
 
     val colorScheme: ColorScheme = if (isDaylight) {

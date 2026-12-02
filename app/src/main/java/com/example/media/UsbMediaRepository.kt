@@ -465,21 +465,25 @@ class UsbMediaRepository(
     }
 
     private fun isProviderAvailable(authority: String): Boolean {
-        return try {
-            val pm = context.packageManager
-            val info = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+        val pm = context.packageManager
+        val info = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            runCatching {
                 pm.resolveContentProvider(authority, PackageManager.ComponentInfoFlags.of(0L))
-            } else {
+            }.getOrNull() ?: runCatching {
                 @Suppress("DEPRECATION")
                 pm.resolveContentProvider(authority, 0)
-            }
-            info != null
-        } catch (_: Throwable) {
-            false
+            }.getOrNull()
+        } else {
+            runCatching {
+                @Suppress("DEPRECATION")
+                pm.resolveContentProvider(authority, 0)
+            }.getOrNull()
         }
+        return info != null
     }
 
     private fun queryMediaLibraryTracks(): List<UsbTrackItem> {
+        if (!isProviderAvailable("com.zhonghong.media")) return emptyList()
         val list = mutableListOf<UsbTrackItem>()
         return try {
             val uri = Uri.parse("content://com.zhonghong.media/audio")

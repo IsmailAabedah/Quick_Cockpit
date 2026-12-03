@@ -50,6 +50,25 @@ class GpsFreshnessPolicyTest {
     }
 
     @Test
+    fun `position timestamp conversion accepts a fix older than dynamic signal freshness`() {
+        val accepted = GpsFreshnessPolicy.toWallClockTimestampMs(
+            elapsedRealtimeNanos = 92_000_000_000L,
+            locationTimeMs = 1L,
+            nowWallClockMs = 20_000L,
+            nowElapsedRealtimeMs = 100_000L,
+            maxAgeMs = GpsFreshnessPolicy.LOCATION_MAX_AGE_MS
+        )
+        val rejectedForMotion = GpsFreshnessPolicy.toWallClockTimestampMs(
+            elapsedRealtimeNanos = 92_000_000_000L,
+            locationTimeMs = 1L,
+            nowWallClockMs = 20_000L,
+            nowElapsedRealtimeMs = 100_000L
+        )
+        assertEquals(12_000L, accepted)
+        assertEquals(null, rejectedForMotion)
+    }
+
+    @Test
     fun `wall clock fallback accepts only a recent and non-future location time`() {
         assertEquals(
             16_000L,

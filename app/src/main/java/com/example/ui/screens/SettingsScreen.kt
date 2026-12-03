@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
@@ -30,6 +31,7 @@ import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.Switch
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -57,9 +59,11 @@ import com.example.model.AppInfo
 import com.example.model.AudioEqPreset
 import com.example.model.BtControlRoute
 import com.example.model.DashboardLayoutType
+import com.example.model.GaugeStyle
 import com.example.model.LauncherSettings
 import com.example.model.McuAudioSettings
 import com.example.model.SteeringButtonAction
+import com.example.model.ThemePalette
 import com.example.ui.components.CockpitGlassCard
 import com.example.ui.components.LocalCockpitMetrics
 import com.example.ui.strings.CockpitStrings
@@ -306,23 +310,29 @@ fun SettingsScreen(
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     when (selectedCategory) {
-                        0 -> DisplayAppearanceSection(
-                            settings = settings,
-                            currentBrightness = currentBrightness,
-                            hasWriteSettingsPermission = hasWriteSettingsPermission,
-                            vehicleIlluminationOn = vehicleIlluminationOn,
-                            hasLiveIlluminationSignal = hasLiveIlluminationSignal,
-                            strings = strings,
-                            onUpdateSettings = onUpdateSettings,
-                            onPreviewLayout = onPreviewLayout,
-                            onApplyLayout = onApplyLayout,
-                            onLaunchScreensaver = onLaunchScreensaver,
-                            onRefreshWeather = onRefreshWeather,
-                            onSetBrightness = onSetBrightness,
-                            onRequestWriteSettingsPermission = onRequestWriteSettingsPermission,
-                            onRestoreBrightness = onRestoreBrightness,
-                            onScreenOff = onScreenOff
-                        )
+                        0 -> Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                            HomeCockpitCustomizationCard(
+                                settings = settings,
+                                onUpdateSettings = onUpdateSettings
+                            )
+                            DisplayAppearanceSection(
+                                settings = settings,
+                                currentBrightness = currentBrightness,
+                                hasWriteSettingsPermission = hasWriteSettingsPermission,
+                                vehicleIlluminationOn = vehicleIlluminationOn,
+                                hasLiveIlluminationSignal = hasLiveIlluminationSignal,
+                                strings = strings,
+                                onUpdateSettings = onUpdateSettings,
+                                onPreviewLayout = onPreviewLayout,
+                                onApplyLayout = onApplyLayout,
+                                onLaunchScreensaver = onLaunchScreensaver,
+                                onRefreshWeather = onRefreshWeather,
+                                onSetBrightness = onSetBrightness,
+                                onRequestWriteSettingsPermission = onRequestWriteSettingsPermission,
+                                onRestoreBrightness = onRestoreBrightness,
+                                onScreenOff = onScreenOff
+                            )
+                        }
                         1 -> AudioMediaSection(
                             settings = settings,
                             mcuAudio = mcuAudio,
@@ -382,3 +392,159 @@ fun SettingsScreen(
         }
     }
 }
+
+
+@Composable
+private fun HomeCockpitCustomizationCard(
+    settings: LauncherSettings,
+    onUpdateSettings: ((LauncherSettings) -> LauncherSettings) -> Unit
+) {
+    val compact = LocalCockpitMetrics.current.isCompactHeadUnit
+    val swatches = listOf(
+        0xFF45C7D8L,
+        0xFFE3AE55L,
+        0xFF88A9FFL,
+        0xFFAC91F2L,
+        0xFF42B98AL,
+        0xFFE87979L
+    )
+    val title = when (settings.language) {
+        com.example.model.AppLanguage.AR -> "مقصورة مخصصة"
+        com.example.model.AppLanguage.FA -> "کاکپیت سفارشی"
+        com.example.model.AppLanguage.EN -> "Custom cockpit"
+    }
+    val description = when (settings.language) {
+        com.example.model.AppLanguage.AR -> "اختيار اللون يفعّل المقصورة الفاخرة بالعداد الرقمي، ثم حدّد العناصر التي تريد إبقاءها في الصفحة الرئيسية."
+        com.example.model.AppLanguage.FA -> "رنگ نورپردازی و اجزای صفحه اصلی را انتخاب کنید."
+        com.example.model.AppLanguage.EN -> "Choose the accent lighting and the modules shown on the home dashboard."
+    }
+    CockpitGlassCard(
+        modifier = Modifier.fillMaxWidth(),
+        accentColor = Color(settings.customAccentHex),
+        highlighted = settings.palette == ThemePalette.CUSTOM_ACCENT,
+        contentPadding = if (compact) 9.dp else 12.dp
+    ) {
+        Column(verticalArrangement = Arrangement.spacedBy(if (compact) 7.dp else 9.dp)) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onSurface
+            )
+            Text(
+                text = description,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                swatches.forEach { hex ->
+                    val selected = settings.palette == ThemePalette.CUSTOM_ACCENT && settings.customAccentHex == hex
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .size(if (compact) 25.dp else 29.dp)
+                            .clip(CircleShape)
+                            .background(Color(hex))
+                            .border(
+                                width = if (selected) 3.dp else 1.dp,
+                                color = if (selected) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.outlineVariant,
+                                shape = CircleShape
+                            )
+                            .clickable {
+                                onUpdateSettings {
+                                    it.copy(
+                                        layout = com.example.model.DashboardLayoutType.LUXURY_COCKPIT,
+                                        gaugeStyle = GaugeStyle.DIGITAL,
+                                        palette = ThemePalette.CUSTOM_ACCENT,
+                                        customAccentHex = hex
+                                    )
+                                }
+                            }
+                    )
+                }
+            }
+            HomeCockpitOption(
+                label = when (settings.language) {
+                    com.example.model.AppLanguage.AR -> "مجسم السيارة ثلاثي الأبعاد"
+                    com.example.model.AppLanguage.FA -> "مدل سه‌بعدی خودرو"
+                    com.example.model.AppLanguage.EN -> "3D vehicle model"
+                },
+                checked = settings.showVehicleGraphic,
+                onCheckedChange = { enabled -> onUpdateSettings { it.copy(showVehicleGraphic = enabled) } }
+            )
+            HomeCockpitOption(
+                label = when (settings.language) {
+                    com.example.model.AppLanguage.AR -> "شريط الحساسات أسفل المجسم"
+                    com.example.model.AppLanguage.FA -> "نوار حسگرهای خودرو"
+                    com.example.model.AppLanguage.EN -> "Live vehicle sensor strip"
+                },
+                checked = settings.homeShowSensors,
+                onCheckedChange = { enabled -> onUpdateSettings { it.copy(homeShowSensors = enabled) } }
+            )
+            HomeCockpitOption(
+                label = when (settings.language) {
+                    com.example.model.AppLanguage.AR -> "مشغل الموسيقى ومصادر الصوت"
+                    com.example.model.AppLanguage.FA -> "پخش‌کننده و منابع صدا"
+                    com.example.model.AppLanguage.EN -> "Media player and source selector"
+                },
+                checked = settings.showMediaCard,
+                onCheckedChange = { enabled -> onUpdateSettings { it.copy(showMediaCard = enabled) } }
+            )
+            HomeCockpitOption(
+                label = when (settings.language) {
+                    com.example.model.AppLanguage.AR -> "تطبيق الملاحة المفضّل"
+                    com.example.model.AppLanguage.FA -> "برنامه مسیریابی دلخواه"
+                    com.example.model.AppLanguage.EN -> "Preferred navigation app"
+                },
+                checked = settings.homeShowNavShortcut,
+                onCheckedChange = { enabled -> onUpdateSettings { it.copy(homeShowNavShortcut = enabled) } }
+            )
+            HomeCockpitOption(
+                label = when (settings.language) {
+                    com.example.model.AppLanguage.AR -> "ملخص الرحلة"
+                    com.example.model.AppLanguage.FA -> "خلاصه سفر"
+                    com.example.model.AppLanguage.EN -> "Trip summary"
+                },
+                checked = settings.showTripCard,
+                onCheckedChange = { enabled -> onUpdateSettings { it.copy(showTripCard = enabled) } }
+            )
+            HomeCockpitOption(
+                label = when (settings.language) {
+                    com.example.model.AppLanguage.AR -> "اختصارات التطبيقات المثبّتة"
+                    com.example.model.AppLanguage.FA -> "میانبر برنامه‌های سنجاق‌شده"
+                    com.example.model.AppLanguage.EN -> "Pinned app shortcuts"
+                },
+                checked = settings.homeShowPinnedApps,
+                onCheckedChange = { enabled -> onUpdateSettings { it.copy(homeShowPinnedApps = enabled) } }
+            )
+        }
+    }
+}
+
+@Composable
+private fun HomeCockpitOption(
+    label: String,
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween
+    ) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurface,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f)
+        )
+        Switch(checked = checked, onCheckedChange = onCheckedChange)
+    }
+}
+

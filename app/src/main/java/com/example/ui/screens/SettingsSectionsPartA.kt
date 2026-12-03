@@ -25,7 +25,6 @@ import androidx.compose.material.icons.filled.BrightnessMedium
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.DarkMode
 import androidx.compose.material.icons.filled.Dashboard
-import androidx.compose.material.icons.filled.DirectionsCar
 import androidx.compose.material.icons.filled.Equalizer
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
@@ -206,55 +205,6 @@ internal fun DisplayAppearanceSection(
                 }
                 if (index < DashboardLayoutType.entries.lastIndex) {
                     Spacer(Modifier.size(1.dp))
-                }
-            }
-        }
-
-        SettingsSectionBlock(
-            title = when (lang) {
-                AppLanguage.AR -> "شاشة الترحيب عند تشغيل السيارة"
-                AppLanguage.EN -> "Startup Welcome Screen"
-                AppLanguage.FA -> "صفحه خوش‌آمدگویی هنگام روشن شدن"
-            },
-            icon = Icons.Filled.DirectionsCar
-        ) {
-            CockpitSwitchRow(
-                label = when (lang) {
-                    AppLanguage.AR -> "عرض شاشة الترحيب المرئية"
-                    AppLanguage.EN -> "Show visual welcome screen"
-                    AppLanguage.FA -> "نمایش صفحه خوش‌آمدگویی"
-                },
-                subtitle = when (lang) {
-                    AppLanguage.AR -> "تظهر مرة عند بدء تشغيل المحرك، ويمكن تجاوزها بلمسة."
-                    AppLanguage.EN -> "Appears once when the engine starts and can be dismissed with a tap."
-                    AppLanguage.FA -> "با روشن شدن موتور یک‌بار نمایش داده می‌شود و با لمس رد می‌شود."
-                },
-                checked = settings.startupWelcomeEnabled,
-                onCheckedChange = { enabled -> onUpdateSettings { it.copy(startupWelcomeEnabled = enabled) } }
-            )
-            if (settings.startupWelcomeEnabled) {
-                Text(
-                    text = when (lang) {
-                        AppLanguage.AR -> "مدة ظهور شاشة الترحيب"
-                        AppLanguage.EN -> "Welcome screen duration"
-                        AppLanguage.FA -> "مدت نمایش"
-                    },
-                    style = MaterialTheme.typography.bodyMedium,
-                    fontWeight = FontWeight.SemiBold
-                )
-                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                    listOf(3, 4, 6, 8).forEach { seconds ->
-                        CockpitModeTile(
-                            title = when (lang) {
-                                AppLanguage.AR -> "${seconds} ث"
-                                AppLanguage.EN -> "${seconds}s"
-                                AppLanguage.FA -> "${seconds} ثانیه"
-                            },
-                            selected = settings.startupWelcomeDurationSec == seconds,
-                            onClick = { onUpdateSettings { it.copy(startupWelcomeDurationSec = seconds) } },
-                            modifier = Modifier.weight(1f)
-                        )
-                    }
                 }
             }
         }

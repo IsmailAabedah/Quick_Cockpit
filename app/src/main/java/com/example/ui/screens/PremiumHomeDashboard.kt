@@ -301,7 +301,6 @@ private fun HomeModuleTile(
         "trip" -> TripHomeTile(trip, odoKm, settings, strings, unitLabel, onNavigate, modifier)
         "navigation_trip" -> NavigationTripHomeTile(
             trip = trip,
-            odoKm = odoKm,
             preferredNavApp = preferredNavApp,
             connectivity = connectivity,
             settings = settings,
@@ -779,7 +778,6 @@ private fun TripHomeTile(
 @Composable
 private fun NavigationTripHomeTile(
     trip: LiveTripMetrics,
-    odoKm: Double?,
     preferredNavApp: AppInfo?,
     connectivity: ConnectivityState,
     settings: LauncherSettings,
@@ -793,11 +791,6 @@ private fun NavigationTripHomeTile(
     val icon = remember(preferredNavApp?.packageName, preferredNavApp?.activityName) {
         preferredNavApp?.let { loadAppIcon(it.packageName, it.activityName) }
     }
-    val odoValue = NumeralFormatter.formatDigits(
-        odoKm?.let { String.format(Locale.US, "%.0f كم", it) } ?: "--",
-        settings.numeralStyle
-    )
-    val durationValue = NumeralFormatter.formatDuration(trip.ignitionElapsedSec, settings.numeralStyle)
     val tripTimeValue = NumeralFormatter.formatDuration(currentTripElapsedSeconds(trip), settings.numeralStyle)
     CockpitGlassCard(
         modifier = modifier.testTag("theme_nav_card"),
@@ -914,35 +907,6 @@ private fun NavigationTripHomeTile(
                     value = tripTimeValue,
                     suffix = null,
                     semanticTag = "dashboard_trip_time_metric",
-                    modifier = Modifier.weight(1f)
-                )
-            }
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(9.dp))
-                    .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.32f))
-                    .clickable { onNavigate(CockpitRoute.TRIP_MAINTENANCE) }
-                    .padding(horizontal = 5.dp, vertical = 3.dp),
-                horizontalArrangement = Arrangement.spacedBy(4.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                TripFooterMetric(
-                    label = when (settings.language) {
-                        AppLanguage.AR -> "عداد المركبة"
-                        AppLanguage.FA -> "کارکرد خودرو"
-                        AppLanguage.EN -> "ODOMETER"
-                    },
-                    value = odoValue,
-                    modifier = Modifier.weight(1f)
-                )
-                TripFooterMetric(
-                    label = when (settings.language) {
-                        AppLanguage.AR -> "مدة الإشعال"
-                        AppLanguage.FA -> "مدت روشن بودن"
-                        AppLanguage.EN -> "IGNITION"
-                    },
-                    value = durationValue,
                     modifier = Modifier.weight(1f)
                 )
             }

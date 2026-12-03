@@ -189,5 +189,11 @@ class CockpitUiRedesignTest {
         composeTestRule.waitForIdle()
         composeTestRule.onNodeWithTag("app_search_input").assertIsDisplayed()
         composeTestRule.onNodeWithTag("app_view_toggle").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("app_filter_recent").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("app_more_tools_button").assertIsDisplayed().performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("app_more_tools_car_settings").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("app_more_tools_android_settings").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("app_more_tools_install_apk").assertIsDisplayed()
     }
 }

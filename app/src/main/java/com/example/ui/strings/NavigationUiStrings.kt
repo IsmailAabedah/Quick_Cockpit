@@ -99,9 +99,9 @@ data class NavigationUiStrings(
             minutesShort = "د",
             hoursShort = "س",
             compassNorth = "ش",
-            compassEast = "ق",
+            compassEast = "شر",
             compassSouth = "ج",
-            compassWest = "غ"
+            compassWest = "غر"
         )
 
         private val english = NavigationUiStrings(
@@ -193,7 +193,7 @@ data class NavigationUiStrings(
             compassNorth = "ش",
             compassEast = "خ",
             compassSouth = "ج",
-            compassWest = "غ"
+            compassWest = "م"
         )
     }
 }

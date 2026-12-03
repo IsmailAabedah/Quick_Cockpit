@@ -6,7 +6,6 @@ import com.example.model.ActiveAlert
 import com.example.model.AlertSeverity
 import com.example.model.AlertType
 import com.example.model.BtCallPhase
-import com.example.model.DataProviderMode
 import com.example.model.DoorOpenState
 import com.example.model.EngineRunningState
 import com.example.model.GearPosition
@@ -14,6 +13,7 @@ import com.example.model.LauncherSettings
 import com.example.model.PowerMode
 import com.example.model.SeatbeltState
 import com.example.model.SignalStatus
+import com.example.model.SignalValue
 import com.example.model.VehicleState
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -46,6 +46,22 @@ class AlertEngine(
     private var greetingPlayedThisIgnition = false
     private var wasPowerOffOrUnknown = true
 
+    private fun isFresh(signal: SignalValue<*>, nowMs: Long, maxAgeMs: Long = 5_000L): Boolean {
+        val updatedAtMs = signal.updatedAtMs
+        return signal.value != null &&
+            signal.status == SignalStatus.LIVE &&
+            updatedAtMs > 0L &&
+            nowMs >= updatedAtMs &&
+            nowMs - updatedAtMs <= maxAgeMs
+    }
+
+    private fun isFresh(status: SignalStatus, updatedAtMs: Long, nowMs: Long, maxAgeMs: Long = 5_000L): Boolean {
+        return status == SignalStatus.LIVE &&
+            updatedAtMs > 0L &&
+            nowMs >= updatedAtMs &&
+            nowMs - updatedAtMs <= maxAgeMs
+    }
+
     fun hasPendingHysteresis(): Boolean =
         firstSeenConditionAtMs.keys.any { it !in activeConditionTypes }
 
@@ -55,11 +71,18 @@ class AlertEngine(
         btCallPhase: BtCallPhase,
         nowMs: Long = System.currentTimeMillis()
     ) {
-        val power = vehicle.powerMode.value ?: PowerMode.UNKNOWN
-        val speed = vehicle.speedKmh.value ?: 0
-        val gear = vehicle.gear.value ?: GearPosition.UNKNOWN
-        val canFresh = vehicle.providerMode == DataProviderMode.SIMULATION ||
-            (vehicle.lastCanUpdateMs > 0L && (nowMs - vehicle.lastCanUpdateMs) <= 6_000L)
+        val powerFresh = isFresh(vehicle.powerMode, nowMs)
+        val speedFresh = isFresh(vehicle.speedKmh, nowMs)
+        val gearFresh = isFresh(vehicle.gear, nowMs)
+        val doorsFresh = isFresh(vehicle.doors.status, vehicle.doors.updatedAtMs, nowMs)
+        val engineFresh = isFresh(vehicle.engineRunning, nowMs)
+        val handbrakeFresh = isFresh(vehicle.handbrakeEngaged, nowMs)
+        val seatbeltFresh = isFresh(vehicle.driverSeatbelt, nowMs)
+        val transmissionFresh = isFresh(vehicle.transmissionWarning, nowMs)
+        val lightsFresh = isFresh(vehicle.lights.status, vehicle.lights.updatedAtMs, nowMs)
+        val power = if (powerFresh) vehicle.powerMode.value ?: PowerMode.UNKNOWN else PowerMode.UNKNOWN
+        val speed = if (speedFresh) vehicle.speedKmh.value ?: 0 else 0
+        val gear = if (gearFresh) vehicle.gear.value ?: GearPosition.UNKNOWN else GearPosition.UNKNOWN
         val alerts = mutableListOf<ActiveAlert>()
         val rawTriggered = mutableSetOf<AlertType>()
 
@@ -70,11 +93,12 @@ class AlertEngine(
             return (nowMs - firstSeen) >= requiredHoldMs
         }
 
-        // Startup greeting once per stabilized ignition session
-        if (power == PowerMode.OFF || power == PowerMode.UNKNOWN) {
+        // Startup greeting only after a fresh power-state transition is observed.
+        if (powerFresh && (power == PowerMode.OFF || power == PowerMode.UNKNOWN)) {
             wasPowerOffOrUnknown = true
             greetingPlayedThisIgnition = false
-        } else if ((power == PowerMode.ACC || power == PowerMode.IGNITION_ON) &&
+        } else if (powerFresh &&
+            (power == PowerMode.ACC || power == PowerMode.IGNITION_ON) &&
             wasPowerOffOrUnknown && !greetingPlayedThisIgnition
         ) {
             wasPowerOffOrUnknown = false
@@ -89,8 +113,8 @@ class AlertEngine(
             }
         }
 
-        // Doors & Trunk (standard)
-        if (settings.alertDoorEnabled) {
+        // Doors & trunk alerts are suppressed when Frame 564 itself is stale or unavailable.
+        if (settings.alertDoorEnabled && doorsFresh) {
             if (vehicle.doors.frontLeft == DoorOpenState.OPEN) {
                 alerts.add(ActiveAlert("door_fl", AlertType.DOOR_FL_OPEN, AlertSeverity.WARNING, "door_fl", ArabicAudioClip.DOOR_FL.labelAr, nowMs))
             }
@@ -104,14 +128,16 @@ class AlertEngine(
                 alerts.add(ActiveAlert("door_rr", AlertType.DOOR_RR_OPEN, AlertSeverity.WARNING, "door_rr", ArabicAudioClip.DOOR_RR.labelAr, nowMs))
             }
         }
-        if (settings.alertTrunkEnabled && vehicle.doors.trunk == DoorOpenState.OPEN) {
+        if (settings.alertTrunkEnabled && doorsFresh && vehicle.doors.trunk == DoorOpenState.OPEN) {
             alerts.add(ActiveAlert("trunk", AlertType.TRUNK_OPEN, AlertSeverity.WARNING, "trunk", ArabicAudioClip.TRUNK_OPEN.labelAr, nowMs))
         }
 
-        // Dangerous Driving State Monitor (#23) - gated on CAN freshness & per-rule settings
+        // Dangerous-driving warnings require fresh inputs for the exact signals used by the rule.
         val inDriveGear = gear == GearPosition.D || gear == GearPosition.S || gear == GearPosition.R
-        if (settings.dangerAlertsEnabled && canFresh) {
-            if (settings.dangerDoorWhileMovingEnabled && vehicle.doors.anySideDoorOpen && (speed > 4 || (inDriveGear && speed > 1))) {
+        if (settings.dangerAlertsEnabled) {
+            if (settings.dangerDoorWhileMovingEnabled && doorsFresh && speedFresh &&
+                vehicle.doors.anySideDoorOpen && (speed > 4 || (gearFresh && inDriveGear && speed > 1))
+            ) {
                 alerts.add(
                     ActiveAlert(
                         "danger_door_moving",
@@ -123,7 +149,9 @@ class AlertEngine(
                     )
                 )
             }
-            if (settings.dangerDoorWhileMovingEnabled && vehicle.doors.trunk == DoorOpenState.OPEN && (speed > 4 || (inDriveGear && speed > 1))) {
+            if (settings.dangerDoorWhileMovingEnabled && doorsFresh && speedFresh &&
+                vehicle.doors.trunk == DoorOpenState.OPEN && (speed > 4 || (gearFresh && inDriveGear && speed > 1))
+            ) {
                 alerts.add(
                     ActiveAlert(
                         "danger_trunk_moving",
@@ -135,7 +163,9 @@ class AlertEngine(
                     )
                 )
             }
-            if (settings.dangerHandbrakeWhileMovingEnabled && vehicle.handbrakeEngaged.value == true && speed > 5) {
+            if (settings.dangerHandbrakeWhileMovingEnabled && handbrakeFresh && speedFresh &&
+                vehicle.handbrakeEngaged.value == true && speed > 5
+            ) {
                 alerts.add(
                     ActiveAlert(
                         "handbrake",
@@ -147,7 +177,7 @@ class AlertEngine(
                     )
                 )
             }
-            if (settings.dangerSeatbeltWhileMovingEnabled &&
+            if (settings.dangerSeatbeltWhileMovingEnabled && seatbeltFresh && speedFresh &&
                 vehicle.driverSeatbelt.value == SeatbeltState.UNBUCKLED &&
                 speed > 5
             ) {
@@ -164,7 +194,7 @@ class AlertEngine(
             }
         }
         if (settings.alertHandbrakeEnabled &&
-            canFresh &&
+            handbrakeFresh && speedFresh &&
             vehicle.handbrakeEngaged.value == true &&
             speed > 5 &&
             alerts.none { it.type == AlertType.HANDBRAKE_WHILE_MOVING }
@@ -175,9 +205,9 @@ class AlertEngine(
         // Driver Seatbelt Alert (#7): trigger only when placed in drive/reverse gear (D/S/R) or moving (speed > 0)
         // Stationary P/N/idling continues to display unbuckled status pill without raising an alert.
         if (settings.alertSeatbeltEnabled &&
-            canFresh &&
+            seatbeltFresh &&
             vehicle.driverSeatbelt.value == SeatbeltState.UNBUCKLED &&
-            (inDriveGear || speed > 0) &&
+            ((gearFresh && inDriveGear) || (speedFresh && speed > 0)) &&
             alerts.none { it.type == AlertType.DANGEROUS_SEATBELT_WHILE_MOVING }
         ) {
             val escalateToCritical = speed > 5 && settings.dangerAlertsEnabled && settings.dangerSeatbeltWhileMovingEnabled
@@ -195,6 +225,7 @@ class AlertEngine(
 
         // Engine running with door open while stationary
         if (settings.alertDoorEnabled &&
+            engineFresh && doorsFresh && speedFresh &&
             vehicle.engineRunning.value == EngineRunningState.RUNNING &&
             vehicle.doors.anySideDoorOpen &&
             speed <= 4
@@ -204,14 +235,19 @@ class AlertEngine(
 
         // TPMS warnings (live/ready wheels & live leaks/errors trigger active alerts, never cached stale zeros)
         var tpmsFingerprint: String? = null
-        if (settings.alertTpmsEnabled && vehicle.tpms.systemConfigured) {
-            val liveWheels = vehicle.tpms.wheels.filter { !it.isCached && (it.isReady || it.status == SignalStatus.LIVE) }
+        if (settings.alertTpmsEnabled && vehicle.tpms.systemConfigured &&
+            isFresh(vehicle.tpms.status, vehicle.tpms.updatedAtMs, nowMs)
+        ) {
+            val liveWheels = vehicle.tpms.wheels.filter {
+                !it.isCached && isFresh(it.status, it.updatedAtMs, nowMs)
+            }
+            val pressureReadyWheels = liveWheels.filter { it.isReady }
             val leakWheels = liveWheels.filter { it.airLeakError }
-            val lowPressureWheels = liveWheels.filter { !it.airLeakError && it.pressureStatus in 1..2 }
-            val highPressureWheels = liveWheels.filter { !it.airLeakError && it.pressureStatus in 3..4 }
-            val highTempWheels = liveWheels.filter { it.tempStatus >= 3 }
-            val sensorErrWheels = vehicle.tpms.wheels.filter { !it.isCached && it.sensorError }
-            val lowBatWheels = vehicle.tpms.wheels.filter { !it.isCached && !it.sensorError && it.lowBattery }
+            val lowPressureWheels = pressureReadyWheels.filter { !it.airLeakError && it.pressureStatus in 1..2 }
+            val highPressureWheels = pressureReadyWheels.filter { !it.airLeakError && it.pressureStatus in 3..4 }
+            val highTempWheels = pressureReadyWheels.filter { it.tempStatus >= 3 }
+            val sensorErrWheels = liveWheels.filter { it.sensorError }
+            val lowBatWheels = liveWheels.filter { !it.sensorError && it.lowBattery }
 
             if (leakWheels.isNotEmpty()) {
                 alerts.add(ActiveAlert("tpms_leak", AlertType.TPMS_LEAK, AlertSeverity.CRITICAL, "tpms_leak", "تحذير، تسرب هواء سريع في أحد الإطارات", nowMs))
@@ -234,8 +270,8 @@ class AlertEngine(
             if (leakWheels.isNotEmpty() || lowPressureWheels.isNotEmpty() || highPressureWheels.isNotEmpty() ||
                 highTempWheels.isNotEmpty() || sensorErrWheels.isNotEmpty() || lowBatWheels.isNotEmpty()
             ) {
-                tpmsFingerprint = vehicle.tpms.wheels
-                    .filter { !it.isCached && (it.pressureStatus in 1..4 || it.tempStatus >= 3 || it.airLeakError || it.sensorError || it.lowBattery) }
+                tpmsFingerprint = liveWheels
+                    .filter { it.pressureStatus in 1..4 || it.tempStatus >= 3 || it.airLeakError || it.sensorError || it.lowBattery }
                     .joinToString("|") { "${it.position}:${it.pressureStatus}:${it.tempStatus}:${it.airLeakError}:${it.sensorError}:${it.lowBattery}" }
             }
         }
@@ -244,35 +280,43 @@ class AlertEngine(
             lastTpmsWarningFingerprint = null
         }
 
-        // Transmission warning persisted beyond startup self-check
-        if (vehicle.transmissionWarning.value == true) {
+        // Transmission warning persisted beyond startup self-check; stale Frame 1218 is ignored.
+        if (transmissionFresh && vehicle.transmissionWarning.value == true) {
             alerts.add(ActiveAlert("trans_warn", AlertType.TRANSMISSION_WARNING, AlertSeverity.CRITICAL, "trans_warn", "تحذير ناقل الحركة CVT", nowMs))
         }
 
-        // Overspeed warning (with optional voice nagging control & smart hysteresis)
-        if (settings.alertOverspeedEnabled && speed >= settings.overspeedThresholdKmh) {
+        // Overspeed must be based on the selected, timestamped CAN or GPS speed source.
+        if (settings.alertOverspeedEnabled && speedFresh && speed >= settings.overspeedThresholdKmh) {
             if (hasHeldLongEnough(AlertType.OVERSPEED, if (settings.smartAlertFilteringEnabled) 1_000L else 0L)) {
                 alerts.add(ActiveAlert("overspeed", AlertType.OVERSPEED, AlertSeverity.WARNING, "overspeed", "تجاوز السرعة المحددة (${settings.overspeedThresholdKmh})", nowMs))
             }
         }
 
         // Lights left on while engine is off (Power OFF, Power ACC, or engine explicitly STOPPED with driver door open)
-        val engineIsOffForLights = (power == PowerMode.OFF || power == PowerMode.ACC) ||
-            (vehicle.engineRunning.value == EngineRunningState.STOPPED &&
-                (power != PowerMode.IGNITION_ON || vehicle.doors.frontLeft == DoorOpenState.OPEN))
+        val driverDoorOpen = doorsFresh && vehicle.doors.frontLeft == DoorOpenState.OPEN
+        val engineIsOffForLights = powerFresh &&
+            ((power == PowerMode.OFF || power == PowerMode.ACC) ||
+                (engineFresh && vehicle.engineRunning.value == EngineRunningState.STOPPED &&
+                    (power != PowerMode.IGNITION_ON || driverDoorOpen)))
         if (settings.alertLightsLeftOnEnabled &&
+            powerFresh && engineFresh && lightsFresh &&
             engineIsOffForLights &&
             vehicle.engineRunning.value != EngineRunningState.RUNNING &&
             vehicle.lights.anyExteriorOn
         ) {
-            val holdMs = if (!settings.smartAlertFilteringEnabled || vehicle.doors.frontLeft == DoorOpenState.OPEN) 0L else 600L
+            val holdMs = if (!settings.smartAlertFilteringEnabled || driverDoorOpen) 0L else 600L
             if (hasHeldLongEnough(AlertType.LIGHTS_LEFT_ON, holdMs)) {
                 alerts.add(ActiveAlert("lights_on", AlertType.LIGHTS_LEFT_ON, AlertSeverity.WARNING, "lights_on", ArabicAudioClip.LIGHTS_ON.labelAr, nowMs))
             }
         }
 
-        // Experimental remote key left alert
-        if (settings.experimentalRemoteKeyAlertEnabled && vehicle.remoteKeyLeftWarningActive) {
+        // Experimental key-left alert is shown only while its engine and PEPS evidence is fresh.
+        val pepsFresh = vehicle.pepsCandidates.updatedAtMs > 0L &&
+            nowMs >= vehicle.pepsCandidates.updatedAtMs &&
+            nowMs - vehicle.pepsCandidates.updatedAtMs <= 5_000L
+        if (settings.experimentalRemoteKeyAlertEnabled && engineFresh && pepsFresh &&
+            vehicle.remoteKeyLeftWarningActive
+        ) {
             alerts.add(
                 ActiveAlert(
                     "remote_key",
@@ -307,7 +351,30 @@ class AlertEngine(
                             alertType = a.type.name,
                             severity = a.severity.name,
                             message = a.message,
-                            sourceSignal = if (a.isExperimental) "EXPERIMENTAL" else "CAN"
+                            sourceSignal = if (a.isExperimental) "EXPERIMENTAL" else when (a.type) {
+                                AlertType.OVERSPEED -> vehicle.speedKmh.source.ifBlank { "UNKNOWN" }
+                                AlertType.DOOR_FL_OPEN,
+                                AlertType.DOOR_FR_OPEN,
+                                AlertType.DOOR_RL_OPEN,
+                                AlertType.DOOR_RR_OPEN,
+                                AlertType.TRUNK_OPEN,
+                                AlertType.DANGEROUS_DOOR_WHILE_MOVING,
+                                AlertType.DANGEROUS_TRUNK_WHILE_MOVING,
+                                AlertType.ENGINE_RUNNING_DOOR_OPEN -> "CAN564"
+                                AlertType.TPMS_LOW_PRESSURE,
+                                AlertType.TPMS_HIGH_PRESSURE,
+                                AlertType.TPMS_HIGH_TEMP,
+                                AlertType.TPMS_LEAK,
+                                AlertType.TPMS_SENSOR_ERROR,
+                                AlertType.TPMS_LOW_BATTERY -> "CAN1042+1043"
+                                AlertType.TRANSMISSION_WARNING -> "CAN1218"
+                                AlertType.HANDBRAKE_WHILE_MOVING -> "CAN564+${vehicle.speedKmh.source}"
+                                AlertType.DRIVER_SEATBELT_UNBUCKLED,
+                                AlertType.DANGEROUS_SEATBELT_WHILE_MOVING -> "CAN564+${vehicle.speedKmh.source}"
+                                AlertType.LIGHTS_LEFT_ON -> "CAN963+577"
+                                AlertType.REMOTE_KEY_LEFT_EXPERIMENTAL -> "EXPERIMENTAL"
+                                AlertType.MAINTENANCE_DUE -> "LOCAL"
+                            }
                         )
                     )
                 }

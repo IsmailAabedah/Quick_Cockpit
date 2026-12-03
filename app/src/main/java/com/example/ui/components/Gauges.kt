@@ -495,7 +495,8 @@ fun GearSelectorStrip(
     gear: GearPosition,
     sportStep: Int?,
     numeralStyle: NumeralStyle,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    compact: Boolean = false
 ) {
     val items = listOf(GearPosition.P, GearPosition.R, GearPosition.N, GearPosition.D, GearPosition.S)
     Row(
@@ -503,8 +504,8 @@ fun GearSelectorStrip(
             .clip(RoundedCornerShape(14.dp))
             .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f))
             .border(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f), RoundedCornerShape(14.dp))
-            .padding(horizontal = 8.dp, vertical = 6.dp),
-        horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
+            .padding(horizontal = if (compact) 5.dp else 8.dp, vertical = if (compact) 3.dp else 6.dp),
+        horizontalArrangement = Arrangement.spacedBy(if (compact) 4.dp else 6.dp, Alignment.CenterHorizontally),
         verticalAlignment = Alignment.CenterVertically
     ) {
         items.forEach { g ->
@@ -527,13 +528,13 @@ fun GearSelectorStrip(
                     .weight(1f)
                     .clip(RoundedCornerShape(8.dp))
                     .background(bg)
-                    .padding(horizontal = 2.dp, vertical = 4.dp),
+                    .padding(horizontal = 2.dp, vertical = if (compact) 2.dp else 4.dp),
                 contentAlignment = Alignment.Center
             ) {
                 Text(
                     text = label,
                     style = MaterialTheme.typography.labelLarge,
-                    fontSize = 11.sp,
+                    fontSize = if (compact) 10.sp else 11.sp,
                     maxLines = 1,
                     softWrap = false,
                     fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
@@ -547,7 +548,7 @@ fun GearSelectorStrip(
                     .weight(1f)
                     .clip(RoundedCornerShape(8.dp))
                     .background(CockpitColors.StatusWarning.copy(alpha = 0.18f))
-                    .padding(vertical = 4.dp),
+                    .padding(vertical = if (compact) 2.dp else 4.dp),
                 contentAlignment = Alignment.Center
             ) {
                 Text(

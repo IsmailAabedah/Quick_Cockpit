@@ -1478,7 +1478,6 @@ private fun CustomDashboardLayout(
                         onPrev = onPrev,
                         onOpenFactory = onOpenFactoryMedia,
                         onStop = onStop,
-                        showSourceSwitcher = cellHeight >= 142.dp,
                         modifier = Modifier.fillMaxWidth().height(cellHeight)
                     )
 

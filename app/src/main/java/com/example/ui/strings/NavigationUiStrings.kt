@@ -46,10 +46,8 @@ data class NavigationUiStrings(
     val northWest: String,
     val minutesShort: String,
     val hoursShort: String,
-    val compassNorth: String,
-    val compassEast: String,
-    val compassSouth: String,
-    val compassWest: String
+    val metersUnit: String,
+    val kilometersUnit: String
 ) {
     companion object {
         fun forLanguage(language: AppLanguage): NavigationUiStrings = when (language) {
@@ -98,10 +96,8 @@ data class NavigationUiStrings(
             northWest = "شمال غربي",
             minutesShort = "د",
             hoursShort = "س",
-            compassNorth = "ش",
-            compassEast = "شر",
-            compassSouth = "ج",
-            compassWest = "غر"
+            metersUnit = "متر",
+            kilometersUnit = "كم"
         )
 
         private val english = NavigationUiStrings(
@@ -144,10 +140,8 @@ data class NavigationUiStrings(
             northWest = "NW",
             minutesShort = "min",
             hoursShort = "h",
-            compassNorth = "N",
-            compassEast = "E",
-            compassSouth = "S",
-            compassWest = "W"
+            metersUnit = "m",
+            kilometersUnit = "km"
         )
 
         private val persian = NavigationUiStrings(
@@ -190,10 +184,8 @@ data class NavigationUiStrings(
             northWest = "شمال غربی",
             minutesShort = "د",
             hoursShort = "س",
-            compassNorth = "ش",
-            compassEast = "خ",
-            compassSouth = "ج",
-            compassWest = "م"
+            metersUnit = "متر",
+            kilometersUnit = "کیلومتر"
         )
     }
 }

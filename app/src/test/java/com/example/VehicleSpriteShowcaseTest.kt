@@ -249,7 +249,6 @@ class VehicleSpriteShowcaseTest {
     fun stage3_lruSpriteCacheCapsAt12AndPrefetchesDirectionalFrames() {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val manifest = SpriteManifestParser.loadFromAssets(context)
-        val stubBmp = Bitmap.createBitmap(8, 8, Bitmap.Config.ARGB_8888)
         val cache = VehicleSpriteCache(
             assets = context.assets,
             maxOrbitEntries = 12,

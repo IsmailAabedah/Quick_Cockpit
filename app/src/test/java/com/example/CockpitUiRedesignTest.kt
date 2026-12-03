@@ -114,6 +114,19 @@ class CockpitUiRedesignTest {
         composeTestRule.onNodeWithTag("dashboard_sensors_tile").assertDoesNotExist()
         composeTestRule.onNodeWithTag("dashboard_trip_tile").assertDoesNotExist()
         composeTestRule.onNodeWithTag("media_play_pause_button").assertIsDisplayed()
+
+        composeTestRule.runOnUiThread {
+            vm.updateSettings {
+                it.copy(
+                    homeCustomLayoutEnabled = false,
+                    homeModuleOrder = "speed,vehicle,media,navigation,sensors,trip"
+                )
+            }
+        }
+        composeTestRule.waitUntil(timeoutMillis = 5_000L) {
+            Shadows.shadowOf(Looper.getMainLooper()).idle()
+            !vm.settings.value.homeCustomLayoutEnabled
+        }
     }
 
     @Test

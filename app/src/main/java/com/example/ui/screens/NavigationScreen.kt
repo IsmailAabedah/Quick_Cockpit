@@ -26,6 +26,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.filled.AddLocationAlt
 import androidx.compose.material.icons.filled.Build
 import androidx.compose.material.icons.filled.CheckCircle
@@ -59,6 +60,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
@@ -769,4 +771,110 @@ private fun formatDuration(totalSeconds: Long): String {
     val minutes = (safe % 3600L) / 60L
     return if (hours > 0) String.format(Locale.US, "%d:%02d h", hours, minutes)
     else String.format(Locale.US, "%d min", minutes)
+}
+
+/**
+ * Compact embedded Navigation launch widget used inside Dashboard home themes.
+ * Clicking directly opens the user's preferred navigation app; trailing hub badge opens the Navigation Hub.
+ */
+@Composable
+fun ThemeNavQuickCard(
+    preferredNavApp: AppInfo?,
+    gpsHasFix: Boolean,
+    gpsEnabled: Boolean,
+    strings: CockpitStrings,
+    loadAppIcon: (String, String) -> Bitmap?,
+    onLaunchNav: () -> Unit,
+    onOpenNavHub: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val metrics = LocalCockpitMetrics.current
+    val compact = metrics.isCompactHeadUnit
+    val primary = MaterialTheme.colorScheme.primary
+    val iconBmp = remember(preferredNavApp?.packageName, preferredNavApp?.activityName) {
+        preferredNavApp?.let { loadAppIcon(it.packageName, it.activityName) }
+    }
+    val gpsColor = when {
+        gpsHasFix -> CockpitColors.StatusGood
+        gpsEnabled -> CockpitColors.StatusWarning
+        else -> CockpitColors.StatusMuted
+    }
+
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(14.dp))
+            .background(
+                Brush.horizontalGradient(
+                    colors = listOf(
+                        primary.copy(alpha = 0.20f),
+                        MaterialTheme.colorScheme.surface
+                    )
+                )
+            )
+            .border(1.dp, primary.copy(alpha = 0.55f), RoundedCornerShape(14.dp))
+            .clickable(onClick = onLaunchNav)
+            .padding(horizontal = if (compact) 8.dp else 10.dp, vertical = if (compact) 6.dp else 8.dp)
+            .testTag("theme_nav_card"),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        if (iconBmp != null) {
+            Image(
+                bitmap = iconBmp.asImageBitmap(),
+                contentDescription = preferredNavApp?.label ?: strings.navigateNow,
+                contentScale = ContentScale.Fit,
+                modifier = Modifier.size(if (compact) 30.dp else 34.dp).clip(RoundedCornerShape(8.dp))
+            )
+        } else {
+            Box(
+                modifier = Modifier
+                    .size(if (compact) 30.dp else 34.dp)
+                    .clip(RoundedCornerShape(8.dp))
+                    .background(primary.copy(alpha = 0.20f)),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(Icons.Filled.Navigation, contentDescription = null, tint = primary, modifier = Modifier.size(18.dp))
+            }
+        }
+
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = preferredNavApp?.label ?: strings.navigateNow,
+                style = MaterialTheme.typography.titleMedium,
+                fontSize = if (compact) 12.sp else 14.sp,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onSurface,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                Box(modifier = Modifier.size(6.dp).clip(CircleShape).background(gpsColor))
+                Text(
+                    text = if (gpsHasFix) strings.navGpsActiveFix else strings.navStartGuidance,
+                    style = MaterialTheme.typography.labelMedium,
+                    fontSize = if (compact) 10.sp else 11.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+        }
+
+        IconButton(
+            onClick = onOpenNavHub,
+            modifier = Modifier
+                .size(if (compact) 36.dp else 40.dp)
+                .clip(RoundedCornerShape(10.dp))
+                .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f))
+                .testTag("theme_nav_hub_btn")
+        ) {
+            Icon(
+                Icons.AutoMirrored.Filled.ArrowForward,
+                contentDescription = strings.navNavigation,
+                tint = primary,
+                modifier = Modifier.size(16.dp)
+            )
+        }
+    }
 }

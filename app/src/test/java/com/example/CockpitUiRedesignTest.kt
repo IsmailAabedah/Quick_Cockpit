@@ -46,7 +46,7 @@ class CockpitUiRedesignTest {
         }
         composeTestRule.waitForIdle()
 
-        // Verify ALL 6 dashboard layouts render without clipping primary nav/media controls and HIDE TPMS
+        // Verify all six ready-made layouts and the custom layout render without clipping primary nav/media controls and HIDE TPMS
         DashboardLayoutType.entries.forEach { layout ->
             val expectedNavTag = when (layout) {
                 DashboardLayoutType.LUXURY_COCKPIT,

@@ -324,7 +324,10 @@ fun SettingsScreen(
                                 strings = strings,
                                 onUpdateSettings = onUpdateSettings,
                                 onPreviewLayout = onPreviewLayout,
-                                onApplyLayout = onApplyLayout,
+                                onApplyLayout = { layout ->
+                                    onUpdateSettings { it.copy(homeCustomLayoutEnabled = false) }
+                                    onApplyLayout(layout)
+                                },
                                 onLaunchScreensaver = onLaunchScreensaver,
                                 onRefreshWeather = onRefreshWeather,
                                 onSetBrightness = onSetBrightness,

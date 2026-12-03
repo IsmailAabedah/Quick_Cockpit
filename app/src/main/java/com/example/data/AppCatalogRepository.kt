@@ -372,8 +372,8 @@ class AppCatalogRepository(
                     setPackage(packageName)
                     addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                 }
-                onExternalLaunch?.invoke()
                 context.startActivity(intent)
+                onExternalLaunch?.invoke()
                 return true
             } catch (_: Throwable) {
             }
@@ -381,8 +381,8 @@ class AppCatalogRepository(
         return try {
             val intent = Intent(Intent.ACTION_VIEW, uri).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             if (intent.resolveActivity(context.packageManager) == null) return false
-            onExternalLaunch?.invoke()
             context.startActivity(intent)
+            onExternalLaunch?.invoke()
             true
         } catch (_: Throwable) {
             false

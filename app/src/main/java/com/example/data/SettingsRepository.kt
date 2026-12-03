@@ -136,8 +136,6 @@ class SettingsRepository(
         val SCREENSAVER_VEHICLE_INFO = booleanPreferencesKey("screensaver_vehicle_info")
         val SCREENSAVER_MEDIA_INFO = booleanPreferencesKey("screensaver_media_info")
         val SCREENSAVER_WEATHER_INFO = booleanPreferencesKey("screensaver_weather_info")
-        val AUTO_DRIVE_MODE = booleanPreferencesKey("auto_drive_mode")
-        val DRIVE_MODE_LAYOUT = stringPreferencesKey("drive_mode_layout")
         val WEATHER_CITY = stringPreferencesKey("weather_city")
         val WEATHER_LAT = doublePreferencesKey("weather_lat")
         val WEATHER_LON = doublePreferencesKey("weather_lon")
@@ -254,8 +252,6 @@ class SettingsRepository(
         screensaverShowVehicleInfo = p[Keys.SCREENSAVER_VEHICLE_INFO] ?: true,
         screensaverShowMediaInfo = p[Keys.SCREENSAVER_MEDIA_INFO] ?: true,
         screensaverShowWeatherInfo = p[Keys.SCREENSAVER_WEATHER_INFO] ?: true,
-        autoDriveModeEnabled = p[Keys.AUTO_DRIVE_MODE] ?: false,
-        driveModeLayout = enumOrDefault(p[Keys.DRIVE_MODE_LAYOUT], DashboardLayoutType.MINIMAL_DRIVE),
         weatherCityLabel = p[Keys.WEATHER_CITY] ?: "Tehran",
         weatherLat = p[Keys.WEATHER_LAT] ?: 35.6892,
         weatherLon = p[Keys.WEATHER_LON] ?: 51.3890,
@@ -277,6 +273,11 @@ class SettingsRepository(
 
     init {
         scope.launch {
+            // Remove preferences belonging to the retired automatic driving/stopped profile feature.
+            context.cockpitDataStore.edit { prefs ->
+                prefs.remove(booleanPreferencesKey("auto_drive_mode"))
+                prefs.remove(stringPreferencesKey("drive_mode_layout"))
+            }
             settings.collect { }
         }
     }
@@ -379,8 +380,6 @@ class SettingsRepository(
             prefs[Keys.SCREENSAVER_VEHICLE_INFO] = next.screensaverShowVehicleInfo
             prefs[Keys.SCREENSAVER_MEDIA_INFO] = next.screensaverShowMediaInfo
             prefs[Keys.SCREENSAVER_WEATHER_INFO] = next.screensaverShowWeatherInfo
-            prefs[Keys.AUTO_DRIVE_MODE] = next.autoDriveModeEnabled
-            prefs[Keys.DRIVE_MODE_LAYOUT] = next.driveModeLayout.name
             prefs[Keys.WEATHER_CITY] = next.weatherCityLabel
             prefs[Keys.WEATHER_LAT] = next.weatherLat
             prefs[Keys.WEATHER_LON] = next.weatherLon
@@ -561,8 +560,6 @@ class SettingsRepository(
             screensaverShowVehicleInfo = sp.getBoolean("screensaver_vehicle_info", defaults.screensaverShowVehicleInfo),
             screensaverShowMediaInfo = sp.getBoolean("screensaver_media_info", defaults.screensaverShowMediaInfo),
             screensaverShowWeatherInfo = sp.getBoolean("screensaver_weather_info", defaults.screensaverShowWeatherInfo),
-            autoDriveModeEnabled = sp.getBoolean("auto_drive_mode", defaults.autoDriveModeEnabled),
-            driveModeLayout = enumOrDefault(sp.getString("drive_mode_layout", null), defaults.driveModeLayout)
         )
     }
 
@@ -614,8 +611,8 @@ class SettingsRepository(
                 .putBoolean("screensaver_vehicle_info", s.screensaverShowVehicleInfo)
                 .putBoolean("screensaver_media_info", s.screensaverShowMediaInfo)
                 .putBoolean("screensaver_weather_info", s.screensaverShowWeatherInfo)
-                .putBoolean("auto_drive_mode", s.autoDriveModeEnabled)
-                .putString("drive_mode_layout", s.driveModeLayout.name)
+                .remove("auto_drive_mode")
+                .remove("drive_mode_layout")
                 .commit()
         } catch (_: Throwable) {
         }

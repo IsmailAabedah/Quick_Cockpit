@@ -239,10 +239,13 @@ fun NavigationScreen(
             highlighted = true,
             contentPadding = if (compact) 9.dp else 13.dp
         ) {
-            Column(
-                modifier = Modifier.fillMaxSize(),
-                verticalArrangement = Arrangement.spacedBy(if (compact) 2.dp else 9.dp)
-            ) {
+            Box(modifier = Modifier.fillMaxSize()) {
+                Column(
+                    modifier = Modifier.fillMaxSize()
+                        .padding(bottom = if (compact) 48.dp else 60.dp)
+                        .verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(if (compact) 2.dp else 9.dp)
+                ) {
                 CockpitSectionHeader(
                     title = strings.navHubTitle,
                     badge = gpsStatusText,
@@ -455,10 +458,10 @@ fun NavigationScreen(
                     }
                 }
 
-                Spacer(Modifier.weight(1f))
-
+            }
                 Row(
                     modifier = Modifier
+                        .align(Alignment.BottomCenter)
                         .fillMaxWidth()
                         .padding(top = if (compact) 4.dp else 10.dp)
                         .clip(RoundedCornerShape(14.dp))

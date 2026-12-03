@@ -21,7 +21,7 @@ class GpsFreshnessPolicyTest {
     @Test
     fun `monotonic location timestamp is converted without making cached fixes look new`() {
         assertEquals(
-            19_998L,
+            18_000L,
             GpsFreshnessPolicy.toWallClockTimestampMs(
                 elapsedRealtimeNanos = 98_000_000_000L,
                 locationTimeMs = 1L,

@@ -21,6 +21,15 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 
 /**
+ * Average speed across the ignition-on trip duration, including stationary time.
+ */
+internal fun calculateAverageSpeedKmh(distanceKm: Double, ignitionElapsedSec: Long): Double {
+    if (!distanceKm.isFinite() || distanceKm <= 0.0 || ignitionElapsedSec <= 0L) return 0.0
+    val average = distanceKm * 3_600.0 / ignitionElapsedSec
+    return average.takeIf { it.isFinite() && it >= 0.0 } ?: 0.0
+}
+
+/**
  * Manages automatic trip lifecycle (distinguishing ignition session vs engine-running runtime),
  * ODO delta distance, speed integration, parking GPS location, and fuel logs.
  */
@@ -231,7 +240,7 @@ class TripRepository(
             trip.engineRunningDurationSec + dtSec
         } else trip.engineRunningDurationSec
 
-        val avgSpeed = if (newIgnSec > 0) (distance / (newIgnSec / 3600.0)) else 0.0
+        val avgSpeed = calculateAverageSpeedKmh(distance, newIgnSec)
 
         val ambientSignal = lastVehicleState.ambientTempC
         val amb = ambientSignal.value?.takeIf {

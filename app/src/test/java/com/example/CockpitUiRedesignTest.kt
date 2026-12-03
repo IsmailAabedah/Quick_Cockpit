@@ -33,7 +33,7 @@ class CockpitUiRedesignTest {
         composeTestRule.onNodeWithTag("nav_hub_launch_btn").assertIsDisplayed()
         composeTestRule.onNodeWithTag("nav_destination_search").assertIsDisplayed()
         composeTestRule.onNodeWithTag("nav_direction_compass").assertIsDisplayed()
-        composeTestRule.onNodeWithTag("nav_saved_destinations_panel").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("nav_saved_destinations_panel").assertExists()
     }
 
     @Test

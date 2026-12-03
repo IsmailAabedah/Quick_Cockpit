@@ -8,6 +8,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -113,7 +114,10 @@ fun CircularSpeedometer(
     )
     val formatted = NumeralFormatter.formatSpeed(speedKmh, speedUnit, numeralStyle)
 
-    Box(modifier = modifier, contentAlignment = Alignment.Center) {
+    BoxWithConstraints(modifier = modifier, contentAlignment = Alignment.Center) {
+        val dialDimension = minOf(maxWidth, maxHeight)
+        val valueFontSize = (dialDimension.value * 0.235f).coerceIn(20f, 35f).sp
+        val valueOffset = (dialDimension * 0.13f).coerceIn(10.dp, 28.dp)
         Canvas(modifier = Modifier.fillMaxSize().padding(6.dp)) {
             val minDim = size.minDimension
             val center = Offset(size.width / 2f, size.height / 2f)
@@ -240,7 +244,7 @@ fun CircularSpeedometer(
         // Crisp center digital overlay pill below hub
         Column(
             modifier = Modifier
-                .padding(top = 36.dp)
+                .padding(top = valueOffset)
                 .clip(RoundedCornerShape(10.dp))
                 .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.86f))
                 .padding(horizontal = 10.dp, vertical = 2.dp),
@@ -250,7 +254,7 @@ fun CircularSpeedometer(
                 text = formatted,
                 fontFamily = DigitalSpeedFontFamily,
                 fontWeight = FontWeight.Bold,
-                fontSize = 36.sp,
+                fontSize = valueFontSize,
                 color = MaterialTheme.colorScheme.onSurface
             )
             Text(
@@ -275,53 +279,65 @@ fun SegmentedDigitalSpeedometer(
     val formatted = NumeralFormatter.formatSpeed(speedKmh, speedUnit, numeralStyle)
     val bars = ((speedKmh ?: 0) / 10).coerceIn(0, 18)
 
-    Column(
-        modifier = modifier
-            .clip(RoundedCornerShape(14.dp))
-            .background(
-                Brush.verticalGradient(
-                    colors = listOf(
-                        MaterialTheme.colorScheme.surface,
-                        MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f)
+    BoxWithConstraints(modifier = modifier) {
+        val valueFontSize = (maxWidth.value * 0.38f).coerceIn(27f, 54f).sp
+        val horizontalPad = (maxWidth * 0.055f).coerceIn(6.dp, 13.dp)
+        val verticalPad = (maxHeight * 0.045f).coerceIn(4.dp, 10.dp)
+        val barWidth = (maxWidth.value / 25f).coerceIn(3.5f, 8f).dp
+        val barGap = (maxWidth.value / 100f).coerceIn(1.dp, 3.dp)
+        val barHeight = (maxHeight * 0.075f).coerceIn(7.dp, 14.dp)
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .clip(RoundedCornerShape(14.dp))
+                .background(
+                    Brush.verticalGradient(
+                        colors = listOf(
+                            MaterialTheme.colorScheme.surface,
+                            MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f)
+                        )
                     )
                 )
-            )
-            .border(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f), RoundedCornerShape(14.dp))
-            .padding(horizontal = 14.dp, vertical = 10.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center
-    ) {
-        Text(
-            text = formatted,
-            fontFamily = DigitalSpeedFontFamily,
-            fontWeight = FontWeight.Bold,
-            fontSize = 60.sp,
-            color = primary
-        )
-        Text(
-            text = if (speedSource == SpeedSource.GPS) "$unitLabel • GPS" else unitLabel,
-            style = MaterialTheme.typography.titleMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
-        Spacer(Modifier.height(8.dp))
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(3.dp, Alignment.CenterHorizontally)
+                .border(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f), RoundedCornerShape(14.dp))
+                .padding(horizontal = horizontalPad, vertical = verticalPad),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center
         ) {
-            for (i in 1..18) {
-                val active = i <= bars
-                val barColor = when {
-                    !active -> MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f)
-                    i >= 14 -> CockpitColors.StatusCritical
-                    i >= 10 -> CockpitColors.StatusWarning
-                    else -> primary
+            Text(
+                text = formatted,
+                fontFamily = DigitalSpeedFontFamily,
+                fontWeight = FontWeight.Bold,
+                fontSize = valueFontSize,
+                color = primary,
+                maxLines = 1,
+                softWrap = false
+            )
+            Text(
+                text = if (speedSource == SpeedSource.GPS) "$unitLabel • GPS" else unitLabel,
+                style = MaterialTheme.typography.titleMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1
+            )
+            Spacer(Modifier.height((maxHeight * 0.045f).coerceIn(3.dp, 8.dp)))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(barGap, Alignment.CenterHorizontally)
+            ) {
+                for (i in 1..18) {
+                    val active = i <= bars
+                    val barColor = when {
+                        !active -> MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f)
+                        i >= 14 -> CockpitColors.StatusCritical
+                        i >= 10 -> CockpitColors.StatusWarning
+                        else -> primary
+                    }
+                    Box(
+                        modifier = Modifier
+                            .size(width = barWidth, height = barHeight)
+                            .clip(RoundedCornerShape(3.dp))
+                            .background(barColor)
+                    )
                 }
-                Box(
-                    modifier = Modifier
-                        .size(width = 10.dp, height = 14.dp)
-                        .clip(RoundedCornerShape(3.dp))
-                        .background(barColor)
-                )
             }
         }
     }
@@ -346,43 +362,53 @@ fun DigitalHudSpeedometer(
         label = "hudSpeedRatio"
     )
 
-    Column(
-        modifier = modifier
-            .clip(RoundedCornerShape(14.dp))
-            .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.85f))
-            .border(1.dp, primary.copy(alpha = 0.35f), RoundedCornerShape(14.dp))
-            .padding(horizontal = 16.dp, vertical = 12.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center
-    ) {
-        Text(
-            text = formatted,
-            fontFamily = DigitalSpeedFontFamily,
-            fontWeight = FontWeight.ExtraBold,
-            fontSize = 62.sp,
-            color = MaterialTheme.colorScheme.onSurface
-        )
-        Text(
-            text = if (speedSource == SpeedSource.GPS) "$unitLabel • GPS" else unitLabel,
-            style = MaterialTheme.typography.titleMedium,
-            color = primary,
-            fontWeight = FontWeight.SemiBold
-        )
-        Spacer(Modifier.height(10.dp))
-        Box(
+    BoxWithConstraints(modifier = modifier) {
+        val valueFontSize = (maxWidth.value * 0.40f).coerceIn(28f, 56f).sp
+        val horizontalPad = (maxWidth * 0.055f).coerceIn(6.dp, 14.dp)
+        val verticalPad = (maxHeight * 0.055f).coerceIn(5.dp, 12.dp)
+        Column(
             modifier = Modifier
-                .fillMaxWidth()
-                .height(10.dp)
-                .clip(RoundedCornerShape(5.dp))
-                .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f))
+                .fillMaxSize()
+                .clip(RoundedCornerShape(14.dp))
+                .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.85f))
+                .border(1.dp, primary.copy(alpha = 0.35f), RoundedCornerShape(14.dp))
+                .padding(horizontal = horizontalPad, vertical = verticalPad),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center
         ) {
+            Text(
+                text = formatted,
+                fontFamily = DigitalSpeedFontFamily,
+                fontWeight = FontWeight.ExtraBold,
+                fontSize = valueFontSize,
+                color = MaterialTheme.colorScheme.onSurface,
+                maxLines = 1,
+                softWrap = false
+            )
+            Text(
+                text = if (speedSource == SpeedSource.GPS) "$unitLabel • GPS" else unitLabel,
+                style = MaterialTheme.typography.titleMedium,
+                fontSize = (maxWidth.value * 0.10f).coerceIn(10f, 14f).sp,
+                color = primary,
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 1
+            )
+            Spacer(Modifier.height((maxHeight * 0.055f).coerceIn(4.dp, 10.dp)))
             Box(
                 modifier = Modifier
-                    .fillMaxWidth(animRatio.coerceAtLeast(0.03f))
-                    .height(10.dp)
+                    .fillMaxWidth()
+                    .height((maxHeight * 0.045f).coerceIn(5.dp, 10.dp))
                     .clip(RoundedCornerShape(5.dp))
-                    .background(Brush.horizontalGradient(listOf(primary, secondary)))
-            )
+                    .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f))
+            ) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth(animRatio.coerceAtLeast(0.03f))
+                        .fillMaxHeight()
+                        .clip(RoundedCornerShape(5.dp))
+                        .background(Brush.horizontalGradient(listOf(primary, secondary)))
+                )
+            }
         }
     }
 }
@@ -406,7 +432,9 @@ fun MinimalistRingSpeedometer(
         label = "minimalRingRatio"
     )
 
-    Box(modifier = modifier, contentAlignment = Alignment.Center) {
+    BoxWithConstraints(modifier = modifier, contentAlignment = Alignment.Center) {
+        val dialDimension = minOf(maxWidth, maxHeight)
+        val valueFontSize = (dialDimension.value * 0.27f).coerceIn(23f, 42f).sp
         Canvas(modifier = Modifier.fillMaxSize().padding(10.dp)) {
             val minDim = size.minDimension
             val center = Offset(size.width / 2f, size.height / 2f)
@@ -441,8 +469,10 @@ fun MinimalistRingSpeedometer(
                 text = formatted,
                 fontFamily = DigitalSpeedFontFamily,
                 fontWeight = FontWeight.Bold,
-                fontSize = 44.sp,
-                color = MaterialTheme.colorScheme.onSurface
+                fontSize = valueFontSize,
+                color = MaterialTheme.colorScheme.onSurface,
+                maxLines = 1,
+                softWrap = false
             )
             Text(
                 text = if (speedSource == SpeedSource.GPS) "$unitLabel • GPS" else unitLabel,
@@ -487,25 +517,39 @@ fun GearSelectorStrip(
             }
             Box(
                 modifier = Modifier
+                    .weight(1f)
                     .clip(RoundedCornerShape(8.dp))
                     .background(bg)
-                    .padding(horizontal = 10.dp, vertical = 4.dp),
+                    .padding(horizontal = 2.dp, vertical = 4.dp),
                 contentAlignment = Alignment.Center
             ) {
                 Text(
                     text = label,
-                    style = MaterialTheme.typography.titleMedium,
+                    style = MaterialTheme.typography.labelLarge,
+                    fontSize = 11.sp,
+                    maxLines = 1,
+                    softWrap = false,
                     fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
                     color = fg
                 )
             }
         }
         if (gear == GearPosition.UNKNOWN) {
-            Text(
-                text = "?",
-                style = MaterialTheme.typography.labelMedium,
-                color = CockpitColors.StatusWarning
-            )
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .clip(RoundedCornerShape(8.dp))
+                    .background(CockpitColors.StatusWarning.copy(alpha = 0.18f))
+                    .padding(vertical = 4.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    text = "?",
+                    style = MaterialTheme.typography.labelLarge,
+                    fontSize = 11.sp,
+                    color = CockpitColors.StatusWarning
+                )
+            }
         }
     }
 }

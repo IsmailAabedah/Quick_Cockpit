@@ -1,7 +1,6 @@
 package com.example
 
 import android.os.Looper
-import androidx.compose.ui.test.assertDoesNotExist
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
@@ -10,6 +9,7 @@ import androidx.compose.ui.test.performClick
 import androidx.lifecycle.ViewModelProvider
 import com.example.model.DashboardLayoutType
 import com.example.vehicle.SimulationPreset
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -111,8 +111,8 @@ class CockpitUiRedesignTest {
         composeTestRule.onNodeWithTag("dashboard_speed_tile").assertIsDisplayed()
         composeTestRule.onNodeWithTag("dashboard_vehicle_tile").assertIsDisplayed()
         composeTestRule.onNodeWithTag("dashboard_nav_tile").assertIsDisplayed()
-        composeTestRule.onNodeWithTag("dashboard_sensors_tile").assertDoesNotExist()
-        composeTestRule.onNodeWithTag("dashboard_trip_tile").assertDoesNotExist()
+        assertTrue(composeTestRule.onAllNodesWithTag("dashboard_sensors_tile").fetchSemanticsNodes().isEmpty())
+        assertTrue(composeTestRule.onAllNodesWithTag("dashboard_trip_tile").fetchSemanticsNodes().isEmpty())
         composeTestRule.onNodeWithTag("media_play_pause_button").assertIsDisplayed()
 
         composeTestRule.runOnUiThread {

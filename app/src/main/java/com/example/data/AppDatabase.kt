@@ -68,6 +68,25 @@ interface AlertHistoryDao {
     suspend fun clearAll()
 }
 
+
+@Dao
+interface TpmsHistoryDao {
+    @Query("SELECT * FROM tpms_history ORDER BY recordedAtMs DESC LIMIT :limit")
+    fun observeRecent(limit: Int = 600): Flow<List<TpmsHistoryEntity>>
+
+    @Query("SELECT * FROM tpms_history ORDER BY recordedAtMs DESC LIMIT 1")
+    suspend fun getLatest(): TpmsHistoryEntity?
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insert(entry: TpmsHistoryEntity)
+
+    @Query("DELETE FROM tpms_history WHERE recordedAtMs < :cutoffMs")
+    suspend fun deleteOlderThan(cutoffMs: Long)
+
+    @Query("DELETE FROM tpms_history")
+    suspend fun clearAll()
+}
+
 @Dao
 interface RadioFavoriteDao {
     @Query("SELECT * FROM radio_favorites ORDER BY frequencyRaw ASC")
@@ -150,9 +169,10 @@ interface AppPreferenceDao {
         CustomStreamEntity::class,
         SteeringMappingEntity::class,
         ManualContactEntity::class,
-        AppPreferenceEntity::class
+        AppPreferenceEntity::class,
+        TpmsHistoryEntity::class
     ],
-    version = 2,
+    version = 3,
     exportSchema = false
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -179,6 +199,24 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+
+        val MIGRATION_2_3 = object : androidx.room.migration.Migration(2, 3) {
+            override fun migrate(db: androidx.sqlite.db.SupportSQLiteDatabase) {
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS tpms_history (" +
+                        "id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+                        "recordedAtMs INTEGER NOT NULL, " +
+                        "odometerKm REAL, " +
+                        "flPressureBar REAL, frPressureBar REAL, rlPressureBar REAL, rrPressureBar REAL, " +
+                        "flTempC INTEGER, frTempC INTEGER, rlTempC INTEGER, rrTempC INTEGER)"
+                )
+                db.execSQL(
+                    "CREATE INDEX IF NOT EXISTS index_tpms_history_recordedAtMs " +
+                        "ON tpms_history(recordedAtMs)"
+                )
+            }
+        }
+
         fun getInstance(context: Context): AppDatabase {
             return INSTANCE ?: synchronized(this) {
                 INSTANCE ?: Room.databaseBuilder(
@@ -186,7 +224,7 @@ abstract class AppDatabase : RoomDatabase() {
                     AppDatabase::class.java,
                     "quick_cockpit.db"
                 )
-                    .addMigrations(MIGRATION_1_2)
+                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
                     .fallbackToDestructiveMigration(false)
                     .build()
                     .also { INSTANCE = it }

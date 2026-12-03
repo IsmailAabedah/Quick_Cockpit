@@ -154,8 +154,6 @@ data class LauncherSettings(
     val experimentalRemoteKeySensitivitySec: Int = 8,
     val voiceAlertsEnabled: Boolean = true,
     val startupGreetingEnabled: Boolean = true,
-    val startupWelcomeEnabled: Boolean = true,
-    val startupWelcomeDurationSec: Int = 4,
     val alertDoorEnabled: Boolean = true,
     val alertTrunkEnabled: Boolean = true,
     val alertHandbrakeEnabled: Boolean = true,

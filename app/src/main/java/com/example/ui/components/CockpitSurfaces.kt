@@ -32,6 +32,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -53,12 +54,12 @@ data class CockpitViewportMetrics(
     val isCompactWidth: Boolean get() = widthDp < 740f
     val isCompactHeadUnit: Boolean get() = isCompactHeight || isCompactWidth
 
-    val outerPaddingH: Dp get() = if (isCompactHeadUnit) 6.dp else 10.dp
-    val outerPaddingV: Dp get() = if (isCompactHeight) 4.dp else 8.dp
-    val sectionGap: Dp get() = if (isCompactHeadUnit) 6.dp else 10.dp
-    val cardPadding: Dp get() = if (isCompactHeadUnit) 8.dp else 12.dp
-    val topBarHeight: Dp get() = if (isCompactHeight) 44.dp else 50.dp
-    val navRailWidth: Dp get() = if (isCompactWidth) 54.dp else 64.dp
+    val outerPaddingH: Dp get() = if (isCompactHeadUnit) 6.dp else 12.dp
+    val outerPaddingV: Dp get() = if (isCompactHeight) 4.dp else 9.dp
+    val sectionGap: Dp get() = if (isCompactHeadUnit) 6.dp else 11.dp
+    val cardPadding: Dp get() = if (isCompactHeadUnit) 8.dp else 13.dp
+    val topBarHeight: Dp get() = if (isCompactHeight) 42.dp else 52.dp
+    val navRailWidth: Dp get() = if (isCompactWidth) 54.dp else 66.dp
 }
 
 val LocalCockpitMetrics = staticCompositionLocalOf { CockpitViewportMetrics() }
@@ -107,6 +108,23 @@ fun CockpitAmbientBackdrop(
                     radius = size.maxDimension * 0.55f
                 )
             )
+            // Fine, low-cost instrument-ring engraving in the background.
+            val ringCenter = Offset(size.width * 0.77f, size.height * 0.84f)
+            val ringRadius = size.minDimension * 0.34f
+            for (ring in 0..2) {
+                drawCircle(
+                    color = primary.copy(alpha = if (isDark) 0.045f else 0.035f),
+                    radius = ringRadius + ring * 18.dp.toPx(),
+                    center = ringCenter,
+                    style = Stroke(width = 1.dp.toPx())
+                )
+            }
+            drawLine(
+                color = primary.copy(alpha = if (isDark) 0.035f else 0.025f),
+                start = Offset(size.width * 0.56f, 0f),
+                end = Offset(size.width, size.height * 0.44f),
+                strokeWidth = 1.dp.toPx()
+            )
         }
         content()
     }
@@ -115,7 +133,7 @@ fun CockpitAmbientBackdrop(
 @Composable
 fun CockpitGlassCard(
     modifier: Modifier = Modifier,
-    shape: Shape = RoundedCornerShape(16.dp),
+    shape: Shape = RoundedCornerShape(18.dp),
     accentColor: Color? = null,
     highlighted: Boolean = false,
     contentPadding: Dp = 10.dp,
@@ -134,7 +152,7 @@ fun CockpitGlassCard(
         else -> outline.copy(alpha = if (isDark) 0.60f else 0.72f)
     }
 
-    val topGlow = (accentColor ?: primary).copy(alpha = if (highlighted) 0.14f else if (isDark) 0.05f else 0.03f)
+    val topGlow = (accentColor ?: primary).copy(alpha = if (highlighted) 0.18f else if (isDark) 0.075f else 0.04f)
 
     Column(
         modifier = modifier
@@ -166,8 +184,19 @@ fun CockpitGlassCard(
                         brush = Brush.verticalGradient(
                             colors = listOf(topGlow, Color.Transparent),
                             startY = 0f,
-                            endY = size.height * 0.45f
+                            endY = size.height * 0.52f
                         )
+                    )
+                    val rimColor = (accentColor ?: primary).copy(alpha = if (highlighted) 0.78f else 0.35f)
+                    drawLine(
+                        brush = Brush.verticalGradient(
+                            colors = listOf(rimColor, Color.Transparent),
+                            startY = 14f,
+                            endY = size.height - 14f
+                        ),
+                        start = Offset(1.5f, 14f),
+                        end = Offset(1.5f, size.height - 14f),
+                        strokeWidth = if (highlighted) 2.2f else 1.2f
                     )
                 }
             }

@@ -19,6 +19,14 @@ class GpsFreshnessPolicyTest {
     }
 
     @Test
+    fun `GPS position is allowed a longer freshness window than dynamic speed signals`() {
+        val timestamp = 10_000L
+        assertTrue(GpsFreshnessPolicy.isFresh(timestamp, 25_000L, GpsFreshnessPolicy.LOCATION_MAX_AGE_MS))
+        assertFalse(GpsFreshnessPolicy.isFresh(timestamp, 25_001L, GpsFreshnessPolicy.LOCATION_MAX_AGE_MS))
+        assertFalse(GpsFreshnessPolicy.isFresh(timestamp, 14_001L))
+    }
+
+    @Test
     fun `monotonic location timestamp is converted without making cached fixes look new`() {
         assertEquals(
             18_000L,
@@ -26,7 +34,8 @@ class GpsFreshnessPolicyTest {
                 elapsedRealtimeNanos = 98_000_000_000L,
                 locationTimeMs = 1L,
                 nowWallClockMs = 20_000L,
-                nowElapsedRealtimeMs = 100_000L
+                nowElapsedRealtimeMs = 100_000L,
+                maxAgeMs = GpsFreshnessPolicy.LOCATION_MAX_AGE_MS
             )
         )
         assertEquals(

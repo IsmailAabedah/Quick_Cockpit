@@ -507,29 +507,34 @@ fun NavigationScreen(
                     NearbyCategoryButton(
                         label = ui.nearbyFuel,
                         icon = { Icon(Icons.Filled.LocalGasStation, null, modifier = Modifier.size(15.dp)) },
-                        modifier = Modifier.weight(1f)
+                        modifier = Modifier.weight(1f),
+                        enabled = locationReady
                     ) { launchSearch("پمپ بنزین") }
                     NearbyCategoryButton(
                         label = ui.nearbyWorkshop,
                         icon = { Icon(Icons.Filled.Build, null, modifier = Modifier.size(15.dp)) },
-                        modifier = Modifier.weight(1f)
+                        modifier = Modifier.weight(1f),
+                        enabled = locationReady
                     ) { launchSearch("تعمیرگاه") }
                     NearbyCategoryButton(
                         label = ui.nearbyParking,
                         icon = { Icon(Icons.Filled.LocalParking, null, modifier = Modifier.size(15.dp)) },
-                        modifier = Modifier.weight(1f)
+                        modifier = Modifier.weight(1f),
+                        enabled = locationReady
                     ) { launchSearch("پارکینگ") }
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(5.dp), modifier = Modifier.fillMaxWidth()) {
                     NearbyCategoryButton(
                         label = ui.nearbyFood,
                         icon = { Icon(Icons.Filled.Restaurant, null, modifier = Modifier.size(15.dp)) },
-                        modifier = Modifier.weight(1f)
+                        modifier = Modifier.weight(1f),
+                        enabled = locationReady
                     ) { launchSearch("رستوران") }
                     NearbyCategoryButton(
                         label = ui.nearbyHospital,
                         icon = { Icon(Icons.Filled.LocalHospital, null, modifier = Modifier.size(15.dp)) },
-                        modifier = Modifier.weight(1f)
+                        modifier = Modifier.weight(1f),
+                        enabled = locationReady
                     ) { launchSearch("بیمارستان") }
                     Spacer(Modifier.weight(1f))
                 }
@@ -679,15 +684,20 @@ private fun NearbyCategoryButton(
     label: String,
     icon: @Composable () -> Unit,
     modifier: Modifier = Modifier,
+    enabled: Boolean = true,
     onClick: () -> Unit
 ) {
     Row(
         modifier = modifier
             .height(34.dp)
             .clip(RoundedCornerShape(10.dp))
-            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.52f))
-            .border(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.42f), RoundedCornerShape(10.dp))
-            .clickable(onClick = onClick)
+            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = if (enabled) 0.52f else 0.24f))
+            .border(
+                1.dp,
+                MaterialTheme.colorScheme.outlineVariant.copy(alpha = if (enabled) 0.42f else 0.18f),
+                RoundedCornerShape(10.dp)
+            )
+            .clickable(enabled = enabled, onClick = onClick)
             .padding(horizontal = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.Center

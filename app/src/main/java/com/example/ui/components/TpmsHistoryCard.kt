@@ -212,7 +212,7 @@ private fun TpmsWheelHistoryTile(
                 val span = (maxValue - minValue).coerceAtLeast(0.08)
                 val path = Path()
                 values.forEachIndexed { index, point ->
-                    val x = size.width * index / (values.size - 1).toFloat()
+                    val x = size.width * index.toFloat() / (values.size - 1).toFloat()
                     val normalized = ((point.pressureBar - minValue) / span).toFloat().coerceIn(0f, 1f)
                     val y = size.height - normalized * size.height
                     if (index == 0) path.moveTo(x, y) else path.lineTo(x, y)

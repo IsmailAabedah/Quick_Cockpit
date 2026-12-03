@@ -138,7 +138,7 @@ fun SettingsScreen(
             SettingsCategoryTab(
                 title = sStrings.settingsDisplayAppearance,
                 icon = Icons.Filled.Palette,
-                keywords = "سمة ثيم لون تخطيط عداد نهاري ليلي سكون توقف شاشة سطوع شريط علوي خط theme layout palette day night auto gauge screensaver brightness dim topbar font"
+                keywords = "سمة ثيم لون تخطيط عداد نهاري ليلي سكون توقف شاشة سطوع شريط علوي خط ترحيب قيادة وضع القيادة welcome startup drive driving mode theme layout palette day night auto gauge screensaver brightness dim topbar font"
             ),
             SettingsCategoryTab(
                 title = sStrings.settingsAudioMedia,
@@ -163,7 +163,7 @@ fun SettingsScreen(
             SettingsCategoryTab(
                 title = sStrings.settingsVehicleSystem,
                 icon = Icons.Filled.DirectionsCar,
-                keywords = "عداد مسافة خصوصية رحلة سجل تفريغ إعادة ضبط تشخيص odometer trip privacy reset diagnostics logs"
+                keywords = "عداد مسافة خصوصية رحلة سجل تفريغ إعادة ضبط تشخيص نسخ احتياطي استعادة إعدادات backup restore settings odometer trip privacy reset diagnostics logs"
             )
         )
     }

@@ -100,15 +100,15 @@ class ConnectivityRepository(
             }
 
             val previous = _state.value
-            fun mayReplace(previousFixAtMs: Long): Boolean =
+            fun mayReplace(previousFixAtMs: Long, maxAgeMs: Long): Boolean =
                 previousFixAtMs <= 0L ||
                     fixAtMs >= previousFixAtMs ||
-                    !GpsFreshnessPolicy.isFresh(previousFixAtMs, nowWallMs)
+                    !GpsFreshnessPolicy.isFresh(previousFixAtMs, nowWallMs, maxAgeMs)
 
             val dynamicSignalsFresh = GpsFreshnessPolicy.isFresh(fixAtMs, nowWallMs)
-            val acceptSpeed = dynamicSignalsFresh && mayReplace(previous.gpsSpeedUpdatedAtMs)
-            val acceptBearing = dynamicSignalsFresh && mayReplace(previous.gpsBearingUpdatedAtMs)
-            val acceptLocation = mayReplace(previous.gpsLocationUpdatedAtMs)
+            val acceptSpeed = dynamicSignalsFresh && mayReplace(previous.gpsSpeedUpdatedAtMs, GpsFreshnessPolicy.MAX_AGE_MS)
+            val acceptBearing = dynamicSignalsFresh && mayReplace(previous.gpsBearingUpdatedAtMs, GpsFreshnessPolicy.MAX_AGE_MS)
+            val acceptLocation = mayReplace(previous.gpsLocationUpdatedAtMs, GpsFreshnessPolicy.LOCATION_MAX_AGE_MS)
 
             val hasCoordinates = location.latitude.isFinite() &&
                 location.longitude.isFinite() &&
@@ -335,7 +335,7 @@ class ConnectivityRepository(
         val current = _state.value
         val speedFresh = GpsFreshnessPolicy.isFresh(current.gpsSpeedUpdatedAtMs, nowMs)
         val bearingFresh = GpsFreshnessPolicy.isFresh(current.gpsBearingUpdatedAtMs, nowMs)
-        val locationFresh = GpsFreshnessPolicy.isFresh(current.gpsLocationUpdatedAtMs, nowMs)
+        val locationFresh = GpsFreshnessPolicy.isFresh(current.gpsLocationUpdatedAtMs, nowMs, GpsFreshnessPolicy.LOCATION_MAX_AGE_MS)
         if (current.gpsHasFix != locationFresh ||
             (!speedFresh && (current.gpsSpeedKmh != null || current.gpsSpeedUpdatedAtMs != 0L)) ||
             (!bearingFresh && (current.gpsBearingDeg != null || current.gpsBearingUpdatedAtMs != 0L)) ||

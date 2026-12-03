@@ -72,7 +72,7 @@ interface AlertHistoryDao {
 @Dao
 interface TpmsHistoryDao {
     @Query("SELECT * FROM tpms_history ORDER BY recordedAtMs DESC LIMIT :limit")
-    fun observeRecent(limit: Int = 600): Flow<List<TpmsHistoryEntity>>
+    fun observeRecent(limit: Int): Flow<List<TpmsHistoryEntity>>
 
     @Query("SELECT * FROM tpms_history ORDER BY recordedAtMs DESC LIMIT 1")
     suspend fun getLatest(): TpmsHistoryEntity?

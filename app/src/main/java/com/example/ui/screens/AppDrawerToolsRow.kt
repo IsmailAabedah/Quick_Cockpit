@@ -26,11 +26,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
+import com.example.ui.strings.AppDrawerLabels
 import com.example.ui.strings.CockpitStrings
 
 @Composable
 internal fun AppDrawerToolsRow(
     strings: CockpitStrings,
+    labels: AppDrawerLabels,
     onLaunchPhoneLink: () -> Unit,
     onOpenFileManager: () -> Unit,
     onOpenBrowser: () -> Unit,
@@ -62,7 +64,7 @@ internal fun AppDrawerToolsRow(
         Box {
             AssistChip(
                 onClick = { expanded = true },
-                label = { Text(strings.moreToolsLabel, maxLines = 1) },
+                label = { Text(labels.moreToolsLabel, maxLines = 1) },
                 leadingIcon = { Icon(Icons.Filled.Build, null, Modifier.size(15.dp)) },
                 modifier = Modifier.testTag("app_more_tools_button")
             )

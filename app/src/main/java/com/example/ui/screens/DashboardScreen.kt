@@ -1339,8 +1339,8 @@ private fun CustomDashboardLayout(
             rows.coerceAtLeast(1)
         }
         val naturalCellHeight = (maxHeight - gap * (rowCount - 1)) / rowCount
-        val cellHeight = naturalCellHeight.coerceAtLeast(88.dp)
-        val gridNeedsScroll = naturalCellHeight < 88.dp || modules.size > 7
+        val cellHeight = naturalCellHeight.coerceAtLeast(104.dp)
+        val gridNeedsScroll = naturalCellHeight < 104.dp || modules.size > 7
         LazyVerticalGrid(
             columns = GridCells.Fixed(3),
             modifier = Modifier.fillMaxSize(),
@@ -1359,7 +1359,7 @@ private fun CustomDashboardLayout(
                     HomeDashboardModule.SPEED -> CockpitGlassCard(
                         modifier = Modifier.fillMaxWidth().height(cellHeight).clickable { onNavigate(CockpitRoute.VEHICLE_DETAILS) },
                         accentColor = MaterialTheme.colorScheme.primary,
-                        contentPadding = 8.dp
+                        contentPadding = if (cellHeight < 116.dp) 6.dp else 8.dp
                     ) {
                         Column(
                             modifier = Modifier.fillMaxSize(),
@@ -1378,7 +1378,7 @@ private fun CustomDashboardLayout(
                                 text = NumeralFormatter.formatSpeed(vehicle.speedKmh.value, settings.speedUnit, settings.numeralStyle),
                                 fontFamily = DigitalSpeedFontFamily,
                                 fontWeight = FontWeight.Bold,
-                                fontSize = if (cellHeight < 120.dp) 34.sp else 43.sp,
+                                fontSize = (cellHeight.value * 0.31f).coerceIn(27f, 43f).sp,
                                 color = MaterialTheme.colorScheme.primary,
                                 maxLines = 1
                             )
@@ -1420,9 +1420,17 @@ private fun CustomDashboardLayout(
                     HomeDashboardModule.SENSORS -> {
                         val belt = seatbeltStatusLabel(vehicle, strings)
                         val doorLabel = when {
-                            vehicle.doors.anyOpenIncludingTrunk -> strings.doorOpenAlert
-                            vehicle.doors.status == SignalStatus.LIVE -> strings.doorsAllClosed
-                            else -> strings.unavailable
+                            vehicle.doors.anyOpenIncludingTrunk -> when (settings.language) {
+                                AppLanguage.AR -> "مفتوحة"
+                                AppLanguage.FA -> "باز"
+                                AppLanguage.EN -> "Open"
+                            }
+                            vehicle.doors.status == SignalStatus.LIVE -> when (settings.language) {
+                                AppLanguage.AR -> "مغلقة"
+                                AppLanguage.FA -> "بسته"
+                                AppLanguage.EN -> "Closed"
+                            }
+                            else -> "—"
                         }
                         val doorColor = when {
                             vehicle.doors.anyOpenIncludingTrunk -> CockpitColors.StatusWarning
@@ -1432,17 +1440,30 @@ private fun CustomDashboardLayout(
                         val tpmsAlert = vehicle.tpms.hasLowOrAlertTire()
                         val tpmsLive = vehicle.tpms.wheels.all { it.isReady && it.pressureBar != null && it.status == SignalStatus.LIVE }
                         val tpmsLabel = when {
-                            tpmsAlert -> if (settings.language == AppLanguage.AR) "تنبيه ضغط" else if (settings.language == AppLanguage.FA) "هشدار باد" else "Pressure alert"
-                            tpmsLive -> strings.tpmsStatusNormal
-                            else -> strings.tpmsNotReady
+                            tpmsAlert -> when (settings.language) {
+                                AppLanguage.AR -> "تنبيه"
+                                AppLanguage.FA -> "هشدار"
+                                AppLanguage.EN -> "Alert"
+                            }
+                            tpmsLive -> when (settings.language) {
+                                AppLanguage.AR -> "طبيعي"
+                                AppLanguage.FA -> "عادی"
+                                AppLanguage.EN -> "Normal"
+                            }
+                            else -> when (settings.language) {
+                                AppLanguage.AR -> "غير جاهز"
+                                AppLanguage.FA -> "آماده نیست"
+                                AppLanguage.EN -> "Not ready"
+                            }
                         }
+                        val compactSensors = cellHeight < 116.dp
                         CockpitGlassCard(
                             modifier = Modifier.fillMaxWidth().height(cellHeight).clickable { onNavigate(CockpitRoute.VEHICLE_DETAILS) },
-                            contentPadding = 8.dp
+                            contentPadding = if (compactSensors) 6.dp else 8.dp
                         ) {
                             Column(
                                 modifier = Modifier.fillMaxSize(),
-                                verticalArrangement = Arrangement.spacedBy(5.dp)
+                                verticalArrangement = Arrangement.spacedBy(if (compactSensors) 3.dp else 5.dp)
                             ) {
                                 CockpitSectionHeader(
                                     title = when (settings.language) {
@@ -1455,15 +1476,15 @@ private fun CustomDashboardLayout(
                                 )
                                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                     Icon(Icons.Filled.Lock, null, tint = doorColor, modifier = Modifier.size(16.dp))
-                                    Text(doorLabel, style = MaterialTheme.typography.labelMedium, color = doorColor, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    Text(doorLabel, style = MaterialTheme.typography.labelMedium, fontSize = if (compactSensors) 10.sp else 12.sp, color = doorColor, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 }
                                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                     Icon(Icons.Filled.AirlineSeatReclineNormal, null, tint = belt.second, modifier = Modifier.size(16.dp))
-                                    Text(belt.first, style = MaterialTheme.typography.labelMedium, color = belt.second, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    Text(belt.first, style = MaterialTheme.typography.labelMedium, fontSize = if (compactSensors) 10.sp else 12.sp, color = belt.second, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 }
                                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                     Icon(if (tpmsAlert) Icons.Filled.Warning else Icons.Filled.DirectionsCar, null, tint = if (tpmsAlert) CockpitColors.StatusCritical else CockpitColors.StatusGood, modifier = Modifier.size(16.dp))
-                                    Text(tpmsLabel, style = MaterialTheme.typography.labelMedium, color = if (tpmsAlert) CockpitColors.StatusCritical else MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    Text(tpmsLabel, style = MaterialTheme.typography.labelMedium, fontSize = if (compactSensors) 10.sp else 12.sp, color = if (tpmsAlert) CockpitColors.StatusCritical else MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 }
                             }
                         }
@@ -1484,8 +1505,9 @@ private fun CustomDashboardLayout(
                     HomeDashboardModule.NAVIGATION -> CockpitGlassCard(
                         modifier = Modifier.fillMaxWidth().height(cellHeight).clickable { onLaunchNav() }.testTag("theme_nav_card"),
                         accentColor = if (connectivity.gpsHasFix) CockpitColors.StatusGood else MaterialTheme.colorScheme.primary,
-                        contentPadding = 8.dp
+                        contentPadding = if (cellHeight < 116.dp) 6.dp else 8.dp
                     ) {
+                        val compactNav = cellHeight < 116.dp
                         Column(
                             modifier = Modifier.fillMaxSize(),
                             verticalArrangement = Arrangement.SpaceBetween
@@ -1499,45 +1521,75 @@ private fun CustomDashboardLayout(
                                 badge = if (connectivity.gpsHasFix) "GPS" else null,
                                 badgeColor = CockpitColors.StatusGood
                             )
-                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Icon(Icons.Filled.Navigation, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(25.dp))
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                Icon(Icons.Filled.Navigation, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(if (compactNav) 19.dp else 25.dp))
                                 Column(modifier = Modifier.weight(1f)) {
                                     Text(
                                         preferredNavApp?.label ?: strings.navNavigation,
-                                        style = MaterialTheme.typography.titleMedium,
+                                        style = if (compactNav) MaterialTheme.typography.labelLarge else MaterialTheme.typography.titleMedium,
                                         fontWeight = FontWeight.Bold,
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis
                                     )
                                     Text(
                                         if (connectivity.gpsHasFix) strings.liveBadge else strings.unavailable,
-                                        style = MaterialTheme.typography.labelMedium,
-                                        color = if (connectivity.gpsHasFix) CockpitColors.StatusGood else MaterialTheme.colorScheme.onSurfaceVariant
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = if (connectivity.gpsHasFix) CockpitColors.StatusGood else MaterialTheme.colorScheme.onSurfaceVariant,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
                                     )
                                 }
                             }
-                            Button(onClick = onLaunchNav, modifier = Modifier.fillMaxWidth().heightIn(min = 34.dp)) {
-                                Text(strings.navigateNow, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Button(
+                                onClick = onLaunchNav,
+                                modifier = Modifier.fillMaxWidth().height(if (compactNav) 28.dp else 34.dp),
+                                contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 6.dp, vertical = 1.dp)
+                            ) {
+                                Text(strings.navigateNow, fontSize = if (compactNav) 10.sp else 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             }
                         }
                     }
 
                     HomeDashboardModule.TRIP -> CockpitGlassCard(
                         modifier = Modifier.fillMaxWidth().height(cellHeight).clickable { onNavigate(CockpitRoute.TRIP_MAINTENANCE) },
-                        contentPadding = 8.dp
+                        contentPadding = if (cellHeight < 116.dp) 6.dp else 8.dp
                     ) {
                         Column(modifier = Modifier.fillMaxSize(), verticalArrangement = Arrangement.SpaceBetween) {
                             CockpitSectionHeader(title = strings.tripCurrent)
-                            MetricTile(
-                                label = strings.tripDistance,
-                                value = NumeralFormatter.formatDigits(String.format(Locale.US, "%.1f km", trip.distanceKm), settings.numeralStyle),
-                                modifier = Modifier.fillMaxWidth()
-                            )
-                            MetricTile(
-                                label = strings.tripAvgSpeed,
-                                value = "${NumeralFormatter.formatDigits(String.format(Locale.US, "%.0f", trip.averageSpeedKmh), settings.numeralStyle)} $unitLabel",
-                                modifier = Modifier.fillMaxWidth()
-                            )
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Column(
+                                    modifier = Modifier.weight(1f),
+                                    verticalArrangement = Arrangement.spacedBy(2.dp)
+                                ) {
+                                    Text(strings.tripDistance, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+                                    Text(
+                                        NumeralFormatter.formatDigits(String.format(Locale.US, "%.1f km", trip.distanceKm), settings.numeralStyle),
+                                        style = MaterialTheme.typography.titleMedium,
+                                        fontWeight = FontWeight.Bold,
+                                        color = MaterialTheme.colorScheme.primary,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                                Column(
+                                    modifier = Modifier.weight(1f),
+                                    verticalArrangement = Arrangement.spacedBy(2.dp)
+                                ) {
+                                    Text(strings.tripAvgSpeed, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+                                    Text(
+                                        "${NumeralFormatter.formatDigits(String.format(Locale.US, "%.0f", trip.averageSpeedKmh), settings.numeralStyle)} $unitLabel",
+                                        style = MaterialTheme.typography.titleMedium,
+                                        fontWeight = FontWeight.Bold,
+                                        color = MaterialTheme.colorScheme.onSurface,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                            }
                         }
                     }
 
@@ -1575,13 +1627,13 @@ private fun CustomDashboardLayout(
                                             loadAppIcon(app.packageName, app.activityName)
                                         }
                                         Box(
-                                            modifier = Modifier.size(44.dp).clip(RoundedCornerShape(12.dp))
+                                            modifier = Modifier.size(if (cellHeight < 116.dp) 34.dp else 44.dp).clip(RoundedCornerShape(12.dp))
                                                 .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f))
                                                 .clickable { onLaunchApp(app) },
                                             contentAlignment = Alignment.Center
                                         ) {
                                             if (icon != null) {
-                                                Image(icon.asImageBitmap(), app.label, contentScale = ContentScale.Fit, modifier = Modifier.size(28.dp))
+                                                Image(icon.asImageBitmap(), app.label, contentScale = ContentScale.Fit, modifier = Modifier.size(if (cellHeight < 116.dp) 24.dp else 28.dp))
                                             } else {
                                                 Text(app.label.take(1), color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
                                             }

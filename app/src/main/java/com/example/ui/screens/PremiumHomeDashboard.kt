@@ -115,7 +115,7 @@ internal fun PremiumHomeDashboard(
         DashboardLayoutType.LUXURY_COCKPIT -> listOf("speed", "vehicle", "media", "navigation_trip")
         DashboardLayoutType.CLASSIC_AUTOMOTIVE -> listOf("vehicle", "speed", "media", "navigation")
         DashboardLayoutType.MINIMAL_DRIVE -> listOf("speed", "navigation", "vehicle", "media")
-        DashboardLayoutType.INFORMATION_TRIP -> listOf("trip", "vehicle", "media", "navigation")
+        DashboardLayoutType.INFORMATION_TRIP -> listOf("navigation_trip", "vehicle", "media")
         DashboardLayoutType.WIDE_MEDIA -> listOf("media", "vehicle", "navigation")
     }
     val moduleOrder = remember(settings.homeModuleOrder, isCustom, settings, layoutType) {
@@ -149,8 +149,6 @@ internal fun PremiumHomeDashboard(
                 DashboardLayoutType.MINIMAL_DRIVE,
                 DashboardLayoutType.WIDE_MEDIA -> 2
                 DashboardLayoutType.SPORT_DIGITAL -> 3
-                DashboardLayoutType.MINIMAL_DRIVE,
-                DashboardLayoutType.WIDE_MEDIA -> 2
             }
         }
         val doubleWidthModules = if (isCustom) emptySet() else when (layoutType) {
@@ -784,14 +782,12 @@ private fun NavigationTripHomeTile(
     )
     val durationValue = NumeralFormatter.formatDuration(trip.ignitionElapsedSec, settings.numeralStyle)
     CockpitGlassCard(
-        modifier = modifier
-            .testTag("theme_nav_card")
-            .testTag("dashboard_nav_trip_tile"),
+        modifier = modifier.testTag("theme_nav_card"),
         accentColor = MaterialTheme.colorScheme.secondary,
         contentPadding = 7.dp
     ) {
         Column(
-            modifier = Modifier.fillMaxSize(),
+            modifier = Modifier.fillMaxSize().testTag("dashboard_nav_trip_tile"),
             verticalArrangement = Arrangement.spacedBy(4.dp)
         ) {
             CockpitSectionHeader(

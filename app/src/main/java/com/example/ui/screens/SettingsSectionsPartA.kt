@@ -110,6 +110,7 @@ internal fun DisplayAppearanceSection(
     var brightSlider by remember(currentBrightness) {
         mutableFloatStateOf(currentBrightness.toFloat().coerceIn(20f, 255f))
     }
+    val readyLayouts = remember { DashboardLayoutType.entries.filter { it != DashboardLayoutType.CUSTOM_LAYOUT } }
 
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         // 1. Dashboard Layouts
@@ -126,7 +127,7 @@ internal fun DisplayAppearanceSection(
             },
             icon = Icons.Filled.Dashboard
         ) {
-            DashboardLayoutType.entries.forEachIndexed { index, layout ->
+            readyLayouts.forEachIndexed { index, layout ->
                 val isActive = settings.layout == layout
                 val activeLabel = when (lang) {
                     AppLanguage.AR -> "مُفعّل"
@@ -203,7 +204,7 @@ internal fun DisplayAppearanceSection(
                         }
                     }
                 }
-                if (index < DashboardLayoutType.entries.lastIndex) {
+                if (index < readyLayouts.lastIndex) {
                     Spacer(Modifier.size(1.dp))
                 }
             }
@@ -1239,6 +1240,7 @@ private fun layoutLabel(layout: DashboardLayoutType, lang: AppLanguage): String 
         DashboardLayoutType.MINIMAL_DRIVE -> "قيادة هادئة (تركيز وساعة كبيرة)"
         DashboardLayoutType.INFORMATION_TRIP -> "شاشة المعلومات والرحلة والملاحة"
         DashboardLayoutType.WIDE_MEDIA -> "الوسائط والملاحة العريضة"
+        DashboardLayoutType.CUSTOM_LAYOUT -> "تخطيطي الخاص (محرّر الوحدات)"
     }
     AppLanguage.EN -> when (layout) {
         DashboardLayoutType.LUXURY_COCKPIT -> "Luxury Cockpit (Needle + 3D Car)"
@@ -1247,6 +1249,7 @@ private fun layoutLabel(layout: DashboardLayoutType, lang: AppLanguage): String 
         DashboardLayoutType.MINIMAL_DRIVE -> "Minimal Night Drive"
         DashboardLayoutType.INFORMATION_TRIP -> "Trip & Navigation Matrix"
         DashboardLayoutType.WIDE_MEDIA -> "Wide Media & Navigation"
+        DashboardLayoutType.CUSTOM_LAYOUT -> "My Custom Layout"
     }
     AppLanguage.FA -> when (layout) {
         DashboardLayoutType.LUXURY_COCKPIT -> "کاکپیت لوکس (عقربه‌ای + خودرو 3D)"
@@ -1255,6 +1258,7 @@ private fun layoutLabel(layout: DashboardLayoutType, lang: AppLanguage): String 
         DashboardLayoutType.MINIMAL_DRIVE -> "رانندگی خلوت"
         DashboardLayoutType.INFORMATION_TRIP -> "اطلاعات سفر و مسیریابی"
         DashboardLayoutType.WIDE_MEDIA -> "رسانه و مسیریابی عریض"
+        DashboardLayoutType.CUSTOM_LAYOUT -> "چیدمان دلخواه"
     }
 }
 

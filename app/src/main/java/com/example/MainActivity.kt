@@ -48,7 +48,6 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.model.DataProviderMode
-import com.example.model.DriveModePolicy
 import com.example.ui.components.CockpitAmbientBackdrop
 import com.example.ui.components.CockpitAnimatedContent
 import com.example.ui.components.CockpitNavRail
@@ -205,10 +204,6 @@ fun CockpitRoot(viewModel: CockpitViewModel) {
     }
     val adaptersList = remember(adaptersMap) { adaptersMap.values.sortedBy { it.name } }
     val rawFramesList = remember(rawFramesMap) { rawFramesMap.values.sortedBy { it.frameId } }
-    val dashboardLayout = DriveModePolicy.dashboardLayout(settings, vehicleState)
-    val dashboardSettings = if (previewLayout == null && dashboardLayout != settings.layout) {
-        settings.copy(layout = dashboardLayout, homeCustomLayoutEnabled = false)
-    } else settings
 
     val snackbarHostState = remember { SnackbarHostState() }
     LaunchedEffect(Unit) {
@@ -355,7 +350,7 @@ fun CockpitRoot(viewModel: CockpitViewModel) {
                                             liveTrip = liveTrip,
                                             activeAlerts = activeAlerts,
                                             pinnedApps = pinnedApps,
-                                            settings = dashboardSettings,
+                                            settings = settings,
                                             previewLayout = previewLayout,
                                             strings = strings,
                                             loadAppIcon = { pkg, act -> viewModel.loadAppIconBitmap(pkg, act) },

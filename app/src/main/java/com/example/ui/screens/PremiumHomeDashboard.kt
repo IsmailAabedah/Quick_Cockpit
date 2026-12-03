@@ -149,7 +149,7 @@ internal fun PremiumHomeDashboard(
         }
         val rowCount = (moduleOrder.size + columns - 1) / columns
         val dockHeight = if (showApps) 43.dp else 0.dp
-        val gridGaps = (rowCount - 1).coerceAtLeast(0) * metrics.sectionGap
+        val gridGaps = metrics.sectionGap * (rowCount - 1).coerceAtLeast(0).toFloat()
         val availableGridHeight = (maxHeight - dockHeight - if (showApps) metrics.sectionGap else 0.dp)
             .coerceAtLeast(96.dp)
         val cellHeight = ((availableGridHeight - gridGaps) / rowCount.coerceAtLeast(1))

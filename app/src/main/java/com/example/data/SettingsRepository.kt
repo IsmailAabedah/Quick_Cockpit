@@ -98,8 +98,6 @@ class SettingsRepository(
         val EXP_REMOTE_KEY_SEC = intPreferencesKey("exp_remote_key_sec")
         val VOICE_ALERTS = booleanPreferencesKey("voice_alerts")
         val GREETING = booleanPreferencesKey("greeting")
-        val STARTUP_WELCOME = booleanPreferencesKey("startup_welcome")
-        val STARTUP_WELCOME_DURATION = intPreferencesKey("startup_welcome_duration")
         val ALERT_DOOR = booleanPreferencesKey("alert_door")
         val ALERT_TRUNK = booleanPreferencesKey("alert_trunk")
         val ALERT_HANDBRAKE = booleanPreferencesKey("alert_handbrake")
@@ -136,8 +134,6 @@ class SettingsRepository(
         val SCREENSAVER_VEHICLE_INFO = booleanPreferencesKey("screensaver_vehicle_info")
         val SCREENSAVER_MEDIA_INFO = booleanPreferencesKey("screensaver_media_info")
         val SCREENSAVER_WEATHER_INFO = booleanPreferencesKey("screensaver_weather_info")
-        val AUTO_DRIVE_MODE = booleanPreferencesKey("auto_drive_mode")
-        val DRIVE_MODE_LAYOUT = stringPreferencesKey("drive_mode_layout")
         val WEATHER_CITY = stringPreferencesKey("weather_city")
         val WEATHER_LAT = doublePreferencesKey("weather_lat")
         val WEATHER_LON = doublePreferencesKey("weather_lon")
@@ -213,8 +209,6 @@ class SettingsRepository(
         experimentalRemoteKeySensitivitySec = p[Keys.EXP_REMOTE_KEY_SEC] ?: 8,
         voiceAlertsEnabled = p[Keys.VOICE_ALERTS] ?: true,
         startupGreetingEnabled = p[Keys.GREETING] ?: true,
-        startupWelcomeEnabled = p[Keys.STARTUP_WELCOME] ?: true,
-        startupWelcomeDurationSec = (p[Keys.STARTUP_WELCOME_DURATION] ?: 4).coerceIn(3, 8),
         alertDoorEnabled = p[Keys.ALERT_DOOR] ?: true,
         alertTrunkEnabled = p[Keys.ALERT_TRUNK] ?: true,
         alertHandbrakeEnabled = p[Keys.ALERT_HANDBRAKE] ?: true,
@@ -254,8 +248,6 @@ class SettingsRepository(
         screensaverShowVehicleInfo = p[Keys.SCREENSAVER_VEHICLE_INFO] ?: true,
         screensaverShowMediaInfo = p[Keys.SCREENSAVER_MEDIA_INFO] ?: true,
         screensaverShowWeatherInfo = p[Keys.SCREENSAVER_WEATHER_INFO] ?: true,
-        autoDriveModeEnabled = p[Keys.AUTO_DRIVE_MODE] ?: false,
-        driveModeLayout = enumOrDefault(p[Keys.DRIVE_MODE_LAYOUT], DashboardLayoutType.MINIMAL_DRIVE),
         weatherCityLabel = p[Keys.WEATHER_CITY] ?: "Tehran",
         weatherLat = p[Keys.WEATHER_LAT] ?: 35.6892,
         weatherLon = p[Keys.WEATHER_LON] ?: 51.3890,
@@ -277,6 +269,19 @@ class SettingsRepository(
 
     init {
         scope.launch {
+            // Remove preferences belonging to the retired automatic driving/stopped profile feature.
+            context.cockpitDataStore.edit { prefs ->
+                prefs.remove(booleanPreferencesKey("auto_drive_mode"))
+                prefs.remove(stringPreferencesKey("drive_mode_layout"))
+                prefs.remove(booleanPreferencesKey("startup_welcome"))
+                prefs.remove(intPreferencesKey("startup_welcome_duration"))
+            }
+            fastCache.edit()
+                .remove("auto_drive_mode")
+                .remove("drive_mode_layout")
+                .remove("startup_welcome")
+                .remove("startup_welcome_duration")
+                .commit()
             settings.collect { }
         }
     }
@@ -341,8 +346,6 @@ class SettingsRepository(
             prefs[Keys.EXP_REMOTE_KEY_SEC] = next.experimentalRemoteKeySensitivitySec
             prefs[Keys.VOICE_ALERTS] = next.voiceAlertsEnabled
             prefs[Keys.GREETING] = next.startupGreetingEnabled
-            prefs[Keys.STARTUP_WELCOME] = next.startupWelcomeEnabled
-            prefs[Keys.STARTUP_WELCOME_DURATION] = next.startupWelcomeDurationSec.coerceIn(3, 8)
             prefs[Keys.ALERT_DOOR] = next.alertDoorEnabled
             prefs[Keys.ALERT_TRUNK] = next.alertTrunkEnabled
             prefs[Keys.ALERT_HANDBRAKE] = next.alertHandbrakeEnabled
@@ -379,8 +382,6 @@ class SettingsRepository(
             prefs[Keys.SCREENSAVER_VEHICLE_INFO] = next.screensaverShowVehicleInfo
             prefs[Keys.SCREENSAVER_MEDIA_INFO] = next.screensaverShowMediaInfo
             prefs[Keys.SCREENSAVER_WEATHER_INFO] = next.screensaverShowWeatherInfo
-            prefs[Keys.AUTO_DRIVE_MODE] = next.autoDriveModeEnabled
-            prefs[Keys.DRIVE_MODE_LAYOUT] = next.driveModeLayout.name
             prefs[Keys.WEATHER_CITY] = next.weatherCityLabel
             prefs[Keys.WEATHER_LAT] = next.weatherLat
             prefs[Keys.WEATHER_LON] = next.weatherLon
@@ -555,14 +556,10 @@ class SettingsRepository(
             },
             floatingReturnEnabled = sp.getBoolean("floating_return", defaults.floatingReturnEnabled),
             customBackgroundUri = sp.getString("custom_bg_uri", defaults.customBackgroundUri) ?: defaults.customBackgroundUri,
-            startupWelcomeEnabled = sp.getBoolean("startup_welcome", defaults.startupWelcomeEnabled),
-            startupWelcomeDurationSec = sp.getInt("startup_welcome_duration", defaults.startupWelcomeDurationSec).coerceIn(3, 8),
             screensaverStyle = enumOrDefault(sp.getString("screensaver_style", null), defaults.screensaverStyle),
             screensaverShowVehicleInfo = sp.getBoolean("screensaver_vehicle_info", defaults.screensaverShowVehicleInfo),
             screensaverShowMediaInfo = sp.getBoolean("screensaver_media_info", defaults.screensaverShowMediaInfo),
             screensaverShowWeatherInfo = sp.getBoolean("screensaver_weather_info", defaults.screensaverShowWeatherInfo),
-            autoDriveModeEnabled = sp.getBoolean("auto_drive_mode", defaults.autoDriveModeEnabled),
-            driveModeLayout = enumOrDefault(sp.getString("drive_mode_layout", null), defaults.driveModeLayout)
         )
     }
 
@@ -608,14 +605,12 @@ class SettingsRepository(
                 .putBoolean("migrated_danger_cooldown_v2", true)
                 .putBoolean("floating_return", s.floatingReturnEnabled)
                 .putString("custom_bg_uri", s.customBackgroundUri)
-                .putBoolean("startup_welcome", s.startupWelcomeEnabled)
-                .putInt("startup_welcome_duration", s.startupWelcomeDurationSec)
                 .putString("screensaver_style", s.screensaverStyle.name)
                 .putBoolean("screensaver_vehicle_info", s.screensaverShowVehicleInfo)
                 .putBoolean("screensaver_media_info", s.screensaverShowMediaInfo)
                 .putBoolean("screensaver_weather_info", s.screensaverShowWeatherInfo)
-                .putBoolean("auto_drive_mode", s.autoDriveModeEnabled)
-                .putString("drive_mode_layout", s.driveModeLayout.name)
+                .remove("auto_drive_mode")
+                .remove("drive_mode_layout")
                 .commit()
         } catch (_: Throwable) {
         }

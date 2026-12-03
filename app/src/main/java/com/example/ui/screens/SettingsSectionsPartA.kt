@@ -25,7 +25,6 @@ import androidx.compose.material.icons.filled.BrightnessMedium
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.DarkMode
 import androidx.compose.material.icons.filled.Dashboard
-import androidx.compose.material.icons.filled.DirectionsCar
 import androidx.compose.material.icons.filled.Equalizer
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
@@ -206,114 +205,6 @@ internal fun DisplayAppearanceSection(
                 }
                 if (index < DashboardLayoutType.entries.lastIndex) {
                     Spacer(Modifier.size(1.dp))
-                }
-            }
-        }
-
-        // Automatic driving / stopped profiles
-        SettingsSectionBlock(
-            title = when (lang) {
-                AppLanguage.AR -> "وضع القيادة والتوقف"
-                AppLanguage.EN -> "Driving & Stopped Profiles"
-                AppLanguage.FA -> "حالت رانندگی و توقف"
-            },
-            subtitle = when (lang) {
-                AppLanguage.AR -> "يُفعّل تخطيط قيادة مبسط أثناء السير، ويعيد تخطيطك المفضل عند التوقف."
-                AppLanguage.EN -> "Use a focused layout while driving and restore your chosen layout when parked."
-                AppLanguage.FA -> "هنگام رانندگی چیدمان ساده و هنگام توقف چیدمان دلخواه بازمی‌گردد."
-            },
-            icon = Icons.Filled.DirectionsCar
-        ) {
-            CockpitSwitchRow(
-                label = when (lang) {
-                    AppLanguage.AR -> "التبديل التلقائي بين القيادة والتوقف"
-                    AppLanguage.EN -> "Automatically switch driving mode"
-                    AppLanguage.FA -> "تغییر خودکار حالت رانندگی"
-                },
-                checked = settings.autoDriveModeEnabled,
-                onCheckedChange = { enabled -> onUpdateSettings { it.copy(autoDriveModeEnabled = enabled) } }
-            )
-            if (settings.autoDriveModeEnabled) {
-                Text(
-                    text = when (lang) {
-                        AppLanguage.AR -> "تخطيط الشاشة أثناء القيادة"
-                        AppLanguage.EN -> "Dashboard while driving"
-                        AppLanguage.FA -> "چیدمان هنگام رانندگی"
-                    },
-                    style = MaterialTheme.typography.bodyMedium,
-                    fontWeight = FontWeight.SemiBold
-                )
-                Row(
-                    modifier = Modifier.horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(7.dp)
-                ) {
-                    DashboardLayoutType.entries.forEach { layout ->
-                        CockpitModeTile(
-                            title = layoutLabel(layout, lang),
-                            selected = settings.driveModeLayout == layout,
-                            onClick = { onUpdateSettings { it.copy(driveModeLayout = layout) } },
-                            modifier = Modifier.width(128.dp)
-                        )
-                    }
-                }
-                Text(
-                    text = when (lang) {
-                        AppLanguage.AR -> "عند وضع الناقل على P أو N والتوقف، يعود اللانشر إلى تخطيطك الرئيسي المعتاد. لا يغيّر هذا الخيار تفضيلك المحفوظ."
-                        AppLanguage.EN -> "When stopped in P or N, your normal dashboard layout is restored. Your saved preference is never overwritten."
-                        AppLanguage.FA -> "با توقف در P یا N، چیدمان اصلی شما بازمی‌گردد و تنظیم ذخیره‌شده تغییر نمی‌کند."
-                    },
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-        }
-
-        // Visual welcome screen (independent from the existing spoken greeting)
-        SettingsSectionBlock(
-            title = when (lang) {
-                AppLanguage.AR -> "شاشة الترحيب عند تشغيل السيارة"
-                AppLanguage.EN -> "Startup Welcome Screen"
-                AppLanguage.FA -> "صفحه خوش‌آمدگویی هنگام روشن شدن"
-            },
-            icon = Icons.Filled.DirectionsCar
-        ) {
-            CockpitSwitchRow(
-                label = when (lang) {
-                    AppLanguage.AR -> "عرض شاشة الترحيب المرئية"
-                    AppLanguage.EN -> "Show visual welcome screen"
-                    AppLanguage.FA -> "نمایش صفحه خوش‌آمدگویی"
-                },
-                subtitle = when (lang) {
-                    AppLanguage.AR -> "تظهر مرة عند بدء تشغيل المحرك، ويمكن تجاوزها بلمسة."
-                    AppLanguage.EN -> "Appears once when the engine starts and can be dismissed with a tap."
-                    AppLanguage.FA -> "با روشن شدن موتور یک‌بار نمایش داده می‌شود و با لمس رد می‌شود."
-                },
-                checked = settings.startupWelcomeEnabled,
-                onCheckedChange = { enabled -> onUpdateSettings { it.copy(startupWelcomeEnabled = enabled) } }
-            )
-            if (settings.startupWelcomeEnabled) {
-                Text(
-                    text = when (lang) {
-                        AppLanguage.AR -> "مدة ظهور شاشة الترحيب"
-                        AppLanguage.EN -> "Welcome screen duration"
-                        AppLanguage.FA -> "مدت نمایش"
-                    },
-                    style = MaterialTheme.typography.bodyMedium,
-                    fontWeight = FontWeight.SemiBold
-                )
-                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                    listOf(3, 4, 6, 8).forEach { seconds ->
-                        CockpitModeTile(
-                            title = when (lang) {
-                                AppLanguage.AR -> "${seconds} ث"
-                                AppLanguage.EN -> "${seconds}s"
-                                AppLanguage.FA -> "${seconds} ثانیه"
-                            },
-                            selected = settings.startupWelcomeDurationSec == seconds,
-                            onClick = { onUpdateSettings { it.copy(startupWelcomeDurationSec = seconds) } },
-                            modifier = Modifier.weight(1f)
-                        )
-                    }
                 }
             }
         }

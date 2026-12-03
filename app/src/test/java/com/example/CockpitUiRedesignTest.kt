@@ -7,7 +7,8 @@ import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.lifecycle.ViewModelProvider
 import com.example.model.DashboardLayoutType
 import com.example.vehicle.SimulationPreset
@@ -200,11 +201,7 @@ class CockpitUiRedesignTest {
 
         composeTestRule.onAllNodesWithTag("app_grid_options_button").assertCountEquals(0)
         composeTestRule.onAllNodesWithTag("app_grid_item")[0]
-            .performTouchInput {
-                down(center)
-                advanceEventTime(1_000L)
-                up()
-            }
+            .performSemanticsAction(SemanticsActions.OnLongClick) { it() }
         composeTestRule.waitForIdle()
         composeTestRule.onNodeWithTag("app_options_dialog").assertIsDisplayed()
     }

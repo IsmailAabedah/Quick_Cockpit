@@ -117,6 +117,7 @@ fun MediaCard(
         val availableHeight = if (boundedHeight) maxHeight else 154.dp
         val ultraCompact = availableHeight < 126.dp
         val compact = availableHeight < 162.dp
+        val inlineSourceSwitcher = showSourceSwitcher && availableHeight < 150.dp && maxWidth >= 250.dp
         val pad = if (ultraCompact) 6.dp else if (compact) 8.dp else 12.dp
         val avatarSize = if (ultraCompact) 28.dp else if (compact) 38.dp else 54.dp
         val controlSize = if (ultraCompact) 30.dp else if (compact) 36.dp else 44.dp
@@ -153,6 +154,33 @@ fun MediaCard(
                             overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.weight(1f)
                         )
+                        if (inlineSourceSwitcher) {
+                            Row(
+                                horizontalArrangement = Arrangement.spacedBy(2.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                sourceItems.forEach { (source, label, icon) ->
+                                    val selected = mediaState.activeSource == source
+                                    Box(
+                                        modifier = Modifier
+                                            .size(22.dp)
+                                            .clip(RoundedCornerShape(6.dp))
+                                            .background(if (selected) primary.copy(alpha = 0.20f) else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.34f))
+                                            .border(1.dp, if (selected) primary.copy(alpha = 0.68f) else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.28f), RoundedCornerShape(6.dp))
+                                            .clickable { onSelectSource(source) }
+                                            .testTag("media_source_inline_${source.name}"),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Icon(
+                                            icon,
+                                            contentDescription = label,
+                                            tint = if (selected) primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                            modifier = Modifier.size(13.dp)
+                                        )
+                                    }
+                                }
+                            }
+                        }
                         Box(
                             modifier = Modifier
                                 .size(26.dp)
@@ -170,7 +198,7 @@ fun MediaCard(
                         }
                     }
 
-                    if (showSourceSwitcher && availableHeight >= 150.dp) {
+                    if (showSourceSwitcher && !inlineSourceSwitcher && availableHeight >= 150.dp) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.spacedBy(4.dp),

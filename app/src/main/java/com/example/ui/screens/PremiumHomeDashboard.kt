@@ -130,6 +130,7 @@ internal fun PremiumHomeDashboard(
             .testTag("premium_luxury_dashboard")
     ) {
         val columns = when {
+            moduleOrder.size <= 1 -> 1
             moduleOrder.size <= 2 -> 2
             moduleOrder.size == 4 -> 2
             else -> 3
@@ -156,7 +157,13 @@ internal fun PremiumHomeDashboard(
                 verticalArrangement = Arrangement.spacedBy(metrics.sectionGap),
                 userScrollEnabled = rowCount > 2
             ) {
-                items(moduleOrder, key = { it }) { module ->
+                items(
+                    items = moduleOrder,
+                    key = { it },
+                    span = { module ->
+                        GridItemSpan(if (moduleOrder.size == 5 && module == moduleOrder.last()) 3 else 1)
+                    }
+                ) { module ->
                     HomeModuleTile(
                         module = module,
                         vehicle = vehicle,
@@ -179,7 +186,11 @@ internal fun PremiumHomeDashboard(
                         onNavigate = onNavigate,
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(cellHeight)
+                            .height(
+                                if (moduleOrder.size == 5 && module == moduleOrder.last()) {
+                                    (availableGridHeight - cellHeight - metrics.sectionGap).coerceAtLeast(72.dp)
+                                } else cellHeight
+                            )
                     )
                 }
             }
@@ -281,7 +292,8 @@ private fun SpeedHomeTile(
             BoxWithConstraints(
                 modifier = Modifier
                     .weight(1f)
-                    .fillMaxWidth(),
+                    .fillMaxWidth()
+                    .testTag("dashboard_speed_gauge"),
                 contentAlignment = Alignment.Center
             ) {
                 val size = (maxWidth.value * 0.28f).coerceIn(28f, 52f)

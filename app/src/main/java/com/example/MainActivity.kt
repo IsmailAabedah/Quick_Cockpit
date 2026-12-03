@@ -146,6 +146,7 @@ class MainActivity : ComponentActivity() {
 fun CockpitRoot(viewModel: CockpitViewModel) {
     val settings by viewModel.settings.collectAsStateWithLifecycle()
     val vehicleState by viewModel.vehicleState.collectAsStateWithLifecycle()
+    val tpmsHistory by viewModel.tpmsHistory.collectAsStateWithLifecycle()
     val mediaState by viewModel.mediaState.collectAsStateWithLifecycle()
     val mcuAudio by viewModel.mcuAudio.collectAsStateWithLifecycle()
     val connectivity by viewModel.connectivity.collectAsStateWithLifecycle()
@@ -422,6 +423,7 @@ fun CockpitRoot(viewModel: CockpitViewModel) {
 
                                 CockpitRoute.VEHICLE_DETAILS -> VehicleDetailsScreen(
                                     vehicleState = vehicleState,
+                                    tpmsHistory = tpmsHistory,
                                     obdState = obdState,
                                     settings = settings,
                                     strings = strings,

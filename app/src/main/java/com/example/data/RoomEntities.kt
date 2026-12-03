@@ -1,6 +1,7 @@
 package com.example.data
 
 import androidx.room.Entity
+import androidx.room.Index
 import androidx.room.PrimaryKey
 
 @Entity(tableName = "trips")
@@ -97,4 +98,23 @@ data class AppPreferenceEntity(
     val isFavorite: Boolean = false,
     val isPinned: Boolean = false,
     val lastLaunchedMs: Long = 0L
+)
+
+
+@Entity(
+    tableName = "tpms_history",
+    indices = [Index(value = ["recordedAtMs"])]
+)
+data class TpmsHistoryEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val recordedAtMs: Long,
+    val odometerKm: Double?,
+    val flPressureBar: Double?,
+    val frPressureBar: Double?,
+    val rlPressureBar: Double?,
+    val rrPressureBar: Double?,
+    val flTempC: Int?,
+    val frTempC: Int?,
+    val rlTempC: Int?,
+    val rrTempC: Int?
 )

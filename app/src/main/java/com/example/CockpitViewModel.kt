@@ -85,6 +85,7 @@ class CockpitViewModel(application: Application) : AndroidViewModel(application)
     val steeringMappings = db.steeringMappingDao().observeAll().stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
     val manualContacts = db.manualContactDao().observeAll().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
     val phoneProbeSummary = app.phoneIntegrationRepository.probeSummary
+    val tpmsHistory = db.tpmsHistoryDao().observeRecent(4000).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
     val obdState = app.obdRepository.state
     val adapters = app.diagnostics.adapters
     val logs = app.diagnostics.logs

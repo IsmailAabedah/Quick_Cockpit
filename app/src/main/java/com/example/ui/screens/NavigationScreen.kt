@@ -312,6 +312,37 @@ fun NavigationScreen(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
+                    Button(
+                        onClick = onLaunchPreferredNav,
+                        modifier = Modifier
+                            .weight(1.15f)
+                            .height(if (compact) 38.dp else 48.dp)
+                            .testTag("nav_hub_launch_btn"),
+                        shape = RoundedCornerShape(12.dp)
+                    ) {
+                        Icon(Icons.Filled.Navigation, contentDescription = null, modifier = Modifier.size(17.dp))
+                        Spacer(Modifier.width(5.dp))
+                        Text(strings.navStartGuidance, maxLines = 1, overflow = TextOverflow.Ellipsis, fontSize = 12.sp)
+                    }
+                    OutlinedButton(
+                        onClick = onLaunchCurrentLocation,
+                        enabled = locationReady,
+                        modifier = Modifier
+                            .weight(0.95f)
+                            .height(if (compact) 38.dp else 48.dp),
+                        shape = RoundedCornerShape(12.dp),
+                        contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 7.dp)
+                    ) {
+                        Icon(Icons.Filled.LocationOn, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Spacer(Modifier.width(3.dp))
+                        Text(ui.currentPosition, maxLines = 1, overflow = TextOverflow.Ellipsis, fontSize = 11.sp)
+                    }
+                }
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
                     NavigationMetric(
                         label = speedLabel,
                         value = speedValue,
@@ -368,19 +399,21 @@ fun NavigationScreen(
                     )
                 }
 
-                Text(
-                    text = strings.navPreferredAppLabel,
-                    style = MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    fontWeight = FontWeight.SemiBold
-                )
-                if (navApps.isNotEmpty()) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.spacedBy(7.dp)
-                    ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(7.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = strings.navPreferredAppLabel,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1
+                    )
+                    if (navApps.isNotEmpty()) {
                         navApps.forEach { app ->
                             NavigationAppChoice(
                                 app = app,
@@ -392,49 +425,19 @@ fun NavigationScreen(
                                 compact = compact
                             )
                         }
+                    } else {
+                        Text(
+                            text = strings.navNoAppsHint,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            style = MaterialTheme.typography.bodySmall,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
                     }
-                } else {
-                    Text(
-                        text = strings.navNoAppsHint,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        style = MaterialTheme.typography.bodySmall,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis
-                    )
                 }
 
                 Spacer(Modifier.weight(1f))
 
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    Button(
-                        onClick = onLaunchPreferredNav,
-                        modifier = Modifier
-                            .weight(1.15f)
-                            .height(if (compact) 38.dp else 48.dp)
-                            .testTag("nav_hub_launch_btn"),
-                        shape = RoundedCornerShape(12.dp)
-                    ) {
-                        Icon(Icons.Filled.Navigation, contentDescription = null, modifier = Modifier.size(17.dp))
-                        Spacer(Modifier.width(5.dp))
-                        Text(strings.navStartGuidance, maxLines = 1, overflow = TextOverflow.Ellipsis, fontSize = 12.sp)
-                    }
-                    OutlinedButton(
-                        onClick = onLaunchCurrentLocation,
-                        enabled = locationReady,
-                        modifier = Modifier
-                            .weight(0.95f)
-                            .height(if (compact) 42.dp else 48.dp),
-                        shape = RoundedCornerShape(12.dp),
-                        contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 7.dp)
-                    ) {
-                        Icon(Icons.Filled.LocationOn, contentDescription = null, modifier = Modifier.size(16.dp))
-                        Spacer(Modifier.width(3.dp))
-                        Text(ui.currentPosition, maxLines = 1, overflow = TextOverflow.Ellipsis, fontSize = 11.sp)
-                    }
-                }
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(6.dp)

@@ -104,6 +104,7 @@ import com.example.ui.components.CockpitGlassCard
 import com.example.ui.components.CockpitSectionHeader
 import com.example.ui.components.CockpitSegmentedTab
 import com.example.ui.components.CockpitStatusPill
+import com.example.ui.components.MediaCard
 import com.example.ui.components.LocalCockpitMetrics
 import com.example.ui.strings.CockpitStrings
 import com.example.ui.theme.CockpitColors
@@ -535,73 +536,32 @@ private fun UsbTab(
     }
 
     Column(modifier = Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(metrics.sectionGap)) {
-        CockpitGlassCard(
+        MediaCard(
+            mediaState = mediaState,
+            strings = strings,
+            onSelectSource = {},
+            onPlayPause = onPlayPause,
+            onNext = onNext,
+            onPrev = onPrev,
+            onOpenFactory = onOpenFactory,
+            onStop = onStop,
+            showSourceSwitcher = false,
+            modifier = Modifier.fillMaxWidth().height(if (metrics.isCompactHeadUnit) 140.dp else 166.dp)
+        )
+        Row(
             modifier = Modifier.fillMaxWidth(),
-            accentColor = primary,
-            highlighted = mediaState.activeSource == MediaSourceType.USB_MUSIC,
-            contentPadding = metrics.cardPadding
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Row(
-                    modifier = Modifier.weight(1f),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .size(42.dp)
-                            .clip(RoundedCornerShape(11.dp))
-                            .background(primary.copy(alpha = 0.16f)),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(Icons.Filled.MusicNote, null, tint = primary)
-                    }
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = mediaState.title.ifBlank { if (mediaState.usbMounted) strings.mediaUsb else strings.unavailable },
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Bold,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                        Text(
-                            text = "${mediaState.artist} ${mediaState.usbMountPath}".trim().ifBlank { strings.mediaUsb },
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
-                }
-
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                            IconButton(onClick = onPrev, modifier = Modifier.size(44.dp)) { Icon(Icons.Filled.SkipPrevious, null) }
-                            IconButton(
-                                onClick = onPlayPause,
-                                modifier = Modifier
-                                    .size(44.dp)
-                                    .clip(CircleShape)
-                                    .background(primary.copy(alpha = 0.22f))
-                            ) {
-                                Icon(if (mediaState.isPlaying) Icons.Filled.Pause else Icons.Filled.PlayArrow, null, tint = primary)
-                            }
-                            IconButton(onClick = onStop, modifier = Modifier.size(42.dp).testTag("usb_stop_button")) {
-                                Icon(Icons.Filled.Stop, contentDescription = strings.mediaStopBtn)
-                            }
-                            IconButton(onClick = onNext, modifier = Modifier.size(44.dp)) { Icon(Icons.Filled.SkipNext, null) }
-                        }
-                    }
-                    Button(onClick = onActivate, contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp)) { Text(strings.mediaUsb, maxLines = 1) }
-                    OutlinedButton(onClick = onOpenTrackList, contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp)) { Text(listBtn, maxLines = 1) }
-                    IconButton(onClick = onOpenFactory, modifier = Modifier.size(44.dp)) { Icon(Icons.AutoMirrored.Filled.OpenInNew, contentDescription = strings.openFactoryApp) }
-                }
-            }
+            Button(
+                onClick = onActivate,
+                modifier = Modifier.weight(1f).height(38.dp),
+                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 3.dp)
+            ) { Text(strings.mediaUsb, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+            OutlinedButton(
+                onClick = onOpenTrackList,
+                modifier = Modifier.weight(1f).height(38.dp),
+                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 3.dp)
+            ) { Text(listBtn, maxLines = 1, overflow = TextOverflow.Ellipsis) }
         }
 
         CockpitGlassCard(
@@ -707,84 +667,27 @@ private fun BluetoothAndLinkTab(
     }
 
     Row(modifier = Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(metrics.sectionGap)) {
-        CockpitGlassCard(
+        Column(
             modifier = Modifier.weight(1f).fillMaxHeight(),
-            accentColor = primary,
-            highlighted = mediaState.activeSource == MediaSourceType.BLUETOOTH_MUSIC,
-            contentPadding = metrics.cardPadding
+            verticalArrangement = Arrangement.spacedBy(metrics.sectionGap)
         ) {
-            Column(modifier = Modifier.fillMaxSize(), verticalArrangement = Arrangement.SpaceBetween) {
-                CockpitSectionHeader(
-                    title = strings.mediaBt,
-                    badge = btStatus,
-                    badgeColor = if (mediaState.btConnected) CockpitColors.StatusGood else CockpitColors.StatusMuted
-                )
-
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(12.dp))
-                        .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.42f))
-                        .padding(12.dp),
-                    verticalArrangement = Arrangement.spacedBy(4.dp)
-                ) {
-                    Text(
-                        text = mediaState.title.ifBlank { strings.mediaBt },
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                    Text(
-                        text = mediaState.artist.ifBlank { btStatus },
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
-
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(5.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Button(
-                        onClick = onActivateBt,
-                        modifier = Modifier.weight(1f).height(46.dp).testTag("bt_activate_button")
-                    ) {
-                        Text(strings.mediaBt, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    }
-                    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
-                        Row(
-                            horizontalArrangement = Arrangement.spacedBy(4.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            IconButton(onClick = onPrev, modifier = Modifier.size(44.dp).testTag("bt_prev_button")) {
-                                Icon(Icons.Filled.SkipPrevious, null)
-                            }
-                            IconButton(
-                                onClick = onPlayPause,
-                                modifier = Modifier
-                                    .size(44.dp)
-                                    .clip(CircleShape)
-                                    .background(primary.copy(alpha = 0.2f))
-                                    .testTag("bt_play_pause_button")
-                            ) {
-                                Icon(if (mediaState.isPlaying) Icons.Filled.Pause else Icons.Filled.PlayArrow, null, tint = primary)
-                            }
-                            IconButton(onClick = onStop, modifier = Modifier.size(44.dp).testTag("bt_stop_button")) {
-                                Icon(Icons.Filled.Stop, contentDescription = strings.mediaStopBtn)
-                            }
-                            IconButton(onClick = onNext, modifier = Modifier.size(44.dp).testTag("bt_next_button")) {
-                                Icon(Icons.Filled.SkipNext, null)
-                            }
-                        }
-                    }
-                    OutlinedButton(onClick = onOpenFactoryBtMusic, modifier = Modifier.height(46.dp)) {
-                        Icon(Icons.AutoMirrored.Filled.OpenInNew, contentDescription = strings.openFactoryApp, modifier = Modifier.size(16.dp))
-                    }
-                }
+            MediaCard(
+                mediaState = mediaState,
+                strings = strings,
+                onSelectSource = {},
+                onPlayPause = onPlayPause,
+                onNext = onNext,
+                onPrev = onPrev,
+                onOpenFactory = onOpenFactoryBtMusic,
+                onStop = onStop,
+                showSourceSwitcher = false,
+                modifier = Modifier.weight(1f).fillMaxWidth()
+            )
+            Button(
+                onClick = onActivateBt,
+                modifier = Modifier.fillMaxWidth().height(42.dp).testTag("bt_activate_button")
+            ) {
+                Text(strings.mediaBt, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
 

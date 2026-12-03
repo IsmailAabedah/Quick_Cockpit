@@ -1,13 +1,23 @@
 package com.example
 
 import android.os.Looper
+import androidx.activity.compose.setContent
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.lifecycle.ViewModelProvider
+import com.example.model.AppCategory
+import com.example.model.AppInfo
+import com.example.model.AppLanguage
 import com.example.model.DashboardLayoutType
+import com.example.ui.screens.AppDrawerScreen
+import com.example.ui.strings.LocalizedStrings
 import com.example.vehicle.SimulationPreset
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -24,6 +34,48 @@ class CockpitUiRedesignTest {
 
     @get:Rule
     val composeTestRule = createAndroidComposeRule<MainActivity>()
+
+    @Test
+    fun appGridLongPressOpensOptionsWithoutPerTileOverflowButton() {
+        val testApp = AppInfo(
+            packageName = "com.example.testapp",
+            activityName = "com.example.testapp.MainActivity",
+            label = "Test App",
+            category = AppCategory.USER_APPS,
+            isSystemApp = false,
+            isFactoryZhongHong = false
+        )
+
+        composeTestRule.activity.setContent {
+            MaterialTheme {
+                AppDrawerScreen(
+                    apps = listOf(testApp),
+                    language = AppLanguage.AR,
+                    strings = LocalizedStrings.get(AppLanguage.AR),
+                    loadAppIcon = { _, _ -> null },
+                    onLaunchApp = {},
+                    onToggleFavorite = {},
+                    onTogglePinned = {},
+                    onOpenAppInfo = {},
+                    onRequestUninstall = {},
+                    onOpenFileManager = {},
+                    onOpenBrowser = {},
+                    onOpenAndroidSettings = {},
+                    onOpenFactoryCarSettings = {},
+                    onLaunchPhoneLink = {},
+                    onPickApkToInstall = {}
+                )
+            }
+        }
+
+        composeTestRule.waitForIdle()
+        composeTestRule.onAllNodesWithTag("app_grid_options_button").assertCountEquals(0)
+        composeTestRule.onNodeWithTag("app_grid_item")
+            .assertIsDisplayed()
+            .performSemanticsAction(SemanticsActions.OnLongClick) { it() }
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("app_options_dialog").assertIsDisplayed()
+    }
 
     @Test
     fun navigationHubOpensAndDisplaysLaunchControlsOn952x600() {
@@ -195,5 +247,6 @@ class CockpitUiRedesignTest {
         composeTestRule.onNodeWithTag("app_more_tools_car_settings").assertIsDisplayed()
         composeTestRule.onNodeWithTag("app_more_tools_android_settings").assertIsDisplayed()
         composeTestRule.onNodeWithTag("app_more_tools_install_apk").assertIsDisplayed()
+
     }
 }

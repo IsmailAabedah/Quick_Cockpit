@@ -226,6 +226,7 @@ fun AppDrawerScreen(
 
     actionTarget?.let { target ->
         AlertDialog(
+            modifier = Modifier.testTag("app_options_dialog"),
             onDismissRequest = { actionTarget = null },
             title = { Text(target.label) },
             text = { Text(target.packageName) },

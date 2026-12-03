@@ -1481,7 +1481,7 @@ private fun CustomDashboardLayout(
                     )
 
                     HomeDashboardModule.NAVIGATION -> CockpitGlassCard(
-                        modifier = Modifier.fillMaxWidth().height(cellHeight).clickable { onLaunchNav() },
+                        modifier = Modifier.fillMaxWidth().height(cellHeight).clickable { onLaunchNav() }.testTag("theme_nav_card"),
                         accentColor = if (connectivity.gpsHasFix) CockpitColors.StatusGood else MaterialTheme.colorScheme.primary,
                         contentPadding = 8.dp
                     ) {

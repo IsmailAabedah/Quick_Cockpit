@@ -75,6 +75,322 @@ import com.example.ui.theme.DigitalSpeedFontFamily
 import com.example.ui.theme.NumeralFormatter
 import java.util.Locale
 
+@Composable
+fun TripAndMaintenanceScreen(
+    vehicleState: VehicleState,
+    liveTrip: LiveTripMetrics,
+    tripHistory: List<TripEntity>,
+    fuelLogs: List<FuelLogEntity>,
+    maintenanceItems: List<MaintenanceEntity>,
+    factoryReminders: List<FactoryMaintenanceReminder>,
+    zeroToHundredMs: Long?,
+    settings: LauncherSettings,
+    strings: CockpitStrings,
+    onStartTrip: () -> Unit,
+    onEndTrip: () -> Unit,
+    onResetTrip: () -> Unit,
+    onArmZeroToHundred: () -> Unit,
+    onClearTrips: () -> Unit,
+    onAddFuelLog: (Double, Double?, Double, Boolean, String) -> Unit,
+    onDeleteFuelLog: (Long) -> Unit,
+    onUpdateMaintenance: (MaintenanceEntity) -> Unit,
+    onMarkServiced: (MaintenanceEntity) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    var selectedTab by remember { mutableIntStateOf(0) } // 0=Trips, 1=Fuel, 2=Maintenance
+    val metrics = LocalCockpitMetrics.current
+
+    val currentOdoKm = when (settings.odometerPreference) {
+        OdometerPreference.BCM_ONLY -> vehicleState.odometerBcmKm.value
+        OdometerPreference.ICM_ONLY -> vehicleState.odometerIcmKm.value
+        OdometerPreference.AUTO_ICM_FIRST -> vehicleState.odometerIcmKm.value ?: vehicleState.odometerBcmKm.value
+    }
+
+    Column(modifier = modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(metrics.sectionGap)) {
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            CockpitSegmentedTab(
+                label = strings.tripCurrent,
+                selected = selectedTab == 0,
+                onClick = { selectedTab = 0 },
+                leadingIcon = { Icon(Icons.Filled.Route, null, Modifier.size(16.dp)) },
+                modifier = Modifier.testTag("tab_trips")
+            )
+            CockpitSegmentedTab(
+                label = strings.fuelLogTitle,
+                selected = selectedTab == 1,
+                onClick = { selectedTab = 1 },
+                leadingIcon = { Icon(Icons.Filled.LocalGasStation, null, Modifier.size(16.dp)) },
+                modifier = Modifier.testTag("tab_fuel")
+            )
+            CockpitSegmentedTab(
+                label = strings.maintenanceTitle,
+                selected = selectedTab == 2,
+                onClick = { selectedTab = 2 },
+                leadingIcon = { Icon(Icons.Filled.Build, null, Modifier.size(16.dp)) },
+                modifier = Modifier.testTag("tab_maintenance")
+            )
+        }
+
+        Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
+            when (selectedTab) {
+                0 -> TripsTab(
+                    vehicleState = vehicleState,
+                    liveTrip = liveTrip,
+                    tripHistory = tripHistory,
+                    zeroToHundredMs = zeroToHundredMs,
+                    settings = settings,
+                    strings = strings,
+                    onStartTrip = onStartTrip,
+                    onEndTrip = onEndTrip,
+                    onResetTrip = onResetTrip,
+                    onArmZeroToHundred = onArmZeroToHundred,
+                    onClearTrips = onClearTrips
+                )
+                1 -> FuelLogTab(
+                    currentOdoKm = currentOdoKm,
+                    fuelLogs = fuelLogs,
+                    settings = settings,
+                    strings = strings,
+                    onAddFuelLog = onAddFuelLog,
+                    onDeleteFuelLog = onDeleteFuelLog
+                )
+                else -> MaintenanceTab(
+                    currentOdoKm = currentOdoKm,
+                    items = maintenanceItems,
+                    factoryReminders = factoryReminders,
+                    settings = settings,
+                    strings = strings,
+                    onUpdateItem = onUpdateMaintenance,
+                    onMarkServiced = onMarkServiced
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun TripsTab(
+    vehicleState: VehicleState,
+    liveTrip: LiveTripMetrics,
+    tripHistory: List<TripEntity>,
+    zeroToHundredMs: Long?,
+    settings: LauncherSettings,
+    strings: CockpitStrings,
+    onStartTrip: () -> Unit,
+    onEndTrip: () -> Unit,
+    onResetTrip: () -> Unit,
+    onArmZeroToHundred: () -> Unit,
+    onClearTrips: () -> Unit
+) {
+    val lang = settings.language
+    val metrics = LocalCockpitMetrics.current
+    val compact = metrics.isCompactHeadUnit
+    val primary = MaterialTheme.colorScheme.primary
+
+    Row(modifier = Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(metrics.sectionGap)) {
+        CockpitGlassCard(
+            modifier = Modifier.weight(1f).fillMaxHeight(),
+            accentColor = primary,
+            highlighted = liveTrip.isActive,
+            contentPadding = if (compact) 10.dp else 12.dp
+        ) {
+            Column(
+                modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(if (compact) 6.dp else 8.dp)
+            ) {
+                CockpitSectionHeader(
+                    title = strings.tripCurrent,
+                    badge = if (liveTrip.isActive) strings.liveBadge else null,
+                    badgeColor = CockpitColors.StatusGood
+                )
+
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    TripMetricTile(
+                        label = strings.tripDistance,
+                        value = NumeralFormatter.formatDigits(String.format(Locale.US, "%.1f km", liveTrip.distanceKm), settings.numeralStyle),
+                        modifier = Modifier.weight(1f)
+                    )
+                    TripMetricTile(
+                        label = strings.tripAvgSpeed,
+                        value = NumeralFormatter.formatDigits(String.format(Locale.US, "%.0f", liveTrip.averageSpeedKmh), settings.numeralStyle),
+                        modifier = Modifier.weight(1f)
+                    )
+                    TripMetricTile(
+                        label = strings.tripMaxSpeed,
+                        value = NumeralFormatter.formatDigits("${liveTrip.maxSpeedKmh}", settings.numeralStyle),
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    TripMetricTile(
+                        label = strings.tripIgnitionTime,
+                        value = NumeralFormatter.formatDuration(liveTrip.ignitionElapsedSec, settings.numeralStyle),
+                        modifier = Modifier.weight(1f)
+                    )
+                    TripMetricTile(
+                        label = strings.tripEngineTime,
+                        value = NumeralFormatter.formatDuration(liveTrip.engineRunningSec, settings.numeralStyle),
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    if (!liveTrip.isActive) {
+                        Button(onClick = onStartTrip, modifier = Modifier.weight(1f).height(42.dp)) { Text(strings.startTripBtn, maxLines = 1) }
+                    } else {
+                        OutlinedButton(onClick = onEndTrip, modifier = Modifier.weight(1f).height(42.dp)) { Text(strings.endTripBtn, maxLines = 1) }
+                    }
+                    OutlinedButton(onClick = onResetTrip, modifier = Modifier.weight(1f).height(42.dp)) { Text(strings.resetTripBtn, maxLines = 1) }
+                }
+
+                val isStopped = (vehicleState.speedKmh.value ?: -1) == 0
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(11.dp))
+                        .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f))
+                        .border(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f), RoundedCornerShape(11.dp))
+                        .padding(horizontal = 10.dp, vertical = 7.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(strings.zeroToHundredTitle, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
+                        Text(
+                            text = zeroToHundredMs?.let {
+                                NumeralFormatter.formatDigits(String.format(Locale.US, "%.2f s", it / 1000.0), settings.numeralStyle)
+                            } ?: if (isStopped) {
+                                when (lang) {
+                                    AppLanguage.AR -> "جاهز عند التوقف التام (0)"
+                                    AppLanguage.EN -> "Ready at 0 km/h"
+                                    AppLanguage.FA -> "آماده در سرعت ۰"
+                                }
+                            } else {
+                                when (lang) {
+                                    AppLanguage.AR -> "أوقف السيارة للتجهيز"
+                                    AppLanguage.EN -> "Stop car to arm"
+                                    AppLanguage.FA -> "برای آماده‌سازی متوقف شوید"
+                                }
+                            },
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = primary,
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 1
+                        )
+                    }
+                    OutlinedButton(onClick = onArmZeroToHundred, enabled = isStopped, contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp)) {
+                        Icon(Icons.Filled.Timer, null, Modifier.size(16.dp))
+                        Spacer(Modifier.width(4.dp))
+                        Text(strings.armZeroToHundredBtn, maxLines = 1)
+                    }
+                }
+
+                val parkedTrip = tripHistory.firstOrNull { it.endLat != null && it.endLon != null }
+                if (parkedTrip != null) {
+                    val gpsPrefix = when (lang) {
+                        AppLanguage.AR -> "آخر موقع ركن GPS"
+                        AppLanguage.EN -> "Last Parking GPS"
+                        AppLanguage.FA -> "آخرین موقعیت پارک GPS"
+                    }
+                    Text(
+                        text = "$gpsPrefix: ${String.format(Locale.US, "%.5f, %.5f", parkedTrip.endLat, parkedTrip.endLon)}",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+        }
+
+        CockpitGlassCard(
+            modifier = Modifier.weight(1.08f).fillMaxHeight(),
+            contentPadding = if (compact) 10.dp else 12.dp
+        ) {
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                CockpitSectionHeader(title = strings.tripHistory, badge = "${tripHistory.size}", modifier = Modifier.weight(1f))
+                if (tripHistory.isNotEmpty()) {
+                    TextButton(onClick = onClearTrips) { Text(strings.clearHistoryBtn) }
+                }
+            }
+            Spacer(Modifier.height(6.dp))
+            if (tripHistory.isEmpty()) {
+                Box(modifier = Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+                    Text(strings.unavailable, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            } else {
+                LazyColumn(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    items(tripHistory, key = { it.id }) { trip ->
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f))
+                                .border(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f), RoundedCornerShape(10.dp))
+                                .padding(horizontal = 10.dp, vertical = 7.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = NumeralFormatter.formatDate(trip.startTimeMs, settings.calendarType, settings.language, settings.numeralStyle),
+                                    fontWeight = FontWeight.Bold,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                Text(
+                                    text = "${strings.tripIgnitionTime}: ${NumeralFormatter.formatDuration(trip.ignitionDurationSec, settings.numeralStyle)} | ${strings.tripEngineTime}: ${NumeralFormatter.formatDuration(trip.engineRunningDurationSec, settings.numeralStyle)}",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                            Column(horizontalAlignment = Alignment.End) {
+                                Text(
+                                    text = NumeralFormatter.formatDigits(String.format(Locale.US, "%.1f km", trip.distanceKm), settings.numeralStyle),
+                                    fontWeight = FontWeight.Bold,
+                                    color = primary
+                                )
+                                Text(
+                                    text = "${strings.tripMaxSpeed}: ${NumeralFormatter.formatDigits("${trip.maxSpeedKmh}", settings.numeralStyle)}",
+                                    style = MaterialTheme.typography.labelMedium
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun TripMetricTile(
+    label: String,
+    value: String,
+    modifier: Modifier = Modifier
+) {
+    Column(
+        modifier = modifier
+            .clip(RoundedCornerShape(10.dp))
+            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f))
+            .border(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f), RoundedCornerShape(10.dp))
+            .padding(horizontal = 8.dp, vertical = 6.dp)
+    ) {
+        Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(
+            value,
+            fontFamily = DigitalSpeedFontFamily,
+            fontSize = 18.sp,
+            fontWeight = FontWeight.Bold,
+            color = MaterialTheme.colorScheme.onSurface,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
+    }
+}
+
+@Composable
 private fun FuelLogTab(
     currentOdoKm: Double?,
     fuelLogs: List<FuelLogEntity>,

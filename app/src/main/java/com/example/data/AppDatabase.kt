@@ -185,6 +185,7 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun steeringMappingDao(): SteeringMappingDao
     abstract fun manualContactDao(): ManualContactDao
     abstract fun appPreferenceDao(): AppPreferenceDao
+    abstract fun tpmsHistoryDao(): TpmsHistoryDao
 
     companion object {
         @Volatile

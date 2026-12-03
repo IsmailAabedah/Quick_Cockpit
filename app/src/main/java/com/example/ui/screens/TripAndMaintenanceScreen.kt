@@ -55,6 +55,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.data.FuelLogEntity
+import com.example.data.FuelAnalyticsCalculator
 import com.example.data.MaintenanceEntity
 import com.example.data.TripEntity
 import com.example.model.AppLanguage
@@ -74,322 +75,6 @@ import com.example.ui.theme.DigitalSpeedFontFamily
 import com.example.ui.theme.NumeralFormatter
 import java.util.Locale
 
-@Composable
-fun TripAndMaintenanceScreen(
-    vehicleState: VehicleState,
-    liveTrip: LiveTripMetrics,
-    tripHistory: List<TripEntity>,
-    fuelLogs: List<FuelLogEntity>,
-    maintenanceItems: List<MaintenanceEntity>,
-    factoryReminders: List<FactoryMaintenanceReminder>,
-    zeroToHundredMs: Long?,
-    settings: LauncherSettings,
-    strings: CockpitStrings,
-    onStartTrip: () -> Unit,
-    onEndTrip: () -> Unit,
-    onResetTrip: () -> Unit,
-    onArmZeroToHundred: () -> Unit,
-    onClearTrips: () -> Unit,
-    onAddFuelLog: (Double, Double?, Double, Boolean, String) -> Unit,
-    onDeleteFuelLog: (Long) -> Unit,
-    onUpdateMaintenance: (MaintenanceEntity) -> Unit,
-    onMarkServiced: (MaintenanceEntity) -> Unit,
-    modifier: Modifier = Modifier
-) {
-    var selectedTab by remember { mutableIntStateOf(0) } // 0=Trips, 1=Fuel, 2=Maintenance
-    val metrics = LocalCockpitMetrics.current
-
-    val currentOdoKm = when (settings.odometerPreference) {
-        OdometerPreference.BCM_ONLY -> vehicleState.odometerBcmKm.value
-        OdometerPreference.ICM_ONLY -> vehicleState.odometerIcmKm.value
-        OdometerPreference.AUTO_ICM_FIRST -> vehicleState.odometerIcmKm.value ?: vehicleState.odometerBcmKm.value
-    }
-
-    Column(modifier = modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(metrics.sectionGap)) {
-        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            CockpitSegmentedTab(
-                label = strings.tripCurrent,
-                selected = selectedTab == 0,
-                onClick = { selectedTab = 0 },
-                leadingIcon = { Icon(Icons.Filled.Route, null, Modifier.size(16.dp)) },
-                modifier = Modifier.testTag("tab_trips")
-            )
-            CockpitSegmentedTab(
-                label = strings.fuelLogTitle,
-                selected = selectedTab == 1,
-                onClick = { selectedTab = 1 },
-                leadingIcon = { Icon(Icons.Filled.LocalGasStation, null, Modifier.size(16.dp)) },
-                modifier = Modifier.testTag("tab_fuel")
-            )
-            CockpitSegmentedTab(
-                label = strings.maintenanceTitle,
-                selected = selectedTab == 2,
-                onClick = { selectedTab = 2 },
-                leadingIcon = { Icon(Icons.Filled.Build, null, Modifier.size(16.dp)) },
-                modifier = Modifier.testTag("tab_maintenance")
-            )
-        }
-
-        Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
-            when (selectedTab) {
-                0 -> TripsTab(
-                    vehicleState = vehicleState,
-                    liveTrip = liveTrip,
-                    tripHistory = tripHistory,
-                    zeroToHundredMs = zeroToHundredMs,
-                    settings = settings,
-                    strings = strings,
-                    onStartTrip = onStartTrip,
-                    onEndTrip = onEndTrip,
-                    onResetTrip = onResetTrip,
-                    onArmZeroToHundred = onArmZeroToHundred,
-                    onClearTrips = onClearTrips
-                )
-                1 -> FuelLogTab(
-                    currentOdoKm = currentOdoKm,
-                    fuelLogs = fuelLogs,
-                    settings = settings,
-                    strings = strings,
-                    onAddFuelLog = onAddFuelLog,
-                    onDeleteFuelLog = onDeleteFuelLog
-                )
-                else -> MaintenanceTab(
-                    currentOdoKm = currentOdoKm,
-                    items = maintenanceItems,
-                    factoryReminders = factoryReminders,
-                    settings = settings,
-                    strings = strings,
-                    onUpdateItem = onUpdateMaintenance,
-                    onMarkServiced = onMarkServiced
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun TripsTab(
-    vehicleState: VehicleState,
-    liveTrip: LiveTripMetrics,
-    tripHistory: List<TripEntity>,
-    zeroToHundredMs: Long?,
-    settings: LauncherSettings,
-    strings: CockpitStrings,
-    onStartTrip: () -> Unit,
-    onEndTrip: () -> Unit,
-    onResetTrip: () -> Unit,
-    onArmZeroToHundred: () -> Unit,
-    onClearTrips: () -> Unit
-) {
-    val lang = settings.language
-    val metrics = LocalCockpitMetrics.current
-    val compact = metrics.isCompactHeadUnit
-    val primary = MaterialTheme.colorScheme.primary
-
-    Row(modifier = Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(metrics.sectionGap)) {
-        CockpitGlassCard(
-            modifier = Modifier.weight(1f).fillMaxHeight(),
-            accentColor = primary,
-            highlighted = liveTrip.isActive,
-            contentPadding = if (compact) 10.dp else 12.dp
-        ) {
-            Column(
-                modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(if (compact) 6.dp else 8.dp)
-            ) {
-                CockpitSectionHeader(
-                    title = strings.tripCurrent,
-                    badge = if (liveTrip.isActive) strings.liveBadge else null,
-                    badgeColor = CockpitColors.StatusGood
-                )
-
-                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    TripMetricTile(
-                        label = strings.tripDistance,
-                        value = NumeralFormatter.formatDigits(String.format(Locale.US, "%.1f km", liveTrip.distanceKm), settings.numeralStyle),
-                        modifier = Modifier.weight(1f)
-                    )
-                    TripMetricTile(
-                        label = strings.tripAvgSpeed,
-                        value = NumeralFormatter.formatDigits(String.format(Locale.US, "%.0f", liveTrip.averageSpeedKmh), settings.numeralStyle),
-                        modifier = Modifier.weight(1f)
-                    )
-                    TripMetricTile(
-                        label = strings.tripMaxSpeed,
-                        value = NumeralFormatter.formatDigits("${liveTrip.maxSpeedKmh}", settings.numeralStyle),
-                        modifier = Modifier.weight(1f)
-                    )
-                }
-
-                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    TripMetricTile(
-                        label = strings.tripIgnitionTime,
-                        value = NumeralFormatter.formatDuration(liveTrip.ignitionElapsedSec, settings.numeralStyle),
-                        modifier = Modifier.weight(1f)
-                    )
-                    TripMetricTile(
-                        label = strings.tripEngineTime,
-                        value = NumeralFormatter.formatDuration(liveTrip.engineRunningSec, settings.numeralStyle),
-                        modifier = Modifier.weight(1f)
-                    )
-                }
-
-                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    if (!liveTrip.isActive) {
-                        Button(onClick = onStartTrip, modifier = Modifier.weight(1f).height(42.dp)) { Text(strings.startTripBtn, maxLines = 1) }
-                    } else {
-                        OutlinedButton(onClick = onEndTrip, modifier = Modifier.weight(1f).height(42.dp)) { Text(strings.endTripBtn, maxLines = 1) }
-                    }
-                    OutlinedButton(onClick = onResetTrip, modifier = Modifier.weight(1f).height(42.dp)) { Text(strings.resetTripBtn, maxLines = 1) }
-                }
-
-                val isStopped = (vehicleState.speedKmh.value ?: -1) == 0
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(11.dp))
-                        .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f))
-                        .border(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f), RoundedCornerShape(11.dp))
-                        .padding(horizontal = 10.dp, vertical = 7.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(strings.zeroToHundredTitle, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
-                        Text(
-                            text = zeroToHundredMs?.let {
-                                NumeralFormatter.formatDigits(String.format(Locale.US, "%.2f s", it / 1000.0), settings.numeralStyle)
-                            } ?: if (isStopped) {
-                                when (lang) {
-                                    AppLanguage.AR -> "جاهز عند التوقف التام (0)"
-                                    AppLanguage.EN -> "Ready at 0 km/h"
-                                    AppLanguage.FA -> "آماده در سرعت ۰"
-                                }
-                            } else {
-                                when (lang) {
-                                    AppLanguage.AR -> "أوقف السيارة للتجهيز"
-                                    AppLanguage.EN -> "Stop car to arm"
-                                    AppLanguage.FA -> "برای آماده‌سازی متوقف شوید"
-                                }
-                            },
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = primary,
-                            fontWeight = FontWeight.SemiBold,
-                            maxLines = 1
-                        )
-                    }
-                    OutlinedButton(onClick = onArmZeroToHundred, enabled = isStopped, contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp)) {
-                        Icon(Icons.Filled.Timer, null, Modifier.size(16.dp))
-                        Spacer(Modifier.width(4.dp))
-                        Text(strings.armZeroToHundredBtn, maxLines = 1)
-                    }
-                }
-
-                val parkedTrip = tripHistory.firstOrNull { it.endLat != null && it.endLon != null }
-                if (parkedTrip != null) {
-                    val gpsPrefix = when (lang) {
-                        AppLanguage.AR -> "آخر موقع ركن GPS"
-                        AppLanguage.EN -> "Last Parking GPS"
-                        AppLanguage.FA -> "آخرین موقعیت پارک GPS"
-                    }
-                    Text(
-                        text = "$gpsPrefix: ${String.format(Locale.US, "%.5f, %.5f", parkedTrip.endLat, parkedTrip.endLon)}",
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-            }
-        }
-
-        CockpitGlassCard(
-            modifier = Modifier.weight(1.08f).fillMaxHeight(),
-            contentPadding = if (compact) 10.dp else 12.dp
-        ) {
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                CockpitSectionHeader(title = strings.tripHistory, badge = "${tripHistory.size}", modifier = Modifier.weight(1f))
-                if (tripHistory.isNotEmpty()) {
-                    TextButton(onClick = onClearTrips) { Text(strings.clearHistoryBtn) }
-                }
-            }
-            Spacer(Modifier.height(6.dp))
-            if (tripHistory.isEmpty()) {
-                Box(modifier = Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
-                    Text(strings.unavailable, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-            } else {
-                LazyColumn(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    items(tripHistory, key = { it.id }) { trip ->
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clip(RoundedCornerShape(10.dp))
-                                .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f))
-                                .border(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f), RoundedCornerShape(10.dp))
-                                .padding(horizontal = 10.dp, vertical = 7.dp),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = NumeralFormatter.formatDate(trip.startTimeMs, settings.calendarType, settings.language, settings.numeralStyle),
-                                    fontWeight = FontWeight.Bold,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                                Text(
-                                    text = "${strings.tripIgnitionTime}: ${NumeralFormatter.formatDuration(trip.ignitionDurationSec, settings.numeralStyle)} | ${strings.tripEngineTime}: ${NumeralFormatter.formatDuration(trip.engineRunningDurationSec, settings.numeralStyle)}",
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                            }
-                            Column(horizontalAlignment = Alignment.End) {
-                                Text(
-                                    text = NumeralFormatter.formatDigits(String.format(Locale.US, "%.1f km", trip.distanceKm), settings.numeralStyle),
-                                    fontWeight = FontWeight.Bold,
-                                    color = primary
-                                )
-                                Text(
-                                    text = "${strings.tripMaxSpeed}: ${NumeralFormatter.formatDigits("${trip.maxSpeedKmh}", settings.numeralStyle)}",
-                                    style = MaterialTheme.typography.labelMedium
-                                )
-                            }
-                        }
-                    }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun TripMetricTile(
-    label: String,
-    value: String,
-    modifier: Modifier = Modifier
-) {
-    Column(
-        modifier = modifier
-            .clip(RoundedCornerShape(10.dp))
-            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f))
-            .border(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f), RoundedCornerShape(10.dp))
-            .padding(horizontal = 8.dp, vertical = 6.dp)
-    ) {
-        Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        Text(
-            value,
-            fontFamily = DigitalSpeedFontFamily,
-            fontSize = 18.sp,
-            fontWeight = FontWeight.Bold,
-            color = MaterialTheme.colorScheme.onSurface,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis
-        )
-    }
-}
-
-@Composable
 private fun FuelLogTab(
     currentOdoKm: Double?,
     fuelLogs: List<FuelLogEntity>,
@@ -407,18 +92,15 @@ private fun FuelLogTab(
     }
     var fullTank by remember { mutableStateOf(true) }
     var noteText by remember { mutableStateOf("") }
+    var selectedPeriod by remember { mutableIntStateOf(0) }
 
-    val fullSorted = remember(fuelLogs) {
-        fuelLogs.filter { it.fullTank }.sortedBy { it.odometerKm }
+    val periodDays = when (selectedPeriod) {
+        0 -> 30
+        1 -> 90
+        else -> null
     }
-    val avgLPer100 = remember(fullSorted) {
-        if (fullSorted.size >= 2) {
-            val first = fullSorted.first()
-            val last = fullSorted.last()
-            val km = last.odometerKm - first.odometerKm
-            val totalLiters = fullSorted.drop(1).sumOf { it.liters }
-            if (km > 10.0) (totalLiters / km) * 100.0 else null
-        } else null
+    val analytics = remember(fuelLogs, selectedPeriod) {
+        FuelAnalyticsCalculator.summarize(fuelLogs, periodDays)
     }
 
     val litersLabel = when (lang) { AppLanguage.AR -> "اللتر"; AppLanguage.EN -> "Liters"; AppLanguage.FA -> "لیتر" }
@@ -427,7 +109,29 @@ private fun FuelLogTab(
     val noteLabel = when (lang) { AppLanguage.AR -> "ملاحظة"; AppLanguage.EN -> "Note"; AppLanguage.FA -> "یادداشت" }
     val fullLabel = when (lang) { AppLanguage.AR -> "تعبئة كاملة"; AppLanguage.EN -> "Full tank"; AppLanguage.FA -> "باک پر" }
     val saveLabel = when (lang) { AppLanguage.AR -> "حفظ"; AppLanguage.EN -> "Save"; AppLanguage.FA -> "ذخیره" }
-    val avgLabel = when (lang) { AppLanguage.AR -> "متوسط الاستهلاك"; AppLanguage.EN -> "Avg Consumption"; AppLanguage.FA -> "مصرف میانگین" }
+    val analyticsTitle = when (lang) {
+        AppLanguage.AR -> "إحصائيات الوقود وتكلفة الاستخدام"
+        AppLanguage.EN -> "Fuel & Running Cost"
+        AppLanguage.FA -> "آمار سوخت و هزینه استفاده"
+    }
+    val totalCostLabel = when (lang) { AppLanguage.AR -> "إجمالي التكلفة"; AppLanguage.EN -> "Total cost"; AppLanguage.FA -> "هزینه کل" }
+    val totalLitersLabel = when (lang) { AppLanguage.AR -> "إجمالي اللترات"; AppLanguage.EN -> "Fuel volume"; AppLanguage.FA -> "مجموع لیتر" }
+    val avgLabel = when (lang) { AppLanguage.AR -> "متوسط الاستهلاك"; AppLanguage.EN -> "Avg. consumption"; AppLanguage.FA -> "مصرف میانگین" }
+    val costPerKmLabel = when (lang) { AppLanguage.AR -> "تكلفة الكيلومتر"; AppLanguage.EN -> "Cost per km"; AppLanguage.FA -> "هزینه هر کیلومتر" }
+    val range30 = when (lang) { AppLanguage.AR -> "30 يوماً"; AppLanguage.EN -> "30 days"; AppLanguage.FA -> "۳۰ روز" }
+    val range90 = when (lang) { AppLanguage.AR -> "90 يوماً"; AppLanguage.EN -> "90 days"; AppLanguage.FA -> "۹۰ روز" }
+    val rangeAll = when (lang) { AppLanguage.AR -> "الكل"; AppLanguage.EN -> "All"; AppLanguage.FA -> "همه" }
+    val historyTitle = when (lang) { AppLanguage.AR -> "سجل التعبئة"; AppLanguage.EN -> "Refill history"; AppLanguage.FA -> "تاریخچه سوخت‌گیری" }
+    val noAnalytics = when (lang) {
+        AppLanguage.AR -> "أضف سجلات التعبئة لتظهر إحصائيات الاستهلاك والتكلفة"
+        AppLanguage.EN -> "Add refills to build your fuel and cost statistics"
+        AppLanguage.FA -> "برای نمایش آمار، سوخت‌گیری‌ها را ثبت کنید"
+    }
+    val unavailableValue = "—"
+
+    fun formatValue(value: Double?, suffix: String = ""): String =
+        value?.let { NumeralFormatter.formatDigits(String.format(Locale.US, "%.1f", it), settings.numeralStyle) + suffix }
+            ?: unavailableValue
 
     Row(modifier = Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(metrics.sectionGap)) {
         CockpitGlassCard(
@@ -456,8 +160,9 @@ private fun FuelLogTab(
                         onClick = {
                             val l = litersText.toDoubleOrNull()
                             val o = odoText.toDoubleOrNull()
-                            if (l != null && l > 0 && o != null && o >= 0) {
-                                onAddFuelLog(l, costText.toDoubleOrNull(), o, fullTank, noteText.trim())
+                            val cost = costText.toDoubleOrNull()
+                            if (l != null && l > 0 && o != null && o >= 0 && (cost == null || cost >= 0)) {
+                                onAddFuelLog(l, cost, o, fullTank, noteText.trim())
                                 litersText = ""
                                 costText = ""
                                 noteText = ""
@@ -471,12 +176,15 @@ private fun FuelLogTab(
                         Text(saveLabel)
                     }
                 }
-                avgLPer100?.let { avg ->
-                    CockpitStatusPill(
-                        label = "$avgLabel: ${NumeralFormatter.formatDigits(String.format(Locale.US, "%.1f L/100km", avg), settings.numeralStyle)}",
-                        color = CockpitColors.StatusGood
-                    )
-                }
+                Text(
+                    text = when (lang) {
+                        AppLanguage.AR -> "تُحسب كفاءة الاستهلاك بين تعبئتين كاملتين، وتُحسب تكلفة الكيلومتر من سجلات التكلفة والمسافة المسجلة."
+                        AppLanguage.EN -> "Consumption uses full-tank intervals. Cost/km uses recorded refill costs and odometer span."
+                        AppLanguage.FA -> "مصرف از فاصله بین دو باک کامل محاسبه می‌شود."
+                    },
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
             }
         }
 
@@ -484,46 +192,118 @@ private fun FuelLogTab(
             modifier = Modifier.weight(1.02f).fillMaxHeight(),
             contentPadding = metrics.cardPadding
         ) {
-            CockpitSectionHeader(title = strings.fuelLogTitle, badge = "${fuelLogs.size}")
-            Spacer(Modifier.height(6.dp))
-            if (fuelLogs.isEmpty()) {
-                Box(modifier = Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
-                    Text(strings.unavailable, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Column(
+                modifier = Modifier.fillMaxSize(),
+                verticalArrangement = Arrangement.spacedBy(5.dp)
+            ) {
+                CockpitSectionHeader(title = analyticsTitle, badge = "\${analytics.entryCount}")
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(5.dp)
+                ) {
+                    CockpitSegmentedTab(label = range30, selected = selectedPeriod == 0, onClick = { selectedPeriod = 0 }, modifier = Modifier.weight(1f))
+                    CockpitSegmentedTab(label = range90, selected = selectedPeriod == 1, onClick = { selectedPeriod = 1 }, modifier = Modifier.weight(1f))
+                    CockpitSegmentedTab(label = rangeAll, selected = selectedPeriod == 2, onClick = { selectedPeriod = 2 }, modifier = Modifier.weight(0.75f))
                 }
-            } else {
-                LazyColumn(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    items(fuelLogs, key = { it.id }) { log ->
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clip(RoundedCornerShape(10.dp))
-                                .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f))
-                                .padding(horizontal = 10.dp, vertical = 6.dp),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = "${NumeralFormatter.formatDigits(String.format(Locale.US, "%.1f L", log.liters), settings.numeralStyle)} @ ${NumeralFormatter.formatDigits(String.format(Locale.US, "%.0f km", log.odometerKm), settings.numeralStyle)}",
-                                    fontWeight = FontWeight.Bold
-                                )
-                                Text(
-                                    text = NumeralFormatter.formatDate(log.timestampMs, settings.calendarType, settings.language, settings.numeralStyle) +
-                                        if (log.note.isNotBlank()) " • ${log.note}" else "",
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                            }
-                            IconButton(onClick = { onDeleteFuelLog(log.id) }, modifier = Modifier.size(40.dp)) {
-                                Icon(Icons.Filled.Delete, contentDescription = strings.uninstallLabel, modifier = Modifier.size(18.dp))
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                    FuelAnalyticsMetric(
+                        label = totalCostLabel,
+                        value = analytics.totalCost?.let { NumeralFormatter.formatDigits(String.format(Locale.US, "%.0f", it), settings.numeralStyle) } ?: unavailableValue,
+                        modifier = Modifier.weight(1f)
+                    )
+                    FuelAnalyticsMetric(
+                        label = totalLitersLabel,
+                        value = formatValue(analytics.totalLiters, " L"),
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                    FuelAnalyticsMetric(
+                        label = avgLabel,
+                        value = analytics.averageConsumptionLPer100Km?.let { NumeralFormatter.formatDigits(String.format(Locale.US, "%.1f", it), settings.numeralStyle) + " L/100" } ?: unavailableValue,
+                        modifier = Modifier.weight(1f)
+                    )
+                    FuelAnalyticsMetric(
+                        label = costPerKmLabel,
+                        value = analytics.costPerKm?.let { NumeralFormatter.formatDigits(String.format(Locale.US, "%.2f", it), settings.numeralStyle) } ?: unavailableValue,
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+                if (analytics.entryCount == 0) {
+                    Text(noAnalytics, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    CockpitSectionHeader(title = historyTitle, badge = "\${fuelLogs.size}")
+                    Text(
+                        text = when (lang) { AppLanguage.AR -> "الأحدث أولاً"; AppLanguage.EN -> "Newest first"; AppLanguage.FA -> "جدیدترین" },
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                if (fuelLogs.isEmpty()) {
+                    Box(modifier = Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+                        Text(strings.unavailable, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                } else {
+                    LazyColumn(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                        items(fuelLogs.sortedByDescending { it.timestampMs }, key = { it.id }) { log ->
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(10.dp))
+                                    .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f))
+                                    .padding(horizontal = 8.dp, vertical = 5.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = "\${NumeralFormatter.formatDigits(String.format(Locale.US, "%.1f L", log.liters), settings.numeralStyle)} @ \${NumeralFormatter.formatDigits(String.format(Locale.US, "%.0f km", log.odometerKm), settings.numeralStyle)}",
+                                        fontWeight = FontWeight.Bold,
+                                        style = MaterialTheme.typography.labelLarge,
+                                        maxLines = 1
+                                    )
+                                    Text(
+                                        text = (log.cost?.let { NumeralFormatter.formatDigits(String.format(Locale.US, "%.0f", it), settings.numeralStyle) } ?: unavailableValue) +
+                                            " • " + NumeralFormatter.formatDate(log.timestampMs, settings.calendarType, settings.language, settings.numeralStyle) +
+                                            if (log.note.isNotBlank()) " • \${log.note}" else "",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                                IconButton(onClick = { onDeleteFuelLog(log.id) }, modifier = Modifier.size(36.dp)) {
+                                    Icon(Icons.Filled.Delete, contentDescription = strings.uninstallLabel, modifier = Modifier.size(17.dp))
+                                }
                             }
                         }
                     }
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun FuelAnalyticsMetric(
+    label: String,
+    value: String,
+    modifier: Modifier = Modifier
+) {
+    Column(
+        modifier = modifier
+            .clip(RoundedCornerShape(9.dp))
+            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.42f))
+            .padding(horizontal = 7.dp, vertical = 5.dp),
+        verticalArrangement = Arrangement.Center
+    ) {
+        Text(label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(value, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 

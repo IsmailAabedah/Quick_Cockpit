@@ -68,7 +68,7 @@ import com.example.ui.theme.NumeralFormatter
 @Composable
 fun VehicleDetailsScreen(
     vehicleState: VehicleState,
-    tpmsHistory: List<TpmsHistoryEntity>,
+    tpmsHistory: List<TpmsHistoryEntity> = emptyList(),
     obdState: ObdDiagnosticState,
     settings: LauncherSettings,
     strings: CockpitStrings,

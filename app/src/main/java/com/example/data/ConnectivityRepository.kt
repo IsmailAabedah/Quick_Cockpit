@@ -195,23 +195,7 @@ class ConnectivityRepository(
         } catch (_: Throwable) {
         }
 
-        val hasFineLoc = ContextCompat.checkSelfPermission(
-            context, Manifest.permission.ACCESS_FINE_LOCATION
-        ) == PackageManager.PERMISSION_GRANTED
-        if (hasFineLoc) {
-            try {
-                // Keep receiving fixes while stationary too. A non-zero distance threshold
-                // suppresses callbacks when parked, causing the four-second freshness window
-                // to expire even though the GPS receiver is still tracking the same position.
-                locationManager?.requestLocationUpdates(
-                    LocationManager.GPS_PROVIDER,
-                    2_000L,
-                    0f,
-                    locationListener
-                )
-            } catch (_: Throwable) {
-            }
-        }
+        refreshGpsTracking()
         try {
             val cr = context.contentResolver
             Settings.System.getUriFor(Settings.System.SCREEN_BRIGHTNESS)?.let {
@@ -245,6 +229,35 @@ class ConnectivityRepository(
             context.contentResolver.unregisterContentObserver(brightnessObserver)
         } catch (_: Throwable) {
         }
+    }
+
+    /**
+     * Re-register after the user grants or changes location permission.
+     * A zero distance threshold keeps the stationary position fresh without using network data.
+     */
+    @SuppressLint("MissingPermission")
+    fun refreshGpsTracking() {
+        try {
+            locationManager?.removeUpdates(locationListener)
+        } catch (_: Throwable) {
+        }
+        val hasFineLoc = ContextCompat.checkSelfPermission(
+            context, Manifest.permission.ACCESS_FINE_LOCATION
+        ) == PackageManager.PERMISSION_GRANTED
+        if (hasFineLoc) {
+            try {
+                locationManager?.requestLocationUpdates(
+                    LocationManager.GPS_PROVIDER,
+                    2_000L,
+                    0f,
+                    locationListener
+                )
+            } catch (_: Throwable) {
+            }
+        } else {
+            clearGpsSignals()
+        }
+        refreshState()
     }
 
     @SuppressLint("MissingPermission")

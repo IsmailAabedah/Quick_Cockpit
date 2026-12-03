@@ -6,7 +6,19 @@ enum class DashboardLayoutType {
     CLASSIC_AUTOMOTIVE,
     MINIMAL_DRIVE,
     INFORMATION_TRIP,
-    WIDE_MEDIA
+    WIDE_MEDIA,
+    CUSTOM_LAYOUT
+}
+
+/** Dashboard modules the owner can show and arrange on the custom home screen. */
+enum class HomeDashboardModule {
+    SPEED,
+    VEHICLE,
+    SENSORS,
+    MEDIA,
+    NAVIGATION,
+    TRIP,
+    PINNED_APPS
 }
 
 enum class ThemePalette {
@@ -118,6 +130,7 @@ data class LauncherSettings(
     val homeShowSensors: Boolean = true,
     val homeShowNavShortcut: Boolean = true,
     val homeShowPinnedApps: Boolean = true,
+    val homeModuleOrder: List<HomeDashboardModule> = HomeDashboardModule.entries.toList(),
     val useSimulationMode: Boolean = false,
     val autoDetectMediaSource: Boolean = true,
     val preferredMediaSource: MediaSourceType = MediaSourceType.RADIO,

@@ -1,6 +1,8 @@
 package com.example
 
+import android.Manifest
 import android.content.BroadcastReceiver
+import android.content.pm.PackageManager
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
@@ -146,6 +148,19 @@ class MainActivity : ComponentActivity() {
 @Composable
 fun CockpitRoot(viewModel: CockpitViewModel) {
     val settings by viewModel.settings.collectAsStateWithLifecycle()
+    val appContext = LocalContext.current
+    var hasGpsPermission by remember {
+        androidx.compose.runtime.mutableStateOf(
+            ContextCompat.checkSelfPermission(appContext, Manifest.permission.ACCESS_FINE_LOCATION) ==
+                PackageManager.PERMISSION_GRANTED
+        )
+    }
+    val gpsPermissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        hasGpsPermission = granted
+        viewModel.refreshGpsTracking()
+    }
     val vehicleState by viewModel.vehicleState.collectAsStateWithLifecycle()
     val tpmsHistory by viewModel.tpmsHistory.collectAsStateWithLifecycle()
     val mediaState by viewModel.mediaState.collectAsStateWithLifecycle()
@@ -366,6 +381,7 @@ fun CockpitRoot(viewModel: CockpitViewModel) {
                                             navApps = navApps,
                                             savedDestinations = savedNavigationDestinations,
                                             connectivity = connectivity,
+                                            hasGpsPermission = hasGpsPermission,
                                             vehicleState = vehicleState,
                                             liveTrip = liveTrip,
                                             settings = settings,
@@ -375,6 +391,9 @@ fun CockpitRoot(viewModel: CockpitViewModel) {
                                             onSelectPreferredNav = { viewModel.selectPreferredNavPackage(it) },
                                             onLaunchPhoneLink = { viewModel.launchEasyConnected(7) },
                                             onOpenGpsSettings = { viewModel.openLocationSettings() },
+                                            onRequestGpsPermission = {
+                                                gpsPermissionLauncher.launch(Manifest.permission.ACCESS_FINE_LOCATION)
+                                            },
                                             onLaunchSearch = { query, lat, lon -> viewModel.launchNavigationSearch(query, lat, lon) },
                                             onLaunchCurrentLocation = { viewModel.launchCurrentGpsLocation() },
                                             onLaunchSavedDestination = { lat, lon, label ->

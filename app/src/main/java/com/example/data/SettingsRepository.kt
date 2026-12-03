@@ -439,14 +439,20 @@ class SettingsRepository(
         val entries = root.optJSONArray("entries") ?: throw IllegalArgumentException("Missing settings")
         require(entries.length() in 1..200) { "Invalid settings entry count" }
 
-        val knownKeys = knownPreferenceKeyNames()
+        // Ensure every supported key has a persisted typed default; this gives us a strict
+        // name-to-type allowlist and rejects edited or mismatched backup values safely.
+        update { it }
+        val expectedTypes = context.cockpitDataStore.data.first().asMap().mapValues { (_, value) ->
+            backupValueType(value)
+        }
         val parsed = mutableListOf<Pair<String, Pair<String, String>>>()
         for (index in 0 until entries.length()) {
             val item = entries.optJSONObject(index) ?: continue
             val name = item.optString("key")
             val type = item.optString("type")
             val value = item.optString("value")
-            if (name !in knownKeys || name.isBlank() || name.length > 100 || value.length > 10_000) continue
+            if (name.isBlank() || name.length > 100 || value.length > 10_000) continue
+            if (expectedTypes[name] != type) continue
             val valid = when (type) {
                 "string" -> true
                 "boolean" -> value == "true" || value == "false"
@@ -485,14 +491,15 @@ class SettingsRepository(
         }
     }
 
-    private fun knownPreferenceKeyNames(): Set<String> =
-        Keys::class.java.declaredFields.mapNotNull { field ->
-            if (!Preferences.Key::class.java.isAssignableFrom(field.type)) return@mapNotNull null
-            runCatching {
-                field.isAccessible = true
-                (field.get(Keys) as? Preferences.Key<*>)?.name
-            }.getOrNull()
-        }.toSet()
+    private fun backupValueType(value: Any): String = when (value) {
+        is String -> "string"
+        is Boolean -> "boolean"
+        is Int -> "int"
+        is Long -> "long"
+        is Float -> "float"
+        is Double -> "double"
+        else -> "unsupported"
+    }
 
     suspend fun resetDefaults() {
         context.cockpitDataStore.edit { it.clear() }

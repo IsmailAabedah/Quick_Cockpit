@@ -142,6 +142,7 @@ internal fun PremiumHomeDashboard(
         val columns = when {
             moduleOrder.size <= 1 -> 1
             moduleOrder.size <= 2 -> 2
+            moduleOrder.size == 3 -> 3
             layoutType == DashboardLayoutType.WIDE_MEDIA || layoutType == DashboardLayoutType.MINIMAL_DRIVE -> 2
             moduleOrder.size <= 4 -> 2
             else -> 3

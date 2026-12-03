@@ -72,6 +72,7 @@ class CockpitViewModel(application: Application) : AndroidViewModel(application)
     val weather = app.weatherRepository.weather
     val apps = app.appCatalogRepository.apps
     val navApps = app.appCatalogRepository.navApps
+    val savedNavigationDestinations = app.navigationRepository.destinations
     val phoneLinkApp = app.appCatalogRepository.phoneLinkApp
     val liveTrip = app.tripRepository.liveTrip
     val tripHistory = app.tripRepository.tripHistory.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
@@ -669,6 +670,43 @@ class CockpitViewModel(application: Application) : AndroidViewModel(application)
 
     fun selectPreferredNavPackage(packageName: String) {
         updateSettings { it.copy(preferredNavPackage = packageName) }
+    }
+
+    fun launchNavigationSearch(query: String, latitude: Double? = null, longitude: Double? = null) {
+        val launched = if (latitude != null && longitude != null) {
+            app.appCatalogRepository.launchNearbyNavigationSearch(
+                query = query,
+                preferredPackage = settings.value.preferredNavPackage,
+                latitude = latitude,
+                longitude = longitude
+            )
+        } else {
+            app.appCatalogRepository.launchNavigationSearch(
+                query = query,
+                preferredPackage = settings.value.preferredNavPackage
+            )
+        }
+        if (!launched) _toastMessage.tryEmit(currentStrings().toastNoNavApp)
+    }
+
+    fun launchSavedNavigationDestination(latitude: Double, longitude: Double, label: String) {
+        if (!app.appCatalogRepository.launchNavigationCoordinates(
+                latitude = latitude,
+                longitude = longitude,
+                label = label,
+                preferredPackage = settings.value.preferredNavPackage
+            )
+        ) {
+            _toastMessage.tryEmit(currentStrings().toastNoNavApp)
+        }
+    }
+
+    fun saveNavigationDestination(name: String, latitude: Double, longitude: Double): Boolean {
+        return app.navigationRepository.saveDestination(name, latitude, longitude)
+    }
+
+    fun deleteNavigationDestination(id: String) {
+        app.navigationRepository.deleteDestination(id)
     }
 
     fun launchEasyConnected(appType: Int = 7) {

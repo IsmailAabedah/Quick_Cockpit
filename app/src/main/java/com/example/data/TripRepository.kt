@@ -37,18 +37,20 @@ internal fun calculateTripElapsedSeconds(
     return maxOf(ignitionElapsedSec.coerceAtLeast(0L), elapsedFromStartSec)
 }
 
+internal fun calculateAverageSpeedKmh(distanceKm: Double, elapsedSeconds: Long): Double {
+    if (!distanceKm.isFinite() || distanceKm <= 0.0 || elapsedSeconds <= 0L) return 0.0
+    val average = distanceKm * 3_600.0 / elapsedSeconds
+    return average.takeIf { it.isFinite() && it >= 0.0 } ?: 0.0
+}
+
 internal fun calculateTripAverageSpeedKmh(
     distanceKm: Double,
     ignitionElapsedSec: Long,
     tripStartTimeMs: Long,
     nowMs: Long
 ): Double {
-    if (!distanceKm.isFinite() || distanceKm <= 0.0) return 0.0
     val elapsedSeconds = calculateTripElapsedSeconds(ignitionElapsedSec, tripStartTimeMs, nowMs)
-    if (elapsedSeconds <= 0L) return 0.0
-
-    val average = distanceKm * 3_600.0 / elapsedSeconds
-    return average.takeIf { it.isFinite() && it >= 0.0 } ?: 0.0
+    return calculateAverageSpeedKmh(distanceKm, elapsedSeconds)
 }
 
 /**
@@ -377,11 +379,9 @@ class TripRepository(
             tripStartTimeMs = trip.startTimeMs,
             nowMs = endedAtMs
         )
-        val finalAverageSpeedKmh = calculateTripAverageSpeedKmh(
+        val finalAverageSpeedKmh = calculateAverageSpeedKmh(
             distanceKm = trip.distanceKm,
-            ignitionElapsedSec = finalElapsedSeconds,
-            tripStartTimeMs = 0L,
-            nowMs = 0L
+            elapsedSeconds = finalElapsedSeconds
         )
         val closed = trip.copy(
             endTimeMs = endedAtMs,

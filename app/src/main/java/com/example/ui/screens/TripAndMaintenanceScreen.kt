@@ -196,7 +196,7 @@ private fun FuelLogTab(
                 modifier = Modifier.fillMaxSize(),
                 verticalArrangement = Arrangement.spacedBy(5.dp)
             ) {
-                CockpitSectionHeader(title = analyticsTitle, badge = "\${analytics.entryCount}")
+                CockpitSectionHeader(title = analyticsTitle, badge = "${analytics.entryCount}")
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(5.dp)
@@ -237,7 +237,7 @@ private fun FuelLogTab(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
-                    CockpitSectionHeader(title = historyTitle, badge = "\${fuelLogs.size}")
+                    CockpitSectionHeader(title = historyTitle, badge = "${fuelLogs.size}")
                     Text(
                         text = when (lang) { AppLanguage.AR -> "الأحدث أولاً"; AppLanguage.EN -> "Newest first"; AppLanguage.FA -> "جدیدترین" },
                         style = MaterialTheme.typography.labelSmall,
@@ -262,7 +262,7 @@ private fun FuelLogTab(
                             ) {
                                 Column(modifier = Modifier.weight(1f)) {
                                     Text(
-                                        text = "\${NumeralFormatter.formatDigits(String.format(Locale.US, "%.1f L", log.liters), settings.numeralStyle)} @ \${NumeralFormatter.formatDigits(String.format(Locale.US, "%.0f km", log.odometerKm), settings.numeralStyle)}",
+                                        text = "${NumeralFormatter.formatDigits(String.format(Locale.US, "%.1f L", log.liters), settings.numeralStyle)} @ ${NumeralFormatter.formatDigits(String.format(Locale.US, "%.0f km", log.odometerKm), settings.numeralStyle)}",
                                         fontWeight = FontWeight.Bold,
                                         style = MaterialTheme.typography.labelLarge,
                                         maxLines = 1
@@ -270,7 +270,7 @@ private fun FuelLogTab(
                                     Text(
                                         text = (log.cost?.let { NumeralFormatter.formatDigits(String.format(Locale.US, "%.0f", it), settings.numeralStyle) } ?: unavailableValue) +
                                             " • " + NumeralFormatter.formatDate(log.timestampMs, settings.calendarType, settings.language, settings.numeralStyle) +
-                                            if (log.note.isNotBlank()) " • \${log.note}" else "",
+                                            if (log.note.isNotBlank()) " • ${log.note}" else "",
                                         style = MaterialTheme.typography.labelSmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                                         maxLines = 1,

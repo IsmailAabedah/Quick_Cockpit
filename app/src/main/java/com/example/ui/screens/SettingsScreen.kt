@@ -400,31 +400,59 @@ private fun HomeCockpitCustomizationCard(
     onUpdateSettings: ((LauncherSettings) -> LauncherSettings) -> Unit
 ) {
     val compact = LocalCockpitMetrics.current.isCompactHeadUnit
-    val swatches = listOf(
-        0xFF45C7D8L,
-        0xFFE3AE55L,
-        0xFF88A9FFL,
-        0xFFAC91F2L,
-        0xFF42B98AL,
-        0xFFE87979L
+    val lang = settings.language
+    val allModules = listOf(
+        "speed" to when (lang) {
+            com.example.model.AppLanguage.AR -> "عداد السرعة"
+            com.example.model.AppLanguage.FA -> "سرعت‌سنج"
+            com.example.model.AppLanguage.EN -> "Speedometer"
+        },
+        "vehicle" to when (lang) {
+            com.example.model.AppLanguage.AR -> "مجسم السيارة التفاعلي"
+            com.example.model.AppLanguage.FA -> "مدل تعاملی خودرو"
+            com.example.model.AppLanguage.EN -> "Interactive vehicle model"
+        },
+        "media" to when (lang) {
+            com.example.model.AppLanguage.AR -> "مشغل الموسيقى"
+            com.example.model.AppLanguage.FA -> "پخش‌کننده موسیقی"
+            com.example.model.AppLanguage.EN -> "Media player"
+        },
+        "navigation" to when (lang) {
+            com.example.model.AppLanguage.AR -> "اختصار الملاحة"
+            com.example.model.AppLanguage.FA -> "میانبر مسیریابی"
+            com.example.model.AppLanguage.EN -> "Navigation shortcut"
+        },
+        "sensors" to when (lang) {
+            com.example.model.AppLanguage.AR -> "حالة الحساسات"
+            com.example.model.AppLanguage.FA -> "وضعیت حسگرها"
+            com.example.model.AppLanguage.EN -> "Live sensors"
+        },
+        "trip" to when (lang) {
+            com.example.model.AppLanguage.AR -> "بيانات الرحلة"
+            com.example.model.AppLanguage.FA -> "اطلاعات سفر"
+            com.example.model.AppLanguage.EN -> "Trip information"
+        }
     )
-    val title = when (settings.language) {
-        com.example.model.AppLanguage.AR -> "مقصورة مخصصة"
-        com.example.model.AppLanguage.FA -> "کاکپیت سفارشی"
-        com.example.model.AppLanguage.EN -> "Custom cockpit"
+    val activeOrder = remember(settings.homeModuleOrder) {
+        settings.homeModuleOrder.split(",").map { it.trim() }.filter { key -> allModules.any { it.first == key } }.distinct()
     }
-    val description = when (settings.language) {
-        com.example.model.AppLanguage.AR -> "اختيار اللون يفعّل المقصورة الفاخرة بالعداد الرقمي، ثم حدّد العناصر التي تريد إبقاءها في الصفحة الرئيسية."
-        com.example.model.AppLanguage.FA -> "رنگ نورپردازی و اجزای صفحه اصلی را انتخاب کنید."
-        com.example.model.AppLanguage.EN -> "Choose the accent lighting and the modules shown on the home dashboard."
+    val title = when (lang) {
+        com.example.model.AppLanguage.AR -> "محرر الشاشة الرئيسية"
+        com.example.model.AppLanguage.FA -> "ویرایشگر صفحه اصلی"
+        com.example.model.AppLanguage.EN -> "Home screen editor"
+    }
+    val description = when (lang) {
+        com.example.model.AppLanguage.AR -> "أنشئ تخطيطك الخاص بعيداً عن القوالب الجاهزة. اختر العناصر ورتّب ظهورها، وسيتكيّف حجمها مع مساحة الشاشة المتاحة."
+        com.example.model.AppLanguage.FA -> "چیدمان دلخواه خود را بسازید؛ اجزا را انتخاب و مرتب کنید تا با اندازه نمایشگر سازگار شوند."
+        com.example.model.AppLanguage.EN -> "Build your own layout instead of using a preset. Choose and reorder modules; their size adapts to the available display area."
     }
     CockpitGlassCard(
         modifier = Modifier.fillMaxWidth(),
-        accentColor = Color(settings.customAccentHex),
-        highlighted = settings.palette == ThemePalette.CUSTOM_ACCENT,
+        accentColor = MaterialTheme.colorScheme.primary,
+        highlighted = settings.homeCustomLayoutEnabled,
         contentPadding = if (compact) 9.dp else 12.dp
     ) {
-        Column(verticalArrangement = Arrangement.spacedBy(if (compact) 7.dp else 9.dp)) {
+        Column(verticalArrangement = Arrangement.spacedBy(if (compact) 6.dp else 8.dp)) {
             Text(
                 text = title,
                 style = MaterialTheme.typography.titleMedium,
@@ -436,87 +464,121 @@ private fun HomeCockpitCustomizationCard(
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                swatches.forEach { hex ->
-                    val selected = settings.palette == ThemePalette.CUSTOM_ACCENT && settings.customAccentHex == hex
-                    Box(
-                        modifier = Modifier
-                            .weight(1f)
-                            .size(if (compact) 25.dp else 29.dp)
-                            .clip(CircleShape)
-                            .background(Color(hex))
-                            .border(
-                                width = if (selected) 3.dp else 1.dp,
-                                color = if (selected) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.outlineVariant,
-                                shape = CircleShape
-                            )
-                            .clickable {
-                                onUpdateSettings {
-                                    it.copy(
-                                        layout = com.example.model.DashboardLayoutType.LUXURY_COCKPIT,
-                                        gaugeStyle = GaugeStyle.DIGITAL,
-                                        palette = ThemePalette.CUSTOM_ACCENT,
-                                        customAccentHex = hex
-                                    )
-                                }
+            HomeCockpitOption(
+                label = when (lang) {
+                    com.example.model.AppLanguage.AR -> "استخدام تخطيطي المخصص بدلاً من الثيم الجاهز"
+                    com.example.model.AppLanguage.FA -> "استفاده از چیدمان سفارشی به‌جای قالب آماده"
+                    com.example.model.AppLanguage.EN -> "Use my custom layout instead of a preset"
+                },
+                checked = settings.homeCustomLayoutEnabled,
+                onCheckedChange = { enabled ->
+                    onUpdateSettings {
+                        it.copy(
+                            homeCustomLayoutEnabled = enabled,
+                            layout = if (enabled) DashboardLayoutType.LUXURY_COCKPIT else it.layout
+                        )
+                    }
+                }
+            )
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(1.dp)
+                    .background(MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f))
+            )
+            Text(
+                text = when (lang) {
+                    com.example.model.AppLanguage.AR -> "العناصر وترتيبها"
+                    com.example.model.AppLanguage.FA -> "اجزا و ترتیب نمایش"
+                    com.example.model.AppLanguage.EN -> "Modules and order"
+                },
+                style = MaterialTheme.typography.labelLarge,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.primary
+            )
+            allModules.forEach { (key, label) ->
+                val index = activeOrder.indexOf(key)
+                val enabled = index >= 0
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = if (enabled) 0.30f else 0.15f))
+                        .padding(start = 8.dp, end = 4.dp, top = 2.dp, bottom = 2.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(5.dp)
+                ) {
+                    Text(
+                        text = label,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = if (enabled) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f)
+                    )
+                    IconButton(
+                        onClick = {
+                            val mutable = activeOrder.toMutableList()
+                            if (index > 0) {
+                                val previous = mutable[index - 1]
+                                mutable[index - 1] = key
+                                mutable[index] = previous
+                                onUpdateSettings { it.copy(homeModuleOrder = mutable.joinToString(",")) }
                             }
+                        },
+                        enabled = enabled && index > 0,
+                        modifier = Modifier.size(28.dp)
+                    ) {
+                        Icon(
+                            androidx.compose.material.icons.Icons.Filled.ArrowUpward,
+                            contentDescription = when (lang) {
+                                com.example.model.AppLanguage.AR -> "تحريك للأعلى"
+                                com.example.model.AppLanguage.FA -> "انتقال به بالا"
+                                com.example.model.AppLanguage.EN -> "Move up"
+                            },
+                            modifier = Modifier.size(15.dp)
+                        )
+                    }
+                    IconButton(
+                        onClick = {
+                            val mutable = activeOrder.toMutableList()
+                            if (index >= 0 && index < mutable.lastIndex) {
+                                val next = mutable[index + 1]
+                                mutable[index + 1] = key
+                                mutable[index] = next
+                                onUpdateSettings { it.copy(homeModuleOrder = mutable.joinToString(",")) }
+                            }
+                        },
+                        enabled = enabled && index >= 0 && index < activeOrder.lastIndex,
+                        modifier = Modifier.size(28.dp)
+                    ) {
+                        Icon(
+                            androidx.compose.material.icons.Icons.Filled.ArrowDownward,
+                            contentDescription = when (lang) {
+                                com.example.model.AppLanguage.AR -> "تحريك للأسفل"
+                                com.example.model.AppLanguage.FA -> "انتقال به پایین"
+                                com.example.model.AppLanguage.EN -> "Move down"
+                            },
+                            modifier = Modifier.size(15.dp)
+                        )
+                    }
+                    Switch(
+                        checked = enabled,
+                        onCheckedChange = { checked ->
+                            val mutable = activeOrder.toMutableList()
+                            if (checked && key !in mutable) mutable.add(key)
+                            if (!checked) mutable.remove(key)
+                            onUpdateSettings { it.copy(homeModuleOrder = mutable.joinToString(",")) }
+                        },
+                        modifier = Modifier.size(44.dp, 30.dp)
                     )
                 }
             }
             HomeCockpitOption(
-                label = when (settings.language) {
-                    com.example.model.AppLanguage.AR -> "مجسم السيارة ثلاثي الأبعاد"
-                    com.example.model.AppLanguage.FA -> "مدل سه‌بعدی خودرو"
-                    com.example.model.AppLanguage.EN -> "3D vehicle model"
-                },
-                checked = settings.showVehicleGraphic,
-                onCheckedChange = { enabled -> onUpdateSettings { it.copy(showVehicleGraphic = enabled) } }
-            )
-            HomeCockpitOption(
-                label = when (settings.language) {
-                    com.example.model.AppLanguage.AR -> "شريط الحساسات أسفل المجسم"
-                    com.example.model.AppLanguage.FA -> "نوار حسگرهای خودرو"
-                    com.example.model.AppLanguage.EN -> "Live vehicle sensor strip"
-                },
-                checked = settings.homeShowSensors,
-                onCheckedChange = { enabled -> onUpdateSettings { it.copy(homeShowSensors = enabled) } }
-            )
-            HomeCockpitOption(
-                label = when (settings.language) {
-                    com.example.model.AppLanguage.AR -> "مشغل الموسيقى ومصادر الصوت"
-                    com.example.model.AppLanguage.FA -> "پخش‌کننده و منابع صدا"
-                    com.example.model.AppLanguage.EN -> "Media player and source selector"
-                },
-                checked = settings.showMediaCard,
-                onCheckedChange = { enabled -> onUpdateSettings { it.copy(showMediaCard = enabled) } }
-            )
-            HomeCockpitOption(
-                label = when (settings.language) {
-                    com.example.model.AppLanguage.AR -> "تطبيق الملاحة المفضّل"
-                    com.example.model.AppLanguage.FA -> "برنامه مسیریابی دلخواه"
-                    com.example.model.AppLanguage.EN -> "Preferred navigation app"
-                },
-                checked = settings.homeShowNavShortcut,
-                onCheckedChange = { enabled -> onUpdateSettings { it.copy(homeShowNavShortcut = enabled) } }
-            )
-            HomeCockpitOption(
-                label = when (settings.language) {
-                    com.example.model.AppLanguage.AR -> "ملخص الرحلة"
-                    com.example.model.AppLanguage.FA -> "خلاصه سفر"
-                    com.example.model.AppLanguage.EN -> "Trip summary"
-                },
-                checked = settings.showTripCard,
-                onCheckedChange = { enabled -> onUpdateSettings { it.copy(showTripCard = enabled) } }
-            )
-            HomeCockpitOption(
-                label = when (settings.language) {
-                    com.example.model.AppLanguage.AR -> "اختصارات التطبيقات المثبّتة"
-                    com.example.model.AppLanguage.FA -> "میانبر برنامه‌های سنجاق‌شده"
-                    com.example.model.AppLanguage.EN -> "Pinned app shortcuts"
+                label = when (lang) {
+                    com.example.model.AppLanguage.AR -> "إظهار اختصارات التطبيقات المثبّتة أسفل الرئيسية"
+                    com.example.model.AppLanguage.FA -> "نمایش میانبر برنامه‌های سنجاق‌شده"
+                    com.example.model.AppLanguage.EN -> "Show pinned app shortcuts along the bottom"
                 },
                 checked = settings.homeShowPinnedApps,
                 onCheckedChange = { enabled -> onUpdateSettings { it.copy(homeShowPinnedApps = enabled) } }

@@ -442,9 +442,9 @@ class SettingsRepository(
         // Ensure every supported key has a persisted typed default; this gives us a strict
         // name-to-type allowlist and rejects edited or mismatched backup values safely.
         update { it }
-        val expectedTypes = context.cockpitDataStore.data.first().asMap().mapValues { (_, value) ->
-            backupValueType(value)
-        }
+        val expectedTypes: Map<String, String> = context.cockpitDataStore.data.first().asMap()
+            .entries
+            .associate { (key, value) -> key.name to backupValueType(value) }
         val parsed = mutableListOf<Pair<String, Pair<String, String>>>()
         for (index in 0 until entries.length()) {
             val item = entries.optJSONObject(index) ?: continue

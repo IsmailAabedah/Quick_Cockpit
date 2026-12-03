@@ -53,7 +53,7 @@ class PhaseFourImprovementsTest {
         composeTestRule.waitForIdle()
         val vm = ViewModelProvider(composeTestRule.activity)[CockpitViewModel::class.java]
         composeTestRule.runOnUiThread {
-            vm.updateSettings { it.copy(startupWelcomeEnabled = false, autoDriveModeEnabled = false) }
+            vm.updateSettings { it.copy(startupWelcomeEnabled = false) }
         }
         composeTestRule.waitUntil(timeoutMillis = 5_000L) {
             Shadows.shadowOf(Looper.getMainLooper()).idle()

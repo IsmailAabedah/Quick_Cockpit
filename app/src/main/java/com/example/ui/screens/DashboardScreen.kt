@@ -181,33 +181,29 @@ fun DashboardScreen(
                     .fillMaxSize()
                     .padding(top = if (topAlert != null) 34.dp else 0.dp)
             ) {
-            when (activeLayout) {
-                DashboardLayoutType.SPORT_DIGITAL -> SportDigitalLayout(
-                    vehicleState, mediaState, liveTrip, odoKm, preferredNavApp, connectivity, settings, strings, unitLabel,
-                    loadAppIcon, onSelectMediaSource, onPlayPause, onMediaStop, onNext, onPrev, onOpenFactoryMedia, onLaunchNav, onNavigate
-                )
-                DashboardLayoutType.LUXURY_COCKPIT -> PremiumHomeDashboard(
-                    vehicleState, mediaState, liveTrip, odoKm, pinnedApps, preferredNavApp, connectivity, settings, strings, unitLabel,
-                    loadAppIcon, onSelectMediaSource, onPlayPause, onMediaStop, onNext, onPrev, onOpenFactoryMedia, onLaunchNav, onLaunchApp, onNavigate
-                )
-                DashboardLayoutType.CLASSIC_AUTOMOTIVE -> ClassicAutomotiveLayout(
-                    vehicleState, mediaState, liveTrip, odoKm, preferredNavApp, connectivity, settings, strings, unitLabel,
-                    loadAppIcon, onSelectMediaSource, onPlayPause, onMediaStop, onNext, onPrev, onOpenFactoryMedia, onLaunchNav, onNavigate
-                )
-                DashboardLayoutType.MINIMAL_DRIVE -> MinimalDriveLayout(
-                    vehicleState, mediaState, settings, strings, unitLabel,
-                    onSelectMediaSource, onPlayPause, onMediaStop, onNext, onPrev, onOpenFactoryMedia, onLaunchNav, onNavigate
-                )
-                DashboardLayoutType.INFORMATION_TRIP -> InformationTripLayout(
-                    vehicleState, mediaState, liveTrip, odoKm, preferredNavApp, connectivity, settings, strings, unitLabel,
-                    loadAppIcon, onSelectMediaSource, onPlayPause, onMediaStop, onNext, onPrev, onOpenFactoryMedia, onLaunchNav, onNavigate
-                )
-                DashboardLayoutType.WIDE_MEDIA -> WideMediaLayout(
-                    vehicleState, mediaState, pinnedApps, settings, strings, unitLabel,
-                    loadAppIcon, onSelectMediaSource, onPlayPause, onMediaStop, onNext, onPrev, onOpenFactoryMedia,
-                    onLaunchNav, onLaunchPhoneLink, onLaunchApp, onNavigate
-                )
-            }
+            PremiumHomeDashboard(
+                vehicle = vehicleState,
+                media = mediaState,
+                trip = liveTrip,
+                odoKm = odoKm,
+                pinnedApps = pinnedApps,
+                preferredNavApp = preferredNavApp,
+                connectivity = connectivity,
+                settings = settings,
+                strings = strings,
+                unitLabel = unitLabel,
+                loadAppIcon = loadAppIcon,
+                onSelectMediaSource = onSelectMediaSource,
+                onPlayPause = onPlayPause,
+                onStop = onMediaStop,
+                onNext = onNext,
+                onPrev = onPrev,
+                onOpenFactoryMedia = onOpenFactoryMedia,
+                onLaunchNav = onLaunchNav,
+                onLaunchApp = onLaunchApp,
+                onNavigate = onNavigate,
+                layoutType = activeLayout
+            )
             }
 
             topAlert?.let { alert ->

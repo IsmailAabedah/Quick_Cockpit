@@ -107,6 +107,29 @@ fun CockpitAmbientBackdrop(
                     radius = size.maxDimension * 0.55f
                 )
             )
+
+            // A restrained instrument-panel grid adds depth without consuming layout space.
+            val gridAlpha = if (isDark) 0.028f else 0.035f
+            val stepX = size.width / 12f
+            val stepY = size.height / 8f
+            for (index in 1..11) {
+                val x = stepX * index
+                drawLine(
+                    color = primary.copy(alpha = gridAlpha),
+                    start = Offset(x, 0f),
+                    end = Offset(x, size.height),
+                    strokeWidth = 0.7f
+                )
+            }
+            for (index in 1..7) {
+                val y = stepY * index
+                drawLine(
+                    color = secondary.copy(alpha = gridAlpha * 0.75f),
+                    start = Offset(0f, y),
+                    end = Offset(size.width, y),
+                    strokeWidth = 0.7f
+                )
+            }
         }
         content()
     }
@@ -115,7 +138,7 @@ fun CockpitAmbientBackdrop(
 @Composable
 fun CockpitGlassCard(
     modifier: Modifier = Modifier,
-    shape: Shape = RoundedCornerShape(16.dp),
+    shape: Shape = RoundedCornerShape(18.dp),
     accentColor: Color? = null,
     highlighted: Boolean = false,
     contentPadding: Dp = 10.dp,
@@ -141,9 +164,10 @@ fun CockpitGlassCard(
             .clip(shape)
             .background(
                 Brush.verticalGradient(
-                    colors = listOf(
-                        surface.copy(alpha = if (isDark) 0.96f else 0.98f),
-                        surfaceAlt.copy(alpha = if (isDark) 0.42f else 0.24f)
+                    colorStops = arrayOf(
+                        0.0f to surface.copy(alpha = if (isDark) 0.98f else 0.99f),
+                        0.56f to surface.copy(alpha = if (isDark) 0.94f else 0.98f),
+                        1.0f to surfaceAlt.copy(alpha = if (isDark) 0.58f else 0.34f)
                     )
                 )
             )
@@ -166,10 +190,25 @@ fun CockpitGlassCard(
                         brush = Brush.verticalGradient(
                             colors = listOf(topGlow, Color.Transparent),
                             startY = 0f,
-                            endY = size.height * 0.45f
+                            endY = size.height * 0.52f
                         )
                     )
+                    if (highlighted) {
+                        val glow = accentColor ?: primary
+                        drawLine(
+                            color = glow.copy(alpha = 0.52f),
+                            start = Offset(1.5f, 14f),
+                            end = Offset(1.5f, size.height - 14f),
+                            strokeWidth = 1.8f
+                        )
+                    }
                 }
+                drawLine(
+                    color = outline.copy(alpha = if (isDark) 0.20f else 0.42f),
+                    start = Offset(18f, size.height - 1.5f),
+                    end = Offset(size.width - 18f, size.height - 1.5f),
+                    strokeWidth = 1f
+                )
             }
             .border(1.dp, borderColor, shape)
             .padding(contentPadding),

@@ -170,7 +170,7 @@ fun MediaCard(
                         }
                     }
 
-                    if (showSourceSwitcher) {
+                    if (showSourceSwitcher && availableHeight >= 150.dp) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.spacedBy(4.dp),

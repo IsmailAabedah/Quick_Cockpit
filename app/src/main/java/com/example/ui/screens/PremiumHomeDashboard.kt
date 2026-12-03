@@ -301,32 +301,18 @@ private fun SpeedHomeTile(
                 },
                 badge = vehicle.speedSource.name
             )
-            BoxWithConstraints(
+            AdaptiveSpeedometer(
+                gaugeStyle = settings.gaugeStyle,
+                speedKmh = vehicle.speedKmh.value,
+                speedUnit = settings.speedUnit,
+                speedSource = vehicle.speedSource,
+                numeralStyle = settings.numeralStyle,
+                unitLabel = unitLabel,
                 modifier = Modifier
                     .weight(1f)
                     .fillMaxWidth()
-                    .testTag("dashboard_speed_gauge"),
-                contentAlignment = Alignment.Center
-            ) {
-                val size = (maxWidth.value * 0.28f).coerceIn(28f, 52f)
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text(
-                        text = NumeralFormatter.formatSpeed(vehicle.speedKmh.value, settings.speedUnit, settings.numeralStyle),
-                        fontFamily = DigitalSpeedFontFamily,
-                        fontWeight = FontWeight.Bold,
-                        fontSize = size.sp,
-                        lineHeight = (size * 1.03f).sp,
-                        maxLines = 1,
-                        softWrap = false,
-                        color = MaterialTheme.colorScheme.primary
-                    )
-                    Text(
-                        text = unitLabel,
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-            }
+                    .testTag("dashboard_speed_gauge")
+            )
             GearSelectorStrip(
                 gear = vehicle.gear.value ?: GearPosition.UNKNOWN,
                 sportStep = vehicle.sportStep,

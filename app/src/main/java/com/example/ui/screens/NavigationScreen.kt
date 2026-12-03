@@ -390,7 +390,6 @@ fun NavigationScreen(
                     Spacer(Modifier.weight(1f))
                 }
 
-            }
                 Row(
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
@@ -441,6 +440,7 @@ fun NavigationScreen(
                         Icon(if (hasGpsPermission) Icons.Filled.GpsFixed else Icons.Filled.GpsOff, contentDescription = "GPS settings", tint = gpsColor)
                     }
                 }
+            }
             }
         }
 

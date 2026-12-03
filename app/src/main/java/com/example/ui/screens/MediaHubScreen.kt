@@ -607,6 +607,7 @@ private fun UsbTab(
                     onStop = onStop,
                     onNext = onNext,
                     compact = true,
+                    tagPrefix = "usb",
                     modifier = Modifier.fillMaxWidth()
                 )
 
@@ -844,6 +845,7 @@ private fun BluetoothAndLinkTab(
                     onStop = onStop,
                     onNext = onNext,
                     compact = true,
+                    tagPrefix = "bt",
                     modifier = Modifier.fillMaxWidth()
                 )
 

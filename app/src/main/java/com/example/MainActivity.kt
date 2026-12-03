@@ -154,6 +154,7 @@ fun CockpitRoot(viewModel: CockpitViewModel) {
     val weather by viewModel.weather.collectAsStateWithLifecycle()
     val apps by viewModel.apps.collectAsStateWithLifecycle()
     val navApps by viewModel.navApps.collectAsStateWithLifecycle()
+    val savedNavigationDestinations by viewModel.savedNavigationDestinations.collectAsStateWithLifecycle()
     val liveTrip by viewModel.liveTrip.collectAsStateWithLifecycle()
     val tripHistory by viewModel.tripHistory.collectAsStateWithLifecycle()
     val fuelLogs by viewModel.fuelLogs.collectAsStateWithLifecycle()
@@ -363,6 +364,7 @@ fun CockpitRoot(viewModel: CockpitViewModel) {
 
                                         CockpitRoute.NAVIGATION -> NavigationScreen(
                                             navApps = navApps,
+                                            savedDestinations = savedNavigationDestinations,
                                             connectivity = connectivity,
                                             vehicleState = vehicleState,
                                             liveTrip = liveTrip,
@@ -373,7 +375,16 @@ fun CockpitRoot(viewModel: CockpitViewModel) {
                                             onSelectPreferredNav = { viewModel.selectPreferredNavPackage(it) },
                                             onLaunchNavApp = { viewModel.launchApp(it) },
                                             onLaunchPhoneLink = { viewModel.launchEasyConnected(7) },
-                                            onOpenGpsSettings = { viewModel.openLocationSettings() }
+                                            onOpenGpsSettings = { viewModel.openLocationSettings() },
+                                            onLaunchSearch = { query, lat, lon -> viewModel.launchNavigationSearch(query, lat, lon) },
+                                            onLaunchCurrentLocation = { viewModel.launchCurrentGpsLocation() },
+                                            onLaunchSavedDestination = { lat, lon, label ->
+                                                viewModel.launchSavedNavigationDestination(lat, lon, label)
+                                            },
+                                            onSaveCurrentDestination = { name, lat, lon ->
+                                                viewModel.saveNavigationDestination(name, lat, lon)
+                                            },
+                                            onDeleteSavedDestination = { viewModel.deleteNavigationDestination(it) }
                                         )
 
                                 CockpitRoute.APP_DRAWER -> AppDrawerScreen(

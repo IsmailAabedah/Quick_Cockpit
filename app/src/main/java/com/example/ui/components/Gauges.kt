@@ -280,12 +280,13 @@ fun SegmentedDigitalSpeedometer(
     val bars = ((speedKmh ?: 0) / 10).coerceIn(0, 18)
 
     BoxWithConstraints(modifier = modifier) {
-        val valueFontSize = (maxWidth.value * 0.38f).coerceIn(27f, 54f).sp
-        val horizontalPad = (maxWidth * 0.055f).coerceIn(6.dp, 13.dp)
-        val verticalPad = (maxHeight * 0.045f).coerceIn(4.dp, 10.dp)
+        val valueFontSize = minOf(maxWidth.value * 0.38f, maxHeight.value * 0.37f).coerceIn(16f, 54f).sp
+        val unitFontSize = minOf(maxWidth.value * 0.10f, maxHeight.value * 0.20f).coerceIn(9f, 14f).sp
+        val horizontalPad = (maxWidth * 0.055f).coerceIn(5.dp, 13.dp)
+        val verticalPad = (maxHeight * 0.035f).coerceIn(2.dp, 7.dp)
         val barWidth = (maxWidth.value / 25f).coerceIn(3.5f, 8f).dp
         val barGap = (maxWidth.value / 100f).coerceIn(1.dp, 3.dp)
-        val barHeight = (maxHeight * 0.075f).coerceIn(7.dp, 14.dp)
+        val barHeight = (maxHeight * 0.07f).coerceIn(4.dp, 10.dp)
         Column(
             modifier = Modifier
                 .fillMaxSize()
@@ -315,10 +316,12 @@ fun SegmentedDigitalSpeedometer(
             Text(
                 text = if (speedSource == SpeedSource.GPS) "$unitLabel • GPS" else unitLabel,
                 style = MaterialTheme.typography.titleMedium,
+                fontSize = unitFontSize,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1
+                maxLines = 1,
+                softWrap = false
             )
-            Spacer(Modifier.height((maxHeight * 0.045f).coerceIn(3.dp, 8.dp)))
+            Spacer(Modifier.height((maxHeight * 0.03f).coerceIn(2.dp, 5.dp)))
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(barGap, Alignment.CenterHorizontally)
@@ -363,9 +366,10 @@ fun DigitalHudSpeedometer(
     )
 
     BoxWithConstraints(modifier = modifier) {
-        val valueFontSize = (maxWidth.value * 0.40f).coerceIn(28f, 56f).sp
-        val horizontalPad = (maxWidth * 0.055f).coerceIn(6.dp, 14.dp)
-        val verticalPad = (maxHeight * 0.055f).coerceIn(5.dp, 12.dp)
+        val valueFontSize = minOf(maxWidth.value * 0.40f, maxHeight.value * 0.42f).coerceIn(16f, 56f).sp
+        val unitFontSize = minOf(maxWidth.value * 0.10f, maxHeight.value * 0.21f).coerceIn(9f, 14f).sp
+        val horizontalPad = (maxWidth * 0.055f).coerceIn(5.dp, 14.dp)
+        val verticalPad = (maxHeight * 0.04f).coerceIn(2.dp, 8.dp)
         Column(
             modifier = Modifier
                 .fillMaxSize()
@@ -388,16 +392,16 @@ fun DigitalHudSpeedometer(
             Text(
                 text = if (speedSource == SpeedSource.GPS) "$unitLabel • GPS" else unitLabel,
                 style = MaterialTheme.typography.titleMedium,
-                fontSize = (maxWidth.value * 0.10f).coerceIn(10f, 14f).sp,
+                fontSize = unitFontSize,
                 color = primary,
                 fontWeight = FontWeight.SemiBold,
                 maxLines = 1
             )
-            Spacer(Modifier.height((maxHeight * 0.055f).coerceIn(4.dp, 10.dp)))
+            Spacer(Modifier.height((maxHeight * 0.04f).coerceIn(2.dp, 6.dp)))
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height((maxHeight * 0.045f).coerceIn(5.dp, 10.dp))
+                    .height((maxHeight * 0.05f).coerceIn(4.dp, 8.dp))
                     .clip(RoundedCornerShape(5.dp))
                     .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f))
             ) {

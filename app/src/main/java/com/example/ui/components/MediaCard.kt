@@ -293,7 +293,7 @@ fun MediaCard(
                         horizontalArrangement = Arrangement.SpaceEvenly
                     ) {
                         Box(
-                            modifier = Modifier.size(controlSize).clip(CircleShape).clickable(onClick = onPrev),
+                            modifier = Modifier.size(controlSize).clip(CircleShape).clickable(onClick = onPrev).testTag("media_prev_button"),
                             contentAlignment = Alignment.Center
                         ) {
                             Icon(Icons.Filled.SkipPrevious, contentDescription = strings.mediaNoSource, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(18.dp))
@@ -316,7 +316,7 @@ fun MediaCard(
                             )
                         }
                         Box(
-                            modifier = Modifier.size(controlSize).clip(CircleShape).clickable(onClick = onNext),
+                            modifier = Modifier.size(controlSize).clip(CircleShape).clickable(onClick = onNext).testTag("media_next_button"),
                             contentAlignment = Alignment.Center
                         ) {
                             Icon(Icons.Filled.SkipNext, contentDescription = strings.mediaNoSource, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(18.dp))

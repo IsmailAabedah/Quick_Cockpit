@@ -28,6 +28,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
@@ -42,6 +43,8 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.example.model.AnimationIntensity
 import com.example.model.AppLanguage
 import com.example.model.DoorOpenState
+import com.example.model.SeatbeltState
+import com.example.model.SignalStatus
 import com.example.model.VehicleState
 import com.example.ui.theme.CockpitColors
 import com.example.ui.theme.LocalCockpitThemeSpec
@@ -70,6 +73,8 @@ fun QuickSpriteVehicleViewport(
     language: AppLanguage = AppLanguage.AR,
     diagnostics: DiagnosticCenter? = null,
     showHudOverlay: Boolean = true,
+    showSensorSummary: Boolean = false,
+    visualScale: Float = 1f,
     onTap: (() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
@@ -103,6 +108,7 @@ fun QuickSpriteVehicleViewport(
                     vehicleState = vehicleState,
                     language = language,
                     blinkAlpha = 1f,
+                    showSensorSummary = showSensorSummary,
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(6.dp)
@@ -188,7 +194,13 @@ fun QuickSpriteVehicleViewport(
         )
 
         AndroidView(
-            modifier = Modifier.fillMaxSize(),
+            modifier = Modifier
+                .fillMaxSize()
+                .graphicsLayer {
+                    val scale = visualScale.coerceIn(1f, 1.25f)
+                    scaleX = scale
+                    scaleY = scale
+                },
             factory = { ctx ->
                 VehicleSpriteCanvasView(
                     context = ctx,
@@ -212,6 +224,7 @@ fun QuickSpriteVehicleViewport(
                 vehicleState = vehicleState,
                 language = language,
                 blinkAlpha = hudBlinkWave,
+                showSensorSummary = showSensorSummary,
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(6.dp)
@@ -226,6 +239,7 @@ private fun VehicleViewportHudOverlay(
     vehicleState: VehicleState,
     language: AppLanguage,
     blinkAlpha: Float,
+    showSensorSummary: Boolean,
     modifier: Modifier = Modifier
 ) {
     val lights = vehicleState.lights
@@ -325,6 +339,86 @@ private fun VehicleViewportHudOverlay(
                     text = "R",
                     bg = Color(0xFFF8FAFC).copy(alpha = 0.90f),
                     fg = Color(0xFF0F172A)
+                )
+            }
+        }
+
+        if (showSensorSummary) {
+            val doorsColor = when {
+                doors.anyOpenIncludingTrunk -> CockpitColors.StatusWarning
+                doors.status == SignalStatus.LIVE -> CockpitColors.StatusGood
+                else -> CockpitColors.StatusMuted
+            }
+            val beltColor = when (vehicleState.driverSeatbelt.value) {
+                SeatbeltState.BUCKLED -> CockpitColors.StatusGood
+                SeatbeltState.UNBUCKLED -> CockpitColors.StatusCritical
+                else -> CockpitColors.StatusMuted
+            }
+            val tyresAlert = vehicleState.tpms.hasLowOrAlertTire()
+            val tyresReady = vehicleState.tpms.wheels.all {
+                it.isReady && it.pressureBar != null && it.status == SignalStatus.LIVE
+            }
+            val tyresColor = when {
+                tyresAlert -> CockpitColors.StatusCritical
+                tyresReady -> CockpitColors.StatusGood
+                else -> CockpitColors.StatusMuted
+            }
+            FlowRow(
+                modifier = Modifier.align(Alignment.TopEnd),
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                HudPill(
+                    text = when (language) {
+                        AppLanguage.AR -> if (doors.anyOpenIncludingTrunk) "أبواب: مفتوحة" else if (doors.status == SignalStatus.LIVE) "أبواب: مغلقة" else "أبواب: —"
+                        AppLanguage.EN -> if (doors.anyOpenIncludingTrunk) "Doors: open" else if (doors.status == SignalStatus.LIVE) "Doors: closed" else "Doors: —"
+                        AppLanguage.FA -> if (doors.anyOpenIncludingTrunk) "درها: باز" else if (doors.status == SignalStatus.LIVE) "درها: بسته" else "درها: —"
+                    },
+                    bg = doorsColor.copy(alpha = 0.88f),
+                    fg = Color.White
+                )
+                HudPill(
+                    text = when (language) {
+                        AppLanguage.AR -> when (vehicleState.driverSeatbelt.value) {
+                            SeatbeltState.BUCKLED -> "حزام: مثبت"
+                            SeatbeltState.UNBUCKLED -> "حزام: غير مثبت"
+                            else -> "حزام: —"
+                        }
+                        AppLanguage.EN -> when (vehicleState.driverSeatbelt.value) {
+                            SeatbeltState.BUCKLED -> "Belt: fastened"
+                            SeatbeltState.UNBUCKLED -> "Belt: unfastened"
+                            else -> "Belt: —"
+                        }
+                        AppLanguage.FA -> when (vehicleState.driverSeatbelt.value) {
+                            SeatbeltState.BUCKLED -> "کمربند: بسته"
+                            SeatbeltState.UNBUCKLED -> "کمربند: باز"
+                            else -> "کمربند: —"
+                        }
+                    },
+                    bg = beltColor.copy(alpha = 0.88f),
+                    fg = Color.White
+                )
+                HudPill(
+                    text = when (language) {
+                        AppLanguage.AR -> when {
+                            tyresAlert -> "الإطارات: تنبيه"
+                            tyresReady -> "الإطارات: سليمة"
+                            else -> "الإطارات: —"
+                        }
+                        AppLanguage.EN -> when {
+                            tyresAlert -> "Tyres: alert"
+                            tyresReady -> "Tyres: OK"
+                            else -> "Tyres: —"
+                        }
+                        AppLanguage.FA -> when {
+                            tyresAlert -> "تایرها: هشدار"
+                            tyresReady -> "تایرها: سالم"
+                            else -> "تایرها: —"
+                        }
+                    },
+                    bg = tyresColor.copy(alpha = 0.90f),
+                    fg = Color.White,
+                    modifier = if (tyresAlert) Modifier.testTag("dashboard_tpms_alert") else Modifier
                 )
             }
         }

@@ -747,7 +747,7 @@ private fun TripHomeTile(
                 )
                 TripFooterMetric(
                     label = when (settings.language) {
-                        AppLanguage.AR -> "مدة التشغيل"
+                        AppLanguage.AR -> "مدة الإشعال"
                         AppLanguage.FA -> "مدت روشن بودن"
                         AppLanguage.EN -> "IGNITION TIME"
                     },
@@ -903,7 +903,7 @@ private fun NavigationTripHomeTile(
                 Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text(
                         text = when (settings.language) {
-                            AppLanguage.AR -> "مدة التشغيل"
+                            AppLanguage.AR -> "مدة الإشعال"
                             AppLanguage.FA -> "مدت التشغيل"
                             AppLanguage.EN -> "ENGINE TIME"
                         },

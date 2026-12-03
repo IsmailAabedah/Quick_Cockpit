@@ -889,18 +889,31 @@ private fun NavigationTripHomeTile(
             }
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                horizontalArrangement = Arrangement.spacedBy(5.dp)
             ) {
                 CompactTripMetric(
                     label = strings.tripDistance,
                     value = NumeralFormatter.formatDigits(String.format(Locale.US, "%.1f", trip.distanceKm), settings.numeralStyle),
                     suffix = "كم",
+                    semanticTag = "dashboard_trip_distance_metric",
                     modifier = Modifier.weight(1f)
                 )
                 CompactTripMetric(
                     label = strings.tripAvgSpeed,
                     value = NumeralFormatter.formatDigits(String.format(Locale.US, "%.0f", trip.averageSpeedKmh), settings.numeralStyle),
                     suffix = unitLabel,
+                    semanticTag = "dashboard_trip_avg_speed_metric",
+                    modifier = Modifier.weight(1f)
+                )
+                CompactTripMetric(
+                    label = when (settings.language) {
+                        AppLanguage.AR -> "وقت الرحلة"
+                        AppLanguage.FA -> "مدت سفر"
+                        AppLanguage.EN -> "TRIP TIME"
+                    },
+                    value = tripTimeValue,
+                    suffix = null,
+                    semanticTag = "dashboard_trip_time_metric",
                     modifier = Modifier.weight(1f)
                 )
             }
@@ -932,15 +945,6 @@ private fun NavigationTripHomeTile(
                     value = durationValue,
                     modifier = Modifier.weight(1f)
                 )
-                TripFooterMetric(
-                    label = when (settings.language) {
-                        AppLanguage.AR -> "وقت الرحلة"
-                        AppLanguage.FA -> "مدت سفر"
-                        AppLanguage.EN -> "TRIP TIME"
-                    },
-                    value = tripTimeValue,
-                    modifier = Modifier.weight(1f)
-                )
             }
         }
     }
@@ -950,20 +954,45 @@ private fun NavigationTripHomeTile(
 private fun CompactTripMetric(
     label: String,
     value: String,
-    suffix: String,
+    suffix: String?,
+    semanticTag: String,
     modifier: Modifier = Modifier
 ) {
     Column(
         modifier = modifier
             .clip(RoundedCornerShape(9.dp))
             .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.38f))
-            .padding(horizontal = 7.dp, vertical = 4.dp),
+            .padding(horizontal = 5.dp, vertical = 3.dp)
+            .testTag(semanticTag),
         verticalArrangement = Arrangement.Center
     ) {
-        Text(label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
-            Text(value, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface, maxLines = 1, softWrap = false)
-            Text(suffix, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary, maxLines = 1)
+        Text(
+            label,
+            style = MaterialTheme.typography.labelSmall,
+            fontSize = 10.sp,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
+        Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(
+                value,
+                style = MaterialTheme.typography.titleSmall,
+                fontSize = 14.sp,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onSurface,
+                maxLines = 1,
+                softWrap = false
+            )
+            if (suffix != null) {
+                Text(
+                    suffix,
+                    style = MaterialTheme.typography.labelSmall,
+                    fontSize = 10.sp,
+                    color = MaterialTheme.colorScheme.primary,
+                    maxLines = 1
+                )
+            }
         }
     }
 }

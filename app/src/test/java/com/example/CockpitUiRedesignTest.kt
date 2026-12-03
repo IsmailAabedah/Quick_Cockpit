@@ -86,6 +86,9 @@ class CockpitUiRedesignTest {
         }
         composeTestRule.onNodeWithTag("dashboard_tpms_alert").assertDoesNotExist()
         composeTestRule.onNodeWithTag("dashboard_nav_trip_tile").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("dashboard_trip_distance_metric").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("dashboard_trip_avg_speed_metric").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("dashboard_trip_time_metric").assertIsDisplayed()
         composeTestRule.onNodeWithTag("dashboard_vehicle_tile").assertIsDisplayed()
         composeTestRule.onNodeWithTag("media_source_radio").assertIsDisplayed()
         composeTestRule.onNodeWithTag("media_source_usb_music").assertIsDisplayed()

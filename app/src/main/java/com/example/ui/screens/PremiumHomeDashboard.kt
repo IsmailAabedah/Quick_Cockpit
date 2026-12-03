@@ -904,7 +904,7 @@ private fun NavigationTripHomeTile(
                     Text(
                         text = when (settings.language) {
                             AppLanguage.AR -> "مدة الإشعال"
-                            AppLanguage.FA -> "مدت التشغيل"
+                            AppLanguage.FA -> "مدت روشن بودن"
                             AppLanguage.EN -> "ENGINE TIME"
                         },
                         style = MaterialTheme.typography.labelSmall,

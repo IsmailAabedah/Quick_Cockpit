@@ -2,11 +2,14 @@ package com.example
 
 import android.os.Looper
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.lifecycle.ViewModelProvider
+import com.example.model.AppLanguage
 import com.example.model.DashboardLayoutType
 import com.example.vehicle.SimulationPreset
 import org.junit.Assert.assertTrue
@@ -32,6 +35,36 @@ class CockpitUiRedesignTest {
         composeTestRule.waitForIdle()
         composeTestRule.onNodeWithTag("nav_hub_launch_btn").assertIsDisplayed()
         composeTestRule.onNodeWithTag("nav_destination_search").assertIsDisplayed()
+    }
+
+    @Test
+    fun navigationCompassAndSavedPlacesRemainReachableWithArabicLabelsOn952x600() {
+        composeTestRule.waitForIdle()
+        val vm = ViewModelProvider(composeTestRule.activity)[CockpitViewModel::class.java]
+        composeTestRule.runOnUiThread {
+            vm.updateSettings { it.copy(language = AppLanguage.AR) }
+            vm.saveNavigationDestination("البيت", 35.6892, 51.3890)
+        }
+        composeTestRule.waitUntil(timeoutMillis = 5_000L) {
+            vm.savedNavigationDestinations.value.isNotEmpty()
+        }
+        val savedId = vm.savedNavigationDestinations.value.first().id
+
+        composeTestRule.onNodeWithTag("nav_navigation").assertIsDisplayed().performClick()
+        composeTestRule.waitForIdle()
+
+        composeTestRule.onNodeWithTag("nav_direction_compass").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("nav_ignition_time_value").assertTextContains("د")
+        composeTestRule.onNodeWithTag("nav_saved_destinations_panel")
+            .performScrollTo()
+            .assertIsDisplayed()
+        composeTestRule.onNodeWithTag("nav_saved_destination_$savedId")
+            .performScrollTo()
+            .assertIsDisplayed()
+
+        composeTestRule.runOnUiThread {
+            vm.deleteNavigationDestination(savedId)
+        }
     }
 
     @Test

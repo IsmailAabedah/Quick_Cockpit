@@ -442,7 +442,6 @@ fun NavigationScreen(
                 }
             }
             }
-        }
 
         // Search, nearby categories and on-device saved destinations.
         CockpitGlassCard(

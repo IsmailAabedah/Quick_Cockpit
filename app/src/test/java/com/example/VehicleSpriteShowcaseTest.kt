@@ -271,9 +271,10 @@ class VehicleSpriteShowcaseTest {
             assertTrue("Orbit LRU should utilize > 8 entries up to 12", cache.orbitCacheCount() >= 9)
             assertNotNull(cache.peekOrbitFrame(manifest, 19))
 
-            // Uncached angle resolves to the closest cached orbit index (19) while 25 decodes.
+            // The requested frame may decode before the fallback scan on a fast worker.
+            // Both 19 (nearest cached frame) and 25 (already decoded exact frame) are valid.
             val fallbackIdx = cache.resolveReadyOrbitIndex(manifest, 25) {}
-            assertTrue("Expected closest cached orbit index 19, got $fallbackIdx", fallbackIdx == 19)
+            assertTrue("Expected cached fallback 19 or exact frame 25, got $fallbackIdx", fallbackIdx == 19 || fallbackIdx == 25)
             assertTrue("Timed out waiting for requested fallback frame", cache.awaitIdle())
 
             cache.prewarmDirectionalOrbitFrames(manifest, currentIndex = 12, directionSign = 1, aheadCount = 8)

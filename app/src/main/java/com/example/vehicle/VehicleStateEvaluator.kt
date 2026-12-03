@@ -2,6 +2,7 @@ package com.example.vehicle
 
 import com.example.model.EngineRunningState
 import com.example.model.GearPosition
+import com.example.model.GpsFreshnessPolicy
 import com.example.model.PowerMode
 import com.example.model.SeatbeltState
 import com.example.model.SignalStatus
@@ -38,6 +39,7 @@ class VehicleStateEvaluator(
         if (updatedAtMs <= 0L) return SignalStatus.UNKNOWN
         val age = nowMs - updatedAtMs
         return when {
+            age < 0L -> SignalStatus.UNKNOWN
             age <= staleThresholdMs -> SignalStatus.LIVE
             age <= unavailableThresholdMs -> SignalStatus.STALE
             else -> SignalStatus.UNAVAILABLE
@@ -62,6 +64,16 @@ class VehicleStateEvaluator(
             }
         }
         return confirmedPowerMode
+    }
+
+    fun evaluateGpsFreshness(updatedAtMs: Long, nowMs: Long): SignalStatus {
+        if (updatedAtMs <= 0L || nowMs < updatedAtMs) return SignalStatus.UNKNOWN
+        val age = nowMs - updatedAtMs
+        return when {
+            GpsFreshnessPolicy.isFresh(updatedAtMs, nowMs) -> SignalStatus.LIVE
+            age <= unavailableThresholdMs -> SignalStatus.STALE
+            else -> SignalStatus.UNAVAILABLE
+        }
     }
 
     /**
@@ -167,24 +179,30 @@ class VehicleStateEvaluator(
         canSpeedKmh: Int?,
         canUpdatedAtMs: Long,
         gpsSpeedKmh: Int?,
-        nowMs: Long
+        nowMs: Long,
+        gpsSpeedUpdatedAtMs: Long = nowMs
     ): Pair<Int?, SpeedSource> {
         val canStatus = evaluateFreshness(canUpdatedAtMs, nowMs)
         val canLive = canSpeedKmh != null && canStatus == SignalStatus.LIVE
-        if (canLive && (canSpeedKmh!! > 0 || gpsSpeedKmh == null || gpsSpeedKmh <= 10)) {
+        val gpsLive = gpsSpeedKmh != null &&
+            evaluateGpsFreshness(gpsSpeedUpdatedAtMs, nowMs) == SignalStatus.LIVE
+
+        if (canLive && (canSpeedKmh!! > 0 || !gpsLive || gpsSpeedKmh!! <= 10)) {
             canZeroWhileGpsMovingSinceMs = null
             return canSpeedKmh to SpeedSource.CAN
         }
-        if (canLive && canSpeedKmh == 0 && gpsSpeedKmh != null && gpsSpeedKmh > 10) {
+        if (canLive && canSpeedKmh == 0 && gpsLive && gpsSpeedKmh!! > 10) {
             val since = canZeroWhileGpsMovingSinceMs ?: nowMs.also { canZeroWhileGpsMovingSinceMs = it }
             if (nowMs - since >= gpsFallbackDelayMs) {
                 return gpsSpeedKmh to SpeedSource.GPS
             }
             return 0 to SpeedSource.CAN
         }
-        if (!canLive && gpsSpeedKmh != null) {
+        if (!canLive && gpsLive) {
+            canZeroWhileGpsMovingSinceMs = null
             return gpsSpeedKmh to SpeedSource.GPS
         }
+        canZeroWhileGpsMovingSinceMs = null
         return null to SpeedSource.NONE
     }
 

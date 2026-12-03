@@ -5,12 +5,14 @@ import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -22,6 +24,7 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
@@ -30,7 +33,9 @@ import androidx.compose.material.icons.filled.Build
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.FolderOpen
 import androidx.compose.material.icons.filled.GridView
+import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Language
 import androidx.compose.material.icons.filled.List
 import androidx.compose.material.icons.filled.PushPin
@@ -41,6 +46,8 @@ import androidx.compose.material.icons.outlined.StarBorder
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -49,6 +56,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -58,9 +66,12 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.example.model.AppCategory
 import com.example.model.AppInfo
@@ -70,6 +81,8 @@ import com.example.ui.components.CockpitSegmentedTab
 import com.example.ui.components.LocalCockpitMetrics
 import com.example.ui.strings.CockpitStrings
 import com.example.ui.theme.CockpitColors
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -98,20 +111,10 @@ fun AppDrawerScreen(
     var showFactoryApps by remember { mutableStateOf(true) }
     var selectedFilter by remember { mutableStateOf("ALL") }
     var actionTarget by remember { mutableStateOf<AppInfo?>(null) }
+    var moreToolsExpanded by remember { mutableStateOf(false) }
 
     val filtered = remember(apps, search, showFactoryApps, selectedFilter) {
-        apps.filter { app ->
-            val matchesSystem = showFactoryApps || !app.isFactoryZhongHong
-            val matchesSearch = search.isBlank() ||
-                app.label.contains(search, ignoreCase = true) ||
-                app.packageName.contains(search, ignoreCase = true)
-            val matchesFilter = when (selectedFilter) {
-                "ALL" -> true
-                "FAV" -> app.isFavorite
-                else -> app.category.name == selectedFilter
-            }
-            matchesSystem && matchesSearch && matchesFilter
-        }
+        filterAppsForDrawer(apps, search, showFactoryApps, selectedFilter)
     }
 
     Column(modifier = modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(if (compact) 5.dp else 7.dp)) {
@@ -180,6 +183,13 @@ fun AppDrawerScreen(
         ) {
             CockpitSegmentedTab(label = strings.allApps, selected = selectedFilter == "ALL", onClick = { selectedFilter = "ALL" })
             CockpitSegmentedTab(label = strings.favorites, selected = selectedFilter == "FAV", onClick = { selectedFilter = "FAV" })
+            CockpitSegmentedTab(
+                label = strings.recentApps,
+                selected = selectedFilter == "RECENT",
+                onClick = { selectedFilter = "RECENT" },
+                modifier = Modifier.testTag("app_filter_recent"),
+                leadingIcon = { Icon(Icons.Filled.History, contentDescription = null, modifier = Modifier.size(14.dp)) }
+            )
             AppCategory.entries.forEach { cat ->
                 CockpitSegmentedTab(
                     label = localizedCategory(cat, language),
@@ -189,23 +199,105 @@ fun AppDrawerScreen(
             }
         }
 
-        // Factory & System Tools Shortcut Row
+        // Primary tools remain visible; less frequently used system actions live in an explicit menu.
         Row(
             modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-            horizontalArrangement = Arrangement.spacedBy(6.dp)
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            AssistChip(onClick = onLaunchPhoneLink, label = { Text(strings.phoneLinkLaunch) }, leadingIcon = { Icon(Icons.Filled.Apps, null, Modifier.size(15.dp)) })
-            AssistChip(onClick = onOpenFileManager, label = { Text(strings.fileManagerLabel) }, leadingIcon = { Icon(Icons.Filled.FolderOpen, null, Modifier.size(15.dp)) })
-            AssistChip(onClick = onOpenBrowser, label = { Text(strings.browserLabel) }, leadingIcon = { Icon(Icons.Filled.Language, null, Modifier.size(15.dp)) })
-            AssistChip(onClick = onOpenFactoryCarSettings, label = { Text(strings.carSettingsLabel) }, leadingIcon = { Icon(Icons.Filled.Build, null, Modifier.size(15.dp)) })
-            AssistChip(onClick = onOpenAndroidSettings, label = { Text(strings.androidSettingsLabel) }, leadingIcon = { Icon(Icons.Filled.Settings, null, Modifier.size(15.dp)) })
-            AssistChip(onClick = onPickApkToInstall, label = { Text(strings.installApkUsb) }, leadingIcon = { Icon(Icons.Filled.Apps, null, Modifier.size(15.dp)) })
+            AssistChip(
+                onClick = onLaunchPhoneLink,
+                label = { Text(strings.phoneLinkLaunch, maxLines = 1) },
+                leadingIcon = { Icon(Icons.Filled.Apps, null, Modifier.size(15.dp)) }
+            )
+            AssistChip(
+                onClick = onOpenFileManager,
+                label = { Text(strings.fileManagerLabel, maxLines = 1) },
+                leadingIcon = { Icon(Icons.Filled.FolderOpen, null, Modifier.size(15.dp)) }
+            )
+            AssistChip(
+                onClick = onOpenBrowser,
+                label = { Text(strings.browserLabel, maxLines = 1) },
+                leadingIcon = { Icon(Icons.Filled.Language, null, Modifier.size(15.dp)) }
+            )
+            Box {
+                AssistChip(
+                    onClick = { moreToolsExpanded = true },
+                    label = { Text(strings.moreToolsLabel, maxLines = 1) },
+                    leadingIcon = { Icon(Icons.Filled.Build, null, Modifier.size(15.dp)) },
+                    modifier = Modifier.testTag("app_more_tools_button")
+                )
+                DropdownMenu(
+                    expanded = moreToolsExpanded,
+                    onDismissRequest = { moreToolsExpanded = false }
+                ) {
+                    DropdownMenuItem(
+                        text = { Text(strings.carSettingsLabel, maxLines = 1) },
+                        leadingIcon = { Icon(Icons.Filled.Build, null) },
+                        onClick = {
+                            moreToolsExpanded = false
+                            onOpenFactoryCarSettings()
+                        },
+                        modifier = Modifier.testTag("app_more_tools_car_settings")
+                    )
+                    DropdownMenuItem(
+                        text = { Text(strings.androidSettingsLabel, maxLines = 1) },
+                        leadingIcon = { Icon(Icons.Filled.Settings, null) },
+                        onClick = {
+                            moreToolsExpanded = false
+                            onOpenAndroidSettings()
+                        },
+                        modifier = Modifier.testTag("app_more_tools_android_settings")
+                    )
+                    DropdownMenuItem(
+                        text = { Text(strings.installApkUsb, maxLines = 1) },
+                        leadingIcon = { Icon(Icons.Filled.Apps, null) },
+                        onClick = {
+                            moreToolsExpanded = false
+                            onPickApkToInstall()
+                        },
+                        modifier = Modifier.testTag("app_more_tools_install_apk")
+                    )
+                }
+            }
         }
 
         if (filtered.isEmpty()) {
-            CockpitGlassCard(modifier = Modifier.weight(1f).fillMaxWidth()) {
+            val emptyHint = when {
+                search.isNotBlank() -> strings.noSearchResultsHint
+                selectedFilter == "FAV" -> strings.noFavoriteAppsHint
+                selectedFilter == "RECENT" -> strings.noRecentAppsHint
+                else -> strings.noMatchingAppsHint
+            }
+            CockpitGlassCard(modifier = Modifier.weight(1f).fillMaxWidth().testTag("app_empty_state")) {
                 Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    Text(strings.unavailable, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                        modifier = Modifier.padding(18.dp)
+                    ) {
+                        Icon(
+                            if (search.isNotBlank()) Icons.Filled.Search else Icons.Filled.Apps,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(30.dp)
+                        )
+                        Text(
+                            emptyHint,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            textAlign = TextAlign.Center,
+                            style = MaterialTheme.typography.bodyMedium
+                        )
+                        TextButton(
+                            onClick = {
+                                search = ""
+                                selectedFilter = "ALL"
+                                showFactoryApps = true
+                            }
+                        ) {
+                            Text(strings.allApps)
+                        }
+                    }
                 }
             }
         } else if (isGrid) {
@@ -216,8 +308,10 @@ fun AppDrawerScreen(
                 horizontalArrangement = Arrangement.spacedBy(if (compact) 6.dp else 8.dp)
             ) {
                 items(filtered, key = { "${it.packageName}/${it.activityName}" }) { app ->
-                    val iconBmp = remember(app.packageName, app.activityName) {
-                        loadAppIcon(app.packageName, app.activityName)
+                    val iconBmp by produceState<Bitmap?>(null, app.packageName, app.activityName) {
+                        value = withContext(Dispatchers.IO) {
+                            runCatching { loadAppIcon(app.packageName, app.activityName) }.getOrNull()
+                        }
                     }
                     CockpitGlassCard(
                         modifier = Modifier.combinedClickable(
@@ -233,53 +327,59 @@ fun AppDrawerScreen(
                                 horizontalAlignment = Alignment.CenterHorizontally,
                                 verticalArrangement = Arrangement.spacedBy(5.dp)
                             ) {
-                                if (iconBmp != null) {
-                                    Image(
-                                        bitmap = iconBmp.asImageBitmap(),
-                                        contentDescription = app.label,
-                                        contentScale = ContentScale.Fit,
-                                        modifier = Modifier.size(if (compact) 38.dp else 44.dp).clip(RoundedCornerShape(10.dp))
-                                    )
-                                } else {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth().height(25.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    if (app.isPinnedToDashboard) {
+                                        Icon(
+                                            Icons.Filled.PushPin,
+                                            contentDescription = strings.pinToHome,
+                                            tint = MaterialTheme.colorScheme.primary,
+                                            modifier = Modifier.size(12.dp)
+                                        )
+                                    }
+                                    if (app.isFavorite) {
+                                        Icon(
+                                            Icons.Filled.Star,
+                                            contentDescription = strings.favoriteToggle,
+                                            tint = CockpitColors.StatusWarning,
+                                            modifier = Modifier.size(12.dp)
+                                        )
+                                    }
+                                    Spacer(Modifier.weight(1f))
                                     Box(
                                         modifier = Modifier
-                                            .size(if (compact) 38.dp else 44.dp)
-                                            .clip(RoundedCornerShape(10.dp))
-                                            .background(
-                                                if (app.isFactoryZhongHong) MaterialTheme.colorScheme.primary.copy(alpha = 0.22f)
-                                                else MaterialTheme.colorScheme.surfaceVariant
-                                            ),
+                                            .size(28.dp)
+                                            .clip(CircleShape)
+                                            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.72f))
+                                            .clickable { actionTarget = app }
+                                            .semantics {
+                                                contentDescription = strings.appOptionsLabel
+                                                role = Role.Button
+                                            }
+                                            .testTag("app_grid_options_button"),
                                         contentAlignment = Alignment.Center
                                     ) {
-                                        Text(
-                                            text = app.label.take(2).uppercase(),
-                                            fontWeight = FontWeight.Bold,
-                                            color = MaterialTheme.colorScheme.primary
+                                        Icon(
+                                            Icons.Filled.MoreVert,
+                                            contentDescription = null,
+                                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            modifier = Modifier.size(17.dp)
                                         )
                                     }
                                 }
+                                AppDrawerAppIcon(
+                                    app = app,
+                                    bitmap = iconBmp,
+                                    size = if (compact) 38.dp else 44.dp
+                                )
                                 Text(
                                     text = app.label,
                                     style = MaterialTheme.typography.bodyMedium,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis,
                                     textAlign = TextAlign.Center
-                                )
-                            }
-                            if (app.isFavorite) {
-                                Icon(
-                                    Icons.Filled.Star,
-                                    contentDescription = null,
-                                    tint = CockpitColors.StatusWarning,
-                                    modifier = Modifier.size(12.dp).align(Alignment.TopEnd)
-                                )
-                            }
-                            if (app.isPinnedToDashboard) {
-                                Icon(
-                                    Icons.Filled.PushPin,
-                                    contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.primary,
-                                    modifier = Modifier.size(12.dp).align(Alignment.TopStart)
                                 )
                             }
                         }
@@ -292,8 +392,10 @@ fun AppDrawerScreen(
                 verticalArrangement = Arrangement.spacedBy(6.dp)
             ) {
                 items(filtered, key = { "${it.packageName}/${it.activityName}" }) { app ->
-                    val iconBmp = remember(app.packageName, app.activityName) {
-                        loadAppIcon(app.packageName, app.activityName)
+                    val iconBmp by produceState<Bitmap?>(null, app.packageName, app.activityName) {
+                        value = withContext(Dispatchers.IO) {
+                            runCatching { loadAppIcon(app.packageName, app.activityName) }.getOrNull()
+                        }
                     }
                     CockpitGlassCard(
                         modifier = Modifier
@@ -310,14 +412,7 @@ fun AppDrawerScreen(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
-                            if (iconBmp != null) {
-                                Image(
-                                    bitmap = iconBmp.asImageBitmap(),
-                                    contentDescription = app.label,
-                                    contentScale = ContentScale.Fit,
-                                    modifier = Modifier.size(36.dp).clip(RoundedCornerShape(8.dp))
-                                )
-                            }
+                            AppDrawerAppIcon(app = app, bitmap = iconBmp, size = 36.dp)
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(app.label, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 Text(app.packageName, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -377,6 +472,66 @@ fun AppDrawerScreen(
                 }
             }
         )
+    }
+}
+
+internal fun filterAppsForDrawer(
+    apps: List<AppInfo>,
+    search: String,
+    showFactoryApps: Boolean,
+    selectedFilter: String
+): List<AppInfo> {
+    val filtered = apps.filter { app ->
+        val matchesSystem = showFactoryApps || !app.isFactoryZhongHong
+        val matchesSearch = search.isBlank() ||
+            app.label.contains(search, ignoreCase = true) ||
+            app.packageName.contains(search, ignoreCase = true)
+        val matchesFilter = when (selectedFilter) {
+            "ALL" -> true
+            "FAV" -> app.isFavorite
+            "RECENT" -> app.lastLaunchedMs > 0L
+            else -> app.category.name == selectedFilter
+        }
+        matchesSystem && matchesSearch && matchesFilter
+    }
+    return if (selectedFilter == "RECENT") {
+        filtered.sortedWith(
+            compareByDescending<AppInfo> { it.lastLaunchedMs }
+                .thenBy { it.label.lowercase() }
+        )
+    } else filtered
+}
+
+@Composable
+private fun AppDrawerAppIcon(
+    app: AppInfo,
+    bitmap: Bitmap?,
+    size: Dp
+) {
+    if (bitmap != null) {
+        Image(
+            bitmap = bitmap.asImageBitmap(),
+            contentDescription = app.label,
+            contentScale = ContentScale.Fit,
+            modifier = Modifier.size(size).clip(RoundedCornerShape(10.dp))
+        )
+    } else {
+        Box(
+            modifier = Modifier
+                .size(size)
+                .clip(RoundedCornerShape(10.dp))
+                .background(
+                    if (app.isFactoryZhongHong) MaterialTheme.colorScheme.primary.copy(alpha = 0.22f)
+                    else MaterialTheme.colorScheme.surfaceVariant
+                ),
+            contentAlignment = Alignment.Center
+        ) {
+            Text(
+                text = app.label.take(2).uppercase(),
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.primary
+            )
+        }
     }
 }
 

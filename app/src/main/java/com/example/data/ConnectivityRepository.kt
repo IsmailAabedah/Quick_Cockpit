@@ -118,6 +118,9 @@ class ConnectivityRepository(
             val bearing = if (location.hasBearing() && location.bearing.isFinite() &&
                 location.bearing >= 0f && location.bearing < 360f
             ) location.bearing else null
+            val accuracyM = if (location.hasAccuracy() && location.accuracy.isFinite() && location.accuracy >= 0f) {
+                location.accuracy
+            } else null
 
             _state.value = previous.copy(
                 gpsHasFix = if (acceptLocation) hasCoordinates else previous.gpsHasFix,
@@ -141,6 +144,11 @@ class ConnectivityRepository(
                 gpsLongitude = when {
                     !acceptLocation -> previous.gpsLongitude
                     hasCoordinates -> location.longitude
+                    else -> null
+                },
+                gpsAccuracyM = when {
+                    !acceptLocation -> previous.gpsAccuracyM
+                    hasCoordinates -> accuracyM
                     else -> null
                 },
                 gpsLocationUpdatedAtMs = when {
@@ -183,10 +191,13 @@ class ConnectivityRepository(
         ) == PackageManager.PERMISSION_GRANTED
         if (hasFineLoc) {
             try {
+                // Keep receiving fixes while stationary too. A non-zero distance threshold
+                // suppresses callbacks when parked, causing the four-second freshness window
+                // to expire even though the GPS receiver is still tracking the same position.
                 locationManager?.requestLocationUpdates(
                     LocationManager.GPS_PROVIDER,
                     2_000L,
-                    2f,
+                    0f,
                     locationListener
                 )
             } catch (_: Throwable) {
@@ -319,7 +330,8 @@ class ConnectivityRepository(
         if (current.gpsHasFix != locationFresh ||
             (!speedFresh && (current.gpsSpeedKmh != null || current.gpsSpeedUpdatedAtMs != 0L)) ||
             (!bearingFresh && (current.gpsBearingDeg != null || current.gpsBearingUpdatedAtMs != 0L)) ||
-            (!locationFresh && (current.gpsLatitude != null || current.gpsLongitude != null || current.gpsLocationUpdatedAtMs != 0L))
+            (!locationFresh && (current.gpsLatitude != null || current.gpsLongitude != null ||
+                current.gpsAccuracyM != null || current.gpsLocationUpdatedAtMs != 0L))
         ) {
             _state.value = current.copy(
                 gpsHasFix = locationFresh,
@@ -329,6 +341,7 @@ class ConnectivityRepository(
                 gpsBearingUpdatedAtMs = if (bearingFresh) current.gpsBearingUpdatedAtMs else 0L,
                 gpsLatitude = if (locationFresh) current.gpsLatitude else null,
                 gpsLongitude = if (locationFresh) current.gpsLongitude else null,
+                gpsAccuracyM = if (locationFresh) current.gpsAccuracyM else null,
                 gpsLocationUpdatedAtMs = if (locationFresh) current.gpsLocationUpdatedAtMs else 0L
             )
         }
@@ -337,7 +350,7 @@ class ConnectivityRepository(
     private fun clearGpsSignals() {
         val current = _state.value
         if (current.gpsHasFix || current.gpsSpeedKmh != null || current.gpsBearingDeg != null ||
-            current.gpsLatitude != null || current.gpsLongitude != null ||
+            current.gpsLatitude != null || current.gpsLongitude != null || current.gpsAccuracyM != null ||
             current.gpsSpeedUpdatedAtMs != 0L || current.gpsBearingUpdatedAtMs != 0L ||
             current.gpsLocationUpdatedAtMs != 0L
         ) {
@@ -349,6 +362,7 @@ class ConnectivityRepository(
                 gpsBearingUpdatedAtMs = 0L,
                 gpsLatitude = null,
                 gpsLongitude = null,
+                gpsAccuracyM = null,
                 gpsLocationUpdatedAtMs = 0L
             )
         }

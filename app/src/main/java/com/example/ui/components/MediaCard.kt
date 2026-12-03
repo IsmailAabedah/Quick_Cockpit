@@ -305,6 +305,7 @@ fun MediaTransportDeck(
     onStop: (() -> Unit)? = null,
     onOpenFactory: (() -> Unit)? = null,
     compact: Boolean = false,
+    tagPrefix: String = "media",
     modifier: Modifier = Modifier
 ) {
     val buttonSize = if (compact) 34.dp else 40.dp
@@ -325,7 +326,7 @@ fun MediaTransportDeck(
                 icon = Icons.Filled.SkipPrevious,
                 contentDescription = strings.mediaNoSource,
                 size = buttonSize,
-                modifier = Modifier.testTag("media_prev_button")
+                modifier = Modifier.testTag("${tagPrefix}_prev_button")
             )
             MediaTransportButton(
                 onClick = onPlayPause,
@@ -333,7 +334,7 @@ fun MediaTransportDeck(
                 contentDescription = strings.liveBadge,
                 size = buttonSize,
                 isPrimary = true,
-                modifier = Modifier.testTag("media_play_pause_button")
+                modifier = Modifier.testTag("${tagPrefix}_play_pause_button")
             )
             if (onStop != null) {
                 MediaTransportButton(
@@ -341,7 +342,7 @@ fun MediaTransportDeck(
                     icon = Icons.Filled.Stop,
                     contentDescription = strings.mediaStopBtn,
                     size = buttonSize,
-                    modifier = Modifier.testTag("media_stop_button")
+                    modifier = Modifier.testTag("${tagPrefix}_stop_button")
                 )
             }
             MediaTransportButton(
@@ -349,7 +350,7 @@ fun MediaTransportDeck(
                 icon = Icons.Filled.SkipNext,
                 contentDescription = strings.mediaNoSource,
                 size = buttonSize,
-                modifier = Modifier.testTag("media_next_button")
+                modifier = Modifier.testTag("${tagPrefix}_next_button")
             )
             if (onOpenFactory != null) {
                 MediaTransportButton(
@@ -357,7 +358,7 @@ fun MediaTransportDeck(
                     icon = Icons.AutoMirrored.Filled.OpenInNew,
                     contentDescription = strings.openFactoryApp,
                     size = buttonSize,
-                    modifier = Modifier.testTag("media_open_factory_button")
+                    modifier = Modifier.testTag("${tagPrefix}_open_factory_button")
                 )
             }
         }

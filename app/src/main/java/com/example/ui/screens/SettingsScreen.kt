@@ -1,5 +1,6 @@
 package com.example.ui.screens
 
+import com.example.ui.components.CockpitAnimatedContent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -311,7 +312,11 @@ fun SettingsScreen(
                         .verticalScroll(contentScrollState),
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    when (selectedCategory) {
+                    CockpitAnimatedContent(
+                        targetState = selectedCategory,
+                        modifier = Modifier.fillMaxWidth()
+                    ) { category ->
+                        when (category) {
                         0 -> Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                             HomeCockpitCustomizationCard(
                                 settings = settings,
@@ -392,6 +397,7 @@ fun SettingsScreen(
                             onExportSettingsBackup = onExportSettingsBackup,
                             onImportSettingsBackup = onImportSettingsBackup
                         )
+                        }
                     }
                     Spacer(Modifier.height(4.dp))
                 }

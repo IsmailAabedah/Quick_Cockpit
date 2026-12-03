@@ -341,11 +341,29 @@ class AppCatalogRepository(
         latitude: Double,
         longitude: Double,
         label: String,
-        preferredPackage: String
+        preferredPackage: String,
+        originLatitude: Double? = null,
+        originLongitude: Double? = null
     ): Boolean {
         if (!latitude.isFinite() || latitude !in -90.0..90.0 ||
             !longitude.isFinite() || longitude !in -180.0..180.0
         ) return false
+
+        val validOrigin = originLatitude != null && originLongitude != null &&
+            originLatitude.isFinite() && originLatitude in -90.0..90.0 &&
+            originLongitude.isFinite() && originLongitude in -180.0..180.0
+        val useNeshanFirst = preferredPackage.isBlank() || preferredPackage == PKG_NESHAN
+
+        // Neshan's documented Android deep link is HTTPS nshn.ir/?lat=...&lng=...
+        // For a saved destination, include the current fix as the route origin when available.
+        if (useNeshanFirst && launchNeshanCoordinateUri(
+                latitude = latitude,
+                longitude = longitude,
+                originLatitude = originLatitude.takeIf { validOrigin },
+                originLongitude = originLongitude.takeIf { validOrigin }
+            )
+        ) return true
+
         val safeLabel = label.trim().take(36)
         val destination = if (safeLabel.isNotBlank()) {
             "$latitude,$longitude($safeLabel)"
@@ -356,6 +374,34 @@ class AppCatalogRepository(
             Uri.parse("geo:0,0?q=${Uri.encode(destination)}"),
             preferredPackage
         )
+    }
+
+    private fun launchNeshanCoordinateUri(
+        latitude: Double,
+        longitude: Double,
+        originLatitude: Double?,
+        originLongitude: Double?
+    ): Boolean {
+        if (_navApps.value.none { it.packageName == PKG_NESHAN }) return false
+        val uri = if (originLatitude != null && originLongitude != null) {
+            Uri.parse(
+                "https://nshn.ir/?origin=$originLatitude,$originLongitude" +
+                    "&destination=$latitude,$longitude&vehicle=d"
+            )
+        } else {
+            Uri.parse("https://nshn.ir/?lat=$latitude&lng=$longitude")
+        }
+        return try {
+            val intent = Intent(Intent.ACTION_VIEW, uri).apply {
+                setPackage(PKG_NESHAN)
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            context.startActivity(intent)
+            onExternalLaunch?.invoke()
+            true
+        } catch (_: Throwable) {
+            false
+        }
     }
 
     private fun launchNavigationUri(uri: Uri, preferredPackage: String): Boolean {

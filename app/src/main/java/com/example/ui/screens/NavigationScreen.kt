@@ -5,6 +5,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -19,35 +20,51 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowForward
+import androidx.compose.material.icons.filled.AddLocationAlt
+import androidx.compose.material.icons.filled.Build
 import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Explore
 import androidx.compose.material.icons.filled.GpsFixed
 import androidx.compose.material.icons.filled.GpsOff
-import androidx.compose.material.icons.filled.Map
+import androidx.compose.material.icons.filled.LocalGasStation
+import androidx.compose.material.icons.filled.LocalHospital
+import androidx.compose.material.icons.filled.LocalParking
+import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.Navigation
 import androidx.compose.material.icons.filled.PhoneAndroid
-import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.filled.Restaurant
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -56,6 +73,7 @@ import com.example.model.ConnectivityState
 import com.example.model.GearPosition
 import com.example.model.LauncherSettings
 import com.example.model.LiveTripMetrics
+import com.example.model.SavedNavigationDestination
 import com.example.model.SpeedUnit
 import com.example.model.VehicleState
 import com.example.ui.components.CockpitGlassCard
@@ -63,14 +81,16 @@ import com.example.ui.components.CockpitSectionHeader
 import com.example.ui.components.CockpitStatusPill
 import com.example.ui.components.LocalCockpitMetrics
 import com.example.ui.strings.CockpitStrings
+import com.example.ui.strings.NavigationUiStrings
 import com.example.ui.theme.CockpitColors
-import com.example.ui.theme.DigitalSpeedFontFamily
 import com.example.ui.theme.NumeralFormatter
 import java.util.Locale
+import kotlin.math.roundToInt
 
 @Composable
 fun NavigationScreen(
     navApps: List<AppInfo>,
+    savedDestinations: List<SavedNavigationDestination>,
     connectivity: ConnectivityState,
     vehicleState: VehicleState,
     liveTrip: LiveTripMetrics,
@@ -82,465 +102,669 @@ fun NavigationScreen(
     onLaunchNavApp: (AppInfo) -> Unit,
     onLaunchPhoneLink: () -> Unit,
     onOpenGpsSettings: () -> Unit,
+    onLaunchSearch: (String, Double?, Double?) -> Unit,
+    onLaunchCurrentLocation: () -> Unit,
+    onLaunchSavedDestination: (Double, Double, String) -> Unit,
+    onSaveCurrentDestination: (String, Double, Double) -> Boolean,
+    onDeleteSavedDestination: (String) -> Unit,
     modifier: Modifier = Modifier
 ) {
     val metrics = LocalCockpitMetrics.current
     val compact = metrics.isCompactHeadUnit
+    val ui = NavigationUiStrings.forLanguage(settings.language)
     val primary = MaterialTheme.colorScheme.primary
-    val preferredApp = remember(navApps, settings.preferredNavPackage) {
-        navApps.firstOrNull { it.packageName == settings.preferredNavPackage } ?: navApps.firstOrNull()
-    }
-    val preferredIcon = remember(preferredApp?.packageName, preferredApp?.activityName) {
-        preferredApp?.let { loadAppIcon(it.packageName, it.activityName) }
-    }
-    val unitLabel = if (settings.speedUnit == SpeedUnit.MPH) strings.speedUnitMph else strings.speedUnitKmh
+    val locationReady = connectivity.gpsHasFix &&
+        connectivity.gpsLatitude != null && connectivity.gpsLongitude != null
     val gpsColor = when {
-        connectivity.gpsHasFix -> CockpitColors.StatusGood
+        locationReady -> CockpitColors.StatusGood
         connectivity.gpsEnabled -> CockpitColors.StatusWarning
         else -> CockpitColors.StatusMuted
     }
     val gpsStatusText = when {
-        connectivity.gpsHasFix -> strings.navGpsActiveFix
+        locationReady -> strings.navGpsActiveFix
         connectivity.gpsEnabled -> strings.navGpsSearching
         else -> strings.navGpsOff
+    }
+    val preferredApp = remember(navApps, settings.preferredNavPackage) {
+        navApps.firstOrNull { it.packageName == settings.preferredNavPackage }
+            ?: navApps.firstOrNull { it.packageName == "org.rajman.neshan.traffic.tehran.navigator" }
+            ?: navApps.firstOrNull()
+    }
+    val locationText = if (locationReady) {
+        String.format(Locale.US, "%.5f, %.5f", connectivity.gpsLatitude, connectivity.gpsLongitude)
+    } else {
+        ui.positionUnavailable
+    }
+    val accuracyText = connectivity.gpsAccuracyM?.let {
+        "${ui.locationAccuracy}: ±${NumeralFormatter.formatDigits(it.roundToInt().toString(), settings.numeralStyle)} m"
+    } ?: "${ui.locationAccuracy}: —"
+    val bearing = connectivity.gpsBearingDeg
+    val directionText = bearing?.let { degree ->
+        "${headingName(degree, ui)}  ${NumeralFormatter.formatDigits(degree.roundToInt().toString(), settings.numeralStyle)}°"
+    } ?: ui.directionUnavailable
+    val speedValue = vehicleState.speedKmh.value?.let {
+        NumeralFormatter.formatSpeed(it, settings.speedUnit, settings.numeralStyle)
+    } ?: "—"
+    val speedLabel = if (settings.speedUnit == SpeedUnit.MPH) strings.speedUnitMph else strings.speedUnitKmh
+    var searchQuery by rememberSaveable { mutableStateOf("") }
+    var showSaveDialog by rememberSaveable { mutableStateOf(false) }
+    var newPlaceName by rememberSaveable { mutableStateOf("") }
+    var saveError by rememberSaveable { mutableStateOf("") }
+
+    fun launchSearch(query: String) {
+        val clean = query.trim()
+        if (clean.isNotEmpty()) {
+            onLaunchSearch(
+                clean,
+                connectivity.gpsLatitude.takeIf { locationReady },
+                connectivity.gpsLongitude.takeIf { locationReady }
+            )
+        }
+    }
+
+    if (showSaveDialog) {
+        AlertDialog(
+            onDismissRequest = {
+                showSaveDialog = false
+                saveError = ""
+            },
+            title = { Text(ui.saveCurrentPlace, fontWeight = FontWeight.Bold) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(locationText, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    OutlinedTextField(
+                        value = newPlaceName,
+                        onValueChange = {
+                            newPlaceName = it.take(36)
+                            saveError = ""
+                        },
+                        label = { Text(ui.placeName) },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    if (saveError.isNotBlank()) {
+                        Text(saveError, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    enabled = newPlaceName.isNotBlank() && locationReady,
+                    onClick = {
+                        val lat = connectivity.gpsLatitude
+                        val lon = connectivity.gpsLongitude
+                        if (lat != null && lon != null) {
+                            val saved = onSaveCurrentDestination(newPlaceName.trim(), lat, lon)
+                            if (saved) {
+                                newPlaceName = ""
+                                saveError = ""
+                                showSaveDialog = false
+                            } else {
+                                saveError = when {
+                                    savedDestinations.size >= 16 -> ui.placeLimitReached
+                                    savedDestinations.any {
+                                        kotlin.math.abs(it.latitude - lat) < 0.00008 &&
+                                            kotlin.math.abs(it.longitude - lon) < 0.00008
+                                    } -> ui.placeAlreadySaved
+                                    else -> ui.positionUnavailable
+                                }
+                            }
+                        } else {
+                            saveError = ui.positionUnavailable
+                        }
+                    }
+                ) { Text(ui.saveAction) }
+            },
+            dismissButton = {
+                TextButton(onClick = {
+                    showSaveDialog = false
+                    saveError = ""
+                }) { Text(ui.cancelAction) }
+            },
+            containerColor = MaterialTheme.colorScheme.surface
+        )
     }
 
     Row(
         modifier = modifier.fillMaxSize(),
         horizontalArrangement = Arrangement.spacedBy(metrics.sectionGap)
     ) {
-        // Left Stage: Preferred Navigation Hero Launch Card + Live GPS & Driving Context
-        Column(
-            modifier = Modifier.weight(1.05f).fillMaxHeight(),
-            verticalArrangement = Arrangement.spacedBy(metrics.sectionGap)
-        ) {
-            CockpitGlassCard(
-                modifier = Modifier.weight(1f).fillMaxWidth(),
-                accentColor = primary,
-                highlighted = true,
-                contentPadding = if (compact) 10.dp else 14.dp
-            ) {
-                Column(
-                    modifier = Modifier.fillMaxSize(),
-                    verticalArrangement = Arrangement.SpaceBetween
-                ) {
-                    CockpitSectionHeader(
-                        title = strings.navHubTitle,
-                        badge = gpsStatusText,
-                        badgeColor = gpsColor
-                    )
-
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(14.dp))
-                            .background(
-                                Brush.horizontalGradient(
-                                    listOf(
-                                        primary.copy(alpha = 0.16f),
-                                        MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f)
-                                    )
-                                )
-                            )
-                            .border(1.dp, primary.copy(alpha = 0.45f), RoundedCornerShape(14.dp))
-                            .clickable(onClick = onLaunchPreferredNav)
-                            .padding(if (compact) 10.dp else 14.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(12.dp)
-                    ) {
-                        if (preferredIcon != null) {
-                            Image(
-                                bitmap = preferredIcon.asImageBitmap(),
-                                contentDescription = preferredApp?.label ?: strings.navigateNow,
-                                contentScale = ContentScale.Fit,
-                                modifier = Modifier.size(if (compact) 46.dp else 54.dp).clip(RoundedCornerShape(12.dp))
-                            )
-                        } else {
-                            Box(
-                                modifier = Modifier
-                                    .size(if (compact) 46.dp else 54.dp)
-                                    .clip(RoundedCornerShape(12.dp))
-                                    .background(primary.copy(alpha = 0.2f)),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Icon(Icons.Filled.Navigation, null, tint = primary, modifier = Modifier.size(28.dp))
-                            }
-                        }
-
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = strings.navPreferredAppLabel,
-                                style = MaterialTheme.typography.labelMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                maxLines = 1
-                            )
-                            Text(
-                                text = preferredApp?.label ?: strings.navigateNow,
-                                style = MaterialTheme.typography.headlineMedium,
-                                fontSize = if (compact) 17.sp else 20.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.onSurface,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                            val coordsText = if (connectivity.gpsLatitude != null && connectivity.gpsLongitude != null) {
-                                String.format(Locale.US, "%.4f, %.4f", connectivity.gpsLatitude, connectivity.gpsLongitude)
-                            } else {
-                                weatherOrCityPlaceholder(settings.weatherCityLabel, connectivity.gpsHasFix, strings)
-                            }
-                            Text(
-                                text = coordsText,
-                                style = MaterialTheme.typography.labelMedium,
-                                color = primary,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        }
-                    }
-
-                    // Live Driving Context Row (Real Speed, Gear, Trip Distance)
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        NavTelemetryChip(
-                            label = unitLabel,
-                            value = NumeralFormatter.formatSpeed(vehicleState.speedKmh.value, settings.speedUnit, settings.numeralStyle),
-                            modifier = Modifier.weight(1f)
-                        )
-                        NavTelemetryChip(
-                            label = strings.navVehicle,
-                            value = (vehicleState.gear.value ?: GearPosition.UNKNOWN).name,
-                            modifier = Modifier.weight(0.75f)
-                        )
-                        NavTelemetryChip(
-                            label = strings.tripDistance,
-                            value = NumeralFormatter.formatDigits(String.format(Locale.US, "%.1f km", liveTrip.distanceKm), settings.numeralStyle),
-                            modifier = Modifier.weight(1f)
-                        )
-                    }
-
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        Button(
-                            onClick = onLaunchPreferredNav,
-                            modifier = Modifier
-                                .weight(1.25f)
-                                .height(48.dp)
-                                .testTag("nav_hub_launch_btn")
-                        ) {
-                            Icon(Icons.Filled.Navigation, contentDescription = null, modifier = Modifier.size(18.dp))
-                            Spacer(Modifier.width(6.dp))
-                            Text(strings.navStartGuidance, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        }
-                        OutlinedButton(
-                            onClick = onLaunchPhoneLink,
-                            modifier = Modifier.weight(0.95f).height(48.dp)
-                        ) {
-                            Icon(Icons.Filled.PhoneAndroid, contentDescription = null, modifier = Modifier.size(17.dp))
-                            Spacer(Modifier.width(4.dp))
-                            Text(strings.phoneLinkLaunch, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        }
-                        IconButton(
-                            onClick = onOpenGpsSettings,
-                            modifier = Modifier
-                                .size(48.dp)
-                                .clip(RoundedCornerShape(12.dp))
-                                .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f))
-                                .border(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f), RoundedCornerShape(12.dp))
-                        ) {
-                            Icon(
-                                if (connectivity.gpsEnabled) Icons.Filled.GpsFixed else Icons.Filled.GpsOff,
-                                contentDescription = "GPS",
-                                tint = gpsColor
-                            )
-                        }
-                    }
-                }
-            }
-        }
-
-        // Right Stage: Installed Navigation Applications & Default Selection
+        // Live vehicle/GPS panel and navigation-app selector.
         CockpitGlassCard(
-            modifier = Modifier.weight(1.0f).fillMaxHeight(),
-            contentPadding = if (compact) 10.dp else 14.dp
+            modifier = Modifier.weight(0.98f).fillMaxHeight(),
+            accentColor = primary,
+            highlighted = true,
+            contentPadding = if (compact) 9.dp else 13.dp
         ) {
-            CockpitSectionHeader(
-                title = strings.navInstalledAppsLabel,
-                badge = "${navApps.size}",
-                badgeColor = primary
-            )
-            Spacer(Modifier.height(8.dp))
+            Column(
+                modifier = Modifier.fillMaxSize(),
+                verticalArrangement = Arrangement.spacedBy(if (compact) 7.dp else 10.dp)
+            ) {
+                CockpitSectionHeader(
+                    title = strings.navHubTitle,
+                    badge = gpsStatusText,
+                    badgeColor = gpsColor
+                )
 
-            if (navApps.isEmpty()) {
-                Column(
-                    modifier = Modifier.weight(1f).fillMaxWidth(),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.Center
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(
+                            MaterialTheme.colorScheme.surfaceVariant.copy(
+                                alpha = if (MaterialTheme.colorScheme.background.luminance() < 0.35f) 0.42f else 0.72f
+                            )
+                        )
+                        .border(1.dp, gpsColor.copy(alpha = 0.42f), RoundedCornerShape(14.dp))
+                        .padding(horizontal = 10.dp, vertical = if (compact) 8.dp else 11.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     Box(
                         modifier = Modifier
-                            .size(52.dp)
+                            .size(if (compact) 38.dp else 44.dp)
                             .clip(CircleShape)
-                            .background(primary.copy(alpha = 0.14f))
-                            .border(1.dp, primary.copy(alpha = 0.4f), CircleShape),
+                            .background(gpsColor.copy(alpha = 0.14f)),
                         contentAlignment = Alignment.Center
                     ) {
-                        Icon(Icons.Filled.Map, contentDescription = null, tint = primary, modifier = Modifier.size(26.dp))
+                        Icon(
+                            if (locationReady) Icons.Filled.GpsFixed else Icons.Filled.GpsOff,
+                            contentDescription = "GPS",
+                            tint = gpsColor,
+                            modifier = Modifier.size(23.dp)
+                        )
                     }
-                    Spacer(Modifier.height(10.dp))
-                    Text(
-                        text = strings.toastNoNavApp,
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onSurface
+                    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text(
+                            locationText,
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.SemiBold,
+                            color = if (locationReady) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Text(
+                            accuracyText,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1
+                        )
+                    }
+                    Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text(
+                            ui.directionOfTravel,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1
+                        )
+                        Text(
+                            directionText,
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.Bold,
+                            color = if (bearing != null) primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1
+                        )
+                    }
+                }
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    NavigationMetric(
+                        label = speedLabel,
+                        value = speedValue,
+                        modifier = Modifier.weight(1f)
                     )
-                    Spacer(Modifier.height(4.dp))
+                    NavigationMetric(
+                        label = strings.navVehicle,
+                        value = gearLabel(vehicleState.gear.value ?: GearPosition.UNKNOWN),
+                        modifier = Modifier.weight(0.78f)
+                    )
+                    NavigationMetric(
+                        label = strings.tripDistance,
+                        value = NumeralFormatter.formatDigits(String.format(Locale.US, "%.1f km", liveTrip.distanceKm), settings.numeralStyle),
+                        modifier = Modifier.weight(1.12f)
+                    )
+                }
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    NavigationMetric(
+                        label = strings.tripAvgSpeed,
+                        value = NumeralFormatter.formatSpeed(liveTrip.averageSpeedKmh.roundToInt(), settings.speedUnit, settings.numeralStyle),
+                        modifier = Modifier.weight(1f)
+                    )
+                    NavigationMetric(
+                        label = strings.tripIgnitionTime,
+                        value = formatDuration(liveTrip.ignitionElapsedSec),
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+
+                Text(
+                    text = strings.navPreferredAppLabel,
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    fontWeight = FontWeight.SemiBold
+                )
+                if (navApps.isNotEmpty()) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(7.dp)
+                    ) {
+                        navApps.forEach { app ->
+                            NavigationAppChoice(
+                                app = app,
+                                selected = app.packageName == preferredApp?.packageName,
+                                icon = remember(app.packageName, app.activityName) {
+                                    loadAppIcon(app.packageName, app.activityName)
+                                },
+                                onClick = { onSelectPreferredNav(app.packageName) },
+                                compact = compact
+                            )
+                        }
+                    }
+                } else {
                     Text(
                         text = strings.navNoAppsHint,
-                        style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(horizontal = 12.dp)
+                        style = MaterialTheme.typography.bodySmall,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
                     )
-                    Spacer(Modifier.height(12.dp))
-                    OutlinedButton(onClick = onOpenGpsSettings, modifier = Modifier.height(48.dp)) {
-                        Icon(Icons.Filled.Settings, contentDescription = null, modifier = Modifier.size(17.dp))
-                        Spacer(Modifier.width(6.dp))
-                        Text(strings.openSettingsActionLabel)
-                    }
                 }
-            } else {
-                LazyColumn(
-                    modifier = Modifier.weight(1f).fillMaxWidth(),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
+
+                Spacer(Modifier.weight(1f))
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
-                    items(navApps, key = { "${it.packageName}/${it.activityName}" }) { app ->
-                        val isPreferred = app.packageName == preferredApp?.packageName
-                        val iconBmp = remember(app.packageName, app.activityName) {
-                            loadAppIcon(app.packageName, app.activityName)
-                        }
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clip(RoundedCornerShape(12.dp))
-                                .background(
-                                    if (isPreferred) primary.copy(alpha = 0.15f)
-                                    else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.42f)
-                                )
-                                .border(
-                                    1.dp,
-                                    if (isPreferred) primary.copy(alpha = 0.72f)
-                                    else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f),
-                                    RoundedCornerShape(12.dp)
-                                )
-                                .clickable { onLaunchNavApp(app) }
-                                .padding(horizontal = 10.dp, vertical = 8.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(10.dp)
-                        ) {
-                            if (iconBmp != null) {
-                                Image(
-                                    bitmap = iconBmp.asImageBitmap(),
-                                    contentDescription = app.label,
-                                    contentScale = ContentScale.Fit,
-                                    modifier = Modifier.size(38.dp).clip(RoundedCornerShape(9.dp))
-                                )
-                            } else {
-                                Box(
-                                    modifier = Modifier
-                                        .size(38.dp)
-                                        .clip(RoundedCornerShape(9.dp))
-                                        .background(primary.copy(alpha = 0.18f)),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Icon(Icons.Filled.Explore, contentDescription = null, tint = primary, modifier = Modifier.size(20.dp))
-                                }
-                            }
-
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = app.label,
-                                    style = MaterialTheme.typography.titleMedium,
-                                    fontWeight = FontWeight.Bold,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                                Text(
-                                    text = app.packageName,
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                            }
-
-                            if (isPreferred) {
-                                CockpitStatusPill(
-                                    label = strings.navDefaultActive,
-                                    color = CockpitColors.StatusGood,
-                                    icon = {
-                                        Icon(Icons.Filled.CheckCircle, null, tint = CockpitColors.StatusGood, modifier = Modifier.size(14.dp))
-                                    }
-                                )
-                            } else {
-                                OutlinedButton(
-                                    onClick = { onSelectPreferredNav(app.packageName) },
-                                    modifier = Modifier.height(38.dp),
-                                    contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 10.dp, vertical = 2.dp)
-                                ) {
-                                    Icon(Icons.Filled.Star, null, modifier = Modifier.size(14.dp))
-                                    Spacer(Modifier.width(4.dp))
-                                    Text(strings.navSetDefault, style = MaterialTheme.typography.labelMedium)
-                                }
-                            }
-                        }
+                    Button(
+                        onClick = onLaunchPreferredNav,
+                        modifier = Modifier
+                            .weight(1.15f)
+                            .height(if (compact) 42.dp else 48.dp)
+                            .testTag("nav_hub_launch_btn"),
+                        shape = RoundedCornerShape(12.dp)
+                    ) {
+                        Icon(Icons.Filled.Navigation, contentDescription = null, modifier = Modifier.size(17.dp))
+                        Spacer(Modifier.width(5.dp))
+                        Text(strings.navStartGuidance, maxLines = 1, overflow = TextOverflow.Ellipsis, fontSize = 12.sp)
+                    }
+                    OutlinedButton(
+                        onClick = onLaunchCurrentLocation,
+                        enabled = locationReady,
+                        modifier = Modifier
+                            .weight(0.95f)
+                            .height(if (compact) 42.dp else 48.dp),
+                        shape = RoundedCornerShape(12.dp),
+                        contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 7.dp)
+                    ) {
+                        Icon(Icons.Filled.LocationOn, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Spacer(Modifier.width(3.dp))
+                        Text(ui.currentPosition, maxLines = 1, overflow = TextOverflow.Ellipsis, fontSize = 11.sp)
+                    }
+                }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    OutlinedButton(
+                        onClick = { showSaveDialog = true },
+                        enabled = locationReady && savedDestinations.size < 16,
+                        modifier = Modifier.weight(1f).height(if (compact) 38.dp else 42.dp),
+                        shape = RoundedCornerShape(11.dp),
+                        contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 6.dp)
+                    ) {
+                        Icon(Icons.Filled.AddLocationAlt, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Spacer(Modifier.width(4.dp))
+                        Text(ui.saveCurrentPlace, maxLines = 1, overflow = TextOverflow.Ellipsis, fontSize = 11.sp)
+                    }
+                    OutlinedButton(
+                        onClick = onLaunchPhoneLink,
+                        modifier = Modifier.height(if (compact) 38.dp else 42.dp),
+                        shape = RoundedCornerShape(11.dp),
+                        contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp)
+                    ) {
+                        Icon(Icons.Filled.PhoneAndroid, contentDescription = null, modifier = Modifier.size(16.dp))
+                    }
+                    IconButton(
+                        onClick = onOpenGpsSettings,
+                        modifier = Modifier
+                            .size(if (compact) 38.dp else 42.dp)
+                            .clip(RoundedCornerShape(11.dp))
+                            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.52f))
+                    ) {
+                        Icon(Icons.Filled.GpsFixed, contentDescription = "GPS settings", tint = gpsColor)
                     }
                 }
             }
         }
-    }
-}
 
-/**
- * Compact embedded Navigation launch widget used inside Dashboard home themes.
- * Clicking directly opens the user's preferred navigation app; trailing hub badge opens the Navigation Hub.
- */
-@Composable
-fun ThemeNavQuickCard(
-    preferredNavApp: AppInfo?,
-    gpsHasFix: Boolean,
-    gpsEnabled: Boolean,
-    strings: CockpitStrings,
-    loadAppIcon: (String, String) -> Bitmap?,
-    onLaunchNav: () -> Unit,
-    onOpenNavHub: () -> Unit,
-    modifier: Modifier = Modifier
-) {
-    val metrics = LocalCockpitMetrics.current
-    val compact = metrics.isCompactHeadUnit
-    val primary = MaterialTheme.colorScheme.primary
-    val iconBmp = remember(preferredNavApp?.packageName, preferredNavApp?.activityName) {
-        preferredNavApp?.let { loadAppIcon(it.packageName, it.activityName) }
-    }
-    val gpsColor = when {
-        gpsHasFix -> CockpitColors.StatusGood
-        gpsEnabled -> CockpitColors.StatusWarning
-        else -> CockpitColors.StatusMuted
-    }
-
-    Row(
-        modifier = modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(14.dp))
-            .background(
-                Brush.horizontalGradient(
-                    colors = listOf(
-                        primary.copy(alpha = 0.20f),
-                        MaterialTheme.colorScheme.surface
-                    )
-                )
-            )
-            .border(1.dp, primary.copy(alpha = 0.55f), RoundedCornerShape(14.dp))
-            .clickable(onClick = onLaunchNav)
-            .padding(horizontal = if (compact) 8.dp else 10.dp, vertical = if (compact) 6.dp else 8.dp)
-            .testTag("theme_nav_card"),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp)
-    ) {
-        if (iconBmp != null) {
-            Image(
-                bitmap = iconBmp.asImageBitmap(),
-                contentDescription = preferredNavApp?.label ?: strings.navigateNow,
-                contentScale = ContentScale.Fit,
-                modifier = Modifier.size(if (compact) 30.dp else 34.dp).clip(RoundedCornerShape(8.dp))
-            )
-        } else {
-            Box(
-                modifier = Modifier
-                    .size(if (compact) 30.dp else 34.dp)
-                    .clip(RoundedCornerShape(8.dp))
-                    .background(primary.copy(alpha = 0.20f)),
-                contentAlignment = Alignment.Center
+        // Search, nearby categories and on-device saved destinations.
+        CockpitGlassCard(
+            modifier = Modifier.weight(1.02f).fillMaxHeight(),
+            contentPadding = if (compact) 9.dp else 13.dp
+        ) {
+            Column(
+                modifier = Modifier.fillMaxSize(),
+                verticalArrangement = Arrangement.spacedBy(if (compact) 6.dp else 8.dp)
             ) {
-                Icon(Icons.Filled.Navigation, contentDescription = null, tint = primary, modifier = Modifier.size(18.dp))
-            }
-        }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        ui.searchTitle,
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier.weight(1f)
+                    )
+                    CockpitStatusPill(
+                        label = if (connectivity.networkAvailable) ui.onlineMode else ui.offlineMode,
+                        color = if (connectivity.networkAvailable) CockpitColors.StatusGood else CockpitColors.StatusWarning
+                    )
+                }
 
-        Column(modifier = Modifier.weight(1f)) {
-            Text(
-                text = preferredNavApp?.label ?: strings.navigateNow,
-                style = MaterialTheme.typography.titleMedium,
-                fontSize = if (compact) 12.sp else 14.sp,
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.onSurface,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                Box(modifier = Modifier.size(6.dp).clip(CircleShape).background(gpsColor))
                 Text(
-                    text = if (gpsHasFix) strings.navGpsActiveFix else strings.navStartGuidance,
-                    style = MaterialTheme.typography.labelMedium,
-                    fontSize = if (compact) 10.sp else 11.sp,
+                    ui.offlineNote,
+                    style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
+                    maxLines = 2,
                     overflow = TextOverflow.Ellipsis
                 )
-            }
-        }
 
-        IconButton(
-            onClick = onOpenNavHub,
-            modifier = Modifier
-                .size(if (compact) 36.dp else 40.dp)
-                .clip(RoundedCornerShape(10.dp))
-                .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f))
-                .testTag("theme_nav_hub_btn")
-        ) {
-            Icon(
-                Icons.AutoMirrored.Filled.ArrowForward,
-                contentDescription = strings.navNavigation,
-                tint = primary,
-                modifier = Modifier.size(16.dp)
-            )
+                OutlinedTextField(
+                    value = searchQuery,
+                    onValueChange = { searchQuery = it.take(160) },
+                    modifier = Modifier.fillMaxWidth().testTag("nav_destination_search"),
+                    placeholder = { Text(ui.searchHint, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                    singleLine = true,
+                    shape = RoundedCornerShape(13.dp),
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                    keyboardActions = KeyboardActions(onSearch = { launchSearch(searchQuery) }),
+                    trailingIcon = {
+                        IconButton(onClick = { launchSearch(searchQuery) }, enabled = searchQuery.isNotBlank()) {
+                            Icon(Icons.Filled.Search, contentDescription = ui.searchAction, tint = primary)
+                        }
+                    }
+                )
+
+                Text(
+                    ui.searchAction,
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(5.dp), modifier = Modifier.fillMaxWidth()) {
+                    NearbyCategoryButton(
+                        label = ui.nearbyFuel,
+                        icon = { Icon(Icons.Filled.LocalGasStation, null, modifier = Modifier.size(15.dp)) },
+                        modifier = Modifier.weight(1f)
+                    ) { launchSearch(ui.nearbyFuel) }
+                    NearbyCategoryButton(
+                        label = ui.nearbyWorkshop,
+                        icon = { Icon(Icons.Filled.Build, null, modifier = Modifier.size(15.dp)) },
+                        modifier = Modifier.weight(1f)
+                    ) { launchSearch(ui.nearbyWorkshop) }
+                    NearbyCategoryButton(
+                        label = ui.nearbyParking,
+                        icon = { Icon(Icons.Filled.LocalParking, null, modifier = Modifier.size(15.dp)) },
+                        modifier = Modifier.weight(1f)
+                    ) { launchSearch(ui.nearbyParking) }
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(5.dp), modifier = Modifier.fillMaxWidth()) {
+                    NearbyCategoryButton(
+                        label = ui.nearbyFood,
+                        icon = { Icon(Icons.Filled.Restaurant, null, modifier = Modifier.size(15.dp)) },
+                        modifier = Modifier.weight(1f)
+                    ) { launchSearch(ui.nearbyFood) }
+                    NearbyCategoryButton(
+                        label = ui.nearbyHospital,
+                        icon = { Icon(Icons.Filled.LocalHospital, null, modifier = Modifier.size(15.dp)) },
+                        modifier = Modifier.weight(1f)
+                    ) { launchSearch(ui.nearbyHospital) }
+                    Spacer(Modifier.weight(1f))
+                }
+
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        ui.savedPlaces,
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier.weight(1f)
+                    )
+                    Text(
+                        "${savedDestinations.size}/16",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+
+                if (savedDestinations.isEmpty()) {
+                    Box(
+                        modifier = Modifier.fillMaxWidth().weight(1f),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                            Icon(
+                                Icons.Filled.Explore,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.65f),
+                                modifier = Modifier.size(26.dp)
+                            )
+                            Text(
+                                ui.noSavedPlaces,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                style = MaterialTheme.typography.bodySmall
+                            )
+                        }
+                    }
+                } else {
+                    LazyColumn(
+                        modifier = Modifier.weight(1f).fillMaxWidth(),
+                        verticalArrangement = Arrangement.spacedBy(5.dp)
+                    ) {
+                        items(savedDestinations, key = { it.id }) { destination ->
+                            SavedDestinationRow(
+                                destination = destination,
+                                onOpen = {
+                                    onLaunchSavedDestination(
+                                        destination.latitude,
+                                        destination.longitude,
+                                        destination.name
+                                    )
+                                },
+                                onDelete = { onDeleteSavedDestination(destination.id) }
+                            )
+                        }
+                    }
+                }
+            }
         }
     }
 }
 
 @Composable
-private fun NavTelemetryChip(
+private fun NavigationMetric(
     label: String,
     value: String,
     modifier: Modifier = Modifier
 ) {
     Column(
         modifier = modifier
-            .clip(RoundedCornerShape(10.dp))
-            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.48f))
-            .border(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f), RoundedCornerShape(10.dp))
-            .padding(horizontal = 8.dp, vertical = 6.dp),
-        horizontalAlignment = Alignment.CenterHorizontally
+            .clip(RoundedCornerShape(11.dp))
+            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.52f))
+            .padding(horizontal = 7.dp, vertical = 7.dp),
+        verticalArrangement = Arrangement.spacedBy(2.dp)
     ) {
         Text(
-            text = label,
-            style = MaterialTheme.typography.labelMedium,
+            label,
+            style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis
         )
         Text(
-            text = value,
-            fontFamily = DigitalSpeedFontFamily,
-            style = MaterialTheme.typography.titleMedium,
+            value,
+            style = MaterialTheme.typography.titleSmall,
             fontWeight = FontWeight.Bold,
             color = MaterialTheme.colorScheme.onSurface,
-            maxLines = 1
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
         )
     }
 }
 
-private fun weatherOrCityPlaceholder(city: String, gpsFix: Boolean, strings: CockpitStrings): String {
-    return if (gpsFix) strings.navGpsActiveFix else city.ifBlank { strings.navStartGuidance }
+@Composable
+private fun NavigationAppChoice(
+    app: AppInfo,
+    selected: Boolean,
+    icon: Bitmap?,
+    onClick: () -> Unit,
+    compact: Boolean
+) {
+    val primary = MaterialTheme.colorScheme.primary
+    Row(
+        modifier = Modifier
+            .clip(RoundedCornerShape(10.dp))
+            .background(
+                if (selected) primary.copy(alpha = 0.15f)
+                else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.38f)
+            )
+            .border(
+                1.dp,
+                if (selected) primary.copy(alpha = 0.65f) else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.38f),
+                RoundedCornerShape(10.dp)
+            )
+            .clickable(onClick = onClick)
+            .padding(horizontal = 7.dp, vertical = if (compact) 5.dp else 7.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(5.dp)
+    ) {
+        if (icon != null) {
+            Image(
+                bitmap = icon.asImageBitmap(),
+                contentDescription = app.label,
+                contentScale = ContentScale.Fit,
+                modifier = Modifier.size(if (compact) 24.dp else 29.dp).clip(RoundedCornerShape(6.dp))
+            )
+        } else {
+            Icon(Icons.Filled.Explore, null, tint = primary, modifier = Modifier.size(22.dp))
+        }
+        Text(
+            app.label,
+            style = MaterialTheme.typography.labelMedium,
+            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+            color = if (selected) primary else MaterialTheme.colorScheme.onSurface,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
+        if (selected) {
+            Icon(Icons.Filled.CheckCircle, null, tint = CockpitColors.StatusGood, modifier = Modifier.size(13.dp))
+        }
+    }
+}
+
+@Composable
+private fun NearbyCategoryButton(
+    label: String,
+    icon: @Composable () -> Unit,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit
+) {
+    Row(
+        modifier = modifier
+            .height(34.dp)
+            .clip(RoundedCornerShape(10.dp))
+            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.52f))
+            .border(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.42f), RoundedCornerShape(10.dp))
+            .clickable(onClick = onClick)
+            .padding(horizontal = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.Center
+    ) {
+        icon()
+        Spacer(Modifier.width(3.dp))
+        Text(
+            label,
+            style = MaterialTheme.typography.labelSmall,
+            fontWeight = FontWeight.SemiBold,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            fontSize = 10.sp
+        )
+    }
+}
+
+@Composable
+private fun SavedDestinationRow(
+    destination: SavedNavigationDestination,
+    onOpen: () -> Unit,
+    onDelete: () -> Unit
+) {
+    val primary = MaterialTheme.colorScheme.primary
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(11.dp))
+            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.43f))
+            .border(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.38f), RoundedCornerShape(11.dp))
+            .padding(start = 8.dp, end = 3.dp, top = 3.dp, bottom = 3.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(4.dp)
+    ) {
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                destination.name,
+                style = MaterialTheme.typography.labelLarge,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onSurface,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            Text(
+                String.format(Locale.US, "%.4f, %.4f", destination.latitude, destination.longitude),
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1
+            )
+        }
+        IconButton(onClick = onOpen, modifier = Modifier.size(34.dp)) {
+            Icon(Icons.Filled.Navigation, contentDescription = null, tint = primary, modifier = Modifier.size(19.dp))
+        }
+        IconButton(onClick = onDelete, modifier = Modifier.size(32.dp)) {
+            Icon(Icons.Filled.Delete, contentDescription = null, tint = MaterialTheme.colorScheme.error, modifier = Modifier.size(17.dp))
+        }
+    }
+}
+
+private fun gearLabel(gear: GearPosition): String = when (gear) {
+    GearPosition.P -> "P"
+    GearPosition.R -> "R"
+    GearPosition.N -> "N"
+    GearPosition.D -> "D"
+    GearPosition.UNKNOWN -> "—"
+}
+
+private fun headingName(degrees: Float, ui: NavigationUiStrings): String {
+    val directions = listOf(
+        ui.north, ui.northEast, ui.east, ui.southEast,
+        ui.south, ui.southWest, ui.west, ui.northWest
+    )
+    val index = (((degrees + 22.5f) / 45f).toInt()) % directions.size
+    return directions[index]
+}
+
+private fun formatDuration(totalSeconds: Long): String {
+    val safe = totalSeconds.coerceAtLeast(0L)
+    val hours = safe / 3600L
+    val minutes = (safe % 3600L) / 60L
+    return if (hours > 0) String.format(Locale.US, "%d:%02d h", hours, minutes)
+    else String.format(Locale.US, "%d min", minutes)
 }

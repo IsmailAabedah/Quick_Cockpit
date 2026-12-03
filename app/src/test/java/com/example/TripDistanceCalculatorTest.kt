@@ -42,6 +42,26 @@ class TripDistanceCalculatorTest {
     }
 
     @Test
+    fun `speed fallback continues from the last odometer distance after odometer dropout`() {
+        val calculator = TripDistanceCalculator()
+        calculator.reset(startOdometerKm = 100.0, startOdometerUpdatedAtMs = 1_000L)
+
+        val odometerDistance = calculator.update(
+            speed(36, 2_000L), SpeedSource.CAN,
+            odo(100.100, 2_000L), elapsedSeconds = 1.0, nowMs = 2_000L
+        )
+        val afterDropout = calculator.update(
+            speed(36, 8_000L), SpeedSource.CAN,
+            odo(100.100, 2_000L, SignalStatus.STALE),
+            elapsedSeconds = 1.0,
+            nowMs = 8_000L
+        )
+
+        assertEquals(0.100, odometerDistance, 0.000001)
+        assertEquals(0.110, afterDropout, 0.000001)
+    }
+
+    @Test
     fun `speed integration stops when speed becomes stale`() {
         val calculator = TripDistanceCalculator()
         calculator.reset()

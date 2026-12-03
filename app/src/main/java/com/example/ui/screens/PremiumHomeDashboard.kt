@@ -55,6 +55,7 @@ import com.example.CockpitRoute
 import com.example.model.AppInfo
 import com.example.model.AppLanguage
 import com.example.model.ConnectivityState
+import com.example.model.DashboardLayoutType
 import com.example.model.GearPosition
 import com.example.model.LauncherSettings
 import com.example.model.LiveTripMetrics
@@ -102,12 +103,21 @@ internal fun PremiumHomeDashboard(
     onOpenFactoryMedia: () -> Unit,
     onLaunchNav: () -> Unit,
     onLaunchApp: (AppInfo) -> Unit,
-    onNavigate: (CockpitRoute) -> Unit
+    onNavigate: (CockpitRoute) -> Unit,
+    layoutType: DashboardLayoutType = DashboardLayoutType.LUXURY_COCKPIT
 ) {
     val metrics = LocalCockpitMetrics.current
-    val isCustom = settings.homeCustomLayoutEnabled
-    val moduleOrder = remember(settings.homeModuleOrder, isCustom, settings) {
-        val raw = if (isCustom) settings.homeModuleOrder else DEFAULT_HOME_MODULES.joinToString(",")
+    val isCustom = settings.homeCustomLayoutEnabled && layoutType == DashboardLayoutType.LUXURY_COCKPIT
+    val presetModules = when (layoutType) {
+        DashboardLayoutType.SPORT_DIGITAL -> listOf("speed", "vehicle", "sensors", "media", "trip", "navigation")
+        DashboardLayoutType.LUXURY_COCKPIT -> DEFAULT_HOME_MODULES
+        DashboardLayoutType.CLASSIC_AUTOMOTIVE -> listOf("vehicle", "speed", "trip", "navigation", "media", "sensors")
+        DashboardLayoutType.MINIMAL_DRIVE -> listOf("speed", "navigation", "vehicle", "media")
+        DashboardLayoutType.INFORMATION_TRIP -> listOf("trip", "speed", "sensors", "vehicle", "navigation", "media")
+        DashboardLayoutType.WIDE_MEDIA -> listOf("media", "vehicle", "speed", "navigation")
+    }
+    val moduleOrder = remember(settings.homeModuleOrder, isCustom, settings, layoutType) {
+        val raw = if (isCustom) settings.homeModuleOrder else presetModules.joinToString(",")
         val requested = raw.split(',').map { it.trim().lowercase() }.filter { it in DEFAULT_HOME_MODULES }
         val unique = requested.distinct()
         val enabled = if (isCustom) unique else unique.filter { key ->
@@ -132,7 +142,8 @@ internal fun PremiumHomeDashboard(
         val columns = when {
             moduleOrder.size <= 1 -> 1
             moduleOrder.size <= 2 -> 2
-            moduleOrder.size == 4 -> 2
+            layoutType == DashboardLayoutType.WIDE_MEDIA || layoutType == DashboardLayoutType.MINIMAL_DRIVE -> 2
+            moduleOrder.size <= 4 -> 2
             else -> 3
         }
         val rowCount = (moduleOrder.size + columns - 1) / columns
@@ -141,7 +152,7 @@ internal fun PremiumHomeDashboard(
         val availableGridHeight = (maxHeight - dockHeight - if (showApps) metrics.sectionGap else 0.dp)
             .coerceAtLeast(96.dp)
         val cellHeight = ((availableGridHeight - gridGaps) / rowCount.coerceAtLeast(1))
-            .coerceIn(104.dp, 230.dp)
+            .coerceAtLeast(88.dp)
 
         Column(
             modifier = Modifier.fillMaxSize(),

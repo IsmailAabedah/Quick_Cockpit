@@ -4,7 +4,6 @@ import android.graphics.Bitmap
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -21,11 +20,9 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Apps
-import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.PushPin
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Star
@@ -44,9 +41,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -116,7 +110,6 @@ internal fun AppDrawerAppsContent(
             apps = apps,
             compact = compact,
             strings = strings,
-            labels = labels,
             loadAppIcon = loadAppIcon,
             onLaunchApp = onLaunchApp,
             onOpenOptions = onOpenOptions,
@@ -142,7 +135,6 @@ private fun AppDrawerGrid(
     apps: List<AppInfo>,
     compact: Boolean,
     strings: CockpitStrings,
-    labels: AppDrawerLabels,
     loadAppIcon: (String, String) -> Bitmap?,
     onLaunchApp: (AppInfo) -> Unit,
     onOpenOptions: (AppInfo) -> Unit,
@@ -161,10 +153,12 @@ private fun AppDrawerGrid(
                 }
             }
             CockpitGlassCard(
-                modifier = Modifier.combinedClickable(
-                    onClick = { onLaunchApp(app) },
-                    onLongClick = { onOpenOptions(app) }
-                ),
+                modifier = Modifier
+                    .combinedClickable(
+                        onClick = { onLaunchApp(app) },
+                        onLongClick = { onOpenOptions(app) }
+                    )
+                    .testTag("app_grid_item"),
                 highlighted = app.isPinnedToDashboard,
                 contentPadding = if (compact) 7.dp else 9.dp
             ) {
@@ -174,8 +168,9 @@ private fun AppDrawerGrid(
                     verticalArrangement = Arrangement.spacedBy(5.dp)
                 ) {
                     Row(
-                        modifier = Modifier.fillMaxWidth().height(32.dp),
-                        verticalAlignment = Alignment.CenterVertically
+                        modifier = Modifier.fillMaxWidth().height(16.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
                         if (app.isPinnedToDashboard) {
                             Icon(
@@ -191,27 +186,6 @@ private fun AppDrawerGrid(
                                 contentDescription = strings.favoriteToggle,
                                 tint = CockpitColors.StatusWarning,
                                 modifier = Modifier.size(12.dp)
-                            )
-                        }
-                        Spacer(Modifier.weight(1f))
-                        Box(
-                            modifier = Modifier
-                                .size(32.dp)
-                                .clip(CircleShape)
-                                .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.72f))
-                                .clickable { onOpenOptions(app) }
-                                .semantics {
-                                    contentDescription = labels.appOptionsLabel
-                                    role = Role.Button
-                                }
-                                .testTag("app_grid_options_button"),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Icon(
-                                Icons.Filled.MoreVert,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.size(17.dp)
                             )
                         }
                     }

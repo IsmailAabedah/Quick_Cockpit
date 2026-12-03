@@ -1542,7 +1542,7 @@ private fun CustomDashboardLayout(
                             }
                             Button(
                                 onClick = onLaunchNav,
-                                modifier = Modifier.fillMaxWidth().height(if (compactNav) 28.dp else 34.dp),
+                                modifier = Modifier.fillMaxWidth().height(if (compactNav) 36.dp else 40.dp),
                                 contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 6.dp, vertical = 1.dp)
                             ) {
                                 Text(strings.navigateNow, fontSize = if (compactNav) 10.sp else 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)

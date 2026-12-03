@@ -170,7 +170,7 @@ class CockpitViewModel(application: Application) : AndroidViewModel(application)
                             m.btCallPhase != BtCallPhase.OUTGOING_OR_ACTIVE
                     }
                 }
-                if (v.isInReverse || m.btCallPhase == BtCallPhase.OUTGOING_OR_ACTIVE) {
+                if (!s.startupWelcomeEnabled || v.isInReverse || m.btCallPhase == BtCallPhase.OUTGOING_OR_ACTIVE) {
                     _welcomeVisible.value = false
                 }
 

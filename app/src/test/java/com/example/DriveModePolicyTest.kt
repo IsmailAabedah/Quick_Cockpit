@@ -2,7 +2,6 @@ package com.example
 
 import com.example.model.DriveModePolicy
 import com.example.model.DashboardLayoutType
-import com.example.model.DoorOpenState
 import com.example.model.GearPosition
 import com.example.model.LauncherSettings
 import com.example.model.SignalStatus

@@ -21,36 +21,12 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 
 /**
- * Calculates average trip speed over the same elapsed duration shown by the live trip counter.
- * Ignition time remains a lower-bound fallback when the wall clock is behind or unavailable.
+ * Average speed across the ignition-on trip duration, including stationary time.
  */
-internal fun calculateTripElapsedSeconds(
-    ignitionElapsedSec: Long,
-    tripStartTimeMs: Long,
-    nowMs: Long
-): Long {
-    val elapsedFromStartSec = if (tripStartTimeMs > 0L && nowMs >= tripStartTimeMs) {
-        (nowMs - tripStartTimeMs) / 1_000L
-    } else {
-        0L
-    }
-    return maxOf(ignitionElapsedSec.coerceAtLeast(0L), elapsedFromStartSec)
-}
-
-internal fun calculateAverageSpeedKmh(distanceKm: Double, elapsedSeconds: Long): Double {
-    if (!distanceKm.isFinite() || distanceKm <= 0.0 || elapsedSeconds <= 0L) return 0.0
-    val average = distanceKm * 3_600.0 / elapsedSeconds
+internal fun calculateAverageSpeedKmh(distanceKm: Double, ignitionElapsedSec: Long): Double {
+    if (!distanceKm.isFinite() || distanceKm <= 0.0 || ignitionElapsedSec <= 0L) return 0.0
+    val average = distanceKm * 3_600.0 / ignitionElapsedSec
     return average.takeIf { it.isFinite() && it >= 0.0 } ?: 0.0
-}
-
-internal fun calculateTripAverageSpeedKmh(
-    distanceKm: Double,
-    ignitionElapsedSec: Long,
-    tripStartTimeMs: Long,
-    nowMs: Long
-): Double {
-    val elapsedSeconds = calculateTripElapsedSeconds(ignitionElapsedSec, tripStartTimeMs, nowMs)
-    return calculateAverageSpeedKmh(distanceKm, elapsedSeconds)
 }
 
 /**
@@ -264,12 +240,7 @@ class TripRepository(
             trip.engineRunningDurationSec + dtSec
         } else trip.engineRunningDurationSec
 
-        val avgSpeed = calculateTripAverageSpeedKmh(
-            distanceKm = distance,
-            ignitionElapsedSec = newIgnSec,
-            tripStartTimeMs = trip.startTimeMs,
-            nowMs = now
-        )
+        val avgSpeed = calculateAverageSpeedKmh(distance, newIgnSec)
 
         val ambientSignal = lastVehicleState.ambientTempC
         val amb = ambientSignal.value?.takeIf {
@@ -373,28 +344,12 @@ class TripRepository(
 
     private suspend fun endCurrentTrip() {
         val trip = activeTripEntity ?: return
-        val endedAtMs = System.currentTimeMillis()
-        val finalElapsedSeconds = calculateTripElapsedSeconds(
-            ignitionElapsedSec = trip.ignitionDurationSec,
-            tripStartTimeMs = trip.startTimeMs,
-            nowMs = endedAtMs
-        )
-        val finalAverageSpeedKmh = calculateAverageSpeedKmh(
-            distanceKm = trip.distanceKm,
-            elapsedSeconds = finalElapsedSeconds
-        )
         val closed = trip.copy(
-            endTimeMs = endedAtMs,
-            ignitionDurationSec = finalElapsedSeconds,
-            averageSpeedKmh = finalAverageSpeedKmh,
+            endTimeMs = System.currentTimeMillis(),
             isActive = false
         )
         tripDao.update(closed)
         activeTripEntity = null
-        _liveTrip.value = _liveTrip.value.copy(
-            isActive = false,
-            ignitionElapsedSec = finalElapsedSeconds,
-            averageSpeedKmh = finalAverageSpeedKmh
-        )
+        _liveTrip.value = _liveTrip.value.copy(isActive = false)
     }
 }

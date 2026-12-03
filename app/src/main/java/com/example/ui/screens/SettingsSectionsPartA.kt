@@ -210,65 +210,6 @@ internal fun DisplayAppearanceSection(
             }
         }
 
-        // Automatic driving / stopped profiles
-        SettingsSectionBlock(
-            title = when (lang) {
-                AppLanguage.AR -> "وضع القيادة والتوقف"
-                AppLanguage.EN -> "Driving & Stopped Profiles"
-                AppLanguage.FA -> "حالت رانندگی و توقف"
-            },
-            subtitle = when (lang) {
-                AppLanguage.AR -> "يُفعّل تخطيط قيادة مبسط أثناء السير، ويعيد تخطيطك المفضل عند التوقف."
-                AppLanguage.EN -> "Use a focused layout while driving and restore your chosen layout when parked."
-                AppLanguage.FA -> "هنگام رانندگی چیدمان ساده و هنگام توقف چیدمان دلخواه بازمی‌گردد."
-            },
-            icon = Icons.Filled.DirectionsCar
-        ) {
-            CockpitSwitchRow(
-                label = when (lang) {
-                    AppLanguage.AR -> "التبديل التلقائي بين القيادة والتوقف"
-                    AppLanguage.EN -> "Automatically switch driving mode"
-                    AppLanguage.FA -> "تغییر خودکار حالت رانندگی"
-                },
-                checked = settings.autoDriveModeEnabled,
-                onCheckedChange = { enabled -> onUpdateSettings { it.copy(autoDriveModeEnabled = enabled) } }
-            )
-            if (settings.autoDriveModeEnabled) {
-                Text(
-                    text = when (lang) {
-                        AppLanguage.AR -> "تخطيط الشاشة أثناء القيادة"
-                        AppLanguage.EN -> "Dashboard while driving"
-                        AppLanguage.FA -> "چیدمان هنگام رانندگی"
-                    },
-                    style = MaterialTheme.typography.bodyMedium,
-                    fontWeight = FontWeight.SemiBold
-                )
-                Row(
-                    modifier = Modifier.horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(7.dp)
-                ) {
-                    DashboardLayoutType.entries.forEach { layout ->
-                        CockpitModeTile(
-                            title = layoutLabel(layout, lang),
-                            selected = settings.driveModeLayout == layout,
-                            onClick = { onUpdateSettings { it.copy(driveModeLayout = layout) } },
-                            modifier = Modifier.width(128.dp)
-                        )
-                    }
-                }
-                Text(
-                    text = when (lang) {
-                        AppLanguage.AR -> "عند وضع الناقل على P أو N والتوقف، يعود اللانشر إلى تخطيطك الرئيسي المعتاد. لا يغيّر هذا الخيار تفضيلك المحفوظ."
-                        AppLanguage.EN -> "When stopped in P or N, your normal dashboard layout is restored. Your saved preference is never overwritten."
-                        AppLanguage.FA -> "با توقف در P یا N، چیدمان اصلی شما بازمی‌گردد و تنظیم ذخیره‌شده تغییر نمی‌کند."
-                    },
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-        }
-
-        // Visual welcome screen (independent from the existing spoken greeting)
         SettingsSectionBlock(
             title = when (lang) {
                 AppLanguage.AR -> "شاشة الترحيب عند تشغيل السيارة"

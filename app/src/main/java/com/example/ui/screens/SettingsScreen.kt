@@ -59,6 +59,7 @@ import com.example.model.AppInfo
 import com.example.model.AudioEqPreset
 import com.example.model.BtControlRoute
 import com.example.model.DashboardLayoutType
+import com.example.model.GaugeStyle
 import com.example.model.LauncherSettings
 import com.example.model.McuAudioSettings
 import com.example.model.SteeringButtonAction
@@ -413,7 +414,7 @@ private fun HomeCockpitCustomizationCard(
         com.example.model.AppLanguage.EN -> "Custom cockpit"
     }
     val description = when (settings.language) {
-        com.example.model.AppLanguage.AR -> "اختيار اللون يفعّل تخطيط المقصورة الفاخرة، ثم حدّد العناصر التي تريد إبقاءها في الصفحة الرئيسية."
+        com.example.model.AppLanguage.AR -> "اختيار اللون يفعّل المقصورة الفاخرة بالعداد الرقمي، ثم حدّد العناصر التي تريد إبقاءها في الصفحة الرئيسية."
         com.example.model.AppLanguage.FA -> "رنگ نورپردازی و اجزای صفحه اصلی را انتخاب کنید."
         com.example.model.AppLanguage.EN -> "Choose the accent lighting and the modules shown on the home dashboard."
     }
@@ -457,6 +458,7 @@ private fun HomeCockpitCustomizationCard(
                                 onUpdateSettings {
                                     it.copy(
                                         layout = com.example.model.DashboardLayoutType.LUXURY_COCKPIT,
+                                        gaugeStyle = GaugeStyle.DIGITAL,
                                         palette = ThemePalette.CUSTOM_ACCENT,
                                         customAccentHex = hex
                                     )

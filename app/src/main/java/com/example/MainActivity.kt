@@ -48,7 +48,9 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.model.DataProviderMode
+import com.example.model.DriveModePolicy
 import com.example.ui.components.CockpitAmbientBackdrop
+import com.example.ui.components.CockpitAnimatedContent
 import com.example.ui.components.CockpitNavRail
 import com.example.ui.components.CockpitViewportMetrics
 import com.example.ui.components.LocalCockpitMetrics
@@ -60,6 +62,7 @@ import com.example.ui.screens.MediaHubScreen
 import com.example.ui.screens.NavigationScreen
 import com.example.ui.screens.PhoneScreen
 import com.example.ui.screens.ScreensaverOverlay
+import com.example.ui.screens.StartupWelcomeOverlay
 import com.example.ui.screens.SettingsScreen
 import com.example.ui.screens.TripAndMaintenanceScreen
 import com.example.ui.screens.VehicleDetailsScreen
@@ -175,6 +178,7 @@ fun CockpitRoot(viewModel: CockpitViewModel) {
     val currentRoute by viewModel.currentRoute.collectAsStateWithLifecycle()
     val previewLayout by viewModel.previewLayout.collectAsStateWithLifecycle()
     val screensaverVisible by viewModel.screensaverVisible.collectAsStateWithLifecycle()
+    val welcomeVisible by viewModel.welcomeVisible.collectAsStateWithLifecycle()
     val lastHardKeyCode by viewModel.lastHardKeyCode.collectAsStateWithLifecycle()
     val lockedBrightness by viewModel.lockedBrightnessOverride.collectAsStateWithLifecycle()
     val currentBrightness by viewModel.currentBrightness.collectAsStateWithLifecycle()
@@ -201,6 +205,10 @@ fun CockpitRoot(viewModel: CockpitViewModel) {
     }
     val adaptersList = remember(adaptersMap) { adaptersMap.values.sortedBy { it.name } }
     val rawFramesList = remember(rawFramesMap) { rawFramesMap.values.sortedBy { it.frameId } }
+    val dashboardLayout = DriveModePolicy.dashboardLayout(settings, vehicleState)
+    val dashboardSettings = if (previewLayout == null && dashboardLayout != settings.layout) {
+        settings.copy(layout = dashboardLayout, homeCustomLayoutEnabled = false)
+    } else settings
 
     val snackbarHostState = remember { SnackbarHostState() }
     LaunchedEffect(Unit) {
@@ -250,13 +258,28 @@ fun CockpitRoot(viewModel: CockpitViewModel) {
     val apkPickerLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenDocument()
     ) { uri ->
-        if (uri != null) {
-            viewModel.installApkFromUri(uri)
+        if (uri != null) viewModel.installApkFromUri(uri)
+    }
+    val settingsBackupExportLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.CreateDocument("application/json")
+    ) { uri ->
+        if (uri != null) viewModel.exportSettingsBackup(uri)
+    }
+    val settingsBackupImportLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri != null) viewModel.importSettingsBackup(uri)
+    }
+
+    LaunchedEffect(welcomeVisible, settings.startupWelcomeDurationSec) {
+        if (welcomeVisible) {
+            delay(settings.startupWelcomeDurationSec.coerceIn(3, 8) * 1_000L)
+            viewModel.dismissWelcome()
         }
     }
 
-    BackHandler(enabled = screensaverVisible || currentRoute != CockpitRoute.DASHBOARD) {
-        viewModel.navigateBack()
+    BackHandler(enabled = welcomeVisible || screensaverVisible || currentRoute != CockpitRoute.DASHBOARD) {
+        if (welcomeVisible) viewModel.dismissWelcome() else viewModel.navigateBack()
     }
 
     val hasLiveIlluminationSignal = vehicleState.lights.updatedAtMs > 0L ||
@@ -321,15 +344,18 @@ fun CockpitRoot(viewModel: CockpitViewModel) {
                                     onNavigate = { viewModel.navigateTo(it) }
                                 )
 
-                                Box(modifier = Modifier.weight(1f).fillMaxHeight()) {
-                                    when (currentRoute) {
+                                CockpitAnimatedContent(
+                                    targetState = currentRoute,
+                                    modifier = Modifier.weight(1f).fillMaxHeight()
+                                ) { route ->
+                                    when (route) {
                                         CockpitRoute.DASHBOARD -> DashboardScreen(
                                             vehicleState = vehicleState,
                                             mediaState = mediaState,
                                             liveTrip = liveTrip,
                                             activeAlerts = activeAlerts,
                                             pinnedApps = pinnedApps,
-                                            settings = settings,
+                                            settings = dashboardSettings,
                                             previewLayout = previewLayout,
                                             strings = strings,
                                             loadAppIcon = { pkg, act -> viewModel.loadAppIconBitmap(pkg, act) },
@@ -508,6 +534,8 @@ fun CockpitRoot(viewModel: CockpitViewModel) {
                                     onClearTrips = { viewModel.clearTrips() },
                                     onClearAlerts = { viewModel.clearAlertHistory() },
                                     onResetSettings = { viewModel.resetLauncherSettings() },
+                                    onExportSettingsBackup = { settingsBackupExportLauncher.launch("QuickCockpit-Settings.json") },
+                                    onImportSettingsBackup = { settingsBackupImportLauncher.launch(arrayOf("application/json", "text/json", "*/*")) },
                                     vehicleIlluminationOn = vehicleState.isIlluminationOn,
                                     hasLiveIlluminationSignal = hasLiveIlluminationSignal,
                                     logicSourceId = mediaState.rawLogicSourceId,
@@ -546,10 +574,20 @@ fun CockpitRoot(viewModel: CockpitViewModel) {
                 if (screensaverVisible) {
                     ScreensaverOverlay(
                         vehicleState = vehicleState,
+                        mediaState = mediaState,
+                        liveTrip = liveTrip,
                         weather = weather,
                         settings = settings,
                         strings = strings,
                         onDismiss = { viewModel.dismissScreensaver() }
+                    )
+                }
+                if (welcomeVisible && !screensaverVisible) {
+                    StartupWelcomeOverlay(
+                        vehicleState = vehicleState,
+                        settings = settings,
+                        strings = strings,
+                        onDismiss = { viewModel.dismissWelcome() }
                     )
                 }
             }

@@ -10,6 +10,7 @@ import androidx.lifecycle.ViewModelProvider
 import com.example.model.DashboardLayoutType
 import com.example.vehicle.SimulationPreset
 import org.junit.Assert.assertTrue
+import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -23,6 +24,19 @@ class CockpitUiRedesignTest {
 
     @get:Rule
     val composeTestRule = createAndroidComposeRule<MainActivity>()
+
+    @Before
+    fun disableAutomaticWelcomeInUiTests() {
+        composeTestRule.waitForIdle()
+        val vm = ViewModelProvider(composeTestRule.activity)[CockpitViewModel::class.java]
+        composeTestRule.runOnUiThread {
+            vm.updateSettings { it.copy(startupWelcomeEnabled = false, autoDriveModeEnabled = false) }
+        }
+        composeTestRule.waitUntil(timeoutMillis = 5_000L) {
+            Shadows.shadowOf(Looper.getMainLooper()).idle()
+            !vm.settings.value.startupWelcomeEnabled
+        }
+    }
 
     @Test
     fun navigationHubOpensAndDisplaysLaunchControlsOn952x600() {
@@ -165,6 +179,10 @@ class CockpitUiRedesignTest {
         composeTestRule.onNodeWithTag("tab_fuel").performClick()
         composeTestRule.waitForIdle()
         composeTestRule.onNodeWithTag("save_fuel_log_btn").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("fuel_analytics_total_cost").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("fuel_analytics_total_liters").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("fuel_analytics_avg_consumption").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("fuel_analytics_cost_per_km").assertIsDisplayed()
 
         composeTestRule.onNodeWithTag("nav_phone").assertIsDisplayed().performClick()
         composeTestRule.waitForIdle()

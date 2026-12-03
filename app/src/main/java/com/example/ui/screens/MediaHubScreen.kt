@@ -1,5 +1,6 @@
 package com.example.ui.screens
 
+import com.example.ui.components.CockpitAnimatedContent
 import androidx.annotation.OptIn
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -227,7 +228,11 @@ fun MediaHubScreen(
         }
 
         Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
-            when (selectedTab) {
+            CockpitAnimatedContent(
+                targetState = selectedTab,
+                modifier = Modifier.fillMaxSize()
+            ) { tab ->
+                when (tab) {
                 0 -> RadioTab(
                     mediaState = mediaState,
                     settings = settings,
@@ -285,6 +290,7 @@ fun MediaHubScreen(
                     onToggleFavorite = onToggleStreamFavorite,
                     onMarkPlayed = onMarkStreamPlayed
                 )
+                }
             }
         }
     }

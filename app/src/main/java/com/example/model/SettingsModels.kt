@@ -79,6 +79,12 @@ enum class DayNightMode {
     NIGHT
 }
 
+enum class ScreensaverStyle {
+    LUXURY,
+    DIGITAL,
+    MINIMAL
+}
+
 enum class OdometerPreference {
     AUTO_ICM_FIRST,
     ICM_ONLY,
@@ -148,6 +154,8 @@ data class LauncherSettings(
     val experimentalRemoteKeySensitivitySec: Int = 8,
     val voiceAlertsEnabled: Boolean = true,
     val startupGreetingEnabled: Boolean = true,
+    val startupWelcomeEnabled: Boolean = true,
+    val startupWelcomeDurationSec: Int = 4,
     val alertDoorEnabled: Boolean = true,
     val alertTrunkEnabled: Boolean = true,
     val alertHandbrakeEnabled: Boolean = true,
@@ -179,6 +187,12 @@ data class LauncherSettings(
     val screensaverIdleSeconds: Int = 120,
     val screensaverEnabled: Boolean = false,
     val screensaverDisableWhileDriving: Boolean = true,
+    val screensaverStyle: ScreensaverStyle = ScreensaverStyle.LUXURY,
+    val screensaverShowVehicleInfo: Boolean = true,
+    val screensaverShowMediaInfo: Boolean = true,
+    val screensaverShowWeatherInfo: Boolean = true,
+    val autoDriveModeEnabled: Boolean = false,
+    val driveModeLayout: DashboardLayoutType = DashboardLayoutType.MINIMAL_DRIVE,
     val weatherCityLabel: String = "Tehran",
     val weatherLat: Double = 35.6892,
     val weatherLon: Double = 51.3890,

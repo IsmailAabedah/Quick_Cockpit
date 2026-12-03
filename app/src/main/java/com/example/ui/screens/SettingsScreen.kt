@@ -1,5 +1,6 @@
 package com.example.ui.screens
 
+import com.example.ui.components.CockpitAnimatedContent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -112,6 +113,8 @@ fun SettingsScreen(
     onClearTrips: () -> Unit,
     onClearAlerts: () -> Unit,
     onResetSettings: () -> Unit,
+    onExportSettingsBackup: () -> Unit,
+    onImportSettingsBackup: () -> Unit,
     vehicleIlluminationOn: Boolean = false,
     hasLiveIlluminationSignal: Boolean = false,
     logicSourceId: Int = 4096,
@@ -135,7 +138,7 @@ fun SettingsScreen(
             SettingsCategoryTab(
                 title = sStrings.settingsDisplayAppearance,
                 icon = Icons.Filled.Palette,
-                keywords = "سمة ثيم لون تخطيط عداد نهاري ليلي سكون توقف شاشة سطوع شريط علوي خط theme layout palette day night auto gauge screensaver brightness dim topbar font"
+                keywords = "سمة ثيم لون تخطيط عداد نهاري ليلي سكون توقف شاشة سطوع شريط علوي خط ترحيب قيادة وضع القيادة welcome startup drive driving mode theme layout palette day night auto gauge screensaver brightness dim topbar font"
             ),
             SettingsCategoryTab(
                 title = sStrings.settingsAudioMedia,
@@ -160,7 +163,7 @@ fun SettingsScreen(
             SettingsCategoryTab(
                 title = sStrings.settingsVehicleSystem,
                 icon = Icons.Filled.DirectionsCar,
-                keywords = "عداد مسافة خصوصية رحلة سجل تفريغ إعادة ضبط تشخيص odometer trip privacy reset diagnostics logs"
+                keywords = "عداد مسافة خصوصية رحلة سجل تفريغ إعادة ضبط تشخيص نسخ احتياطي استعادة إعدادات backup restore settings odometer trip privacy reset diagnostics logs"
             )
         )
     }
@@ -309,7 +312,11 @@ fun SettingsScreen(
                         .verticalScroll(contentScrollState),
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    when (selectedCategory) {
+                    CockpitAnimatedContent(
+                        targetState = selectedCategory,
+                        modifier = Modifier.fillMaxWidth()
+                    ) { category ->
+                        when (category) {
                         0 -> Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                             HomeCockpitCustomizationCard(
                                 settings = settings,
@@ -386,8 +393,11 @@ fun SettingsScreen(
                             onUpdateSettings = onUpdateSettings,
                             onClearTrips = onClearTrips,
                             onClearAlerts = onClearAlerts,
-                            onResetSettings = onResetSettings
+                            onResetSettings = onResetSettings,
+                            onExportSettingsBackup = onExportSettingsBackup,
+                            onImportSettingsBackup = onImportSettingsBackup
                         )
+                        }
                     }
                     Spacer(Modifier.height(4.dp))
                 }

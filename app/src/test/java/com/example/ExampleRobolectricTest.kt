@@ -7,6 +7,10 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.test.core.app.ApplicationProvider
+import org.robolectric.Shadows
+import org.junit.Before
+import androidx.lifecycle.ViewModelProvider
+import android.os.Looper
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -17,6 +21,20 @@ import org.robolectric.annotation.Config
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [25, 36], qualifiers = "land-hdpi-952x600")
 class ExampleRobolectricTest {
+    @Before
+    fun disableVisualWelcomeAndAutomaticDriveModeInUiTests() {
+        composeTestRule.waitForIdle()
+        val vm = ViewModelProvider(composeTestRule.activity)[CockpitViewModel::class.java]
+        composeTestRule.runOnUiThread {
+            vm.updateSettings { it.copy(startupWelcomeEnabled = false, autoDriveModeEnabled = false) }
+        }
+        composeTestRule.waitUntil(timeoutMillis = 5_000L) {
+            Shadows.shadowOf(Looper.getMainLooper()).idle()
+            !vm.settings.value.startupWelcomeEnabled
+        }
+    }
+
+
 
     @get:Rule
     val composeTestRule = createAndroidComposeRule<MainActivity>()

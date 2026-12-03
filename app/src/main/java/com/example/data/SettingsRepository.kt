@@ -27,6 +27,7 @@ import com.example.model.NumeralStyle
 import com.example.model.OdometerPreference
 import com.example.model.PressureUnit
 import com.example.model.SpeedUnit
+import com.example.model.ScreensaverStyle
 import com.example.model.ThemePalette
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -36,8 +37,11 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.launch
+import org.json.JSONArray
+import org.json.JSONObject
 
 private val Context.cockpitDataStore: DataStore<Preferences> by preferencesDataStore(name = "quick_cockpit_settings")
 
@@ -94,6 +98,8 @@ class SettingsRepository(
         val EXP_REMOTE_KEY_SEC = intPreferencesKey("exp_remote_key_sec")
         val VOICE_ALERTS = booleanPreferencesKey("voice_alerts")
         val GREETING = booleanPreferencesKey("greeting")
+        val STARTUP_WELCOME = booleanPreferencesKey("startup_welcome")
+        val STARTUP_WELCOME_DURATION = intPreferencesKey("startup_welcome_duration")
         val ALERT_DOOR = booleanPreferencesKey("alert_door")
         val ALERT_TRUNK = booleanPreferencesKey("alert_trunk")
         val ALERT_HANDBRAKE = booleanPreferencesKey("alert_handbrake")
@@ -126,6 +132,12 @@ class SettingsRepository(
         val SCREENSAVER_SEC = intPreferencesKey("screensaver_sec")
         val SCREENSAVER_ENABLED = booleanPreferencesKey("screensaver_enabled")
         val SCREENSAVER_NO_DRIVE = booleanPreferencesKey("screensaver_no_drive")
+        val SCREENSAVER_STYLE = stringPreferencesKey("screensaver_style")
+        val SCREENSAVER_VEHICLE_INFO = booleanPreferencesKey("screensaver_vehicle_info")
+        val SCREENSAVER_MEDIA_INFO = booleanPreferencesKey("screensaver_media_info")
+        val SCREENSAVER_WEATHER_INFO = booleanPreferencesKey("screensaver_weather_info")
+        val AUTO_DRIVE_MODE = booleanPreferencesKey("auto_drive_mode")
+        val DRIVE_MODE_LAYOUT = stringPreferencesKey("drive_mode_layout")
         val WEATHER_CITY = stringPreferencesKey("weather_city")
         val WEATHER_LAT = doublePreferencesKey("weather_lat")
         val WEATHER_LON = doublePreferencesKey("weather_lon")
@@ -201,6 +213,8 @@ class SettingsRepository(
         experimentalRemoteKeySensitivitySec = p[Keys.EXP_REMOTE_KEY_SEC] ?: 8,
         voiceAlertsEnabled = p[Keys.VOICE_ALERTS] ?: true,
         startupGreetingEnabled = p[Keys.GREETING] ?: true,
+        startupWelcomeEnabled = p[Keys.STARTUP_WELCOME] ?: true,
+        startupWelcomeDurationSec = (p[Keys.STARTUP_WELCOME_DURATION] ?: 4).coerceIn(3, 8),
         alertDoorEnabled = p[Keys.ALERT_DOOR] ?: true,
         alertTrunkEnabled = p[Keys.ALERT_TRUNK] ?: true,
         alertHandbrakeEnabled = p[Keys.ALERT_HANDBRAKE] ?: true,
@@ -236,6 +250,12 @@ class SettingsRepository(
         screensaverIdleSeconds = p[Keys.SCREENSAVER_SEC] ?: 120,
         screensaverEnabled = p[Keys.SCREENSAVER_ENABLED] ?: false,
         screensaverDisableWhileDriving = p[Keys.SCREENSAVER_NO_DRIVE] ?: true,
+        screensaverStyle = enumOrDefault(p[Keys.SCREENSAVER_STYLE], ScreensaverStyle.LUXURY),
+        screensaverShowVehicleInfo = p[Keys.SCREENSAVER_VEHICLE_INFO] ?: true,
+        screensaverShowMediaInfo = p[Keys.SCREENSAVER_MEDIA_INFO] ?: true,
+        screensaverShowWeatherInfo = p[Keys.SCREENSAVER_WEATHER_INFO] ?: true,
+        autoDriveModeEnabled = p[Keys.AUTO_DRIVE_MODE] ?: false,
+        driveModeLayout = enumOrDefault(p[Keys.DRIVE_MODE_LAYOUT], DashboardLayoutType.MINIMAL_DRIVE),
         weatherCityLabel = p[Keys.WEATHER_CITY] ?: "Tehran",
         weatherLat = p[Keys.WEATHER_LAT] ?: 35.6892,
         weatherLon = p[Keys.WEATHER_LON] ?: 51.3890,
@@ -321,6 +341,8 @@ class SettingsRepository(
             prefs[Keys.EXP_REMOTE_KEY_SEC] = next.experimentalRemoteKeySensitivitySec
             prefs[Keys.VOICE_ALERTS] = next.voiceAlertsEnabled
             prefs[Keys.GREETING] = next.startupGreetingEnabled
+            prefs[Keys.STARTUP_WELCOME] = next.startupWelcomeEnabled
+            prefs[Keys.STARTUP_WELCOME_DURATION] = next.startupWelcomeDurationSec.coerceIn(3, 8)
             prefs[Keys.ALERT_DOOR] = next.alertDoorEnabled
             prefs[Keys.ALERT_TRUNK] = next.alertTrunkEnabled
             prefs[Keys.ALERT_HANDBRAKE] = next.alertHandbrakeEnabled
@@ -353,6 +375,12 @@ class SettingsRepository(
             prefs[Keys.SCREENSAVER_SEC] = next.screensaverIdleSeconds
             prefs[Keys.SCREENSAVER_ENABLED] = next.screensaverEnabled
             prefs[Keys.SCREENSAVER_NO_DRIVE] = next.screensaverDisableWhileDriving
+            prefs[Keys.SCREENSAVER_STYLE] = next.screensaverStyle.name
+            prefs[Keys.SCREENSAVER_VEHICLE_INFO] = next.screensaverShowVehicleInfo
+            prefs[Keys.SCREENSAVER_MEDIA_INFO] = next.screensaverShowMediaInfo
+            prefs[Keys.SCREENSAVER_WEATHER_INFO] = next.screensaverShowWeatherInfo
+            prefs[Keys.AUTO_DRIVE_MODE] = next.autoDriveModeEnabled
+            prefs[Keys.DRIVE_MODE_LAYOUT] = next.driveModeLayout.name
             prefs[Keys.WEATHER_CITY] = next.weatherCityLabel
             prefs[Keys.WEATHER_LAT] = next.weatherLat
             prefs[Keys.WEATHER_LON] = next.weatherLon
@@ -364,6 +392,113 @@ class SettingsRepository(
                 _settingsState.value = it
             }
         }
+    }
+
+    /**
+     * Portable JSON backup of launcher settings only. Vehicle, trip, fuel and maintenance records stay separate.
+     */
+    suspend fun exportBackupJson(): String {
+        // Materialize defaults too, so a fresh install can produce a complete backup.
+        update { it }
+        val preferences = context.cockpitDataStore.data.first()
+        val entries = JSONArray()
+        preferences.asMap().entries.sortedBy { it.key.name }.forEach { (key, value) ->
+            val type = when (value) {
+                is String -> "string"
+                is Boolean -> "boolean"
+                is Int -> "int"
+                is Long -> "long"
+                is Float -> "float"
+                is Double -> "double"
+                else -> return@forEach
+            }
+            entries.put(
+                JSONObject()
+                    .put("key", key.name)
+                    .put("type", type)
+                    .put("value", value.toString())
+            )
+        }
+        return JSONObject()
+            .put("format", "quick-cockpit-settings")
+            .put("version", 1)
+            .put("createdAt", System.currentTimeMillis())
+            .put("entries", entries)
+            .toString(2)
+    }
+
+    /**
+     * Restores only known preference keys. Unknown keys from later backups are safely skipped.
+     * Invalid input is rejected before the existing settings are changed.
+     */
+    suspend fun importBackupJson(rawJson: String) {
+        require(rawJson.isNotBlank() && rawJson.length <= 1_000_000) { "Invalid backup size" }
+        val root = JSONObject(rawJson)
+        require(root.optString("format") == "quick-cockpit-settings") { "Unsupported backup file" }
+        require(root.optInt("version", -1) == 1) { "Unsupported backup version" }
+        val entries = root.optJSONArray("entries") ?: throw IllegalArgumentException("Missing settings")
+        require(entries.length() in 1..200) { "Invalid settings entry count" }
+
+        // Ensure every supported key has a persisted typed default; this gives us a strict
+        // name-to-type allowlist and rejects edited or mismatched backup values safely.
+        update { it }
+        val expectedTypes: Map<String, String> = context.cockpitDataStore.data.first().asMap()
+            .entries
+            .associate { (key, value) -> key.name to backupValueType(value) }
+        val parsed = mutableListOf<Pair<String, Pair<String, String>>>()
+        for (index in 0 until entries.length()) {
+            val item = entries.optJSONObject(index) ?: continue
+            val name = item.optString("key")
+            val type = item.optString("type")
+            val value = item.optString("value")
+            if (name.isBlank() || name.length > 100 || value.length > 10_000) continue
+            if (expectedTypes[name] != type) continue
+            val valid = when (type) {
+                "string" -> true
+                "boolean" -> value == "true" || value == "false"
+                "int" -> value.toIntOrNull() != null
+                "long" -> value.toLongOrNull() != null
+                "float" -> value.toFloatOrNull()?.isFinite() == true
+                "double" -> value.toDoubleOrNull()?.isFinite() == true
+                else -> false
+            }
+            if (valid) parsed += name to (type to value)
+        }
+        require(parsed.isNotEmpty()) { "No compatible settings found" }
+
+        var newSequence = 0L
+        context.cockpitDataStore.edit { prefs ->
+            newSequence = (prefs[Keys.WRITE_SEQ] ?: 0L) + 1L
+            prefs.clear()
+            parsed.forEach { (name, typed) ->
+                val (type, value) = typed
+                when (type) {
+                    "string" -> prefs[stringPreferencesKey(name)] = value
+                    "boolean" -> prefs[booleanPreferencesKey(name)] = value.toBoolean()
+                    "int" -> prefs[intPreferencesKey(name)] = value.toInt()
+                    "long" -> prefs[longPreferencesKey(name)] = value.toLong()
+                    "float" -> prefs[floatPreferencesKey(name)] = value.toFloat()
+                    "double" -> prefs[doublePreferencesKey(name)] = value.toDouble()
+                }
+            }
+            prefs[Keys.WRITE_SEQ] = newSequence
+        }
+
+        val restored = readFromPreferences(context.cockpitDataStore.data.first())
+        synchronized(cacheLock) {
+            writeFastCache(restored, newSequence)
+            _settingsState.value = restored
+        }
+    }
+
+    private fun backupValueType(value: Any): String = when (value) {
+        is String -> "string"
+        is Boolean -> "boolean"
+        is Int -> "int"
+        is Long -> "long"
+        is Float -> "float"
+        is Double -> "double"
+        else -> "unsupported"
     }
 
     suspend fun resetDefaults() {
@@ -419,7 +554,15 @@ class SettingsRepository(
                 if (!migrated && raw == 25) defaults.dangerRepeatCooldownSec else raw.coerceIn(4, 60)
             },
             floatingReturnEnabled = sp.getBoolean("floating_return", defaults.floatingReturnEnabled),
-            customBackgroundUri = sp.getString("custom_bg_uri", defaults.customBackgroundUri) ?: defaults.customBackgroundUri
+            customBackgroundUri = sp.getString("custom_bg_uri", defaults.customBackgroundUri) ?: defaults.customBackgroundUri,
+            startupWelcomeEnabled = sp.getBoolean("startup_welcome", defaults.startupWelcomeEnabled),
+            startupWelcomeDurationSec = sp.getInt("startup_welcome_duration", defaults.startupWelcomeDurationSec).coerceIn(3, 8),
+            screensaverStyle = enumOrDefault(sp.getString("screensaver_style", null), defaults.screensaverStyle),
+            screensaverShowVehicleInfo = sp.getBoolean("screensaver_vehicle_info", defaults.screensaverShowVehicleInfo),
+            screensaverShowMediaInfo = sp.getBoolean("screensaver_media_info", defaults.screensaverShowMediaInfo),
+            screensaverShowWeatherInfo = sp.getBoolean("screensaver_weather_info", defaults.screensaverShowWeatherInfo),
+            autoDriveModeEnabled = sp.getBoolean("auto_drive_mode", defaults.autoDriveModeEnabled),
+            driveModeLayout = enumOrDefault(sp.getString("drive_mode_layout", null), defaults.driveModeLayout)
         )
     }
 
@@ -465,6 +608,14 @@ class SettingsRepository(
                 .putBoolean("migrated_danger_cooldown_v2", true)
                 .putBoolean("floating_return", s.floatingReturnEnabled)
                 .putString("custom_bg_uri", s.customBackgroundUri)
+                .putBoolean("startup_welcome", s.startupWelcomeEnabled)
+                .putInt("startup_welcome_duration", s.startupWelcomeDurationSec)
+                .putString("screensaver_style", s.screensaverStyle.name)
+                .putBoolean("screensaver_vehicle_info", s.screensaverShowVehicleInfo)
+                .putBoolean("screensaver_media_info", s.screensaverShowMediaInfo)
+                .putBoolean("screensaver_weather_info", s.screensaverShowWeatherInfo)
+                .putBoolean("auto_drive_mode", s.autoDriveModeEnabled)
+                .putString("drive_mode_layout", s.driveModeLayout.name)
                 .commit()
         } catch (_: Throwable) {
         }

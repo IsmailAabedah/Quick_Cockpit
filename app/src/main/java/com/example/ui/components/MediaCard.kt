@@ -337,6 +337,75 @@ fun MediaCard(
 }
 
 @Composable
+fun MediaTransportDeck(
+    isPlaying: Boolean,
+    strings: CockpitStrings,
+    onPrev: () -> Unit,
+    onPlayPause: () -> Unit,
+    onNext: () -> Unit,
+    onStop: (() -> Unit)? = null,
+    onOpenFactory: (() -> Unit)? = null,
+    compact: Boolean = false,
+    modifier: Modifier = Modifier
+) {
+    val buttonSize = if (compact) 34.dp else 40.dp
+    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+        Row(
+            modifier = modifier
+                .fillMaxWidth()
+                .height(if (compact) 36.dp else 42.dp)
+                .clip(RoundedCornerShape(13.dp))
+                .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.34f))
+                .border(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.52f), RoundedCornerShape(13.dp))
+                .padding(horizontal = 3.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceEvenly
+        ) {
+            MediaTransportButton(
+                onClick = onPrev,
+                icon = Icons.Filled.SkipPrevious,
+                contentDescription = strings.mediaNoSource,
+                size = buttonSize,
+                modifier = Modifier.testTag("media_prev_button")
+            )
+            MediaTransportButton(
+                onClick = onPlayPause,
+                icon = if (isPlaying) Icons.Filled.Pause else Icons.Filled.PlayArrow,
+                contentDescription = strings.liveBadge,
+                size = buttonSize,
+                isPrimary = true,
+                modifier = Modifier.testTag("media_play_pause_button")
+            )
+            if (onStop != null) {
+                MediaTransportButton(
+                    onClick = onStop,
+                    icon = Icons.Filled.Stop,
+                    contentDescription = strings.mediaStopBtn,
+                    size = buttonSize,
+                    modifier = Modifier.testTag("media_stop_button")
+                )
+            }
+            MediaTransportButton(
+                onClick = onNext,
+                icon = Icons.Filled.SkipNext,
+                contentDescription = strings.mediaNoSource,
+                size = buttonSize,
+                modifier = Modifier.testTag("media_next_button")
+            )
+            if (onOpenFactory != null) {
+                MediaTransportButton(
+                    onClick = onOpenFactory,
+                    icon = Icons.AutoMirrored.Filled.OpenInNew,
+                    contentDescription = strings.openFactoryApp,
+                    size = buttonSize,
+                    modifier = Modifier.testTag("media_open_factory_button")
+                )
+            }
+        }
+    }
+}
+
+@Composable
 private fun MediaArtworkGlyph(
     sourceIcon: androidx.compose.ui.graphics.vector.ImageVector,
     isPlaying: Boolean,

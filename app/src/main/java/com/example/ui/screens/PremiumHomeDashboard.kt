@@ -857,7 +857,16 @@ private fun NavigationTripHomeTile(
                         .clickable { onNavigate(CockpitRoute.NAVIGATION) },
                     contentAlignment = Alignment.Center
                 ) {
-                    Icon(Icons.Filled.GpsFixed, null, tint = if (connectivity.gpsHasFix) CockpitColors.StatusGood else CockpitColors.StatusWarning, modifier = Modifier.size(18.dp))
+                    Icon(
+                        Icons.Filled.GpsFixed,
+                        contentDescription = when (settings.language) {
+                            AppLanguage.AR -> "إعدادات الملاحة"
+                            AppLanguage.FA -> "تنظیمات مسیریابی"
+                            AppLanguage.EN -> "Navigation settings"
+                        },
+                        tint = if (connectivity.gpsHasFix) CockpitColors.StatusGood else CockpitColors.StatusWarning,
+                        modifier = Modifier.size(18.dp)
+                    )
                 }
             }
             Row(

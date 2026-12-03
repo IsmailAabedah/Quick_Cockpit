@@ -43,7 +43,8 @@ data class ConnectivityState(
     val networkAvailable: Boolean = false,
     val usbMounted: Boolean = false,
     val usbPaths: List<String> = emptyList(),
-    val accOn: Boolean? = null
+    val accOn: Boolean? = null,
+    val gpsAccuracyM: Float? = null
 )
 
 data class WeatherState(

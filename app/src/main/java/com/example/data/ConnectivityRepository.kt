@@ -92,21 +92,23 @@ class ConnectivityRepository(
                 elapsedRealtimeNanos = location.elapsedRealtimeNanos,
                 locationTimeMs = location.time,
                 nowWallClockMs = nowWallMs,
-                nowElapsedRealtimeMs = SystemClock.elapsedRealtime()
+                nowElapsedRealtimeMs = SystemClock.elapsedRealtime(),
+                maxAgeMs = GpsFreshnessPolicy.LOCATION_MAX_AGE_MS
             ) ?: run {
                 expireGpsSignals(nowWallMs)
                 return
             }
 
             val previous = _state.value
-            fun mayReplace(previousFixAtMs: Long): Boolean =
+            fun mayReplace(previousFixAtMs: Long, maxAgeMs: Long): Boolean =
                 previousFixAtMs <= 0L ||
                     fixAtMs >= previousFixAtMs ||
-                    !GpsFreshnessPolicy.isFresh(previousFixAtMs, nowWallMs)
+                    !GpsFreshnessPolicy.isFresh(previousFixAtMs, nowWallMs, maxAgeMs)
 
-            val acceptSpeed = mayReplace(previous.gpsSpeedUpdatedAtMs)
-            val acceptBearing = mayReplace(previous.gpsBearingUpdatedAtMs)
-            val acceptLocation = mayReplace(previous.gpsLocationUpdatedAtMs)
+            val dynamicSignalsFresh = GpsFreshnessPolicy.isFresh(fixAtMs, nowWallMs)
+            val acceptSpeed = dynamicSignalsFresh && mayReplace(previous.gpsSpeedUpdatedAtMs, GpsFreshnessPolicy.MAX_AGE_MS)
+            val acceptBearing = dynamicSignalsFresh && mayReplace(previous.gpsBearingUpdatedAtMs, GpsFreshnessPolicy.MAX_AGE_MS)
+            val acceptLocation = mayReplace(previous.gpsLocationUpdatedAtMs, GpsFreshnessPolicy.LOCATION_MAX_AGE_MS)
 
             val hasCoordinates = location.latitude.isFinite() &&
                 location.longitude.isFinite() &&
@@ -118,18 +120,28 @@ class ConnectivityRepository(
             val bearing = if (location.hasBearing() && location.bearing.isFinite() &&
                 location.bearing >= 0f && location.bearing < 360f
             ) location.bearing else null
+            val accuracyM = if (location.hasAccuracy() && location.accuracy.isFinite() && location.accuracy >= 0f) {
+                location.accuracy
+            } else null
 
             _state.value = previous.copy(
                 gpsHasFix = if (acceptLocation) hasCoordinates else previous.gpsHasFix,
-                gpsSpeedKmh = if (acceptSpeed) kmh else previous.gpsSpeedKmh,
+                gpsSpeedKmh = when {
+                    !dynamicSignalsFresh -> previous.gpsSpeedKmh
+                    !acceptSpeed -> previous.gpsSpeedKmh
+                    else -> kmh
+                },
                 gpsSpeedUpdatedAtMs = when {
-                    !acceptSpeed -> previous.gpsSpeedUpdatedAtMs
+                    !dynamicSignalsFresh || !acceptSpeed -> previous.gpsSpeedUpdatedAtMs
                     kmh != null -> fixAtMs
                     else -> 0L
                 },
-                gpsBearingDeg = if (acceptBearing) bearing else previous.gpsBearingDeg,
+                gpsBearingDeg = when {
+                    !dynamicSignalsFresh || !acceptBearing -> previous.gpsBearingDeg
+                    else -> bearing
+                },
                 gpsBearingUpdatedAtMs = when {
-                    !acceptBearing -> previous.gpsBearingUpdatedAtMs
+                    !dynamicSignalsFresh || !acceptBearing -> previous.gpsBearingUpdatedAtMs
                     bearing != null -> fixAtMs
                     else -> 0L
                 },
@@ -141,6 +153,11 @@ class ConnectivityRepository(
                 gpsLongitude = when {
                     !acceptLocation -> previous.gpsLongitude
                     hasCoordinates -> location.longitude
+                    else -> null
+                },
+                gpsAccuracyM = when {
+                    !acceptLocation -> previous.gpsAccuracyM
+                    hasCoordinates -> accuracyM
                     else -> null
                 },
                 gpsLocationUpdatedAtMs = when {
@@ -178,20 +195,7 @@ class ConnectivityRepository(
         } catch (_: Throwable) {
         }
 
-        val hasFineLoc = ContextCompat.checkSelfPermission(
-            context, Manifest.permission.ACCESS_FINE_LOCATION
-        ) == PackageManager.PERMISSION_GRANTED
-        if (hasFineLoc) {
-            try {
-                locationManager?.requestLocationUpdates(
-                    LocationManager.GPS_PROVIDER,
-                    2_000L,
-                    2f,
-                    locationListener
-                )
-            } catch (_: Throwable) {
-            }
-        }
+        refreshGpsTracking()
         try {
             val cr = context.contentResolver
             Settings.System.getUriFor(Settings.System.SCREEN_BRIGHTNESS)?.let {
@@ -225,6 +229,35 @@ class ConnectivityRepository(
             context.contentResolver.unregisterContentObserver(brightnessObserver)
         } catch (_: Throwable) {
         }
+    }
+
+    /**
+     * Re-register after the user grants or changes location permission.
+     * A zero distance threshold keeps the stationary position fresh without using network data.
+     */
+    @SuppressLint("MissingPermission")
+    fun refreshGpsTracking() {
+        try {
+            locationManager?.removeUpdates(locationListener)
+        } catch (_: Throwable) {
+        }
+        val hasFineLoc = ContextCompat.checkSelfPermission(
+            context, Manifest.permission.ACCESS_FINE_LOCATION
+        ) == PackageManager.PERMISSION_GRANTED
+        if (hasFineLoc) {
+            try {
+                locationManager?.requestLocationUpdates(
+                    LocationManager.GPS_PROVIDER,
+                    2_000L,
+                    0f,
+                    locationListener
+                )
+            } catch (_: Throwable) {
+            }
+        } else {
+            clearGpsSignals()
+        }
+        refreshState()
     }
 
     @SuppressLint("MissingPermission")
@@ -315,11 +348,12 @@ class ConnectivityRepository(
         val current = _state.value
         val speedFresh = GpsFreshnessPolicy.isFresh(current.gpsSpeedUpdatedAtMs, nowMs)
         val bearingFresh = GpsFreshnessPolicy.isFresh(current.gpsBearingUpdatedAtMs, nowMs)
-        val locationFresh = GpsFreshnessPolicy.isFresh(current.gpsLocationUpdatedAtMs, nowMs)
+        val locationFresh = GpsFreshnessPolicy.isFresh(current.gpsLocationUpdatedAtMs, nowMs, GpsFreshnessPolicy.LOCATION_MAX_AGE_MS)
         if (current.gpsHasFix != locationFresh ||
             (!speedFresh && (current.gpsSpeedKmh != null || current.gpsSpeedUpdatedAtMs != 0L)) ||
             (!bearingFresh && (current.gpsBearingDeg != null || current.gpsBearingUpdatedAtMs != 0L)) ||
-            (!locationFresh && (current.gpsLatitude != null || current.gpsLongitude != null || current.gpsLocationUpdatedAtMs != 0L))
+            (!locationFresh && (current.gpsLatitude != null || current.gpsLongitude != null ||
+                current.gpsAccuracyM != null || current.gpsLocationUpdatedAtMs != 0L))
         ) {
             _state.value = current.copy(
                 gpsHasFix = locationFresh,
@@ -329,6 +363,7 @@ class ConnectivityRepository(
                 gpsBearingUpdatedAtMs = if (bearingFresh) current.gpsBearingUpdatedAtMs else 0L,
                 gpsLatitude = if (locationFresh) current.gpsLatitude else null,
                 gpsLongitude = if (locationFresh) current.gpsLongitude else null,
+                gpsAccuracyM = if (locationFresh) current.gpsAccuracyM else null,
                 gpsLocationUpdatedAtMs = if (locationFresh) current.gpsLocationUpdatedAtMs else 0L
             )
         }
@@ -337,7 +372,7 @@ class ConnectivityRepository(
     private fun clearGpsSignals() {
         val current = _state.value
         if (current.gpsHasFix || current.gpsSpeedKmh != null || current.gpsBearingDeg != null ||
-            current.gpsLatitude != null || current.gpsLongitude != null ||
+            current.gpsLatitude != null || current.gpsLongitude != null || current.gpsAccuracyM != null ||
             current.gpsSpeedUpdatedAtMs != 0L || current.gpsBearingUpdatedAtMs != 0L ||
             current.gpsLocationUpdatedAtMs != 0L
         ) {
@@ -349,6 +384,7 @@ class ConnectivityRepository(
                 gpsBearingUpdatedAtMs = 0L,
                 gpsLatitude = null,
                 gpsLongitude = null,
+                gpsAccuracyM = null,
                 gpsLocationUpdatedAtMs = 0L
             )
         }

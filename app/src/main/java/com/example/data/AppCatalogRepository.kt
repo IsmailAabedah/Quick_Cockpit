@@ -298,15 +298,138 @@ class AppCatalogRepository(
         if (preferredPackage.isNotBlank()) {
             if (launchPackageOrAction(pkg = preferredPackage)) return true
         }
+        // Neshan is the preferred fallback for this launcher because its locally downloaded
+        // maps keep working without a data connection.
+        if (preferredPackage != PKG_NESHAN &&
+            _navApps.value.any { it.packageName == PKG_NESHAN } &&
+            launchPackageOrAction(pkg = PKG_NESHAN)
+        ) return true
         val firstNav = _navApps.value.firstOrNull()
         if (firstNav != null && launchApp(firstNav)) return true
+        return launchNavigationUri(Uri.parse("geo:0,0"), preferredPackage)
+    }
+
+    fun launchNavigationSearch(query: String, preferredPackage: String): Boolean {
+        val safeQuery = query.trim().take(160)
+        if (safeQuery.isBlank()) return false
+        return launchNavigationUri(
+            Uri.parse("geo:0,0?q=${Uri.encode(safeQuery)}"),
+            preferredPackage
+        )
+    }
+
+    fun launchNearbyNavigationSearch(
+        query: String,
+        preferredPackage: String,
+        latitude: Double?,
+        longitude: Double?
+    ): Boolean {
+        val safeQuery = query.trim().take(100)
+        if (safeQuery.isBlank()) return false
+        val hasCenter = latitude != null && longitude != null &&
+            latitude.isFinite() && latitude in -90.0..90.0 &&
+            longitude.isFinite() && longitude in -180.0..180.0
+        val uri = if (hasCenter) {
+            Uri.parse("geo:$latitude,$longitude?q=${Uri.encode(safeQuery)}")
+        } else {
+            Uri.parse("geo:0,0?q=${Uri.encode(safeQuery)}")
+        }
+        return launchNavigationUri(uri, preferredPackage)
+    }
+
+    fun launchNavigationCoordinates(
+        latitude: Double,
+        longitude: Double,
+        label: String,
+        preferredPackage: String,
+        originLatitude: Double? = null,
+        originLongitude: Double? = null
+    ): Boolean {
+        if (!latitude.isFinite() || latitude !in -90.0..90.0 ||
+            !longitude.isFinite() || longitude !in -180.0..180.0
+        ) return false
+
+        val validOrigin = originLatitude != null && originLongitude != null &&
+            originLatitude.isFinite() && originLatitude in -90.0..90.0 &&
+            originLongitude.isFinite() && originLongitude in -180.0..180.0
+        val useNeshanFirst = preferredPackage.isBlank() || preferredPackage == PKG_NESHAN
+
+        // Neshan's documented Android deep link is HTTPS nshn.ir/?lat=...&lng=...
+        // For a saved destination, include the current fix as the route origin when available.
+        if (useNeshanFirst && launchNeshanCoordinateUri(
+                latitude = latitude,
+                longitude = longitude,
+                originLatitude = originLatitude.takeIf { validOrigin },
+                originLongitude = originLongitude.takeIf { validOrigin }
+            )
+        ) return true
+
+        val safeLabel = label.trim().take(36)
+        val destination = if (safeLabel.isNotBlank()) {
+            "$latitude,$longitude($safeLabel)"
+        } else {
+            "$latitude,$longitude"
+        }
+        return launchNavigationUri(
+            Uri.parse("geo:0,0?q=${Uri.encode(destination)}"),
+            preferredPackage
+        )
+    }
+
+    private fun launchNeshanCoordinateUri(
+        latitude: Double,
+        longitude: Double,
+        originLatitude: Double?,
+        originLongitude: Double?
+    ): Boolean {
+        if (_navApps.value.none { it.packageName == PKG_NESHAN }) return false
+        val uri = if (originLatitude != null && originLongitude != null) {
+            Uri.parse(
+                "https://nshn.ir/?origin=$originLatitude,$originLongitude" +
+                    "&destination=$latitude,$longitude&vehicle=d"
+            )
+        } else {
+            Uri.parse("https://nshn.ir/?lat=$latitude&lng=$longitude")
+        }
         return try {
-            val geo = Intent(Intent.ACTION_VIEW, Uri.parse("geo:0,0")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            if (geo.resolveActivity(context.packageManager) != null) {
+            val intent = Intent(Intent.ACTION_VIEW, uri).apply {
+                setPackage(PKG_NESHAN)
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            context.startActivity(intent)
+            onExternalLaunch?.invoke()
+            true
+        } catch (_: Throwable) {
+            false
+        }
+    }
+
+    private fun launchNavigationUri(uri: Uri, preferredPackage: String): Boolean {
+        val packageCandidates = buildList {
+            if (preferredPackage.isNotBlank()) add(preferredPackage)
+            if (PKG_NESHAN !in this) add(PKG_NESHAN)
+            _navApps.value.forEach { app ->
+                if (app.packageName !in this) add(app.packageName)
+            }
+        }
+        for (packageName in packageCandidates) {
+            try {
+                val intent = Intent(Intent.ACTION_VIEW, uri).apply {
+                    setPackage(packageName)
+                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                }
+                context.startActivity(intent)
                 onExternalLaunch?.invoke()
-                context.startActivity(geo)
-                true
-            } else false
+                return true
+            } catch (_: Throwable) {
+            }
+        }
+        return try {
+            val intent = Intent(Intent.ACTION_VIEW, uri).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            if (intent.resolveActivity(context.packageManager) == null) return false
+            context.startActivity(intent)
+            onExternalLaunch?.invoke()
+            true
         } catch (_: Throwable) {
             false
         }

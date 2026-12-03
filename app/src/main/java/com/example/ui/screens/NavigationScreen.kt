@@ -91,6 +91,7 @@ fun NavigationScreen(
     navApps: List<AppInfo>,
     savedDestinations: List<SavedNavigationDestination>,
     connectivity: ConnectivityState,
+    hasGpsPermission: Boolean,
     vehicleState: VehicleState,
     liveTrip: LiveTripMetrics,
     settings: LauncherSettings,
@@ -100,6 +101,7 @@ fun NavigationScreen(
     onSelectPreferredNav: (String) -> Unit,
     onLaunchPhoneLink: () -> Unit,
     onOpenGpsSettings: () -> Unit,
+    onRequestGpsPermission: () -> Unit,
     onLaunchSearch: (String, Double?, Double?) -> Unit,
     onLaunchCurrentLocation: () -> Unit,
     onLaunchSavedDestination: (Double, Double, String) -> Unit,
@@ -111,14 +113,15 @@ fun NavigationScreen(
     val compact = metrics.isCompactHeadUnit
     val ui = NavigationUiStrings.forLanguage(settings.language)
     val primary = MaterialTheme.colorScheme.primary
-    val locationReady = connectivity.gpsHasFix &&
+    val locationReady = hasGpsPermission && connectivity.gpsHasFix &&
         connectivity.gpsLatitude != null && connectivity.gpsLongitude != null
     val gpsColor = when {
         locationReady -> CockpitColors.StatusGood
-        connectivity.gpsEnabled -> CockpitColors.StatusWarning
+        !hasGpsPermission || connectivity.gpsEnabled -> CockpitColors.StatusWarning
         else -> CockpitColors.StatusMuted
     }
     val gpsStatusText = when {
+        !hasGpsPermission -> ui.locationPermissionNeeded
         locationReady -> strings.navGpsActiveFix
         connectivity.gpsEnabled -> strings.navGpsSearching
         else -> strings.navGpsOff
@@ -136,7 +139,7 @@ fun NavigationScreen(
     val accuracyText = connectivity.gpsAccuracyM?.let {
         "${ui.locationAccuracy}: ±${NumeralFormatter.formatDigits(it.roundToInt().toString(), settings.numeralStyle)} m"
     } ?: "${ui.locationAccuracy}: —"
-    val bearing = connectivity.gpsBearingDeg
+    val bearing = connectivity.gpsBearingDeg?.takeIf { (connectivity.gpsSpeedKmh ?: 0) >= 5 }
     val directionText = bearing?.let { degree ->
         "${headingName(degree, ui)}  ${NumeralFormatter.formatDigits(degree.roundToInt().toString(), settings.numeralStyle)}°"
     } ?: ui.directionUnavailable
@@ -431,13 +434,15 @@ fun NavigationScreen(
                         Icon(Icons.Filled.PhoneAndroid, contentDescription = null, modifier = Modifier.size(16.dp))
                     }
                     IconButton(
-                        onClick = onOpenGpsSettings,
+                        onClick = {
+                            if (hasGpsPermission) onOpenGpsSettings() else onRequestGpsPermission()
+                        },
                         modifier = Modifier
                             .size(if (compact) 38.dp else 42.dp)
                             .clip(RoundedCornerShape(11.dp))
                             .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.52f))
                     ) {
-                        Icon(Icons.Filled.GpsFixed, contentDescription = "GPS settings", tint = gpsColor)
+                        Icon(if (hasGpsPermission) Icons.Filled.GpsFixed else Icons.Filled.GpsOff, contentDescription = "GPS settings", tint = gpsColor)
                     }
                 }
             }

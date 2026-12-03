@@ -241,7 +241,7 @@ fun NavigationScreen(
         ) {
             Column(
                 modifier = Modifier.fillMaxSize(),
-                verticalArrangement = Arrangement.spacedBy(if (compact) 4.dp else 9.dp)
+                verticalArrangement = Arrangement.spacedBy(if (compact) 3.dp else 9.dp)
             ) {
                 CockpitSectionHeader(
                     title = strings.navHubTitle,
@@ -330,18 +330,41 @@ fun NavigationScreen(
                 }
 
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.42f))
+                        .padding(horizontal = 8.dp, vertical = if (compact) 4.dp else 7.dp),
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    NavigationMetric(
-                        label = strings.tripAvgSpeed,
-                        value = NumeralFormatter.formatSpeed(liveTrip.averageSpeedKmh.roundToInt(), settings.speedUnit, settings.numeralStyle),
-                        modifier = Modifier.weight(1f)
+                    Text(
+                        strings.tripAvgSpeed,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1
                     )
-                    NavigationMetric(
-                        label = strings.tripIgnitionTime,
-                        value = formatDuration(liveTrip.ignitionElapsedSec),
-                        modifier = Modifier.weight(1f)
+                    Spacer(Modifier.width(4.dp))
+                    Text(
+                        NumeralFormatter.formatSpeed(liveTrip.averageSpeedKmh.roundToInt(), settings.speedUnit, settings.numeralStyle),
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        maxLines = 1
+                    )
+                    Spacer(Modifier.weight(1f))
+                    Text(
+                        strings.tripIgnitionTime,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1
+                    )
+                    Spacer(Modifier.width(4.dp))
+                    Text(
+                        formatDuration(liveTrip.ignitionElapsedSec),
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        maxLines = 1
                     )
                 }
 
@@ -608,7 +631,7 @@ private fun NavigationMetric(
         modifier = modifier
             .clip(RoundedCornerShape(11.dp))
             .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.52f))
-            .padding(horizontal = 7.dp, vertical = 7.dp),
+            .padding(horizontal = 7.dp, vertical = 5.dp),
         verticalArrangement = Arrangement.spacedBy(2.dp)
     ) {
         Text(

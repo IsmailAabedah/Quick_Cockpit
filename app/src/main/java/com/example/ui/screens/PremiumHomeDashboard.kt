@@ -288,9 +288,7 @@ private fun SpeedHomeTile(
 ) {
     val metrics = LocalCockpitMetrics.current
     CockpitGlassCard(
-        modifier = modifier
-            .clickable { onNavigate(CockpitRoute.VEHICLE_DETAILS) }
-            .testTag("dashboard_speed_tile"),
+        modifier = modifier.testTag("dashboard_speed_tile"),
         accentColor = MaterialTheme.colorScheme.primary,
         contentPadding = if (metrics.isCompactHeadUnit) 8.dp else 12.dp
     ) {
@@ -317,6 +315,7 @@ private fun SpeedHomeTile(
                 modifier = Modifier
                     .weight(1f)
                     .fillMaxWidth()
+                    .clickable { onNavigate(CockpitRoute.VEHICLE_DETAILS) }
                     .testTag("dashboard_speed_gauge")
             )
             GearSelectorStrip(
@@ -343,9 +342,7 @@ private fun VehicleHomeTile(
     }
     val hasTpmsAlert = vehicle.tpms.hasLowOrAlertTire()
     CockpitGlassCard(
-        modifier = modifier
-            .clickable { onNavigate(CockpitRoute.VEHICLE_DETAILS) }
-            .testTag("dashboard_vehicle_tile"),
+        modifier = modifier.testTag("dashboard_vehicle_tile"),
         accentColor = if (hasTpmsAlert) CockpitColors.StatusCritical else MaterialTheme.colorScheme.primary,
         highlighted = hasTpmsAlert,
         contentPadding = 6.dp
@@ -354,12 +351,18 @@ private fun VehicleHomeTile(
             modifier = Modifier.fillMaxSize(),
             verticalArrangement = Arrangement.spacedBy(3.dp)
         ) {
-            CockpitSectionHeader(
-                title = when (settings.language) {
-                    AppLanguage.AR -> "حالة السيارة"
-                    AppLanguage.FA -> "وضعیت خودرو"
-                    AppLanguage.EN -> "VEHICLE"
-                },
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(8.dp))
+                    .clickable { onNavigate(CockpitRoute.VEHICLE_DETAILS) }
+            ) {
+                CockpitSectionHeader(
+                    title = when (settings.language) {
+                        AppLanguage.AR -> "حالة السيارة"
+                        AppLanguage.FA -> "وضعیت خودرو"
+                        AppLanguage.EN -> "VEHICLE"
+                    },
                 badge = when (vehicle.engineRunning.value) {
                     com.example.model.EngineRunningState.RUNNING -> when (settings.language) {
                         AppLanguage.AR -> "يعمل"
@@ -373,12 +376,13 @@ private fun VehicleHomeTile(
                     }
                     else -> "—"
                 },
-                badgeColor = when (vehicle.engineRunning.value) {
-                    com.example.model.EngineRunningState.RUNNING -> CockpitColors.StatusGood
-                    com.example.model.EngineRunningState.STOPPED -> CockpitColors.StatusMuted
-                    else -> CockpitColors.StatusWarning
-                }
-            )
+                    badgeColor = when (vehicle.engineRunning.value) {
+                        com.example.model.EngineRunningState.RUNNING -> CockpitColors.StatusGood
+                        com.example.model.EngineRunningState.STOPPED -> CockpitColors.StatusMuted
+                        else -> CockpitColors.StatusWarning
+                    }
+                )
+            }
             QuickSpriteVehicleViewport(
                 vehicleState = vehicle,
                 animationIntensity = settings.animationIntensity,

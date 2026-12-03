@@ -200,7 +200,11 @@ class CockpitUiRedesignTest {
 
         composeTestRule.onAllNodesWithTag("app_grid_options_button").assertCountEquals(0)
         composeTestRule.onAllNodesWithTag("app_grid_item")[0]
-            .performTouchInput { longClick() }
+            .performTouchInput {
+                down(center)
+                advanceEventTime(1_000L)
+                up()
+            }
         composeTestRule.waitForIdle()
         composeTestRule.onNodeWithTag("app_options_dialog").assertIsDisplayed()
     }

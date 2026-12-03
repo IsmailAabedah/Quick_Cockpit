@@ -41,6 +41,7 @@ class CockpitUiRedesignTest {
     fun navigationCompassAndSavedPlacesRemainReachableWithArabicLabelsOn952x600() {
         composeTestRule.waitForIdle()
         val vm = ViewModelProvider(composeTestRule.activity)[CockpitViewModel::class.java]
+        val originalLanguage = vm.settings.value.language
         composeTestRule.runOnUiThread {
             vm.updateSettings { it.copy(language = AppLanguage.AR) }
             vm.saveNavigationDestination("البيت", 35.6892, 51.3890)
@@ -64,6 +65,7 @@ class CockpitUiRedesignTest {
 
         composeTestRule.runOnUiThread {
             vm.deleteNavigationDestination(savedId)
+            vm.updateSettings { it.copy(language = originalLanguage) }
         }
     }
 

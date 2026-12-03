@@ -432,7 +432,7 @@ fun NavigationScreen(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(top = if (compact) 8.dp else 12.dp)
+                        .padding(top = if (compact) 6.dp else 10.dp)
                         .clip(RoundedCornerShape(14.dp))
                         .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.24f))
                         .border(
@@ -440,14 +440,15 @@ fun NavigationScreen(
                             MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.34f),
                             RoundedCornerShape(14.dp)
                         )
-                        .padding(horizontal = 5.dp, vertical = 4.dp),
+                        .padding(horizontal = 5.dp, vertical = 3.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     OutlinedButton(
                         onClick = { showSaveDialog = true },
                         enabled = locationReady && savedDestinations.size < 16,
-                        modifier = Modifier.weight(1f).height(40.dp),
+                        modifier = Modifier.weight(1f).height(if (compact) 38.dp else 40.dp)
+                            .testTag("nav_save_current_location"),
                         shape = RoundedCornerShape(11.dp),
                         contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp)
                     ) {
@@ -457,7 +458,8 @@ fun NavigationScreen(
                     }
                     OutlinedButton(
                         onClick = onLaunchPhoneLink,
-                        modifier = Modifier.size(40.dp),
+                        modifier = Modifier.size(if (compact) 38.dp else 40.dp)
+                            .testTag("nav_phone_link_button"),
                         shape = RoundedCornerShape(11.dp),
                         contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp)
                     ) {
@@ -468,7 +470,8 @@ fun NavigationScreen(
                             if (hasGpsPermission) onOpenGpsSettings() else onRequestGpsPermission()
                         },
                         modifier = Modifier
-                            .size(40.dp)
+                            .size(if (compact) 38.dp else 40.dp)
+                            .testTag("nav_gps_settings_button")
                             .clip(RoundedCornerShape(11.dp))
                             .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.62f))
                     ) {

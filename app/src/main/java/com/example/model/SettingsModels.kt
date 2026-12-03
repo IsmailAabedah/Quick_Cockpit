@@ -118,6 +118,8 @@ data class LauncherSettings(
     val homeShowSensors: Boolean = true,
     val homeShowNavShortcut: Boolean = true,
     val homeShowPinnedApps: Boolean = true,
+    val homeCustomLayoutEnabled: Boolean = false,
+    val homeModuleOrder: String = "speed,vehicle,media,navigation,sensors,trip",
     val useSimulationMode: Boolean = false,
     val autoDetectMediaSource: Boolean = true,
     val preferredMediaSource: MediaSourceType = MediaSourceType.RADIO,

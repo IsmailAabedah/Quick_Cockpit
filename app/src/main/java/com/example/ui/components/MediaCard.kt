@@ -65,7 +65,8 @@ fun MediaCard(
     onOpenFactory: () -> Unit,
     modifier: Modifier = Modifier,
     onStop: (() -> Unit)? = null,
-    showSourceSwitcher: Boolean = true
+    showSourceSwitcher: Boolean = true,
+    transportTagPrefix: String = "media"
 ) {
     val primary = MaterialTheme.colorScheme.primary
     val playing = mediaState.isPlaying
@@ -321,7 +322,7 @@ fun MediaCard(
                         horizontalArrangement = Arrangement.SpaceEvenly
                     ) {
                         Box(
-                            modifier = Modifier.size(controlSize).clip(CircleShape).clickable(onClick = onPrev).testTag("media_prev_button"),
+                            modifier = Modifier.size(controlSize).clip(CircleShape).clickable(onClick = onPrev).testTag("${transportTagPrefix}_prev_button"),
                             contentAlignment = Alignment.Center
                         ) {
                             Icon(Icons.Filled.SkipPrevious, contentDescription = strings.mediaNoSource, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(18.dp))
@@ -333,7 +334,7 @@ fun MediaCard(
                                 .background(primary.copy(alpha = 0.20f))
                                 .border(1.dp, primary.copy(alpha = 0.76f), CircleShape)
                                 .clickable(onClick = onPlayPause)
-                                .testTag("media_play_pause_button"),
+                                .testTag("${transportTagPrefix}_play_pause_button"),
                             contentAlignment = Alignment.Center
                         ) {
                             Icon(
@@ -344,14 +345,14 @@ fun MediaCard(
                             )
                         }
                         Box(
-                            modifier = Modifier.size(controlSize).clip(CircleShape).clickable(onClick = onNext).testTag("media_next_button"),
+                            modifier = Modifier.size(controlSize).clip(CircleShape).clickable(onClick = onNext).testTag("${transportTagPrefix}_next_button"),
                             contentAlignment = Alignment.Center
                         ) {
                             Icon(Icons.Filled.SkipNext, contentDescription = strings.mediaNoSource, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(18.dp))
                         }
                         if (canStop) {
                             Box(
-                                modifier = Modifier.size(controlSize).clip(CircleShape).clickable { onStop?.invoke() }.testTag("media_stop_button"),
+                                modifier = Modifier.size(controlSize).clip(CircleShape).clickable { onStop?.invoke() }.testTag("${transportTagPrefix}_stop_button"),
                                 contentAlignment = Alignment.Center
                             ) {
                                 Icon(Icons.Filled.Stop, contentDescription = strings.mediaStopBtn, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(17.dp))

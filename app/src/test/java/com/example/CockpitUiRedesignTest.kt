@@ -33,7 +33,7 @@ class CockpitUiRedesignTest {
     }
 
     @Test
-    fun tpmsHiddenOnNormalTiresAcrossAllThemesAndShownOnLowTireAlert() {
+    fun tpmsWarningDoesNotOverlayVehiclePreviewAcrossAllThemes() {
         composeTestRule.waitForIdle()
         val vm = ViewModelProvider(composeTestRule.activity)[CockpitViewModel::class.java]
 
@@ -74,7 +74,7 @@ class CockpitUiRedesignTest {
             composeTestRule.onNodeWithTag(expectedNavTag).assertIsDisplayed()
         }
 
-        // Now trigger TPMS low warning -> dashboard TPMS alert MUST appear
+        // Low pressure still highlights the vehicle tile, but sensor pills stay off the 3D preview.
         composeTestRule.runOnUiThread {
             vm.applyDashboardLayout(DashboardLayoutType.LUXURY_COCKPIT)
             vm.applySimulationPreset(SimulationPreset.TPMS_LOW_WARNING)
@@ -84,7 +84,7 @@ class CockpitUiRedesignTest {
             vm.settings.value.layout == DashboardLayoutType.LUXURY_COCKPIT &&
                 composeTestRule.onAllNodesWithTag("dashboard_tpms_alert").fetchSemanticsNodes().isNotEmpty()
         }
-        composeTestRule.onNodeWithTag("dashboard_tpms_alert").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("dashboard_tpms_alert").assertDoesNotExist()
         composeTestRule.onNodeWithTag("dashboard_nav_trip_tile").assertIsDisplayed()
         composeTestRule.onNodeWithTag("dashboard_vehicle_tile").assertIsDisplayed()
         composeTestRule.onNodeWithTag("media_source_radio").assertIsDisplayed()

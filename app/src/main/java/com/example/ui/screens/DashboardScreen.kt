@@ -1338,13 +1338,15 @@ private fun CustomDashboardLayout(
             }
             rows.coerceAtLeast(1)
         }
-        val cellHeight = ((maxHeight - gap * (rowCount - 1)) / rowCount).coerceAtLeast(88.dp)
+        val naturalCellHeight = (maxHeight - gap * (rowCount - 1)) / rowCount
+        val cellHeight = naturalCellHeight.coerceAtLeast(88.dp)
+        val gridNeedsScroll = naturalCellHeight < 88.dp || modules.size > 7
         LazyVerticalGrid(
             columns = GridCells.Fixed(3),
             modifier = Modifier.fillMaxSize(),
             horizontalArrangement = Arrangement.spacedBy(gap),
             verticalArrangement = Arrangement.spacedBy(gap),
-            userScrollEnabled = modules.size > 7
+            userScrollEnabled = gridNeedsScroll
         ) {
             itemsIndexed(
                 items = modules,

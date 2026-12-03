@@ -398,6 +398,8 @@ class SettingsRepository(
      * Portable JSON backup of launcher settings only. Vehicle, trip, fuel and maintenance records stay separate.
      */
     suspend fun exportBackupJson(): String {
+        // Materialize defaults too, so a fresh install can produce a complete backup.
+        update { it }
         val preferences = context.cockpitDataStore.data.first()
         val entries = JSONArray()
         preferences.asMap().entries.sortedBy { it.key.name }.forEach { (key, value) ->

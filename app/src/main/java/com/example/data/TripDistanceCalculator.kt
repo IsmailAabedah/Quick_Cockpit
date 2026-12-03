@@ -93,6 +93,7 @@ class TripDistanceCalculator(
             odometerDistanceOffsetKm = distanceKm
             lastOdometerKm = currentKm
             lastOdometerUpdatedAtMs = updatedAtMs
+            speedIntegratedDistanceKm = max(speedIntegratedDistanceKm, distanceKm)
             return
         }
 
@@ -114,6 +115,9 @@ class TripDistanceCalculator(
 
         lastOdometerKm = currentKm
         lastOdometerUpdatedAtMs = updatedAtMs
+        // Keep the fallback accumulator on the same trip-distance baseline so a later odometer
+        // dropout adds distance from the last accepted total instead of starting again at zero.
+        speedIntegratedDistanceKm = max(speedIntegratedDistanceKm, distanceKm)
     }
 
     private fun isFreshOdometer(signal: SignalValue<Double>, nowMs: Long): Boolean {

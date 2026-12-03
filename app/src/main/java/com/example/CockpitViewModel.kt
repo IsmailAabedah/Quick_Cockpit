@@ -691,11 +691,15 @@ class CockpitViewModel(application: Application) : AndroidViewModel(application)
     }
 
     fun launchSavedNavigationDestination(latitude: Double, longitude: Double, label: String) {
+        val gps = connectivity.value
+        val hasOrigin = gps.gpsHasFix && gps.gpsLatitude != null && gps.gpsLongitude != null
         if (!app.appCatalogRepository.launchNavigationCoordinates(
                 latitude = latitude,
                 longitude = longitude,
                 label = label,
-                preferredPackage = settings.value.preferredNavPackage
+                preferredPackage = settings.value.preferredNavPackage,
+                originLatitude = gps.gpsLatitude.takeIf { hasOrigin },
+                originLongitude = gps.gpsLongitude.takeIf { hasOrigin }
             )
         ) {
             _toastMessage.tryEmit(currentStrings().toastNoNavApp)

@@ -9,6 +9,8 @@ import java.util.Collections
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
+import java.util.concurrent.RejectedExecutionException
+import java.util.concurrent.TimeUnit
 import kotlin.math.abs
 
 /**
@@ -23,7 +25,7 @@ class VehicleSpriteCache(
     private val maxOrbitEntries: Int = DEFAULT_ORBIT_LRU_SIZE,
     private val maxOverlayEntries: Int = DEFAULT_OVERLAY_LRU_SIZE,
     private val decodeOverride: ((String, Bitmap?) -> Bitmap?)? = null
-) {
+) : AutoCloseable {
     private val reusableOrbitPool = ArrayDeque<Bitmap>(MAX_REUSABLE_POOL)
     private val poolLock = Any()
 
@@ -46,6 +48,7 @@ class VehicleSpriteCache(
     @Volatile
     private var lastPinnedPathSignature: Int = 0
     private val inFlight = Collections.newSetFromMap(ConcurrentHashMap<String, Boolean>())
+    private val decodeIdleMonitor = Object()
     private val listeners = ConcurrentHashMap<String, MutableList<() -> Unit>>()
     private val decoderExecutor: ExecutorService = Executors.newFixedThreadPool(4) { runnable ->
         Thread(runnable, "QuickSpriteDecode").apply { isDaemon = true }
@@ -62,6 +65,34 @@ class VehicleSpriteCache(
     fun orbitCacheCount(): Int = orbitCache.size()
     fun overlayCacheCount(): Int = overlayCache.size()
     fun pinnedAssetCount(): Int = pinnedBaseBitmaps.size + pinnedPathBitmaps.size
+
+    /**
+     * Waits until every decode request submitted before this call has completed.
+     * Useful for deterministic cache validation and controlled shutdown; production rendering
+     * remains fully asynchronous.
+     */
+    fun awaitIdle(timeoutMillis: Long = 5_000L): Boolean {
+        require(timeoutMillis >= 0L) { "timeoutMillis must not be negative" }
+        val deadlineNanos = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(timeoutMillis)
+        synchronized(decodeIdleMonitor) {
+            while (inFlight.isNotEmpty()) {
+                val remainingNanos = deadlineNanos - System.nanoTime()
+                if (remainingNanos <= 0L) return false
+                TimeUnit.NANOSECONDS.timedWait(decodeIdleMonitor, remainingNanos)
+            }
+        }
+        return true
+    }
+
+    /**
+     * Stops this cache's private decoder pool. Shared application caches are not closed while in use.
+     */
+    override fun close() {
+        decoderExecutor.shutdown()
+        if (!decoderExecutor.awaitTermination(2, TimeUnit.SECONDS)) {
+            decoderExecutor.shutdownNow()
+        }
+    }
 
     private fun lookupMemoryOrbit(assetPath: String): Bitmap? {
         pinnedBaseBitmaps[assetPath]?.takeIf { !it.isRecycled }?.let { return it }
@@ -289,33 +320,48 @@ class VehicleSpriteCache(
                 }
             }
         }
-        if (!inFlight.add(assetPath)) return
+        synchronized(decodeIdleMonitor) {
+            if (!inFlight.add(assetPath)) return
+        }
 
-        decoderExecutor.execute {
-            try {
-                val activePin = pinTarget ?: pendingPins.remove(assetPath)
-                val decoded = decodeAssetBitmap(assetPath, allowPoolReuse = isOrbitFrame && activePin == null)
-                if (decoded != null) {
-                    val resolvedPin = pendingPins.remove(assetPath) ?: activePin
-                    if (resolvedPin != null) {
-                        resolvedPin[assetPath] = decoded
-                    } else if (isOrbitFrame) {
-                        orbitCache.put(assetPath, decoded)
-                    } else {
-                        overlayCache.put(assetPath, decoded)
+        try {
+            decoderExecutor.execute {
+                try {
+                    val activePin = pinTarget ?: pendingPins.remove(assetPath)
+                    val decoded = decodeAssetBitmap(assetPath, allowPoolReuse = isOrbitFrame && activePin == null)
+                    if (decoded != null) {
+                        val resolvedPin = pendingPins.remove(assetPath) ?: activePin
+                        if (resolvedPin != null) {
+                            resolvedPin[assetPath] = decoded
+                        } else if (isOrbitFrame) {
+                            orbitCache.put(assetPath, decoded)
+                        } else {
+                            overlayCache.put(assetPath, decoded)
+                        }
+                    }
+                } catch (_: Throwable) {
+                    pendingPins.remove(assetPath)
+                } finally {
+                    val callbacks = listeners.remove(assetPath)
+                    callbacks?.forEach { cb ->
+                        try {
+                            cb()
+                        } catch (_: Throwable) {
+                        }
+                    }
+                    synchronized(decodeIdleMonitor) {
+                        inFlight.remove(assetPath)
+                        if (inFlight.isEmpty()) decodeIdleMonitor.notifyAll()
                     }
                 }
-            } catch (_: Throwable) {
-                pendingPins.remove(assetPath)
-            } finally {
+            }
+        } catch (_: RejectedExecutionException) {
+            pendingPins.remove(assetPath)
+            val callbacks = listeners.remove(assetPath)
+            callbacks?.forEach { cb -> runCatching { cb() } }
+            synchronized(decodeIdleMonitor) {
                 inFlight.remove(assetPath)
-                val callbacks = listeners.remove(assetPath)
-                callbacks?.forEach { cb ->
-                    try {
-                        cb()
-                    } catch (_: Throwable) {
-                    }
-                }
+                if (inFlight.isEmpty()) decodeIdleMonitor.notifyAll()
             }
         }
     }

@@ -43,6 +43,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.asImageBitmap
@@ -880,6 +881,23 @@ private fun NavigationTripHomeTile(
                     )
                 }
             }
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(1.dp)
+                    .background(
+                        Brush.horizontalGradient(
+                            colors = listOf(
+                                Color.Transparent,
+                                MaterialTheme.colorScheme.secondary.copy(alpha = 0.58f),
+                                MaterialTheme.colorScheme.onSurface.copy(alpha = 0.14f),
+                                MaterialTheme.colorScheme.secondary.copy(alpha = 0.58f),
+                                Color.Transparent
+                            )
+                        )
+                    )
+                    .testTag("dashboard_nav_trip_divider")
+            )
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(5.dp)

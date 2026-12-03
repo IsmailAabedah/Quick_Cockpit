@@ -60,7 +60,8 @@ class CockpitUiRedesignTest {
         composeTestRule.waitForIdle()
 
         composeTestRule.onNodeWithTag("nav_direction_compass").assertIsDisplayed()
-        composeTestRule.onNodeWithTag("nav_ignition_time_value").assertTextContains("د")
+        val ignitionUnit = if (vm.liveTrip.value.ignitionElapsedSec >= 3_600L) "س" else "د"
+        composeTestRule.onNodeWithTag("nav_ignition_time_value").assertTextContains(ignitionUnit)
         composeTestRule.onNodeWithTag("nav_saved_destinations_panel")
             .performScrollTo()
             .assertIsDisplayed()

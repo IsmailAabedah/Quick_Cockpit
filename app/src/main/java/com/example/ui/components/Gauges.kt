@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -280,13 +281,14 @@ fun SegmentedDigitalSpeedometer(
     val bars = ((speedKmh ?: 0) / 10).coerceIn(0, 18)
 
     BoxWithConstraints(modifier = modifier) {
-        val valueFontSize = minOf(maxWidth.value * 0.38f, maxHeight.value * 0.37f).coerceIn(16f, 54f).sp
-        val unitFontSize = minOf(maxWidth.value * 0.10f, maxHeight.value * 0.20f).coerceIn(9f, 14f).sp
+        val gaugeHeight = maxHeight
+        val valueFontSize = minOf(maxWidth.value * 0.38f, gaugeHeight.value * 0.37f).coerceIn(16f, 54f).sp
+        val unitFontSize = minOf(maxWidth.value * 0.10f, gaugeHeight.value * 0.20f).coerceIn(9f, 14f).sp
         val horizontalPad = (maxWidth * 0.055f).coerceIn(5.dp, 13.dp)
-        val verticalPad = (maxHeight * 0.035f).coerceIn(2.dp, 7.dp)
+        val verticalPad = (gaugeHeight * 0.035f).coerceIn(2.dp, 7.dp)
         val barWidth = (maxWidth.value / 25f).coerceIn(3.5f, 8f).dp
-        val barGap = (maxWidth.value / 100f).coerceIn(1.dp, 3.dp)
-        val barHeight = (maxHeight * 0.07f).coerceIn(4.dp, 10.dp)
+        val barGap = (maxWidth.value / 100f).coerceIn(1f, 3f).dp
+        val barHeight = (gaugeHeight * 0.07f).coerceIn(4.dp, 10.dp)
         Column(
             modifier = Modifier
                 .fillMaxSize()
@@ -321,7 +323,7 @@ fun SegmentedDigitalSpeedometer(
                 maxLines = 1,
                 softWrap = false
             )
-            Spacer(Modifier.height((maxHeight * 0.03f).coerceIn(2.dp, 5.dp)))
+            Spacer(Modifier.height((gaugeHeight * 0.03f).coerceIn(2.dp, 5.dp)))
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(barGap, Alignment.CenterHorizontally)
@@ -366,10 +368,11 @@ fun DigitalHudSpeedometer(
     )
 
     BoxWithConstraints(modifier = modifier) {
-        val valueFontSize = minOf(maxWidth.value * 0.40f, maxHeight.value * 0.42f).coerceIn(16f, 56f).sp
-        val unitFontSize = minOf(maxWidth.value * 0.10f, maxHeight.value * 0.21f).coerceIn(9f, 14f).sp
+        val gaugeHeight = maxHeight
+        val valueFontSize = minOf(maxWidth.value * 0.40f, gaugeHeight.value * 0.42f).coerceIn(16f, 56f).sp
+        val unitFontSize = minOf(maxWidth.value * 0.10f, gaugeHeight.value * 0.21f).coerceIn(9f, 14f).sp
         val horizontalPad = (maxWidth * 0.055f).coerceIn(5.dp, 14.dp)
-        val verticalPad = (maxHeight * 0.04f).coerceIn(2.dp, 8.dp)
+        val verticalPad = (gaugeHeight * 0.04f).coerceIn(2.dp, 8.dp)
         Column(
             modifier = Modifier
                 .fillMaxSize()
@@ -397,11 +400,11 @@ fun DigitalHudSpeedometer(
                 fontWeight = FontWeight.SemiBold,
                 maxLines = 1
             )
-            Spacer(Modifier.height((maxHeight * 0.04f).coerceIn(2.dp, 6.dp)))
+            Spacer(Modifier.height((gaugeHeight * 0.04f).coerceIn(2.dp, 6.dp)))
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height((maxHeight * 0.05f).coerceIn(4.dp, 8.dp))
+                    .height((gaugeHeight * 0.05f).coerceIn(4.dp, 8.dp))
                     .clip(RoundedCornerShape(5.dp))
                     .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f))
             ) {

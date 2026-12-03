@@ -1324,21 +1324,33 @@ private fun CustomDashboardLayout(
     val metrics = LocalCockpitMetrics.current
     val modules = settings.homeModuleOrder.ifEmpty { HomeDashboardModule.entries.toList() }
     BoxWithConstraints(modifier = Modifier.fillMaxSize().testTag("custom_dashboard")) {
-        val rows = ((modules.size + 2) / 3).coerceAtLeast(1)
         val gap = metrics.sectionGap
-        val cellHeight = ((maxHeight - gap * (rows - 1)) / rows).coerceAtLeast(88.dp)
+        val rowCount = remember(modules) {
+            var rows = 1
+            var usedColumns = 0
+            modules.forEach { module ->
+                val span = if (module == HomeDashboardModule.VEHICLE || module == HomeDashboardModule.MEDIA) 2 else 1
+                if (usedColumns + span > 3) {
+                    rows++
+                    usedColumns = 0
+                }
+                usedColumns += span
+            }
+            rows.coerceAtLeast(1)
+        }
+        val cellHeight = ((maxHeight - gap * (rowCount - 1)) / rowCount).coerceAtLeast(88.dp)
         LazyVerticalGrid(
             columns = GridCells.Fixed(3),
             modifier = Modifier.fillMaxSize(),
             horizontalArrangement = Arrangement.spacedBy(gap),
             verticalArrangement = Arrangement.spacedBy(gap),
-            userScrollEnabled = modules.size > 9
+            userScrollEnabled = modules.size > 7
         ) {
             itemsIndexed(
                 items = modules,
                 key = { _, module -> module.name },
-                span = { index, _ ->
-                    if (index == modules.lastIndex) GridItemSpan(3 - (index % 3)) else GridItemSpan(1)
+                span = { _, module ->
+                    GridItemSpan(if (module == HomeDashboardModule.VEHICLE || module == HomeDashboardModule.MEDIA) 2 else 1)
                 }
             ) { _, module ->
                 when (module) {
@@ -1464,6 +1476,7 @@ private fun CustomDashboardLayout(
                         onPrev = onPrev,
                         onOpenFactory = onOpenFactoryMedia,
                         onStop = onStop,
+                        showSourceSwitcher = cellHeight >= 142.dp,
                         modifier = Modifier.fillMaxWidth().height(cellHeight)
                     )
 

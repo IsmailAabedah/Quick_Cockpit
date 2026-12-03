@@ -165,6 +165,10 @@ class CockpitUiRedesignTest {
         composeTestRule.onNodeWithTag("tab_fuel").performClick()
         composeTestRule.waitForIdle()
         composeTestRule.onNodeWithTag("save_fuel_log_btn").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("fuel_analytics_total_cost").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("fuel_analytics_total_liters").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("fuel_analytics_avg_consumption").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("fuel_analytics_cost_per_km").assertIsDisplayed()
 
         composeTestRule.onNodeWithTag("nav_phone").assertIsDisplayed().performClick()
         composeTestRule.waitForIdle()

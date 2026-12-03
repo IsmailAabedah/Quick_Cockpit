@@ -701,6 +701,25 @@ class CockpitViewModel(application: Application) : AndroidViewModel(application)
         }
     }
 
+    fun launchCurrentGpsLocation() {
+        val gps = connectivity.value
+        val latitude = gps.gpsLatitude
+        val longitude = gps.gpsLongitude
+        if (!gps.gpsHasFix || latitude == null || longitude == null) {
+            _toastMessage.tryEmit(currentStrings().navGpsSearching)
+            return
+        }
+        if (!app.appCatalogRepository.launchNavigationCoordinates(
+                latitude = latitude,
+                longitude = longitude,
+                label = "My location",
+                preferredPackage = settings.value.preferredNavPackage
+            )
+        ) {
+            _toastMessage.tryEmit(currentStrings().toastNoNavApp)
+        }
+    }
+
     fun saveNavigationDestination(name: String, latitude: Double, longitude: Double): Boolean {
         return app.navigationRepository.saveDestination(name, latitude, longitude)
     }

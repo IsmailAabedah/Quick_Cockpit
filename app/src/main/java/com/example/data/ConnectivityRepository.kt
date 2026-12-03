@@ -24,7 +24,9 @@ import android.os.SystemClock
 import android.provider.Settings
 import androidx.core.content.ContextCompat
 import com.example.model.ConnectivityState
+import com.example.model.GpsFreshnessPolicy
 import com.example.vehicle.DiagnosticCenter
+import kotlin.math.roundToInt
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -67,6 +69,15 @@ class ConnectivityRepository(
         context.getSystemService(Context.LOCATION_SERVICE) as? LocationManager
     }
 
+    private val gpsFreshnessHandler = Handler(Looper.getMainLooper())
+    private var gpsFreshnessMonitorStarted = false
+    private val gpsFreshnessRunnable = object : Runnable {
+        override fun run() {
+            expireGpsSignals(System.currentTimeMillis())
+            gpsFreshnessHandler.postDelayed(this, 1_000L)
+        }
+    }
+
     private val receiver = object : BroadcastReceiver() {
         override fun onReceive(ctx: Context?, intent: Intent?) {
             refreshState()
@@ -75,20 +86,55 @@ class ConnectivityRepository(
 
     private val locationListener = object : LocationListener {
         override fun onLocationChanged(location: Location) {
-            val kmh = if (location.hasSpeed()) (location.speed * 3.6f).toInt() else null
-            val bearing = if (location.hasBearing()) location.bearing else null
-            _state.value = _state.value.copy(
-                gpsHasFix = true,
+            val nowWallMs = System.currentTimeMillis()
+            val fixAtMs = GpsFreshnessPolicy.toWallClockTimestampMs(
+                elapsedRealtimeNanos = location.elapsedRealtimeNanos,
+                locationTimeMs = location.time,
+                nowWallClockMs = nowWallMs,
+                nowElapsedRealtimeMs = SystemClock.elapsedRealtime()
+            ) ?: run {
+                expireGpsSignals(nowWallMs)
+                return
+            }
+
+            val previous = _state.value
+            if (previous.gpsLocationUpdatedAtMs > fixAtMs &&
+                GpsFreshnessPolicy.isFresh(previous.gpsLocationUpdatedAtMs, nowWallMs)
+            ) return
+
+            val hasCoordinates = location.latitude.isFinite() &&
+                location.longitude.isFinite() &&
+                location.latitude in -90.0..90.0 &&
+                location.longitude in -180.0..180.0
+            val kmh = if (location.hasSpeed() && location.speed.isFinite() && location.speed >= 0f) {
+                (location.speed * 3.6f).roundToInt().coerceAtLeast(0)
+            } else null
+            val bearing = if (location.hasBearing() && location.bearing.isFinite() &&
+                location.bearing >= 0f && location.bearing < 360f
+            ) location.bearing else null
+
+            _state.value = previous.copy(
+                gpsHasFix = hasCoordinates,
                 gpsSpeedKmh = kmh,
+                gpsSpeedUpdatedAtMs = if (kmh != null) fixAtMs else 0L,
                 gpsBearingDeg = bearing,
-                gpsLatitude = location.latitude,
-                gpsLongitude = location.longitude
+                gpsBearingUpdatedAtMs = if (bearing != null) fixAtMs else 0L,
+                gpsLatitude = if (hasCoordinates) location.latitude else null,
+                gpsLongitude = if (hasCoordinates) location.longitude else null,
+                gpsLocationUpdatedAtMs = if (hasCoordinates) fixAtMs else 0L
             )
         }
 
-        override fun onStatusChanged(provider: String?, status: Int, extras: Bundle?) {}
+        override fun onStatusChanged(provider: String?, status: Int, extras: Bundle?) {
+            if (status != LocationManager.AVAILABLE) clearGpsSignals()
+        }
+
         override fun onProviderEnabled(provider: String) = refreshState()
-        override fun onProviderDisabled(provider: String) = refreshState()
+
+        override fun onProviderDisabled(provider: String) {
+            clearGpsSignals()
+            refreshState()
+        }
     }
 
     @SuppressLint("MissingPermission")
@@ -131,9 +177,16 @@ class ConnectivityRepository(
         } catch (_: Throwable) {
         }
         refreshState()
+        if (!gpsFreshnessMonitorStarted) {
+            gpsFreshnessMonitorStarted = true
+            gpsFreshnessHandler.postDelayed(gpsFreshnessRunnable, 1_000L)
+        }
     }
 
     fun stop() {
+        gpsFreshnessHandler.removeCallbacks(gpsFreshnessRunnable)
+        gpsFreshnessMonitorStarted = false
+        clearGpsSignals()
         try {
             context.unregisterReceiver(receiver)
         } catch (_: Throwable) {
@@ -229,6 +282,50 @@ class ConnectivityRepository(
             usbMounted = usbPaths.isNotEmpty(),
             usbPaths = usbPaths
         )
+        if (!gpsEnabled) clearGpsSignals() else expireGpsSignals(System.currentTimeMillis())
+    }
+
+    private fun expireGpsSignals(nowMs: Long) {
+        val current = _state.value
+        val speedFresh = GpsFreshnessPolicy.isFresh(current.gpsSpeedUpdatedAtMs, nowMs)
+        val bearingFresh = GpsFreshnessPolicy.isFresh(current.gpsBearingUpdatedAtMs, nowMs)
+        val locationFresh = GpsFreshnessPolicy.isFresh(current.gpsLocationUpdatedAtMs, nowMs)
+        if (current.gpsHasFix != locationFresh ||
+            (!speedFresh && (current.gpsSpeedKmh != null || current.gpsSpeedUpdatedAtMs != 0L)) ||
+            (!bearingFresh && (current.gpsBearingDeg != null || current.gpsBearingUpdatedAtMs != 0L)) ||
+            (!locationFresh && (current.gpsLatitude != null || current.gpsLongitude != null || current.gpsLocationUpdatedAtMs != 0L))
+        ) {
+            _state.value = current.copy(
+                gpsHasFix = locationFresh,
+                gpsSpeedKmh = if (speedFresh) current.gpsSpeedKmh else null,
+                gpsSpeedUpdatedAtMs = if (speedFresh) current.gpsSpeedUpdatedAtMs else 0L,
+                gpsBearingDeg = if (bearingFresh) current.gpsBearingDeg else null,
+                gpsBearingUpdatedAtMs = if (bearingFresh) current.gpsBearingUpdatedAtMs else 0L,
+                gpsLatitude = if (locationFresh) current.gpsLatitude else null,
+                gpsLongitude = if (locationFresh) current.gpsLongitude else null,
+                gpsLocationUpdatedAtMs = if (locationFresh) current.gpsLocationUpdatedAtMs else 0L
+            )
+        }
+    }
+
+    private fun clearGpsSignals() {
+        val current = _state.value
+        if (current.gpsHasFix || current.gpsSpeedKmh != null || current.gpsBearingDeg != null ||
+            current.gpsLatitude != null || current.gpsLongitude != null ||
+            current.gpsSpeedUpdatedAtMs != 0L || current.gpsBearingUpdatedAtMs != 0L ||
+            current.gpsLocationUpdatedAtMs != 0L
+        ) {
+            _state.value = current.copy(
+                gpsHasFix = false,
+                gpsSpeedKmh = null,
+                gpsSpeedUpdatedAtMs = 0L,
+                gpsBearingDeg = null,
+                gpsBearingUpdatedAtMs = 0L,
+                gpsLatitude = null,
+                gpsLongitude = null,
+                gpsLocationUpdatedAtMs = 0L
+            )
+        }
     }
 
     fun openWifiSettings(): Boolean {

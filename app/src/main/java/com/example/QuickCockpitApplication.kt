@@ -12,6 +12,7 @@ import com.example.data.MaintenanceRepository
 import com.example.data.ObdRepository
 import com.example.data.SettingsRepository
 import com.example.data.TripRepository
+import com.example.data.TpmsHistoryRepository
 import com.example.data.WeatherRepository
 import com.example.media.BluetoothRepository
 import com.example.media.MediaSourceCoordinator
@@ -61,6 +62,10 @@ class QuickCockpitApplication : Application() {
             scope = appScope,
             tpmsCacheStore = tpmsCacheStore
         )
+    }
+
+    val tpmsHistoryRepository by lazy {
+        TpmsHistoryRepository(database.tpmsHistoryDao(), vehicleCoordinator.vehicleState, appScope)
     }
 
     val usbMediaRepository by lazy { UsbMediaRepository(this, diagnostics, appScope) }
@@ -131,6 +136,7 @@ class QuickCockpitApplication : Application() {
             }
         }
         vehicleCoordinator.start()
+        tpmsHistoryRepository.start()
         mediaCoordinator.start()
         appScope.launch {
             settingsRepository.settingsState.collect { s ->

@@ -61,7 +61,6 @@ import com.example.ui.screens.MediaHubScreen
 import com.example.ui.screens.NavigationScreen
 import com.example.ui.screens.PhoneScreen
 import com.example.ui.screens.ScreensaverOverlay
-import com.example.ui.screens.StartupWelcomeOverlay
 import com.example.ui.screens.SettingsScreen
 import com.example.ui.screens.TripAndMaintenanceScreen
 import com.example.ui.screens.VehicleDetailsScreen
@@ -177,7 +176,6 @@ fun CockpitRoot(viewModel: CockpitViewModel) {
     val currentRoute by viewModel.currentRoute.collectAsStateWithLifecycle()
     val previewLayout by viewModel.previewLayout.collectAsStateWithLifecycle()
     val screensaverVisible by viewModel.screensaverVisible.collectAsStateWithLifecycle()
-    val welcomeVisible by viewModel.welcomeVisible.collectAsStateWithLifecycle()
     val lastHardKeyCode by viewModel.lastHardKeyCode.collectAsStateWithLifecycle()
     val lockedBrightness by viewModel.lockedBrightnessOverride.collectAsStateWithLifecycle()
     val currentBrightness by viewModel.currentBrightness.collectAsStateWithLifecycle()
@@ -266,15 +264,8 @@ fun CockpitRoot(viewModel: CockpitViewModel) {
         if (uri != null) viewModel.importSettingsBackup(uri)
     }
 
-    LaunchedEffect(welcomeVisible, settings.startupWelcomeDurationSec) {
-        if (welcomeVisible) {
-            delay(settings.startupWelcomeDurationSec.coerceIn(3, 8) * 1_000L)
-            viewModel.dismissWelcome()
-        }
-    }
-
-    BackHandler(enabled = welcomeVisible || screensaverVisible || currentRoute != CockpitRoute.DASHBOARD) {
-        if (welcomeVisible) viewModel.dismissWelcome() else viewModel.navigateBack()
+    BackHandler(enabled = screensaverVisible || currentRoute != CockpitRoute.DASHBOARD) {
+        viewModel.navigateBack()
     }
 
     val hasLiveIlluminationSignal = vehicleState.lights.updatedAtMs > 0L ||
@@ -575,14 +566,6 @@ fun CockpitRoot(viewModel: CockpitViewModel) {
                         settings = settings,
                         strings = strings,
                         onDismiss = { viewModel.dismissScreensaver() }
-                    )
-                }
-                if (welcomeVisible && !screensaverVisible) {
-                    StartupWelcomeOverlay(
-                        vehicleState = vehicleState,
-                        settings = settings,
-                        strings = strings,
-                        onDismiss = { viewModel.dismissWelcome() }
                     )
                 }
             }

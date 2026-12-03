@@ -79,14 +79,14 @@ fun MediaCard(
     val primary = MaterialTheme.colorScheme.primary
     val sources = listOf(
         Triple(MediaSourceType.RADIO, strings.mediaRadio, Icons.Filled.Radio),
-        Triple(MediaSourceType.USB_MUSIC, strings.mediaUsb, Icons.Filled.Usb),
+        Triple(MediaSourceType.USB_MUSIC, "USB", Icons.Filled.Usb),
         Triple(MediaSourceType.BLUETOOTH_MUSIC, strings.mediaBt, Icons.Filled.BluetoothAudio),
         Triple(MediaSourceType.AUX, strings.mediaAux, Icons.Filled.Cable),
         Triple(MediaSourceType.PHONE_LINK, strings.mediaPhoneLink, Icons.Filled.PhoneAndroid)
     )
     val sourceName = when (mediaState.activeSource) {
         MediaSourceType.RADIO -> strings.mediaRadio
-        MediaSourceType.USB_MUSIC -> strings.mediaUsb
+        MediaSourceType.USB_MUSIC -> "USB"
         MediaSourceType.BLUETOOTH_MUSIC -> strings.mediaBt
         MediaSourceType.AUX -> strings.mediaAux
         MediaSourceType.PHONE_LINK -> strings.mediaPhoneLink
@@ -108,7 +108,7 @@ fun MediaCard(
         when (mediaState.activeSource) {
             MediaSourceType.RADIO -> mediaState.radio.formattedFrequency
             MediaSourceType.BLUETOOTH_MUSIC -> mediaState.btDeviceName.ifBlank { strings.mediaBt }
-            MediaSourceType.USB_MUSIC -> if (mediaState.usbMounted) strings.mediaUsb else strings.unavailable
+            MediaSourceType.USB_MUSIC -> if (mediaState.usbMounted) "USB" else strings.unavailable
             MediaSourceType.PHONE_LINK -> strings.mediaPhoneLink
             MediaSourceType.AUX -> strings.mediaAux
             MediaSourceType.NONE -> strings.mediaNoSource
@@ -164,9 +164,13 @@ fun MediaCard(
         val sourceChipHeight = when {
             ultraCompact -> 36.dp
             compact -> 44.dp
-            else -> 48.dp
+            else -> 50.dp
         }
-        val sourceChipWidth = if (widthDp >= 250f && !ultraCompact) 48.dp else sourceChipHeight
+        val sourceChipWidth = when {
+            widthDp >= 280f && !ultraCompact -> 50.dp
+            widthDp >= 250f && !ultraCompact -> 44.dp
+            else -> sourceChipHeight
+        }
 
         CockpitGlassCard(
             modifier = Modifier.fillMaxSize(),
@@ -195,16 +199,29 @@ fun MediaCard(
                             modifier = Modifier
                                 .width(sourceChipWidth)
                                 .height(sourceChipHeight)
-                                .clip(RoundedCornerShape(8.dp))
+                                .clip(RoundedCornerShape(11.dp))
                                 .background(
-                                    if (selected) primary.copy(alpha = 0.19f)
-                                    else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f)
+                                    brush = if (selected) {
+                                        Brush.verticalGradient(
+                                            colors = listOf(
+                                                primary.copy(alpha = 0.30f),
+                                                primary.copy(alpha = 0.12f)
+                                            )
+                                        )
+                                    } else {
+                                        Brush.verticalGradient(
+                                            colors = listOf(
+                                                MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.50f),
+                                                MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.22f)
+                                            )
+                                        )
+                                    }
                                 )
                                 .border(
-                                    1.dp,
-                                    if (selected) primary.copy(alpha = 0.78f)
+                                    if (selected) 1.25.dp else 0.75.dp,
+                                    if (selected) primary.copy(alpha = 0.92f)
                                     else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.42f),
-                                    RoundedCornerShape(8.dp)
+                                    RoundedCornerShape(11.dp)
                                 )
                                 .clickable { onSelectSource(source) }
                                 .testTag("media_source_" + source.name.lowercase()),
@@ -216,12 +233,13 @@ fun MediaCard(
                                         imageVector = icon,
                                         contentDescription = label,
                                         tint = if (selected) primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                                        modifier = Modifier.size(16.dp)
+                                        modifier = Modifier.size(if (selected) 19.dp else 17.dp)
                                     )
                                     Text(
                                         text = label,
                                         color = if (selected) primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                                        fontSize = 9.sp,
+                                        fontSize = 10.sp,
+                                        letterSpacing = 0.15.sp,
                                         fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
                                         maxLines = 1,
                                         softWrap = false
@@ -232,7 +250,17 @@ fun MediaCard(
                                     imageVector = icon,
                                     contentDescription = label,
                                     tint = if (selected) primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                                    modifier = Modifier.size(if (ultraCompact) 14.dp else 18.dp)
+                                    modifier = Modifier.size(if (ultraCompact) 14.dp else if (selected) 19.dp else 17.dp)
+                                )
+                            }
+                            if (selected && widthDp >= 250f && !ultraCompact) {
+                                Box(
+                                    modifier = Modifier
+                                        .align(Alignment.TopEnd)
+                                        .padding(4.dp)
+                                        .size(5.dp)
+                                        .clip(CircleShape)
+                                        .background(primary)
                                 )
                             }
                         }

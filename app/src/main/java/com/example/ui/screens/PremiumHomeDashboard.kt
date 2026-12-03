@@ -354,8 +354,8 @@ private fun SpeedHomeTile(
                     .weight(1f)
                     .fillMaxWidth()
                     .graphicsLayer {
-                        scaleX = 1.06f
-                        scaleY = 1.06f
+                        scaleX = 1.16f
+                        scaleY = 1.16f
                     }
                     .clickable { onNavigate(CockpitRoute.VEHICLE_DETAILS) }
                     .testTag("dashboard_speed_gauge")
@@ -364,7 +364,8 @@ private fun SpeedHomeTile(
                 gear = vehicle.gear.value ?: GearPosition.UNKNOWN,
                 sportStep = vehicle.sportStep,
                 numeralStyle = settings.numeralStyle,
-                modifier = Modifier.fillMaxWidth()
+                modifier = Modifier.fillMaxWidth(),
+                compact = true
             )
         }
     }
@@ -431,7 +432,7 @@ private fun VehicleHomeTile(
                 language = settings.language,
                 diagnostics = diagnostics,
                 showHudOverlay = true,
-                showSensorSummary = true,
+                showSensorSummary = false,
                 visualScale = 1.12f,
                 onTap = { onNavigate(CockpitRoute.VEHICLE_DETAILS) },
                 modifier = Modifier
@@ -683,6 +684,12 @@ private fun SensorStatusRow(
     }
 }
 
+private fun currentTripElapsedSeconds(trip: LiveTripMetrics): Long {
+    if (!trip.isActive || trip.startTimeMs <= 0L) return trip.ignitionElapsedSec
+    val elapsedFromStart = ((System.currentTimeMillis() - trip.startTimeMs) / 1_000L).coerceAtLeast(0L)
+    return maxOf(trip.ignitionElapsedSec, elapsedFromStart)
+}
+
 @Composable
 private fun TripHomeTile(
     trip: LiveTripMetrics,
@@ -693,6 +700,7 @@ private fun TripHomeTile(
     onNavigate: (CockpitRoute) -> Unit,
     modifier: Modifier
 ) {
+    val tripTimeValue = NumeralFormatter.formatDuration(currentTripElapsedSeconds(trip), settings.numeralStyle)
     CockpitGlassCard(
         modifier = modifier
             .clickable { onNavigate(CockpitRoute.TRIP_MAINTENANCE) }
@@ -731,7 +739,7 @@ private fun TripHomeTile(
             }
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                horizontalArrangement = Arrangement.spacedBy(4.dp)
             ) {
                 TripFooterMetric(
                     label = when (settings.language) {
@@ -752,6 +760,15 @@ private fun TripHomeTile(
                         AppLanguage.EN -> "IGNITION TIME"
                     },
                     value = NumeralFormatter.formatDuration(trip.ignitionElapsedSec, settings.numeralStyle),
+                    modifier = Modifier.weight(1f)
+                )
+                TripFooterMetric(
+                    label = when (settings.language) {
+                        AppLanguage.AR -> "وقت الرحلة"
+                        AppLanguage.FA -> "مدت سفر"
+                        AppLanguage.EN -> "TRIP TIME"
+                    },
+                    value = tripTimeValue,
                     modifier = Modifier.weight(1f)
                 )
             }
@@ -781,6 +798,7 @@ private fun NavigationTripHomeTile(
         settings.numeralStyle
     )
     val durationValue = NumeralFormatter.formatDuration(trip.ignitionElapsedSec, settings.numeralStyle)
+    val tripTimeValue = NumeralFormatter.formatDuration(currentTripElapsedSeconds(trip), settings.numeralStyle)
     CockpitGlassCard(
         modifier = modifier.testTag("theme_nav_card"),
         accentColor = MaterialTheme.colorScheme.secondary,
@@ -892,36 +910,37 @@ private fun NavigationTripHomeTile(
                     .clip(RoundedCornerShape(9.dp))
                     .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.32f))
                     .clickable { onNavigate(CockpitRoute.TRIP_MAINTENANCE) }
-                    .padding(horizontal = 6.dp, vertical = 3.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    .padding(horizontal = 5.dp, vertical = 3.dp),
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Row(modifier = Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        text = when (settings.language) {
-                            AppLanguage.AR -> "عداد المركبة"
-                            AppLanguage.FA -> "کارکرد خودرو"
-                            AppLanguage.EN -> "ODOMETER"
-                        },
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1
-                    )
-                    Text(odoValue, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, maxLines = 1)
-                }
-                Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        text = when (settings.language) {
-                            AppLanguage.AR -> "مدة الإشعال"
-                            AppLanguage.FA -> "مدت روشن بودن"
-                            AppLanguage.EN -> "ENGINE TIME"
-                        },
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1
-                    )
-                    Text(durationValue, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold, maxLines = 1)
-                }
+                TripFooterMetric(
+                    label = when (settings.language) {
+                        AppLanguage.AR -> "عداد المركبة"
+                        AppLanguage.FA -> "کارکرد خودرو"
+                        AppLanguage.EN -> "ODOMETER"
+                    },
+                    value = odoValue,
+                    modifier = Modifier.weight(1f)
+                )
+                TripFooterMetric(
+                    label = when (settings.language) {
+                        AppLanguage.AR -> "مدة الإشعال"
+                        AppLanguage.FA -> "مدت روشن بودن"
+                        AppLanguage.EN -> "IGNITION"
+                    },
+                    value = durationValue,
+                    modifier = Modifier.weight(1f)
+                )
+                TripFooterMetric(
+                    label = when (settings.language) {
+                        AppLanguage.AR -> "وقت الرحلة"
+                        AppLanguage.FA -> "مدت سفر"
+                        AppLanguage.EN -> "TRIP TIME"
+                    },
+                    value = tripTimeValue,
+                    modifier = Modifier.weight(1f)
+                )
             }
         }
     }

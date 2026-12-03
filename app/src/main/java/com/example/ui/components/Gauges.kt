@@ -554,7 +554,7 @@ fun GearSelectorStrip(
                 Text(
                     text = "?",
                     style = MaterialTheme.typography.labelLarge,
-                    fontSize = 11.sp,
+                    fontSize = if (compact) 10.sp else 11.sp,
                     color = CockpitColors.StatusWarning
                 )
             }

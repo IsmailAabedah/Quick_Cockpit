@@ -120,17 +120,8 @@ internal fun PremiumHomeDashboard(
         val raw = if (isCustom) settings.homeModuleOrder else presetModules.joinToString(",")
         val requested = raw.split(',').map { it.trim().lowercase() }.filter { it in DEFAULT_HOME_MODULES }
         val unique = requested.distinct()
-        val enabled = if (isCustom) unique else unique.filter { key ->
-            when (key) {
-                "vehicle" -> settings.showVehicleGraphic
-                "media" -> settings.showMediaCard
-                "navigation" -> settings.homeShowNavShortcut
-                "sensors" -> settings.homeShowSensors
-                "trip" -> settings.showTripCard
-                else -> true
-            }
-        }
-        enabled.ifEmpty { listOf("speed") }
+        // Preset themes stay complete; only the custom editor controls per-module visibility.
+        unique.ifEmpty { listOf("speed") }
     }
     val showApps = settings.homeShowPinnedApps && pinnedApps.isNotEmpty()
 

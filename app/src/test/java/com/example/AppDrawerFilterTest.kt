@@ -2,6 +2,7 @@ package com.example
 
 import com.example.model.AppCategory
 import com.example.model.AppInfo
+import com.example.ui.screens.filterAppsForDrawer
 import org.junit.Assert.assertEquals
 import org.junit.Test
 

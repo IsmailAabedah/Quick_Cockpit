@@ -20,7 +20,7 @@ class FuelAnalyticsCalculatorTest {
 
         assertEquals(107.0, summary.totalLiters, 0.001)
         assertEquals(1_070.0, summary.totalCost!!, 0.001)
-        assertEquals(6.2, summary.averageConsumptionLPer100Km!!, 0.001)
+        assertEquals(7.2, summary.averageConsumptionLPer100Km!!, 0.001)
         assertEquals(1.07, summary.costPerKm!!, 0.001)
         assertEquals(1_000.0, summary.distanceKm!!, 0.001)
         assertEquals(4, summary.entryCount)

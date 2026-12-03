@@ -115,14 +115,14 @@ fun MediaCard(
     BoxWithConstraints(modifier = modifier.testTag("media_card")) {
         val boundedHeight = constraints.hasBoundedHeight
         val availableHeight = if (boundedHeight) maxHeight else 154.dp
-        val ultraCompact = availableHeight < 126.dp
-        val compact = availableHeight < 162.dp
-        val inlineSourceSwitcher = showSourceSwitcher && availableHeight < 150.dp && maxWidth >= 250.dp
-        val pad = if (ultraCompact) 6.dp else if (compact) 8.dp else 12.dp
-        val avatarSize = if (ultraCompact) 28.dp else if (compact) 38.dp else 54.dp
-        val controlSize = if (ultraCompact) 30.dp else if (compact) 36.dp else 44.dp
-        val playSize = if (ultraCompact) 36.dp else if (compact) 42.dp else 50.dp
-        val sourceButtonSize = if (ultraCompact) 22.dp else 26.dp
+        val ultraCompact = availableHeight < 118.dp
+        val compact = availableHeight < 166.dp
+        val inlineSourceSwitcher = showSourceSwitcher && availableHeight < 136.dp && maxWidth >= 250.dp
+        val pad = if (ultraCompact) 5.dp else if (compact) 6.dp else 12.dp
+        val avatarSize = if (ultraCompact) 24.dp else if (availableHeight < 150.dp) 30.dp else if (compact) 36.dp else 54.dp
+        val controlSize = if (ultraCompact) 30.dp else if (compact) 34.dp else 44.dp
+        val playSize = if (ultraCompact) 36.dp else if (compact) 40.dp else 50.dp
+        val sourceButtonSize = if (ultraCompact) 20.dp else if (compact) 22.dp else 26.dp
 
         CockpitGlassCard(
             modifier = Modifier
@@ -198,7 +198,7 @@ fun MediaCard(
                         }
                     }
 
-                    if (showSourceSwitcher && !inlineSourceSwitcher && availableHeight >= 150.dp) {
+                    if (showSourceSwitcher && !inlineSourceSwitcher && availableHeight >= 136.dp) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.spacedBy(4.dp),
@@ -312,7 +312,7 @@ fun MediaCard(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(if (ultraCompact) 34.dp else if (compact) 40.dp else 48.dp)
+                            .height(if (ultraCompact) 32.dp else if (compact) 36.dp else 48.dp)
                             .clip(RoundedCornerShape(13.dp))
                             .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f))
                             .border(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.38f), RoundedCornerShape(13.dp))

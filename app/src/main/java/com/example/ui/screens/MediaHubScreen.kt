@@ -751,10 +751,14 @@ private fun BluetoothAndLinkTab(
             AppLanguage.FA -> "متصل نیست"
         }
     }
+    val mirrorArabic = if (mediaState.easyConnMirrorActive) "نشط" else "غير نشط"
+    val linkArabic = if (mediaState.easyConnLinkActive) "نشط" else "غير نشط"
+    val mirrorPersian = if (mediaState.easyConnMirrorActive) "فعال" else "خاموش"
+    val linkPersian = if (mediaState.easyConnLinkActive) "فعال" else "خاموش"
     val linkStatus = when (lang) {
-        AppLanguage.AR -> "المرآة: \${if (mediaState.easyConnMirrorActive) "نشط" else "غير نشط"} • الربط: \${if (mediaState.easyConnLinkActive) "نشط" else "غير نشط"}"
-        AppLanguage.EN -> "Mirror: \${mediaState.easyConnMirrorActive} | Link: \${mediaState.easyConnLinkActive}"
-        AppLanguage.FA -> "آینه: \${if (mediaState.easyConnMirrorActive) "فعال" else "خاموش"} | اتصال: \${if (mediaState.easyConnLinkActive) "فعال" else "خاموش"}"
+        AppLanguage.AR -> "المرآة: " + mirrorArabic + " • الربط: " + linkArabic
+        AppLanguage.EN -> "Mirror: " + mediaState.easyConnMirrorActive + " | Link: " + mediaState.easyConnLinkActive
+        AppLanguage.FA -> "آینه: " + mirrorPersian + " | اتصال: " + linkPersian
     }
 
     Row(

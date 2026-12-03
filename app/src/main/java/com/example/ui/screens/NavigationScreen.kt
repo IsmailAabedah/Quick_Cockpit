@@ -57,7 +57,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
-import androidx.compose.ui.AbsoluteAlignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
@@ -140,7 +139,7 @@ fun NavigationScreen(
         ui.positionUnavailable
     }
     val accuracyText = connectivity.gpsAccuracyM?.let {
-        "${ui.locationAccuracy}: ±${NumeralFormatter.formatDigits(it.roundToInt().toString(), settings.numeralStyle)} m"
+        "${ui.locationAccuracy}: ±${NumeralFormatter.formatDigits(it.roundToInt().toString(), settings.numeralStyle)} ${ui.metersUnit}"
     } ?: "${ui.locationAccuracy}: —"
     val bearing = connectivity.gpsBearingDeg?.takeIf { (connectivity.gpsSpeedKmh ?: 0) >= 5 }
     val directionText = bearing?.let { degree ->
@@ -240,10 +239,13 @@ fun NavigationScreen(
             highlighted = true,
             contentPadding = if (compact) 9.dp else 13.dp
         ) {
-            Column(
-                modifier = Modifier.fillMaxSize(),
-                verticalArrangement = Arrangement.spacedBy(if (compact) 3.dp else 9.dp)
-            ) {
+            Box(modifier = Modifier.fillMaxSize()) {
+                Column(
+                    modifier = Modifier.fillMaxSize()
+                        .padding(bottom = if (compact) 48.dp else 60.dp)
+                        .verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(if (compact) 2.dp else 9.dp)
+                ) {
                 CockpitSectionHeader(
                     title = strings.navHubTitle,
                     badge = gpsStatusText,
@@ -272,23 +274,51 @@ fun NavigationScreen(
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
-                        Text(
-                            accuracyText,
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 1
-                        )
-                        Text(
-                            if (bearing != null) "${ui.directionOfTravel}: $directionText" else ui.directionUnavailable,
-                            style = MaterialTheme.typography.labelSmall,
-                            fontWeight = if (bearing != null) FontWeight.SemiBold else FontWeight.Normal,
-                            color = if (bearing != null) primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                            fontSize = if (compact) 9.sp else 10.sp,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
+                        if (compact) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    accuracyText,
+                                    modifier = Modifier.weight(0.92f),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    fontSize = 9.sp,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                Text(
+                                    if (bearing != null) "${ui.directionOfTravel}: $directionText" else ui.directionUnavailable,
+                                    modifier = Modifier.weight(1.08f),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = if (bearing != null) FontWeight.SemiBold else FontWeight.Normal,
+                                    color = if (bearing != null) primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                    fontSize = 9.sp,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                        } else {
+                            Text(
+                                accuracyText,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1
+                            )
+                            Text(
+                                if (bearing != null) "${ui.directionOfTravel}: $directionText" else ui.directionUnavailable,
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = if (bearing != null) FontWeight.SemiBold else FontWeight.Normal,
+                                color = if (bearing != null) primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                fontSize = 10.sp,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
                     }
-                    NavigationCompass(
+                    NavigationDirectionArrow(
                         bearingDegrees = bearing,
                         ui = ui,
                         compact = compact,
@@ -343,8 +373,11 @@ fun NavigationScreen(
                     )
                     NavigationMetric(
                         label = strings.tripDistance,
-                        value = NumeralFormatter.formatDigits(String.format(Locale.US, "%.1f km", liveTrip.distanceKm), settings.numeralStyle),
-                        modifier = Modifier.weight(1.12f)
+                        value = NumeralFormatter.formatDigits(
+                            String.format(Locale.US, "%.1f ${ui.kilometersUnit}", liveTrip.distanceKm),
+                            settings.numeralStyle
+                        ),
+                        modifier = Modifier.weight(1.12f).testTag("nav_trip_distance_value")
                     )
                 }
 
@@ -425,39 +458,53 @@ fun NavigationScreen(
                     }
                 }
 
-                Spacer(Modifier.weight(1f))
-
+            }
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .fillMaxWidth()
+                        .padding(top = if (compact) 4.dp else 10.dp)
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.24f))
+                        .border(
+                            1.dp,
+                            MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.34f),
+                            RoundedCornerShape(14.dp)
+                        )
+                        .padding(horizontal = 5.dp, vertical = if (compact) 2.dp else 3.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
                     OutlinedButton(
                         onClick = { showSaveDialog = true },
                         enabled = locationReady && savedDestinations.size < 16,
-                        modifier = Modifier.weight(1f).height(if (compact) 34.dp else 42.dp),
+                        modifier = Modifier.weight(1f).height(if (compact) 36.dp else 40.dp)
+                            .testTag("nav_save_current_location"),
                         shape = RoundedCornerShape(11.dp),
-                        contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 6.dp)
+                        contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp)
                     ) {
                         Icon(Icons.Filled.AddLocationAlt, contentDescription = null, modifier = Modifier.size(16.dp))
-                        Spacer(Modifier.width(4.dp))
+                        Spacer(Modifier.width(5.dp))
                         Text(ui.saveCurrentPlace, maxLines = 1, overflow = TextOverflow.Ellipsis, fontSize = 11.sp)
                     }
                     OutlinedButton(
                         onClick = onLaunchPhoneLink,
-                        modifier = Modifier.height(if (compact) 38.dp else 42.dp),
+                        modifier = Modifier.size(if (compact) 36.dp else 40.dp)
+                            .testTag("nav_phone_link_button"),
                         shape = RoundedCornerShape(11.dp),
-                        contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp)
+                        contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp)
                     ) {
-                        Icon(Icons.Filled.PhoneAndroid, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Icon(Icons.Filled.PhoneAndroid, contentDescription = null, modifier = Modifier.size(17.dp))
                     }
                     IconButton(
                         onClick = {
                             if (hasGpsPermission) onOpenGpsSettings() else onRequestGpsPermission()
                         },
                         modifier = Modifier
-                            .size(if (compact) 38.dp else 42.dp)
+                            .size(if (compact) 38.dp else 40.dp)
+                            .testTag("nav_gps_settings_button")
                             .clip(RoundedCornerShape(11.dp))
-                            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.52f))
+                            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.62f))
                     ) {
                         Icon(if (hasGpsPermission) Icons.Filled.GpsFixed else Icons.Filled.GpsOff, contentDescription = "GPS settings", tint = gpsColor)
                     }
@@ -620,7 +667,7 @@ fun NavigationScreen(
 }
 
 @Composable
-private fun NavigationCompass(
+private fun NavigationDirectionArrow(
     bearingDegrees: Float?,
     ui: NavigationUiStrings,
     compact: Boolean,
@@ -628,57 +675,50 @@ private fun NavigationCompass(
 ) {
     val primary = MaterialTheme.colorScheme.primary
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
-    val dialSize = if (compact) 52.dp else 60.dp
+    val arrowSize = if (compact) 36.dp else 40.dp
 
     Box(
         modifier = modifier
-            .size(dialSize)
-            .clip(CircleShape)
-            .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.76f))
-            .border(1.dp, primary.copy(alpha = 0.48f), CircleShape),
+            .size(arrowSize)
+            .clip(RoundedCornerShape(12.dp))
+            .background(
+                Brush.linearGradient(
+                    listOf(
+                        primary.copy(alpha = if (bearingDegrees != null) 0.20f else 0.08f),
+                        MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.72f)
+                    )
+                )
+            )
+            .border(
+                1.dp,
+                primary.copy(alpha = if (bearingDegrees != null) 0.36f else 0.16f),
+                RoundedCornerShape(12.dp)
+            ),
         contentAlignment = Alignment.Center
     ) {
-        Text(
-            ui.compassNorth,
-            modifier = Modifier.align(Alignment.TopCenter).padding(top = 2.dp),
-            color = primary,
-            fontSize = 8.sp,
-            fontWeight = FontWeight.Black
-        )
-        Text(
-            ui.compassEast,
-            modifier = Modifier.align(AbsoluteAlignment.CenterRight).padding(end = 3.dp),
-            color = muted,
-            fontSize = 7.sp,
-            fontWeight = FontWeight.SemiBold
-        )
-        Text(
-            ui.compassSouth,
-            modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 2.dp),
-            color = muted,
-            fontSize = 7.sp,
-            fontWeight = FontWeight.SemiBold
-        )
-        Text(
-            ui.compassWest,
-            modifier = Modifier.align(AbsoluteAlignment.CenterLeft).padding(start = 3.dp),
-            color = muted,
-            fontSize = 7.sp,
-            fontWeight = FontWeight.SemiBold
-        )
         if (bearingDegrees != null) {
             Icon(
                 Icons.Filled.Navigation,
                 contentDescription = ui.directionOfTravel,
                 tint = primary,
-                modifier = Modifier.size(if (compact) 18.dp else 21.dp).rotate(bearingDegrees)
+                modifier = Modifier
+                    .size(if (compact) 19.dp else 21.dp)
+                    .rotate(bearingDegrees)
             )
-        } else {
             Box(
                 modifier = Modifier
-                    .size(5.dp)
+                    .align(Alignment.TopEnd)
+                    .padding(5.dp)
+                    .size(4.dp)
                     .clip(CircleShape)
-                    .background(muted.copy(alpha = 0.58f))
+                    .background(CockpitColors.StatusGood)
+            )
+        } else {
+            Text(
+                "—",
+                color = muted,
+                fontWeight = FontWeight.SemiBold,
+                fontSize = 15.sp
             )
         }
     }

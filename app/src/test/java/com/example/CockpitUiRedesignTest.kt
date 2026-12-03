@@ -2,7 +2,7 @@ package com.example
 
 import android.os.Looper
 import androidx.compose.ui.test.assertIsDisplayed
-import androidx.compose.ui.test.assertDoesNotExist
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
@@ -198,7 +198,7 @@ class CockpitUiRedesignTest {
         composeTestRule.onNodeWithTag("app_more_tools_android_settings").assertIsDisplayed()
         composeTestRule.onNodeWithTag("app_more_tools_install_apk").assertIsDisplayed()
 
-        composeTestRule.onNodeWithTag("app_grid_options_button").assertDoesNotExist()
+        composeTestRule.onAllNodesWithTag("app_grid_options_button").assertCountEquals(0)
         composeTestRule.onAllNodesWithTag("app_grid_item").onFirst()
             .performTouchInput { longClick() }
         composeTestRule.waitForIdle()

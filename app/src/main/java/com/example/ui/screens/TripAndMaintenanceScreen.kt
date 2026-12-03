@@ -531,11 +531,13 @@ private fun FuelLogTab(
                     FuelAnalyticsMetric(
                         label = totalCostLabel,
                         value = analytics.totalCost?.let { NumeralFormatter.formatDigits(String.format(Locale.US, "%.0f", it), settings.numeralStyle) } ?: unavailableValue,
+                        tag = "fuel_analytics_total_cost",
                         modifier = Modifier.weight(1f)
                     )
                     FuelAnalyticsMetric(
                         label = totalLitersLabel,
                         value = formatValue(analytics.totalLiters, " L"),
+                        tag = "fuel_analytics_total_liters",
                         modifier = Modifier.weight(1f)
                     )
                 }
@@ -543,11 +545,13 @@ private fun FuelLogTab(
                     FuelAnalyticsMetric(
                         label = avgLabel,
                         value = analytics.averageConsumptionLPer100Km?.let { NumeralFormatter.formatDigits(String.format(Locale.US, "%.1f", it), settings.numeralStyle) + " L/100" } ?: unavailableValue,
+                        tag = "fuel_analytics_avg_consumption",
                         modifier = Modifier.weight(1f)
                     )
                     FuelAnalyticsMetric(
                         label = costPerKmLabel,
                         value = analytics.costPerKm?.let { NumeralFormatter.formatDigits(String.format(Locale.US, "%.2f", it), settings.numeralStyle) } ?: unavailableValue,
+                        tag = "fuel_analytics_cost_per_km",
                         modifier = Modifier.weight(1f)
                     )
                 }
@@ -615,13 +619,15 @@ private fun FuelLogTab(
 private fun FuelAnalyticsMetric(
     label: String,
     value: String,
+    tag: String,
     modifier: Modifier = Modifier
 ) {
     Column(
         modifier = modifier
             .clip(RoundedCornerShape(9.dp))
             .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.42f))
-            .padding(horizontal = 7.dp, vertical = 5.dp),
+            .padding(horizontal = 7.dp, vertical = 5.dp)
+            .testTag(tag),
         verticalArrangement = Arrangement.Center
     ) {
         Text(label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)

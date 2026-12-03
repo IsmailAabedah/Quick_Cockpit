@@ -7,6 +7,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -1325,7 +1326,7 @@ private fun CustomDashboardLayout(
     BoxWithConstraints(modifier = Modifier.fillMaxSize().testTag("custom_dashboard")) {
         val rows = ((modules.size + 2) / 3).coerceAtLeast(1)
         val gap = metrics.sectionGap
-        val cellHeight = ((maxHeight - gap * (rows - 1)) / rows).coerceIn(88.dp, 190.dp)
+        val cellHeight = ((maxHeight - gap * (rows - 1)) / rows).coerceAtLeast(88.dp)
         LazyVerticalGrid(
             columns = GridCells.Fixed(3),
             modifier = Modifier.fillMaxSize(),

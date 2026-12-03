@@ -221,7 +221,7 @@ fun MediaCard(
                                     Text(
                                         text = label,
                                         color = if (selected) primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                                        fontSize = 8.sp,
+                                        fontSize = 9.sp,
                                         fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
                                         maxLines = 1,
                                         softWrap = false

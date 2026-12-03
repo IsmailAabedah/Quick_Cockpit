@@ -2,10 +2,12 @@ package com.example
 
 import android.os.Looper
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertDoesNotExist
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTouchInput
 import androidx.lifecycle.ViewModelProvider
 import com.example.model.DashboardLayoutType
 import com.example.vehicle.SimulationPreset
@@ -195,5 +197,11 @@ class CockpitUiRedesignTest {
         composeTestRule.onNodeWithTag("app_more_tools_car_settings").assertIsDisplayed()
         composeTestRule.onNodeWithTag("app_more_tools_android_settings").assertIsDisplayed()
         composeTestRule.onNodeWithTag("app_more_tools_install_apk").assertIsDisplayed()
+
+        composeTestRule.onNodeWithTag("app_grid_options_button").assertDoesNotExist()
+        composeTestRule.onAllNodesWithTag("app_grid_item").onFirst()
+            .performTouchInput { longClick() }
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("app_options_dialog").assertIsDisplayed()
     }
 }

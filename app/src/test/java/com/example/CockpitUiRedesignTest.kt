@@ -33,6 +33,10 @@ class CockpitUiRedesignTest {
         composeTestRule.onNodeWithTag("nav_hub_launch_btn").assertIsDisplayed()
         composeTestRule.onNodeWithTag("nav_destination_search").assertIsDisplayed()
         composeTestRule.onNodeWithTag("nav_direction_compass").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("nav_trip_distance_value").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("nav_save_current_location").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("nav_phone_link_button").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("nav_gps_settings_button").assertIsDisplayed()
         composeTestRule.onNodeWithTag("nav_saved_destinations_panel").assertExists()
     }
 

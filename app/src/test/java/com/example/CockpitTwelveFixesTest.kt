@@ -508,13 +508,20 @@ class CockpitTwelveFixesTest {
             repo1.update {
                 it.copy(
                     palette = ThemePalette.OBSIDIAN_SPORT,
-                    dayNightMode = DayNightMode.NIGHT
+                    dayNightMode = DayNightMode.NIGHT,
+                    homeCustomLayoutEnabled = true,
+                    homeModuleOrder = "vehicle,media,speed,navigation,sensors,trip"
                 )
             }
             val scope2 = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
             val repo2 = SettingsRepository(ctx, scope2)
             assertEquals(ThemePalette.OBSIDIAN_SPORT, repo2.settingsState.value.palette)
             assertEquals(DayNightMode.NIGHT, repo2.settingsState.value.dayNightMode)
+            assertTrue(repo2.settingsState.value.homeCustomLayoutEnabled)
+            assertEquals(
+                "vehicle,media,speed,navigation,sensors,trip",
+                repo2.settingsState.value.homeModuleOrder
+            )
             assertEquals(5, LauncherSettings().dangerRepeatCooldownSec)
             assertEquals(5, repo2.settingsState.value.dangerRepeatCooldownSec)
             scope2.cancel()

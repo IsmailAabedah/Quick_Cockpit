@@ -1322,7 +1322,7 @@ private fun CustomDashboardLayout(
     onNavigate: (CockpitRoute) -> Unit
 ) {
     val metrics = LocalCockpitMetrics.current
-    val modules = settings.homeModuleOrder.ifEmpty { HomeDashboardModule.entries.toList() }
+    val modules = settings.homeModuleOrder.distinct().ifEmpty { HomeDashboardModule.entries.toList() }
     BoxWithConstraints(modifier = Modifier.fillMaxSize().testTag("custom_dashboard")) {
         val gap = metrics.sectionGap
         val rowCount = remember(modules) {

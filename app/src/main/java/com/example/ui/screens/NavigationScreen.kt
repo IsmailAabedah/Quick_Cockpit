@@ -271,21 +271,49 @@ fun NavigationScreen(
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
-                        Text(
-                            accuracyText,
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 1
-                        )
-                        Text(
-                            if (bearing != null) "${ui.directionOfTravel}: $directionText" else ui.directionUnavailable,
-                            style = MaterialTheme.typography.labelSmall,
-                            fontWeight = if (bearing != null) FontWeight.SemiBold else FontWeight.Normal,
-                            color = if (bearing != null) primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                            fontSize = if (compact) 9.sp else 10.sp,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
+                        if (compact) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    accuracyText,
+                                    modifier = Modifier.weight(0.92f),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    fontSize = 9.sp,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                Text(
+                                    if (bearing != null) "${ui.directionOfTravel}: $directionText" else ui.directionUnavailable,
+                                    modifier = Modifier.weight(1.08f),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = if (bearing != null) FontWeight.SemiBold else FontWeight.Normal,
+                                    color = if (bearing != null) primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                    fontSize = 9.sp,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                        } else {
+                            Text(
+                                accuracyText,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1
+                            )
+                            Text(
+                                if (bearing != null) "${ui.directionOfTravel}: $directionText" else ui.directionUnavailable,
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = if (bearing != null) FontWeight.SemiBold else FontWeight.Normal,
+                                color = if (bearing != null) primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                fontSize = 10.sp,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
                     }
                     NavigationDirectionArrow(
                         bearingDegrees = bearing,

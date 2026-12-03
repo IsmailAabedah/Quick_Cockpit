@@ -77,6 +77,8 @@ class SettingsRepository(
         val HOME_SHOW_SENSORS = booleanPreferencesKey("home_show_sensors")
         val HOME_SHOW_NAV = booleanPreferencesKey("home_show_nav")
         val HOME_SHOW_PINNED = booleanPreferencesKey("home_show_pinned")
+        val HOME_CUSTOM_LAYOUT = booleanPreferencesKey("home_custom_layout")
+        val HOME_MODULE_ORDER = stringPreferencesKey("home_module_order")
         val SIM_MODE = booleanPreferencesKey("sim_mode")
         val AUTO_DETECT_MEDIA = booleanPreferencesKey("auto_detect_media")
         val PREFERRED_MEDIA = stringPreferencesKey("preferred_media")
@@ -169,6 +171,8 @@ class SettingsRepository(
         homeShowSensors = p[Keys.HOME_SHOW_SENSORS] ?: true,
         homeShowNavShortcut = p[Keys.HOME_SHOW_NAV] ?: true,
         homeShowPinnedApps = p[Keys.HOME_SHOW_PINNED] ?: true,
+        homeCustomLayoutEnabled = p[Keys.HOME_CUSTOM_LAYOUT] ?: false,
+        homeModuleOrder = p[Keys.HOME_MODULE_ORDER] ?: LauncherSettings().homeModuleOrder,
         useSimulationMode = p[Keys.SIM_MODE] ?: false,
         autoDetectMediaSource = p[Keys.AUTO_DETECT_MEDIA] ?: true,
         preferredMediaSource = enumOrDefault(p[Keys.PREFERRED_MEDIA], MediaSourceType.RADIO),
@@ -287,6 +291,8 @@ class SettingsRepository(
             prefs[Keys.HOME_SHOW_SENSORS] = next.homeShowSensors
             prefs[Keys.HOME_SHOW_NAV] = next.homeShowNavShortcut
             prefs[Keys.HOME_SHOW_PINNED] = next.homeShowPinnedApps
+            prefs[Keys.HOME_CUSTOM_LAYOUT] = next.homeCustomLayoutEnabled
+            prefs[Keys.HOME_MODULE_ORDER] = next.homeModuleOrder
             prefs[Keys.SIM_MODE] = next.useSimulationMode
             prefs[Keys.AUTO_DETECT_MEDIA] = next.autoDetectMediaSource
             prefs[Keys.PREFERRED_MEDIA] = next.preferredMediaSource.name
@@ -395,6 +401,8 @@ class SettingsRepository(
             homeShowSensors = sp.getBoolean("home_show_sensors", defaults.homeShowSensors),
             homeShowNavShortcut = sp.getBoolean("home_show_nav", defaults.homeShowNavShortcut),
             homeShowPinnedApps = sp.getBoolean("home_show_pinned", defaults.homeShowPinnedApps),
+            homeCustomLayoutEnabled = sp.getBoolean("home_custom_layout", defaults.homeCustomLayoutEnabled),
+            homeModuleOrder = sp.getString("home_module_order", defaults.homeModuleOrder) ?: defaults.homeModuleOrder,
             useSimulationMode = sp.getBoolean("sim_mode", defaults.useSimulationMode),
             autoDetectMediaSource = sp.getBoolean("auto_detect_media", defaults.autoDetectMediaSource),
             preferredMediaSource = enumOrDefault(sp.getString("preferred_media", null), defaults.preferredMediaSource),
@@ -441,6 +449,8 @@ class SettingsRepository(
                 .putBoolean("home_show_sensors", s.homeShowSensors)
                 .putBoolean("home_show_nav", s.homeShowNavShortcut)
                 .putBoolean("home_show_pinned", s.homeShowPinnedApps)
+                .putBoolean("home_custom_layout", s.homeCustomLayoutEnabled)
+                .putString("home_module_order", s.homeModuleOrder)
                 .putBoolean("sim_mode", s.useSimulationMode)
                 .putBoolean("auto_detect_media", s.autoDetectMediaSource)
                 .putString("preferred_media", s.preferredMediaSource.name)

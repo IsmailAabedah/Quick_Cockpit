@@ -3,67 +3,67 @@ package com.example.ui.theme
 import androidx.compose.ui.graphics.Color
 
 object CockpitColors {
-    // Midnight Luxury (Default Dark)
+    // Midnight Atelier: deep ink, cool crystal and restrained champagne.
     val MidnightBg = Color(0xFF070C14)
-    val MidnightSurface = Color(0xFF101928)
-    val MidnightSurfaceAlt = Color(0xFF172336)
-    val MidnightPrimary = Color(0xFF38BDF8)
-    val MidnightSecondary = Color(0xFFE2E8F0)
-    val MidnightAccent = Color(0xFFF59E0B)
-    val MidnightBorder = Color(0xFF23334D)
+    val MidnightSurface = Color(0xFF101B29)
+    val MidnightSurfaceAlt = Color(0xFF19283A)
+    val MidnightPrimary = Color(0xFF73D6E7)
+    val MidnightSecondary = Color(0xFFE1D0B4)
+    val MidnightAccent = Color(0xFFC8A977)
+    val MidnightBorder = Color(0xFF2A4056)
 
-    // Obsidian Sport
-    val SportBg = Color(0xFF09090D)
-    val SportSurface = Color(0xFF15161F)
-    val SportSurfaceAlt = Color(0xFF202230)
-    val SportPrimary = Color(0xFFFF4D2D)
-    val SportAccent = Color(0xFF38BDF8)
-    val SportBorder = Color(0xFF2D2F42)
+    // Obsidian Sport: graphite, race red and cool steel.
+    val SportBg = Color(0xFF080A0E)
+    val SportSurface = Color(0xFF121720)
+    val SportSurfaceAlt = Color(0xFF1D2632)
+    val SportPrimary = Color(0xFFFF5548)
+    val SportAccent = Color(0xFFB8CBDD)
+    val SportBorder = Color(0xFF34404E)
 
-    // Royal Sapphire (Velvet Night Blue + Champagne Silver)
-    val SapphireBg = Color(0xFF050A17)
-    val SapphireSurface = Color(0xFF0D162C)
-    val SapphireSurfaceAlt = Color(0xFF162444)
-    val SapphirePrimary = Color(0xFF60A5FA)
-    val SapphireAccent = Color(0xFFFBBF24)
-    val SapphireBorder = Color(0xFF263B6B)
+    // Royal Sapphire: ink blue, vivid sapphire and warm metallic details.
+    val SapphireBg = Color(0xFF050A18)
+    val SapphireSurface = Color(0xFF0D1830)
+    val SapphireSurfaceAlt = Color(0xFF172845)
+    val SapphirePrimary = Color(0xFF78ADFF)
+    val SapphireAccent = Color(0xFFE8C27F)
+    val SapphireBorder = Color(0xFF2C4368)
 
-    // Champagne Titanium (Warm Executive Dark + Brushed Gold)
-    val TitaniumBg = Color(0xFF0C0B0A)
+    // Champagne Titanium: warm black, satin gold and titanium.
+    val TitaniumBg = Color(0xFF0B0A09)
     val TitaniumSurface = Color(0xFF171512)
-    val TitaniumSurfaceAlt = Color(0xFF24201B)
-    val TitaniumPrimary = Color(0xFFE5B975)
-    val TitaniumAccent = Color(0xFF94A3B8)
-    val TitaniumBorder = Color(0xFF3C3429)
+    val TitaniumSurfaceAlt = Color(0xFF25211B)
+    val TitaniumPrimary = Color(0xFFE8C991)
+    val TitaniumAccent = Color(0xFFADB9C3)
+    val TitaniumBorder = Color(0xFF493D2D)
 
-    // Carbon Amber (Executive Cockpit Carbon + Amber)
-    val CarbonBg = Color(0xFF08090C)
-    val CarbonSurface = Color(0xFF13161B)
-    val CarbonSurfaceAlt = Color(0xFF1D222A)
-    val CarbonPrimary = Color(0xFFF59E0B)
-    val CarbonAccent = Color(0xFF38BDF8)
-    val CarbonBorder = Color(0xFF2F3743)
+    // Carbon Amber: technical graphite with a restrained amber instrument glow.
+    val CarbonBg = Color(0xFF080B0F)
+    val CarbonSurface = Color(0xFF141A21)
+    val CarbonSurfaceAlt = Color(0xFF202A34)
+    val CarbonPrimary = Color(0xFFF5B94E)
+    val CarbonAccent = Color(0xFF9BC5CF)
+    val CarbonBorder = Color(0xFF34434F)
 
-    // Daylight Silver
-    val DayBg = Color(0xFFEFF3F8)
-    val DaySurface = Color(0xFFFFFFFF)
-    val DaySurfaceAlt = Color(0xFFE2E8F0)
-    val DayPrimary = Color(0xFF0284C7)
-    val DayOnBg = Color(0xFF0F172A)
-    val DayBorder = Color(0xFFCBD5E1)
+    // Daylight Silver: warm porcelain, ink typography and deep teal.
+    val DayBg = Color(0xFFE8EEF3)
+    val DaySurface = Color(0xFFFAFCFE)
+    val DaySurfaceAlt = Color(0xFFE1E9EF)
+    val DayPrimary = Color(0xFF146C84)
+    val DayOnBg = Color(0xFF172B3B)
+    val DayBorder = Color(0xFFC2D0DA)
 
-    // Emerald Drive
-    val EmeraldBg = Color(0xFF051310)
-    val EmeraldSurface = Color(0xFF0C221D)
-    val EmeraldSurfaceAlt = Color(0xFF13332C)
-    val EmeraldPrimary = Color(0xFF10B981)
-    val EmeraldAccent = Color(0xFF34D399)
-    val EmeraldBorder = Color(0xFF1F4E43)
+    // Emerald Drive: midnight green, jade and pale mint.
+    val EmeraldBg = Color(0xFF061411)
+    val EmeraldSurface = Color(0xFF0D211D)
+    val EmeraldSurfaceAlt = Color(0xFF15372F)
+    val EmeraldPrimary = Color(0xFF56D6AC)
+    val EmeraldAccent = Color(0xFFB7E7D7)
+    val EmeraldBorder = Color(0xFF28574A)
 
-    // Semantic Status Colors
-    val StatusGood = Color(0xFF22C55E)
-    val StatusWarning = Color(0xFFF59E0B)
-    val StatusCritical = Color(0xFFEF4444)
-    val StatusInfo = Color(0xFF38BDF8)
-    val StatusMuted = Color(0xFF64748B)
+    // Semantic statuses stay consistent regardless of the selected visual theme.
+    val StatusGood = Color(0xFF36C98A)
+    val StatusWarning = Color(0xFFF1B84B)
+    val StatusCritical = Color(0xFFEF5D63)
+    val StatusInfo = Color(0xFF62C7E8)
+    val StatusMuted = Color(0xFF8192A4)
 }

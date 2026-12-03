@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -26,6 +27,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.OpenInNew
 import androidx.compose.material.icons.filled.BluetoothAudio
 import androidx.compose.material.icons.filled.Cable
+import androidx.compose.material.icons.filled.Headphones
 import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PhoneAndroid
@@ -36,7 +38,6 @@ import androidx.compose.material.icons.filled.SkipPrevious
 import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material.icons.filled.Usb
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -45,7 +46,11 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
@@ -70,263 +75,403 @@ fun MediaCard(
     modifier: Modifier = Modifier,
     onStop: (() -> Unit)? = null
 ) {
-    val metrics = LocalCockpitMetrics.current
-    val compact = metrics.isCompactHeadUnit
     val primary = MaterialTheme.colorScheme.primary
-
-    val spinDeg = if (mediaState.isPlaying) {
-        val inf = rememberInfiniteTransition(label = "discSpin")
-        val v by inf.animateFloat(
-            initialValue = 0f,
-            targetValue = 360f,
-            animationSpec = infiniteRepeatable(tween(4200, easing = LinearEasing), RepeatMode.Restart),
-            label = "discDeg"
-        )
-        v
-    } else 0f
+    val sources = listOf(
+        Triple(MediaSourceType.RADIO, strings.mediaRadio, Icons.Filled.Radio),
+        Triple(MediaSourceType.USB_MUSIC, strings.mediaUsb, Icons.Filled.Usb),
+        Triple(MediaSourceType.BLUETOOTH_MUSIC, strings.mediaBt, Icons.Filled.BluetoothAudio),
+        Triple(MediaSourceType.AUX, strings.mediaAux, Icons.Filled.Cable),
+        Triple(MediaSourceType.PHONE_LINK, strings.mediaPhoneLink, Icons.Filled.PhoneAndroid)
+    )
+    val sourceName = when (mediaState.activeSource) {
+        MediaSourceType.RADIO -> strings.mediaRadio
+        MediaSourceType.USB_MUSIC -> strings.mediaUsb
+        MediaSourceType.BLUETOOTH_MUSIC -> strings.mediaBt
+        MediaSourceType.AUX -> strings.mediaAux
+        MediaSourceType.PHONE_LINK -> strings.mediaPhoneLink
+        MediaSourceType.THIRD_PARTY -> "MEDIA"
+        MediaSourceType.BT_CALL -> "CALL AUDIO"
+        MediaSourceType.VIDEO -> "VIDEO"
+        else -> strings.mediaNoSource
+    }
+    val sourceIcon = when (mediaState.activeSource) {
+        MediaSourceType.RADIO -> Icons.Filled.Radio
+        MediaSourceType.USB_MUSIC -> Icons.Filled.Usb
+        MediaSourceType.BLUETOOTH_MUSIC -> Icons.Filled.BluetoothAudio
+        MediaSourceType.AUX -> Icons.Filled.Cable
+        MediaSourceType.PHONE_LINK -> Icons.Filled.PhoneAndroid
+        MediaSourceType.THIRD_PARTY -> Icons.Filled.Headphones
+        else -> Icons.Filled.MusicNote
+    }
+    val title = mediaState.title.trim().ifBlank {
+        when (mediaState.activeSource) {
+            MediaSourceType.RADIO -> mediaState.radio.formattedFrequency
+            MediaSourceType.BLUETOOTH_MUSIC -> mediaState.btDeviceName.ifBlank { strings.mediaBt }
+            MediaSourceType.USB_MUSIC -> if (mediaState.usbMounted) strings.mediaUsb else strings.unavailable
+            MediaSourceType.PHONE_LINK -> strings.mediaPhoneLink
+            MediaSourceType.AUX -> strings.mediaAux
+            MediaSourceType.NONE -> strings.mediaNoSource
+            else -> sourceName
+        }
+    }
+    val subtitle = mediaState.artist.trim().ifBlank {
+        when {
+            mediaState.activeSource == MediaSourceType.BLUETOOTH_MUSIC && mediaState.btConnected ->
+                if (mediaState.isPlaying) strings.liveBadge else strings.mediaNotPlaying
+            mediaState.activeSource == MediaSourceType.RADIO && mediaState.radio.stationName.isNotBlank() ->
+                mediaState.radio.stationName
+            mediaState.activeSource == MediaSourceType.USB_MUSIC && !mediaState.usbMounted -> strings.unavailable
+            mediaState.isPlaying -> strings.liveBadge
+            mediaState.activeSource == MediaSourceType.NONE -> ""
+            else -> strings.mediaNotPlaying
+        }
+    }
+    val spin by rememberInfiniteTransition(label = "media_cover_motion").animateFloat(
+        initialValue = 0f,
+        targetValue = if (mediaState.isPlaying) 360f else 0f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(9000, easing = LinearEasing),
+            repeatMode = RepeatMode.Restart
+        ),
+        label = "media_cover_rotation"
+    )
 
     BoxWithConstraints(modifier = modifier.testTag("media_card")) {
-        val availH = if (constraints.hasBoundedHeight) maxHeight else if (compact) 142.dp else 185.dp
-        val ultraTight = availH < 134.dp
-        val tight = availH < 156.dp
-
-        val cardPadding = when {
-            ultraTight -> 5.dp
-            tight || compact -> 6.dp
-            else -> 10.dp
+        val widthDp = maxWidth.value
+        val heightDp = maxHeight.value
+        val compact = widthDp < 240f || heightDp < 165f
+        val ultraCompact = widthDp < 190f || heightDp < 128f
+        val padding = if (ultraCompact) 6.dp else if (compact) 7.dp else 10.dp
+        val coverSize = when {
+            ultraCompact -> 38.dp
+            compact -> 48.dp
+            widthDp < 320f -> 58.dp
+            else -> 70.dp
         }
-        val rowGap = when {
-            ultraTight -> 3.dp
-            tight || compact -> 4.dp
-            else -> 7.dp
+        val controlSize = when {
+            ultraCompact -> 29.dp
+            compact -> 32.dp
+            else -> 37.dp
         }
-        val chipVertPad = if (ultraTight) 2.dp else if (compact) 3.dp else 5.dp
-        val chipHorizPad = if (ultraTight) 7.dp else if (compact) 8.dp else 10.dp
-        val avatarSize = when {
-            ultraTight -> 28.dp
-            tight || compact -> 32.dp
-            else -> 40.dp
+        val titleSize = when {
+            ultraCompact -> 11.sp
+            compact -> 12.sp
+            else -> 15.sp
         }
-        val capsuleHeight = when {
-            ultraTight -> 34.dp
-            tight || compact -> 38.dp
-            else -> 46.dp
-        }
-        val btnSize = when {
-            ultraTight -> 32.dp
-            tight || compact -> 36.dp
-            else -> 44.dp
-        }
+        val sourceChipSize = if (ultraCompact) 25.dp else 28.dp
 
         CockpitGlassCard(
-            modifier = Modifier.fillMaxWidth(),
-            accentColor = if (mediaState.isPlaying) primary else null,
+            modifier = Modifier.fillMaxSize(),
+            accentColor = if (mediaState.isPlaying) primary else MaterialTheme.colorScheme.secondary,
             highlighted = mediaState.isPlaying,
-            contentPadding = cardPadding
+            contentPadding = padding
         ) {
             Column(
-                modifier = Modifier.fillMaxWidth(),
-                verticalArrangement = Arrangement.spacedBy(rowGap)
+                modifier = Modifier.fillMaxSize(),
+                verticalArrangement = Arrangement.spacedBy(if (ultraCompact) 3.dp else 5.dp)
             ) {
-                // Source Switcher Pills
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
+                        .height(sourceChipSize)
                         .horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(5.dp)
+                    horizontalArrangement = Arrangement.spacedBy(5.dp),
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    val sources = listOf(
-                        MediaSourceType.RADIO to strings.mediaRadio,
-                        MediaSourceType.USB_MUSIC to strings.mediaUsb,
-                        MediaSourceType.BLUETOOTH_MUSIC to strings.mediaBt,
-                        MediaSourceType.AUX to strings.mediaAux,
-                        MediaSourceType.PHONE_LINK to strings.mediaPhoneLink
-                    )
-                    sources.forEach { (src, label) ->
-                        val selected = mediaState.activeSource == src
-                        val chipShape = RoundedCornerShape(9.dp)
-                        Row(
+                    sources.forEach { item ->
+                        val source = item.first
+                        val label = item.second
+                        val icon = item.third
+                        val selected = mediaState.activeSource == source
+                        Box(
                             modifier = Modifier
-                                .clip(chipShape)
+                                .size(sourceChipSize)
+                                .clip(RoundedCornerShape(8.dp))
                                 .background(
-                                    if (selected) primary.copy(alpha = 0.16f)
-                                    else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.42f)
+                                    if (selected) primary.copy(alpha = 0.19f)
+                                    else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f)
                                 )
                                 .border(
-                                    width = 1.dp,
-                                    color = if (selected) primary.copy(alpha = 0.78f)
-                                    else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f),
-                                    shape = chipShape
+                                    1.dp,
+                                    if (selected) primary.copy(alpha = 0.78f)
+                                    else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.42f),
+                                    RoundedCornerShape(8.dp)
                                 )
-                                .clickable { onSelectSource(src) }
-                                .padding(horizontal = chipHorizPad, vertical = chipVertPad),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                .clickable { onSelectSource(source) }
+                                .testTag("media_source_" + source.name.lowercase()),
+                            contentAlignment = Alignment.Center
                         ) {
-                            if (selected) {
-                                Box(
-                                    modifier = Modifier
-                                        .size(5.dp)
-                                        .clip(CircleShape)
-                                        .background(primary)
-                                )
-                            }
-                            Text(
-                                text = label,
-                                style = MaterialTheme.typography.labelMedium,
-                                fontSize = if (ultraTight) 9.5.sp else if (compact) 10.sp else 11.sp,
-                                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                                color = if (selected) primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                                maxLines = 1,
-                                softWrap = false
+                            Icon(
+                                imageVector = icon,
+                                contentDescription = label,
+                                tint = if (selected) primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(if (ultraCompact) 14.dp else 16.dp)
                             )
                         }
-                    }
-                }
-
-                // Track Metadata Row
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    val srcIcon = when (mediaState.activeSource) {
-                        MediaSourceType.RADIO -> Icons.Filled.Radio
-                        MediaSourceType.USB_MUSIC -> Icons.Filled.Usb
-                        MediaSourceType.AUX -> Icons.Filled.Cable
-                        MediaSourceType.PHONE_LINK -> Icons.Filled.PhoneAndroid
-                        MediaSourceType.NONE -> Icons.Filled.MusicNote
-                        else -> Icons.Filled.BluetoothAudio
                     }
                     Box(
                         modifier = Modifier
-                            .size(avatarSize)
-                            .graphicsLayer { rotationZ = spinDeg }
+                            .padding(start = 1.dp)
                             .clip(CircleShape)
                             .background(
-                                if (mediaState.isPlaying) primary.copy(alpha = 0.20f)
-                                else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f)
+                                if (mediaState.isPlaying) CockpitColors.StatusGood.copy(alpha = 0.16f)
+                                else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.32f)
                             )
-                            .border(
-                                width = 1.dp,
-                                color = if (mediaState.isPlaying) primary.copy(alpha = 0.65f)
-                                else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f),
-                                shape = CircleShape
-                            ),
-                        contentAlignment = Alignment.Center
+                            .padding(horizontal = 7.dp, vertical = 4.dp)
                     ) {
-                        Icon(
-                            srcIcon,
-                            contentDescription = null,
-                            tint = if (mediaState.isPlaying) primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.size(if (ultraTight) 15.dp else if (compact) 17.dp else 20.dp)
-                        )
-                    }
-
-                    Column(modifier = Modifier.weight(1f)) {
-                        val primaryLine = mediaState.title.ifBlank {
-                            when (mediaState.activeSource) {
-                                MediaSourceType.RADIO -> mediaState.radio.formattedFrequency
-                                MediaSourceType.BLUETOOTH_MUSIC -> if (mediaState.btDeviceName.isNotBlank()) mediaState.btDeviceName else strings.mediaBt
-                                MediaSourceType.USB_MUSIC -> if (mediaState.usbMounted) strings.mediaUsb else strings.unavailable
-                                MediaSourceType.PHONE_LINK -> strings.mediaPhoneLink
-                                MediaSourceType.AUX -> strings.mediaAux
-                                MediaSourceType.NONE -> strings.mediaNoSource
-                                else -> strings.mediaNoSource
-                            }
-                        }
                         Text(
-                            text = primaryLine,
-                            style = MaterialTheme.typography.titleMedium,
-                            fontSize = if (ultraTight) 12.sp else if (compact) 13.sp else 15.sp,
-                            lineHeight = if (ultraTight) 14.sp else 17.sp,
+                            text = if (mediaState.isPlaying) strings.liveBadge else sourceName,
+                            color = if (mediaState.isPlaying) CockpitColors.StatusGood else MaterialTheme.colorScheme.onSurfaceVariant,
+                            fontSize = 9.sp,
                             fontWeight = FontWeight.Bold,
                             maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            color = MaterialTheme.colorScheme.onSurface
+                            softWrap = false
                         )
-                        val subtitle = mediaState.artist.ifBlank {
-                            when {
-                                mediaState.activeSource == MediaSourceType.NONE -> ""
-                                mediaState.activeSource == MediaSourceType.BLUETOOTH_MUSIC && mediaState.btConnected ->
-                                    if (mediaState.isPlaying) strings.liveBadge else strings.mediaNotPlaying
-                                mediaState.activeSource == MediaSourceType.RADIO && mediaState.radio.stationName.isNotBlank() ->
-                                    mediaState.radio.stationName
-                                else -> if (mediaState.isPlaying) strings.liveBadge else strings.mediaNotPlaying
-                            }
-                        }
-                        if (subtitle.isNotBlank() && !ultraTight) {
+                    }
+                }
+
+                Row(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(if (ultraCompact) 7.dp else 9.dp)
+                ) {
+                    MediaArtworkGlyph(
+                        sourceIcon = sourceIcon,
+                        isPlaying = mediaState.isPlaying,
+                        rotation = spin,
+                        size = coverSize
+                    )
+                    Column(
+                        modifier = Modifier.weight(1f),
+                        verticalArrangement = Arrangement.Center
+                    ) {
+                        Text(
+                            text = title,
+                            fontSize = titleSize,
+                            lineHeight = (titleSize.value * 1.16f).sp,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            maxLines = if (ultraCompact) 1 else 2,
+                            overflow = TextOverflow.Ellipsis,
+                            softWrap = true
+                        )
+                        if (subtitle.isNotBlank()) {
                             Text(
                                 text = subtitle,
-                                style = MaterialTheme.typography.bodyMedium,
-                                fontSize = if (compact) 10.5.sp else 12.sp,
+                                fontSize = if (ultraCompact) 9.sp else if (compact) 10.sp else 12.sp,
                                 lineHeight = 13.sp,
+                                color = if (mediaState.isPlaying) CockpitColors.StatusGood else MaterialTheme.colorScheme.onSurfaceVariant,
                                 maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                                color = if (mediaState.isPlaying) CockpitColors.StatusGood else MaterialTheme.colorScheme.onSurfaceVariant
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                        if (mediaState.activeSource == MediaSourceType.BLUETOOTH_MUSIC && mediaState.btConnected && mediaState.title.isBlank() && mediaState.artist.isBlank()) {
+                            Text(
+                                text = mediaState.btDeviceName.ifBlank { strings.mediaBt },
+                                fontSize = 9.sp,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
                             )
                         }
                     }
                 }
 
-                // Dedicated Full-Width Transport Deck Capsule kept strictly LTR so |◄ is Left and ►| is Right even in AR/FA RTL
-                CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(capsuleHeight)
-                            .clip(RoundedCornerShape(22.dp))
-                            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.34f))
-                            .border(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f), RoundedCornerShape(22.dp))
-                            .padding(horizontal = 4.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceEvenly
-                    ) {
-                        IconButton(
-                            onClick = onPrev,
-                            modifier = Modifier.size(btnSize).testTag("media_prev_button")
-                        ) {
-                            Icon(Icons.Filled.SkipPrevious, contentDescription = strings.mediaNoSource, modifier = Modifier.size(if (ultraTight) 18.dp else 20.dp))
-                        }
-                        IconButton(
-                            onClick = onPlayPause,
-                            modifier = Modifier
-                                .size(btnSize)
-                                .clip(CircleShape)
-                                .background(primary.copy(alpha = 0.18f))
-                                .border(1.dp, primary.copy(alpha = 0.72f), CircleShape)
-                                .testTag("media_play_pause_button")
-                        ) {
-                            Icon(
-                                if (mediaState.isPlaying) Icons.Filled.Pause else Icons.Filled.PlayArrow,
-                                contentDescription = strings.liveBadge,
-                                tint = primary,
-                                modifier = Modifier.size(if (ultraTight) 19.dp else 22.dp)
-                            )
-                        }
-                        if (onStop != null && (mediaState.activeSource == MediaSourceType.BLUETOOTH_MUSIC || mediaState.activeSource == MediaSourceType.THIRD_PARTY)) {
-                            IconButton(
-                                onClick = onStop,
-                                modifier = Modifier.size(btnSize).testTag("media_stop_button")
-                            ) {
-                                Icon(Icons.Filled.Stop, contentDescription = strings.mediaStopBtn, modifier = Modifier.size(if (ultraTight) 17.dp else 19.dp))
-                            }
-                        }
-                        IconButton(
-                            onClick = onNext,
-                            modifier = Modifier.size(btnSize).testTag("media_next_button")
-                        ) {
-                            Icon(Icons.Filled.SkipNext, contentDescription = strings.mediaNoSource, modifier = Modifier.size(if (ultraTight) 18.dp else 20.dp))
-                        }
-                        IconButton(
-                            onClick = onOpenFactory,
-                            modifier = Modifier.size(btnSize).testTag("media_open_factory_button")
-                        ) {
-                            Icon(Icons.AutoMirrored.Filled.OpenInNew, contentDescription = strings.openFactoryApp, modifier = Modifier.size(if (ultraTight) 16.dp else 18.dp))
-                        }
-                    }
-                }
+                MediaTransportDeck(
+                    isPlaying = mediaState.isPlaying,
+                    strings = strings,
+                    onPrev = onPrev,
+                    onPlayPause = onPlayPause,
+                    onNext = onNext,
+                    onStop = if (onStop != null && (mediaState.activeSource == MediaSourceType.BLUETOOTH_MUSIC || mediaState.activeSource == MediaSourceType.THIRD_PARTY)) onStop else null,
+                    onOpenFactory = onOpenFactory,
+                    compact = compact,
+                    modifier = Modifier.fillMaxWidth()
+                )
             }
         }
+    }
+}
+
+@Composable
+fun MediaTransportDeck(
+    isPlaying: Boolean,
+    strings: CockpitStrings,
+    onPrev: () -> Unit,
+    onPlayPause: () -> Unit,
+    onNext: () -> Unit,
+    onStop: (() -> Unit)? = null,
+    onOpenFactory: (() -> Unit)? = null,
+    compact: Boolean = false,
+    tagPrefix: String = "media",
+    modifier: Modifier = Modifier
+) {
+    val buttonSize = if (compact) 34.dp else 40.dp
+    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+        Row(
+            modifier = modifier
+                .fillMaxWidth()
+                .height(if (compact) 36.dp else 42.dp)
+                .clip(RoundedCornerShape(13.dp))
+                .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.34f))
+                .border(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.52f), RoundedCornerShape(13.dp))
+                .padding(horizontal = 3.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceEvenly
+        ) {
+            MediaTransportButton(
+                onClick = onPrev,
+                icon = Icons.Filled.SkipPrevious,
+                contentDescription = strings.mediaNoSource,
+                size = buttonSize,
+                modifier = Modifier.testTag("${tagPrefix}_prev_button")
+            )
+            MediaTransportButton(
+                onClick = onPlayPause,
+                icon = if (isPlaying) Icons.Filled.Pause else Icons.Filled.PlayArrow,
+                contentDescription = strings.liveBadge,
+                size = buttonSize,
+                isPrimary = true,
+                modifier = Modifier.testTag("${tagPrefix}_play_pause_button")
+            )
+            if (onStop != null) {
+                MediaTransportButton(
+                    onClick = onStop,
+                    icon = Icons.Filled.Stop,
+                    contentDescription = strings.mediaStopBtn,
+                    size = buttonSize,
+                    modifier = Modifier.testTag("${tagPrefix}_stop_button")
+                )
+            }
+            MediaTransportButton(
+                onClick = onNext,
+                icon = Icons.Filled.SkipNext,
+                contentDescription = strings.mediaNoSource,
+                size = buttonSize,
+                modifier = Modifier.testTag("${tagPrefix}_next_button")
+            )
+            if (onOpenFactory != null) {
+                MediaTransportButton(
+                    onClick = onOpenFactory,
+                    icon = Icons.AutoMirrored.Filled.OpenInNew,
+                    contentDescription = strings.openFactoryApp,
+                    size = buttonSize,
+                    modifier = Modifier.testTag("${tagPrefix}_open_factory_button")
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun MediaArtworkGlyph(
+    sourceIcon: androidx.compose.ui.graphics.vector.ImageVector,
+    isPlaying: Boolean,
+    rotation: Float,
+    size: androidx.compose.ui.unit.Dp
+) {
+    val primary = MaterialTheme.colorScheme.primary
+    Box(
+        modifier = Modifier
+            .size(size)
+            .clip(RoundedCornerShape(15.dp))
+            .background(
+                Brush.linearGradient(
+                    colors = listOf(
+                        primary.copy(alpha = 0.42f),
+                        MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.78f),
+                        MaterialTheme.colorScheme.secondary.copy(alpha = 0.18f)
+                    )
+                )
+            )
+            .border(1.dp, Color.White.copy(alpha = 0.24f), RoundedCornerShape(15.dp)),
+        contentAlignment = Alignment.Center
+    ) {
+        Box(
+            modifier = Modifier
+                .size(size * 0.76f)
+                .graphicsLayer { rotationZ = if (isPlaying) rotation else 0f }
+                .clip(CircleShape)
+                .background(Color(0xFF0B111A).copy(alpha = 0.64f))
+                .border(1.dp, Color.White.copy(alpha = 0.28f), CircleShape)
+                .drawBehind {
+                    val center = Offset(this.size.width / 2f, this.size.height / 2f)
+                    val radius = this.size.minDimension * 0.38f
+                    drawCircle(
+                        color = Color.White.copy(alpha = 0.21f),
+                        radius = radius,
+                        center = center,
+                        style = androidx.compose.ui.graphics.drawscope.Stroke(width = this.size.minDimension * 0.035f)
+                    )
+                    drawCircle(
+                        color = primary.copy(alpha = 0.32f),
+                        radius = radius * 0.67f,
+                        center = center,
+                        style = androidx.compose.ui.graphics.drawscope.Stroke(width = this.size.minDimension * 0.025f)
+                    )
+                    drawCircle(
+                        color = Color.White.copy(alpha = 0.12f),
+                        radius = radius * 0.38f,
+                        center = center,
+                        style = androidx.compose.ui.graphics.drawscope.Stroke(width = this.size.minDimension * 0.018f)
+                    )
+                },
+            contentAlignment = Alignment.Center
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(size * 0.19f)
+                    .clip(CircleShape)
+                    .background(primary.copy(alpha = 0.25f))
+                    .border(1.dp, primary.copy(alpha = 0.65f), CircleShape)
+            )
+        }
+        Icon(
+            sourceIcon,
+            contentDescription = null,
+            tint = Color.White,
+            modifier = Modifier.size(size * 0.30f)
+        )
+        Box(
+            modifier = Modifier
+                .align(Alignment.BottomEnd)
+                .padding(4.dp)
+                .size(6.dp)
+                .clip(CircleShape)
+                .background(if (isPlaying) CockpitColors.StatusGood else MaterialTheme.colorScheme.outline)
+        )
+    }
+}
+
+@Composable
+private fun MediaTransportButton(
+    onClick: () -> Unit,
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    contentDescription: String,
+    size: androidx.compose.ui.unit.Dp,
+    isPrimary: Boolean = false,
+    modifier: Modifier = Modifier
+) {
+    Box(
+        modifier = modifier
+            .size(size)
+            .clip(CircleShape)
+            .background(if (isPrimary) MaterialTheme.colorScheme.primary.copy(alpha = 0.20f) else Color.Transparent)
+            .border(
+                if (isPrimary) 1.dp else 0.dp,
+                if (isPrimary) MaterialTheme.colorScheme.primary.copy(alpha = 0.72f) else Color.Transparent,
+                CircleShape
+            )
+            .clickable(onClick = onClick),
+        contentAlignment = Alignment.Center
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = contentDescription,
+            tint = if (isPrimary) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.size(if (isPrimary) 19.dp else 17.dp)
+        )
     }
 }

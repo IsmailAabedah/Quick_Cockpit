@@ -382,8 +382,6 @@ fun CockpitRoot(viewModel: CockpitViewModel) {
                                             savedDestinations = savedNavigationDestinations,
                                             connectivity = connectivity,
                                             hasGpsPermission = hasGpsPermission,
-                                            vehicleState = vehicleState,
-                                            liveTrip = liveTrip,
                                             settings = settings,
                                             strings = strings,
                                             loadAppIcon = { pkg, act -> viewModel.loadAppIconBitmap(pkg, act) },

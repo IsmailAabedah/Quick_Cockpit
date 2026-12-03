@@ -817,11 +817,11 @@ private fun NavigationTripHomeTile(
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(9.dp))
                     .clickable { onLaunchNav() }
-                    .padding(horizontal = 2.dp, vertical = 1.dp),
+                    .padding(horizontal = 2.dp, vertical = if (compact) 0.dp else 1.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                val iconBoxSize = if (compact) 28.dp else 34.dp
+                val iconBoxSize = if (compact) 26.dp else 34.dp
                 if (icon != null) {
                     Image(
                         bitmap = icon.asImageBitmap(),
@@ -853,8 +853,8 @@ private fun NavigationTripHomeTile(
                             AppLanguage.EN -> "Navigation app"
                         },
                         style = MaterialTheme.typography.titleSmall,
-                        fontSize = if (compact) 13.sp else 14.sp,
-                        lineHeight = if (compact) 16.sp else 18.sp,
+                        fontSize = if (compact) 12.sp else 14.sp,
+                        lineHeight = if (compact) 15.sp else 18.sp,
                         fontWeight = FontWeight.Bold,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
@@ -875,7 +875,7 @@ private fun NavigationTripHomeTile(
                 }
                 Box(
                     modifier = Modifier
-                        .size(if (compact) 28.dp else 32.dp)
+                        .size(if (compact) 26.dp else 32.dp)
                         .clip(CircleShape)
                         .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.38f))
                         .clickable { onNavigate(CockpitRoute.NAVIGATION) },
@@ -911,7 +911,9 @@ private fun NavigationTripHomeTile(
                     .testTag("dashboard_nav_trip_divider")
             )
             Row(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(bottom = if (compact) 3.dp else 0.dp),
                 horizontalArrangement = Arrangement.spacedBy(5.dp)
             ) {
                 CompactTripMetric(

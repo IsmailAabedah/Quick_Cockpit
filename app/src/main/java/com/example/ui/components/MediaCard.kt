@@ -162,9 +162,9 @@ fun MediaCard(
             else -> 15.sp
         }
         val sourceChipHeight = when {
-            ultraCompact -> 34.dp
-            compact -> 38.dp
-            else -> 44.dp
+            ultraCompact -> 36.dp
+            compact -> 44.dp
+            else -> 48.dp
         }
         val sourceChipWidth = if (widthDp >= 250f && !ultraCompact) 48.dp else sourceChipHeight
 
@@ -183,7 +183,7 @@ fun MediaCard(
                         .fillMaxWidth()
                         .height(sourceChipHeight)
                         .horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(5.dp),
+                    horizontalArrangement = Arrangement.spacedBy(3.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     sources.forEach { item ->

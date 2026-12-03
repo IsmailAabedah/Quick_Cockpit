@@ -570,11 +570,53 @@ internal fun VehicleSystemSection(
     onUpdateSettings: ((LauncherSettings) -> LauncherSettings) -> Unit,
     onClearTrips: () -> Unit,
     onClearAlerts: () -> Unit,
-    onResetSettings: () -> Unit
+    onResetSettings: () -> Unit,
+    onExportSettingsBackup: () -> Unit,
+    onImportSettingsBackup: () -> Unit
 ) {
     val lang = settings.language
     val resetStrings = remember(lang) { LocalizedStrings.settings(lang) }
     var showResetConfirm by remember { mutableStateOf(false) }
+    var showImportConfirm by remember { mutableStateOf(false) }
+
+    if (showImportConfirm) {
+        AlertDialog(
+            onDismissRequest = { showImportConfirm = false },
+            title = {
+                Text(
+                    when (lang) {
+                        AppLanguage.AR -> "استعادة إعدادات اللانشر؟"
+                        AppLanguage.EN -> "Restore launcher settings?"
+                        AppLanguage.FA -> "بازیابی تنظیمات لانچر؟"
+                    },
+                    fontWeight = FontWeight.Bold
+                )
+            },
+            text = {
+                Text(
+                    when (lang) {
+                        AppLanguage.AR -> "سيتم استبدال إعدادات اللانشر الحالية بالإعدادات الموجودة في الملف. لن يتم حذف سجل الرحلات أو الوقود أو الصيانة."
+                        AppLanguage.EN -> "Current launcher settings will be replaced. Trips, fuel logs and maintenance records will not be changed."
+                        AppLanguage.FA -> "تنظیمات فعلی جایگزین می‌شود؛ سوابق سفر، سوخت و سرویس حذف نمی‌شوند."
+                    }
+                )
+            },
+            confirmButton = {
+                Button(onClick = {
+                    showImportConfirm = false
+                    onImportSettingsBackup()
+                }) {
+                    Text(strings.confirm)
+                }
+            },
+            dismissButton = {
+                CockpitContrastOutlinedButton(
+                    text = strings.cancel,
+                    onClick = { showImportConfirm = false }
+                )
+            }
+        )
+    }
 
     if (showResetConfirm) {
         AlertDialog(
@@ -644,7 +686,57 @@ internal fun VehicleSystemSection(
             )
         }
 
-        // 3. Cleanup & Safe Reset
+        // 3. Settings backup and restore
+        SettingsSectionBlock(
+            title = when (lang) {
+                AppLanguage.AR -> "النسخ الاحتياطي للإعدادات"
+                AppLanguage.EN -> "Settings Backup"
+                AppLanguage.FA -> "پشتیبان‌گیری تنظیمات"
+            },
+            subtitle = when (lang) {
+                AppLanguage.AR -> "تصدير إعدادات المظهر واللوحة والتنبيهات والوسائط واستعادتها لاحقاً."
+                AppLanguage.EN -> "Export and restore appearance, dashboard, alerts and media preferences."
+                AppLanguage.FA -> "ذخیره و بازیابی تنظیمات ظاهر، داشبورد، هشدارها و رسانه."
+            },
+            icon = Icons.Filled.Cloud
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                CockpitContrastOutlinedButton(
+                    text = when (lang) {
+                        AppLanguage.AR -> "تصدير نسخة"
+                        AppLanguage.EN -> "Export backup"
+                        AppLanguage.FA -> "خروجی پشتیبان"
+                    },
+                    icon = Icons.Filled.Cloud,
+                    onClick = onExportSettingsBackup,
+                    modifier = Modifier.weight(1f)
+                )
+                CockpitContrastOutlinedButton(
+                    text = when (lang) {
+                        AppLanguage.AR -> "استيراد نسخة"
+                        AppLanguage.EN -> "Import backup"
+                        AppLanguage.FA -> "بازیابی پشتیبان"
+                    },
+                    icon = Icons.Filled.Cloud,
+                    onClick = { showImportConfirm = true },
+                    modifier = Modifier.weight(1f)
+                )
+            }
+            Text(
+                text = when (lang) {
+                    AppLanguage.AR -> "يُحفظ الملف بصيغة JSON ويمكن وضعه على USB أو الهاتف. النسخة تشمل الإعدادات فقط، ولا تتضمن بيانات الرحلات أو الوقود أو الصيانة."
+                    AppLanguage.EN -> "A portable JSON file can be saved to USB or a phone. It contains settings only, not trip, fuel or maintenance records."
+                    AppLanguage.FA -> "فایل JSON قابل ذخیره روی USB یا تلفن است و فقط تنظیمات را شامل می‌شود."
+                },
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+
+        // 4. Cleanup & Safe Reset
         SettingsSectionBlock(
             title = when (lang) {
                 AppLanguage.AR -> "إدارة البيانات وإعادة الضبط"

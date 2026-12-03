@@ -14,9 +14,14 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AirlineSeatReclineNormal
@@ -63,6 +68,7 @@ import com.example.model.ConnectivityState
 import com.example.model.DashboardLayoutType
 import com.example.model.EngineRunningState
 import com.example.model.GearPosition
+import com.example.model.HomeDashboardModule
 import com.example.model.LauncherSettings
 import com.example.model.LiveTripMetrics
 import com.example.model.MediaSourceType
@@ -140,6 +146,7 @@ fun DashboardScreen(
                     DashboardLayoutType.MINIMAL_DRIVE -> "قيادة هادئة"
                     DashboardLayoutType.INFORMATION_TRIP -> "المعلومات والرحلة"
                     DashboardLayoutType.WIDE_MEDIA -> "الوسائط والملاحة"
+                    DashboardLayoutType.CUSTOM_LAYOUT -> "تخطيطي الخاص"
                 }
                 AppLanguage.FA -> when (previewLayout) {
                     DashboardLayoutType.LUXURY_COCKPIT -> "کاکپیت لوکس"
@@ -148,8 +155,9 @@ fun DashboardScreen(
                     DashboardLayoutType.MINIMAL_DRIVE -> "رانندگی خلوت"
                     DashboardLayoutType.INFORMATION_TRIP -> "اطلاعات سفر"
                     DashboardLayoutType.WIDE_MEDIA -> "رسانه و مسیریابی"
+                    DashboardLayoutType.CUSTOM_LAYOUT -> "چیدمان دلخواه"
                 }
-                AppLanguage.EN -> previewLayout.name.replace('_', ' ')
+                AppLanguage.EN -> if (previewLayout == DashboardLayoutType.CUSTOM_LAYOUT) "MY LAYOUT" else previewLayout.name.replace('_', ' ')
             }
             Row(
                 modifier = Modifier
@@ -206,6 +214,27 @@ fun DashboardScreen(
                     vehicleState, mediaState, pinnedApps, settings, strings, unitLabel,
                     loadAppIcon, onSelectMediaSource, onPlayPause, onMediaStop, onNext, onPrev, onOpenFactoryMedia,
                     onLaunchNav, onLaunchPhoneLink, onLaunchApp, onNavigate
+                )
+                DashboardLayoutType.CUSTOM_LAYOUT -> CustomDashboardLayout(
+                    vehicle = vehicleState,
+                    media = mediaState,
+                    trip = liveTrip,
+                    pinnedApps = pinnedApps,
+                    preferredNavApp = preferredNavApp,
+                    connectivity = connectivity,
+                    settings = settings,
+                    strings = strings,
+                    unitLabel = unitLabel,
+                    loadAppIcon = loadAppIcon,
+                    onSelectMediaSource = onSelectMediaSource,
+                    onPlayPause = onPlayPause,
+                    onStop = onMediaStop,
+                    onNext = onNext,
+                    onPrev = onPrev,
+                    onOpenFactoryMedia = onOpenFactoryMedia,
+                    onLaunchNav = onLaunchNav,
+                    onLaunchApp = onLaunchApp,
+                    onNavigate = onNavigate
                 )
             }
             }
@@ -1263,6 +1292,290 @@ private fun WideMediaLayout(
                 ) {
                     CockpitStatusPill(label = engLabel, color = engColor)
                     CockpitStatusPill(label = beltLabel, color = beltColor)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun CustomDashboardLayout(
+    vehicle: VehicleState,
+    media: MediaState,
+    trip: LiveTripMetrics,
+    pinnedApps: List<AppInfo>,
+    preferredNavApp: AppInfo?,
+    connectivity: ConnectivityState,
+    settings: LauncherSettings,
+    strings: CockpitStrings,
+    unitLabel: String,
+    loadAppIcon: (String, String) -> Bitmap?,
+    onSelectMediaSource: (MediaSourceType) -> Unit,
+    onPlayPause: () -> Unit,
+    onStop: () -> Unit,
+    onNext: () -> Unit,
+    onPrev: () -> Unit,
+    onOpenFactoryMedia: () -> Unit,
+    onLaunchNav: () -> Unit,
+    onLaunchApp: (AppInfo) -> Unit,
+    onNavigate: (CockpitRoute) -> Unit
+) {
+    val metrics = LocalCockpitMetrics.current
+    val modules = settings.homeModuleOrder.ifEmpty { HomeDashboardModule.entries.toList() }
+    BoxWithConstraints(modifier = Modifier.fillMaxSize().testTag("custom_dashboard")) {
+        val rows = ((modules.size + 2) / 3).coerceAtLeast(1)
+        val gap = metrics.sectionGap
+        val cellHeight = ((maxHeight - gap * (rows - 1)) / rows).coerceIn(88.dp, 190.dp)
+        LazyVerticalGrid(
+            columns = GridCells.Fixed(3),
+            modifier = Modifier.fillMaxSize(),
+            horizontalArrangement = Arrangement.spacedBy(gap),
+            verticalArrangement = Arrangement.spacedBy(gap),
+            userScrollEnabled = modules.size > 9
+        ) {
+            itemsIndexed(
+                items = modules,
+                key = { _, module -> module.name },
+                span = { index, _ ->
+                    if (index == modules.lastIndex) GridItemSpan(3 - (index % 3)) else GridItemSpan(1)
+                }
+            ) { _, module ->
+                when (module) {
+                    HomeDashboardModule.SPEED -> CockpitGlassCard(
+                        modifier = Modifier.fillMaxWidth().height(cellHeight).clickable { onNavigate(CockpitRoute.VEHICLE_DETAILS) },
+                        accentColor = MaterialTheme.colorScheme.primary,
+                        contentPadding = 8.dp
+                    ) {
+                        Column(
+                            modifier = Modifier.fillMaxSize(),
+                            verticalArrangement = Arrangement.SpaceBetween,
+                            horizontalAlignment = Alignment.CenterHorizontally
+                        ) {
+                            CockpitSectionHeader(
+                                title = when (settings.language) {
+                                    AppLanguage.AR -> "السرعة"
+                                    AppLanguage.FA -> "سرعت"
+                                    AppLanguage.EN -> "SPEED"
+                                },
+                                badge = vehicle.speedSource.name
+                            )
+                            Text(
+                                text = NumeralFormatter.formatSpeed(vehicle.speedKmh.value, settings.speedUnit, settings.numeralStyle),
+                                fontFamily = DigitalSpeedFontFamily,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = if (cellHeight < 120.dp) 34.sp else 43.sp,
+                                color = MaterialTheme.colorScheme.primary,
+                                maxLines = 1
+                            )
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                                Text(unitLabel, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Box(
+                                    modifier = Modifier.clip(RoundedCornerShape(7.dp))
+                                        .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.68f))
+                                        .padding(horizontal = 8.dp, vertical = 2.dp)
+                                ) {
+                                    Text(vehicle.gear.value?.name ?: "—", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
+                                }
+                            }
+                        }
+                    }
+
+                    HomeDashboardModule.VEHICLE -> {
+                        val context = LocalContext.current
+                        val diagnostics = remember(context) {
+                            (context.applicationContext as? QuickCockpitApplication)?.diagnostics
+                        }
+                        CockpitGlassCard(
+                            modifier = Modifier.fillMaxWidth().height(cellHeight).clickable { onNavigate(CockpitRoute.VEHICLE_DETAILS) },
+                            accentColor = MaterialTheme.colorScheme.primary,
+                            contentPadding = 3.dp
+                        ) {
+                            QuickSpriteVehicleViewport(
+                                vehicleState = vehicle,
+                                animationIntensity = settings.animationIntensity,
+                                language = settings.language,
+                                diagnostics = diagnostics,
+                                showHudOverlay = false,
+                                onTap = { onNavigate(CockpitRoute.VEHICLE_DETAILS) },
+                                modifier = Modifier.fillMaxSize().clip(RoundedCornerShape(12.dp))
+                            )
+                        }
+                    }
+
+                    HomeDashboardModule.SENSORS -> {
+                        val belt = seatbeltStatusLabel(vehicle, strings)
+                        val doorLabel = when {
+                            vehicle.doors.anyOpenIncludingTrunk -> strings.doorOpenAlert
+                            vehicle.doors.status == SignalStatus.LIVE -> strings.doorsAllClosed
+                            else -> strings.unavailable
+                        }
+                        val doorColor = when {
+                            vehicle.doors.anyOpenIncludingTrunk -> CockpitColors.StatusWarning
+                            vehicle.doors.status == SignalStatus.LIVE -> CockpitColors.StatusGood
+                            else -> CockpitColors.StatusMuted
+                        }
+                        val tpmsAlert = vehicle.tpms.hasLowOrAlertTire()
+                        val tpmsLive = vehicle.tpms.wheels.all { it.isReady && it.pressureBar != null && it.status == SignalStatus.LIVE }
+                        val tpmsLabel = when {
+                            tpmsAlert -> if (settings.language == AppLanguage.AR) "تنبيه ضغط" else if (settings.language == AppLanguage.FA) "هشدار باد" else "Pressure alert"
+                            tpmsLive -> strings.tpmsStatusNormal
+                            else -> strings.tpmsNotReady
+                        }
+                        CockpitGlassCard(
+                            modifier = Modifier.fillMaxWidth().height(cellHeight).clickable { onNavigate(CockpitRoute.VEHICLE_DETAILS) },
+                            contentPadding = 8.dp
+                        ) {
+                            Column(
+                                modifier = Modifier.fillMaxSize(),
+                                verticalArrangement = Arrangement.spacedBy(5.dp)
+                            ) {
+                                CockpitSectionHeader(
+                                    title = when (settings.language) {
+                                        AppLanguage.AR -> "حساسات السيارة"
+                                        AppLanguage.FA -> "حسگرهای خودرو"
+                                        AppLanguage.EN -> "LIVE SENSORS"
+                                    },
+                                    badge = if (vehicle.handbrakeEngaged.value == true) strings.handbrake else null,
+                                    badgeColor = CockpitColors.StatusWarning
+                                )
+                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    Icon(Icons.Filled.Lock, null, tint = doorColor, modifier = Modifier.size(16.dp))
+                                    Text(doorLabel, style = MaterialTheme.typography.labelMedium, color = doorColor, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                }
+                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    Icon(Icons.Filled.AirlineSeatReclineNormal, null, tint = belt.second, modifier = Modifier.size(16.dp))
+                                    Text(belt.first, style = MaterialTheme.typography.labelMedium, color = belt.second, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                }
+                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    Icon(if (tpmsAlert) Icons.Filled.Warning else Icons.Filled.DirectionsCar, null, tint = if (tpmsAlert) CockpitColors.StatusCritical else CockpitColors.StatusGood, modifier = Modifier.size(16.dp))
+                                    Text(tpmsLabel, style = MaterialTheme.typography.labelMedium, color = if (tpmsAlert) CockpitColors.StatusCritical else MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                }
+                            }
+                        }
+                    }
+
+                    HomeDashboardModule.MEDIA -> MediaCard(
+                        mediaState = media,
+                        strings = strings,
+                        onSelectSource = onSelectMediaSource,
+                        onPlayPause = onPlayPause,
+                        onNext = onNext,
+                        onPrev = onPrev,
+                        onOpenFactory = onOpenFactoryMedia,
+                        onStop = onStop,
+                        modifier = Modifier.fillMaxWidth().height(cellHeight)
+                    )
+
+                    HomeDashboardModule.NAVIGATION -> CockpitGlassCard(
+                        modifier = Modifier.fillMaxWidth().height(cellHeight).clickable { onLaunchNav() },
+                        accentColor = if (connectivity.gpsHasFix) CockpitColors.StatusGood else MaterialTheme.colorScheme.primary,
+                        contentPadding = 8.dp
+                    ) {
+                        Column(
+                            modifier = Modifier.fillMaxSize(),
+                            verticalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            CockpitSectionHeader(
+                                title = when (settings.language) {
+                                    AppLanguage.AR -> "الملاحة"
+                                    AppLanguage.FA -> "مسیریابی"
+                                    AppLanguage.EN -> "NAVIGATION"
+                                },
+                                badge = if (connectivity.gpsHasFix) "GPS" else null,
+                                badgeColor = CockpitColors.StatusGood
+                            )
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Icon(Icons.Filled.Navigation, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(25.dp))
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        preferredNavApp?.label ?: strings.navNavigation,
+                                        style = MaterialTheme.typography.titleMedium,
+                                        fontWeight = FontWeight.Bold,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                    Text(
+                                        if (connectivity.gpsHasFix) strings.liveBadge else strings.unavailable,
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = if (connectivity.gpsHasFix) CockpitColors.StatusGood else MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                            }
+                            Button(onClick = onLaunchNav, modifier = Modifier.fillMaxWidth().heightIn(min = 34.dp)) {
+                                Text(strings.navigateNow, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            }
+                        }
+                    }
+
+                    HomeDashboardModule.TRIP -> CockpitGlassCard(
+                        modifier = Modifier.fillMaxWidth().height(cellHeight).clickable { onNavigate(CockpitRoute.TRIP_MAINTENANCE) },
+                        contentPadding = 8.dp
+                    ) {
+                        Column(modifier = Modifier.fillMaxSize(), verticalArrangement = Arrangement.SpaceBetween) {
+                            CockpitSectionHeader(title = strings.tripCurrent)
+                            MetricTile(
+                                label = strings.tripDistance,
+                                value = NumeralFormatter.formatDigits(String.format(Locale.US, "%.1f km", trip.distanceKm), settings.numeralStyle),
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                            MetricTile(
+                                label = strings.tripAvgSpeed,
+                                value = "${NumeralFormatter.formatDigits(String.format(Locale.US, "%.0f", trip.averageSpeedKmh), settings.numeralStyle)} $unitLabel",
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                        }
+                    }
+
+                    HomeDashboardModule.PINNED_APPS -> CockpitGlassCard(
+                        modifier = Modifier.fillMaxWidth().height(cellHeight),
+                        contentPadding = 8.dp
+                    ) {
+                        Column(modifier = Modifier.fillMaxSize(), verticalArrangement = Arrangement.SpaceBetween) {
+                            CockpitSectionHeader(
+                                title = when (settings.language) {
+                                    AppLanguage.AR -> "التطبيقات المفضلة"
+                                    AppLanguage.FA -> "برنامه‌های منتخب"
+                                    AppLanguage.EN -> "FAVORITES"
+                                },
+                                badge = "${pinnedApps.size}"
+                            )
+                            if (pinnedApps.isEmpty()) {
+                                Text(
+                                    text = when (settings.language) {
+                                        AppLanguage.AR -> "ثبّت تطبيقاتك من صفحة التطبيقات"
+                                        AppLanguage.FA -> "برنامه‌ها را از فهرست سنجاق کنید"
+                                        AppLanguage.EN -> "Pin apps from the Apps screen"
+                                    },
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            } else {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceEvenly,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    pinnedApps.take(4).forEach { app ->
+                                        val icon = remember(app.packageName, app.activityName) {
+                                            loadAppIcon(app.packageName, app.activityName)
+                                        }
+                                        Box(
+                                            modifier = Modifier.size(44.dp).clip(RoundedCornerShape(12.dp))
+                                                .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f))
+                                                .clickable { onLaunchApp(app) },
+                                            contentAlignment = Alignment.Center
+                                        ) {
+                                            if (icon != null) {
+                                                Image(icon.asImageBitmap(), app.label, contentScale = ContentScale.Fit, modifier = Modifier.size(28.dp))
+                                            } else {
+                                                Text(app.label.take(1), color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
                 }
             }
         }

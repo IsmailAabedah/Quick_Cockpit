@@ -249,37 +249,46 @@ class VehicleSpriteShowcaseTest {
     fun stage3_lruSpriteCacheCapsAt12AndPrefetchesDirectionalFrames() {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val manifest = SpriteManifestParser.loadFromAssets(context)
-        val stubBmp = Bitmap.createBitmap(8, 8, Bitmap.Config.ARGB_8888)
         val cache = VehicleSpriteCache(
             assets = context.assets,
             maxOrbitEntries = 12,
-            decodeOverride = { _, _ -> stubBmp }
+            decodeOverride = { _, reusable ->
+                reusable ?: Bitmap.createBitmap(8, 8, Bitmap.Config.ARGB_8888)
+            }
         )
 
-        // Exact peek returns null before any orbit frame is cached
-        assertTrue(cache.peekOrbitFrame(manifest, 16) == null)
+        try {
+            // Exact peek returns null before any orbit frame is cached.
+            assertTrue(cache.peekOrbitFrame(manifest, 16) == null)
 
-        for (i in 0 until 20) {
-            cache.getOrbitFrameOrRequest(manifest, i) {}
-            Thread.sleep(20)
+            // Decode one frame at a time so assertions observe completed LRU insertions,
+            // not timing assumptions about four concurrent background workers.
+            for (i in 0 until 20) {
+                cache.getOrbitFrameOrRequest(manifest, i) {}
+                assertTrue("Timed out waiting for orbit frame $i", cache.awaitIdle())
+            }
+            assertTrue("Orbit LRU size (${cache.orbitCacheCount()}) must stay <= 12", cache.orbitCacheCount() <= 12)
+            assertTrue("Orbit LRU should utilize > 8 entries up to 12", cache.orbitCacheCount() >= 9)
+            assertNotNull(cache.peekOrbitFrame(manifest, 19))
+
+            // Uncached angle resolves to the closest cached orbit index (19) while 25 decodes.
+            val fallbackIdx = cache.resolveReadyOrbitIndex(manifest, 25) {}
+            assertTrue("Expected closest cached orbit index 19, got $fallbackIdx", fallbackIdx == 19)
+            assertTrue("Timed out waiting for requested fallback frame", cache.awaitIdle())
+
+            cache.prewarmDirectionalOrbitFrames(manifest, currentIndex = 12, directionSign = 1, aheadCount = 8)
+            assertTrue("Timed out waiting for directional prefetch", cache.awaitIdle())
+            assertTrue(cache.orbitCacheCount() <= 12)
+
+            // Pinned base frames (parked 12 & driving 0) remain resident under LRU pressure.
+            cache.pinBaseModeAssets(manifest)
+            assertTrue("Timed out waiting for pinned base assets", cache.awaitIdle())
+            assertNotNull(cache.peekOrbitFrame(manifest, 12))
+            assertNotNull(cache.peekOrbitFrame(manifest, 0))
+            assertTrue("Expected pinned base assets in cache", cache.pinnedAssetCount() > 0)
+        } finally {
+            cache.close()
         }
-        assertTrue("Orbit LRU size (${cache.orbitCacheCount()}) must stay <= 12", cache.orbitCacheCount() <= 12)
-        assertTrue("Orbit LRU should utilize > 8 entries up to 12", cache.orbitCacheCount() >= 9)
-        assertNotNull(cache.peekOrbitFrame(manifest, 19))
-        // Uncached angle resolves immediately to closest cached orbit index (19) or newly decoded target (25)
-        val fallbackIdx = cache.resolveReadyOrbitIndex(manifest, 25) {}
-        assertTrue("Expected valid resolved orbit index, got $fallbackIdx", fallbackIdx == 19 || fallbackIdx == 25)
-
-        cache.prewarmDirectionalOrbitFrames(manifest, currentIndex = 12, directionSign = 1, aheadCount = 8)
-        Thread.sleep(80)
-        assertTrue(cache.orbitCacheCount() <= 12)
-
-        // Pinned base frames (parked 12 & driving 0) stay resident regardless of subsequent LRU pressure
-        cache.pinBaseModeAssets(manifest)
-        Thread.sleep(60)
-        assertNotNull(cache.peekOrbitFrame(manifest, 12))
-        assertNotNull(cache.peekOrbitFrame(manifest, 0))
-        assertTrue("Expected pinned base assets in cache", cache.pinnedAssetCount() > 0)
     }
 
     @Test

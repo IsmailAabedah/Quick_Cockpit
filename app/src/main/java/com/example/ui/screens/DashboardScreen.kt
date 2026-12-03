@@ -186,7 +186,7 @@ fun DashboardScreen(
                     vehicleState, mediaState, liveTrip, odoKm, preferredNavApp, connectivity, settings, strings, unitLabel,
                     loadAppIcon, onSelectMediaSource, onPlayPause, onMediaStop, onNext, onPrev, onOpenFactoryMedia, onLaunchNav, onNavigate
                 )
-                DashboardLayoutType.LUXURY_COCKPIT -> LuxuryCockpitLayout(
+                DashboardLayoutType.LUXURY_COCKPIT -> PremiumHomeDashboard(
                     vehicleState, mediaState, liveTrip, odoKm, pinnedApps, preferredNavApp, connectivity, settings, strings, unitLabel,
                     loadAppIcon, onSelectMediaSource, onPlayPause, onMediaStop, onNext, onPrev, onOpenFactoryMedia, onLaunchNav, onLaunchApp, onNavigate
                 )

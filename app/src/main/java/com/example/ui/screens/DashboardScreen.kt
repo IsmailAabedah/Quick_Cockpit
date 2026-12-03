@@ -249,7 +249,6 @@ fun DashboardScreen(
                 }
             }
         }
-        }
     }
 }
 

@@ -526,7 +526,7 @@ private fun HomeCockpitCustomizationCard(
                                 onUpdateSettings { it.copy(homeModuleOrder = mutable.joinToString(",")) }
                             }
                         },
-                        enabled = enabled && index > 0,
+                        enabled = key != "speed" && enabled && index > 0,
                         modifier = Modifier.size(28.dp)
                     ) {
                         Icon(
@@ -549,7 +549,7 @@ private fun HomeCockpitCustomizationCard(
                                 onUpdateSettings { it.copy(homeModuleOrder = mutable.joinToString(",")) }
                             }
                         },
-                        enabled = enabled && index >= 0 && index < activeOrder.lastIndex,
+                        enabled = key != "speed" && enabled && index >= 0 && index < activeOrder.lastIndex,
                         modifier = Modifier.size(28.dp)
                     ) {
                         Icon(
@@ -564,6 +564,7 @@ private fun HomeCockpitCustomizationCard(
                     }
                     Switch(
                         checked = enabled,
+                        enabled = key != "speed",
                         onCheckedChange = { checked ->
                             val mutable = activeOrder.toMutableList()
                             if (checked && key !in mutable) mutable.add(key)

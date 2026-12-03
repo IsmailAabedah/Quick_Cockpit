@@ -48,21 +48,6 @@ import org.robolectric.annotation.Config
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [36], qualifiers = "land-hdpi-952x600")
 class PhaseFourImprovementsTest {
-    @Before
-    fun disableVisualWelcomeAndAutomaticDriveModeInUiTests() {
-        composeTestRule.waitForIdle()
-        val vm = ViewModelProvider(composeTestRule.activity)[CockpitViewModel::class.java]
-        composeTestRule.runOnUiThread {
-            vm.updateSettings { it.copy(startupWelcomeEnabled = false) }
-        }
-        composeTestRule.waitUntil(timeoutMillis = 5_000L) {
-            Shadows.shadowOf(Looper.getMainLooper()).idle()
-            !vm.settings.value.startupWelcomeEnabled
-        }
-    }
-
-
-
     @get:Rule
     val composeTestRule = createAndroidComposeRule<MainActivity>()
 

@@ -33,6 +33,7 @@ import com.example.model.WheelPosition
 import com.example.ui.strings.CockpitStrings
 import com.example.ui.theme.CockpitColors
 import com.example.ui.theme.NumeralFormatter
+import kotlin.math.abs
 
 private data class TpmsHistoryPoint(val timestampMs: Long, val pressureBar: Double)
 

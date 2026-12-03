@@ -438,7 +438,11 @@ private fun FuelLogTab(
     }
     val totalCostLabel = when (lang) { AppLanguage.AR -> "إجمالي التكلفة"; AppLanguage.EN -> "Total cost"; AppLanguage.FA -> "هزینه کل" }
     val totalLitersLabel = when (lang) { AppLanguage.AR -> "إجمالي اللترات"; AppLanguage.EN -> "Fuel volume"; AppLanguage.FA -> "مجموع لیتر" }
-    val avgLabel = when (lang) { AppLanguage.AR -> "متوسط الاستهلاك"; AppLanguage.EN -> "Avg. consumption"; AppLanguage.FA -> "مصرف میانگین" }
+    val avgLabel = when (lang) {
+        AppLanguage.AR -> "الاستهلاك (لتر/100 كم)"
+        AppLanguage.EN -> "Consumption L/100km"
+        AppLanguage.FA -> "مصرف (لیتر/۱۰۰کم)"
+    }
     val costPerKmLabel = when (lang) { AppLanguage.AR -> "تكلفة الكيلومتر"; AppLanguage.EN -> "Cost per km"; AppLanguage.FA -> "هزینه هر کیلومتر" }
     val range30 = when (lang) { AppLanguage.AR -> "30 يوماً"; AppLanguage.EN -> "30 days"; AppLanguage.FA -> "۳۰ روز" }
     val range90 = when (lang) { AppLanguage.AR -> "90 يوماً"; AppLanguage.EN -> "90 days"; AppLanguage.FA -> "۹۰ روز" }
@@ -500,9 +504,9 @@ private fun FuelLogTab(
                 }
                 Text(
                     text = when (lang) {
-                        AppLanguage.AR -> "تُحسب كفاءة الاستهلاك بين تعبئتين كاملتين، وتُحسب تكلفة الكيلومتر من سجلات التكلفة والمسافة المسجلة."
-                        AppLanguage.EN -> "Consumption uses full-tank intervals. Cost/km uses recorded refill costs and odometer span."
-                        AppLanguage.FA -> "مصرف از فاصله بین دو باک کامل محاسبه می‌شود."
+                        AppLanguage.AR -> "يُحسب الاستهلاك من كل الوقود المعبأ بين تعبئتين كاملتين. وتُعرض التكاليف بالعملة التي تسجلها."
+                        AppLanguage.EN -> "Consumption includes all refills between full tanks. Costs use the same currency you enter."
+                        AppLanguage.FA -> "مصرف شامل سوخت‌گیری‌های بین دو باک کامل است؛ هزینه با همان واحد ورودی نمایش داده می‌شود."
                     },
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -536,7 +540,7 @@ private fun FuelLogTab(
                     )
                     FuelAnalyticsMetric(
                         label = totalLitersLabel,
-                        value = formatValue(analytics.totalLiters, " L"),
+                        value = if (analytics.entryCount > 0) formatValue(analytics.totalLiters, " L") else unavailableValue,
                         tag = "fuel_analytics_total_liters",
                         modifier = Modifier.weight(1f)
                     )
@@ -544,7 +548,7 @@ private fun FuelLogTab(
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                     FuelAnalyticsMetric(
                         label = avgLabel,
-                        value = analytics.averageConsumptionLPer100Km?.let { NumeralFormatter.formatDigits(String.format(Locale.US, "%.1f", it), settings.numeralStyle) + " L/100" } ?: unavailableValue,
+                        value = analytics.averageConsumptionLPer100Km?.let { NumeralFormatter.formatDigits(String.format(Locale.US, "%.1f", it), settings.numeralStyle) } ?: unavailableValue,
                         tag = "fuel_analytics_avg_consumption",
                         modifier = Modifier.weight(1f)
                     )

@@ -69,6 +69,7 @@ import com.example.model.MediaSourceType
 import com.example.model.MediaState
 import com.example.model.OdometerPreference
 import com.example.model.SeatbeltState
+import com.example.model.SignalStatus
 import com.example.model.SpeedUnit
 import com.example.model.TpmsWheelState
 import com.example.model.VehicleState
@@ -297,8 +298,10 @@ private fun LuxuryCockpitLayout(
     val (engineLabel, engineColor) = engineStatusLabel(vehicle, strings)
     val (beltLabel, beltColor) = seatbeltStatusLabel(vehicle, strings)
     val hasTpmsAlert = vehicle.tpms.hasLowOrAlertTire()
-    val tpmsReady = vehicle.tpms.wheels.any { it.isReady && it.pressureBar != null }
-    val tpmsCached = vehicle.tpms.wheels.any { it.isCached && it.pressureBar != null }
+    val tpmsReady = vehicle.tpms.wheels.all {
+        it.isReady && it.pressureBar != null && it.status == SignalStatus.LIVE
+    }
+    val tpmsCached = vehicle.tpms.wheels.all { it.isCached && it.pressureBar != null }
     val tpmsValue = when {
         hasTpmsAlert -> when (settings.language) {
             AppLanguage.AR -> "تنبيه"
@@ -318,12 +321,12 @@ private fun LuxuryCockpitLayout(
     val doorLabel = when {
         vehicle.handbrakeEngaged.value == true -> strings.handbrake
         vehicle.doors.anyOpenIncludingTrunk -> strings.doorOpenAlert
-        vehicle.doors.status.name == "LIVE" -> strings.doorsAllClosed
+        vehicle.doors.status == SignalStatus.LIVE -> strings.doorsAllClosed
         else -> strings.unavailable
     }
     val doorColor = when {
         vehicle.handbrakeEngaged.value == true || vehicle.doors.anyOpenIncludingTrunk -> CockpitColors.StatusWarning
-        vehicle.doors.status.name == "LIVE" -> CockpitColors.StatusGood
+        vehicle.doors.status == SignalStatus.LIVE -> CockpitColors.StatusGood
         else -> CockpitColors.StatusMuted
     }
 
@@ -448,7 +451,11 @@ private fun LuxuryCockpitLayout(
                             CompactVehicleStatusChip(
                                 icon = {
                                     Icon(
-                                        if (vehicle.centralLocked.value == true) Icons.Filled.Lock else Icons.Filled.LockOpen,
+                                        when (vehicle.centralLocked.value) {
+                                            true -> Icons.Filled.Lock
+                                            false -> Icons.Filled.LockOpen
+                                            null -> Icons.Filled.DirectionsCar
+                                        },
                                         contentDescription = null,
                                         tint = doorColor,
                                         modifier = Modifier.size(14.dp)

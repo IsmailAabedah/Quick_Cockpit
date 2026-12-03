@@ -328,7 +328,7 @@ fun AppDrawerScreen(
                                 verticalArrangement = Arrangement.spacedBy(5.dp)
                             ) {
                                 Row(
-                                    modifier = Modifier.fillMaxWidth().height(25.dp),
+                                    modifier = Modifier.fillMaxWidth().height(32.dp),
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
                                     if (app.isPinnedToDashboard) {
@@ -350,7 +350,7 @@ fun AppDrawerScreen(
                                     Spacer(Modifier.weight(1f))
                                     Box(
                                         modifier = Modifier
-                                            .size(28.dp)
+                                            .size(32.dp)
                                             .clip(CircleShape)
                                             .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.72f))
                                             .clickable { actionTarget = app }

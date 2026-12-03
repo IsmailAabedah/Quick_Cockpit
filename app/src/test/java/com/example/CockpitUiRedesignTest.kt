@@ -199,7 +199,7 @@ class CockpitUiRedesignTest {
         composeTestRule.onNodeWithTag("app_more_tools_install_apk").assertIsDisplayed()
 
         composeTestRule.onAllNodesWithTag("app_grid_options_button").assertCountEquals(0)
-        composeTestRule.onAllNodesWithTag("app_grid_item").onFirst()
+        composeTestRule.onAllNodesWithTag("app_grid_item")[0]
             .performTouchInput { longClick() }
         composeTestRule.waitForIdle()
         composeTestRule.onNodeWithTag("app_options_dialog").assertIsDisplayed()

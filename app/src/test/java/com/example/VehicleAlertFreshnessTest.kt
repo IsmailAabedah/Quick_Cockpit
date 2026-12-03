@@ -21,8 +21,10 @@ import com.example.model.VehicleState
 import com.example.vehicle.DiagnosticCenter
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -54,6 +56,7 @@ class VehicleAlertFreshnessTest {
     private fun close(harness: Harness) {
         Shadows.shadowOf(android.os.Looper.getMainLooper()).idle()
         harness.scope.cancel()
+        runBlocking { harness.scope.coroutineContext[Job]?.children?.forEach { it.join() } }
         harness.database.close()
     }
 

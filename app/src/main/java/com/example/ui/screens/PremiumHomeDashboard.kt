@@ -789,6 +789,7 @@ private fun NavigationTripHomeTile(
     onNavigate: (CockpitRoute) -> Unit,
     modifier: Modifier
 ) {
+    val compact = LocalCockpitMetrics.current.isCompactHeight
     val icon = remember(preferredNavApp?.packageName, preferredNavApp?.activityName) {
         preferredNavApp?.let { loadAppIcon(it.packageName, it.activityName) }
     }
@@ -796,11 +797,11 @@ private fun NavigationTripHomeTile(
     CockpitGlassCard(
         modifier = modifier.testTag("theme_nav_card"),
         accentColor = MaterialTheme.colorScheme.secondary,
-        contentPadding = 7.dp
+        contentPadding = if (compact) 5.dp else 7.dp
     ) {
         Column(
             modifier = Modifier.fillMaxSize().testTag("dashboard_nav_trip_tile"),
-            verticalArrangement = Arrangement.spacedBy(4.dp)
+            verticalArrangement = Arrangement.SpaceBetween
         ) {
             CockpitSectionHeader(
                 title = when (settings.language) {
@@ -820,22 +821,28 @@ private fun NavigationTripHomeTile(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
+                val iconBoxSize = if (compact) 28.dp else 34.dp
                 if (icon != null) {
                     Image(
                         bitmap = icon.asImageBitmap(),
                         contentDescription = preferredNavApp?.label,
                         contentScale = ContentScale.Fit,
-                        modifier = Modifier.size(34.dp).clip(RoundedCornerShape(9.dp))
+                        modifier = Modifier.size(iconBoxSize).clip(RoundedCornerShape(9.dp))
                     )
                 } else {
                     Box(
                         modifier = Modifier
-                            .size(34.dp)
+                            .size(iconBoxSize)
                             .clip(RoundedCornerShape(9.dp))
                             .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.16f)),
                         contentAlignment = Alignment.Center
                     ) {
-                        Icon(Icons.Filled.Navigation, null, tint = MaterialTheme.colorScheme.primary)
+                        Icon(
+                            Icons.Filled.Navigation,
+                            null,
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(if (compact) 16.dp else 20.dp)
+                        )
                     }
                 }
                 Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.Center) {
@@ -846,6 +853,8 @@ private fun NavigationTripHomeTile(
                             AppLanguage.EN -> "Navigation app"
                         },
                         style = MaterialTheme.typography.titleSmall,
+                        fontSize = if (compact) 13.sp else 14.sp,
+                        lineHeight = if (compact) 16.sp else 18.sp,
                         fontWeight = FontWeight.Bold,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
@@ -857,13 +866,16 @@ private fun NavigationTripHomeTile(
                             AppLanguage.EN -> "Tap to start guidance"
                         },
                         style = MaterialTheme.typography.labelSmall,
+                        fontSize = if (compact) 10.sp else 11.sp,
+                        lineHeight = if (compact) 13.sp else 15.sp,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
                 }
                 Box(
                     modifier = Modifier
-                        .size(32.dp)
+                        .size(if (compact) 28.dp else 32.dp)
                         .clip(CircleShape)
                         .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.38f))
                         .clickable { onNavigate(CockpitRoute.NAVIGATION) },
@@ -877,7 +889,7 @@ private fun NavigationTripHomeTile(
                             AppLanguage.EN -> "Navigation settings"
                         },
                         tint = if (connectivity.gpsHasFix) CockpitColors.StatusGood else CockpitColors.StatusWarning,
-                        modifier = Modifier.size(18.dp)
+                        modifier = Modifier.size(if (compact) 16.dp else 18.dp)
                     )
                 }
             }
@@ -907,6 +919,7 @@ private fun NavigationTripHomeTile(
                     value = NumeralFormatter.formatDigits(String.format(Locale.US, "%.1f", trip.distanceKm), settings.numeralStyle),
                     suffix = "كم",
                     semanticTag = "dashboard_trip_distance_metric",
+                    compact = compact,
                     modifier = Modifier.weight(1f)
                 )
                 CompactTripMetric(
@@ -914,6 +927,7 @@ private fun NavigationTripHomeTile(
                     value = NumeralFormatter.formatDigits(String.format(Locale.US, "%.0f", trip.averageSpeedKmh), settings.numeralStyle),
                     suffix = unitLabel,
                     semanticTag = "dashboard_trip_avg_speed_metric",
+                    compact = compact,
                     modifier = Modifier.weight(1f)
                 )
                 CompactTripMetric(
@@ -925,6 +939,7 @@ private fun NavigationTripHomeTile(
                     value = tripTimeValue,
                     suffix = null,
                     semanticTag = "dashboard_trip_time_metric",
+                    compact = compact,
                     modifier = Modifier.weight(1f)
                 )
             }
@@ -938,20 +953,22 @@ private fun CompactTripMetric(
     value: String,
     suffix: String?,
     semanticTag: String,
+    compact: Boolean = false,
     modifier: Modifier = Modifier
 ) {
     Column(
         modifier = modifier
             .clip(RoundedCornerShape(9.dp))
             .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.38f))
-            .padding(horizontal = 5.dp, vertical = 3.dp)
+            .padding(horizontal = 5.dp, vertical = if (compact) 2.dp else 3.dp)
             .testTag(semanticTag),
         verticalArrangement = Arrangement.Center
     ) {
         Text(
             label,
             style = MaterialTheme.typography.labelSmall,
-            fontSize = 10.sp,
+            fontSize = if (compact) 9.sp else 10.sp,
+            lineHeight = if (compact) 12.sp else 14.sp,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis
@@ -960,7 +977,8 @@ private fun CompactTripMetric(
             Text(
                 value,
                 style = MaterialTheme.typography.titleSmall,
-                fontSize = 14.sp,
+                fontSize = if (compact) 13.sp else 14.sp,
+                lineHeight = if (compact) 16.sp else 18.sp,
                 fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.onSurface,
                 maxLines = 1,
@@ -970,7 +988,8 @@ private fun CompactTripMetric(
                 Text(
                     suffix,
                     style = MaterialTheme.typography.labelSmall,
-                    fontSize = 10.sp,
+                    fontSize = if (compact) 9.sp else 10.sp,
+                    lineHeight = if (compact) 12.sp else 14.sp,
                     color = MaterialTheme.colorScheme.primary,
                     maxLines = 1
                 )

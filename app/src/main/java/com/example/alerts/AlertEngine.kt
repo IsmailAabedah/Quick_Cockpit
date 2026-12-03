@@ -15,6 +15,7 @@ import com.example.model.SeatbeltState
 import com.example.model.SignalStatus
 import com.example.model.SignalValue
 import com.example.model.VehicleState
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -344,39 +345,44 @@ class AlertEngine(
 
         if (newlyTriggered.isNotEmpty()) {
             scope.launch(Dispatchers.IO) {
-                newlyTriggered.forEach { a ->
-                    alertHistoryDao.insert(
-                        AlertHistoryEntity(
-                            timestampMs = nowMs,
-                            alertType = a.type.name,
-                            severity = a.severity.name,
-                            message = a.message,
-                            sourceSignal = if (a.isExperimental) "EXPERIMENTAL" else when (a.type) {
-                                AlertType.OVERSPEED -> vehicle.speedKmh.source.ifBlank { "UNKNOWN" }
-                                AlertType.DOOR_FL_OPEN,
-                                AlertType.DOOR_FR_OPEN,
-                                AlertType.DOOR_RL_OPEN,
-                                AlertType.DOOR_RR_OPEN,
-                                AlertType.TRUNK_OPEN,
-                                AlertType.DANGEROUS_DOOR_WHILE_MOVING,
-                                AlertType.DANGEROUS_TRUNK_WHILE_MOVING,
-                                AlertType.ENGINE_RUNNING_DOOR_OPEN -> "CAN564"
-                                AlertType.TPMS_LOW_PRESSURE,
-                                AlertType.TPMS_HIGH_PRESSURE,
-                                AlertType.TPMS_HIGH_TEMP,
-                                AlertType.TPMS_LEAK,
-                                AlertType.TPMS_SENSOR_ERROR,
-                                AlertType.TPMS_LOW_BATTERY -> "CAN1042+1043"
-                                AlertType.TRANSMISSION_WARNING -> "CAN1218"
-                                AlertType.HANDBRAKE_WHILE_MOVING -> "CAN564+${vehicle.speedKmh.source}"
-                                AlertType.DRIVER_SEATBELT_UNBUCKLED,
-                                AlertType.DANGEROUS_SEATBELT_WHILE_MOVING -> "CAN564+${vehicle.speedKmh.source}"
-                                AlertType.LIGHTS_LEFT_ON -> "CAN963+577"
-                                AlertType.REMOTE_KEY_LEFT_EXPERIMENTAL -> "EXPERIMENTAL"
-                                AlertType.MAINTENANCE_DUE -> "LOCAL"
-                            }
+                try {
+                    newlyTriggered.forEach { a ->
+                        alertHistoryDao.insert(
+                            AlertHistoryEntity(
+                                timestampMs = nowMs,
+                                alertType = a.type.name,
+                                severity = a.severity.name,
+                                message = a.message,
+                                sourceSignal = if (a.isExperimental) "EXPERIMENTAL" else when (a.type) {
+                                    AlertType.OVERSPEED -> vehicle.speedKmh.source.ifBlank { "UNKNOWN" }
+                                    AlertType.DOOR_FL_OPEN,
+                                    AlertType.DOOR_FR_OPEN,
+                                    AlertType.DOOR_RL_OPEN,
+                                    AlertType.DOOR_RR_OPEN,
+                                    AlertType.TRUNK_OPEN,
+                                    AlertType.DANGEROUS_DOOR_WHILE_MOVING,
+                                    AlertType.DANGEROUS_TRUNK_WHILE_MOVING,
+                                    AlertType.ENGINE_RUNNING_DOOR_OPEN -> "CAN564"
+                                    AlertType.TPMS_LOW_PRESSURE,
+                                    AlertType.TPMS_HIGH_PRESSURE,
+                                    AlertType.TPMS_HIGH_TEMP,
+                                    AlertType.TPMS_LEAK,
+                                    AlertType.TPMS_SENSOR_ERROR,
+                                    AlertType.TPMS_LOW_BATTERY -> "CAN1042+1043"
+                                    AlertType.TRANSMISSION_WARNING -> "CAN1218"
+                                    AlertType.HANDBRAKE_WHILE_MOVING -> "CAN564+${vehicle.speedKmh.source}"
+                                    AlertType.DRIVER_SEATBELT_UNBUCKLED,
+                                    AlertType.DANGEROUS_SEATBELT_WHILE_MOVING -> "CAN564+${vehicle.speedKmh.source}"
+                                    AlertType.LIGHTS_LEFT_ON -> "CAN963+577"
+                                    AlertType.REMOTE_KEY_LEFT_EXPERIMENTAL -> "EXPERIMENTAL"
+                                    AlertType.MAINTENANCE_DUE -> "LOCAL"
+                                }
+                            )
                         )
-                    )
+                    }
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (_: Throwable) {
                 }
             }
         }

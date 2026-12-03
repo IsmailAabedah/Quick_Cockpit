@@ -48,6 +48,8 @@ import com.example.model.AppInfo
 import com.example.model.AppLanguage
 import com.example.ui.components.CockpitSegmentedTab
 import com.example.ui.components.LocalCockpitMetrics
+import com.example.ui.strings.AppDrawerLabels
+import com.example.ui.strings.appDrawerLabels
 import com.example.ui.strings.CockpitStrings
 
 @Composable
@@ -70,6 +72,7 @@ fun AppDrawerScreen(
     modifier: Modifier = Modifier
 ) {
     val compact = LocalCockpitMetrics.current.isCompactHeadUnit
+    val drawerLabels = appDrawerLabels(language)
     var search by remember { mutableStateOf("") }
     var isGrid by remember { mutableStateOf(true) }
     var showFactoryApps by remember { mutableStateOf(true) }
@@ -171,7 +174,7 @@ fun AppDrawerScreen(
                 onClick = { selectedFilter = "FAV" }
             )
             CockpitSegmentedTab(
-                label = strings.recentApps,
+                label = drawerLabels.recentApps,
                 selected = selectedFilter == "RECENT",
                 onClick = { selectedFilter = "RECENT" },
                 modifier = Modifier.testTag("app_filter_recent"),
@@ -190,6 +193,7 @@ fun AppDrawerScreen(
 
         AppDrawerToolsRow(
             strings = strings,
+            labels = drawerLabels,
             onLaunchPhoneLink = onLaunchPhoneLink,
             onOpenFileManager = onOpenFileManager,
             onOpenBrowser = onOpenBrowser,
@@ -205,6 +209,7 @@ fun AppDrawerScreen(
             search = search,
             selectedFilter = selectedFilter,
             strings = strings,
+            labels = drawerLabels,
             loadAppIcon = loadAppIcon,
             onLaunchApp = onLaunchApp,
             onToggleFavorite = onToggleFavorite,

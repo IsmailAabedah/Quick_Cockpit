@@ -82,12 +82,13 @@ class CockpitUiRedesignTest {
         composeTestRule.waitUntil(timeoutMillis = 5_000L) {
             Shadows.shadowOf(Looper.getMainLooper()).idle()
             vm.settings.value.layout == DashboardLayoutType.LUXURY_COCKPIT &&
-                composeTestRule.onAllNodesWithTag("dashboard_tpms_alert").fetchSemanticsNodes().isNotEmpty()
+                vm.vehicleState.value.tpms.wheels.any { it.hasWarning || it.pressureStatus in 1..4 }
         }
         composeTestRule.onNodeWithTag("dashboard_tpms_alert").assertDoesNotExist()
         composeTestRule.onNodeWithTag("dashboard_nav_trip_tile").assertIsDisplayed()
         composeTestRule.onNodeWithTag("dashboard_vehicle_tile").assertIsDisplayed()
         composeTestRule.onNodeWithTag("media_source_radio").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("media_source_usb_music").assertIsDisplayed()
     }
 
     @Test

@@ -1,6 +1,7 @@
 package com.example
 
 import android.os.Looper
+import androidx.activity.compose.setContent
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertCountEquals
@@ -45,7 +46,7 @@ class CockpitUiRedesignTest {
             isFactoryZhongHong = false
         )
 
-        composeTestRule.setContent {
+        composeTestRule.activity.setContent {
             MaterialTheme {
                 AppDrawerScreen(
                     apps = listOf(testApp),

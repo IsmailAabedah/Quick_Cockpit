@@ -31,6 +31,7 @@ class CockpitUiRedesignTest {
         composeTestRule.onNodeWithTag("nav_navigation").assertIsDisplayed().performClick()
         composeTestRule.waitForIdle()
         composeTestRule.onNodeWithTag("nav_hub_launch_btn").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("nav_destination_search").assertIsDisplayed()
     }
 
     @Test

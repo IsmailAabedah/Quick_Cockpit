@@ -203,7 +203,11 @@ class VehicleLogicAndMcuTest {
             powerMode = SignalValue(PowerMode.IGNITION_ON, SignalStatus.LIVE, 10_000L),
             speedKmh = SignalValue(22, SignalStatus.LIVE, 10_000L),
             gear = SignalValue(GearPosition.D, SignalStatus.LIVE, 10_000L),
-            doors = DoorsState(frontLeft = DoorOpenState.OPEN),
+            doors = DoorsState(
+                frontLeft = DoorOpenState.OPEN,
+                updatedAtMs = 10_000L,
+                status = SignalStatus.LIVE
+            ),
             driverSeatbelt = SignalValue(SeatbeltState.UNBUCKLED, SignalStatus.LIVE, 10_000L),
             handbrakeEngaged = SignalValue(true, SignalStatus.LIVE, 10_000L),
             lastCanUpdateMs = 9_500L
@@ -255,37 +259,48 @@ class VehicleLogicAndMcuTest {
             powerMode = SignalValue(PowerMode.IGNITION_ON, SignalStatus.LIVE, 10_000L),
             speedKmh = SignalValue(18, SignalStatus.LIVE, 10_000L),
             gear = SignalValue(GearPosition.D, SignalStatus.LIVE, 10_000L),
-            doors = DoorsState(frontLeft = DoorOpenState.OPEN, trunk = DoorOpenState.OPEN),
+            doors = DoorsState(
+                frontLeft = DoorOpenState.OPEN,
+                trunk = DoorOpenState.OPEN,
+                updatedAtMs = 10_000L,
+                status = SignalStatus.LIVE
+            ),
             lastCanUpdateMs = 10_000L
+        )
+        fun freshAt(timestampMs: Long) = movingDoorAndTrunk.copy(
+            powerMode = SignalValue(PowerMode.IGNITION_ON, SignalStatus.LIVE, timestampMs),
+            speedKmh = SignalValue(18, SignalStatus.LIVE, timestampMs),
+            gear = SignalValue(GearPosition.D, SignalStatus.LIVE, timestampMs),
+            doors = movingDoorAndTrunk.doors.copy(updatedAtMs = timestampMs)
         )
 
         // Default cooldown is 5s
         assertEquals(5, settings.dangerRepeatCooldownSec)
 
         // t=10s -> door moving plays immediately
-        engine.evaluate(movingDoorAndTrunk, settings, BtCallPhase.IDLE, nowMs = 10_000L)
+        engine.evaluate(freshAt(10_000L), settings, BtCallPhase.IDLE, nowMs = 10_000L)
         assertEquals(1, audio.playClipCalls)
         assertEquals(ArabicAudioClip.DANGER_DOOR_MOVING.rawResId, audio.lastPlayedRawResId)
 
         // t=13s -> release previous audio & evaluate -> trunk moving plays next without re-playing door prematurely
         audio.releasePlayerAndFocus()
-        engine.evaluate(movingDoorAndTrunk.copy(lastCanUpdateMs = 13_000L), settings, BtCallPhase.IDLE, nowMs = 13_000L)
+        engine.evaluate(freshAt(13_000L), settings, BtCallPhase.IDLE, nowMs = 13_000L)
         assertEquals(2, audio.playClipCalls)
         assertEquals(ArabicAudioClip.DANGER_TRUNK_MOVING.rawResId, audio.lastPlayedRawResId)
 
         // t=14s -> both within 5s cooldown -> silent
         audio.releasePlayerAndFocus()
-        engine.evaluate(movingDoorAndTrunk.copy(lastCanUpdateMs = 14_000L), settings, BtCallPhase.IDLE, nowMs = 14_000L)
+        engine.evaluate(freshAt(14_000L), settings, BtCallPhase.IDLE, nowMs = 14_000L)
         assertEquals(2, audio.playClipCalls)
 
         // t=15s (5s after door at 10s) -> door moving repeats!
-        engine.evaluate(movingDoorAndTrunk.copy(lastCanUpdateMs = 15_000L), settings, BtCallPhase.IDLE, nowMs = 15_000L)
+        engine.evaluate(freshAt(15_000L), settings, BtCallPhase.IDLE, nowMs = 15_000L)
         assertEquals(3, audio.playClipCalls)
         assertEquals(ArabicAudioClip.DANGER_DOOR_MOVING.rawResId, audio.lastPlayedRawResId)
 
         // t=18s (5s after trunk at 13s) -> trunk moving repeats!
         audio.releasePlayerAndFocus()
-        engine.evaluate(movingDoorAndTrunk.copy(lastCanUpdateMs = 18_000L), settings, BtCallPhase.IDLE, nowMs = 18_000L)
+        engine.evaluate(freshAt(18_000L), settings, BtCallPhase.IDLE, nowMs = 18_000L)
         assertEquals(4, audio.playClipCalls)
         assertEquals(ArabicAudioClip.DANGER_TRUNK_MOVING.rawResId, audio.lastPlayedRawResId)
 
@@ -364,7 +379,17 @@ class VehicleLogicAndMcuTest {
         assertEquals(1, audio.playClipCalls)
 
         // After cooldown (>= 15s later at 28_000ms with fresh CAN) -> critical repeat audio plays once more
-        engine.evaluate(movingFast.copy(lastCanUpdateMs = 28_000L), settings, BtCallPhase.IDLE, nowMs = 28_000L)
+        engine.evaluate(
+            movingFast.copy(
+                powerMode = SignalValue(PowerMode.IGNITION_ON, SignalStatus.LIVE, 28_000L),
+                speedKmh = SignalValue(12, SignalStatus.LIVE, 28_000L),
+                gear = SignalValue(GearPosition.D, SignalStatus.LIVE, 28_000L),
+                driverSeatbelt = SignalValue(SeatbeltState.UNBUCKLED, SignalStatus.LIVE, 28_000L)
+            ),
+            settings,
+            BtCallPhase.IDLE,
+            nowMs = 28_000L
+        )
         assertEquals(2, audio.playClipCalls)
         Shadows.shadowOf(Looper.getMainLooper()).idle()
         scope.cancel()
@@ -822,6 +847,7 @@ class VehicleLogicAndMcuTest {
             driverSeatbelt = SignalValue(SeatbeltState.UNBUCKLED, SignalStatus.LIVE, 10_000L),
             handbrakeEngaged = SignalValue(true, SignalStatus.LIVE, 10_000L),
             transmissionWarning = SignalValue(true, SignalStatus.LIVE, 10_000L),
+            pepsCandidates = com.example.model.PepsCandidateSnapshot(updatedAtMs = 10_000L),
             remoteKeyLeftWarningActive = true,
             tpms = TpmsState(
                 systemConfigured = true,

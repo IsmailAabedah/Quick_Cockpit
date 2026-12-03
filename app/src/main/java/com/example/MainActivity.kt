@@ -148,10 +148,10 @@ class MainActivity : ComponentActivity() {
 @Composable
 fun CockpitRoot(viewModel: CockpitViewModel) {
     val settings by viewModel.settings.collectAsStateWithLifecycle()
-    val appContext = LocalContext.current
+    val permissionContext = LocalContext.current
     var hasGpsPermission by remember {
         androidx.compose.runtime.mutableStateOf(
-            ContextCompat.checkSelfPermission(appContext, Manifest.permission.ACCESS_FINE_LOCATION) ==
+            ContextCompat.checkSelfPermission(permissionContext, Manifest.permission.ACCESS_FINE_LOCATION) ==
                 PackageManager.PERMISSION_GRANTED
         )
     }

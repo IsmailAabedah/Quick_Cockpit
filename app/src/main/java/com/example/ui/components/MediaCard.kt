@@ -295,7 +295,7 @@ fun MediaCard(
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
-                            if (subtitle.isNotBlank()) {
+                            if (subtitle.isNotBlank() && !ultraCompact) {
                                 Text(
                                     text = subtitle,
                                     style = MaterialTheme.typography.labelMedium,

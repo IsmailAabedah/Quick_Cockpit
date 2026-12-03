@@ -141,7 +141,7 @@ fun MediaCard(
         val widthDp = maxWidth.value
         val heightDp = maxHeight.value
         val compact = widthDp < 240f || heightDp < 165f
-        val ultraCompact = widthDp < 190f || heightDp < 128f
+        val ultraCompact = widthDp < 190f || heightDp < 140f
         val padding = when {
             ultraCompact -> 5.dp
             compact -> 6.dp
@@ -176,7 +176,7 @@ fun MediaCard(
         ) {
             Column(
                 modifier = Modifier.fillMaxSize(),
-                verticalArrangement = Arrangement.spacedBy(if (ultraCompact) 3.dp else 5.dp)
+                verticalArrangement = Arrangement.spacedBy(if (ultraCompact) 3.dp else if (compact) 4.dp else 5.dp)
             ) {
                 Row(
                     modifier = Modifier
@@ -274,6 +274,16 @@ fun MediaCard(
                                 color = if (mediaState.isPlaying) CockpitColors.StatusGood else MaterialTheme.colorScheme.onSurfaceVariant,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                        if (mediaState.isPlaying && subtitle != strings.liveBadge) {
+                            Text(
+                                text = strings.liveBadge,
+                                fontSize = 9.sp,
+                                lineHeight = 11.sp,
+                                color = CockpitColors.StatusGood,
+                                fontWeight = FontWeight.Bold,
+                                maxLines = 1
                             )
                         }
                         if (mediaState.activeSource == MediaSourceType.BLUETOOTH_MUSIC && mediaState.btConnected && mediaState.title.isBlank() && mediaState.artist.isBlank()) {

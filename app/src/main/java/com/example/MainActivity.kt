@@ -373,7 +373,6 @@ fun CockpitRoot(viewModel: CockpitViewModel) {
                                             loadAppIcon = { pkg, act -> viewModel.loadAppIconBitmap(pkg, act) },
                                             onLaunchPreferredNav = { viewModel.launchPreferredNavigation() },
                                             onSelectPreferredNav = { viewModel.selectPreferredNavPackage(it) },
-                                            onLaunchNavApp = { viewModel.launchApp(it) },
                                             onLaunchPhoneLink = { viewModel.launchEasyConnected(7) },
                                             onOpenGpsSettings = { viewModel.openLocationSettings() },
                                             onLaunchSearch = { query, lat, lon -> viewModel.launchNavigationSearch(query, lat, lon) },

@@ -532,14 +532,10 @@ private fun HomeCockpitCustomizationCard(
                         enabled = key != "speed" && enabled && index > 0,
                         modifier = Modifier.size(28.dp)
                     ) {
-                        Icon(
-                            androidx.compose.material.icons.Icons.Filled.ArrowUpward,
-                            contentDescription = when (lang) {
-                                com.example.model.AppLanguage.AR -> "تحريك للأعلى"
-                                com.example.model.AppLanguage.FA -> "انتقال به بالا"
-                                com.example.model.AppLanguage.EN -> "Move up"
-                            },
-                            modifier = Modifier.size(15.dp)
+                        Text(
+                            text = "↑",
+                            style = MaterialTheme.typography.titleMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
                     IconButton(
@@ -555,14 +551,10 @@ private fun HomeCockpitCustomizationCard(
                         enabled = key != "speed" && enabled && index >= 0 && index < activeOrder.lastIndex,
                         modifier = Modifier.size(28.dp)
                     ) {
-                        Icon(
-                            androidx.compose.material.icons.Icons.Filled.ArrowDownward,
-                            contentDescription = when (lang) {
-                                com.example.model.AppLanguage.AR -> "تحريك للأسفل"
-                                com.example.model.AppLanguage.FA -> "انتقال به پایین"
-                                com.example.model.AppLanguage.EN -> "Move down"
-                            },
-                            modifier = Modifier.size(15.dp)
+                        Text(
+                            text = "↓",
+                            style = MaterialTheme.typography.titleMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
                     Switch(

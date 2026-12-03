@@ -55,6 +55,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.example.model.AppInfo
 import com.example.ui.components.CockpitGlassCard
+import com.example.ui.strings.AppDrawerLabels
 import com.example.ui.strings.CockpitStrings
 import com.example.ui.theme.CockpitColors
 import kotlinx.coroutines.Dispatchers
@@ -69,6 +70,7 @@ internal fun AppDrawerAppsContent(
     search: String,
     selectedFilter: String,
     strings: CockpitStrings,
+    labels: AppDrawerLabels,
     loadAppIcon: (String, String) -> Bitmap?,
     onLaunchApp: (AppInfo) -> Unit,
     onToggleFavorite: (AppInfo) -> Unit,
@@ -79,10 +81,10 @@ internal fun AppDrawerAppsContent(
 ) {
     if (apps.isEmpty()) {
         val emptyHint = when {
-            search.isNotBlank() -> strings.noSearchResultsHint
-            selectedFilter == "FAV" -> strings.noFavoriteAppsHint
-            selectedFilter == "RECENT" -> strings.noRecentAppsHint
-            else -> strings.noMatchingAppsHint
+            search.isNotBlank() -> labels.noSearchResultsHint
+            selectedFilter == "FAV" -> labels.noFavoriteAppsHint
+            selectedFilter == "RECENT" -> labels.noRecentAppsHint
+            else -> labels.noMatchingAppsHint
         }
         CockpitGlassCard(modifier = modifier.testTag("app_empty_state")) {
             Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -114,6 +116,7 @@ internal fun AppDrawerAppsContent(
             apps = apps,
             compact = compact,
             strings = strings,
+            labels = labels,
             loadAppIcon = loadAppIcon,
             onLaunchApp = onLaunchApp,
             onOpenOptions = onOpenOptions,
@@ -139,6 +142,7 @@ private fun AppDrawerGrid(
     apps: List<AppInfo>,
     compact: Boolean,
     strings: CockpitStrings,
+    labels: AppDrawerLabels,
     loadAppIcon: (String, String) -> Bitmap?,
     onLaunchApp: (AppInfo) -> Unit,
     onOpenOptions: (AppInfo) -> Unit,
@@ -197,7 +201,7 @@ private fun AppDrawerGrid(
                                 .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.72f))
                                 .clickable { onOpenOptions(app) }
                                 .semantics {
-                                    contentDescription = strings.appOptionsLabel
+                                    contentDescription = labels.appOptionsLabel
                                     role = Role.Button
                                 }
                                 .testTag("app_grid_options_button"),

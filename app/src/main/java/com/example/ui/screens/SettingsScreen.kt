@@ -112,6 +112,8 @@ fun SettingsScreen(
     onClearTrips: () -> Unit,
     onClearAlerts: () -> Unit,
     onResetSettings: () -> Unit,
+    onExportSettingsBackup: () -> Unit,
+    onImportSettingsBackup: () -> Unit,
     vehicleIlluminationOn: Boolean = false,
     hasLiveIlluminationSignal: Boolean = false,
     logicSourceId: Int = 4096,
@@ -386,7 +388,9 @@ fun SettingsScreen(
                             onUpdateSettings = onUpdateSettings,
                             onClearTrips = onClearTrips,
                             onClearAlerts = onClearAlerts,
-                            onResetSettings = onResetSettings
+                            onResetSettings = onResetSettings,
+                            onExportSettingsBackup = onExportSettingsBackup,
+                            onImportSettingsBackup = onImportSettingsBackup
                         )
                     }
                     Spacer(Modifier.height(4.dp))

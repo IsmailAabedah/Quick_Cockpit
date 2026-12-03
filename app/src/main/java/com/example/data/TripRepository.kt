@@ -24,6 +24,19 @@ import kotlinx.coroutines.launch
  * Calculates average trip speed over the same elapsed duration shown by the live trip counter.
  * Ignition time remains a lower-bound fallback when the wall clock is behind or unavailable.
  */
+internal fun calculateTripElapsedSeconds(
+    ignitionElapsedSec: Long,
+    tripStartTimeMs: Long,
+    nowMs: Long
+): Long {
+    val elapsedFromStartSec = if (tripStartTimeMs > 0L && nowMs >= tripStartTimeMs) {
+        (nowMs - tripStartTimeMs) / 1_000L
+    } else {
+        0L
+    }
+    return maxOf(ignitionElapsedSec.coerceAtLeast(0L), elapsedFromStartSec)
+}
+
 internal fun calculateTripAverageSpeedKmh(
     distanceKm: Double,
     ignitionElapsedSec: Long,
@@ -31,13 +44,7 @@ internal fun calculateTripAverageSpeedKmh(
     nowMs: Long
 ): Double {
     if (!distanceKm.isFinite() || distanceKm <= 0.0) return 0.0
-
-    val elapsedFromStartSec = if (tripStartTimeMs > 0L && nowMs >= tripStartTimeMs) {
-        (nowMs - tripStartTimeMs) / 1_000L
-    } else {
-        0L
-    }
-    val elapsedSeconds = maxOf(ignitionElapsedSec.coerceAtLeast(0L), elapsedFromStartSec)
+    val elapsedSeconds = calculateTripElapsedSeconds(ignitionElapsedSec, tripStartTimeMs, nowMs)
     if (elapsedSeconds <= 0L) return 0.0
 
     val average = distanceKm * 3_600.0 / elapsedSeconds
@@ -365,14 +372,20 @@ class TripRepository(
     private suspend fun endCurrentTrip() {
         val trip = activeTripEntity ?: return
         val endedAtMs = System.currentTimeMillis()
-        val finalAverageSpeedKmh = calculateTripAverageSpeedKmh(
-            distanceKm = trip.distanceKm,
+        val finalElapsedSeconds = calculateTripElapsedSeconds(
             ignitionElapsedSec = trip.ignitionDurationSec,
             tripStartTimeMs = trip.startTimeMs,
             nowMs = endedAtMs
         )
+        val finalAverageSpeedKmh = calculateTripAverageSpeedKmh(
+            distanceKm = trip.distanceKm,
+            ignitionElapsedSec = finalElapsedSeconds,
+            tripStartTimeMs = 0L,
+            nowMs = 0L
+        )
         val closed = trip.copy(
             endTimeMs = endedAtMs,
+            ignitionDurationSec = finalElapsedSeconds,
             averageSpeedKmh = finalAverageSpeedKmh,
             isActive = false
         )
@@ -380,6 +393,7 @@ class TripRepository(
         activeTripEntity = null
         _liveTrip.value = _liveTrip.value.copy(
             isActive = false,
+            ignitionElapsedSec = finalElapsedSeconds,
             averageSpeedKmh = finalAverageSpeedKmh
         )
     }

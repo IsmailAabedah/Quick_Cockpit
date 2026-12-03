@@ -546,6 +546,7 @@ private fun UsbTab(
             onOpenFactory = onOpenFactory,
             onStop = onStop,
             showSourceSwitcher = false,
+            transportTagPrefix = "usb",
             modifier = Modifier.fillMaxWidth().height(if (metrics.isCompactHeadUnit) 140.dp else 166.dp)
         )
         Row(
@@ -681,6 +682,7 @@ private fun BluetoothAndLinkTab(
                 onOpenFactory = onOpenFactoryBtMusic,
                 onStop = onStop,
                 showSourceSwitcher = false,
+                transportTagPrefix = "bt",
                 modifier = Modifier.weight(1f).fillMaxWidth()
             )
             Button(

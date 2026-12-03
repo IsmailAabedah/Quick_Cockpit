@@ -4,6 +4,7 @@ import android.app.Application
 import android.content.Intent
 import android.graphics.Bitmap
 import android.media.AudioManager
+import android.net.Uri
 import android.os.Build
 import android.provider.Settings
 import androidx.core.content.FileProvider
@@ -21,6 +22,7 @@ import com.example.model.BtCallPhase
 import com.example.model.BtControlRoute
 import com.example.model.DashboardLayoutType
 import com.example.model.GearPosition
+import com.example.model.EngineRunningState
 import com.example.model.LauncherSettings
 import com.example.model.MediaSourceType
 import com.example.model.SteeringButtonAction
@@ -102,6 +104,10 @@ class CockpitViewModel(application: Application) : AndroidViewModel(application)
     private val _screensaverVisible = MutableStateFlow(false)
     val screensaverVisible: StateFlow<Boolean> = _screensaverVisible.asStateFlow()
 
+    private val _welcomeVisible = MutableStateFlow(false)
+    val welcomeVisible: StateFlow<Boolean> = _welcomeVisible.asStateFlow()
+    private var welcomeShownForCurrentIgnition = false
+
     private val _toastMessage = MutableSharedFlow<String>(extraBufferCapacity = 8)
     val toastMessage = _toastMessage.asSharedFlow()
 
@@ -152,6 +158,21 @@ class CockpitViewModel(application: Application) : AndroidViewModel(application)
                 app.tripRepository.onVehicleUpdate(v, c, s)
                 app.alertEngine.evaluate(v, s, m.btCallPhase)
                 syncFloatingReturnVisibility(s, v.isInReverse, m.btCallPhase, fg)
+
+                if (v.engineRunning.isUsable) {
+                    if (v.engineRunning.value == EngineRunningState.STOPPED) {
+                        welcomeShownForCurrentIgnition = false
+                        _welcomeVisible.value = false
+                    } else if (v.engineRunning.value == EngineRunningState.RUNNING && !welcomeShownForCurrentIgnition) {
+                        welcomeShownForCurrentIgnition = true
+                        _welcomeVisible.value = s.startupWelcomeEnabled &&
+                            !v.isInReverse &&
+                            m.btCallPhase != BtCallPhase.OUTGOING_OR_ACTIVE
+                    }
+                }
+                if (v.isInReverse || m.btCallPhase == BtCallPhase.OUTGOING_OR_ACTIVE) {
+                    _welcomeVisible.value = false
+                }
 
                 val lockSig = Triple(s.preventAutoBrightnessDim, s.lockedBrightnessLevel, v.isIlluminationOn)
                 if (lastAppliedLockState != lockSig) {
@@ -388,6 +409,13 @@ class CockpitViewModel(application: Application) : AndroidViewModel(application)
         if (_screensaverVisible.value) {
             _screensaverVisible.value = false
         }
+        if (_welcomeVisible.value) {
+            _welcomeVisible.value = false
+        }
+    }
+
+    fun dismissWelcome() {
+        _welcomeVisible.value = false
     }
 
     fun showScreensaver() {
@@ -750,6 +778,51 @@ class CockpitViewModel(application: Application) : AndroidViewModel(application)
     }
 
     fun deleteFuelLog(id: Long) = viewModelScope.launch { app.tripRepository.deleteFuelLog(id) }
+
+    fun exportSettingsBackup(uri: Uri) {
+        viewModelScope.launch(Dispatchers.IO) {
+            try {
+                val json = app.settingsRepository.exportBackupJson()
+                val output = app.contentResolver.openOutputStream(uri, "wt")
+                    ?: throw IllegalStateException("Could not open destination")
+                output.bufferedWriter(Charsets.UTF_8).use { it.write(json) }
+                _toastMessage.tryEmit(when (settings.value.language) {
+                    com.example.model.AppLanguage.AR -> "تم تصدير نسخة إعدادات اللانشر بنجاح"
+                    com.example.model.AppLanguage.EN -> "Launcher settings backup exported"
+                    com.example.model.AppLanguage.FA -> "نسخه پشتیبان تنظیمات صادر شد"
+                })
+            } catch (t: Throwable) {
+                _toastMessage.tryEmit(when (settings.value.language) {
+                    com.example.model.AppLanguage.AR -> "تعذر تصدير الإعدادات: ${t.message ?: "خطأ غير معروف"}"
+                    com.example.model.AppLanguage.EN -> "Settings export failed: ${t.message ?: "Unknown error"}"
+                    com.example.model.AppLanguage.FA -> "خطا در خروجی تنظیمات: ${t.message ?: "خطای نامشخص"}"
+                })
+            }
+        }
+    }
+
+    fun importSettingsBackup(uri: Uri) {
+        viewModelScope.launch(Dispatchers.IO) {
+            try {
+                val input = app.contentResolver.openInputStream(uri)
+                    ?: throw IllegalStateException("Could not open backup")
+                val bytes = input.use { it.readBytes() }
+                require(bytes.isNotEmpty() && bytes.size <= 1_000_000) { "Invalid backup file size" }
+                app.settingsRepository.importBackupJson(String(bytes, Charsets.UTF_8))
+                _toastMessage.tryEmit(when (settings.value.language) {
+                    com.example.model.AppLanguage.AR -> "تمت استعادة إعدادات اللانشر بنجاح"
+                    com.example.model.AppLanguage.EN -> "Launcher settings restored successfully"
+                    com.example.model.AppLanguage.FA -> "تنظیمات لانچر با موفقیت بازیابی شد"
+                })
+            } catch (t: Throwable) {
+                _toastMessage.tryEmit(when (settings.value.language) {
+                    com.example.model.AppLanguage.AR -> "تعذرت استعادة الإعدادات: ${t.message ?: "ملف غير صالح"}"
+                    com.example.model.AppLanguage.EN -> "Settings restore failed: ${t.message ?: "Invalid file"}"
+                    com.example.model.AppLanguage.FA -> "بازیابی تنظیمات ناموفق بود: ${t.message ?: "فایل نامعتبر"}"
+                })
+            }
+        }
+    }
 
     fun updateMaintenanceItem(item: MaintenanceEntity) {
         viewModelScope.launch(Dispatchers.IO) { app.maintenanceRepository.updateItem(item) }

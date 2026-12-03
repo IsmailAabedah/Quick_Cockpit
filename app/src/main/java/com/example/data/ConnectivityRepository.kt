@@ -99,9 +99,14 @@ class ConnectivityRepository(
             }
 
             val previous = _state.value
-            if (previous.gpsLocationUpdatedAtMs > fixAtMs &&
-                GpsFreshnessPolicy.isFresh(previous.gpsLocationUpdatedAtMs, nowWallMs)
-            ) return
+            fun mayReplace(previousFixAtMs: Long): Boolean =
+                previousFixAtMs <= 0L ||
+                    fixAtMs >= previousFixAtMs ||
+                    !GpsFreshnessPolicy.isFresh(previousFixAtMs, nowWallMs)
+
+            val acceptSpeed = mayReplace(previous.gpsSpeedUpdatedAtMs)
+            val acceptBearing = mayReplace(previous.gpsBearingUpdatedAtMs)
+            val acceptLocation = mayReplace(previous.gpsLocationUpdatedAtMs)
 
             val hasCoordinates = location.latitude.isFinite() &&
                 location.longitude.isFinite() &&
@@ -115,14 +120,34 @@ class ConnectivityRepository(
             ) location.bearing else null
 
             _state.value = previous.copy(
-                gpsHasFix = hasCoordinates,
-                gpsSpeedKmh = kmh,
-                gpsSpeedUpdatedAtMs = if (kmh != null) fixAtMs else 0L,
-                gpsBearingDeg = bearing,
-                gpsBearingUpdatedAtMs = if (bearing != null) fixAtMs else 0L,
-                gpsLatitude = if (hasCoordinates) location.latitude else null,
-                gpsLongitude = if (hasCoordinates) location.longitude else null,
-                gpsLocationUpdatedAtMs = if (hasCoordinates) fixAtMs else 0L
+                gpsHasFix = if (acceptLocation) hasCoordinates else previous.gpsHasFix,
+                gpsSpeedKmh = if (acceptSpeed) kmh else previous.gpsSpeedKmh,
+                gpsSpeedUpdatedAtMs = when {
+                    !acceptSpeed -> previous.gpsSpeedUpdatedAtMs
+                    kmh != null -> fixAtMs
+                    else -> 0L
+                },
+                gpsBearingDeg = if (acceptBearing) bearing else previous.gpsBearingDeg,
+                gpsBearingUpdatedAtMs = when {
+                    !acceptBearing -> previous.gpsBearingUpdatedAtMs
+                    bearing != null -> fixAtMs
+                    else -> 0L
+                },
+                gpsLatitude = when {
+                    !acceptLocation -> previous.gpsLatitude
+                    hasCoordinates -> location.latitude
+                    else -> null
+                },
+                gpsLongitude = when {
+                    !acceptLocation -> previous.gpsLongitude
+                    hasCoordinates -> location.longitude
+                    else -> null
+                },
+                gpsLocationUpdatedAtMs = when {
+                    !acceptLocation -> previous.gpsLocationUpdatedAtMs
+                    hasCoordinates -> fixAtMs
+                    else -> 0L
+                }
             )
         }
 

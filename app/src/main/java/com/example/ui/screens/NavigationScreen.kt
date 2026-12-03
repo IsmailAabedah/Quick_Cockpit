@@ -241,7 +241,7 @@ fun NavigationScreen(
         ) {
             Column(
                 modifier = Modifier.fillMaxSize(),
-                verticalArrangement = Arrangement.spacedBy(if (compact) 3.dp else 9.dp)
+                verticalArrangement = Arrangement.spacedBy(if (compact) 2.dp else 9.dp)
             ) {
                 CockpitSectionHeader(
                     title = strings.navHubTitle,
@@ -432,7 +432,7 @@ fun NavigationScreen(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(top = if (compact) 6.dp else 10.dp)
+                        .padding(top = if (compact) 4.dp else 10.dp)
                         .clip(RoundedCornerShape(14.dp))
                         .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.24f))
                         .border(
@@ -440,14 +440,14 @@ fun NavigationScreen(
                             MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.34f),
                             RoundedCornerShape(14.dp)
                         )
-                        .padding(horizontal = 5.dp, vertical = 3.dp),
+                        .padding(horizontal = 5.dp, vertical = if (compact) 2.dp else 3.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     OutlinedButton(
                         onClick = { showSaveDialog = true },
                         enabled = locationReady && savedDestinations.size < 16,
-                        modifier = Modifier.weight(1f).height(if (compact) 38.dp else 40.dp)
+                        modifier = Modifier.weight(1f).height(if (compact) 36.dp else 40.dp)
                             .testTag("nav_save_current_location"),
                         shape = RoundedCornerShape(11.dp),
                         contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp)
@@ -458,7 +458,7 @@ fun NavigationScreen(
                     }
                     OutlinedButton(
                         onClick = onLaunchPhoneLink,
-                        modifier = Modifier.size(if (compact) 38.dp else 40.dp)
+                        modifier = Modifier.size(if (compact) 36.dp else 40.dp)
                             .testTag("nav_phone_link_button"),
                         shape = RoundedCornerShape(11.dp),
                         contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp)

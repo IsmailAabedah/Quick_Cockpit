@@ -42,14 +42,19 @@ class CockpitUiRedesignTest {
         composeTestRule.waitForIdle()
         val vm = ViewModelProvider(composeTestRule.activity)[CockpitViewModel::class.java]
         val originalLanguage = vm.settings.value.language
+        val testDestinationName = "اختبار الملاحة"
+        vm.savedNavigationDestinations.value
+            .filter { it.name == testDestinationName }
+            .forEach { vm.deleteNavigationDestination(it.id) }
         composeTestRule.runOnUiThread {
             vm.updateSettings { it.copy(language = AppLanguage.AR) }
-            vm.saveNavigationDestination("البيت", 35.6892, 51.3890)
+            vm.saveNavigationDestination(testDestinationName, 35.6892, 51.3890)
         }
         composeTestRule.waitUntil(timeoutMillis = 5_000L) {
-            vm.savedNavigationDestinations.value.isNotEmpty()
+            vm.settings.value.language == AppLanguage.AR &&
+                vm.savedNavigationDestinations.value.any { it.name == testDestinationName }
         }
-        val savedId = vm.savedNavigationDestinations.value.first().id
+        val savedId = vm.savedNavigationDestinations.value.first { it.name == testDestinationName }.id
 
         composeTestRule.onNodeWithTag("nav_navigation").assertIsDisplayed().performClick()
         composeTestRule.waitForIdle()

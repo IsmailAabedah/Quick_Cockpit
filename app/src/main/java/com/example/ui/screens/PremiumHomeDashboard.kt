@@ -169,6 +169,7 @@ internal fun PremiumHomeDashboard(
                 ) { module ->
                     HomeModuleTile(
                         module = module,
+                        layoutType = layoutType,
                         vehicle = vehicle,
                         media = media,
                         trip = trip,
@@ -214,6 +215,7 @@ internal fun PremiumHomeDashboard(
 @Composable
 private fun HomeModuleTile(
     module: String,
+    layoutType: DashboardLayoutType,
     vehicle: VehicleState,
     media: MediaState,
     trip: LiveTripMetrics,
@@ -248,15 +250,28 @@ private fun HomeModuleTile(
             onStop = onStop,
             modifier = modifier
         )
-        "navigation" -> NavigationHomeTile(
-            preferredNavApp = preferredNavApp,
-            connectivity = connectivity,
-            settings = settings,
-            loadAppIcon = loadAppIcon,
-            onLaunchNav = onLaunchNav,
-            onNavigate = onNavigate,
-            modifier = modifier
-        )
+        "navigation" -> Box(
+            modifier = modifier.testTag(
+                when (layoutType) {
+                    DashboardLayoutType.LUXURY_COCKPIT,
+                    DashboardLayoutType.SPORT_DIGITAL,
+                    DashboardLayoutType.INFORMATION_TRIP -> "theme_nav_card"
+                    DashboardLayoutType.CLASSIC_AUTOMOTIVE -> "classic_nav_button"
+                    DashboardLayoutType.MINIMAL_DRIVE -> "minimal_nav_button"
+                    DashboardLayoutType.WIDE_MEDIA -> "wide_nav_button"
+                }
+            )
+        ) {
+            NavigationHomeTile(
+                preferredNavApp = preferredNavApp,
+                connectivity = connectivity,
+                settings = settings,
+                loadAppIcon = loadAppIcon,
+                onLaunchNav = onLaunchNav,
+                onNavigate = onNavigate,
+                modifier = Modifier.fillMaxSize()
+            )
+        }
         "sensors" -> SensorsHomeTile(vehicle, settings, strings, onNavigate, modifier)
         "trip" -> TripHomeTile(trip, odoKm, settings, strings, unitLabel, onNavigate, modifier)
     }
@@ -386,7 +401,8 @@ private fun VehicleHomeTile(
                     color = CockpitColors.StatusCritical,
                     fontSize = 10.sp,
                     fontWeight = FontWeight.Bold,
-                    maxLines = 1
+                    maxLines = 1,
+                    modifier = Modifier.testTag("dashboard_tpms_alert")
                 )
             }
         }

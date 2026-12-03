@@ -279,58 +279,17 @@ fun MediaCard(
                     }
                 }
 
-                CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(if (ultraCompact) 31.dp else if (compact) 34.dp else 40.dp)
-                            .clip(RoundedCornerShape(12.dp))
-                            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.34f))
-                            .border(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.52f), RoundedCornerShape(12.dp))
-                            .padding(horizontal = 3.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceEvenly
-                    ) {
-                        MediaTransportButton(
-                            onClick = onPrev,
-                            icon = Icons.Filled.SkipPrevious,
-                            contentDescription = strings.mediaNoSource,
-                            size = controlSize,
-                            modifier = Modifier.testTag("media_prev_button")
-                        )
-                        MediaTransportButton(
-                            onClick = onPlayPause,
-                            icon = if (mediaState.isPlaying) Icons.Filled.Pause else Icons.Filled.PlayArrow,
-                            contentDescription = strings.liveBadge,
-                            size = controlSize,
-                            isPrimary = true,
-                            modifier = Modifier.testTag("media_play_pause_button")
-                        )
-                        if (onStop != null && (mediaState.activeSource == MediaSourceType.BLUETOOTH_MUSIC || mediaState.activeSource == MediaSourceType.THIRD_PARTY)) {
-                            MediaTransportButton(
-                                onClick = onStop,
-                                icon = Icons.Filled.Stop,
-                                contentDescription = strings.mediaStopBtn,
-                                size = controlSize,
-                                modifier = Modifier.testTag("media_stop_button")
-                            )
-                        }
-                        MediaTransportButton(
-                            onClick = onNext,
-                            icon = Icons.Filled.SkipNext,
-                            contentDescription = strings.mediaNoSource,
-                            size = controlSize,
-                            modifier = Modifier.testTag("media_next_button")
-                        )
-                        MediaTransportButton(
-                            onClick = onOpenFactory,
-                            icon = Icons.AutoMirrored.Filled.OpenInNew,
-                            contentDescription = strings.openFactoryApp,
-                            size = controlSize,
-                            modifier = Modifier.testTag("media_open_factory_button")
-                        )
-                    }
-                }
+                MediaTransportDeck(
+                    isPlaying = mediaState.isPlaying,
+                    strings = strings,
+                    onPrev = onPrev,
+                    onPlayPause = onPlayPause,
+                    onNext = onNext,
+                    onStop = if (onStop != null && (mediaState.activeSource == MediaSourceType.BLUETOOTH_MUSIC || mediaState.activeSource == MediaSourceType.THIRD_PARTY)) onStop else null,
+                    onOpenFactory = onOpenFactory,
+                    compact = compact,
+                    modifier = Modifier.fillMaxWidth()
+                )
             }
         }
     }

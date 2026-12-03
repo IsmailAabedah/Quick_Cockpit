@@ -40,6 +40,7 @@ import com.example.model.AppLanguage
 import com.example.model.BtControlRoute
 import com.example.model.DashboardLayoutType
 import com.example.model.DayNightMode
+import com.example.model.HomeDashboardModule
 import com.example.model.LauncherSettings
 import com.example.model.MediaSourceType
 import com.example.model.SteeringButtonAction
@@ -281,7 +282,7 @@ class CockpitTwelveFixesTest {
     }
 
     @Test
-    fun mediaCardNeverClipsAndKeepsLtrTransportOrderAcrossAllSixLayoutsInRtl() {
+    fun mediaCardNeverClipsAndKeepsLtrTransportOrderAcrossAllSevenLayoutsInRtl() {
         composeTestRule.waitForIdle()
         val vm = ViewModelProvider(composeTestRule.activity)[CockpitViewModel::class.java]
 
@@ -500,7 +501,7 @@ class CockpitTwelveFixesTest {
         }
         assertTrue((window.attributes.flags and WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) == 0)
 
-        // Verify fast-cache keeps user palette & dayNightMode synchronously upon SettingsRepository recreation
+        // Verify fast-cache keeps theme, day/night mode and custom dashboard module order synchronously upon recreation
         val ctx = ApplicationProvider.getApplicationContext<Context>()
         val scope1 = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
         val repo1 = SettingsRepository(ctx, scope1)
@@ -508,13 +509,22 @@ class CockpitTwelveFixesTest {
             repo1.update {
                 it.copy(
                     palette = ThemePalette.OBSIDIAN_SPORT,
-                    dayNightMode = DayNightMode.NIGHT
+                    dayNightMode = DayNightMode.NIGHT,
+                    homeModuleOrder = listOf(
+                        HomeDashboardModule.VEHICLE,
+                        HomeDashboardModule.MEDIA,
+                        HomeDashboardModule.SPEED
+                    )
                 )
             }
             val scope2 = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
             val repo2 = SettingsRepository(ctx, scope2)
             assertEquals(ThemePalette.OBSIDIAN_SPORT, repo2.settingsState.value.palette)
             assertEquals(DayNightMode.NIGHT, repo2.settingsState.value.dayNightMode)
+            assertEquals(
+                listOf(HomeDashboardModule.VEHICLE, HomeDashboardModule.MEDIA, HomeDashboardModule.SPEED),
+                repo2.settingsState.value.homeModuleOrder
+            )
             assertEquals(5, LauncherSettings().dangerRepeatCooldownSec)
             assertEquals(5, repo2.settingsState.value.dangerRepeatCooldownSec)
             scope2.cancel()

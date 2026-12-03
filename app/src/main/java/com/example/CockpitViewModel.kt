@@ -639,6 +639,7 @@ class CockpitViewModel(application: Application) : AndroidViewModel(application)
     fun toggleBluetooth() = app.connectivityRepository.toggleBluetoothOrOpenSettings()
     fun openBluetoothSettings() = app.connectivityRepository.openBluetoothSettings()
     fun openLocationSettings() = app.connectivityRepository.openLocationSettings()
+    fun refreshGpsTracking() = app.connectivityRepository.refreshGpsTracking()
 
     // App launches, Icons & Factory UI exit
     fun loadAppIconBitmap(packageName: String, activityName: String): Bitmap? {

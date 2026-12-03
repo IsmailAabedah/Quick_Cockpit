@@ -18,9 +18,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
@@ -58,8 +57,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.AbsoluteAlignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
@@ -253,29 +254,16 @@ fun NavigationScreen(
                     modifier = Modifier
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(14.dp))
-                        .background(
-                            MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.56f)
-                        )
+                        .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.56f))
                         .border(1.dp, gpsColor.copy(alpha = 0.42f), RoundedCornerShape(14.dp))
                         .padding(horizontal = 10.dp, vertical = if (compact) 6.dp else 11.dp),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    horizontalArrangement = Arrangement.spacedBy(9.dp)
                 ) {
-                    Box(
-                        modifier = Modifier
-                            .size(if (compact) 34.dp else 44.dp)
-                            .clip(CircleShape)
-                            .background(gpsColor.copy(alpha = 0.14f)),
-                        contentAlignment = Alignment.Center
+                    Column(
+                        modifier = Modifier.weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(2.dp)
                     ) {
-                        Icon(
-                            if (locationReady) Icons.Filled.GpsFixed else Icons.Filled.GpsOff,
-                            contentDescription = "GPS",
-                            tint = gpsColor,
-                            modifier = Modifier.size(23.dp)
-                        )
-                    }
-                    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                         Text(
                             locationText,
                             style = MaterialTheme.typography.titleSmall,
@@ -290,22 +278,22 @@ fun NavigationScreen(
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             maxLines = 1
                         )
-                    }
-                    Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(2.dp)) {
                         Text(
-                            ui.directionOfTravel,
+                            if (bearing != null) "${ui.directionOfTravel}: $directionText" else ui.directionUnavailable,
                             style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 1
-                        )
-                        Text(
-                            directionText,
-                            style = MaterialTheme.typography.labelMedium,
-                            fontWeight = FontWeight.Bold,
+                            fontWeight = if (bearing != null) FontWeight.SemiBold else FontWeight.Normal,
                             color = if (bearing != null) primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 1
+                            fontSize = if (compact) 9.sp else 10.sp,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
                     }
+                    NavigationCompass(
+                        bearingDegrees = bearing,
+                        ui = ui,
+                        compact = compact,
+                        modifier = Modifier.testTag("nav_direction_compass")
+                    )
                 }
 
                 Row(
@@ -391,7 +379,8 @@ fun NavigationScreen(
                     )
                     Spacer(Modifier.width(4.dp))
                     Text(
-                        formatDuration(liveTrip.ignitionElapsedSec),
+                        formatDuration(liveTrip.ignitionElapsedSec, ui, settings.numeralStyle),
+                        modifier = Modifier.testTag("nav_ignition_time_value"),
                         style = MaterialTheme.typography.labelLarge,
                         fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.onSurface,
@@ -479,11 +468,14 @@ fun NavigationScreen(
         // Search, nearby categories and on-device saved destinations.
         CockpitGlassCard(
             modifier = Modifier.weight(1.02f).fillMaxHeight(),
-            contentPadding = if (compact) 9.dp else 13.dp
+            contentPadding = if (compact) 10.dp else 13.dp
         ) {
             Column(
-                modifier = Modifier.fillMaxSize(),
-                verticalArrangement = Arrangement.spacedBy(if (compact) 4.dp else 8.dp)
+                modifier = Modifier
+                    .fillMaxSize()
+                    .verticalScroll(rememberScrollState())
+                    .padding(bottom = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(if (compact) 8.dp else 10.dp)
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
@@ -529,7 +521,7 @@ fun NavigationScreen(
                     fontWeight = FontWeight.SemiBold,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
-                Row(horizontalArrangement = Arrangement.spacedBy(5.dp), modifier = Modifier.fillMaxWidth()) {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                     NearbyCategoryButton(
                         label = ui.nearbyFuel,
                         icon = { Icon(Icons.Filled.LocalGasStation, null, modifier = Modifier.size(15.dp)) },
@@ -549,7 +541,7 @@ fun NavigationScreen(
                         enabled = locationReady
                     ) { launchSearch("پارکینگ") }
                 }
-                Row(horizontalArrangement = Arrangement.spacedBy(5.dp), modifier = Modifier.fillMaxWidth()) {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                     NearbyCategoryButton(
                         label = ui.nearbyFood,
                         icon = { Icon(Icons.Filled.Restaurant, null, modifier = Modifier.size(15.dp)) },
@@ -565,7 +557,10 @@ fun NavigationScreen(
                     Spacer(Modifier.weight(1f))
                 }
 
-                Row(verticalAlignment = Alignment.CenterVertically) {
+                Row(
+                    modifier = Modifier.testTag("nav_saved_destinations_panel"),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
                     Text(
                         ui.savedPlaces,
                         style = MaterialTheme.typography.labelLarge,
@@ -582,7 +577,7 @@ fun NavigationScreen(
 
                 if (savedDestinations.isEmpty()) {
                     Box(
-                        modifier = Modifier.fillMaxWidth().weight(1f),
+                        modifier = Modifier.fillMaxWidth().height(if (compact) 68.dp else 86.dp),
                         contentAlignment = Alignment.Center
                     ) {
                         Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(5.dp)) {
@@ -600,11 +595,11 @@ fun NavigationScreen(
                         }
                     }
                 } else {
-                    LazyColumn(
-                        modifier = Modifier.weight(1f).fillMaxWidth(),
-                        verticalArrangement = Arrangement.spacedBy(5.dp)
+                    Column(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalArrangement = Arrangement.spacedBy(7.dp)
                     ) {
-                        items(savedDestinations, key = { it.id }) { destination ->
+                        savedDestinations.forEach { destination ->
                             SavedDestinationRow(
                                 destination = destination,
                                 onOpen = {
@@ -620,6 +615,71 @@ fun NavigationScreen(
                     }
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun NavigationCompass(
+    bearingDegrees: Float?,
+    ui: NavigationUiStrings,
+    compact: Boolean,
+    modifier: Modifier = Modifier
+) {
+    val primary = MaterialTheme.colorScheme.primary
+    val muted = MaterialTheme.colorScheme.onSurfaceVariant
+    val dialSize = if (compact) 52.dp else 60.dp
+
+    Box(
+        modifier = modifier
+            .size(dialSize)
+            .clip(CircleShape)
+            .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.76f))
+            .border(1.dp, primary.copy(alpha = 0.48f), CircleShape),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(
+            ui.compassNorth,
+            modifier = Modifier.align(Alignment.TopCenter).padding(top = 2.dp),
+            color = primary,
+            fontSize = 8.sp,
+            fontWeight = FontWeight.Black
+        )
+        Text(
+            ui.compassEast,
+            modifier = Modifier.align(AbsoluteAlignment.CenterRight).padding(end = 3.dp),
+            color = muted,
+            fontSize = 7.sp,
+            fontWeight = FontWeight.SemiBold
+        )
+        Text(
+            ui.compassSouth,
+            modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 2.dp),
+            color = muted,
+            fontSize = 7.sp,
+            fontWeight = FontWeight.SemiBold
+        )
+        Text(
+            ui.compassWest,
+            modifier = Modifier.align(AbsoluteAlignment.CenterLeft).padding(start = 3.dp),
+            color = muted,
+            fontSize = 7.sp,
+            fontWeight = FontWeight.SemiBold
+        )
+        if (bearingDegrees != null) {
+            Icon(
+                Icons.Filled.Navigation,
+                contentDescription = ui.directionOfTravel,
+                tint = primary,
+                modifier = Modifier.size(if (compact) 18.dp else 21.dp).rotate(bearingDegrees)
+            )
+        } else {
+            Box(
+                modifier = Modifier
+                    .size(5.dp)
+                    .clip(CircleShape)
+                    .background(muted.copy(alpha = 0.58f))
+            )
         }
     }
 }
@@ -715,7 +775,7 @@ private fun NearbyCategoryButton(
 ) {
     Row(
         modifier = modifier
-            .height(34.dp)
+            .height(36.dp)
             .clip(RoundedCornerShape(10.dp))
             .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = if (enabled) 0.52f else 0.24f))
             .border(
@@ -751,6 +811,7 @@ private fun SavedDestinationRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
+            .testTag("nav_saved_destination_${destination.id}")
             .clip(RoundedCornerShape(11.dp))
             .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.43f))
             .border(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.38f), RoundedCornerShape(11.dp))
@@ -801,12 +862,21 @@ private fun headingName(degrees: Float, ui: NavigationUiStrings): String {
     return directions[index]
 }
 
-private fun formatDuration(totalSeconds: Long): String {
+private fun formatDuration(
+    totalSeconds: Long,
+    ui: NavigationUiStrings,
+    numeralStyle: com.example.model.NumeralStyle
+): String {
     val safe = totalSeconds.coerceAtLeast(0L)
     val hours = safe / 3600L
     val minutes = (safe % 3600L) / 60L
-    return if (hours > 0) String.format(Locale.US, "%d:%02d h", hours, minutes)
-    else String.format(Locale.US, "%d min", minutes)
+    val value = if (hours > 0) {
+        String.format(Locale.US, "%d:%02d", hours, minutes)
+    } else {
+        minutes.toString()
+    }
+    val unit = if (hours > 0) ui.hoursShort else ui.minutesShort
+    return "${NumeralFormatter.formatDigits(value, numeralStyle)} $unit"
 }
 
 /**

@@ -110,11 +110,11 @@ internal fun PremiumHomeDashboard(
     val isCustom = settings.homeCustomLayoutEnabled && layoutType == DashboardLayoutType.LUXURY_COCKPIT
     // Each preset is a distinct composition, not just a different palette.
     val presetModules = when (layoutType) {
-        DashboardLayoutType.SPORT_DIGITAL -> listOf("speed", "vehicle", "navigation")
+        DashboardLayoutType.SPORT_DIGITAL -> listOf("speed", "vehicle", "media", "navigation")
         DashboardLayoutType.LUXURY_COCKPIT -> DEFAULT_HOME_MODULES
-        DashboardLayoutType.CLASSIC_AUTOMOTIVE -> listOf("vehicle", "speed", "trip", "navigation")
-        DashboardLayoutType.MINIMAL_DRIVE -> listOf("speed", "navigation", "vehicle")
-        DashboardLayoutType.INFORMATION_TRIP -> listOf("trip", "vehicle", "navigation")
+        DashboardLayoutType.CLASSIC_AUTOMOTIVE -> listOf("vehicle", "speed", "media", "navigation")
+        DashboardLayoutType.MINIMAL_DRIVE -> listOf("speed", "navigation", "vehicle", "media")
+        DashboardLayoutType.INFORMATION_TRIP -> listOf("trip", "vehicle", "media", "navigation")
         DashboardLayoutType.WIDE_MEDIA -> listOf("media", "vehicle", "navigation")
     }
     val moduleOrder = remember(settings.homeModuleOrder, isCustom, settings, layoutType) {
@@ -141,24 +141,25 @@ internal fun PremiumHomeDashboard(
             }
         } else {
             when (layoutType) {
-                DashboardLayoutType.LUXURY_COCKPIT -> 3
-                DashboardLayoutType.MINIMAL_DRIVE -> 3
+                DashboardLayoutType.LUXURY_COCKPIT,
                 DashboardLayoutType.SPORT_DIGITAL,
+                DashboardLayoutType.INFORMATION_TRIP -> 3
                 DashboardLayoutType.CLASSIC_AUTOMOTIVE,
-                DashboardLayoutType.INFORMATION_TRIP,
+                DashboardLayoutType.MINIMAL_DRIVE,
                 DashboardLayoutType.WIDE_MEDIA -> 2
             }
         }
-        val fullWidthModule = if (isCustom) null else when (layoutType) {
-            DashboardLayoutType.SPORT_DIGITAL -> "speed"
-            DashboardLayoutType.INFORMATION_TRIP -> "trip"
-            DashboardLayoutType.WIDE_MEDIA -> "media"
-            else -> null
+        val doubleWidthModules = if (isCustom) emptySet() else when (layoutType) {
+            DashboardLayoutType.SPORT_DIGITAL -> setOf("speed", "media")
+            DashboardLayoutType.INFORMATION_TRIP -> setOf("trip", "navigation")
+            DashboardLayoutType.WIDE_MEDIA -> setOf("media")
+            else -> emptySet()
         }
-        val rowCount = when {
-            fullWidthModule != null -> 1 + (moduleOrder.size - 1 + columns - 1) / columns
-            isCustom && moduleOrder.size == 5 -> 2
-            else -> (moduleOrder.size + columns - 1) / columns
+        val rowCount = when (layoutType) {
+            DashboardLayoutType.SPORT_DIGITAL,
+            DashboardLayoutType.INFORMATION_TRIP,
+            DashboardLayoutType.WIDE_MEDIA -> 2
+            else -> if (isCustom && moduleOrder.size == 5) 2 else (moduleOrder.size + columns - 1) / columns
         }
         val dockHeight = if (showApps) 43.dp else 0.dp
         val gridGaps = ((rowCount - 1).coerceAtLeast(0) * metrics.sectionGap.value).dp
@@ -186,7 +187,7 @@ internal fun PremiumHomeDashboard(
                     key = { it },
                     span = { module ->
                         val span = when {
-                            module == fullWidthModule -> columns
+                            module in doubleWidthModules -> 2
                             isCustom && moduleOrder.size == 5 && module == moduleOrder.last() -> 2
                             else -> 1
                         }

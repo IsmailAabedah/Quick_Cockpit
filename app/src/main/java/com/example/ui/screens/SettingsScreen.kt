@@ -413,7 +413,7 @@ private fun HomeCockpitCustomizationCard(
         com.example.model.AppLanguage.EN -> "Custom cockpit"
     }
     val description = when (settings.language) {
-        com.example.model.AppLanguage.AR -> "اختر لون الإضاءة، ثم حدّد العناصر التي تريد إبقاءها في الصفحة الرئيسية."
+        com.example.model.AppLanguage.AR -> "اختيار اللون يفعّل تخطيط المقصورة الفاخرة، ثم حدّد العناصر التي تريد إبقاءها في الصفحة الرئيسية."
         com.example.model.AppLanguage.FA -> "رنگ نورپردازی و اجزای صفحه اصلی را انتخاب کنید."
         com.example.model.AppLanguage.EN -> "Choose the accent lighting and the modules shown on the home dashboard."
     }

@@ -64,6 +64,7 @@ import com.example.model.LauncherSettings
 import com.example.model.LiveTripMetrics
 import com.example.model.OdometerPreference
 import com.example.model.VehicleState
+import com.example.ui.components.CockpitAnimatedContent
 import com.example.ui.components.CockpitGlassCard
 import com.example.ui.components.CockpitSectionHeader
 import com.example.ui.components.CockpitSegmentedTab
@@ -132,7 +133,11 @@ fun TripAndMaintenanceScreen(
         }
 
         Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
-            when (selectedTab) {
+            CockpitAnimatedContent(
+                targetState = selectedTab,
+                modifier = Modifier.fillMaxSize()
+            ) { tab ->
+                when (tab) {
                 0 -> TripsTab(
                     vehicleState = vehicleState,
                     liveTrip = liveTrip,
@@ -163,6 +168,7 @@ fun TripAndMaintenanceScreen(
                     onUpdateItem = onUpdateMaintenance,
                     onMarkServiced = onMarkServiced
                 )
+                }
             }
         }
     }

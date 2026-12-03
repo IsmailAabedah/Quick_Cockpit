@@ -849,7 +849,16 @@ private fun NavigationTripHomeTile(
                         maxLines = 1
                     )
                 }
-                Icon(Icons.Filled.GpsFixed, null, tint = if (connectivity.gpsHasFix) CockpitColors.StatusGood else CockpitColors.StatusWarning, modifier = Modifier.size(18.dp))
+                Box(
+                    modifier = Modifier
+                        .size(32.dp)
+                        .clip(CircleShape)
+                        .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.38f))
+                        .clickable { onNavigate(CockpitRoute.NAVIGATION) },
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(Icons.Filled.GpsFixed, null, tint = if (connectivity.gpsHasFix) CockpitColors.StatusGood else CockpitColors.StatusWarning, modifier = Modifier.size(18.dp))
+                }
             }
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -905,17 +914,6 @@ private fun NavigationTripHomeTile(
                     Text(durationValue, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold, maxLines = 1)
                 }
             }
-            Text(
-                text = when (settings.language) {
-                    AppLanguage.AR -> "خيارات الملاحة"
-                    AppLanguage.FA -> "گزینه‌های مسیریابی"
-                    AppLanguage.EN -> "Navigation options"
-                },
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
-                modifier = Modifier.clickable { onNavigate(CockpitRoute.NAVIGATION) }
-            )
         }
     }
 }

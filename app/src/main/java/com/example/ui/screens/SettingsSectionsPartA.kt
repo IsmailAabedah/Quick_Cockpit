@@ -403,16 +403,6 @@ internal fun DisplayAppearanceSection(
             SettingsItemDivider()
             CockpitSwitchRow(
                 label = when (lang) {
-                    AppLanguage.AR -> "إظهار مجسم السيارة بالرئيسية"
-                    AppLanguage.EN -> "Show Vehicle Graphic on Home"
-                    AppLanguage.FA -> "نمایش گرافیک خودرو در صفحه اصلی"
-                },
-                checked = settings.showVehicleGraphic,
-                onCheckedChange = { v -> onUpdateSettings { it.copy(showVehicleGraphic = v) } },
-                icon = Icons.Filled.DirectionsCar
-            )
-            CockpitSwitchRow(
-                label = when (lang) {
                     AppLanguage.AR -> "إظهار حرارة الطقس بالشريط العلوي"
                     AppLanguage.EN -> "Show Weather Temp in Top Bar"
                     AppLanguage.FA -> "نمایش دمای هوا در نوار بالا"
@@ -422,16 +412,6 @@ internal fun DisplayAppearanceSection(
                     onUpdateSettings { it.copy(showWeatherCard = v) }
                     if (v) onRefreshWeather()
                 }
-            )
-            CockpitSwitchRow(
-                label = when (lang) {
-                    AppLanguage.AR -> "إظهار بطاقة الوسائط بالرئيسية"
-                    AppLanguage.EN -> "Show Home Media Card"
-                    AppLanguage.FA -> "نمایش کارت رسانه در خانه"
-                },
-                checked = settings.showMediaCard,
-                onCheckedChange = { v -> onUpdateSettings { it.copy(showMediaCard = v) } },
-                icon = Icons.Filled.MusicNote
             )
         }
 

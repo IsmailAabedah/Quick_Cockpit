@@ -55,6 +55,7 @@ class CockpitUiRedesignTest {
                 DashboardLayoutType.CLASSIC_AUTOMOTIVE -> "classic_nav_button"
                 DashboardLayoutType.MINIMAL_DRIVE -> "minimal_nav_button"
                 DashboardLayoutType.WIDE_MEDIA -> "wide_nav_button"
+                DashboardLayoutType.CUSTOM_LAYOUT -> "theme_nav_card"
             }
 
             composeTestRule.runOnUiThread {

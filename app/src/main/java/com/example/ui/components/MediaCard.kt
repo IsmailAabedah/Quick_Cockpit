@@ -375,41 +375,63 @@ private fun MediaArtworkGlyph(
     Box(
         modifier = Modifier
             .size(size)
-            .graphicsLayer { rotationZ = if (isPlaying) rotation else 0f }
             .clip(RoundedCornerShape(15.dp))
             .background(
                 Brush.linearGradient(
                     colors = listOf(
-                        primary.copy(alpha = 0.48f),
-                        MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.72f),
-                        MaterialTheme.colorScheme.secondary.copy(alpha = 0.22f)
+                        primary.copy(alpha = 0.42f),
+                        MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.78f),
+                        MaterialTheme.colorScheme.secondary.copy(alpha = 0.18f)
                     )
                 )
             )
-            .drawBehind {
-                val center = Offset(this.size.width / 2f, this.size.height / 2f)
-                val radius = this.size.minDimension * 0.34f
-                drawCircle(
-                    color = Color.White.copy(alpha = 0.18f),
-                    radius = radius,
-                    center = center,
-                    style = androidx.compose.ui.graphics.drawscope.Stroke(width = this.size.minDimension * 0.018f)
-                )
-                drawCircle(
-                    color = Color.White.copy(alpha = 0.12f),
-                    radius = radius * 0.66f,
-                    center = center,
-                    style = androidx.compose.ui.graphics.drawscope.Stroke(width = this.size.minDimension * 0.012f)
-                )
-            }
             .border(1.dp, Color.White.copy(alpha = 0.24f), RoundedCornerShape(15.dp)),
         contentAlignment = Alignment.Center
     ) {
+        Box(
+            modifier = Modifier
+                .size(size * 0.76f)
+                .graphicsLayer { rotationZ = if (isPlaying) rotation else 0f }
+                .clip(CircleShape)
+                .background(Color(0xFF0B111A).copy(alpha = 0.64f))
+                .border(1.dp, Color.White.copy(alpha = 0.28f), CircleShape)
+                .drawBehind {
+                    val center = Offset(this.size.width / 2f, this.size.height / 2f)
+                    val radius = this.size.minDimension * 0.38f
+                    drawCircle(
+                        color = Color.White.copy(alpha = 0.21f),
+                        radius = radius,
+                        center = center,
+                        style = androidx.compose.ui.graphics.drawscope.Stroke(width = this.size.minDimension * 0.035f)
+                    )
+                    drawCircle(
+                        color = primary.copy(alpha = 0.32f),
+                        radius = radius * 0.67f,
+                        center = center,
+                        style = androidx.compose.ui.graphics.drawscope.Stroke(width = this.size.minDimension * 0.025f)
+                    )
+                    drawCircle(
+                        color = Color.White.copy(alpha = 0.12f),
+                        radius = radius * 0.38f,
+                        center = center,
+                        style = androidx.compose.ui.graphics.drawscope.Stroke(width = this.size.minDimension * 0.018f)
+                    )
+                },
+            contentAlignment = Alignment.Center
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(size * 0.19f)
+                    .clip(CircleShape)
+                    .background(primary.copy(alpha = 0.25f))
+                    .border(1.dp, primary.copy(alpha = 0.65f), CircleShape)
+            )
+        }
         Icon(
             sourceIcon,
             contentDescription = null,
             tint = Color.White,
-            modifier = Modifier.size(size * 0.40f)
+            modifier = Modifier.size(size * 0.30f)
         )
         Box(
             modifier = Modifier

@@ -12,6 +12,7 @@ import android.database.ContentObserver
 import android.location.Location
 import android.location.LocationListener
 import android.location.LocationManager
+import android.location.LocationProvider
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
 import android.net.Uri
@@ -126,7 +127,7 @@ class ConnectivityRepository(
         }
 
         override fun onStatusChanged(provider: String?, status: Int, extras: Bundle?) {
-            if (status != LocationManager.AVAILABLE) clearGpsSignals()
+            if (status != LocationProvider.AVAILABLE) clearGpsSignals()
         }
 
         override fun onProviderEnabled(provider: String) = refreshState()

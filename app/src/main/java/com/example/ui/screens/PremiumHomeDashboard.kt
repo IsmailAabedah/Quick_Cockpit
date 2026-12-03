@@ -108,13 +108,14 @@ internal fun PremiumHomeDashboard(
 ) {
     val metrics = LocalCockpitMetrics.current
     val isCustom = settings.homeCustomLayoutEnabled && layoutType == DashboardLayoutType.LUXURY_COCKPIT
+    // Each preset is a distinct composition, not just a different palette.
     val presetModules = when (layoutType) {
-        DashboardLayoutType.SPORT_DIGITAL -> listOf("speed", "vehicle", "sensors", "media", "trip", "navigation")
+        DashboardLayoutType.SPORT_DIGITAL -> listOf("speed", "vehicle", "navigation")
         DashboardLayoutType.LUXURY_COCKPIT -> DEFAULT_HOME_MODULES
-        DashboardLayoutType.CLASSIC_AUTOMOTIVE -> listOf("vehicle", "speed", "trip", "navigation", "media", "sensors")
-        DashboardLayoutType.MINIMAL_DRIVE -> listOf("speed", "navigation", "vehicle", "media")
-        DashboardLayoutType.INFORMATION_TRIP -> listOf("trip", "speed", "sensors", "vehicle", "navigation", "media")
-        DashboardLayoutType.WIDE_MEDIA -> listOf("media", "vehicle", "speed", "navigation")
+        DashboardLayoutType.CLASSIC_AUTOMOTIVE -> listOf("vehicle", "speed", "trip", "navigation")
+        DashboardLayoutType.MINIMAL_DRIVE -> listOf("speed", "navigation", "vehicle")
+        DashboardLayoutType.INFORMATION_TRIP -> listOf("trip", "vehicle", "navigation")
+        DashboardLayoutType.WIDE_MEDIA -> listOf("media", "vehicle", "navigation")
     }
     val moduleOrder = remember(settings.homeModuleOrder, isCustom, settings, layoutType) {
         val raw = if (isCustom) settings.homeModuleOrder else presetModules.joinToString(",")
@@ -130,15 +131,35 @@ internal fun PremiumHomeDashboard(
             .fillMaxSize()
             .testTag("premium_luxury_dashboard")
     ) {
-        val columns = when {
-            moduleOrder.size <= 1 -> 1
-            moduleOrder.size <= 2 -> 2
-            moduleOrder.size == 3 -> 3
-            layoutType == DashboardLayoutType.WIDE_MEDIA || layoutType == DashboardLayoutType.MINIMAL_DRIVE -> 2
-            moduleOrder.size <= 4 -> 2
-            else -> 3
+        val columns = if (isCustom) {
+            when {
+                moduleOrder.size <= 1 -> 1
+                moduleOrder.size <= 2 -> 2
+                moduleOrder.size == 3 -> 3
+                moduleOrder.size == 4 -> 2
+                else -> 3
+            }
+        } else {
+            when (layoutType) {
+                DashboardLayoutType.LUXURY_COCKPIT -> 3
+                DashboardLayoutType.MINIMAL_DRIVE -> 3
+                DashboardLayoutType.SPORT_DIGITAL,
+                DashboardLayoutType.CLASSIC_AUTOMOTIVE,
+                DashboardLayoutType.INFORMATION_TRIP,
+                DashboardLayoutType.WIDE_MEDIA -> 2
+            }
         }
-        val rowCount = (moduleOrder.size + columns - 1) / columns
+        val fullWidthModule = if (isCustom) null else when (layoutType) {
+            DashboardLayoutType.SPORT_DIGITAL -> "speed"
+            DashboardLayoutType.INFORMATION_TRIP -> "trip"
+            DashboardLayoutType.WIDE_MEDIA -> "media"
+            else -> null
+        }
+        val rowCount = when {
+            fullWidthModule != null -> 1 + (moduleOrder.size - 1 + columns - 1) / columns
+            isCustom && moduleOrder.size == 5 -> 2
+            else -> (moduleOrder.size + columns - 1) / columns
+        }
         val dockHeight = if (showApps) 43.dp else 0.dp
         val gridGaps = ((rowCount - 1).coerceAtLeast(0) * metrics.sectionGap.value).dp
         val availableGridHeight = (maxHeight - dockHeight - if (showApps) metrics.sectionGap else 0.dp)
@@ -164,7 +185,12 @@ internal fun PremiumHomeDashboard(
                     items = moduleOrder,
                     key = { it },
                     span = { module ->
-                        GridItemSpan(if (moduleOrder.size == 5 && module == moduleOrder.last()) 3 else 1)
+                        val span = when {
+                            module == fullWidthModule -> columns
+                            isCustom && moduleOrder.size == 5 && module == moduleOrder.last() -> 2
+                            else -> 1
+                        }
+                        GridItemSpan(span)
                     }
                 ) { module ->
                     HomeModuleTile(
@@ -190,11 +216,7 @@ internal fun PremiumHomeDashboard(
                         onNavigate = onNavigate,
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(
-                                if (moduleOrder.size == 5 && module == moduleOrder.last()) {
-                                    (availableGridHeight - cellHeight - metrics.sectionGap).coerceAtLeast(72.dp)
-                                } else cellHeight
-                            )
+                            .height(cellHeight)
                     )
                 }
             }

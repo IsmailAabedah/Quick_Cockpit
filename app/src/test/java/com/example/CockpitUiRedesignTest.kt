@@ -1,6 +1,7 @@
 package com.example
 
 import android.os.Looper
+import androidx.compose.ui.test.assertDoesNotExist
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
@@ -84,6 +85,35 @@ class CockpitUiRedesignTest {
                 composeTestRule.onAllNodesWithTag("dashboard_tpms_alert").fetchSemanticsNodes().isNotEmpty()
         }
         composeTestRule.onNodeWithTag("dashboard_tpms_alert").assertIsDisplayed()
+    }
+
+    @Test
+    fun customHomeLayoutShowsOnlySelectedModulesOn952x600() {
+        composeTestRule.waitForIdle()
+        val vm = ViewModelProvider(composeTestRule.activity)[CockpitViewModel::class.java]
+        composeTestRule.runOnUiThread {
+            vm.updateSettings {
+                it.copy(
+                    layout = DashboardLayoutType.LUXURY_COCKPIT,
+                    homeCustomLayoutEnabled = true,
+                    homeModuleOrder = "speed,vehicle,media,navigation"
+                )
+            }
+        }
+        composeTestRule.waitUntil(timeoutMillis = 5_000L) {
+            Shadows.shadowOf(Looper.getMainLooper()).idle()
+            vm.settings.value.homeCustomLayoutEnabled &&
+                vm.settings.value.homeModuleOrder == "speed,vehicle,media,navigation"
+        }
+        composeTestRule.waitForIdle()
+
+        composeTestRule.onNodeWithTag("premium_home_module_grid").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("dashboard_speed_tile").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("dashboard_vehicle_tile").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("dashboard_nav_tile").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("dashboard_sensors_tile").assertDoesNotExist()
+        composeTestRule.onNodeWithTag("dashboard_trip_tile").assertDoesNotExist()
+        composeTestRule.onNodeWithTag("media_play_pause_button").assertIsDisplayed()
     }
 
     @Test

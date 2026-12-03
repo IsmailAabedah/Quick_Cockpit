@@ -57,6 +57,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.AbsoluteAlignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
@@ -520,7 +521,7 @@ fun NavigationScreen(
                     fontWeight = FontWeight.SemiBold,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
-                Row(horizontalArrangement = Arrangement.spacedBy(5.dp), modifier = Modifier.fillMaxWidth()) {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                     NearbyCategoryButton(
                         label = ui.nearbyFuel,
                         icon = { Icon(Icons.Filled.LocalGasStation, null, modifier = Modifier.size(15.dp)) },
@@ -540,7 +541,7 @@ fun NavigationScreen(
                         enabled = locationReady
                     ) { launchSearch("پارکینگ") }
                 }
-                Row(horizontalArrangement = Arrangement.spacedBy(5.dp), modifier = Modifier.fillMaxWidth()) {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                     NearbyCategoryButton(
                         label = ui.nearbyFood,
                         icon = { Icon(Icons.Filled.Restaurant, null, modifier = Modifier.size(15.dp)) },
@@ -646,7 +647,7 @@ private fun NavigationCompass(
         )
         Text(
             ui.compassEast,
-            modifier = Modifier.align(Alignment.CenterEnd).padding(end = 3.dp),
+            modifier = Modifier.align(AbsoluteAlignment.CenterRight).padding(end = 3.dp),
             color = muted,
             fontSize = 7.sp,
             fontWeight = FontWeight.SemiBold
@@ -660,7 +661,7 @@ private fun NavigationCompass(
         )
         Text(
             ui.compassWest,
-            modifier = Modifier.align(Alignment.CenterStart).padding(start = 3.dp),
+            modifier = Modifier.align(AbsoluteAlignment.CenterLeft).padding(start = 3.dp),
             color = muted,
             fontSize = 7.sp,
             fontWeight = FontWeight.SemiBold
@@ -774,7 +775,7 @@ private fun NearbyCategoryButton(
 ) {
     Row(
         modifier = modifier
-            .height(34.dp)
+            .height(36.dp)
             .clip(RoundedCornerShape(10.dp))
             .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = if (enabled) 0.52f else 0.24f))
             .border(

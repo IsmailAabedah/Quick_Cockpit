@@ -22,7 +22,6 @@ import com.example.model.BtCallPhase
 import com.example.model.BtControlRoute
 import com.example.model.DashboardLayoutType
 import com.example.model.GearPosition
-import com.example.model.EngineRunningState
 import com.example.model.LauncherSettings
 import com.example.model.MediaSourceType
 import com.example.model.SteeringButtonAction
@@ -104,10 +103,6 @@ class CockpitViewModel(application: Application) : AndroidViewModel(application)
     private val _screensaverVisible = MutableStateFlow(false)
     val screensaverVisible: StateFlow<Boolean> = _screensaverVisible.asStateFlow()
 
-    private val _welcomeVisible = MutableStateFlow(false)
-    val welcomeVisible: StateFlow<Boolean> = _welcomeVisible.asStateFlow()
-    private var welcomeShownForCurrentIgnition = false
-
     private val _toastMessage = MutableSharedFlow<String>(extraBufferCapacity = 8)
     val toastMessage = _toastMessage.asSharedFlow()
 
@@ -159,20 +154,6 @@ class CockpitViewModel(application: Application) : AndroidViewModel(application)
                 app.alertEngine.evaluate(v, s, m.btCallPhase)
                 syncFloatingReturnVisibility(s, v.isInReverse, m.btCallPhase, fg)
 
-                if (v.engineRunning.isUsable) {
-                    if (v.engineRunning.value == EngineRunningState.STOPPED) {
-                        welcomeShownForCurrentIgnition = false
-                        _welcomeVisible.value = false
-                    } else if (v.engineRunning.value == EngineRunningState.RUNNING && !welcomeShownForCurrentIgnition) {
-                        welcomeShownForCurrentIgnition = true
-                        _welcomeVisible.value = s.startupWelcomeEnabled &&
-                            !v.isInReverse &&
-                            m.btCallPhase != BtCallPhase.OUTGOING_OR_ACTIVE
-                    }
-                }
-                if (!s.startupWelcomeEnabled || v.isInReverse || m.btCallPhase == BtCallPhase.OUTGOING_OR_ACTIVE) {
-                    _welcomeVisible.value = false
-                }
 
                 val lockSig = Triple(s.preventAutoBrightnessDim, s.lockedBrightnessLevel, v.isIlluminationOn)
                 if (lastAppliedLockState != lockSig) {
@@ -409,13 +390,6 @@ class CockpitViewModel(application: Application) : AndroidViewModel(application)
         if (_screensaverVisible.value) {
             _screensaverVisible.value = false
         }
-        if (_welcomeVisible.value) {
-            _welcomeVisible.value = false
-        }
-    }
-
-    fun dismissWelcome() {
-        _welcomeVisible.value = false
     }
 
     fun showScreensaver() {

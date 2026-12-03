@@ -44,6 +44,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
@@ -111,15 +112,16 @@ internal fun PremiumHomeDashboard(
     // Each preset is a distinct composition, not just a different palette.
     val presetModules = when (layoutType) {
         DashboardLayoutType.SPORT_DIGITAL -> listOf("speed", "vehicle", "media", "navigation")
-        DashboardLayoutType.LUXURY_COCKPIT -> DEFAULT_HOME_MODULES
+        DashboardLayoutType.LUXURY_COCKPIT -> listOf("speed", "vehicle", "media", "navigation_trip")
         DashboardLayoutType.CLASSIC_AUTOMOTIVE -> listOf("vehicle", "speed", "media", "navigation")
         DashboardLayoutType.MINIMAL_DRIVE -> listOf("speed", "navigation", "vehicle", "media")
-        DashboardLayoutType.INFORMATION_TRIP -> listOf("trip", "vehicle", "media", "navigation")
+        DashboardLayoutType.INFORMATION_TRIP -> listOf("navigation_trip", "vehicle", "media")
         DashboardLayoutType.WIDE_MEDIA -> listOf("media", "vehicle", "navigation")
     }
     val moduleOrder = remember(settings.homeModuleOrder, isCustom, settings, layoutType) {
         val raw = if (isCustom) settings.homeModuleOrder else presetModules.joinToString(",")
-        val requested = raw.split(',').map { it.trim().lowercase() }.filter { it in DEFAULT_HOME_MODULES }
+        val requested = raw.split(',').map { it.trim().lowercase() }
+            .filter { it in DEFAULT_HOME_MODULES || (!isCustom && it == "navigation_trip") }
         val unique = requested.distinct()
         // Preset themes stay complete; only the custom editor controls per-module visibility.
         unique.ifEmpty { listOf("speed") }
@@ -142,16 +144,16 @@ internal fun PremiumHomeDashboard(
         } else {
             when (layoutType) {
                 DashboardLayoutType.LUXURY_COCKPIT,
-                DashboardLayoutType.SPORT_DIGITAL,
-                DashboardLayoutType.INFORMATION_TRIP -> 3
+                DashboardLayoutType.INFORMATION_TRIP,
                 DashboardLayoutType.CLASSIC_AUTOMOTIVE,
                 DashboardLayoutType.MINIMAL_DRIVE,
                 DashboardLayoutType.WIDE_MEDIA -> 2
+                DashboardLayoutType.SPORT_DIGITAL -> 3
             }
         }
         val doubleWidthModules = if (isCustom) emptySet() else when (layoutType) {
             DashboardLayoutType.SPORT_DIGITAL -> setOf("speed", "media")
-            DashboardLayoutType.INFORMATION_TRIP -> setOf("trip", "navigation")
+            DashboardLayoutType.INFORMATION_TRIP -> setOf("navigation_trip")
             DashboardLayoutType.WIDE_MEDIA -> setOf("media")
             else -> emptySet()
         }
@@ -297,6 +299,19 @@ private fun HomeModuleTile(
         }
         "sensors" -> SensorsHomeTile(vehicle, settings, strings, onNavigate, modifier)
         "trip" -> TripHomeTile(trip, odoKm, settings, strings, unitLabel, onNavigate, modifier)
+        "navigation_trip" -> NavigationTripHomeTile(
+            trip = trip,
+            odoKm = odoKm,
+            preferredNavApp = preferredNavApp,
+            connectivity = connectivity,
+            settings = settings,
+            strings = strings,
+            unitLabel = unitLabel,
+            loadAppIcon = loadAppIcon,
+            onLaunchNav = onLaunchNav,
+            onNavigate = onNavigate,
+            modifier = modifier
+        )
     }
 }
 
@@ -338,6 +353,10 @@ private fun SpeedHomeTile(
                 modifier = Modifier
                     .weight(1f)
                     .fillMaxWidth()
+                    .graphicsLayer {
+                        scaleX = 1.06f
+                        scaleY = 1.06f
+                    }
                     .clickable { onNavigate(CockpitRoute.VEHICLE_DETAILS) }
                     .testTag("dashboard_speed_gauge")
             )
@@ -412,26 +431,14 @@ private fun VehicleHomeTile(
                 language = settings.language,
                 diagnostics = diagnostics,
                 showHudOverlay = true,
+                showSensorSummary = true,
+                visualScale = 1.12f,
                 onTap = { onNavigate(CockpitRoute.VEHICLE_DETAILS) },
                 modifier = Modifier
                     .weight(1f)
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(10.dp))
             )
-            if (hasTpmsAlert) {
-                Text(
-                    text = when (settings.language) {
-                        AppLanguage.AR -> "تنبيه ضغط الإطارات"
-                        AppLanguage.FA -> "هشدار فشار تایر"
-                        AppLanguage.EN -> "TYRE PRESSURE ALERT"
-                    },
-                    color = CockpitColors.StatusCritical,
-                    fontSize = 10.sp,
-                    fontWeight = FontWeight.Bold,
-                    maxLines = 1,
-                    modifier = Modifier.testTag("dashboard_tpms_alert")
-                )
-            }
         }
     }
 }
@@ -629,7 +636,11 @@ private fun SensorsHomeTile(
             )
             SensorStatusRow(
                 icon = { Icon(Icons.Filled.Speed, null, tint = tpmsColor, modifier = Modifier.size(15.dp)) },
-                label = "TPMS",
+                label = when (settings.language) {
+                    AppLanguage.AR -> "ضغط الإطارات"
+                    AppLanguage.FA -> "فشار تایر"
+                    AppLanguage.EN -> "TYRE PRESSURE"
+                },
                 value = tpmsText,
                 tint = tpmsColor
             )
@@ -720,27 +731,239 @@ private fun TripHomeTile(
             }
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
             ) {
-                Text(
-                    text = NumeralFormatter.formatDigits(
-                        odoKm?.let { String.format(Locale.US, "%.0f km", it) } ?: "--",
+                TripFooterMetric(
+                    label = when (settings.language) {
+                        AppLanguage.AR -> "عداد المركبة"
+                        AppLanguage.FA -> "کارکرد خودرو"
+                        AppLanguage.EN -> "ODOMETER"
+                    },
+                    value = NumeralFormatter.formatDigits(
+                        odoKm?.let { String.format(Locale.US, "%.0f كم", it) } ?: "--",
                         settings.numeralStyle
                     ),
-                    style = MaterialTheme.typography.labelMedium,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1
+                    modifier = Modifier.weight(1f)
                 )
-                Text(
-                    text = NumeralFormatter.formatDuration(trip.ignitionElapsedSec, settings.numeralStyle),
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.primary,
-                    maxLines = 1
+                TripFooterMetric(
+                    label = when (settings.language) {
+                        AppLanguage.AR -> "مدة الإشعال"
+                        AppLanguage.FA -> "مدت روشن بودن"
+                        AppLanguage.EN -> "IGNITION TIME"
+                    },
+                    value = NumeralFormatter.formatDuration(trip.ignitionElapsedSec, settings.numeralStyle),
+                    modifier = Modifier.weight(1f)
                 )
             }
         }
+    }
+}
+
+@Composable
+private fun NavigationTripHomeTile(
+    trip: LiveTripMetrics,
+    odoKm: Double?,
+    preferredNavApp: AppInfo?,
+    connectivity: ConnectivityState,
+    settings: LauncherSettings,
+    strings: CockpitStrings,
+    unitLabel: String,
+    loadAppIcon: (String, String) -> Bitmap?,
+    onLaunchNav: () -> Unit,
+    onNavigate: (CockpitRoute) -> Unit,
+    modifier: Modifier
+) {
+    val icon = remember(preferredNavApp?.packageName, preferredNavApp?.activityName) {
+        preferredNavApp?.let { loadAppIcon(it.packageName, it.activityName) }
+    }
+    val odoValue = NumeralFormatter.formatDigits(
+        odoKm?.let { String.format(Locale.US, "%.0f كم", it) } ?: "--",
+        settings.numeralStyle
+    )
+    val durationValue = NumeralFormatter.formatDuration(trip.ignitionElapsedSec, settings.numeralStyle)
+    CockpitGlassCard(
+        modifier = modifier.testTag("theme_nav_card"),
+        accentColor = MaterialTheme.colorScheme.secondary,
+        contentPadding = 7.dp
+    ) {
+        Column(
+            modifier = Modifier.fillMaxSize().testTag("dashboard_nav_trip_tile"),
+            verticalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            CockpitSectionHeader(
+                title = when (settings.language) {
+                    AppLanguage.AR -> "الملاحة والرحلة"
+                    AppLanguage.FA -> "مسیریابی و سفر"
+                    AppLanguage.EN -> "NAVIGATION & TRIP"
+                },
+                badge = if (connectivity.gpsHasFix) "GPS FIX" else if (connectivity.gpsEnabled) "GPS…" else "GPS OFF",
+                badgeColor = if (connectivity.gpsHasFix) CockpitColors.StatusGood else CockpitColors.StatusWarning
+            )
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(9.dp))
+                    .clickable { onLaunchNav() }
+                    .padding(horizontal = 2.dp, vertical = 1.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                if (icon != null) {
+                    Image(
+                        bitmap = icon.asImageBitmap(),
+                        contentDescription = preferredNavApp?.label,
+                        contentScale = ContentScale.Fit,
+                        modifier = Modifier.size(34.dp).clip(RoundedCornerShape(9.dp))
+                    )
+                } else {
+                    Box(
+                        modifier = Modifier
+                            .size(34.dp)
+                            .clip(RoundedCornerShape(9.dp))
+                            .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.16f)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(Icons.Filled.Navigation, null, tint = MaterialTheme.colorScheme.primary)
+                    }
+                }
+                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.Center) {
+                    Text(
+                        text = preferredNavApp?.label ?: when (settings.language) {
+                            AppLanguage.AR -> "تطبيق الملاحة"
+                            AppLanguage.FA -> "برنامه مسیریابی"
+                            AppLanguage.EN -> "Navigation app"
+                        },
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Text(
+                        text = when (settings.language) {
+                            AppLanguage.AR -> "اضغط لبدء التوجيه"
+                            AppLanguage.FA -> "برای شروع مسیریابی لمس کنید"
+                            AppLanguage.EN -> "Tap to start guidance"
+                        },
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1
+                    )
+                }
+                Box(
+                    modifier = Modifier
+                        .size(32.dp)
+                        .clip(CircleShape)
+                        .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.38f))
+                        .clickable { onNavigate(CockpitRoute.NAVIGATION) },
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        Icons.Filled.GpsFixed,
+                        contentDescription = when (settings.language) {
+                            AppLanguage.AR -> "إعدادات الملاحة"
+                            AppLanguage.FA -> "تنظیمات مسیریابی"
+                            AppLanguage.EN -> "Navigation settings"
+                        },
+                        tint = if (connectivity.gpsHasFix) CockpitColors.StatusGood else CockpitColors.StatusWarning,
+                        modifier = Modifier.size(18.dp)
+                    )
+                }
+            }
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                CompactTripMetric(
+                    label = strings.tripDistance,
+                    value = NumeralFormatter.formatDigits(String.format(Locale.US, "%.1f", trip.distanceKm), settings.numeralStyle),
+                    suffix = "كم",
+                    modifier = Modifier.weight(1f)
+                )
+                CompactTripMetric(
+                    label = strings.tripAvgSpeed,
+                    value = NumeralFormatter.formatDigits(String.format(Locale.US, "%.0f", trip.averageSpeedKmh), settings.numeralStyle),
+                    suffix = unitLabel,
+                    modifier = Modifier.weight(1f)
+                )
+            }
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(9.dp))
+                    .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.32f))
+                    .clickable { onNavigate(CockpitRoute.TRIP_MAINTENANCE) }
+                    .padding(horizontal = 6.dp, vertical = 3.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Row(modifier = Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        text = when (settings.language) {
+                            AppLanguage.AR -> "عداد المركبة"
+                            AppLanguage.FA -> "کارکرد خودرو"
+                            AppLanguage.EN -> "ODOMETER"
+                        },
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1
+                    )
+                    Text(odoValue, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, maxLines = 1)
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        text = when (settings.language) {
+                            AppLanguage.AR -> "مدة الإشعال"
+                            AppLanguage.FA -> "مدت روشن بودن"
+                            AppLanguage.EN -> "ENGINE TIME"
+                        },
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1
+                    )
+                    Text(durationValue, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold, maxLines = 1)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun CompactTripMetric(
+    label: String,
+    value: String,
+    suffix: String,
+    modifier: Modifier = Modifier
+) {
+    Column(
+        modifier = modifier
+            .clip(RoundedCornerShape(9.dp))
+            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.38f))
+            .padding(horizontal = 7.dp, vertical = 4.dp),
+        verticalArrangement = Arrangement.Center
+    ) {
+        Text(label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+            Text(value, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface, maxLines = 1, softWrap = false)
+            Text(suffix, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary, maxLines = 1)
+        }
+    }
+}
+
+@Composable
+private fun TripFooterMetric(
+    label: String,
+    value: String,
+    modifier: Modifier = Modifier
+) {
+    Column(
+        modifier = modifier
+            .clip(RoundedCornerShape(9.dp))
+            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.38f))
+            .padding(horizontal = 7.dp, vertical = 4.dp),
+        verticalArrangement = Arrangement.Center
+    ) {
+        Text(label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(value, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface, maxLines = 1, softWrap = false)
     }
 }
 

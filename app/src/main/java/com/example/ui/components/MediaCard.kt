@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -140,25 +141,32 @@ fun MediaCard(
         val widthDp = maxWidth.value
         val heightDp = maxHeight.value
         val compact = widthDp < 240f || heightDp < 165f
-        val ultraCompact = widthDp < 190f || heightDp < 128f
-        val padding = if (ultraCompact) 6.dp else if (compact) 7.dp else 10.dp
+        val ultraCompact = widthDp < 190f || heightDp < 140f
+        val padding = when {
+            ultraCompact -> 5.dp
+            compact -> 6.dp
+            heightDp < 185f -> 7.dp
+            else -> 9.dp
+        }
         val coverSize = when {
-            ultraCompact -> 38.dp
+            ultraCompact -> 32.dp
+            heightDp < 150f -> 36.dp
+            heightDp < 185f -> 42.dp
             compact -> 48.dp
             widthDp < 320f -> 58.dp
             else -> 70.dp
-        }
-        val controlSize = when {
-            ultraCompact -> 29.dp
-            compact -> 32.dp
-            else -> 37.dp
         }
         val titleSize = when {
             ultraCompact -> 11.sp
             compact -> 12.sp
             else -> 15.sp
         }
-        val sourceChipSize = if (ultraCompact) 25.dp else 28.dp
+        val sourceChipHeight = when {
+            ultraCompact -> 36.dp
+            compact -> 44.dp
+            else -> 48.dp
+        }
+        val sourceChipWidth = if (widthDp >= 250f && !ultraCompact) 48.dp else sourceChipHeight
 
         CockpitGlassCard(
             modifier = Modifier.fillMaxSize(),
@@ -168,14 +176,14 @@ fun MediaCard(
         ) {
             Column(
                 modifier = Modifier.fillMaxSize(),
-                verticalArrangement = Arrangement.spacedBy(if (ultraCompact) 3.dp else 5.dp)
+                verticalArrangement = Arrangement.spacedBy(if (ultraCompact) 3.dp else if (compact) 4.dp else 5.dp)
             ) {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(sourceChipSize)
+                        .height(sourceChipHeight)
                         .horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(5.dp),
+                    horizontalArrangement = Arrangement.spacedBy(3.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     sources.forEach { item ->
@@ -185,7 +193,8 @@ fun MediaCard(
                         val selected = mediaState.activeSource == source
                         Box(
                             modifier = Modifier
-                                .size(sourceChipSize)
+                                .width(sourceChipWidth)
+                                .height(sourceChipHeight)
                                 .clip(RoundedCornerShape(8.dp))
                                 .background(
                                     if (selected) primary.copy(alpha = 0.19f)
@@ -201,32 +210,32 @@ fun MediaCard(
                                 .testTag("media_source_" + source.name.lowercase()),
                             contentAlignment = Alignment.Center
                         ) {
-                            Icon(
-                                imageVector = icon,
-                                contentDescription = label,
-                                tint = if (selected) primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.size(if (ultraCompact) 14.dp else 16.dp)
-                            )
+                            if (widthDp >= 250f && !ultraCompact) {
+                                Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+                                    Icon(
+                                        imageVector = icon,
+                                        contentDescription = label,
+                                        tint = if (selected) primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                    Text(
+                                        text = label,
+                                        color = if (selected) primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                        fontSize = 9.sp,
+                                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                        maxLines = 1,
+                                        softWrap = false
+                                    )
+                                }
+                            } else {
+                                Icon(
+                                    imageVector = icon,
+                                    contentDescription = label,
+                                    tint = if (selected) primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.size(if (ultraCompact) 14.dp else 18.dp)
+                                )
+                            }
                         }
-                    }
-                    Box(
-                        modifier = Modifier
-                            .padding(start = 1.dp)
-                            .clip(CircleShape)
-                            .background(
-                                if (mediaState.isPlaying) CockpitColors.StatusGood.copy(alpha = 0.16f)
-                                else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.32f)
-                            )
-                            .padding(horizontal = 7.dp, vertical = 4.dp)
-                    ) {
-                        Text(
-                            text = if (mediaState.isPlaying) strings.liveBadge else sourceName,
-                            color = if (mediaState.isPlaying) CockpitColors.StatusGood else MaterialTheme.colorScheme.onSurfaceVariant,
-                            fontSize = 9.sp,
-                            fontWeight = FontWeight.Bold,
-                            maxLines = 1,
-                            softWrap = false
-                        )
                     }
                 }
 
@@ -265,6 +274,16 @@ fun MediaCard(
                                 color = if (mediaState.isPlaying) CockpitColors.StatusGood else MaterialTheme.colorScheme.onSurfaceVariant,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                        if (mediaState.isPlaying && subtitle != strings.liveBadge) {
+                            Text(
+                                text = strings.liveBadge,
+                                fontSize = 9.sp,
+                                lineHeight = 11.sp,
+                                color = CockpitColors.StatusGood,
+                                fontWeight = FontWeight.Bold,
+                                maxLines = 1
                             )
                         }
                         if (mediaState.activeSource == MediaSourceType.BLUETOOTH_MUSIC && mediaState.btConnected && mediaState.title.isBlank() && mediaState.artist.isBlank()) {
@@ -308,12 +327,12 @@ fun MediaTransportDeck(
     tagPrefix: String = "media",
     modifier: Modifier = Modifier
 ) {
-    val buttonSize = if (compact) 34.dp else 40.dp
+    val buttonSize = if (compact) 40.dp else 48.dp
     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
         Row(
             modifier = modifier
                 .fillMaxWidth()
-                .height(if (compact) 36.dp else 42.dp)
+                .height(if (compact) 44.dp else 52.dp)
                 .clip(RoundedCornerShape(13.dp))
                 .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.34f))
                 .border(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.52f), RoundedCornerShape(13.dp))
@@ -471,7 +490,7 @@ private fun MediaTransportButton(
             imageVector = icon,
             contentDescription = contentDescription,
             tint = if (isPrimary) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.size(if (isPrimary) 19.dp else 17.dp)
+            modifier = Modifier.size(if (isPrimary) 22.dp else 20.dp)
         )
     }
 }

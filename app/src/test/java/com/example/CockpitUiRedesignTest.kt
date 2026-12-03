@@ -85,6 +85,9 @@ class CockpitUiRedesignTest {
                 composeTestRule.onAllNodesWithTag("dashboard_tpms_alert").fetchSemanticsNodes().isNotEmpty()
         }
         composeTestRule.onNodeWithTag("dashboard_tpms_alert").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("dashboard_nav_trip_tile").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("dashboard_vehicle_tile").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("media_source_radio").assertIsDisplayed()
     }
 
     @Test

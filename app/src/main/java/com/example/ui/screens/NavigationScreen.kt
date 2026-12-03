@@ -232,8 +232,7 @@ fun NavigationScreen(
             Box(modifier = Modifier.fillMaxSize()) {
                 Column(
                     modifier = Modifier.fillMaxSize()
-                        .padding(bottom = if (compact) 48.dp else 60.dp)
-                        .verticalScroll(rememberScrollState()),
+                        .padding(bottom = if (compact) 48.dp else 60.dp),
                     verticalArrangement = Arrangement.spacedBy(if (compact) 8.dp else 12.dp)
                 ) {
                 CockpitSectionHeader(
@@ -386,6 +385,9 @@ fun NavigationScreen(
                             overflow = TextOverflow.Ellipsis
                         )
                     }
+                }
+
+                    Spacer(Modifier.weight(1f))
                 }
 
             }

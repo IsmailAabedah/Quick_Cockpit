@@ -48,7 +48,6 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -99,7 +98,6 @@ fun NavigationScreen(
     loadAppIcon: (String, String) -> Bitmap?,
     onLaunchPreferredNav: () -> Unit,
     onSelectPreferredNav: (String) -> Unit,
-    onLaunchNavApp: (AppInfo) -> Unit,
     onLaunchPhoneLink: () -> Unit,
     onOpenGpsSettings: () -> Unit,
     onLaunchSearch: (String, Double?, Double?) -> Unit,
@@ -238,7 +236,7 @@ fun NavigationScreen(
         ) {
             Column(
                 modifier = Modifier.fillMaxSize(),
-                verticalArrangement = Arrangement.spacedBy(if (compact) 7.dp else 10.dp)
+                verticalArrangement = Arrangement.spacedBy(if (compact) 4.dp else 9.dp)
             ) {
                 CockpitSectionHeader(
                     title = strings.navHubTitle,
@@ -251,18 +249,16 @@ fun NavigationScreen(
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(14.dp))
                         .background(
-                            MaterialTheme.colorScheme.surfaceVariant.copy(
-                                alpha = if (MaterialTheme.colorScheme.background.luminance() < 0.35f) 0.42f else 0.72f
-                            )
+                            MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.56f)
                         )
                         .border(1.dp, gpsColor.copy(alpha = 0.42f), RoundedCornerShape(14.dp))
-                        .padding(horizontal = 10.dp, vertical = if (compact) 8.dp else 11.dp),
+                        .padding(horizontal = 10.dp, vertical = if (compact) 6.dp else 11.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     Box(
                         modifier = Modifier
-                            .size(if (compact) 38.dp else 44.dp)
+                            .size(if (compact) 34.dp else 44.dp)
                             .clip(CircleShape)
                             .background(gpsColor.copy(alpha = 0.14f)),
                         contentAlignment = Alignment.Center
@@ -389,7 +385,7 @@ fun NavigationScreen(
                         onClick = onLaunchPreferredNav,
                         modifier = Modifier
                             .weight(1.15f)
-                            .height(if (compact) 42.dp else 48.dp)
+                            .height(if (compact) 38.dp else 48.dp)
                             .testTag("nav_hub_launch_btn"),
                         shape = RoundedCornerShape(12.dp)
                     ) {
@@ -418,7 +414,7 @@ fun NavigationScreen(
                     OutlinedButton(
                         onClick = { showSaveDialog = true },
                         enabled = locationReady && savedDestinations.size < 16,
-                        modifier = Modifier.weight(1f).height(if (compact) 38.dp else 42.dp),
+                        modifier = Modifier.weight(1f).height(if (compact) 34.dp else 42.dp),
                         shape = RoundedCornerShape(11.dp),
                         contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 6.dp)
                     ) {
@@ -454,7 +450,7 @@ fun NavigationScreen(
         ) {
             Column(
                 modifier = Modifier.fillMaxSize(),
-                verticalArrangement = Arrangement.spacedBy(if (compact) 6.dp else 8.dp)
+                verticalArrangement = Arrangement.spacedBy(if (compact) 4.dp else 8.dp)
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
@@ -495,7 +491,7 @@ fun NavigationScreen(
                 )
 
                 Text(
-                    ui.searchAction,
+                    ui.nearbyTitle,
                     style = MaterialTheme.typography.labelLarge,
                     fontWeight = FontWeight.SemiBold,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -505,29 +501,29 @@ fun NavigationScreen(
                         label = ui.nearbyFuel,
                         icon = { Icon(Icons.Filled.LocalGasStation, null, modifier = Modifier.size(15.dp)) },
                         modifier = Modifier.weight(1f)
-                    ) { launchSearch(ui.nearbyFuel) }
+                    ) { launchSearch("پمپ بنزین") }
                     NearbyCategoryButton(
                         label = ui.nearbyWorkshop,
                         icon = { Icon(Icons.Filled.Build, null, modifier = Modifier.size(15.dp)) },
                         modifier = Modifier.weight(1f)
-                    ) { launchSearch(ui.nearbyWorkshop) }
+                    ) { launchSearch("تعمیرگاه") }
                     NearbyCategoryButton(
                         label = ui.nearbyParking,
                         icon = { Icon(Icons.Filled.LocalParking, null, modifier = Modifier.size(15.dp)) },
                         modifier = Modifier.weight(1f)
-                    ) { launchSearch(ui.nearbyParking) }
+                    ) { launchSearch("پارکینگ") }
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(5.dp), modifier = Modifier.fillMaxWidth()) {
                     NearbyCategoryButton(
                         label = ui.nearbyFood,
                         icon = { Icon(Icons.Filled.Restaurant, null, modifier = Modifier.size(15.dp)) },
                         modifier = Modifier.weight(1f)
-                    ) { launchSearch(ui.nearbyFood) }
+                    ) { launchSearch("رستوران") }
                     NearbyCategoryButton(
                         label = ui.nearbyHospital,
                         icon = { Icon(Icons.Filled.LocalHospital, null, modifier = Modifier.size(15.dp)) },
                         modifier = Modifier.weight(1f)
-                    ) { launchSearch(ui.nearbyHospital) }
+                    ) { launchSearch("بیمارستان") }
                     Spacer(Modifier.weight(1f))
                 }
 
@@ -749,6 +745,7 @@ private fun gearLabel(gear: GearPosition): String = when (gear) {
     GearPosition.R -> "R"
     GearPosition.N -> "N"
     GearPosition.D -> "D"
+    GearPosition.S -> "S"
     GearPosition.UNKNOWN -> "—"
 }
 

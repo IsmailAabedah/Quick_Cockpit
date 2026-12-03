@@ -55,35 +55,6 @@ jobs:
             gradle :app:testDebugUnitTest :app:assembleDebug --stacktrace
           fi
 
-      - name: Print unit test failure details
-        if: always()
-        run: |
-          python3 - <<'PY'
-          import glob
-          import xml.etree.ElementTree as ET
-
-          total = 0
-          shown = 0
-          for report in sorted(glob.glob("app/build/test-results/testDebugUnitTest/TEST-*.xml")):
-              try:
-                  root = ET.parse(report).getroot()
-              except Exception as error:
-                  print(f"Could not parse {report}: {error}")
-                  continue
-              for case in root.iter("testcase"):
-                  for failure in list(case):
-                      if failure.tag not in ("failure", "error"):
-                          continue
-                      total += 1
-                      if shown < 12:
-                          print(f"\\n===== {case.get('classname')}.{case.get('name')} =====")
-                          print(f"Type: {failure.get('type')}")
-                          print(f"Message: {failure.get('message')}")
-                          print((failure.text or "")[:6000])
-                          shown += 1
-          print(f"\\nJUnit failures found: {total}")
-          PY
-
       - name: Verify APK
         run: |
           echo "Searching for generated APK..."

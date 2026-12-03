@@ -459,7 +459,10 @@ private fun HomeCockpitCustomizationCard(
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f)
                     )
-                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(0.dp)
+                    ) {
                         IconButton(
                             onClick = {
                                 val current = settings.homeModuleOrder.toMutableList()
@@ -471,13 +474,13 @@ private fun HomeCockpitCustomizationCard(
                                 }
                             },
                             enabled = enabled && activeIndex > 0,
-                            modifier = Modifier.size(28.dp).testTag("home_module_up_${module.name}")
+                            modifier = Modifier.size(34.dp).testTag("home_module_up_${module.name}")
                         ) {
                             Icon(
                                 Icons.Filled.KeyboardArrowUp,
                                 contentDescription = if (language == com.example.model.AppLanguage.AR) "تحريك للأعلى" else "Move up",
                                 tint = if (enabled && activeIndex > 0) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.35f),
-                                modifier = Modifier.size(19.dp)
+                                modifier = Modifier.size(20.dp)
                             )
                         }
                         IconButton(
@@ -491,13 +494,13 @@ private fun HomeCockpitCustomizationCard(
                                 }
                             },
                             enabled = enabled && activeIndex >= 0 && activeIndex < settings.homeModuleOrder.lastIndex,
-                            modifier = Modifier.size(28.dp).testTag("home_module_down_${module.name}")
+                            modifier = Modifier.size(34.dp).testTag("home_module_down_${module.name}")
                         ) {
                             Icon(
                                 Icons.Filled.KeyboardArrowDown,
                                 contentDescription = if (language == com.example.model.AppLanguage.AR) "تحريك للأسفل" else "Move down",
                                 tint = if (enabled && activeIndex >= 0 && activeIndex < settings.homeModuleOrder.lastIndex) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.35f),
-                                modifier = Modifier.size(19.dp)
+                                modifier = Modifier.size(20.dp)
                             )
                         }
                     }

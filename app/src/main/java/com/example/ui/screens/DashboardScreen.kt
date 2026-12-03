@@ -366,7 +366,7 @@ private fun LuxuryCockpitLayout(
     ) {
         // Driver instrument cluster: keep the existing live speed source, selected gauge style and gear decoder.
         CockpitGlassCard(
-            modifier = Modifier.weight(0.88f).fillMaxHeight(),
+            modifier = Modifier.weight(0.92f).fillMaxHeight(),
             accentColor = primary,
             contentPadding = if (compact) 7.dp else 10.dp
         ) {
@@ -433,7 +433,7 @@ private fun LuxuryCockpitLayout(
                 (context.applicationContext as? QuickCockpitApplication)?.diagnostics
             }
             CockpitGlassCard(
-                modifier = Modifier.weight(1.18f).fillMaxHeight(),
+                modifier = Modifier.weight(1.40f).fillMaxHeight(),
                 accentColor = if (hasTpmsAlert) CockpitColors.StatusCritical else primary,
                 highlighted = hasTpmsAlert,
                 contentPadding = if (compact) 6.dp else 8.dp
@@ -536,7 +536,7 @@ private fun LuxuryCockpitLayout(
 
         // Right comfort zone: navigation, source switching + transport controls, trip glance and pinned apps.
         Column(
-            modifier = Modifier.weight(1.04f).fillMaxHeight(),
+            modifier = Modifier.weight(1.12f).fillMaxHeight(),
             verticalArrangement = Arrangement.spacedBy(metrics.sectionGap)
         ) {
             if (settings.homeShowNavShortcut) {

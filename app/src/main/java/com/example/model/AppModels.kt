@@ -39,6 +39,7 @@ data class ConnectivityState(
     val gpsBearingUpdatedAtMs: Long = 0L,
     val gpsLatitude: Double? = null,
     val gpsLongitude: Double? = null,
+    val gpsAccuracyM: Float? = null,
     val gpsLocationUpdatedAtMs: Long = 0L,
     val networkAvailable: Boolean = false,
     val usbMounted: Boolean = false,

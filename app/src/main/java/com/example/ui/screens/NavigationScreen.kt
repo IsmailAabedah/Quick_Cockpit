@@ -472,7 +472,7 @@ fun NavigationScreen(
                             .clip(RoundedCornerShape(11.dp))
                             .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.62f))
                     ) {
-                        Icon(Icons.Filled.GpsFixed.let { if (hasGpsPermission) it else Icons.Filled.GpsOff }, contentDescription = "GPS settings", tint = gpsColor)
+                        Icon(if (hasGpsPermission) Icons.Filled.GpsFixed else Icons.Filled.GpsOff, contentDescription = "GPS settings", tint = gpsColor)
                     }
                 }
             }

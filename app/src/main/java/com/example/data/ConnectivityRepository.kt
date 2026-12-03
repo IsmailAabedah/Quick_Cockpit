@@ -92,7 +92,8 @@ class ConnectivityRepository(
                 elapsedRealtimeNanos = location.elapsedRealtimeNanos,
                 locationTimeMs = location.time,
                 nowWallClockMs = nowWallMs,
-                nowElapsedRealtimeMs = SystemClock.elapsedRealtime()
+                nowElapsedRealtimeMs = SystemClock.elapsedRealtime(),
+                maxAgeMs = GpsFreshnessPolicy.LOCATION_MAX_AGE_MS
             ) ?: run {
                 expireGpsSignals(nowWallMs)
                 return
@@ -104,8 +105,9 @@ class ConnectivityRepository(
                     fixAtMs >= previousFixAtMs ||
                     !GpsFreshnessPolicy.isFresh(previousFixAtMs, nowWallMs)
 
-            val acceptSpeed = mayReplace(previous.gpsSpeedUpdatedAtMs)
-            val acceptBearing = mayReplace(previous.gpsBearingUpdatedAtMs)
+            val dynamicSignalsFresh = GpsFreshnessPolicy.isFresh(fixAtMs, nowWallMs)
+            val acceptSpeed = dynamicSignalsFresh && mayReplace(previous.gpsSpeedUpdatedAtMs)
+            val acceptBearing = dynamicSignalsFresh && mayReplace(previous.gpsBearingUpdatedAtMs)
             val acceptLocation = mayReplace(previous.gpsLocationUpdatedAtMs)
 
             val hasCoordinates = location.latitude.isFinite() &&
@@ -124,15 +126,22 @@ class ConnectivityRepository(
 
             _state.value = previous.copy(
                 gpsHasFix = if (acceptLocation) hasCoordinates else previous.gpsHasFix,
-                gpsSpeedKmh = if (acceptSpeed) kmh else previous.gpsSpeedKmh,
+                gpsSpeedKmh = when {
+                    !dynamicSignalsFresh -> previous.gpsSpeedKmh
+                    !acceptSpeed -> previous.gpsSpeedKmh
+                    else -> kmh
+                },
                 gpsSpeedUpdatedAtMs = when {
-                    !acceptSpeed -> previous.gpsSpeedUpdatedAtMs
+                    !dynamicSignalsFresh || !acceptSpeed -> previous.gpsSpeedUpdatedAtMs
                     kmh != null -> fixAtMs
                     else -> 0L
                 },
-                gpsBearingDeg = if (acceptBearing) bearing else previous.gpsBearingDeg,
+                gpsBearingDeg = when {
+                    !dynamicSignalsFresh || !acceptBearing -> previous.gpsBearingDeg
+                    else -> bearing
+                },
                 gpsBearingUpdatedAtMs = when {
-                    !acceptBearing -> previous.gpsBearingUpdatedAtMs
+                    !dynamicSignalsFresh || !acceptBearing -> previous.gpsBearingUpdatedAtMs
                     bearing != null -> fixAtMs
                     else -> 0L
                 },

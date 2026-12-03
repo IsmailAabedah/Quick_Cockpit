@@ -180,12 +180,24 @@ class VehicleDataCoordinator(
         }
 
         val gear = if (f1218 != null) evaluator.evaluateGear(f1218.gear, now) else GearPosition.UNKNOWN
+        val gpsSpeedUpdatedAtMs = currentConnectivity.gpsSpeedUpdatedAtMs
         val (speedVal, speedSrc) = evaluator.evaluateSpeed(
             canSpeedKmh = f1218?.vehicleSpeedKmh,
             canUpdatedAtMs = t1218,
             gpsSpeedKmh = currentConnectivity.gpsSpeedKmh,
-            nowMs = now
+            nowMs = now,
+            gpsSpeedUpdatedAtMs = gpsSpeedUpdatedAtMs
         )
+        val speedUpdatedAtMs = when (speedSrc) {
+            com.example.model.SpeedSource.CAN -> t1218
+            com.example.model.SpeedSource.GPS -> gpsSpeedUpdatedAtMs
+            com.example.model.SpeedSource.NONE -> 0L
+        }
+        val speedStatus = when (speedSrc) {
+            com.example.model.SpeedSource.CAN -> evaluator.evaluateFreshness(t1218, now)
+            com.example.model.SpeedSource.GPS -> evaluator.evaluateGpsFreshness(gpsSpeedUpdatedAtMs, now)
+            com.example.model.SpeedSource.NONE -> SignalStatus.UNKNOWN
+        }
 
         val (leftInd, rightInd, hazardInd) = evaluator.evaluateBlinkingIndicators(
             leftLamp = f963?.leftIndicator == true,
@@ -330,7 +342,12 @@ class VehicleDataCoordinator(
 
         return VehicleState(
             providerMode = DataProviderMode.REAL,
-            speedKmh = SignalValue(speedVal, if (speedVal != null) SignalStatus.LIVE else SignalStatus.UNKNOWN, t1218, speedSrc.name),
+            speedKmh = SignalValue(
+                value = speedVal,
+                status = if (speedVal != null) speedStatus else SignalStatus.UNKNOWN,
+                updatedAtMs = speedUpdatedAtMs,
+                source = speedSrc.name
+            ),
             speedSource = speedSrc,
             gear = SignalValue(gear, evaluator.evaluateFreshness(t1218, now), t1218, "CAN1218"),
             sportStep = f1218?.sportStep,

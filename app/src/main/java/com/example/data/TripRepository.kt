@@ -1,10 +1,14 @@
 package com.example.data
 
+import android.os.SystemClock
 import com.example.model.ConnectivityState
 import com.example.model.EngineRunningState
+import com.example.model.GpsFreshnessPolicy
 import com.example.model.LauncherSettings
 import com.example.model.LiveTripMetrics
 import com.example.model.PowerMode
+import com.example.model.SignalStatus
+import com.example.model.SpeedSource
 import com.example.model.VehicleState
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
@@ -33,8 +37,9 @@ class TripRepository(
     val liveTrip: StateFlow<LiveTripMetrics> = _liveTrip.asStateFlow()
 
     private var activeTripEntity: TripEntity? = null
-    private var integratedDistanceKm = 0.0
-    private var lastTickMs = 0L
+    private val distanceCalculator = TripDistanceCalculator()
+    private var lastTickElapsedMs = 0L
+    private var lastPersistElapsedMs = 0L
     private var maxSpeed = 0
     private var tempSum = 0.0
     private var tempSamples = 0
@@ -55,7 +60,12 @@ class TripRepository(
             val existing = tripDao.getActiveTrip()
             if (existing != null) {
                 activeTripEntity = existing
-                integratedDistanceKm = existing.distanceKm
+                distanceCalculator.reset(
+                    startOdometerKm = existing.endOdoKm,
+                    initialDistanceKm = existing.distanceKm
+                )
+                lastTickElapsedMs = SystemClock.elapsedRealtime()
+                lastPersistElapsedMs = lastTickElapsedMs
                 maxSpeed = existing.maxSpeedKmh
                 _liveTrip.value = LiveTripMetrics(
                     isActive = true,
@@ -84,12 +94,13 @@ class TripRepository(
         lastVehicleState = state
         lastConnectivity = connectivity
         lastSettings = settings
-        val speed = state.speedKmh.value ?: 0
-        if (accelArmed) {
+        val nowMs = System.currentTimeMillis()
+        val speed = freshSpeedKmh(nowMs)
+        if (accelArmed && speed != null) {
             if (speed >= 3 && accelStartMs == 0L) {
-                accelStartMs = System.currentTimeMillis()
+                accelStartMs = nowMs
             } else if (speed >= 100 && accelStartMs > 0L) {
-                _zeroToHundredMs.value = System.currentTimeMillis() - accelStartMs
+                _zeroToHundredMs.value = nowMs - accelStartMs
                 accelArmed = false
                 accelStartMs = 0L
             }
@@ -97,11 +108,36 @@ class TripRepository(
     }
 
     fun armZeroToHundredTest() {
-        val speed = lastVehicleState.speedKmh.value ?: 0
+        val speed = freshSpeedKmh(System.currentTimeMillis())
         if (speed == 0) {
             _zeroToHundredMs.value = null
             accelStartMs = 0L
             accelArmed = true
+        }
+    }
+
+    private fun freshSpeedKmh(nowMs: Long): Int? {
+        val signal = lastVehicleState.speedKmh
+        return signal.value?.takeIf {
+            signal.status == SignalStatus.LIVE &&
+                signal.updatedAtMs > 0L &&
+                nowMs >= signal.updatedAtMs &&
+                nowMs - signal.updatedAtMs <= if (lastVehicleState.speedSource == SpeedSource.GPS) {
+                    GpsFreshnessPolicy.MAX_AGE_MS
+                } else {
+                    5_000L
+                }
+        }
+    }
+
+    private fun freshOdometerKm(nowMs: Long): Double? {
+        val signal = lastVehicleState.odometerIcmKm
+        return signal.value?.takeIf {
+            it.isFinite() && it >= 0.0 &&
+                signal.status == SignalStatus.LIVE &&
+                signal.updatedAtMs > 0L &&
+                nowMs >= signal.updatedAtMs &&
+                nowMs - signal.updatedAtMs <= 5_000L
         }
     }
 
@@ -137,51 +173,81 @@ class TripRepository(
 
     suspend fun clearTrips() {
         activeTripEntity = null
+        distanceCalculator.reset()
+        lastTickElapsedMs = 0L
+        lastPersistElapsedMs = 0L
         _liveTrip.value = LiveTripMetrics()
         tripDao.deleteAll()
     }
 
     private suspend fun tickOneSecond() {
         val now = System.currentTimeMillis()
-        val power = lastVehicleState.powerMode.value ?: PowerMode.UNKNOWN
+        val nowElapsedMs = SystemClock.elapsedRealtime()
+        val powerSignal = lastVehicleState.powerMode
+        val powerFresh = powerSignal.value != null &&
+            powerSignal.status == SignalStatus.LIVE &&
+            powerSignal.updatedAtMs > 0L &&
+            now >= powerSignal.updatedAtMs &&
+            now - powerSignal.updatedAtMs <= 5_000L
+        val power = if (powerFresh) powerSignal.value ?: PowerMode.UNKNOWN else PowerMode.UNKNOWN
         val isPowerAlive = power == PowerMode.ACC || power == PowerMode.IGNITION_ON || power == PowerMode.CRANKING
 
-        if (activeTripEntity == null && isPowerAlive) {
+        if (activeTripEntity == null && powerFresh && isPowerAlive) {
             createNewTrip(now)
-        } else if (activeTripEntity != null && power == PowerMode.OFF) {
-            // VehicleStateEvaluator already debounced PowerDistributionStatus == 0 for >= 2s
+        } else if (activeTripEntity != null && powerFresh && power == PowerMode.OFF) {
+            // Power OFF is acted on only while the power signal itself is fresh.
             endCurrentTrip()
             return
         }
 
         val trip = activeTripEntity ?: return
-        val dtSec = if (lastTickMs > 0L) ((now - lastTickMs) / 1000L).coerceIn(1L, 5L) else 1L
-        lastTickMs = now
+        val dtSec = if (lastTickElapsedMs > 0L) {
+            ((nowElapsedMs - lastTickElapsedMs) / 1_000L).coerceIn(0L, 2L)
+        } else {
+            1L
+        }
+        lastTickElapsedMs = nowElapsedMs
+        if (dtSec <= 0L) return
 
-        val speed = (lastVehicleState.speedKmh.value ?: 0).coerceAtLeast(0)
-        if (speed > maxSpeed) maxSpeed = speed
-        integratedDistanceKm += (speed * dtSec) / 3600.0
+        val speed = freshSpeedKmh(now)
+        if (speed != null && speed > maxSpeed) maxSpeed = speed
 
-        val curOdo = lastVehicleState.odometerIcmKm.value
-        val odoDelta = if (trip.startOdoKm != null && curOdo != null && curOdo >= trip.startOdoKm) {
-            curOdo - trip.startOdoKm
-        } else null
-
-        val distance = odoDelta?.takeIf { it > 0.05 } ?: integratedDistanceKm
-        val newIgnSec = trip.ignitionDurationSec + dtSec
-        val newEngSec = if (lastVehicleState.engineRunning.value == EngineRunningState.RUNNING) {
+        val distance = distanceCalculator.update(
+            speed = lastVehicleState.speedKmh,
+            speedSource = lastVehicleState.speedSource,
+            odometer = lastVehicleState.odometerIcmKm,
+            elapsedSeconds = dtSec.toDouble(),
+            nowMs = now
+        )
+        val curOdo = freshOdometerKm(now)
+        val newIgnSec = trip.ignitionDurationSec + if (powerFresh && isPowerAlive) dtSec else 0L
+        val engineSignal = lastVehicleState.engineRunning
+        val engineFresh = engineSignal.value != null &&
+            engineSignal.status == SignalStatus.LIVE &&
+            engineSignal.updatedAtMs > 0L &&
+            now >= engineSignal.updatedAtMs &&
+            now - engineSignal.updatedAtMs <= 5_000L
+        val newEngSec = if (engineFresh && engineSignal.value == EngineRunningState.RUNNING) {
             trip.engineRunningDurationSec + dtSec
         } else trip.engineRunningDurationSec
 
         val avgSpeed = if (newIgnSec > 0) (distance / (newIgnSec / 3600.0)) else 0.0
 
-        val amb = lastVehicleState.ambientTempC.value
+        val ambientSignal = lastVehicleState.ambientTempC
+        val amb = ambientSignal.value?.takeIf {
+            ambientSignal.status == SignalStatus.LIVE &&
+                ambientSignal.updatedAtMs > 0L &&
+                now >= ambientSignal.updatedAtMs &&
+                now - ambientSignal.updatedAtMs <= 5_000L
+        }
         if (amb != null) {
             tempSum += amb
             tempSamples++
             maxTemp = maxOf(maxTemp ?: amb, amb)
         }
         val avgTemp = if (tempSamples > 0) tempSum / tempSamples else trip.avgAmbientTempC
+        val gpsLocationFresh = lastConnectivity.gpsHasFix &&
+            GpsFreshnessPolicy.isFresh(lastConnectivity.gpsLocationUpdatedAtMs, now)
 
         val updated = trip.copy(
             ignitionDurationSec = newIgnSec,
@@ -192,12 +258,13 @@ class TripRepository(
             endOdoKm = curOdo ?: trip.endOdoKm,
             avgAmbientTempC = avgTemp,
             maxAmbientTempC = maxTemp,
-            endLat = if (lastSettings.saveGpsTripLocations) lastConnectivity.gpsLatitude ?: trip.endLat else null,
-            endLon = if (lastSettings.saveGpsTripLocations) lastConnectivity.gpsLongitude ?: trip.endLon else null
+            endLat = if (lastSettings.saveGpsTripLocations && gpsLocationFresh) lastConnectivity.gpsLatitude else if (lastSettings.saveGpsTripLocations) trip.endLat else null,
+            endLon = if (lastSettings.saveGpsTripLocations && gpsLocationFresh) lastConnectivity.gpsLongitude else if (lastSettings.saveGpsTripLocations) trip.endLon else null
         )
         activeTripEntity = updated
-        if (newIgnSec % 5L == 0L) {
+        if (newIgnSec % 5L == 0L || nowElapsedMs - lastPersistElapsedMs >= 5_000L) {
             tripDao.update(updated)
+            lastPersistElapsedMs = nowElapsedMs
         }
         _liveTrip.value = LiveTripMetrics(
             isActive = true,
@@ -220,12 +287,30 @@ class TripRepository(
     }
 
     private suspend fun createNewTrip(nowMs: Long) {
-        lastTickMs = nowMs
-        integratedDistanceKm = 0.0
+        val nowElapsedMs = SystemClock.elapsedRealtime()
+        lastTickElapsedMs = nowElapsedMs
+        lastPersistElapsedMs = nowElapsedMs
         maxSpeed = 0
         tempSum = 0.0
         tempSamples = 0
         maxTemp = null
+
+        val startOdoKm = freshOdometerKm(nowMs)
+        val odoSignal = lastVehicleState.odometerIcmKm
+        distanceCalculator.reset(
+            startOdometerKm = startOdoKm,
+            startOdometerUpdatedAtMs = if (startOdoKm != null) odoSignal.updatedAtMs else 0L
+        )
+        val ambient = lastVehicleState.ambientTempC
+        val startAmbient = ambient.value?.takeIf {
+            ambient.status == SignalStatus.LIVE &&
+                ambient.updatedAtMs > 0L &&
+                nowMs >= ambient.updatedAtMs &&
+                nowMs - ambient.updatedAtMs <= 5_000L
+        }
+        val gpsLocationFresh = lastConnectivity.gpsHasFix &&
+            GpsFreshnessPolicy.isFresh(lastConnectivity.gpsLocationUpdatedAtMs, nowMs)
+
         val entity = TripEntity(
             startTimeMs = nowMs,
             endTimeMs = null,
@@ -234,12 +319,12 @@ class TripRepository(
             distanceKm = 0.0,
             averageSpeedKmh = 0.0,
             maxSpeedKmh = 0,
-            startOdoKm = lastVehicleState.odometerIcmKm.value,
-            endOdoKm = lastVehicleState.odometerIcmKm.value,
-            avgAmbientTempC = lastVehicleState.ambientTempC.value,
-            maxAmbientTempC = lastVehicleState.ambientTempC.value,
-            startLat = if (lastSettings.saveGpsTripLocations) lastConnectivity.gpsLatitude else null,
-            startLon = if (lastSettings.saveGpsTripLocations) lastConnectivity.gpsLongitude else null,
+            startOdoKm = startOdoKm,
+            endOdoKm = startOdoKm,
+            avgAmbientTempC = startAmbient,
+            maxAmbientTempC = startAmbient,
+            startLat = if (lastSettings.saveGpsTripLocations && gpsLocationFresh) lastConnectivity.gpsLatitude else null,
+            startLon = if (lastSettings.saveGpsTripLocations && gpsLocationFresh) lastConnectivity.gpsLongitude else null,
             endLat = null,
             endLon = null,
             isActive = true

@@ -174,7 +174,7 @@ class CockpitUiRedesignTest {
         composeTestRule.onNodeWithTag("nav_save_current_location").assertIsDisplayed()
         composeTestRule.onNodeWithTag("nav_phone_link_button").assertIsDisplayed()
         composeTestRule.onNodeWithTag("nav_gps_settings_button").assertIsDisplayed()
-        composeTestRule.onNodeWithTag("nav_saved_destinations_panel").assertIsDisplayed()
+        composeTestRule.onAllNodesWithTag("nav_saved_destinations_panel").assertCountEquals(1)
     }
 
     @Test

@@ -19,7 +19,6 @@ data class AppInfo(
     val isPhoneLink: Boolean = false,
     val isNavigation: Boolean = false,
     val isFavorite: Boolean = false,
-    val isPinnedToDashboard: Boolean = false,
     val lastLaunchedMs: Long = 0L
 )
 

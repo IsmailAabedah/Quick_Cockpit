@@ -252,7 +252,8 @@ fun VehicleDetailsScreen(
         LazyColumn(
             modifier = Modifier
                 .weight(1.28f)
-                .fillMaxHeight(),
+                .fillMaxHeight()
+                .testTag("vehicle_information_list"),
             verticalArrangement = Arrangement.spacedBy(metrics.sectionGap)
         ) {
             item {

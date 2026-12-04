@@ -732,40 +732,6 @@ private fun RadioTab(
                     }
                 }
 
-                Row(
-                    modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    OutlinedButton(
-                        onClick = {
-                            val frequency = ((sliderFm.toInt() + 5) / 10) * 10
-                            onSaveFav(0, frequency, String.format(java.util.Locale.US, "%.1f FM", frequency / 100.0))
-                        },
-                        modifier = Modifier.height(if (compact) 28.dp else 35.dp).testTag("radio_save_favorite_button"),
-                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)
-                    ) {
-                        Icon(Icons.Filled.Star, contentDescription = strings.favorites, modifier = Modifier.size(15.dp))
-                        Spacer(Modifier.width(4.dp))
-                        Text(saveLabel, style = MaterialTheme.typography.labelSmall, maxLines = 1)
-                    }
-                    if (settings.experimentalAmRdsEnabled) {
-                        OutlinedButton(
-                            onClick = { onToggleScan(!rad.isScanning) },
-                            modifier = Modifier.height(if (compact) 28.dp else 35.dp),
-                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)
-                        ) {
-                            Text(scanText, style = MaterialTheme.typography.labelSmall, maxLines = 1)
-                        }
-                        OutlinedButton(
-                            onClick = { onTuneAmExperimental(900) },
-                            modifier = Modifier.height(if (compact) 31.dp else 35.dp),
-                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)
-                        ) {
-                            Text("AM 900", style = MaterialTheme.typography.labelSmall, maxLines = 1)
-                        }
-                    }
-                }
             }
         }
 
@@ -781,6 +747,18 @@ private fun RadioTab(
                     title = favoritesTitle,
                     badge = favorites.size.toString()
                 )
+                OutlinedButton(
+                    onClick = {
+                        val frequency = ((sliderFm.toInt() + 5) / 10) * 10
+                        onSaveFav(0, frequency, String.format(java.util.Locale.US, "%.1f FM", frequency / 100.0))
+                    },
+                    modifier = Modifier.fillMaxWidth().height(if (compact) 31.dp else 35.dp).testTag("radio_save_favorite_button"),
+                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)
+                ) {
+                    Icon(Icons.Filled.Star, contentDescription = strings.favorites, modifier = Modifier.size(15.dp))
+                    Spacer(Modifier.width(4.dp))
+                    Text(saveLabel, style = MaterialTheme.typography.labelSmall, maxLines = 1)
+                }
                 if (favorites.isEmpty()) {
                     Box(
                         modifier = Modifier.weight(1f).fillMaxWidth(),

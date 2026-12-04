@@ -10,7 +10,6 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.test.core.app.ApplicationProvider
-import com.example.data.ObdDiagnosticState
 import com.example.model.AnimationIntensity
 import com.example.model.AppLanguage
 import com.example.model.DashboardLayoutType
@@ -337,13 +336,9 @@ class VehicleSpriteShowcaseTest {
                 } else {
                     VehicleDetailsScreen(
                         vehicleState = state,
-                        obdState = ObdDiagnosticState(),
                         settings = s,
                         strings = LocalizedStrings.get(s.language),
                         onOpenFactoryCarSettings = {},
-                        onDiscoverObd = {},
-                        onConnectWifiObd = {},
-                        onDisconnectObd = {}
                     )
                 }
             }

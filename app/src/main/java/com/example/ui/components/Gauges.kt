@@ -34,6 +34,7 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.model.GaugeStyle
@@ -260,6 +261,7 @@ fun CircularSpeedometer(
             )
             Text(
                 text = if (speedSource == SpeedSource.GPS) "$unitLabel • GPS" else unitLabel,
+                modifier = Modifier.testTag("speedometer_unit_label"),
                 style = MaterialTheme.typography.labelMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -317,6 +319,7 @@ fun SegmentedDigitalSpeedometer(
             )
             Text(
                 text = if (speedSource == SpeedSource.GPS) "$unitLabel • GPS" else unitLabel,
+                modifier = Modifier.testTag("speedometer_unit_label"),
                 style = MaterialTheme.typography.titleMedium,
                 fontSize = unitFontSize,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -394,6 +397,7 @@ fun DigitalHudSpeedometer(
             )
             Text(
                 text = if (speedSource == SpeedSource.GPS) "$unitLabel • GPS" else unitLabel,
+                modifier = Modifier.testTag("speedometer_unit_label"),
                 style = MaterialTheme.typography.titleMedium,
                 fontSize = unitFontSize,
                 color = primary,
@@ -483,6 +487,7 @@ fun MinimalistRingSpeedometer(
             )
             Text(
                 text = if (speedSource == SpeedSource.GPS) "$unitLabel • GPS" else unitLabel,
+                modifier = Modifier.testTag("speedometer_unit_label"),
                 style = MaterialTheme.typography.labelLarge,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )

@@ -1119,12 +1119,16 @@ private fun VideoTab(
         AppLanguage.FA -> "قفل ایمنی"
     }
 
-    Row(
+    Column(
         modifier = Modifier.fillMaxSize(),
-        horizontalArrangement = Arrangement.spacedBy(10.dp)
+        verticalArrangement = Arrangement.spacedBy(6.dp)
     ) {
-        CockpitGlassCard(
-            modifier = Modifier.weight(1.15f).fillMaxHeight(),
+        Row(
+            modifier = Modifier.weight(1f).fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            CockpitGlassCard(
+                modifier = Modifier.weight(1.15f).fillMaxHeight(),
             accentColor = if (canPlay) MaterialTheme.colorScheme.primary else CockpitColors.StatusWarning,
             highlighted = canPlay,
             contentPadding = if (compact) 10.dp else 14.dp
@@ -1204,23 +1208,24 @@ private fun VideoTab(
                 }
             }
         }
-    }
+        }
 
-    if (!canPlay) {
-        CockpitGlassCard(
-            modifier = Modifier.fillMaxWidth().padding(top = 6.dp).testTag("video_blocked_notice"),
-            accentColor = CockpitColors.StatusWarning,
-            highlighted = true,
-            contentPadding = 9.dp
-        ) {
-            Text(
-                text = warningText,
-                style = MaterialTheme.typography.labelMedium,
-                fontWeight = FontWeight.SemiBold,
-                color = CockpitColors.StatusWarning,
-                maxLines = 3,
-                overflow = TextOverflow.Ellipsis
-            )
+        if (!canPlay) {
+            CockpitGlassCard(
+                modifier = Modifier.fillMaxWidth().testTag("video_blocked_notice"),
+                accentColor = CockpitColors.StatusWarning,
+                highlighted = true,
+                contentPadding = 9.dp
+            ) {
+                Text(
+                    text = warningText,
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    color = CockpitColors.StatusWarning,
+                    maxLines = 3,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
         }
     }
 }

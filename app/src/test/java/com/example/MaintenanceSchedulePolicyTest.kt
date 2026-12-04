@@ -1,0 +1,86 @@
+package com.example
+
+import com.example.data.MaintenanceEntity
+import com.example.data.MaintenanceSchedulePolicy
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class MaintenanceSchedulePolicyTest {
+    private val dayMs = 24L * 60L * 60L * 1000L
+
+    @Test
+    fun calendarIntervalCanWarnWithoutAnOdometerReading() {
+        val now = 10_000L * dayMs
+        val item = MaintenanceEntity(
+            sortOrder = 1,
+            titleKey = "maint_engine_oil_replace",
+            intervalKm = null,
+            intervalDays = 60,
+            lastServiceOdoKm = null,
+            lastServiceDateMs = now - 35L * dayMs
+        )
+
+        val status = MaintenanceSchedulePolicy.evaluate(item, currentOdoKm = null, nowMs = now)
+
+        assertEquals(25, status.daysRemaining)
+        assertTrue(status.isDueSoon)
+        assertFalse(status.isOverdue)
+    }
+
+    @Test
+    fun calendarIntervalMarksOverdueWhenItsDateHasPassed() {
+        val now = 10_000L * dayMs
+        val item = MaintenanceEntity(
+            sortOrder = 1,
+            titleKey = "maint_brake_fluid",
+            intervalKm = null,
+            intervalDays = 365,
+            lastServiceOdoKm = null,
+            lastServiceDateMs = now - 366L * dayMs
+        )
+
+        val status = MaintenanceSchedulePolicy.evaluate(item, currentOdoKm = null, nowMs = now)
+
+        assertEquals(-1, status.daysRemaining)
+        assertTrue(status.isOverdue)
+        assertTrue(status.isDueSoon)
+    }
+
+    @Test
+    fun odometerIntervalKeepsTheExistingFiveHundredKmWarningWindow() {
+        val item = MaintenanceEntity(
+            sortOrder = 1,
+            titleKey = "maint_air_filter",
+            intervalKm = 10_000,
+            intervalDays = null,
+            lastServiceOdoKm = 20_000.0,
+            lastServiceDateMs = null
+        )
+
+        val status = MaintenanceSchedulePolicy.evaluate(item, currentOdoKm = 29_500.0, nowMs = 0L)
+
+        assertEquals(500, status.kmRemaining)
+        assertTrue(status.isDueSoon)
+        assertFalse(status.isOverdue)
+    }
+
+    @Test
+    fun unconfiguredIntervalsDoNotShowAsHealthyOrDue() {
+        val item = MaintenanceEntity(
+            sortOrder = 1,
+            titleKey = "maint_suspension",
+            intervalKm = null,
+            intervalDays = null,
+            lastServiceOdoKm = null,
+            lastServiceDateMs = null
+        )
+
+        val status = MaintenanceSchedulePolicy.evaluate(item, currentOdoKm = null, nowMs = 0L)
+
+        assertFalse(status.hasKnownSchedule)
+        assertFalse(status.isDueSoon)
+        assertFalse(status.isOverdue)
+    }
+}

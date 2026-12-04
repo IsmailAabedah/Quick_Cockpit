@@ -86,7 +86,6 @@ class CockpitViewModel(application: Application) : AndroidViewModel(application)
     val manualContacts = db.manualContactDao().observeAll().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
     val phoneProbeSummary = app.phoneIntegrationRepository.probeSummary
     val tpmsHistory = db.tpmsHistoryDao().observeRecent(4000).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
-    val obdState = app.obdRepository.state
     val adapters = app.diagnostics.adapters
     val logs = app.diagnostics.logs
     val rawFrames = app.diagnostics.rawFrames
@@ -864,7 +863,7 @@ class CockpitViewModel(application: Application) : AndroidViewModel(application)
         }
     }
 
-    // Weather & OBD
+    // Weather
     fun refreshWeather() {
         viewModelScope.launch {
             val s = settings.value
@@ -874,9 +873,6 @@ class CockpitViewModel(application: Application) : AndroidViewModel(application)
         }
     }
 
-    fun discoverObd() = viewModelScope.launch { app.obdRepository.discoverAdapters() }
-    fun connectWifiObd() = viewModelScope.launch { app.obdRepository.connectWifiElm327() }
-    fun disconnectObd() = app.obdRepository.disconnect()
 
     // Simulation controls
     fun applySimulationPreset(preset: SimulationPreset) = app.simulationProvider.applyPreset(preset)

@@ -1,6 +1,5 @@
 package com.example.ui.strings
 
-import com.example.data.ObdStatusCode
 import com.example.model.AppLanguage
 import com.example.model.TpmsWheelState
 
@@ -129,7 +128,6 @@ data class CockpitStrings(
     val cancelPreview: String,
     val screenOff: String,
     val screensaver: String,
-    val obdTitle: String,
     val iptvTitle: String,
     val zeroToHundredTitle: String,
     val dangerAlertsTitle: String,
@@ -170,8 +168,6 @@ data class CockpitStrings(
     val pictureViewerLabel: String,
     val soundSettingsLabel: String,
     val equalizerLabel: String,
-    val discoverObdBtn: String,
-    val connectWifiObdBtn: String,
     val disconnectBtn: String,
     val startTripBtn: String,
     val endTripBtn: String,
@@ -262,41 +258,6 @@ data class CockpitStrings(
         !w.isReady && w.isCached -> tpmsCachedBadge
         !w.isReady -> tpmsNotReady
         else -> tpmsStatusNormal
-    }
-    fun obdStatusText(code: ObdStatusCode, detail: String, lang: AppLanguage): String = when (lang) {
-        AppLanguage.AR -> when (code) {
-            ObdStatusCode.ADAPTER_REQUIRED -> "يتطلب محول ELM327 خارجي (Bluetooth SPP أو Wi-Fi)"
-            ObdStatusCode.NO_BT_USB_FOUND -> "لم يُعثر على محول BT/USB مقترن؛ يمكن تجربة فحص Wi-Fi"
-            ObdStatusCode.ENDPOINTS_DISCOVERED -> "تم اكتشاف $detail نقطة اتصال محتملة"
-            ObdStatusCode.WIFI_CONNECTED -> "متصل عبر Wi-Fi ($detail)"
-            ObdStatusCode.WIFI_UNAVAILABLE -> "محول Wi-Fi ELM327 غير متاح${if (detail.isNotBlank()) ": $detail" else ""}"
-            ObdStatusCode.BT_UNAVAILABLE -> "محول البلوتوث غير متاح في النظام"
-            ObdStatusCode.BT_CONNECTED -> "متصل عبر Bluetooth SPP ($detail)"
-            ObdStatusCode.BT_FAILED -> "تعذر الاتصال بـ Bluetooth SPP${if (detail.isNotBlank()) ": $detail" else ""}"
-            ObdStatusCode.DISCONNECTED -> "تم قطع الاتصال بمحول OBD"
-        }
-        AppLanguage.EN -> when (code) {
-            ObdStatusCode.ADAPTER_REQUIRED -> "External ELM327 Adapter Required"
-            ObdStatusCode.NO_BT_USB_FOUND -> "No paired BT/USB OBD adapter found; Wi-Fi probe available"
-            ObdStatusCode.ENDPOINTS_DISCOVERED -> "Discovered $detail candidate endpoints"
-            ObdStatusCode.WIFI_CONNECTED -> "Connected ($detail)"
-            ObdStatusCode.WIFI_UNAVAILABLE -> "Wi-Fi ELM327 unavailable${if (detail.isNotBlank()) ": $detail" else ""}"
-            ObdStatusCode.BT_UNAVAILABLE -> "BluetoothAdapter unavailable"
-            ObdStatusCode.BT_CONNECTED -> "Connected BT SPP ($detail)"
-            ObdStatusCode.BT_FAILED -> "BT SPP connect failed${if (detail.isNotBlank()) ": $detail" else ""}"
-            ObdStatusCode.DISCONNECTED -> "Disconnected"
-        }
-        AppLanguage.FA -> when (code) {
-            ObdStatusCode.ADAPTER_REQUIRED -> "نیازمند دانگل خارجی ELM327 (بلوتوث یا وای‌فای)"
-            ObdStatusCode.NO_BT_USB_FOUND -> "دانگل جفت‌شده BT/USB یافت نشد؛ بررسی وای‌فای در دسترس است"
-            ObdStatusCode.ENDPOINTS_DISCOVERED -> "$detail مسیر اتصال شناسایی شد"
-            ObdStatusCode.WIFI_CONNECTED -> "متصل به وای‌فای ($detail)"
-            ObdStatusCode.WIFI_UNAVAILABLE -> "دانگل وای‌فای در دسترس نیست${if (detail.isNotBlank()) ": $detail" else ""}"
-            ObdStatusCode.BT_UNAVAILABLE -> "آداپتور بلوتوث سیستم در دسترس نیست"
-            ObdStatusCode.BT_CONNECTED -> "متصل عبر Bluetooth SPP ($detail)"
-            ObdStatusCode.BT_FAILED -> "خطا در اتصال بلوتوث${if (detail.isNotBlank()) ": $detail" else ""}"
-            ObdStatusCode.DISCONNECTED -> "اتصال OBD قطع شد"
-        }
     }
 }
 
@@ -432,7 +393,6 @@ object LocalizedStrings {
         cancelPreview = "إلغاء",
         screenOff = "إطفاء الشاشة",
         screensaver = "ساعة التوقف",
-        obdTitle = "تشخيص OBD-II (محول خارجي)",
         iptvTitle = "البث الشخصي / IPTV",
         zeroToHundredTitle = "قياس 0–100 كم/س (للمضمار فقط)",
         dangerAlertsTitle = "مراقبة حالات القيادة الخطرة",
@@ -473,8 +433,6 @@ object LocalizedStrings {
         pictureViewerLabel = "معرض الصور",
         soundSettingsLabel = "إعدادات الصوت",
         equalizerLabel = "موازن الصوت EQ",
-        discoverObdBtn = "بحث عن المحول",
-        connectWifiObdBtn = "اتصال Wi-Fi OBD",
         disconnectBtn = "قطع الاتصال",
         startTripBtn = "بدء رحلة",
         endTripBtn = "إنهاء",
@@ -706,7 +664,6 @@ object LocalizedStrings {
         cancelPreview = "Cancel",
         screenOff = "Screen Off",
         screensaver = "Idle Clock",
-        obdTitle = "OBD-II (External Adapter)",
         iptvTitle = "Personal Streams / IPTV",
         zeroToHundredTitle = "0–100 km/h (Private Track Only)",
         dangerAlertsTitle = "Hazardous Driving Monitor",
@@ -747,8 +704,6 @@ object LocalizedStrings {
         pictureViewerLabel = "Pictures",
         soundSettingsLabel = "Sound",
         equalizerLabel = "EQ",
-        discoverObdBtn = "Scan Adapters",
-        connectWifiObdBtn = "Connect Wi-Fi OBD",
         disconnectBtn = "Disconnect",
         startTripBtn = "Start Trip",
         endTripBtn = "End",
@@ -980,7 +935,6 @@ object LocalizedStrings {
         cancelPreview = "انصراف",
         screenOff = "خاموش کردن صفحه",
         screensaver = "ساعت استندبای",
-        obdTitle = "دیاگ OBD-II (دانگل خارجی)",
         iptvTitle = "پخش شخصی / IPTV",
         zeroToHundredTitle = "شتاب ۰ تا ۱۰۰ (فقط پیست خصوصی)",
         dangerAlertsTitle = "پایش رانندگی پرخطر",
@@ -1021,8 +975,6 @@ object LocalizedStrings {
         pictureViewerLabel = "گالری تصاویر",
         soundSettingsLabel = "تنظیمات صدا",
         equalizerLabel = "اکولایزر EQ",
-        discoverObdBtn = "جستجوی دانگل",
-        connectWifiObdBtn = "اتصال وای‌فای OBD",
         disconnectBtn = "قطع اتصال",
         startTripBtn = "شروع سفر",
         endTripBtn = "پایان",

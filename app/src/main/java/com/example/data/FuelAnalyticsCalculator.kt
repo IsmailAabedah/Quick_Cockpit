@@ -109,29 +109,42 @@ object FuelAnalyticsCalculator {
             measuredLiters * 100.0 / measuredDistance
         } else null
 
-        // Partial-refill estimation is intentionally a fallback. Both ends must be
-        // partial entries and at least 50 km apart to reduce misleading short samples.
-        val estimatedAverage = if (
-            periodLogs.size >= 2 &&
-            firstLog != null && lastLog != null &&
-            !firstLog.fullTank && !lastLog.fullTank &&
-            distance != null && distance >= 50.0
-        ) {
-            val addedAfterStart = periodLogs.drop(1).sumOf { it.liters }
-            (addedAfterStart * 100.0 / distance).takeIf {
+        // Estimate only across uninterrupted runs of partial entries. A full-tank
+        // entry breaks the run; later partial-to-partial comparisons can still be useful
+        // even when the oldest entry in the selected period was a full refill.
+        val partialRuns = mutableListOf<List<FuelLogEntity>>()
+        var currentPartialRun = mutableListOf<FuelLogEntity>()
+        chronologicalLogs.forEach { log ->
+            if (log.fullTank) {
+                if (currentPartialRun.isNotEmpty()) partialRuns += currentPartialRun.toList()
+                currentPartialRun = mutableListOf()
+            } else {
+                currentPartialRun += log
+            }
+        }
+        if (currentPartialRun.isNotEmpty()) partialRuns += currentPartialRun.toList()
+
+        val estimatedIntervals = partialRuns.mapNotNull(::estimateReading)
+            .filter { it.endTimestampMs >= cutoff }
+        val estimatedDistance = estimatedIntervals.sumOf {
+            it.endOdometerKm - it.startOdometerKm
+        }
+        val estimatedLiters = estimatedIntervals.sumOf { it.liters }
+        val estimatedAverage = if (estimatedDistance > 0.0) {
+            (estimatedLiters * 100.0 / estimatedDistance).takeIf {
                 it.isFinite() && it > 0.0
             }
         } else null
 
-        val estimatedTrend = buildList {
-            if (periodLogs.size == 2) {
-                estimateReading(periodLogs)?.let(::add)
-            } else if (periodLogs.size >= 3) {
-                periodLogs.windowed(size = 3, step = 1).forEach { window ->
-                    estimateReading(window)?.let(::add)
-                }
+        val estimatedTrend = partialRuns.flatMap { run ->
+            if (run.size == 2) {
+                listOfNotNull(estimateReading(run))
+            } else if (run.size >= 3) {
+                run.windowed(size = 3, step = 1).mapNotNull(::estimateReading)
+            } else {
+                emptyList()
             }
-        }
+        }.filter { it.endTimestampMs >= cutoff }
 
         val trend = (if (measuredReadings.isNotEmpty()) measuredReadings else estimatedTrend)
             .takeLast(8)

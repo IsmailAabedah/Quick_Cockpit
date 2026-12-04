@@ -619,7 +619,8 @@ private fun RadioTab(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(3.dp)
                     ) {
-                        Box(
+                        Text(
+                            text = "−0.1",
                             modifier = Modifier
                                 .width(if (compact) 50.dp else 56.dp)
                                 .height(if (compact) 36.dp else 40.dp)
@@ -628,10 +629,12 @@ private fun RadioTab(
                                 .border(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.52f), RoundedCornerShape(10.dp))
                                 .clickable { tuneBy(-10) }
                                 .testTag("radio_tune_decrease_button"),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Text("−0.1", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, maxLines = 1)
-                        }
+                            color = MaterialTheme.colorScheme.onSurface,
+                            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                            fontWeight = FontWeight.Bold,
+                            style = MaterialTheme.typography.labelSmall,
+                            maxLines = 1
+                        )
                         Slider(
                             value = sliderFm,
                             onValueChange = { sliderFm = it },
@@ -650,7 +653,8 @@ private fun RadioTab(
                             ),
                             modifier = Modifier.weight(1f).height(31.dp).testTag("radio_tune_slider")
                         )
-                        Box(
+                        Text(
+                            text = "+0.1",
                             modifier = Modifier
                                 .width(if (compact) 50.dp else 56.dp)
                                 .height(if (compact) 36.dp else 40.dp)
@@ -659,10 +663,12 @@ private fun RadioTab(
                                 .border(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.52f), RoundedCornerShape(10.dp))
                                 .clickable { tuneBy(10) }
                                 .testTag("radio_tune_increase_button"),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Text("+0.1", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, maxLines = 1)
-                        }
+                            color = MaterialTheme.colorScheme.onSurface,
+                            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                            fontWeight = FontWeight.Bold,
+                            style = MaterialTheme.typography.labelSmall,
+                            maxLines = 1
+                        )
                     }
                     Row(
                         modifier = Modifier.fillMaxWidth(),

@@ -1,5 +1,6 @@
 package com.example.ui.screens
 
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -46,6 +47,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.SolidColor
@@ -56,6 +58,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.data.FuelLogEntity
 import com.example.data.FuelAnalyticsCalculator
+import com.example.data.FuelConsumptionReading
 import com.example.data.MaintenanceEntity
 import com.example.data.MaintenanceSchedulePolicy
 import com.example.data.TpmsHistoryEntity
@@ -475,7 +478,8 @@ private fun FuelLogTab(
     var odoText by remember(currentOdoKm) {
         mutableStateOf(currentOdoKm?.let { String.format(Locale.US, "%.0f", it) } ?: "")
     }
-    var fullTank by remember { mutableStateOf(true) }
+    var fullTank by remember { mutableStateOf(false) }
+    var fuelFormError by remember { mutableStateOf<String?>(null) }
     var noteText by remember { mutableStateOf("") }
     var selectedPeriod by remember { mutableIntStateOf(0) }
     var pendingFuelDeleteId by remember { mutableStateOf<Long?>(null) }
@@ -493,7 +497,14 @@ private fun FuelLogTab(
     val odoLabel = when (lang) { AppLanguage.AR -> "العداد (كم)"; AppLanguage.EN -> "ODO km"; AppLanguage.FA -> "کیلومتر" }
     val costLabel = when (lang) { AppLanguage.AR -> "التكلفة"; AppLanguage.EN -> "Cost"; AppLanguage.FA -> "هزینه" }
     val noteLabel = when (lang) { AppLanguage.AR -> "ملاحظة"; AppLanguage.EN -> "Note"; AppLanguage.FA -> "یادداشت" }
-    val fullLabel = when (lang) { AppLanguage.AR -> "تعبئة كاملة"; AppLanguage.EN -> "Full tank"; AppLanguage.FA -> "باک پر" }
+    val fullLabel = when (lang) { AppLanguage.AR -> "وصل الخزان إلى الامتلاء"; AppLanguage.EN -> "Filled to full"; AppLanguage.FA -> "باک کاملاً پر شد" }
+    val partialLabel = when (lang) { AppLanguage.AR -> "تعبئة جزئية"; AppLanguage.EN -> "Partial refill"; AppLanguage.FA -> "سوخت‌گیری جزئی" }
+    val tankCapacityLabel = when (lang) { AppLanguage.AR -> "سعة الخزان 41 لتر"; AppLanguage.EN -> "Tank capacity 41 L"; AppLanguage.FA -> "ظرفیت باک ۴۱ لیتر" }
+    val measuredAvgLabel = when (lang) { AppLanguage.AR -> "استهلاك مقاس (لتر/100 كم)"; AppLanguage.EN -> "Measured (L/100 km)"; AppLanguage.FA -> "مصرف اندازه‌گیری‌شده" }
+    val estimatedAvgLabel = when (lang) { AppLanguage.AR -> "استهلاك تقديري (لتر/100 كم)"; AppLanguage.EN -> "Estimated (L/100 km)"; AppLanguage.FA -> "مصرف تخمینی" }
+    val trendTitle = when (lang) { AppLanguage.AR -> "اتجاه الاستهلاك بمرور الوقت"; AppLanguage.EN -> "Consumption trend"; AppLanguage.FA -> "روند مصرف در گذر زمان" }
+    val trendIncreaseLabel = when (lang) { AppLanguage.AR -> "ارتفاع ملحوظ عن متوسط القراءات السابقة؛ راقب القراءة التالية وقارن ظروف القيادة."; AppLanguage.EN -> "Noticeable rise versus previous readings. Confirm with the next reading and compare driving conditions."; AppLanguage.FA -> "افزایش محسوس نسبت به میانگین قبلی؛ در ثبت بعدی و شرایط رانندگی بررسی کنید." }
+    val trendNeedsData = when (lang) { AppLanguage.AR -> "تظهر المقارنة بعد توفر قراءتين على الأقل."; AppLanguage.EN -> "A trend appears after at least two readings."; AppLanguage.FA -> "پس از ثبت حداقل دو اندازه‌گیری، روند نمایش داده می‌شود." }
     val saveLabel = when (lang) { AppLanguage.AR -> "حفظ"; AppLanguage.EN -> "Save"; AppLanguage.FA -> "ذخیره" }
     val analyticsTitle = when (lang) {
         AppLanguage.AR -> "إحصائيات الوقود وتكلفة الاستخدام"
@@ -532,7 +543,8 @@ private fun FuelLogTab(
                 modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(if (metrics.isCompactHeadUnit) 5.dp else 7.dp)
             ) {
-                CockpitSectionHeader(title = strings.addFuelLog)
+                CockpitSectionHeader(title = strings.addFuelLog, badge = "41 L")
+                Text(tankCapacityLabel, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     CompactFuelField(value = litersText, onValueChange = { litersText = it }, hint = litersLabel, modifier = Modifier.weight(1f))
                     CompactFuelField(value = odoText, onValueChange = { odoText = it }, hint = odoLabel, modifier = Modifier.weight(1f))
@@ -543,7 +555,7 @@ private fun FuelLogTab(
                 }
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Checkbox(checked = fullTank, onCheckedChange = { fullTank = it })
+                        Checkbox(checked = fullTank, onCheckedChange = { fullTank = it; fuelFormError = null })
                         Text(fullLabel, maxLines = 1)
                     }
                     Button(
@@ -551,11 +563,24 @@ private fun FuelLogTab(
                             val l = litersText.toDoubleOrNull()
                             val o = odoText.toDoubleOrNull()
                             val cost = costText.toDoubleOrNull()
-                            if (l != null && l > 0 && o != null && o >= 0 && (cost == null || cost >= 0)) {
-                                onAddFuelLog(l, cost, o, fullTank, noteText.trim())
+                            val lastOdo = fuelLogs.maxByOrNull { it.timestampMs }?.odometerKm
+                            val error = when {
+                                l == null || !l.isFinite() || l <= 0.0 -> when (lang) { AppLanguage.AR -> "أدخل كمية وقود صحيحة."; AppLanguage.EN -> "Enter a valid fuel quantity."; AppLanguage.FA -> "مقدار سوخت معتبر وارد کنید." }
+                                l > 41.0 -> when (lang) { AppLanguage.AR -> "كمية التعبئة الواحدة لا يمكن أن تتجاوز سعة الخزان (41 لتراً)."; AppLanguage.EN -> "One refill cannot exceed the 41 L tank capacity."; AppLanguage.FA -> "مقدار سوخت‌گیری نمی‌تواند از ظرفیت ۴۱ لیتر بیشتر باشد." }
+                                o == null || !o.isFinite() || o < 0.0 -> when (lang) { AppLanguage.AR -> "أدخل قراءة عداد صحيحة."; AppLanguage.EN -> "Enter a valid odometer reading."; AppLanguage.FA -> "عدد کیلومتر معتبر وارد کنید." }
+                                lastOdo != null && o + 0.5 < lastOdo -> when (lang) { AppLanguage.AR -> "قراءة العداد أقل من آخر سجل وقود؛ تحقق من الرقم."; AppLanguage.EN -> "Odometer is lower than the latest fuel entry. Check it."; AppLanguage.FA -> "عدد کیلومتر از آخرین ثبت سوخت کمتر است؛ بررسی کنید." }
+                                costText.isNotBlank() && (cost == null || !cost.isFinite() || cost < 0.0) -> when (lang) { AppLanguage.AR -> "أدخل تكلفة صحيحة أو اترك الحقل فارغاً."; AppLanguage.EN -> "Enter a valid cost or leave it blank."; AppLanguage.FA -> "هزینه معتبر وارد کنید یا خالی بگذارید." }
+                                else -> null
+                            }
+                            if (error != null) {
+                                fuelFormError = error
+                            } else {
+                                onAddFuelLog(l!!, cost, o!!, fullTank, noteText.trim())
                                 litersText = ""
                                 costText = ""
                                 noteText = ""
+                                fullTank = false
+                                fuelFormError = null
                             }
                         },
                         contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
@@ -566,11 +591,14 @@ private fun FuelLogTab(
                         Text(saveLabel)
                     }
                 }
+                fuelFormError?.let {
+                    Text(it, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.error)
+                }
                 Text(
                     text = when (lang) {
-                        AppLanguage.AR -> "يُحسب الاستهلاك من كل الوقود المعبأ بين تعبئتين كاملتين. وتُعرض التكاليف بالعملة التي تسجلها."
-                        AppLanguage.EN -> "Consumption includes all refills between full tanks. Costs use the same currency you enter."
-                        AppLanguage.FA -> "مصرف شامل سوخت‌گیری‌های بین دو باک کامل است؛ هزینه با همان واحد ورودی نمایش داده می‌شود."
+                        AppLanguage.AR -> "سجّل كل تعبئة ولو كانت قليلة. فعّل خيار الامتلاء فقط عندما يصل الوقود إلى الامتلاء فعلاً؛ لا يشترط أن يكون الخزان فارغاً. القياس الأدق يكون بين تعبئتين كاملتين، أما التعبئات الجزئية فقد تعطي تقديراً مشروطاً بتقارب مستوى الوقود في بداية الفترة ونهايتها."
+                        AppLanguage.EN -> "Log every refill, even small ones. Mark full only when the tank is actually full; it does not need to be empty first. Full-to-full gives the most accurate result. Partial-refill estimates assume a similar fuel level at the start and end."
+                        AppLanguage.FA -> "هر بار سوخت‌گیری، حتی مقدار کم را ثبت کنید. فقط وقتی باک واقعاً پر شد گزینه پر را فعال کنید؛ لازم نیست باک خالی باشد. اندازه‌گیری دقیق‌تر بین دو باک پر انجام می‌شود و برآورد سوخت‌گیری جزئی به مشابه بودن سطح سوخت ابتدا و انتهای بازه وابسته است."
                     },
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -611,7 +639,11 @@ private fun FuelLogTab(
                 }
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                     FuelAnalyticsMetric(
-                        label = avgLabel,
+                        label = when {
+                            analytics.measuredConsumptionLPer100Km != null -> measuredAvgLabel
+                            analytics.estimatedConsumptionLPer100Km != null -> estimatedAvgLabel
+                            else -> avgLabel
+                        },
                         value = analytics.averageConsumptionLPer100Km?.let { NumeralFormatter.formatDigits(String.format(Locale.US, "%.1f", it), settings.numeralStyle) } ?: unavailableValue,
                         tag = "fuel_analytics_avg_consumption",
                         modifier = Modifier.weight(1f)
@@ -622,6 +654,40 @@ private fun FuelLogTab(
                         tag = "fuel_analytics_cost_per_km",
                         modifier = Modifier.weight(1f)
                     )
+                }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    CockpitSectionHeader(
+                        title = trendTitle,
+                        badge = when {
+                            analytics.measuredConsumptionLPer100Km != null -> when (lang) { AppLanguage.AR -> "مقاس"; AppLanguage.EN -> "Measured"; AppLanguage.FA -> "اندازه‌گیری" }
+                            analytics.estimatedConsumptionLPer100Km != null -> when (lang) { AppLanguage.AR -> "تقديري"; AppLanguage.EN -> "Estimated"; AppLanguage.FA -> "تخمینی" }
+                            else -> null
+                        }
+                    )
+                    analytics.consumptionTrend.lastOrNull()?.let { latest ->
+                        Text(
+                            text = NumeralFormatter.formatDigits(String.format(Locale.US, "%.1f", latest.consumptionLPer100Km), settings.numeralStyle),
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.Bold,
+                            color = if (analytics.consumptionIncreaseDetected) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary
+                        )
+                    }
+                }
+                if (analytics.consumptionTrend.isNotEmpty()) {
+                    FuelConsumptionTrendChart(
+                        readings = analytics.consumptionTrend,
+                        increaseDetected = analytics.consumptionIncreaseDetected,
+                        modifier = Modifier.fillMaxWidth().height(48.dp)
+                    )
+                } else {
+                    Text(trendNeedsData, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                if (analytics.consumptionIncreaseDetected) {
+                    Text(trendIncreaseLabel, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.error)
                 }
                 if (analytics.entryCount == 0) {
                     Text(noAnalytics, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -664,6 +730,7 @@ private fun FuelLogTab(
                                     Text(
                                         text = (log.cost?.let { NumeralFormatter.formatDigits(String.format(Locale.US, "%.0f", it), settings.numeralStyle) } ?: unavailableValue) +
                                             " • " + NumeralFormatter.formatDate(log.timestampMs, settings.calendarType, settings.language, settings.numeralStyle) +
+                                            " • " + if (log.fullTank) fullLabel else partialLabel +
                                             if (log.note.isNotBlank()) " • ${log.note}" else "",
                                         style = MaterialTheme.typography.labelSmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -712,6 +779,57 @@ private fun FuelLogTab(
         )
     }
 
+}
+
+@Composable
+private fun FuelConsumptionTrendChart(
+    readings: List<FuelConsumptionReading>,
+    increaseDetected: Boolean,
+    modifier: Modifier = Modifier
+) {
+    val points = readings.takeLast(8)
+    val graphColor = if (increaseDetected) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary
+    val mutedColor = MaterialTheme.colorScheme.outlineVariant
+
+    Canvas(modifier = modifier) {
+        if (points.isEmpty()) return@Canvas
+
+        val values = points.map { it.consumptionLPer100Km }
+        val minValue = (values.minOrNull() ?: 0.0).coerceAtLeast(0.0)
+        val maxValue = values.maxOrNull() ?: minValue
+        val lower = (minValue - 0.8).coerceAtLeast(0.0)
+        val upper = maxOf(maxValue + 0.8, lower + 1.6)
+        val verticalPadding = 6.dp.toPx()
+        val usableHeight = (size.height - verticalPadding * 2).coerceAtLeast(1f)
+        val usableWidth = size.width.coerceAtLeast(1f)
+
+        val offsets = points.mapIndexed { index, reading ->
+            val x = if (points.size == 1) usableWidth / 2f
+                else usableWidth * index / (points.size - 1).toFloat()
+            val fraction = ((reading.consumptionLPer100Km - lower) / (upper - lower)).toFloat()
+            val y = size.height - verticalPadding - fraction.coerceIn(0f, 1f) * usableHeight
+            Offset(x, y)
+        }
+
+        val baselineY = size.height - verticalPadding
+        drawLine(
+            color = mutedColor.copy(alpha = 0.55f),
+            start = Offset(0f, baselineY),
+            end = Offset(size.width, baselineY),
+            strokeWidth = 1.dp.toPx()
+        )
+        offsets.zipWithNext().forEach { (start, end) ->
+            drawLine(
+                color = graphColor,
+                start = start,
+                end = end,
+                strokeWidth = 2.5.dp.toPx()
+            )
+        }
+        offsets.forEach { point ->
+            drawCircle(color = graphColor, radius = 3.2.dp.toPx(), center = point)
+        }
+    }
 }
 
 @Composable

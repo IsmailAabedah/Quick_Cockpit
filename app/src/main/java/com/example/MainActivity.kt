@@ -450,7 +450,6 @@ fun CockpitRoot(viewModel: CockpitViewModel) {
 
                                 CockpitRoute.VEHICLE_DETAILS -> VehicleDetailsScreen(
                                     vehicleState = vehicleState,
-                                    tpmsHistory = tpmsHistory,
                                     settings = settings,
                                     strings = strings,
                                     onOpenFactoryCarSettings = { viewModel.openFactoryCarSettings() },
@@ -460,6 +459,7 @@ fun CockpitRoot(viewModel: CockpitViewModel) {
                                     vehicleState = vehicleState,
                                     liveTrip = liveTrip,
                                     tripHistory = tripHistory,
+                                    tpmsHistory = tpmsHistory,
                                     fuelLogs = fuelLogs,
                                     maintenanceItems = maintenanceItems,
                                     factoryReminders = factoryReminders,

@@ -307,6 +307,7 @@ class CockpitUiRedesignTest {
         composeTestRule.onNodeWithTag("tab_trips").assertIsDisplayed()
         composeTestRule.onNodeWithTag("tab_fuel").assertIsDisplayed()
         composeTestRule.onNodeWithTag("tab_maintenance").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("tab_tpms").assertIsDisplayed()
         composeTestRule.onNodeWithTag("tab_fuel").performClick()
         composeTestRule.waitForIdle()
         composeTestRule.onNodeWithTag("save_fuel_log_btn").assertIsDisplayed()
@@ -314,6 +315,12 @@ class CockpitUiRedesignTest {
         composeTestRule.onNodeWithTag("fuel_analytics_total_liters").assertIsDisplayed()
         composeTestRule.onNodeWithTag("fuel_analytics_avg_consumption").assertIsDisplayed()
         composeTestRule.onNodeWithTag("fuel_analytics_cost_per_km").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("tab_maintenance").performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("maintenance_schedule_header").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("tab_tpms").performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("trip_tpms_history_card").assertIsDisplayed()
 
         composeTestRule.onNodeWithTag("nav_phone").assertIsDisplayed().performClick()
         composeTestRule.waitForIdle()
@@ -378,6 +385,7 @@ class CockpitUiRedesignTest {
             .assertTextContains("غير متاح")
         composeTestRule.onNodeWithTag("hood_preview_toggle").assertIsDisplayed()
         composeTestRule.onNodeWithTag("reset_camera_btn").assertIsDisplayed()
+        composeTestRule.onAllNodesWithTag("vehicle_tpms_history_card").assertCountEquals(0)
         composeTestRule.onAllNodesWithTag("vehicle_obd_card").assertCountEquals(0)
         composeTestRule.onAllNodesWithTag("vehicle_cvt_reference").assertCountEquals(0)
     }

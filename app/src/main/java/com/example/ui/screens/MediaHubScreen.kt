@@ -419,6 +419,7 @@ private fun RadioTab(
         AppLanguage.EN -> if (rad.hasSignal) "Signal received" else "Waiting for signal"
         AppLanguage.FA -> if (rad.hasSignal) "سیگنال دریافت شد" else "در انتظار سیگنال"
     }
+    val mutedWave = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.26f)
     val emptyFavorites = when (lang) {
         AppLanguage.AR -> "احفظ تردداتك المفضلة لتصل إليها بسرعة"
         AppLanguage.EN -> "Save favorite frequencies for quick access"
@@ -542,7 +543,7 @@ private fun RadioTab(
                                 val barHeight = size.height * (0.22f + centerBias * 0.68f)
                                 val x = step * (i + 0.5f)
                                 drawLine(
-                                    color = if (i <= activeCount) primary.copy(alpha = 0.88f) else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.26f),
+                                    color = if (i <= activeCount) primary.copy(alpha = 0.88f) else mutedWave,
                                     start = Offset(x, (size.height - barHeight) / 2f),
                                     end = Offset(x, (size.height + barHeight) / 2f),
                                     strokeWidth = 2.4f

@@ -125,7 +125,7 @@ object FuelAnalyticsCalculator {
         if (currentPartialRun.isNotEmpty()) partialRuns += currentPartialRun.toList()
 
         val estimatedIntervals = partialRuns.mapNotNull(::estimateReading)
-            .filter { it.endTimestampMs >= cutoff }
+            .filter { it.startTimestampMs >= cutoff && it.endTimestampMs >= cutoff }
         val estimatedDistance = estimatedIntervals.sumOf {
             it.endOdometerKm - it.startOdometerKm
         }

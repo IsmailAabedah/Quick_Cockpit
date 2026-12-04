@@ -1,65 +1,186 @@
 package com.example.data
 
+data class FuelConsumptionReading(
+    val startTimestampMs: Long,
+    val endTimestampMs: Long,
+    val startOdometerKm: Double,
+    val endOdometerKm: Double,
+    val liters: Double,
+    val consumptionLPer100Km: Double,
+    val refillCount: Int,
+    val isEstimated: Boolean
+)
+
 data class FuelAnalyticsSummary(
     val entryCount: Int,
     val totalLiters: Double,
     val totalCost: Double?,
     val averageConsumptionLPer100Km: Double?,
     val costPerKm: Double?,
-    val distanceKm: Double?
+    val distanceKm: Double?,
+    val measuredConsumptionLPer100Km: Double? = null,
+    val estimatedConsumptionLPer100Km: Double? = null,
+    val consumptionTrend: List<FuelConsumptionReading> = emptyList(),
+    val consumptionIsEstimated: Boolean = false,
+    val consumptionIncreaseDetected: Boolean = false,
+    val previousConsumptionAverageLPer100Km: Double? = null
 )
 
 object FuelAnalyticsCalculator {
     /**
-     * Uses full-tank to full-tank intervals for consumption, and logged refill costs
-     * for spending. Cost/km is only shown when there is a measurable odometer span.
+     * Full-to-full intervals are measured readings. Every partial refill between the two
+     * full markers is included, and the first full refill is treated as the starting point,
+     * not as fuel consumed during the interval.
+     *
+     * When a selected period has no complete full-to-full interval, a clearly-labelled
+     * estimate is available only when the first and last recorded tank states are both
+     * partial fills. It assumes the remaining fuel level at those two points is broadly
+     * similar, so it must never be presented as a precise measurement.
      */
     fun summarize(
         logs: List<FuelLogEntity>,
         periodDays: Int?,
         nowMs: Long = System.currentTimeMillis()
     ): FuelAnalyticsSummary {
-        val cutoff = periodDays?.let { nowMs - it.coerceAtLeast(1) * 24L * 60L * 60L * 1_000L } ?: Long.MIN_VALUE
-        val periodLogs = logs.filter { it.timestampMs >= cutoff }
-        val totalLiters = periodLogs.sumOf { it.liters.coerceAtLeast(0.0) }
+        val cutoff = periodDays?.let {
+            nowMs - it.coerceAtLeast(1) * 24L * 60L * 60L * 1_000L
+        } ?: Long.MIN_VALUE
+
+        val chronologicalLogs = logs
+            .filter {
+                it.liters.isFinite() && it.liters > 0.0 &&
+                    it.odometerKm.isFinite() && it.odometerKm >= 0.0
+            }
+            .sortedWith(compareBy<FuelLogEntity> { it.timestampMs }.thenBy { it.id })
+
+        val periodLogs = chronologicalLogs.filter { it.timestampMs >= cutoff }
+        val totalLiters = periodLogs.sumOf { it.liters }
         val totalCost = periodLogs
-            .takeIf { entries -> entries.isNotEmpty() && entries.all { entry -> entry.cost?.let { it.isFinite() && it >= 0.0 } == true } }
+            .takeIf { entries ->
+                entries.isNotEmpty() && entries.all {
+                    it.cost?.let { cost -> cost.isFinite() && cost >= 0.0 } == true
+                }
+            }
             ?.sumOf { it.cost!! }
 
-        val byOdometer = periodLogs.sortedBy { it.odometerKm }
-        val firstOdo = byOdometer.firstOrNull()?.odometerKm
-        val lastOdo = byOdometer.lastOrNull()?.odometerKm
-        val distance = if (firstOdo != null && lastOdo != null && lastOdo > firstOdo) {
-            lastOdo - firstOdo
+        val firstLog = periodLogs.firstOrNull()
+        val lastLog = periodLogs.lastOrNull()
+        val distance = if (
+            firstLog != null && lastLog != null &&
+            lastLog.odometerKm > firstLog.odometerKm
+        ) {
+            lastLog.odometerKm - firstLog.odometerKm
         } else null
         val costPerKm = if (totalCost != null && distance != null && distance > 0.0) {
             totalCost / distance
         } else null
 
-        val fullTanks = periodLogs.filter { it.fullTank }.sortedBy { it.odometerKm }
-        var measuredDistance = 0.0
-        var measuredLiters = 0.0
-        fullTanks.zipWithNext().forEach { (previous, current) ->
-            val intervalKm = current.odometerKm - previous.odometerKm
-            val intervalLiters = periodLogs
-                .filter { it.odometerKm > previous.odometerKm && it.odometerKm <= current.odometerKm }
-                .sumOf { it.liters.coerceAtLeast(0.0) }
-            if (intervalKm > 10.0 && intervalLiters > 0.0) {
-                measuredDistance += intervalKm
-                measuredLiters += intervalLiters
+        // Build complete fuel cycles from the full history, not only the filtered period.
+        // This preserves the previous full-tank marker when it predates the selected range.
+        val fullTankIndices = chronologicalLogs.indices.filter { chronologicalLogs[it].fullTank }
+        val measuredReadings = mutableListOf<FuelConsumptionReading>()
+        fullTankIndices.zipWithNext().forEach { (startIndex, endIndex) ->
+            val start = chronologicalLogs[startIndex]
+            val end = chronologicalLogs[endIndex]
+            val intervalKm = end.odometerKm - start.odometerKm
+            if (intervalKm > 10.0 && end.timestampMs >= cutoff) {
+                val refills = chronologicalLogs.subList(startIndex + 1, endIndex + 1)
+                val intervalLiters = refills.sumOf { it.liters }
+                if (intervalLiters > 0.0) {
+                    measuredReadings += FuelConsumptionReading(
+                        startTimestampMs = start.timestampMs,
+                        endTimestampMs = end.timestampMs,
+                        startOdometerKm = start.odometerKm,
+                        endOdometerKm = end.odometerKm,
+                        liters = intervalLiters,
+                        consumptionLPer100Km = intervalLiters * 100.0 / intervalKm,
+                        refillCount = refills.size,
+                        isEstimated = false
+                    )
+                }
             }
         }
-        val averageConsumption = if (measuredDistance > 0.0) {
+
+        val measuredDistance = measuredReadings.sumOf {
+            it.endOdometerKm - it.startOdometerKm
+        }
+        val measuredLiters = measuredReadings.sumOf { it.liters }
+        val measuredAverage = if (measuredDistance > 0.0) {
             measuredLiters * 100.0 / measuredDistance
         } else null
+
+        // Partial-refill estimation is intentionally a fallback. Both ends must be
+        // partial entries and at least 50 km apart to reduce misleading short samples.
+        val estimatedAverage = if (
+            periodLogs.size >= 2 &&
+            firstLog != null && lastLog != null &&
+            !firstLog.fullTank && !lastLog.fullTank &&
+            distance != null && distance >= 50.0
+        ) {
+            val addedAfterStart = periodLogs.drop(1).sumOf { it.liters }
+            (addedAfterStart * 100.0 / distance).takeIf {
+                it.isFinite() && it > 0.0
+            }
+        } else null
+
+        val estimatedTrend = buildList {
+            if (periodLogs.size == 2) {
+                estimateReading(periodLogs)?.let(::add)
+            } else if (periodLogs.size >= 3) {
+                periodLogs.windowed(size = 3, step = 1).forEach { window ->
+                    estimateReading(window)?.let(::add)
+                }
+            }
+        }
+
+        val trend = (if (measuredReadings.isNotEmpty()) measuredReadings else estimatedTrend)
+            .takeLast(8)
+        val previousAverage = if (trend.size >= 3) {
+            trend.dropLast(1).takeLast(3).map { it.consumptionLPer100Km }.average()
+        } else null
+        val latestReading = trend.lastOrNull()?.consumptionLPer100Km
+        val increaseDetected = previousAverage != null && latestReading != null &&
+            latestReading > previousAverage * 1.15 &&
+            latestReading - previousAverage >= 0.8
+
+        val preferredAverage = measuredAverage ?: estimatedAverage
 
         return FuelAnalyticsSummary(
             entryCount = periodLogs.size,
             totalLiters = totalLiters,
             totalCost = totalCost,
-            averageConsumptionLPer100Km = averageConsumption,
+            averageConsumptionLPer100Km = preferredAverage,
             costPerKm = costPerKm,
-            distanceKm = distance
+            distanceKm = distance,
+            measuredConsumptionLPer100Km = measuredAverage,
+            estimatedConsumptionLPer100Km = estimatedAverage,
+            consumptionTrend = trend,
+            consumptionIsEstimated = measuredAverage == null && estimatedAverage != null,
+            consumptionIncreaseDetected = increaseDetected,
+            previousConsumptionAverageLPer100Km = previousAverage
+        )
+    }
+
+    private fun estimateReading(logs: List<FuelLogEntity>): FuelConsumptionReading? {
+        val first = logs.firstOrNull() ?: return null
+        val last = logs.lastOrNull() ?: return null
+        if (first.fullTank || last.fullTank) return null
+
+        val distanceKm = last.odometerKm - first.odometerKm
+        if (!distanceKm.isFinite() || distanceKm < 50.0) return null
+
+        val liters = logs.drop(1).sumOf { it.liters }
+        if (!liters.isFinite() || liters <= 0.0) return null
+
+        return FuelConsumptionReading(
+            startTimestampMs = first.timestampMs,
+            endTimestampMs = last.timestampMs,
+            startOdometerKm = first.odometerKm,
+            endOdometerKm = last.odometerKm,
+            liters = liters,
+            consumptionLPer100Km = liters * 100.0 / distanceKm,
+            refillCount = logs.size - 1,
+            isEstimated = true
         )
     }
 }

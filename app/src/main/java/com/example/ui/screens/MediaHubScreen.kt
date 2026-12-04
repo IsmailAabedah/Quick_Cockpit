@@ -126,24 +126,37 @@ fun MediaHubScreen(
         activeSource = mediaState.activeSource
     )
     var selectedTab by remember { mutableIntStateOf(tabIndexForSource(initialSource) ?: 0) }
+    var entrySourceApplied by remember { mutableStateOf(false) }
     val lang = settings.language
     val metrics = LocalCockpitMetrics.current
     val linkActive = mediaState.easyConnLinkActive || mediaState.easyConnMirrorActive
 
-    LaunchedEffect(Unit) {
-        when (initialSource) {
-            MediaSourceType.RADIO,
-            MediaSourceType.USB_MUSIC,
-            MediaSourceType.BLUETOOTH_MUSIC,
-            MediaSourceType.AUX -> {
-                if (mediaState.activeSource != initialSource) onSelectSource(initialSource)
+    LaunchedEffect(settings.autoDetectMediaSource, settings.preferredMediaSource, mediaState.activeSource, mediaState.updatedAtMs) {
+        val sourceSnapshotReady = !settings.autoDetectMediaSource || mediaState.updatedAtMs > 0L
+        if (!entrySourceApplied && sourceSnapshotReady) {
+            val entrySource = resolveMediaHubEntrySource(
+                autoDetectMediaSource = settings.autoDetectMediaSource,
+                preferredMediaSource = settings.preferredMediaSource,
+                activeSource = mediaState.activeSource
+            )
+            selectedTab = tabIndexForSource(entrySource) ?: 0
+            when (entrySource) {
+                MediaSourceType.RADIO,
+                MediaSourceType.USB_MUSIC,
+                MediaSourceType.BLUETOOTH_MUSIC,
+                MediaSourceType.AUX -> {
+                    if (mediaState.activeSource != entrySource) onSelectSource(entrySource)
+                }
+                else -> Unit
             }
-            else -> Unit
+            entrySourceApplied = true
         }
     }
 
-    LaunchedEffect(mediaState.activeSource) {
-        tabIndexForSource(mediaState.activeSource)?.let { selectedTab = it }
+    LaunchedEffect(mediaState.activeSource, entrySourceApplied) {
+        if (entrySourceApplied) {
+            tabIndexForSource(mediaState.activeSource)?.let { selectedTab = it }
+        }
     }
 
     val hubTitle = when (lang) {

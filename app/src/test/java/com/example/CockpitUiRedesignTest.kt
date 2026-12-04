@@ -5,6 +5,7 @@ import androidx.activity.compose.setContent
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertExists
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
@@ -368,6 +369,7 @@ class CockpitUiRedesignTest {
         }
         composeTestRule.waitForIdle()
 
+        composeTestRule.onNodeWithTag("vehicle_information_list").assertExists()
         composeTestRule.onNodeWithTag("vehicle_status_card").assertExists()
         composeTestRule.onNodeWithTag("vehicle_doors_summary")
             .assertExists()

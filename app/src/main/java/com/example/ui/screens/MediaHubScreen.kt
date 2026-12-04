@@ -30,6 +30,7 @@ import androidx.compose.material.icons.filled.Bluetooth
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.PhoneAndroid
+import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Radio
 import androidx.compose.material.icons.filled.Star
@@ -40,6 +41,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -291,6 +293,7 @@ fun MediaHubScreen(
                         favorites = radioFavorites,
                         strings = strings,
                         onActivate = { onSelectSource(MediaSourceType.RADIO) },
+                        onPlayPause = onPlayPause,
                         onTuneFm = onTuneFm,
                         onTuneAmExperimental = onTuneAmExperimental,
                         onSeekNext = onNext,
@@ -353,6 +356,7 @@ private fun RadioTab(
     favorites: List<RadioFavoriteEntity>,
     strings: CockpitStrings,
     onActivate: () -> Unit,
+    onPlayPause: () -> Unit,
     onTuneFm: (Int) -> Unit,
     onTuneAmExperimental: (Int) -> Unit,
     onSeekNext: () -> Unit,
@@ -364,397 +368,468 @@ private fun RadioTab(
 ) {
     val rad = mediaState.radio
     val lang = settings.language
-    val compact = LocalCockpitMetrics.current.isCompactHeadUnit
+    val metrics = LocalCockpitMetrics.current
+    val compact = metrics.isCompactHeadUnit
     val primary = MaterialTheme.colorScheme.primary
     val active = mediaState.activeSource == MediaSourceType.RADIO
+    val mutedTick = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.34f)
     var sliderFm by remember(rad.frequencyRaw) {
         mutableStateOf(
             if (rad.frequencyRaw in 8750..10800) rad.frequencyRaw.toFloat() else 9800f
         )
     }
 
-    val activateText = when (lang) {
-        AppLanguage.AR -> if (active) "الراديو نشط" else "تفعيل الراديو"
-        AppLanguage.EN -> if (active) "Radio is active" else "Activate radio"
-        AppLanguage.FA -> if (active) "رادیو فعال است" else "فعال‌سازی رادیو"
-    }
-    val seekPlusText = when (lang) {
-        AppLanguage.AR -> "المحطة التالية"
-        AppLanguage.EN -> "Next station"
-        AppLanguage.FA -> "ایستگاه بعدی"
-    }
-    val seekMinusText = when (lang) {
-        AppLanguage.AR -> "السابقة"
-        AppLanguage.EN -> "Previous"
-        AppLanguage.FA -> "قبلی"
-    }
-    val scanText = when (lang) {
-        AppLanguage.AR -> if (rad.isScanning) "إيقاف المسح" else "مسح تلقائي"
-        AppLanguage.EN -> if (rad.isScanning) "Stop scan" else "Auto scan"
-        AppLanguage.FA -> if (rad.isScanning) "توقف اسکن" else "اسکن خودکار"
-    }
-    val favHeader = when (lang) {
-        AppLanguage.AR -> "المحطات المفضلة"
-        AppLanguage.EN -> "FAVORITE STATIONS"
-        AppLanguage.FA -> "ایستگاه‌های محبوب"
-    }
-    val frequencyHint = when (lang) {
-        AppLanguage.AR -> "اسحب لضبط التردد"
-        AppLanguage.EN -> "Slide to tune"
-        AppLanguage.FA -> "برای تنظیم فرکانس بکشید"
-    }
     val stationDetails = listOf(rad.stationName, rad.radioText)
         .filter { it.isNotBlank() }
         .distinct()
         .joinToString("  •  ")
         .ifBlank {
             when (lang) {
-                AppLanguage.AR -> "اضبط التردد للبحث عن محطة"
-                AppLanguage.EN -> "Tune a frequency to find a station"
-                AppLanguage.FA -> "برای یافتن ایستگاه، فرکانس را تنظیم کنید"
+                AppLanguage.AR -> "لا توجد معلومات للمحطة الحالية"
+                AppLanguage.EN -> "No station information available"
+                AppLanguage.FA -> "اطلاعاتی از ایستگاه در دسترس نیست"
             }
         }
-    val signalLabel = when (lang) {
-        AppLanguage.AR -> if (rad.hasSignal) "إشارة مستقبلة" else "بانتظار الإشارة"
-        AppLanguage.EN -> if (rad.hasSignal) "Signal received" else "Waiting for signal"
-        AppLanguage.FA -> if (rad.hasSignal) "سیگنال دریافت شد" else "در انتظار سیگنال"
+    val statusLabel = when (lang) {
+        AppLanguage.AR -> if (active) "نشط" else "غير نشط"
+        AppLanguage.EN -> if (active) "ACTIVE" else "INACTIVE"
+        AppLanguage.FA -> if (active) "فعال" else "غیرفعال"
     }
-    val mutedWave = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.26f)
+    val tunerTitle = when (lang) {
+        AppLanguage.AR -> "موالف FM"
+        AppLanguage.EN -> "FM TUNER"
+        AppLanguage.FA -> "گیرنده FM"
+    }
+    val tuneHint = when (lang) {
+        AppLanguage.AR -> "ضبط التردد"
+        AppLanguage.EN -> "FREQUENCY TUNING"
+        AppLanguage.FA -> "تنظیم فرکانس"
+    }
+    val activateLabel = when (lang) {
+        AppLanguage.AR -> "تفعيل الراديو"
+        AppLanguage.EN -> "Activate radio"
+        AppLanguage.FA -> "فعال‌سازی رادیو"
+    }
+    val playDescription = if (rad.isPlaying) {
+        when (lang) {
+            AppLanguage.AR -> "إيقاف مؤقت"
+            AppLanguage.EN -> "Pause radio"
+            AppLanguage.FA -> "توقف موقت"
+        }
+    } else {
+        when (lang) {
+            AppLanguage.AR -> "استئناف التشغيل"
+            AppLanguage.EN -> "Resume radio"
+            AppLanguage.FA -> "ادامه پخش"
+        }
+    }
+    val prevLabel = when (lang) {
+        AppLanguage.AR -> "بحث سابق"
+        AppLanguage.EN -> "SEEK −"
+        AppLanguage.FA -> "جستجوی قبلی"
+    }
+    val nextLabel = when (lang) {
+        AppLanguage.AR -> "بحث تالٍ"
+        AppLanguage.EN -> "SEEK +"
+        AppLanguage.FA -> "جستجوی بعدی"
+    }
+    val saveLabel = when (lang) {
+        AppLanguage.AR -> "حفظ المحطة"
+        AppLanguage.EN -> "Save station"
+        AppLanguage.FA -> "ذخیره ایستگاه"
+    }
+    val scanText = when (lang) {
+        AppLanguage.AR -> if (rad.isScanning) "إيقاف المسح" else "مسح تلقائي"
+        AppLanguage.EN -> if (rad.isScanning) "Stop scan" else "Auto scan"
+        AppLanguage.FA -> if (rad.isScanning) "توقف اسکن" else "اسکن خودکار"
+    }
+    val favoritesTitle = when (lang) {
+        AppLanguage.AR -> "المحطات المفضلة"
+        AppLanguage.EN -> "FAVORITE STATIONS"
+        AppLanguage.FA -> "ایستگاه‌های محبوب"
+    }
     val emptyFavorites = when (lang) {
-        AppLanguage.AR -> "احفظ تردداتك المفضلة لتصل إليها بسرعة"
-        AppLanguage.EN -> "Save favorite frequencies for quick access"
-        AppLanguage.FA -> "فرکانس‌های دلخواه را برای دسترسی سریع ذخیره کنید"
+        AppLanguage.AR -> "لم تحفظ محطات بعد.\nاضغط «حفظ المحطة» لإضافتها هنا."
+        AppLanguage.EN -> "No saved stations yet.\nUse Save station to add one."
+        AppLanguage.FA -> "هنوز ایستگاهی ذخیره نشده است.\nبرای افزودن، ذخیره را بزنید."
     }
 
-    Column(
+    fun tuneBy(delta: Int) {
+        val current = ((sliderFm.toInt() + 5) / 10) * 10
+        val next = (current + delta).coerceIn(8750, 10800)
+        sliderFm = next.toFloat()
+        onTuneFm(next)
+    }
+
+    Row(
         modifier = Modifier.fillMaxSize(),
-        verticalArrangement = Arrangement.spacedBy(if (compact) 7.dp else 9.dp)
+        horizontalArrangement = Arrangement.spacedBy(metrics.sectionGap)
     ) {
         CockpitGlassCard(
-            modifier = Modifier.weight(1f).fillMaxWidth(),
+            modifier = Modifier.weight(1.16f).fillMaxHeight(),
             accentColor = primary,
             highlighted = active,
-            contentPadding = if (compact) 10.dp else 14.dp
+            contentPadding = if (compact) 9.dp else 12.dp
         ) {
             Column(
                 modifier = Modifier.fillMaxSize(),
-                verticalArrangement = Arrangement.spacedBy(5.dp)
+                verticalArrangement = Arrangement.spacedBy(if (compact) 4.dp else 6.dp)
             ) {
                 Row(
-                    modifier = Modifier.weight(1f).fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(if (compact) 10.dp else 16.dp),
-                    verticalAlignment = Alignment.CenterVertically
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    Column(
-                        modifier = Modifier.weight(1.18f).fillMaxHeight(),
-                        verticalArrangement = Arrangement.SpaceBetween
+                    Box(
+                        modifier = Modifier
+                            .size(if (compact) 32.dp else 38.dp)
+                            .clip(RoundedCornerShape(11.dp))
+                            .background(
+                                Brush.linearGradient(
+                                    listOf(
+                                        primary.copy(alpha = 0.30f),
+                                        MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.76f),
+                                        primary.copy(alpha = 0.10f)
+                                    )
+                                )
+                            ),
+                        contentAlignment = Alignment.Center
                     ) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            Box(
-                                modifier = Modifier
-                                    .size(if (compact) 34.dp else 40.dp)
-                                    .clip(RoundedCornerShape(12.dp))
-                                    .background(
-                                        Brush.linearGradient(
-                                            listOf(
-                                                primary.copy(alpha = 0.30f),
-                                                MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.72f),
-                                                primary.copy(alpha = 0.10f)
-                                            )
-                                        )
-                                    ),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Icon(
-                                    Icons.Filled.Radio,
-                                    contentDescription = null,
-                                    tint = primary,
-                                    modifier = Modifier.size(if (compact) 19.dp else 22.dp)
-                                )
-                            }
-                            Column(
-                                modifier = Modifier.weight(1f),
-                                verticalArrangement = Arrangement.spacedBy(2.dp)
-                            ) {
-                                Text(
-                                    text = when (lang) {
-                                        AppLanguage.AR -> "موالف الراديو"
-                                        AppLanguage.EN -> "RADIO TUNER"
-                                        AppLanguage.FA -> "گیرنده رادیو"
-                                    },
-                                    style = MaterialTheme.typography.labelMedium,
-                                    fontWeight = FontWeight.Bold,
-                                    letterSpacing = 0.8.sp,
-                                    maxLines = 1
-                                )
-                                CockpitStatusPill(
-                                    label = if (active) {
-                                        when (lang) {
-                                            AppLanguage.AR -> "المصدر نشط"
-                                            AppLanguage.EN -> "SOURCE ACTIVE"
-                                            AppLanguage.FA -> "منبع فعال"
-                                        }
-                                    } else {
-                                        signalLabel
-                                    },
-                                    color = if (active || rad.hasSignal) CockpitColors.StatusGood else CockpitColors.StatusMuted
-                                )
-                            }
-                        }
+                        Icon(
+                            Icons.Filled.Radio,
+                            contentDescription = null,
+                            tint = primary,
+                            modifier = Modifier.size(if (compact) 18.dp else 21.dp)
+                        )
+                    }
+                    Column(
+                        modifier = Modifier.weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(1.dp)
+                    ) {
+                        Text(
+                            text = tunerTitle,
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.Bold,
+                            letterSpacing = 0.45.sp,
+                            maxLines = 1
+                        )
+                        CockpitStatusPill(
+                            label = statusLabel,
+                            color = if (active) CockpitColors.StatusGood else CockpitColors.StatusMuted
+                        )
+                    }
+                    IconButton(
+                        onClick = onOpenFactory,
+                        modifier = Modifier.size(if (compact) 34.dp else 38.dp).testTag("radio_factory_button")
+                    ) {
+                        Icon(
+                            Icons.AutoMirrored.Filled.OpenInNew,
+                            contentDescription = strings.openFactoryApp,
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
 
-                        Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
-                            Text(
-                                text = rad.formattedFrequency,
-                                fontFamily = DigitalSpeedFontFamily,
-                                fontSize = if (compact) 38.sp else 46.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = primary,
-                                letterSpacing = (-1.0).sp,
-                                maxLines = 1,
-                                overflow = TextOverflow.Clip,
-                                modifier = Modifier.testTag("radio_frequency_display")
-                            )
-                            Text(
-                                text = stationDetails,
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        }
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(0.dp)
+                ) {
+                    Text(
+                        text = rad.formattedFrequency,
+                        fontFamily = DigitalSpeedFontFamily,
+                        fontSize = if (compact) 35.sp else 42.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = primary,
+                        letterSpacing = (-0.8).sp,
+                        maxLines = 1,
+                        overflow = TextOverflow.Clip,
+                        modifier = Modifier.testTag("radio_frequency_display")
+                    )
+                    Text(
+                        text = stationDetails,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
 
-                        Canvas(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(if (compact) 25.dp else 31.dp)
-                                .clip(RoundedCornerShape(8.dp))
-                                .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.34f))
-                                .padding(horizontal = 8.dp, vertical = 3.dp)
-                        ) {
-                            val bars = 32
-                            val activeCount = (((sliderFm - 8750f) / 2050f).coerceIn(0f, 1f) * bars).toInt()
-                            val step = size.width / bars
-                            for (i in 0 until bars) {
-                                val centerBias = 1f - (kotlin.math.abs(i - bars / 2).toFloat() / (bars / 2f))
-                                val barHeight = size.height * (0.22f + centerBias * 0.68f)
-                                val x = step * (i + 0.5f)
-                                drawLine(
-                                    color = if (i <= activeCount) primary.copy(alpha = 0.88f) else mutedWave,
-                                    start = Offset(x, (size.height - barHeight) / 2f),
-                                    end = Offset(x, (size.height + barHeight) / 2f),
-                                    strokeWidth = 2.4f
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(13.dp))
+                        .background(
+                            Brush.verticalGradient(
+                                listOf(
+                                    primary.copy(alpha = 0.075f),
+                                    MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.28f)
                                 )
-                            }
+                            )
+                        )
+                        .border(
+                            1.dp,
+                            primary.copy(alpha = 0.16f),
+                            RoundedCornerShape(13.dp)
+                        )
+                        .padding(horizontal = if (compact) 7.dp else 9.dp, vertical = if (compact) 5.dp else 7.dp),
+                    verticalArrangement = Arrangement.spacedBy(1.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Text(
+                            text = tuneHint,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            fontWeight = FontWeight.SemiBold,
+                            letterSpacing = 0.4.sp
+                        )
+                        Text(
+                            text = "0.1 MHz",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = primary,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+
+                    Canvas(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(if (compact) 11.dp else 14.dp)
+                            .padding(horizontal = 5.dp)
+                    ) {
+                        val ticks = 41
+                        val step = size.width / (ticks - 1)
+                        for (i in 0 until ticks) {
+                            val major = i % 5 == 0
+                            val x = i * step
+                            drawLine(
+                                color = if (major) primary.copy(alpha = 0.76f) else mutedTick,
+                                start = Offset(x, if (major) 1f else size.height * 0.42f),
+                                end = Offset(x, size.height - 1f),
+                                strokeWidth = if (major) 1.8f else 1f
+                            )
                         }
                     }
 
-                    Column(
-                        modifier = Modifier.weight(0.86f).fillMaxHeight(),
-                        verticalArrangement = Arrangement.spacedBy(6.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(3.dp)
                     ) {
-                        Button(
-                            onClick = onActivate,
-                            modifier = Modifier.fillMaxWidth().height(if (compact) 38.dp else 42.dp).testTag("radio_activate_button"),
-                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp)
+                        OutlinedButton(
+                            onClick = { tuneBy(-10) },
+                            modifier = Modifier.width(if (compact) 51.dp else 58.dp).height(if (compact) 31.dp else 35.dp).testTag("radio_tune_decrease_button"),
+                            contentPadding = PaddingValues(horizontal = 2.dp, vertical = 1.dp)
                         ) {
-                            Icon(Icons.Filled.Radio, contentDescription = null, modifier = Modifier.size(17.dp))
-                            Spacer(Modifier.width(6.dp))
-                            Text(activateText, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text("−0.1", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, maxLines = 1)
                         }
-
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        Slider(
+                            value = sliderFm,
+                            onValueChange = { sliderFm = it },
+                            onValueChangeFinished = {
+                                val stepped = ((sliderFm.toInt() + 5) / 10) * 10
+                                onTuneFm(stepped)
+                            },
+                            valueRange = 8750f..10800f,
+                            steps = 204,
+                            colors = SliderDefaults.colors(
+                                thumbColor = primary,
+                                activeTrackColor = primary,
+                                inactiveTrackColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.60f),
+                                activeTickColor = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.68f),
+                                inactiveTickColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.22f)
+                            ),
+                            modifier = Modifier.weight(1f).height(31.dp).testTag("radio_tune_slider")
+                        )
+                        OutlinedButton(
+                            onClick = { tuneBy(10) },
+                            modifier = Modifier.width(if (compact) 51.dp else 58.dp).height(if (compact) 31.dp else 35.dp).testTag("radio_tune_increase_button"),
+                            contentPadding = PaddingValues(horizontal = 2.dp, vertical = 1.dp)
                         ) {
-                            if (settings.experimentalAmRdsEnabled) {
-                                OutlinedButton(
-                                    onClick = onSeekPrev,
-                                    modifier = Modifier.weight(0.82f).height(if (compact) 36.dp else 40.dp),
-                                    contentPadding = PaddingValues(horizontal = 5.dp, vertical = 3.dp)
-                                ) {
-                                    Text(seekMinusText, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                }
-                            }
-                            Button(
-                                onClick = onSeekNext,
-                                modifier = Modifier.weight(1f).height(if (compact) 36.dp else 40.dp),
-                                contentPadding = PaddingValues(horizontal = 6.dp, vertical = 3.dp)
-                            ) {
-                                Text(seekPlusText, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            }
+                            Text("+0.1", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, maxLines = 1)
                         }
-
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(5.dp)
-                        ) {
-                            OutlinedButton(
-                                onClick = {
-                                    val frequency = ((sliderFm.toInt() + 5) / 10) * 10
-                                    onSaveFav(0, frequency, String.format(java.util.Locale.US, "%.1f FM", frequency / 100.0))
-                                },
-                                modifier = Modifier.weight(1f).height(if (compact) 34.dp else 38.dp).testTag("radio_save_favorite_button"),
-                                contentPadding = PaddingValues(horizontal = 6.dp, vertical = 2.dp)
-                            ) {
-                                Icon(Icons.Filled.Star, contentDescription = strings.favorites, modifier = Modifier.size(15.dp))
-                                Spacer(Modifier.width(4.dp))
-                                Text(
-                                    text = when (lang) {
-                                        AppLanguage.AR -> "حفظ"
-                                        AppLanguage.EN -> "Save"
-                                        AppLanguage.FA -> "ذخیره"
-                                    },
-                                    maxLines = 1
-                                )
-                            }
-                            IconButton(
-                                onClick = onOpenFactory,
-                                modifier = Modifier.size(if (compact) 36.dp else 40.dp).testTag("radio_factory_button")
-                            ) {
-                                Icon(
-                                    Icons.AutoMirrored.Filled.OpenInNew,
-                                    contentDescription = strings.openFactoryApp,
-                                    tint = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            }
-                        }
-
-                        if (settings.experimentalAmRdsEnabled) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(5.dp)
-                            ) {
-                                OutlinedButton(
-                                    onClick = { onToggleScan(!rad.isScanning) },
-                                    modifier = Modifier.weight(1f).height(32.dp),
-                                    contentPadding = PaddingValues(horizontal = 4.dp, vertical = 1.dp)
-                                ) {
-                                    Text(scanText, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                }
-                                OutlinedButton(
-                                    onClick = { onTuneAmExperimental(900) },
-                                    modifier = Modifier.height(32.dp),
-                                    contentPadding = PaddingValues(horizontal = 7.dp, vertical = 1.dp)
-                                ) {
-                                    Text("AM 900", maxLines = 1)
-                                }
-                            }
-                        }
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Text("87.5", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text("108.0 MHz", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
 
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(7.dp)
+                    horizontalArrangement = Arrangement.spacedBy(5.dp)
                 ) {
-                    Text(
-                        text = frequencyHint,
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1
-                    )
-                    Text("87.5", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Slider(
-                        value = sliderFm,
-                        onValueChange = { sliderFm = it },
-                        onValueChangeFinished = {
-                            val stepped = ((sliderFm.toInt() + 5) / 10) * 10
-                            onTuneFm(stepped)
+                    if (settings.experimentalAmRdsEnabled) {
+                        OutlinedButton(
+                            onClick = onSeekPrev,
+                            modifier = Modifier.weight(1f).height(if (compact) 35.dp else 39.dp).testTag("radio_seek_previous_button"),
+                            contentPadding = PaddingValues(horizontal = 3.dp, vertical = 2.dp)
+                        ) {
+                            Text(prevLabel, style = MaterialTheme.typography.labelSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
+                    }
+                    if (active) {
+                        IconButton(
+                            onClick = onPlayPause,
+                            modifier = Modifier
+                                .size(if (compact) 39.dp else 43.dp)
+                                .clip(CircleShape)
+                                .background(primary.copy(alpha = 0.18f))
+                                .testTag("radio_play_pause_button")
+                        ) {
+                            Icon(
+                                if (rad.isPlaying) Icons.Filled.Pause else Icons.Filled.PlayArrow,
+                                contentDescription = playDescription,
+                                tint = primary,
+                                modifier = Modifier.size(23.dp)
+                            )
+                        }
+                    } else {
+                        Button(
+                            onClick = onActivate,
+                            modifier = Modifier.weight(1.15f).height(if (compact) 35.dp else 39.dp).testTag("radio_activate_button"),
+                            contentPadding = PaddingValues(horizontal = 5.dp, vertical = 2.dp)
+                        ) {
+                            Icon(Icons.Filled.Radio, null, modifier = Modifier.size(15.dp))
+                            Spacer(Modifier.width(4.dp))
+                            Text(activateLabel, style = MaterialTheme.typography.labelSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
+                    }
+                    Button(
+                        onClick = onSeekNext,
+                        modifier = Modifier.weight(1f).height(if (compact) 35.dp else 39.dp).testTag("radio_seek_next_button"),
+                        contentPadding = PaddingValues(horizontal = 4.dp, vertical = 2.dp)
+                    ) {
+                        Text(nextLabel, style = MaterialTheme.typography.labelSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                }
+
+                Row(
+                    modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    OutlinedButton(
+                        onClick = {
+                            val frequency = ((sliderFm.toInt() + 5) / 10) * 10
+                            onSaveFav(0, frequency, String.format(java.util.Locale.US, "%.1f FM", frequency / 100.0))
                         },
-                        valueRange = 8750f..10800f,
-                        modifier = Modifier.weight(1f).height(26.dp).testTag("radio_tune_slider")
-                    )
-                    Text("108.0", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        modifier = Modifier.height(if (compact) 31.dp else 35.dp).testTag("radio_save_favorite_button"),
+                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)
+                    ) {
+                        Icon(Icons.Filled.Star, contentDescription = strings.favorites, modifier = Modifier.size(15.dp))
+                        Spacer(Modifier.width(4.dp))
+                        Text(saveLabel, style = MaterialTheme.typography.labelSmall, maxLines = 1)
+                    }
+                    if (settings.experimentalAmRdsEnabled) {
+                        OutlinedButton(
+                            onClick = { onToggleScan(!rad.isScanning) },
+                            modifier = Modifier.height(if (compact) 31.dp else 35.dp),
+                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)
+                        ) {
+                            Text(scanText, style = MaterialTheme.typography.labelSmall, maxLines = 1)
+                        }
+                        OutlinedButton(
+                            onClick = { onTuneAmExperimental(900) },
+                            modifier = Modifier.height(if (compact) 31.dp else 35.dp),
+                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)
+                        ) {
+                            Text("AM 900", style = MaterialTheme.typography.labelSmall, maxLines = 1)
+                        }
+                    }
                 }
             }
         }
 
         CockpitGlassCard(
-            modifier = Modifier.fillMaxWidth().height(if (compact) 82.dp else 92.dp),
-            contentPadding = if (compact) 8.dp else 10.dp
+            modifier = Modifier.weight(0.84f).fillMaxHeight(),
+            contentPadding = if (compact) 9.dp else 12.dp
         ) {
-            Row(
+            Column(
                 modifier = Modifier.fillMaxSize(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                verticalArrangement = Arrangement.spacedBy(7.dp)
             ) {
-                Column(
-                    modifier = Modifier.width(if (compact) 104.dp else 122.dp),
-                    verticalArrangement = Arrangement.spacedBy(4.dp)
-                ) {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                        Icon(Icons.Filled.Star, null, tint = primary, modifier = Modifier.size(15.dp))
-                        Text(
-                            text = favHeader,
-                            style = MaterialTheme.typography.labelMedium,
-                            fontWeight = FontWeight.Bold,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
-                    Text(
-                        text = favorites.size.toString() + " " + (when (lang) {
-                            AppLanguage.AR -> "محطة"
-                            AppLanguage.EN -> "saved"
-                            AppLanguage.FA -> "ایستگاه"
-                        }),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1
-                    )
-                }
-
+                CockpitSectionHeader(
+                    title = favoritesTitle,
+                    badge = favorites.size.toString()
+                )
                 if (favorites.isEmpty()) {
-                    Box(modifier = Modifier.weight(1f).fillMaxHeight(), contentAlignment = Alignment.CenterStart) {
-                        Text(
-                            text = emptyFavorites,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 2,
-                            overflow = TextOverflow.Ellipsis
-                        )
+                    Box(
+                        modifier = Modifier.weight(1f).fillMaxWidth(),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                            modifier = Modifier.padding(8.dp)
+                        ) {
+                            Icon(
+                                Icons.Filled.Star,
+                                contentDescription = null,
+                                tint = primary.copy(alpha = 0.62f),
+                                modifier = Modifier.size(28.dp)
+                            )
+                            Text(
+                                text = emptyFavorites,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                textAlign = androidx.compose.ui.text.style.TextAlign.Center
+                            )
+                        }
                     }
                 } else {
-                    Row(
-                        modifier = Modifier.weight(1f).fillMaxHeight().horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.spacedBy(7.dp),
-                        verticalAlignment = Alignment.CenterVertically
+                    LazyColumn(
+                        modifier = Modifier.weight(1f).fillMaxWidth(),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
-                        favorites.forEach { favorite ->
-                            val isCurrent = rad.frequencyRaw == favorite.frequencyRaw
+                        items(favorites, key = { it.id }) { favorite ->
+                            val current = rad.frequencyRaw == favorite.frequencyRaw && rad.band == favorite.band
+                            val frequencyLabel = if (favorite.band == 0) {
+                                String.format(java.util.Locale.US, "%.1f FM", favorite.frequencyRaw / 100.0)
+                            } else {
+                                favorite.frequencyRaw.toString() + " kHz AM"
+                            }
                             Row(
                                 modifier = Modifier
-                                    .width(if (compact) 142.dp else 156.dp)
-                                    .height(if (compact) 62.dp else 68.dp)
+                                    .fillMaxWidth()
                                     .clip(RoundedCornerShape(12.dp))
                                     .background(
-                                        if (isCurrent) primary.copy(alpha = 0.16f)
-                                        else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.40f)
+                                        if (current) primary.copy(alpha = 0.16f)
+                                        else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.42f)
                                     )
                                     .border(
                                         1.dp,
-                                        if (isCurrent) primary.copy(alpha = 0.62f)
-                                        else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.36f),
+                                        if (current) primary.copy(alpha = 0.62f)
+                                        else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.34f),
                                         RoundedCornerShape(12.dp)
                                     )
-                                    .padding(start = 9.dp, end = 3.dp, top = 4.dp, bottom = 4.dp),
+                                    .clickable {
+                                        if (favorite.band == 0) onTuneFm(favorite.frequencyRaw)
+                                        else onTuneAmExperimental(favorite.frequencyRaw)
+                                    }
+                                    .padding(start = 9.dp, end = 3.dp, top = 5.dp, bottom = 5.dp),
                                 verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                horizontalArrangement = Arrangement.spacedBy(5.dp)
                             ) {
-                                Column(
+                                Box(
                                     modifier = Modifier
-                                        .weight(1f)
-                                        .clip(RoundedCornerShape(7.dp))
-                                        .clickable { onTuneFm(favorite.frequencyRaw) }
-                                        .padding(vertical = 4.dp),
-                                    verticalArrangement = Arrangement.spacedBy(2.dp)
+                                        .size(29.dp)
+                                        .clip(RoundedCornerShape(9.dp))
+                                        .background(if (current) primary.copy(alpha = 0.20f) else primary.copy(alpha = 0.09f)),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Icon(Icons.Filled.Radio, null, tint = primary, modifier = Modifier.size(16.dp))
+                                }
+                                Column(
+                                    modifier = Modifier.weight(1f),
+                                    verticalArrangement = Arrangement.spacedBy(1.dp)
                                 ) {
                                     Text(
                                         text = favorite.label,
@@ -764,15 +839,15 @@ private fun RadioTab(
                                         overflow = TextOverflow.Ellipsis
                                     )
                                     Text(
-                                        text = String.format(java.util.Locale.US, "%.1f FM", favorite.frequencyRaw / 100.0),
+                                        text = frequencyLabel,
                                         style = MaterialTheme.typography.labelSmall,
-                                        color = if (isCurrent) primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                        color = if (current) primary else MaterialTheme.colorScheme.onSurfaceVariant,
                                         maxLines = 1
                                     )
                                 }
                                 IconButton(
                                     onClick = { onDeleteFav(favorite.id) },
-                                    modifier = Modifier.size(32.dp).testTag("radio_delete_favorite_" + favorite.id)
+                                    modifier = Modifier.size(31.dp).testTag("radio_delete_favorite_" + favorite.id)
                                 ) {
                                     Icon(
                                         Icons.Filled.Delete,

@@ -82,6 +82,21 @@ class CockpitUiRedesignTest {
 
     @Test
     fun homeDashboardKeepsSpeedUnitVisibleWithoutPinnedAppDock() {
+        val vm = ViewModelProvider(composeTestRule.activity)[CockpitViewModel::class.java]
+        composeTestRule.runOnUiThread {
+            vm.updateSettings {
+                it.copy(
+                    layout = DashboardLayoutType.LUXURY_COCKPIT,
+                    homeCustomLayoutEnabled = false,
+                    homeModuleOrder = "speed,vehicle,media,navigation,sensors,trip"
+                )
+            }
+        }
+        composeTestRule.waitUntil(timeoutMillis = 5_000L) {
+            Shadows.shadowOf(Looper.getMainLooper()).idle()
+            vm.settings.value.layout == DashboardLayoutType.LUXURY_COCKPIT &&
+                !vm.settings.value.homeCustomLayoutEnabled
+        }
         composeTestRule.waitForIdle()
         composeTestRule.onNodeWithTag("premium_home_module_grid").assertIsDisplayed()
         composeTestRule.onNodeWithTag("dashboard_speed_tile").assertIsDisplayed()

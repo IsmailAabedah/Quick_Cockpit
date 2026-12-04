@@ -22,7 +22,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Apps
-import androidx.compose.material.icons.filled.PushPin
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.outlined.StarBorder
@@ -66,7 +65,6 @@ internal fun AppDrawerAppsContent(
     loadAppIcon: (String, String) -> Bitmap?,
     onLaunchApp: (AppInfo) -> Unit,
     onToggleFavorite: (AppInfo) -> Unit,
-    onTogglePinned: (AppInfo) -> Unit,
     onOpenOptions: (AppInfo) -> Unit,
     onResetFilters: () -> Unit,
     modifier: Modifier = Modifier
@@ -120,7 +118,6 @@ internal fun AppDrawerAppsContent(
             loadAppIcon = loadAppIcon,
             onLaunchApp = onLaunchApp,
             onToggleFavorite = onToggleFavorite,
-            onTogglePinned = onTogglePinned,
             onOpenOptions = onOpenOptions,
             modifier = modifier
         )
@@ -157,7 +154,6 @@ private fun AppDrawerGrid(
                         onLongClick = { onOpenOptions(app) }
                     )
                     .testTag("app_grid_item"),
-                highlighted = app.isPinnedToDashboard,
                 contentPadding = if (compact) 7.dp else 9.dp
             ) {
                 Column(
@@ -170,14 +166,6 @@ private fun AppDrawerGrid(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
-                        if (app.isPinnedToDashboard) {
-                            Icon(
-                                Icons.Filled.PushPin,
-                                contentDescription = strings.pinToHome,
-                                tint = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.size(12.dp)
-                            )
-                        }
                         if (app.isFavorite) {
                             Icon(
                                 Icons.Filled.Star,
@@ -213,7 +201,6 @@ private fun AppDrawerList(
     loadAppIcon: (String, String) -> Bitmap?,
     onLaunchApp: (AppInfo) -> Unit,
     onToggleFavorite: (AppInfo) -> Unit,
-    onTogglePinned: (AppInfo) -> Unit,
     onOpenOptions: (AppInfo) -> Unit,
     modifier: Modifier
 ) {
@@ -231,7 +218,6 @@ private fun AppDrawerList(
                         onClick = { onLaunchApp(app) },
                         onLongClick = { onOpenOptions(app) }
                     ),
-                highlighted = app.isPinnedToDashboard,
                 contentPadding = 8.dp
             ) {
                 Row(
@@ -262,14 +248,6 @@ private fun AppDrawerList(
                                 if (app.isFavorite) Icons.Filled.Star else Icons.Outlined.StarBorder,
                                 contentDescription = strings.favoriteToggle,
                                 tint = if (app.isFavorite) CockpitColors.StatusWarning
-                                else MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                        IconButton(onClick = { onTogglePinned(app) }, modifier = Modifier.size(44.dp)) {
-                            Icon(
-                                Icons.Filled.PushPin,
-                                contentDescription = strings.pinToHome,
-                                tint = if (app.isPinnedToDashboard) MaterialTheme.colorScheme.primary
                                 else MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }

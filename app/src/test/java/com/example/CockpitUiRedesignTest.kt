@@ -129,7 +129,7 @@ class CockpitUiRedesignTest {
         composeTestRule.onNodeWithTag("dashboard_active_alert").assertIsDisplayed()
         composeTestRule.onNodeWithTag("premium_home_module_grid").assertIsDisplayed()
         composeTestRule.onNodeWithTag("dashboard_speed_tile").assertIsDisplayed()
-        composeTestRule.onNodeWithTag("speedometer_unit_label").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("speedometer_unit_label", useUnmergedTree = true).assertIsDisplayed()
         composeTestRule.onAllNodesWithTag("premium_home_app_dock").assertCountEquals(0)
     }
 

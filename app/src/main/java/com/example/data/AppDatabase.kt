@@ -34,8 +34,14 @@ interface FuelLogDao {
     @Query("SELECT * FROM fuel_logs ORDER BY timestampMs DESC")
     fun observeAll(): Flow<List<FuelLogEntity>>
 
+    @Query("SELECT * FROM fuel_logs WHERE id = :id LIMIT 1")
+    suspend fun getById(id: Long): FuelLogEntity?
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insert(log: FuelLogEntity)
+
+    @Update
+    suspend fun update(log: FuelLogEntity)
 
     @Query("DELETE FROM fuel_logs WHERE id = :id")
     suspend fun deleteById(id: Long)

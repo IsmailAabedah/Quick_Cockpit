@@ -226,6 +226,7 @@ fun DashboardScreen(
                     modifier = Modifier
                         .align(Alignment.TopCenter)
                         .fillMaxWidth()
+                        .height(DASHBOARD_ALERT_BANNER_HEIGHT)
                         .testTag("dashboard_active_alert")
                         .clip(RoundedCornerShape(11.dp))
                         .background(alertColor.copy(alpha = 0.16f))

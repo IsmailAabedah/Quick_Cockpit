@@ -123,7 +123,6 @@ data class LauncherSettings(
     val showTripCard: Boolean = true,
     val homeShowSensors: Boolean = true,
     val homeShowNavShortcut: Boolean = true,
-    val homeShowPinnedApps: Boolean = true,
     val homeCustomLayoutEnabled: Boolean = false,
     val homeModuleOrder: String = "speed,vehicle,media,navigation,sensors,trip",
     val useSimulationMode: Boolean = false,

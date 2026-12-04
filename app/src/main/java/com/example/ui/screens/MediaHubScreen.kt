@@ -619,10 +619,16 @@ private fun RadioTab(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(3.dp)
                     ) {
-                        OutlinedButton(
-                            onClick = { tuneBy(-10) },
-                            modifier = Modifier.width(if (compact) 51.dp else 58.dp).height(if (compact) 31.dp else 35.dp).testTag("radio_tune_decrease_button"),
-                            contentPadding = PaddingValues(horizontal = 2.dp, vertical = 1.dp)
+                        Box(
+                            modifier = Modifier
+                                .width(if (compact) 50.dp else 56.dp)
+                                .height(if (compact) 36.dp else 40.dp)
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.52f))
+                                .border(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.52f), RoundedCornerShape(10.dp))
+                                .clickable { tuneBy(-10) }
+                                .testTag("radio_tune_decrease_button"),
+                            contentAlignment = Alignment.Center
                         ) {
                             Text("−0.1", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, maxLines = 1)
                         }
@@ -644,10 +650,16 @@ private fun RadioTab(
                             ),
                             modifier = Modifier.weight(1f).height(31.dp).testTag("radio_tune_slider")
                         )
-                        OutlinedButton(
-                            onClick = { tuneBy(10) },
-                            modifier = Modifier.width(if (compact) 51.dp else 58.dp).height(if (compact) 31.dp else 35.dp).testTag("radio_tune_increase_button"),
-                            contentPadding = PaddingValues(horizontal = 2.dp, vertical = 1.dp)
+                        Box(
+                            modifier = Modifier
+                                .width(if (compact) 50.dp else 56.dp)
+                                .height(if (compact) 36.dp else 40.dp)
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.52f))
+                                .border(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.52f), RoundedCornerShape(10.dp))
+                                .clickable { tuneBy(10) }
+                                .testTag("radio_tune_increase_button"),
+                            contentAlignment = Alignment.Center
                         ) {
                             Text("+0.1", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, maxLines = 1)
                         }

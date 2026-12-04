@@ -469,11 +469,11 @@ private fun RadioTab(
             modifier = Modifier.weight(1.16f).fillMaxHeight(),
             accentColor = primary,
             highlighted = active,
-            contentPadding = if (compact) 9.dp else 12.dp
+            contentPadding = if (compact) 7.dp else 12.dp
         ) {
             Column(
                 modifier = Modifier.fillMaxSize(),
-                verticalArrangement = Arrangement.spacedBy(if (compact) 4.dp else 6.dp)
+                verticalArrangement = Arrangement.spacedBy(if (compact) 3.dp else 6.dp)
             ) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -482,7 +482,7 @@ private fun RadioTab(
                 ) {
                     Box(
                         modifier = Modifier
-                            .size(if (compact) 32.dp else 38.dp)
+                            .size(if (compact) 29.dp else 38.dp)
                             .clip(RoundedCornerShape(11.dp))
                             .background(
                                 Brush.linearGradient(
@@ -499,7 +499,7 @@ private fun RadioTab(
                             Icons.Filled.Radio,
                             contentDescription = null,
                             tint = primary,
-                            modifier = Modifier.size(if (compact) 18.dp else 21.dp)
+                            modifier = Modifier.size(if (compact) 16.dp else 21.dp)
                         )
                     }
                     Column(
@@ -537,7 +537,7 @@ private fun RadioTab(
                     Text(
                         text = rad.formattedFrequency,
                         fontFamily = DigitalSpeedFontFamily,
-                        fontSize = if (compact) 35.sp else 42.sp,
+                        fontSize = if (compact) 32.sp else 42.sp,
                         fontWeight = FontWeight.Bold,
                         color = primary,
                         letterSpacing = (-0.8).sp,
@@ -597,7 +597,7 @@ private fun RadioTab(
                     Canvas(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(if (compact) 11.dp else 14.dp)
+                            .height(if (compact) 7.dp else 14.dp)
                             .padding(horizontal = 5.dp)
                     ) {
                         val ticks = 41
@@ -622,8 +622,8 @@ private fun RadioTab(
                         Text(
                             text = "−0.1",
                             modifier = Modifier
-                                .width(if (compact) 50.dp else 56.dp)
-                                .height(if (compact) 36.dp else 40.dp)
+                                .width(if (compact) 46.dp else 56.dp)
+                                .height(if (compact) 27.dp else 40.dp)
                                 .clip(RoundedCornerShape(10.dp))
                                 .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.52f))
                                 .border(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.52f), RoundedCornerShape(10.dp))
@@ -651,7 +651,7 @@ private fun RadioTab(
                                 activeTickColor = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.68f),
                                 inactiveTickColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.22f)
                             ),
-                            modifier = Modifier.weight(1f).height(31.dp).testTag("radio_tune_slider")
+                            modifier = Modifier.weight(1f).height(if (compact) 26.dp else 31.dp).testTag("radio_tune_slider")
                         )
                         Text(
                             text = "+0.1",
@@ -687,7 +687,7 @@ private fun RadioTab(
                     if (settings.experimentalAmRdsEnabled) {
                         OutlinedButton(
                             onClick = onSeekPrev,
-                            modifier = Modifier.weight(1f).height(if (compact) 35.dp else 39.dp).testTag("radio_seek_previous_button"),
+                            modifier = Modifier.weight(1f).height(if (compact) 32.dp else 39.dp).testTag("radio_seek_previous_button"),
                             contentPadding = PaddingValues(horizontal = 3.dp, vertical = 2.dp)
                         ) {
                             Text(prevLabel, style = MaterialTheme.typography.labelSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -716,7 +716,7 @@ private fun RadioTab(
                     } else {
                         Button(
                             onClick = onActivate,
-                            modifier = Modifier.weight(1.15f).height(if (compact) 35.dp else 39.dp).testTag("radio_activate_button"),
+                            modifier = Modifier.weight(1.15f).height(if (compact) 32.dp else 39.dp).testTag("radio_activate_button"),
                             contentPadding = PaddingValues(horizontal = 5.dp, vertical = 2.dp)
                         ) {
                             Icon(Icons.Filled.Radio, null, modifier = Modifier.size(15.dp))
@@ -726,7 +726,7 @@ private fun RadioTab(
                     }
                     Button(
                         onClick = onSeekNext,
-                        modifier = Modifier.weight(1f).height(if (compact) 35.dp else 39.dp).testTag("radio_seek_next_button"),
+                        modifier = Modifier.weight(1f).height(if (compact) 32.dp else 39.dp).testTag("radio_seek_next_button"),
                         contentPadding = PaddingValues(horizontal = 4.dp, vertical = 2.dp)
                     ) {
                         Text(nextLabel, style = MaterialTheme.typography.labelSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -743,7 +743,7 @@ private fun RadioTab(
                             val frequency = ((sliderFm.toInt() + 5) / 10) * 10
                             onSaveFav(0, frequency, String.format(java.util.Locale.US, "%.1f FM", frequency / 100.0))
                         },
-                        modifier = Modifier.height(if (compact) 31.dp else 35.dp).testTag("radio_save_favorite_button"),
+                        modifier = Modifier.height(if (compact) 28.dp else 35.dp).testTag("radio_save_favorite_button"),
                         contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)
                     ) {
                         Icon(Icons.Filled.Star, contentDescription = strings.favorites, modifier = Modifier.size(15.dp))
@@ -753,7 +753,7 @@ private fun RadioTab(
                     if (settings.experimentalAmRdsEnabled) {
                         OutlinedButton(
                             onClick = { onToggleScan(!rad.isScanning) },
-                            modifier = Modifier.height(if (compact) 31.dp else 35.dp),
+                            modifier = Modifier.height(if (compact) 28.dp else 35.dp),
                             contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)
                         ) {
                             Text(scanText, style = MaterialTheme.typography.labelSmall, maxLines = 1)

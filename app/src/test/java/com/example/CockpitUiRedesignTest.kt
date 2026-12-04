@@ -15,8 +15,12 @@ import androidx.lifecycle.ViewModelProvider
 import com.example.model.AppCategory
 import com.example.model.AppInfo
 import com.example.model.AppLanguage
+import com.example.model.ActiveAlert
+import com.example.model.AlertSeverity
+import com.example.model.AlertType
 import com.example.model.DashboardLayoutType
 import com.example.ui.screens.AppDrawerScreen
+import com.example.ui.screens.selectDashboardAlert
 import com.example.ui.strings.LocalizedStrings
 import com.example.vehicle.SimulationPreset
 import org.junit.Assert.assertTrue
@@ -55,7 +59,6 @@ class CockpitUiRedesignTest {
                     loadAppIcon = { _, _ -> null },
                     onLaunchApp = {},
                     onToggleFavorite = {},
-                    onTogglePinned = {},
                     onOpenAppInfo = {},
                     onRequestUninstall = {},
                     onOpenFileManager = {},
@@ -75,6 +78,37 @@ class CockpitUiRedesignTest {
             .performSemanticsAction(SemanticsActions.OnLongClick) { it() }
         composeTestRule.waitForIdle()
         composeTestRule.onNodeWithTag("app_options_dialog").assertIsDisplayed()
+    }
+
+    @Test
+    fun homeDashboardKeepsSpeedUnitVisibleWithoutPinnedAppDock() {
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("premium_home_module_grid").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("dashboard_speed_tile").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("speedometer_unit_label").assertIsDisplayed()
+        composeTestRule.onAllNodesWithTag("premium_home_app_dock").assertCountEquals(0)
+    }
+
+    @Test
+    fun criticalDashboardAlertTakesPriorityOverEarlierWarnings() {
+        val warning = ActiveAlert(
+            id = "door",
+            type = AlertType.DOOR_FL_OPEN,
+            severity = AlertSeverity.WARNING,
+            titleKey = "door",
+            message = "Door open",
+            triggeredAtMs = 100L
+        )
+        val critical = ActiveAlert(
+            id = "danger",
+            type = AlertType.DANGEROUS_DOOR_WHILE_MOVING,
+            severity = AlertSeverity.CRITICAL,
+            titleKey = "danger",
+            message = "Dangerous door while moving",
+            triggeredAtMs = 90L
+        )
+
+        assertTrue(selectDashboardAlert(listOf(warning, critical)) == critical)
     }
 
     @Test

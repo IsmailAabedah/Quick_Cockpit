@@ -50,6 +50,22 @@ class FuelAnalyticsCalculatorTest {
     }
 
     @Test
+    fun estimatesPartialToPartialRunAfterAnOlderFullRefill() {
+        val logs = listOf(
+            FuelLogEntity(id = 1, timestampMs = 1_000L, liters = 30.0, cost = 300.0, odometerKm = 10_000.0, fullTank = true, note = ""),
+            FuelLogEntity(id = 2, timestampMs = 2_000L, liters = 10.0, cost = 100.0, odometerKm = 10_200.0, fullTank = false, note = ""),
+            FuelLogEntity(id = 3, timestampMs = 3_000L, liters = 12.0, cost = 120.0, odometerKm = 10_400.0, fullTank = false, note = "")
+        )
+
+        val summary = FuelAnalyticsCalculator.summarize(logs, periodDays = null, nowMs = 10_000L)
+
+        assertEquals(6.0, summary.estimatedConsumptionLPer100Km!!, 0.001)
+        assertEquals(6.0, summary.averageConsumptionLPer100Km!!, 0.001)
+        assertTrue(summary.consumptionIsEstimated)
+        assertEquals(1, summary.consumptionTrend.size)
+    }
+
+    @Test
     fun fullTankCycleCanUseStartingMarkerOutsideSelectedPeriod() {
         val day = 24L * 60L * 60L * 1_000L
         val now = 40L * day

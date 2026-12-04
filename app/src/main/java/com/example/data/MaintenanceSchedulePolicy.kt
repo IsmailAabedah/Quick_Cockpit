@@ -38,7 +38,12 @@ object MaintenanceSchedulePolicy {
             item.intervalDays > 0 &&
             item.lastServiceDateMs != null
         ) {
-            ((item.lastServiceDateMs + item.intervalDays.toLong() * DAY_MS - nowMs) / DAY_MS).toInt()
+            val remainingMs = item.lastServiceDateMs + item.intervalDays.toLong() * DAY_MS - nowMs
+            if (remainingMs >= 0L) {
+                kotlin.math.ceil(remainingMs.toDouble() / DAY_MS).toInt()
+            } else {
+                kotlin.math.floor(remainingMs.toDouble() / DAY_MS).toInt()
+            }
         } else {
             null
         }

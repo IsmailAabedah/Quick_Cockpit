@@ -499,7 +499,6 @@ private fun FuelLogTab(
     val noteLabel = when (lang) { AppLanguage.AR -> "ملاحظة"; AppLanguage.EN -> "Note"; AppLanguage.FA -> "یادداشت" }
     val fullLabel = when (lang) { AppLanguage.AR -> "وصل الخزان إلى الامتلاء"; AppLanguage.EN -> "Filled to full"; AppLanguage.FA -> "باک کاملاً پر شد" }
     val partialLabel = when (lang) { AppLanguage.AR -> "تعبئة جزئية"; AppLanguage.EN -> "Partial refill"; AppLanguage.FA -> "سوخت‌گیری جزئی" }
-    val tankCapacityLabel = when (lang) { AppLanguage.AR -> "سعة الخزان 41 لتر"; AppLanguage.EN -> "Tank capacity 41 L"; AppLanguage.FA -> "ظرفیت باک ۴۱ لیتر" }
     val measuredAvgLabel = when (lang) { AppLanguage.AR -> "استهلاك مقاس (لتر/100 كم)"; AppLanguage.EN -> "Measured (L/100 km)"; AppLanguage.FA -> "مصرف اندازه‌گیری‌شده" }
     val estimatedAvgLabel = when (lang) { AppLanguage.AR -> "استهلاك تقديري (لتر/100 كم)"; AppLanguage.EN -> "Estimated (L/100 km)"; AppLanguage.FA -> "مصرف تخمینی" }
     val trendTitle = when (lang) { AppLanguage.AR -> "اتجاه الاستهلاك بمرور الوقت"; AppLanguage.EN -> "Consumption trend"; AppLanguage.FA -> "روند مصرف در گذر زمان" }
@@ -544,7 +543,6 @@ private fun FuelLogTab(
                 verticalArrangement = Arrangement.spacedBy(if (metrics.isCompactHeadUnit) 5.dp else 7.dp)
             ) {
                 CockpitSectionHeader(title = strings.addFuelLog, badge = "41 L")
-                Text(tankCapacityLabel, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     CompactFuelField(value = litersText, onValueChange = { litersText = it }, hint = litersLabel, modifier = Modifier.weight(1f))
                     CompactFuelField(value = odoText, onValueChange = { odoText = it }, hint = odoLabel, modifier = Modifier.weight(1f))

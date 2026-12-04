@@ -181,7 +181,6 @@ fun CockpitRoot(viewModel: CockpitViewModel) {
     val steeringMappings by viewModel.steeringMappings.collectAsStateWithLifecycle()
     val manualContacts by viewModel.manualContacts.collectAsStateWithLifecycle()
     val phoneProbeSummary by viewModel.phoneProbeSummary.collectAsStateWithLifecycle()
-    val obdState by viewModel.obdState.collectAsStateWithLifecycle()
     val adaptersMap by viewModel.adapters.collectAsStateWithLifecycle()
     val logs by viewModel.logs.collectAsStateWithLifecycle()
     val rawFramesMap by viewModel.rawFrames.collectAsStateWithLifecycle()
@@ -452,13 +451,9 @@ fun CockpitRoot(viewModel: CockpitViewModel) {
                                 CockpitRoute.VEHICLE_DETAILS -> VehicleDetailsScreen(
                                     vehicleState = vehicleState,
                                     tpmsHistory = tpmsHistory,
-                                    obdState = obdState,
                                     settings = settings,
                                     strings = strings,
                                     onOpenFactoryCarSettings = { viewModel.openFactoryCarSettings() },
-                                    onDiscoverObd = { viewModel.discoverObd() },
-                                    onConnectWifiObd = { viewModel.connectWifiObd() },
-                                    onDisconnectObd = { viewModel.disconnectObd() }
                                 )
 
                                 CockpitRoute.TRIP_MAINTENANCE -> TripAndMaintenanceScreen(

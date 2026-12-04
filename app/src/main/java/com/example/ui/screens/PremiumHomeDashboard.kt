@@ -133,6 +133,7 @@ internal fun PremiumHomeDashboard(
         val columns = if (isCustom) {
             when {
                 moduleOrder.size <= 1 -> 1
+                metrics.isCompactHeadUnit -> 2
                 moduleOrder.size <= 2 -> 2
                 moduleOrder.size == 3 -> 3
                 moduleOrder.size == 4 -> 2
@@ -158,7 +159,7 @@ internal fun PremiumHomeDashboard(
             DashboardLayoutType.SPORT_DIGITAL,
             DashboardLayoutType.INFORMATION_TRIP,
             DashboardLayoutType.WIDE_MEDIA -> 2
-            else -> if (isCustom && moduleOrder.size == 5) 2 else (moduleOrder.size + columns - 1) / columns
+            else -> (moduleOrder.size + columns - 1) / columns
         }
         val gridGaps = ((rowCount - 1).coerceAtLeast(0) * metrics.sectionGap.value).dp
         val minTileHeight = if (metrics.isCompactHeadUnit) 124.dp else 140.dp

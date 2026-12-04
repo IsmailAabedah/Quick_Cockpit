@@ -327,4 +327,22 @@ class CockpitUiRedesignTest {
         composeTestRule.onNodeWithTag("app_more_tools_install_apk").assertIsDisplayed()
 
     }
+    @Test
+    fun radioTunerUsesVerticalSplitAndShowsRefinedControlsOnCompactHeadUnit() {
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("nav_media").performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("media_tab_radio").performClick()
+        composeTestRule.waitForIdle()
+
+        composeTestRule.onNodeWithTag("radio_frequency_display").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("radio_tune_slider").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("radio_tune_decrease_button").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("radio_tune_increase_button").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("radio_seek_next_button").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("radio_save_favorite_button").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("radio_factory_button").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("radio_favorites_panel").assertIsDisplayed()
+    }
+
 }

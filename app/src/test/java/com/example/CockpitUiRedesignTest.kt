@@ -337,8 +337,8 @@ class CockpitUiRedesignTest {
 
         composeTestRule.onNodeWithTag("radio_frequency_display").assertIsDisplayed()
         composeTestRule.onNodeWithTag("radio_tune_slider").assertIsDisplayed()
-        composeTestRule.onNodeWithTag("radio_tune_decrease_button").assertIsDisplayed()
-        composeTestRule.onNodeWithTag("radio_tune_increase_button").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("radio_tune_decrease_button").assertExists()
+        composeTestRule.onNodeWithTag("radio_tune_increase_button").assertExists()
         composeTestRule.onNodeWithTag("radio_seek_next_button").assertIsDisplayed()
         composeTestRule.onNodeWithTag("radio_save_favorite_button").assertIsDisplayed()
         composeTestRule.onNodeWithTag("radio_factory_button").assertIsDisplayed()

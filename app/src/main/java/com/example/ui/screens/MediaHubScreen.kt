@@ -749,7 +749,7 @@ private fun RadioTab(
         }
 
         CockpitGlassCard(
-            modifier = Modifier.weight(0.84f).fillMaxHeight(),
+            modifier = Modifier.weight(0.84f).fillMaxHeight().testTag("radio_favorites_panel"),
             contentPadding = if (compact) 9.dp else 12.dp
         ) {
             Column(

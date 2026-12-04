@@ -86,6 +86,14 @@ class CockpitUiRedesignTest {
 
     @Test
     fun homeDashboardKeepsSpeedUnitVisibleWithoutPinnedAppDock() {
+        val criticalAlert = ActiveAlert(
+            id = "critical-home-test",
+            type = AlertType.DANGEROUS_DOOR_WHILE_MOVING,
+            severity = AlertSeverity.CRITICAL,
+            titleKey = "danger",
+            message = "تنبيه خطر",
+            triggeredAtMs = 100L
+        )
         composeTestRule.activity.setContent {
             MaterialTheme {
                 CompositionLocalProvider(
@@ -95,7 +103,7 @@ class CockpitUiRedesignTest {
                         vehicleState = com.example.model.VehicleState(),
                         mediaState = com.example.model.MediaState(),
                         liveTrip = com.example.model.LiveTripMetrics(),
-                        activeAlerts = emptyList(),
+                        activeAlerts = listOf(criticalAlert),
                         settings = com.example.model.LauncherSettings(
                             layout = DashboardLayoutType.LUXURY_COCKPIT,
                             homeCustomLayoutEnabled = false
@@ -118,6 +126,7 @@ class CockpitUiRedesignTest {
             }
         }
         composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("dashboard_active_alert").assertIsDisplayed()
         composeTestRule.onNodeWithTag("premium_home_module_grid").assertIsDisplayed()
         composeTestRule.onNodeWithTag("dashboard_speed_tile").assertIsDisplayed()
         composeTestRule.onNodeWithTag("speedometer_unit_label").assertIsDisplayed()

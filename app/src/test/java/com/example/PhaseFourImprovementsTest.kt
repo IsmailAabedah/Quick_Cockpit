@@ -7,6 +7,8 @@ import android.content.IntentFilter
 import android.os.Looper
 import android.provider.Settings
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
@@ -202,24 +204,25 @@ class PhaseFourImprovementsTest {
             composeTestRule.onNodeWithText(rawToken).assertDoesNotExist()
         }
 
-        // Open Media -> IPTV tab while moving (initial sim speed = 64): must lock video & IPTV
+        // Open Media -> Video tab while moving (initial sim speed = 64): video and pictures must stay locked
         composeTestRule.onNodeWithTag("nav_media").performClick()
         composeTestRule.waitForIdle()
-        composeTestRule.onNodeWithTag("media_tab_iptv").performClick()
+        composeTestRule.onNodeWithTag("media_tab_video").performClick()
         composeTestRule.waitForIdle()
-        composeTestRule.onNodeWithText("تم إيقاف الفيديو والبث أثناء حركة السيارة حفاظاً على السلامة").assertIsDisplayed()
-        composeTestRule.onNodeWithTag("iptv_search_input").assertDoesNotExist()
+        composeTestRule.onNodeWithTag("video_blocked_notice").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("video_factory_button").assertIsNotEnabled()
+        composeTestRule.onNodeWithTag("picture_factory_button").assertIsNotEnabled()
 
-        // Switch vehicle to PARKED_READY: IPTV search + M3U import must unlock and display
+        // Switch vehicle to PARKED_READY: both factory visual players must unlock
         val vm = androidx.lifecycle.ViewModelProvider(composeTestRule.activity)[CockpitViewModel::class.java]
         composeTestRule.runOnUiThread {
             vm.applySimulationPreset(SimulationPreset.PARKED_READY)
         }
         composeTestRule.waitUntil(timeoutMillis = 5_000L) {
             Shadows.shadowOf(Looper.getMainLooper()).idle()
-            composeTestRule.onAllNodesWithTag("iptv_search_input").fetchSemanticsNodes().isNotEmpty()
+            composeTestRule.onAllNodesWithTag("video_blocked_notice").fetchSemanticsNodes().isEmpty()
         }
-        composeTestRule.onNodeWithTag("iptv_search_input").assertIsDisplayed()
-        composeTestRule.onNodeWithTag("iptv_open_m3u_dialog").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("video_factory_button").assertIsEnabled()
+        composeTestRule.onNodeWithTag("picture_factory_button").assertIsEnabled()
     }
 }

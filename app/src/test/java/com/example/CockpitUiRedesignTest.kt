@@ -296,7 +296,7 @@ class CockpitUiRedesignTest {
 
         composeTestRule.onNodeWithTag("nav_media").performClick()
         composeTestRule.waitForIdle()
-        composeTestRule.onNodeWithTag("media_tab_iptv").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("media_tab_video").assertIsDisplayed()
 
         composeTestRule.onNodeWithTag("nav_trip").performClick()
         composeTestRule.waitForIdle()

@@ -1,7 +1,5 @@
 package com.example.ui.screens
 
-import com.example.ui.components.CockpitAnimatedContent
-import androidx.annotation.OptIn
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -26,43 +24,24 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.OpenInNew
-import androidx.compose.material.icons.automirrored.filled.PlaylistAdd
-import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Bluetooth
-import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.Fullscreen
-import androidx.compose.material.icons.filled.FullscreenExit
-import androidx.compose.material.icons.filled.LiveTv
 import androidx.compose.material.icons.filled.MusicNote
-import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PhoneAndroid
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Radio
-import androidx.compose.material.icons.filled.Search
-import androidx.compose.material.icons.filled.SkipNext
-import androidx.compose.material.icons.filled.SkipPrevious
 import androidx.compose.material.icons.filled.Star
-import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material.icons.filled.Usb
-import androidx.compose.material.icons.outlined.StarBorder
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -75,25 +54,11 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.viewinterop.AndroidView
-import androidx.media3.common.AudioAttributes
-import androidx.media3.common.C
-import androidx.media3.common.MediaItem
-import androidx.media3.common.PlaybackException
-import androidx.media3.common.Player
-import androidx.media3.common.util.UnstableApi
-import androidx.media3.exoplayer.ExoPlayer
-import androidx.media3.ui.PlayerView
-import com.example.data.CustomStreamEntity
 import com.example.data.RadioFavoriteEntity
 import com.example.model.AppLanguage
 import com.example.model.LauncherSettings
@@ -101,6 +66,7 @@ import com.example.model.MediaSourceType
 import com.example.model.MediaState
 import com.example.model.UsbTrackItem
 import com.example.model.VehicleState
+import com.example.ui.components.CockpitAnimatedContent
 import com.example.ui.components.CockpitGlassCard
 import com.example.ui.components.CockpitSectionHeader
 import com.example.ui.components.CockpitSegmentedTab
@@ -117,8 +83,8 @@ private fun tabIndexForSource(source: MediaSourceType): Int? = when (source) {
     MediaSourceType.BLUETOOTH_MUSIC,
     MediaSourceType.PHONE_LINK,
     MediaSourceType.BT_CALL -> 2
-    MediaSourceType.VIDEO,
     MediaSourceType.AUX -> 3
+    MediaSourceType.VIDEO -> 4
     else -> null
 }
 
@@ -128,7 +94,6 @@ fun MediaHubScreen(
     vehicleState: VehicleState,
     settings: LauncherSettings,
     radioFavorites: List<RadioFavoriteEntity>,
-    customStreams: List<CustomStreamEntity>,
     strings: CockpitStrings,
     onSelectSource: (MediaSourceType) -> Unit,
     onPlayPause: () -> Unit,
@@ -153,43 +118,120 @@ fun MediaHubScreen(
     onOpenFactoryPicture: () -> Unit,
     onOpenFactoryAux: () -> Unit,
     onLaunchEasyConnected: (Int) -> Unit,
-    onAddCustomStream: (String, String) -> Unit,
-    onDeleteCustomStream: (Long) -> Unit,
-    onImportM3u: (String) -> Unit = {},
-    onToggleStreamFavorite: (Long, Boolean) -> Unit = { _, _ -> },
-    onMarkStreamPlayed: (Long) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
-    var selectedTab by remember { mutableIntStateOf(tabIndexForSource(mediaState.activeSource) ?: 0) } // 0=Radio, 1=USB, 2=BT/Link, 3=Video/AUX/IPTV
-    var lastObservedSource by remember { mutableStateOf(mediaState.activeSource) }
-    LaunchedEffect(mediaState.activeSource) {
-        if (mediaState.activeSource != lastObservedSource) {
-            lastObservedSource = mediaState.activeSource
+    val initialSource = resolveMediaHubEntrySource(
+        autoDetectMediaSource = settings.autoDetectMediaSource,
+        preferredMediaSource = settings.preferredMediaSource,
+        activeSource = mediaState.activeSource
+    )
+    var selectedTab by remember { mutableIntStateOf(tabIndexForSource(initialSource) ?: 0) }
+    var entrySourceApplied by remember { mutableStateOf(false) }
+    val lang = settings.language
+    val metrics = LocalCockpitMetrics.current
+    val linkActive = mediaState.easyConnLinkActive || mediaState.easyConnMirrorActive
+
+    LaunchedEffect(settings.autoDetectMediaSource, settings.preferredMediaSource, mediaState.activeSource, mediaState.updatedAtMs) {
+        val sourceSnapshotReady = !settings.autoDetectMediaSource || mediaState.updatedAtMs > 0L
+        if (!entrySourceApplied && sourceSnapshotReady) {
+            val entrySource = resolveMediaHubEntrySource(
+                autoDetectMediaSource = settings.autoDetectMediaSource,
+                preferredMediaSource = settings.preferredMediaSource,
+                activeSource = mediaState.activeSource
+            )
+            selectedTab = tabIndexForSource(entrySource) ?: 0
+            when (entrySource) {
+                MediaSourceType.RADIO,
+                MediaSourceType.USB_MUSIC,
+                MediaSourceType.BLUETOOTH_MUSIC,
+                MediaSourceType.AUX -> {
+                    if (mediaState.activeSource != entrySource) onSelectSource(entrySource)
+                }
+                else -> Unit
+            }
+            entrySourceApplied = true
+        }
+    }
+
+    LaunchedEffect(mediaState.activeSource, entrySourceApplied) {
+        if (entrySourceApplied) {
             tabIndexForSource(mediaState.activeSource)?.let { selectedTab = it }
         }
     }
-    val lang = settings.language
-    val metrics = LocalCockpitMetrics.current
 
-    Column(modifier = modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(metrics.sectionGap)) {
+    val hubTitle = when (lang) {
+        AppLanguage.AR -> "مركز الوسائط"
+        AppLanguage.EN -> "MEDIA CENTER"
+        AppLanguage.FA -> "مرکز رسانه"
+    }
+    val hubSubtitle = when (lang) {
+        AppLanguage.AR -> "اختر المصدر وتحكم بالتشغيل"
+        AppLanguage.EN -> "Choose a source and control playback"
+        AppLanguage.FA -> "منبع را انتخاب و پخش را کنترل کنید"
+    }
+    val phoneLinkLabel = when (lang) {
+        AppLanguage.AR -> "ربط الهاتف"
+        AppLanguage.EN -> "Phone link"
+        AppLanguage.FA -> "اتصال تلفن"
+    }
+    val radioTabLabel = strings.mediaRadio
+    val usbTabLabel = strings.mediaUsb
+    val bluetoothTabLabel = strings.mediaBt
+    val auxTabLabel = strings.mediaAux
+    val videoTabLabel = when (lang) {
+        AppLanguage.AR -> "فيديو"
+        AppLanguage.EN -> "VIDEO"
+        AppLanguage.FA -> "ویدیو"
+    }
+
+    Column(
+        modifier = modifier.fillMaxSize(),
+        verticalArrangement = Arrangement.spacedBy(if (metrics.isCompactHeadUnit) 7.dp else 10.dp)
+    ) {
         Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .horizontalScroll(rememberScrollState()),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
+            modifier = Modifier.fillMaxWidth().height(40.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            val btTabLabel = when (lang) {
-                AppLanguage.AR -> "بلوتوث / ربط"
-                AppLanguage.EN -> "BT / Link"
-                AppLanguage.FA -> "بلوتوث / لینک"
+            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                Text(
+                    text = hubTitle,
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = 0.3.sp,
+                    maxLines = 1
+                )
+                Text(
+                    text = hubSubtitle,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1
+                )
             }
-            val iptvTabLabel = when (lang) {
-                AppLanguage.AR -> "فيديو / IPTV"
-                AppLanguage.EN -> "Video / IPTV"
-                AppLanguage.FA -> "ویدیو / IPTV"
+            OutlinedButton(
+                onClick = { onLaunchEasyConnected(7) },
+                modifier = Modifier.height(36.dp).testTag("media_phone_link_button"),
+                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 3.dp)
+            ) {
+                Icon(Icons.Filled.PhoneAndroid, contentDescription = null, modifier = Modifier.size(16.dp))
+                Spacer(Modifier.width(5.dp))
+                Text(phoneLinkLabel, maxLines = 1)
+                Spacer(Modifier.width(5.dp))
+                Box(
+                    modifier = Modifier
+                        .size(7.dp)
+                        .clip(CircleShape)
+                        .background(if (linkActive) CockpitColors.StatusGood else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f))
+                )
             }
+        }
+
+        Row(
+            modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
             CockpitSegmentedTab(
-                label = strings.mediaRadio,
+                label = radioTabLabel,
                 selected = selectedTab == 0,
                 onClick = {
                     selectedTab = 0
@@ -199,7 +241,7 @@ fun MediaHubScreen(
                 modifier = Modifier.testTag("media_tab_radio")
             )
             CockpitSegmentedTab(
-                label = strings.mediaUsb,
+                label = usbTabLabel,
                 selected = selectedTab == 1,
                 onClick = {
                     selectedTab = 1
@@ -209,7 +251,7 @@ fun MediaHubScreen(
                 modifier = Modifier.testTag("media_tab_usb")
             )
             CockpitSegmentedTab(
-                label = btTabLabel,
+                label = bluetoothTabLabel,
                 selected = selectedTab == 2,
                 onClick = {
                     selectedTab = 2
@@ -219,11 +261,21 @@ fun MediaHubScreen(
                 modifier = Modifier.testTag("media_tab_bt")
             )
             CockpitSegmentedTab(
-                label = iptvTabLabel,
+                label = auxTabLabel,
                 selected = selectedTab == 3,
-                onClick = { selectedTab = 3 },
-                leadingIcon = { Icon(Icons.Filled.LiveTv, null, Modifier.size(16.dp)) },
-                modifier = Modifier.testTag("media_tab_iptv")
+                onClick = {
+                    selectedTab = 3
+                    onSelectSource(MediaSourceType.AUX)
+                },
+                leadingIcon = { Icon(Icons.Filled.MusicNote, null, Modifier.size(16.dp)) },
+                modifier = Modifier.testTag("media_tab_aux")
+            )
+            CockpitSegmentedTab(
+                label = videoTabLabel,
+                selected = selectedTab == 4,
+                onClick = { selectedTab = 4 },
+                leadingIcon = { Icon(Icons.Filled.PlayArrow, null, Modifier.size(16.dp)) },
+                modifier = Modifier.testTag("media_tab_video")
             )
         }
 
@@ -233,63 +285,61 @@ fun MediaHubScreen(
                 modifier = Modifier.fillMaxSize()
             ) { tab ->
                 when (tab) {
-                0 -> RadioTab(
-                    mediaState = mediaState,
-                    settings = settings,
-                    favorites = radioFavorites,
-                    strings = strings,
-                    onActivate = { onSelectSource(MediaSourceType.RADIO) },
-                    onTuneFm = onTuneFm,
-                    onTuneAmExperimental = onTuneAmExperimental,
-                    onSeekNext = onNext,
-                    onSeekPrev = onPrev,
-                    onToggleScan = onToggleRadioScan,
-                    onSaveFav = onSaveRadioFavorite,
-                    onDeleteFav = onDeleteRadioFavorite,
-                    onOpenFactory = onOpenFactoryRadio
-                )
-                1 -> UsbTab(
-                    mediaState = mediaState,
-                    lang = lang,
-                    strings = strings,
-                    onActivate = { onSelectSource(MediaSourceType.USB_MUSIC) },
-                    onPlayPause = onPlayPause,
-                    onStop = onStop,
-                    onNext = onNext,
-                    onPrev = onPrev,
-                    onOpenFactory = onOpenFactoryUsbMusic,
-                    onOpenTrackList = onOpenFactoryUsbList,
-                    onSelectTrack = onSelectUsbTrack
-                )
-                2 -> BluetoothAndLinkTab(
-                    mediaState = mediaState,
-                    lang = lang,
-                    strings = strings,
-                    onActivateBt = { onSelectSource(MediaSourceType.BLUETOOTH_MUSIC) },
-                    onPlayPause = onBtPlayPause,
-                    onStop = onBtStop,
-                    onNext = onBtNext,
-                    onPrev = onBtPrev,
-                    onOpenFactoryBtMusic = onOpenFactoryBtMusic,
-                    onLaunchEasyConnected = onLaunchEasyConnected
-                )
-                else -> VideoAuxIptvTab(
-                    vehicleState = vehicleState,
-                    customStreams = customStreams,
-                    lang = lang,
-                    strings = strings,
-                    onOpenFactoryVideo = onOpenFactoryVideo,
-                    onOpenFactoryPicture = onOpenFactoryPicture,
-                    onOpenFactoryAux = {
-                        onSelectSource(MediaSourceType.AUX)
-                        onOpenFactoryAux()
-                    },
-                    onAddStream = onAddCustomStream,
-                    onDeleteStream = onDeleteCustomStream,
-                    onImportM3u = onImportM3u,
-                    onToggleFavorite = onToggleStreamFavorite,
-                    onMarkPlayed = onMarkStreamPlayed
-                )
+                    0 -> RadioTab(
+                        mediaState = mediaState,
+                        settings = settings,
+                        favorites = radioFavorites,
+                        strings = strings,
+                        onActivate = { onSelectSource(MediaSourceType.RADIO) },
+                        onTuneFm = onTuneFm,
+                        onTuneAmExperimental = onTuneAmExperimental,
+                        onSeekNext = onNext,
+                        onSeekPrev = onPrev,
+                        onToggleScan = onToggleRadioScan,
+                        onSaveFav = onSaveRadioFavorite,
+                        onDeleteFav = onDeleteRadioFavorite,
+                        onOpenFactory = onOpenFactoryRadio
+                    )
+                    1 -> UsbTab(
+                        mediaState = mediaState,
+                        lang = lang,
+                        strings = strings,
+                        onActivate = { onSelectSource(MediaSourceType.USB_MUSIC) },
+                        onPlayPause = onPlayPause,
+                        onStop = onStop,
+                        onNext = onNext,
+                        onPrev = onPrev,
+                        onOpenFactory = onOpenFactoryUsbMusic,
+                        onOpenTrackList = onOpenFactoryUsbList,
+                        onSelectTrack = onSelectUsbTrack
+                    )
+                    2 -> BluetoothMusicTab(
+                        mediaState = mediaState,
+                        lang = lang,
+                        strings = strings,
+                        onActivateBt = { onSelectSource(MediaSourceType.BLUETOOTH_MUSIC) },
+                        onPlayPause = onBtPlayPause,
+                        onStop = onBtStop,
+                        onNext = onBtNext,
+                        onPrev = onBtPrev,
+                        onOpenFactoryBtMusic = onOpenFactoryBtMusic
+                    )
+                    3 -> AuxTab(
+                        mediaState = mediaState,
+                        lang = lang,
+                        strings = strings,
+                        onOpenFactoryAux = onOpenFactoryAux
+                    )
+                    else -> VideoTab(
+                        vehicleState = vehicleState,
+                        lang = lang,
+                        strings = strings,
+                        onOpenFactoryVideo = {
+                            onSelectSource(MediaSourceType.VIDEO)
+                            onOpenFactoryVideo()
+                        },
+                        onOpenFactoryPicture = onOpenFactoryPicture
+                    )
                 }
             }
         }
@@ -731,7 +781,7 @@ private fun UsbTab(
 
 
 @Composable
-private fun BluetoothAndLinkTab(
+private fun BluetoothMusicTab(
     mediaState: MediaState,
     lang: AppLanguage,
     strings: CockpitStrings,
@@ -740,32 +790,27 @@ private fun BluetoothAndLinkTab(
     onStop: () -> Unit,
     onNext: () -> Unit,
     onPrev: () -> Unit,
-    onOpenFactoryBtMusic: () -> Unit,
-    onLaunchEasyConnected: (Int) -> Unit
+    onOpenFactoryBtMusic: () -> Unit
 ) {
     val metrics = LocalCockpitMetrics.current
     val primary = MaterialTheme.colorScheme.primary
     val compact = metrics.isCompactHeadUnit
-    val btStatus = when {
-        mediaState.btConnected -> when (lang) {
-            AppLanguage.AR -> "متصل \${mediaState.btDeviceName}".trim()
-            AppLanguage.EN -> "Connected \${mediaState.btDeviceName}".trim()
-            AppLanguage.FA -> "متصل \${mediaState.btDeviceName}".trim()
-        }
-        else -> when (lang) {
-            AppLanguage.AR -> "غير متصل"
-            AppLanguage.EN -> "Not connected"
-            AppLanguage.FA -> "متصل نیست"
+    val connectedLabel = when (lang) {
+        AppLanguage.AR -> if (mediaState.btConnected) "متصل" else "غير متصل"
+        AppLanguage.EN -> if (mediaState.btConnected) "Connected" else "Not connected"
+        AppLanguage.FA -> if (mediaState.btConnected) "متصل" else "قطع"
+    }
+    val deviceLabel = mediaState.btDeviceName.ifBlank {
+        when (lang) {
+            AppLanguage.AR -> "لا يوجد هاتف معروف"
+            AppLanguage.EN -> "No known phone"
+            AppLanguage.FA -> "تلفن شناخته‌شده‌ای نیست"
         }
     }
-    val mirrorArabic = if (mediaState.easyConnMirrorActive) "نشط" else "غير نشط"
-    val linkArabic = if (mediaState.easyConnLinkActive) "نشط" else "غير نشط"
-    val mirrorPersian = if (mediaState.easyConnMirrorActive) "فعال" else "خاموش"
-    val linkPersian = if (mediaState.easyConnLinkActive) "فعال" else "خاموش"
-    val linkStatus = when (lang) {
-        AppLanguage.AR -> "المرآة: " + mirrorArabic + " • الربط: " + linkArabic
-        AppLanguage.EN -> "Mirror: " + mediaState.easyConnMirrorActive + " | Link: " + mediaState.easyConnLinkActive
-        AppLanguage.FA -> "آینه: " + mirrorPersian + " | اتصال: " + linkPersian
+    val helperText = when (lang) {
+        AppLanguage.AR -> "استخدم أزرار التحكم لإدارة الموسيقى على الهاتف المتصل"
+        AppLanguage.EN -> "Use the transport controls to manage music on the connected phone"
+        AppLanguage.FA -> "با کلیدهای کنترل، موسیقی تلفن متصل را مدیریت کنید"
     }
 
     Row(
@@ -773,73 +818,71 @@ private fun BluetoothAndLinkTab(
         horizontalArrangement = Arrangement.spacedBy(metrics.sectionGap)
     ) {
         CockpitGlassCard(
-            modifier = Modifier.weight(1f).fillMaxHeight(),
+            modifier = Modifier.weight(1.35f).fillMaxHeight(),
             accentColor = primary,
             highlighted = mediaState.activeSource == MediaSourceType.BLUETOOTH_MUSIC,
-            contentPadding = if (compact) 8.dp else 12.dp
+            contentPadding = if (compact) 10.dp else 14.dp
         ) {
             Column(
                 modifier = Modifier.fillMaxSize(),
-                verticalArrangement = Arrangement.spacedBy(9.dp)
+                verticalArrangement = Arrangement.spacedBy(if (compact) 8.dp else 11.dp)
             ) {
                 CockpitSectionHeader(
                     title = strings.mediaBt,
-                    badge = if (mediaState.btConnected) strings.liveBadge else null,
+                    badge = connectedLabel,
                     badgeColor = if (mediaState.btConnected) CockpitColors.StatusGood else CockpitColors.StatusMuted
                 )
-
                 Row(
                     modifier = Modifier
                         .weight(1f)
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(14.dp))
+                        .clip(RoundedCornerShape(16.dp))
                         .background(
                             Brush.linearGradient(
                                 listOf(
-                                    primary.copy(alpha = 0.17f),
-                                    MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.32f),
-                                    MaterialTheme.colorScheme.secondary.copy(alpha = 0.09f)
+                                    primary.copy(alpha = 0.20f),
+                                    MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.42f),
+                                    MaterialTheme.colorScheme.secondary.copy(alpha = 0.08f)
                                 )
                             )
                         )
-                        .border(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.48f), RoundedCornerShape(14.dp))
-                        .padding(if (compact) 9.dp else 13.dp),
+                        .border(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f), RoundedCornerShape(16.dp))
+                        .padding(if (compact) 10.dp else 16.dp),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    horizontalArrangement = Arrangement.spacedBy(13.dp)
                 ) {
                     Box(
                         modifier = Modifier
-                            .size(if (compact) 48.dp else 60.dp)
-                            .clip(RoundedCornerShape(14.dp))
+                            .size(if (compact) 58.dp else 72.dp)
+                            .clip(RoundedCornerShape(18.dp))
                             .background(primary.copy(alpha = 0.20f)),
                         contentAlignment = Alignment.Center
                     ) {
-                        Icon(Icons.Filled.Bluetooth, null, tint = primary, modifier = Modifier.size(27.dp))
+                        Icon(Icons.Filled.Bluetooth, null, tint = primary, modifier = Modifier.size(if (compact) 30.dp else 36.dp))
                     }
-                    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                    Column(
+                        modifier = Modifier.weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(5.dp)
+                    ) {
                         Text(
-                            text = mediaState.title.ifBlank { strings.mediaBt },
-                            style = MaterialTheme.typography.titleMedium,
+                            text = deviceLabel,
+                            style = MaterialTheme.typography.titleLarge,
                             fontWeight = FontWeight.Bold,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.testTag("bt_device_name")
+                        )
+                        CockpitStatusPill(
+                            label = connectedLabel,
+                            color = if (mediaState.btConnected) CockpitColors.StatusGood else CockpitColors.StatusMuted
+                        )
+                        Text(
+                            text = helperText,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
                             maxLines = 2,
                             overflow = TextOverflow.Ellipsis
                         )
-                        Text(
-                            text = mediaState.artist.ifBlank { btStatus },
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                        if (mediaState.title.isBlank() && mediaState.artist.isBlank() && mediaState.btDeviceName.isNotBlank()) {
-                            Text(
-                                text = mediaState.btDeviceName,
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        }
                     }
                 }
 
@@ -857,19 +900,29 @@ private fun BluetoothAndLinkTab(
 
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(7.dp)
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     Button(
                         onClick = onActivateBt,
-                        modifier = Modifier.weight(1f).height(36.dp).testTag("bt_activate_button"),
-                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 3.dp)
+                        modifier = Modifier.weight(1f).height(38.dp).testTag("bt_activate_button"),
+                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp)
                     ) {
-                        Text(strings.mediaBt, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Icon(Icons.Filled.Bluetooth, null, modifier = Modifier.size(16.dp))
+                        Spacer(Modifier.width(5.dp))
+                        Text(
+                            text = when (lang) {
+                                AppLanguage.AR -> "تفعيل البلوتوث"
+                                AppLanguage.EN -> "Activate Bluetooth"
+                                AppLanguage.FA -> "فعال‌سازی بلوتوث"
+                            },
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
                     }
                     OutlinedButton(
                         onClick = onOpenFactoryBtMusic,
-                        modifier = Modifier.height(36.dp),
-                        contentPadding = PaddingValues(horizontal = 9.dp, vertical = 3.dp)
+                        modifier = Modifier.height(38.dp).testTag("bt_open_factory_button"),
+                        contentPadding = PaddingValues(horizontal = 11.dp, vertical = 4.dp)
                     ) {
                         Icon(Icons.AutoMirrored.Filled.OpenInNew, contentDescription = strings.openFactoryApp, modifier = Modifier.size(17.dp))
                     }
@@ -878,540 +931,314 @@ private fun BluetoothAndLinkTab(
         }
 
         CockpitGlassCard(
-            modifier = Modifier.weight(1f).fillMaxHeight(),
-            contentPadding = if (compact) 8.dp else 12.dp
+            modifier = Modifier.weight(0.72f).fillMaxHeight(),
+            contentPadding = if (compact) 10.dp else 14.dp
         ) {
             Column(
                 modifier = Modifier.fillMaxSize(),
-                verticalArrangement = Arrangement.spacedBy(9.dp)
+                verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 CockpitSectionHeader(
-                    title = strings.phoneLinkLaunch,
-                    badge = if (mediaState.easyConnLinkActive) strings.liveBadge else null,
-                    badgeColor = CockpitColors.StatusGood
+                    title = when (lang) {
+                        AppLanguage.AR -> "حالة الاتصال"
+                        AppLanguage.EN -> "Connection"
+                        AppLanguage.FA -> "وضعیت اتصال"
+                    }
                 )
-
-                Column(
+                Box(
                     modifier = Modifier
-                        .weight(1f)
                         .fillMaxWidth()
+                        .weight(1f)
                         .clip(RoundedCornerShape(14.dp))
-                        .background(
-                            Brush.linearGradient(
-                                listOf(
-                                    primary.copy(alpha = 0.15f),
-                                    MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.36f)
-                                )
-                            )
-                        )
-                        .border(1.dp, primary.copy(alpha = 0.30f), RoundedCornerShape(14.dp))
-                        .padding(if (compact) 9.dp else 12.dp),
-                    verticalArrangement = Arrangement.Center,
-                    horizontalAlignment = Alignment.Start
+                        .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.42f)),
+                    contentAlignment = Alignment.Center
                 ) {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Icon(Icons.Filled.PhoneAndroid, null, tint = primary, modifier = Modifier.size(22.dp))
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                        modifier = Modifier.padding(10.dp)
+                    ) {
+                        Icon(
+                            Icons.Filled.Bluetooth,
+                            contentDescription = null,
+                            tint = if (mediaState.btConnected) CockpitColors.StatusGood else MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(34.dp)
+                        )
                         Text(
-                            text = linkStatus,
-                            style = MaterialTheme.typography.bodyMedium,
-                            fontWeight = FontWeight.SemiBold,
-                            maxLines = 2,
-                            overflow = TextOverflow.Ellipsis
+                            text = connectedLabel,
+                            fontWeight = FontWeight.Bold,
+                            style = MaterialTheme.typography.titleMedium
                         )
-                    }
-                    Spacer(Modifier.height(10.dp))
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        CockpitStatusPill(
-                            label = if (mediaState.easyConnMirrorActive) "Mirror ON" else "Mirror OFF",
-                            color = if (mediaState.easyConnMirrorActive) CockpitColors.StatusGood else CockpitColors.StatusMuted,
-                            modifier = Modifier.weight(1f)
-                        )
-                        CockpitStatusPill(
-                            label = if (mediaState.easyConnLinkActive) "Link ON" else "Link OFF",
-                            color = if (mediaState.easyConnLinkActive) CockpitColors.StatusGood else CockpitColors.StatusMuted,
-                            modifier = Modifier.weight(1f)
+                        Text(
+                            text = if (mediaState.btConnected) deviceLabel else when (lang) {
+                                AppLanguage.AR -> "تحقق من اقتران الهاتف بالسيارة"
+                                AppLanguage.EN -> "Check that the phone is paired with the car"
+                                AppLanguage.FA -> "اتصال تلفن با خودرو را بررسی کنید"
+                            },
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            style = MaterialTheme.typography.bodySmall,
+                            maxLines = 3,
+                            overflow = TextOverflow.Ellipsis,
+                            textAlign = androidx.compose.ui.text.style.TextAlign.Center
                         )
                     }
                 }
-
-                Button(
-                    onClick = { onLaunchEasyConnected(7) },
-                    modifier = Modifier.fillMaxWidth().height(36.dp)
-                ) {
-                    Text(strings.navHome, maxLines = 1)
-                }
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    OutlinedButton(
-                        onClick = { onLaunchEasyConnected(1) },
-                        modifier = Modifier.weight(1f).height(34.dp),
-                        contentPadding = PaddingValues(horizontal = 6.dp, vertical = 2.dp)
-                    ) {
-                        Text(strings.navigateNow, maxLines = 1, overflow = TextOverflow.Ellipsis, fontSize = 10.sp)
-                    }
-                    OutlinedButton(
-                        onClick = { onLaunchEasyConnected(2) },
-                        modifier = Modifier.weight(1f).height(34.dp),
-                        contentPadding = PaddingValues(horizontal = 6.dp, vertical = 2.dp)
-                    ) {
-                        Text(strings.navMedia, maxLines = 1, overflow = TextOverflow.Ellipsis, fontSize = 10.sp)
-                    }
-                }
+                Text(
+                    text = when (lang) {
+                        AppLanguage.AR -> "بيانات الأغاني غير معروضة لأن الجهاز لا يوفرها بصورة موثوقة."
+                        AppLanguage.EN -> "Track details are hidden because the device does not provide them reliably."
+                        AppLanguage.FA -> "اطلاعات آهنگ نمایش داده نمی‌شود؛ دستگاه آن را به‌طور قابل‌اعتماد ارائه نمی‌کند."
+                    },
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
             }
         }
     }
 }
 
-
-
-@OptIn(UnstableApi::class)
 @Composable
-private fun VideoAuxIptvTab(
+private fun AuxTab(
+    mediaState: MediaState,
+    lang: AppLanguage,
+    strings: CockpitStrings,
+    onOpenFactoryAux: () -> Unit
+) {
+    val compact = LocalCockpitMetrics.current.isCompactHeadUnit
+    val active = mediaState.activeSource == MediaSourceType.AUX
+    Row(
+        modifier = Modifier.fillMaxSize(),
+        horizontalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        CockpitGlassCard(
+            modifier = Modifier.weight(1.25f).fillMaxHeight(),
+            accentColor = MaterialTheme.colorScheme.secondary,
+            highlighted = active,
+            contentPadding = if (compact) 12.dp else 16.dp
+        ) {
+            Row(
+                modifier = Modifier.fillMaxSize(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(16.dp)
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(if (compact) 66.dp else 82.dp)
+                        .clip(RoundedCornerShape(20.dp))
+                        .background(MaterialTheme.colorScheme.secondary.copy(alpha = 0.15f)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(Icons.Filled.MusicNote, null, tint = MaterialTheme.colorScheme.secondary, modifier = Modifier.size(38.dp))
+                }
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Text(strings.mediaAux, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+                    Text(
+                        text = when (lang) {
+                            AppLanguage.AR -> "مصدر صوت خارجي عبر مدخل AUX في السيارة"
+                            AppLanguage.EN -> "External audio source through the car's AUX input"
+                            AppLanguage.FA -> "منبع صدای خارجی از ورودی AUX خودرو"
+                        },
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    CockpitStatusPill(
+                        label = if (active) {
+                            when (lang) {
+                                AppLanguage.AR -> "المصدر نشط"
+                                AppLanguage.EN -> "Source active"
+                                AppLanguage.FA -> "منبع فعال"
+                            }
+                        } else {
+                            when (lang) {
+                                AppLanguage.AR -> "غير نشط"
+                                AppLanguage.EN -> "Inactive"
+                                AppLanguage.FA -> "غیرفعال"
+                            }
+                        },
+                        color = if (active) CockpitColors.StatusGood else CockpitColors.StatusMuted
+                    )
+                    Button(
+                        onClick = onOpenFactoryAux,
+                        modifier = Modifier.height(40.dp).testTag("aux_open_factory_button")
+                    ) {
+                        Text(
+                            text = when (lang) {
+                                AppLanguage.AR -> "فتح واجهة AUX"
+                                AppLanguage.EN -> "Open AUX"
+                                AppLanguage.FA -> "باز کردن AUX"
+                            },
+                            maxLines = 1
+                        )
+                    }
+                }
+            }
+        }
+
+        CockpitGlassCard(
+            modifier = Modifier.weight(0.75f).fillMaxHeight(),
+            contentPadding = if (compact) 10.dp else 14.dp
+        ) {
+            Column(
+                modifier = Modifier.fillMaxSize(),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                CockpitSectionHeader(
+                    title = when (lang) {
+                        AppLanguage.AR -> "طريقة الاستخدام"
+                        AppLanguage.EN -> "How to use"
+                        AppLanguage.FA -> "روش استفاده"
+                    }
+                )
+                Text(
+                    text = when (lang) {
+                        AppLanguage.AR -> "وصّل الهاتف أو مشغّل الصوت بمدخل AUX، ثم افتح واجهة المصنع للتحكم بمصدر الإدخال."
+                        AppLanguage.EN -> "Connect a phone or audio player to AUX, then open the factory input screen."
+                        AppLanguage.FA -> "تلفن یا پخش‌کننده را به AUX وصل کنید و سپس صفحه ورودی کارخانه را باز کنید."
+                    },
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun VideoTab(
     vehicleState: VehicleState,
-    customStreams: List<CustomStreamEntity>,
     lang: AppLanguage,
     strings: CockpitStrings,
     onOpenFactoryVideo: () -> Unit,
-    onOpenFactoryPicture: () -> Unit,
-    onOpenFactoryAux: () -> Unit,
-    onAddStream: (String, String) -> Unit,
-    onDeleteStream: (Long) -> Unit,
-    onImportM3u: (String) -> Unit,
-    onToggleFavorite: (Long, Boolean) -> Unit,
-    onMarkPlayed: (Long) -> Unit
+    onOpenFactoryPicture: () -> Unit
 ) {
-    val ctx = LocalContext.current
-    val metrics = LocalCockpitMetrics.current
-    val isMoving = (vehicleState.speedKmh.value ?: 0) > 0
-    val cardShape = RoundedCornerShape(14.dp)
-
-    var searchQuery by remember { mutableStateOf("") }
-    var selectedFilter by remember { mutableStateOf("ALL") }
-    var showAddDialog by remember { mutableStateOf(false) }
-    var showM3uDialog by remember { mutableStateOf(false) }
-    var activeStream by remember { mutableStateOf<CustomStreamEntity?>(null) }
-    var isPlayerExpanded by remember { mutableStateOf(false) }
-    var playerErrorText by remember { mutableStateOf<String?>(null) }
-
-    val exoPlayer = remember(ctx, activeStream != null && !isMoving) {
-        if (activeStream != null && !isMoving) {
-            ExoPlayer.Builder(ctx)
-                .setAudioAttributes(
-                    AudioAttributes.Builder()
-                        .setUsage(C.USAGE_MEDIA)
-                        .setContentType(C.AUDIO_CONTENT_TYPE_MOVIE)
-                        .build(),
-                    true
-                )
-                .build()
-        } else null
+    val compact = LocalCockpitMetrics.current.isCompactHeadUnit
+    val canPlay = canOpenMediaVideo(vehicleState)
+    val warningText = when (lang) {
+        AppLanguage.AR -> "مشغل الفيديو وعارض الصور متاحان فقط بعد التوقف الكامل، مع تأكيد وضع ناقل الحركة P ووجود بيانات سرعة حية."
+        AppLanguage.EN -> "Video and pictures are available only when fully stopped, with Park selected and live speed data confirmed."
+        AppLanguage.FA -> "پخش ویدیو و تصاویر فقط هنگام توقف کامل، قرار داشتن دنده در P و تأیید داده زنده سرعت در دسترس است."
+    }
+    val readyLabel = when (lang) {
+        AppLanguage.AR -> "متاح والسيارة متوقفة"
+        AppLanguage.EN -> "Available while parked"
+        AppLanguage.FA -> "در حالت توقف در دسترس"
+    }
+    val lockedLabel = when (lang) {
+        AppLanguage.AR -> "مقفل للسلامة"
+        AppLanguage.EN -> "Safety locked"
+        AppLanguage.FA -> "قفل ایمنی"
     }
 
-    DisposableEffect(exoPlayer) {
-        if (exoPlayer == null) {
-            onDispose {}
-        } else {
-            val listener = object : Player.Listener {
-                override fun onPlayerError(error: PlaybackException) {
-                    playerErrorText = when (lang) {
-                        AppLanguage.AR -> "تعذر تشغيل البث (${error.errorCodeName})"
-                        AppLanguage.EN -> "Stream playback error (${error.errorCodeName})"
-                        AppLanguage.FA -> "خطا در پخش استریم (${error.errorCodeName})"
-                    }
-                }
-
-                override fun onPlaybackStateChanged(playbackState: Int) {
-                    if (playbackState == Player.STATE_READY) {
-                        playerErrorText = null
-                    }
-                }
-            }
-            exoPlayer.addListener(listener)
-            onDispose {
-                exoPlayer.removeListener(listener)
-                exoPlayer.release()
-            }
-        }
-    }
-
-    LaunchedEffect(isMoving) {
-        if (isMoving) {
-            activeStream = null
-            isPlayerExpanded = false
-        }
-    }
-
-    LaunchedEffect(exoPlayer, activeStream?.id, activeStream?.url, isMoving) {
-        val stream = activeStream
-        val player = exoPlayer
-        if (player != null && stream != null && !isMoving) {
-            playerErrorText = null
-            player.setMediaItem(MediaItem.fromUri(stream.url))
-            player.prepare()
-            player.playWhenReady = true
-            onMarkPlayed(stream.id)
-        }
-    }
-
-    val groups = remember(customStreams) {
-        customStreams.map { it.groupTitle.trim() }.filter { it.isNotEmpty() }.distinct().sorted()
-    }
-
-    val filteredStreams = remember(customStreams, searchQuery, selectedFilter) {
-        val base = when {
-            selectedFilter == "FAV" -> customStreams.filter { it.isFavorite }
-            selectedFilter == "RECENTS" -> customStreams.filter { it.lastPlayedMs > 0L }.sortedByDescending { it.lastPlayedMs }
-            selectedFilter.startsWith("GRP:") -> {
-                val grp = selectedFilter.removePrefix("GRP:")
-                customStreams.filter { it.groupTitle.equals(grp, ignoreCase = true) }
-            }
-            else -> customStreams
-        }
-        if (searchQuery.isBlank()) base
-        else base.filter {
-            it.name.contains(searchQuery, ignoreCase = true) ||
-                it.groupTitle.contains(searchQuery, ignoreCase = true)
-        }
-    }
-
-    val blockedMsg = when (lang) {
-        AppLanguage.AR -> "تم إيقاف الفيديو والبث أثناء حركة السيارة حفاظاً على السلامة"
-        AppLanguage.EN -> "Video/IPTV playback disabled while vehicle is moving."
-        AppLanguage.FA -> "پخش ویدیو و IPTV در حال حرکت خودرو غیرفعال است."
-    }
-    val emptyChannelsMsg = when (lang) {
-        AppLanguage.AR -> "لا توجد قنوات مضافة بعد. استورد ملف M3U / رابط M3U8 أو أضف بثاً يدوياً."
-        AppLanguage.EN -> "No channels added yet. Import an M3U / M3U8 playlist or add a stream."
-        AppLanguage.FA -> "هیچ کانالی اضافه نشده است. لیست M3U وارد کنید یا کانال بسازید."
-    }
-
-    Column(modifier = Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(metrics.sectionGap)) {
+    Column(
+        modifier = Modifier.fillMaxSize(),
+        verticalArrangement = Arrangement.spacedBy(6.dp)
+    ) {
         Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .horizontalScroll(rememberScrollState()),
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-            verticalAlignment = Alignment.CenterVertically
+            modifier = Modifier.weight(1f).fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            val compactPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
-            Button(
-                onClick = onOpenFactoryVideo,
-                enabled = !isMoving,
-                contentPadding = compactPadding
-            ) { Text(strings.videoPlayerLabel, maxLines = 1) }
-            OutlinedButton(
-                onClick = onOpenFactoryPicture,
-                contentPadding = compactPadding
-            ) { Text(strings.pictureViewerLabel, maxLines = 1) }
-            OutlinedButton(
-                onClick = onOpenFactoryAux,
-                contentPadding = compactPadding
-            ) { Text(strings.mediaAux, maxLines = 1) }
-            if (!isMoving) {
-                OutlinedButton(
-                    onClick = { showAddDialog = true },
-                    contentPadding = compactPadding,
-                    modifier = Modifier.testTag("iptv_open_add_dialog")
-                ) {
-                    Icon(Icons.Filled.Add, contentDescription = null, modifier = Modifier.size(16.dp))
-                    Text(strings.addStreamBtn, maxLines = 1)
+            CockpitGlassCard(
+                modifier = Modifier.weight(1.15f).fillMaxHeight(),
+            accentColor = if (canPlay) MaterialTheme.colorScheme.primary else CockpitColors.StatusWarning,
+            highlighted = canPlay,
+            contentPadding = if (compact) 10.dp else 14.dp
+        ) {
+            Column(
+                modifier = Modifier.fillMaxSize(),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+                    Box(
+                        modifier = Modifier
+                            .size(if (compact) 44.dp else 54.dp)
+                            .clip(RoundedCornerShape(14.dp))
+                            .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.16f)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(Icons.Filled.PlayArrow, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(30.dp))
+                    }
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(strings.videoPlayerLabel, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                        Text(
+                            text = when (lang) {
+                                AppLanguage.AR -> "تشغيل ملفات الفيديو عبر مشغّل السيارة"
+                                AppLanguage.EN -> "Play video files with the car's media player"
+                                AppLanguage.FA -> "پخش فایل‌های ویدیویی با پخش‌کننده خودرو"
+                            },
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
                 }
+                CockpitStatusPill(
+                    label = if (canPlay) readyLabel else lockedLabel,
+                    color = if (canPlay) CockpitColors.StatusGood else CockpitColors.StatusWarning
+                )
+                Spacer(Modifier.weight(1f))
                 Button(
-                    onClick = { showM3uDialog = true },
-                    contentPadding = compactPadding,
-                    modifier = Modifier.testTag("iptv_open_m3u_dialog")
+                    onClick = onOpenFactoryVideo,
+                    enabled = canPlay,
+                    modifier = Modifier.fillMaxWidth().height(42.dp).testTag("video_factory_button")
                 ) {
-                    Icon(Icons.AutoMirrored.Filled.PlaylistAdd, contentDescription = null, modifier = Modifier.size(16.dp))
-                    Text(strings.importM3uBtn, maxLines = 1)
+                    Icon(Icons.Filled.PlayArrow, null, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text(strings.videoPlayerLabel, maxLines = 1)
                 }
             }
         }
 
-        if (isMoving) {
+        CockpitGlassCard(
+            modifier = Modifier.weight(0.85f).fillMaxHeight(),
+            contentPadding = if (compact) 10.dp else 14.dp
+        ) {
+            Column(
+                modifier = Modifier.fillMaxSize(),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Icon(Icons.Filled.MusicNote, null, tint = MaterialTheme.colorScheme.secondary, modifier = Modifier.size(30.dp))
+                Text(strings.pictureViewerLabel, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                Text(
+                    text = when (lang) {
+                        AppLanguage.AR -> "استعراض الصور الموجودة على ذاكرة السيارة"
+                        AppLanguage.EN -> "Browse pictures stored on connected media"
+                        AppLanguage.FA -> "نمایش تصاویر موجود در حافظه خودرو"
+                    },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Spacer(Modifier.weight(1f))
+                OutlinedButton(
+                    onClick = onOpenFactoryPicture,
+                    enabled = canPlay,
+                    modifier = Modifier.fillMaxWidth().height(42.dp).testTag("picture_factory_button")
+                ) {
+                    Text(strings.pictureViewerLabel, maxLines = 1)
+                }
+            }
+        }
+        }
+
+        if (!canPlay) {
             CockpitGlassCard(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier.fillMaxWidth().testTag("video_blocked_notice"),
                 accentColor = CockpitColors.StatusWarning,
                 highlighted = true,
-                contentPadding = 14.dp
+                contentPadding = 9.dp
             ) {
                 Text(
-                    text = blockedMsg,
+                    text = warningText,
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.SemiBold,
                     color = CockpitColors.StatusWarning,
-                    fontWeight = FontWeight.Bold
+                    maxLines = 3,
+                    overflow = TextOverflow.Ellipsis
                 )
-            }
-        } else {
-            Row(modifier = Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(metrics.sectionGap)) {
-                if (!isPlayerExpanded || activeStream == null) {
-                    CockpitGlassCard(
-                        modifier = Modifier
-                            .weight(if (activeStream == null) 1f else 0.92f)
-                            .fillMaxHeight(),
-                        contentPadding = metrics.cardPadding
-                    ) {
-                        Column(modifier = Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clip(RoundedCornerShape(10.dp))
-                                    .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f))
-                                    .border(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f), RoundedCornerShape(10.dp))
-                                    .padding(horizontal = 10.dp, vertical = 8.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(6.dp)
-                            ) {
-                                Icon(
-                                    Icons.Filled.Search,
-                                    contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    modifier = Modifier.size(16.dp)
-                                )
-                                Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
-                                    if (searchQuery.isEmpty()) {
-                                        Text(
-                                            text = strings.searchStreamsHint,
-                                            style = MaterialTheme.typography.bodyMedium,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis
-                                        )
-                                    }
-                                    BasicTextField(
-                                        value = searchQuery,
-                                        onValueChange = { searchQuery = it },
-                                        singleLine = true,
-                                        textStyle = MaterialTheme.typography.bodyMedium.copy(color = MaterialTheme.colorScheme.onSurface),
-                                        cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
-                                        modifier = Modifier.fillMaxWidth().testTag("iptv_search_input")
-                                    )
-                                }
-                            }
-
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .horizontalScroll(rememberScrollState()),
-                                horizontalArrangement = Arrangement.spacedBy(6.dp)
-                            ) {
-                                FilterChip(selected = selectedFilter == "ALL", onClick = { selectedFilter = "ALL" }, label = { Text(strings.allGroupsLabel) })
-                                FilterChip(selected = selectedFilter == "FAV", onClick = { selectedFilter = "FAV" }, label = { Text(strings.favorites) })
-                                FilterChip(selected = selectedFilter == "RECENTS", onClick = { selectedFilter = "RECENTS" }, label = { Text(strings.recentsLabel) })
-                                groups.forEach { grp ->
-                                    val key = "GRP:$grp"
-                                    FilterChip(selected = selectedFilter == key, onClick = { selectedFilter = key }, label = { Text(grp) })
-                                }
-                            }
-
-                            if (filteredStreams.isEmpty()) {
-                                Box(modifier = Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
-                                    Text(emptyChannelsMsg, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                }
-                            } else {
-                                LazyColumn(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                                    items(filteredStreams, key = { it.id }) { stream ->
-                                        val isPlayingThis = activeStream?.id == stream.id
-                                        val rowShape = RoundedCornerShape(10.dp)
-                                        Row(
-                                            modifier = Modifier
-                                                .fillMaxWidth()
-                                                .clip(rowShape)
-                                                .background(
-                                                    if (isPlayingThis) MaterialTheme.colorScheme.primary.copy(alpha = 0.16f)
-                                                    else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f)
-                                                )
-                                                .border(
-                                                    1.dp,
-                                                    if (isPlayingThis) MaterialTheme.colorScheme.primary.copy(alpha = 0.7f)
-                                                    else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f),
-                                                    rowShape
-                                                )
-                                                .clickable { activeStream = stream }
-                                                .padding(horizontal = 10.dp, vertical = 7.dp),
-                                            horizontalArrangement = Arrangement.SpaceBetween,
-                                            verticalAlignment = Alignment.CenterVertically
-                                        ) {
-                                            Row(
-                                                modifier = Modifier.weight(1f),
-                                                verticalAlignment = Alignment.CenterVertically,
-                                                horizontalArrangement = Arrangement.spacedBy(8.dp)
-                                            ) {
-                                                Icon(
-                                                    Icons.Filled.LiveTv,
-                                                    contentDescription = null,
-                                                    tint = if (isPlayingThis) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                                                    modifier = Modifier.size(18.dp)
-                                                )
-                                                Column(modifier = Modifier.weight(1f)) {
-                                                    Text(stream.name, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                                    if (stream.groupTitle.isNotBlank()) {
-                                                        Text(stream.groupTitle, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary, maxLines = 1)
-                                                    }
-                                                }
-                                            }
-                                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                                IconButton(
-                                                    onClick = { onToggleFavorite(stream.id, stream.isFavorite) },
-                                                    modifier = Modifier.size(40.dp)
-                                                ) {
-                                                    Icon(
-                                                        if (stream.isFavorite) Icons.Filled.Star else Icons.Outlined.StarBorder,
-                                                        contentDescription = strings.favorites,
-                                                        tint = if (stream.isFavorite) CockpitColors.StatusWarning else MaterialTheme.colorScheme.onSurfaceVariant
-                                                    )
-                                                }
-                                                IconButton(
-                                                    onClick = {
-                                                        if (activeStream?.id == stream.id) activeStream = null
-                                                        onDeleteStream(stream.id)
-                                                    },
-                                                    modifier = Modifier.size(40.dp)
-                                                ) {
-                                                    Icon(Icons.Filled.Delete, contentDescription = strings.uninstallLabel)
-                                                }
-                                            }
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-
-                activeStream?.let { current ->
-                    Column(
-                        modifier = Modifier
-                            .weight(if (isPlayerExpanded) 1f else 1.08f)
-                            .fillMaxHeight()
-                            .clip(cardShape)
-                            .background(Color.Black)
-                            .border(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.75f), cardShape)
-                            .padding(8.dp),
-                        verticalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = current.name,
-                                    color = Color.White,
-                                    fontWeight = FontWeight.Bold,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                                if (playerErrorText != null) {
-                                    Text(
-                                        text = playerErrorText!!,
-                                        color = CockpitColors.StatusWarning,
-                                        style = MaterialTheme.typography.labelSmall,
-                                        maxLines = 1
-                                    )
-                                }
-                            }
-                            Row {
-                                IconButton(
-                                    onClick = { isPlayerExpanded = !isPlayerExpanded },
-                                    modifier = Modifier.size(40.dp)
-                                ) {
-                                    Icon(
-                                        if (isPlayerExpanded) Icons.Filled.FullscreenExit else Icons.Filled.Fullscreen,
-                                        contentDescription = null,
-                                        tint = Color.White
-                                    )
-                                }
-                                IconButton(
-                                    onClick = {
-                                        isPlayerExpanded = false
-                                        activeStream = null
-                                    },
-                                    modifier = Modifier.size(40.dp)
-                                ) {
-                                    Icon(Icons.Filled.Close, contentDescription = strings.cancel, tint = Color.White)
-                                }
-                            }
-                        }
-
-                        Box(modifier = Modifier.weight(1f).fillMaxWidth().clip(RoundedCornerShape(10.dp))) {
-                            AndroidView(
-                                factory = { context ->
-                                    PlayerView(context).apply {
-                                        useController = true
-                                        player = exoPlayer
-                                    }
-                                },
-                                update = { view ->
-                                    if (view.player !== exoPlayer) {
-                                        view.player = exoPlayer
-                                    }
-                                },
-                                modifier = Modifier.fillMaxSize().testTag("iptv_player_view")
-                            )
-                        }
-                    }
-                }
             }
         }
-    }
-
-    if (showAddDialog) {
-        var name by remember { mutableStateOf("") }
-        var url by remember { mutableStateOf("") }
-        AlertDialog(
-            onDismissRequest = { showAddDialog = false },
-            title = { Text(strings.addStreamBtn) },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(value = name, onValueChange = { name = it }, label = { Text(strings.streamNameHint) }, singleLine = true)
-                    OutlinedTextField(value = url, onValueChange = { url = it }, label = { Text(strings.streamUrlHint) }, singleLine = true)
-                }
-            },
-            confirmButton = {
-                TextButton(onClick = {
-                    if (name.isNotBlank() && url.isNotBlank()) {
-                        onAddStream(name.trim(), url.trim())
-                        showAddDialog = false
-                    }
-                }) { Text(strings.confirm) }
-            },
-            dismissButton = {
-                TextButton(onClick = { showAddDialog = false }) { Text(strings.cancel) }
-            }
-        )
-    }
-
-    if (showM3uDialog) {
-        var m3uInput by remember { mutableStateOf("") }
-        AlertDialog(
-            onDismissRequest = { showM3uDialog = false },
-            title = { Text(strings.m3uImportLabel) },
-            text = {
-                OutlinedTextField(
-                    value = m3uInput,
-                    onValueChange = { m3uInput = it },
-                    label = { Text(strings.m3uInputHint) },
-                    minLines = 3,
-                    maxLines = 6,
-                    modifier = Modifier.fillMaxWidth().testTag("iptv_m3u_input")
-                )
-            },
-            confirmButton = {
-                TextButton(onClick = {
-                    if (m3uInput.isNotBlank()) {
-                        onImportM3u(m3uInput.trim())
-                        showM3uDialog = false
-                    }
-                }) { Text(strings.importM3uBtn) }
-            },
-            dismissButton = {
-                TextButton(onClick = { showM3uDialog = false }) { Text(strings.cancel) }
-            }
-        )
     }
 }

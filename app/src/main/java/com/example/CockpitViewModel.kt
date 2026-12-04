@@ -11,7 +11,6 @@ import androidx.core.content.FileProvider
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.alerts.ArabicAudioClip
-import com.example.data.CustomStreamEntity
 import com.example.data.MaintenanceEntity
 import com.example.data.ManualContactEntity
 import com.example.data.RadioFavoriteEntity
@@ -83,7 +82,6 @@ class CockpitViewModel(application: Application) : AndroidViewModel(application)
     val activeAlerts = app.alertEngine.activeAlerts
     val alertHistory = db.alertHistoryDao().observeRecent().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
     val radioFavorites = db.radioFavoriteDao().observeAll().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
-    val customStreams = db.customStreamDao().observeAll().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
     val steeringMappings = db.steeringMappingDao().observeAll().stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
     val manualContacts = db.manualContactDao().observeAll().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
     val phoneProbeSummary = app.phoneIntegrationRepository.probeSummary
@@ -863,57 +861,6 @@ class CockpitViewModel(application: Application) : AndroidViewModel(application)
     fun markMaintenanceServiced(item: MaintenanceEntity) {
         viewModelScope.launch(Dispatchers.IO) {
             app.maintenanceRepository.markServicedNow(item, vehicleState.value.odometerIcmKm.value)
-        }
-    }
-
-    fun addCustomStream(name: String, url: String) {
-        viewModelScope.launch(Dispatchers.IO) {
-            db.customStreamDao().insert(CustomStreamEntity(name = name, url = url))
-        }
-    }
-
-    fun deleteCustomStream(id: Long) {
-        viewModelScope.launch(Dispatchers.IO) { db.customStreamDao().deleteById(id) }
-    }
-
-    fun importM3uPlaylist(rawOrUrl: String) {
-        viewModelScope.launch(Dispatchers.IO) {
-            val existingUrls = db.customStreamDao().getAllUrls().toSet()
-            val res = com.example.media.M3uPlaylistParser.importFromInput(rawOrUrl, existingUrls)
-            val s = currentStrings()
-            res.onSuccess { imported ->
-                if (imported.isNotEmpty()) {
-                    db.customStreamDao().insertAll(imported)
-                }
-                val msg = when (settings.value.language) {
-                    com.example.model.AppLanguage.AR ->
-                        if (imported.isEmpty()) "لم يتم العثور على قنوات جديدة في القائمة" else "تم استيراد ${imported.size} قناة بنجاح"
-                    com.example.model.AppLanguage.EN ->
-                        if (imported.isEmpty()) "No new channels found in playlist" else "Imported ${imported.size} channels"
-                    com.example.model.AppLanguage.FA ->
-                        if (imported.isEmpty()) "کانال جدیدی در لیست یافت نشد" else "${imported.size} کانال وارد شد"
-                }
-                _toastMessage.tryEmit(msg)
-            }.onFailure { err ->
-                val msg = when (settings.value.language) {
-                    com.example.model.AppLanguage.AR -> "تعذر استيراد القائمة: ${err.message ?: s.unavailable}"
-                    com.example.model.AppLanguage.EN -> "Playlist import failed: ${err.message ?: s.unavailable}"
-                    com.example.model.AppLanguage.FA -> "خطا در وارد کردن لیست: ${err.message ?: s.unavailable}"
-                }
-                _toastMessage.tryEmit(msg)
-            }
-        }
-    }
-
-    fun toggleStreamFavorite(id: Long, currentFavorite: Boolean) {
-        viewModelScope.launch(Dispatchers.IO) {
-            db.customStreamDao().setFavorite(id, !currentFavorite)
-        }
-    }
-
-    fun markStreamPlayed(id: Long) {
-        viewModelScope.launch(Dispatchers.IO) {
-            db.customStreamDao().markPlayed(id, System.currentTimeMillis())
         }
     }
 

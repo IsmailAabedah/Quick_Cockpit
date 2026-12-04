@@ -178,7 +178,6 @@ fun CockpitRoot(viewModel: CockpitViewModel) {
     val factoryReminders by viewModel.factoryReminders.collectAsStateWithLifecycle()
     val activeAlerts by viewModel.activeAlerts.collectAsStateWithLifecycle()
     val radioFavorites by viewModel.radioFavorites.collectAsStateWithLifecycle()
-    val customStreams by viewModel.customStreams.collectAsStateWithLifecycle()
     val steeringMappings by viewModel.steeringMappings.collectAsStateWithLifecycle()
     val manualContacts by viewModel.manualContacts.collectAsStateWithLifecycle()
     val phoneProbeSummary by viewModel.phoneProbeSummary.collectAsStateWithLifecycle()
@@ -424,7 +423,6 @@ fun CockpitRoot(viewModel: CockpitViewModel) {
                                     vehicleState = vehicleState,
                                     settings = settings,
                                     radioFavorites = radioFavorites,
-                                    customStreams = customStreams,
                                     strings = strings,
                                     onSelectSource = { viewModel.selectMediaSource(it) },
                                     onPlayPause = { viewModel.mediaPlayPause() },
@@ -449,11 +447,6 @@ fun CockpitRoot(viewModel: CockpitViewModel) {
                                     onOpenFactoryPicture = { viewModel.openFactoryPicture() },
                                     onOpenFactoryAux = { viewModel.openFactoryAux() },
                                     onLaunchEasyConnected = { viewModel.launchEasyConnected(it) },
-                                    onAddCustomStream = { n, u -> viewModel.addCustomStream(n, u) },
-                                    onDeleteCustomStream = { viewModel.deleteCustomStream(it) },
-                                    onImportM3u = { viewModel.importM3uPlaylist(it) },
-                                    onToggleStreamFavorite = { id, fav -> viewModel.toggleStreamFavorite(id, fav) },
-                                    onMarkStreamPlayed = { viewModel.markStreamPlayed(it) }
                                 )
 
                                 CockpitRoute.VEHICLE_DETAILS -> VehicleDetailsScreen(

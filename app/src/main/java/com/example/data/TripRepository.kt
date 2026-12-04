@@ -178,6 +178,11 @@ class TripRepository(
         )
     }
 
+    suspend fun updateFuelLogFullTank(id: Long, fullTank: Boolean) {
+        val current = fuelLogDao.getById(id) ?: return
+        fuelLogDao.update(current.copy(fullTank = fullTank))
+    }
+
     suspend fun deleteFuelLog(id: Long) = fuelLogDao.deleteById(id)
 
     suspend fun clearTrips() {

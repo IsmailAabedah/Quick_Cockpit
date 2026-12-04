@@ -806,6 +806,10 @@ class CockpitViewModel(application: Application) : AndroidViewModel(application)
         viewModelScope.launch { app.tripRepository.addFuelLog(liters, cost, odoKm, fullTank, note) }
     }
 
+    fun updateFuelLogFullTank(id: Long, fullTank: Boolean) {
+        viewModelScope.launch { app.tripRepository.updateFuelLogFullTank(id, fullTank) }
+    }
+
     fun deleteFuelLog(id: Long) = viewModelScope.launch { app.tripRepository.deleteFuelLog(id) }
 
     fun exportSettingsBackup(uri: Uri) {

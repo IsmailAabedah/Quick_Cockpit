@@ -10,7 +10,6 @@ import com.example.data.AppDatabase
 import com.example.data.ConnectivityRepository
 import com.example.data.MaintenanceRepository
 import com.example.data.NavigationRepository
-import com.example.data.ObdRepository
 import com.example.data.SettingsRepository
 import com.example.data.TripRepository
 import com.example.data.TpmsHistoryRepository
@@ -113,7 +112,6 @@ class QuickCockpitApplication : Application() {
         MaintenanceRepository(this, database.maintenanceDao(), appScope)
     }
     val weatherRepository by lazy { WeatherRepository(this) }
-    val obdRepository by lazy { ObdRepository(this) }
 
     val arabicAudioManager by lazy { ArabicAudioManager(this, appScope, diagnostics = diagnostics) }
     val alertEngine by lazy { AlertEngine(arabicAudioManager, database.alertHistoryDao(), appScope) }

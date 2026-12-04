@@ -57,6 +57,8 @@ import androidx.compose.ui.unit.sp
 import com.example.data.FuelLogEntity
 import com.example.data.FuelAnalyticsCalculator
 import com.example.data.MaintenanceEntity
+import com.example.data.MaintenanceSchedulePolicy
+import com.example.data.TpmsHistoryEntity
 import com.example.data.TripEntity
 import com.example.model.AppLanguage
 import com.example.model.FactoryMaintenanceReminder
@@ -70,6 +72,7 @@ import com.example.ui.components.CockpitSectionHeader
 import com.example.ui.components.CockpitSegmentedTab
 import com.example.ui.components.CockpitStatusPill
 import com.example.ui.components.LocalCockpitMetrics
+import com.example.ui.components.TpmsHistoryCard
 import com.example.ui.strings.CockpitStrings
 import com.example.ui.theme.CockpitColors
 import com.example.ui.theme.DigitalSpeedFontFamily
@@ -81,6 +84,7 @@ fun TripAndMaintenanceScreen(
     vehicleState: VehicleState,
     liveTrip: LiveTripMetrics,
     tripHistory: List<TripEntity>,
+    tpmsHistory: List<TpmsHistoryEntity>,
     fuelLogs: List<FuelLogEntity>,
     maintenanceItems: List<MaintenanceEntity>,
     factoryReminders: List<FactoryMaintenanceReminder>,
@@ -98,7 +102,7 @@ fun TripAndMaintenanceScreen(
     onMarkServiced: (MaintenanceEntity) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    var selectedTab by remember { mutableIntStateOf(0) } // 0=Trips, 1=Fuel, 2=Maintenance
+    var selectedTab by remember { mutableIntStateOf(0) } // 0=Trips, 1=Fuel, 2=Maintenance, 3=TPMS history
     val metrics = LocalCockpitMetrics.current
 
     val currentOdoKm = when (settings.odometerPreference) {
@@ -114,21 +118,27 @@ fun TripAndMaintenanceScreen(
                 selected = selectedTab == 0,
                 onClick = { selectedTab = 0 },
                 leadingIcon = { Icon(Icons.Filled.Route, null, Modifier.size(16.dp)) },
-                modifier = Modifier.testTag("tab_trips")
+                modifier = Modifier.weight(1f).testTag("tab_trips")
             )
             CockpitSegmentedTab(
                 label = strings.fuelLogTitle,
                 selected = selectedTab == 1,
                 onClick = { selectedTab = 1 },
                 leadingIcon = { Icon(Icons.Filled.LocalGasStation, null, Modifier.size(16.dp)) },
-                modifier = Modifier.testTag("tab_fuel")
+                modifier = Modifier.weight(1f).testTag("tab_fuel")
             )
             CockpitSegmentedTab(
                 label = strings.maintenanceTitle,
                 selected = selectedTab == 2,
                 onClick = { selectedTab = 2 },
                 leadingIcon = { Icon(Icons.Filled.Build, null, Modifier.size(16.dp)) },
-                modifier = Modifier.testTag("tab_maintenance")
+                modifier = Modifier.weight(1f).testTag("tab_maintenance")
+            )
+            CockpitSegmentedTab(
+                label = strings.tpmsTitle,
+                selected = selectedTab == 3,
+                onClick = { selectedTab = 3 },
+                modifier = Modifier.weight(1f).testTag("tab_tpms")
             )
         }
 
@@ -159,7 +169,7 @@ fun TripAndMaintenanceScreen(
                     onAddFuelLog = onAddFuelLog,
                     onDeleteFuelLog = onDeleteFuelLog
                 )
-                else -> MaintenanceTab(
+                2 -> MaintenanceTab(
                     currentOdoKm = currentOdoKm,
                     items = maintenanceItems,
                     factoryReminders = factoryReminders,
@@ -168,9 +178,32 @@ fun TripAndMaintenanceScreen(
                     onUpdateItem = onUpdateMaintenance,
                     onMarkServiced = onMarkServiced
                 )
+                else -> TpmsHistoryTab(
+                    history = tpmsHistory,
+                    settings = settings,
+                    strings = strings
+                )
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun TpmsHistoryTab(
+    history: List<TpmsHistoryEntity>,
+    settings: LauncherSettings,
+    strings: CockpitStrings
+) {
+    Column(
+        modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState())
+    ) {
+        TpmsHistoryCard(
+            history = history,
+            settings = settings,
+            strings = strings,
+            modifier = Modifier.fillMaxWidth().testTag("trip_tpms_history_card")
+        )
     }
 }
 
@@ -192,6 +225,7 @@ private fun TripsTab(
     val metrics = LocalCockpitMetrics.current
     val compact = metrics.isCompactHeadUnit
     val primary = MaterialTheme.colorScheme.primary
+    var showClearHistoryDialog by remember { mutableStateOf(false) }
 
     Row(modifier = Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(metrics.sectionGap)) {
         CockpitGlassCard(
@@ -315,7 +349,7 @@ private fun TripsTab(
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                 CockpitSectionHeader(title = strings.tripHistory, badge = "${tripHistory.size}", modifier = Modifier.weight(1f))
                 if (tripHistory.isNotEmpty()) {
-                    TextButton(onClick = onClearTrips) { Text(strings.clearHistoryBtn) }
+                    TextButton(onClick = { showClearHistoryDialog = true }) { Text(strings.clearHistoryBtn) }
                 }
             }
             Spacer(Modifier.height(6.dp))
@@ -368,6 +402,35 @@ private fun TripsTab(
             }
         }
     }
+    if (showClearHistoryDialog) {
+        AlertDialog(
+            onDismissRequest = { showClearHistoryDialog = false },
+            title = {
+                Text(when (lang) {
+                    AppLanguage.AR -> "حذف سجل الرحلات؟"
+                    AppLanguage.EN -> "Clear trip history?"
+                    AppLanguage.FA -> "حذف تاریخچه سفرها؟"
+                })
+            },
+            text = {
+                Text(when (lang) {
+                    AppLanguage.AR -> "سيتم حذف جميع الرحلات المحفوظة نهائياً."
+                    AppLanguage.EN -> "All saved trips will be permanently deleted."
+                    AppLanguage.FA -> "همه سفرهای ذخیره‌شده برای همیشه حذف می‌شوند."
+                })
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    onClearTrips()
+                    showClearHistoryDialog = false
+                }) { Text(strings.clearHistoryBtn) }
+            },
+            dismissButton = {
+                TextButton(onClick = { showClearHistoryDialog = false }) { Text(strings.cancelPreview) }
+            }
+        )
+    }
+
 }
 
 @Composable
@@ -415,6 +478,7 @@ private fun FuelLogTab(
     var fullTank by remember { mutableStateOf(true) }
     var noteText by remember { mutableStateOf("") }
     var selectedPeriod by remember { mutableIntStateOf(0) }
+    var pendingFuelDeleteId by remember { mutableStateOf<Long?>(null) }
 
     val periodDays = when (selectedPeriod) {
         0 -> 30
@@ -607,7 +671,7 @@ private fun FuelLogTab(
                                         overflow = TextOverflow.Ellipsis
                                     )
                                 }
-                                IconButton(onClick = { onDeleteFuelLog(log.id) }, modifier = Modifier.size(36.dp)) {
+                                IconButton(onClick = { pendingFuelDeleteId = log.id }, modifier = Modifier.size(36.dp)) {
                                     Icon(Icons.Filled.Delete, contentDescription = strings.uninstallLabel, modifier = Modifier.size(17.dp))
                                 }
                             }
@@ -617,6 +681,37 @@ private fun FuelLogTab(
             }
         }
     }
+    pendingFuelDeleteId?.let { logId ->
+        AlertDialog(
+            onDismissRequest = { pendingFuelDeleteId = null },
+            title = {
+                Text(when (lang) {
+                    AppLanguage.AR -> "حذف سجل التعبئة؟"
+                    AppLanguage.EN -> "Delete fuel entry?"
+                    AppLanguage.FA -> "حذف ثبت سوخت‌گیری؟"
+                })
+            },
+            text = {
+                Text(when (lang) {
+                    AppLanguage.AR -> "سيُحذف هذا السجل من الإحصائيات نهائياً."
+                    AppLanguage.EN -> "This entry will be permanently removed from your statistics."
+                    AppLanguage.FA -> "این ثبت برای همیشه از آمار شما حذف می‌شود."
+                })
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    onDeleteFuelLog(logId)
+                    pendingFuelDeleteId = null
+                }) {
+                    Text(when (lang) { AppLanguage.AR -> "حذف"; AppLanguage.EN -> "Delete"; AppLanguage.FA -> "حذف" })
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { pendingFuelDeleteId = null }) { Text(strings.cancelPreview) }
+            }
+        )
+    }
+
 }
 
 @Composable
@@ -653,13 +748,13 @@ private fun MaintenanceTab(
     val metrics = LocalCockpitMetrics.current
     var editingItem by remember { mutableStateOf<MaintenanceEntity?>(null) }
 
-    val dueCount = remember(items, currentOdoKm) {
-        items.count { item ->
-            if (item.intervalKm != null && item.lastServiceOdoKm != null && currentOdoKm != null) {
-                (item.lastServiceOdoKm + item.intervalKm - currentOdoKm) <= 500.0
-            } else false
+    val scheduleStatuses = remember(items, currentOdoKm) {
+        val nowMs = System.currentTimeMillis()
+        items.associate { item ->
+            item.id to MaintenanceSchedulePolicy.evaluate(item, currentOdoKm, nowMs)
         }
     }
+    val dueCount = scheduleStatuses.values.count { it.isDueSoon }
     val noFactoryRemindersMsg = when (lang) {
         AppLanguage.AR -> "لا توجد مفاتيح تذكير مصنعية مفعّلة في إعدادات النظام"
         AppLanguage.EN -> "No ZhongHong factory reminder keys populated in Settings.System."
@@ -673,8 +768,8 @@ private fun MaintenanceTab(
             CockpitGlassCard(contentPadding = metrics.cardPadding) {
                 CockpitSectionHeader(
                     title = strings.factoryRemindersTitle,
-                    badge = if (dueCount > 0) "$dueCount!" else "${items.size}",
-                    badgeColor = if (dueCount > 0) CockpitColors.StatusWarning else CockpitColors.StatusGood
+                    badge = "${factoryReminders.size}",
+                    badgeColor = CockpitColors.StatusInfo
                 )
                 Spacer(Modifier.height(4.dp))
                 if (factoryReminders.isEmpty()) {
@@ -698,17 +793,30 @@ private fun MaintenanceTab(
             }
         }
 
+        item {
+            val dueLabel = when (lang) {
+                AppLanguage.AR -> "مستحق قريباً"
+                AppLanguage.EN -> "due soon"
+                AppLanguage.FA -> "نزدیک به سررسید"
+            }
+            CockpitSectionHeader(
+                title = strings.maintenanceTitle,
+                badge = "$dueCount $dueLabel",
+                badgeColor = if (dueCount > 0) CockpitColors.StatusWarning else CockpitColors.StatusGood,
+                modifier = Modifier.testTag("maintenance_schedule_header")
+            )
+        }
+
         items(items, key = { it.id }) { item ->
             val title = item.customTitle.ifBlank { strings.maintNames[item.titleKey] ?: item.titleKey }
-            val kmRemaining = if (item.intervalKm != null && item.lastServiceOdoKm != null && currentOdoKm != null) {
-                (item.lastServiceOdoKm + item.intervalKm - currentOdoKm).toInt()
-            } else null
-
+            val schedule = scheduleStatuses[item.id] ?: MaintenanceSchedulePolicy.evaluate(item, currentOdoKm)
+            val kmRemaining = schedule.kmRemaining
+            val daysRemaining = schedule.daysRemaining
             val statusColor = when {
-                kmRemaining == null && item.intervalKm == null -> CockpitColors.StatusMuted
-                kmRemaining != null && kmRemaining <= 0 -> CockpitColors.StatusCritical
-                kmRemaining != null && kmRemaining <= 500 -> CockpitColors.StatusWarning
-                else -> CockpitColors.StatusGood
+                schedule.isOverdue -> CockpitColors.StatusCritical
+                schedule.isDueSoon -> CockpitColors.StatusWarning
+                schedule.hasKnownSchedule -> CockpitColors.StatusGood
+                else -> CockpitColors.StatusMuted
             }
 
             CockpitGlassCard(
@@ -725,27 +833,40 @@ private fun MaintenanceTab(
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
                         Text("${item.sortOrder}. $title", fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        val subtitle = when (lang) {
-                            AppLanguage.AR -> buildString {
-                                if (item.intervalKm != null) append("كل ${item.intervalKm} كم")
-                                else append("انقر لضبط الجدول")
-                                if (item.lastServiceOdoKm != null) append(" • آخر خدمة: ${item.lastServiceOdoKm.toInt()} كم")
-                                if (kmRemaining != null) append(" • متبقي: $kmRemaining كم")
-                            }
-                            AppLanguage.EN -> buildString {
-                                if (item.intervalKm != null) append("Every ${item.intervalKm} km")
-                                else append("Tap to configure schedule")
-                                if (item.lastServiceOdoKm != null) append(" • Last ${item.lastServiceOdoKm.toInt()} km")
-                                if (kmRemaining != null) append(" • Remaining: $kmRemaining km")
-                            }
-                            AppLanguage.FA -> buildString {
-                                if (item.intervalKm != null) append("هر ${item.intervalKm} کم")
-                                else append("برای تنظیم ضربه بزنید")
-                                if (item.lastServiceOdoKm != null) append(" • آخرین سرویس: ${item.lastServiceOdoKm.toInt()} کم")
-                                if (kmRemaining != null) append(" • باقیمانده: $kmRemaining کم")
-                            }
+                        val lastServiceDate = item.lastServiceDateMs?.let {
+                            NumeralFormatter.formatDate(it, settings.calendarType, settings.language, settings.numeralStyle)
                         }
-                        Text(subtitle, style = MaterialTheme.typography.labelMedium, color = statusColor, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        val subtitle = when (lang) {
+                            AppLanguage.AR -> buildList {
+                                if (item.intervalKm != null) add("كل ${item.intervalKm} كم")
+                                if (item.intervalDays != null) add("كل ${item.intervalDays} يوم")
+                                if (item.intervalKm == null && item.intervalDays == null) add("انقر لضبط جدول الصيانة")
+                                item.lastServiceOdoKm?.let { add("آخر عداد: ${it.toInt()} كم") }
+                                lastServiceDate?.let { add("آخر تاريخ: $it") }
+                                kmRemaining?.let { add(if (it <= 0) "متأخر: ${kotlin.math.abs(it)} كم" else "متبقي: $it كم") }
+                                daysRemaining?.let { add(if (it <= 0) "متأخر: ${kotlin.math.abs(it)} يوم" else "متبقي: $it يوم") }
+                            }.joinToString(" • ")
+                            AppLanguage.EN -> buildList {
+                                if (item.intervalKm != null) add("Every ${item.intervalKm} km")
+                                if (item.intervalDays != null) add("Every ${item.intervalDays} days")
+                                if (item.intervalKm == null && item.intervalDays == null) add("Tap to configure schedule")
+                                item.lastServiceOdoKm?.let { add("Last ODO: ${it.toInt()} km") }
+                                lastServiceDate?.let { add("Last date: $it") }
+                                kmRemaining?.let { add(if (it <= 0) "Overdue: ${kotlin.math.abs(it)} km" else "$it km left") }
+                                daysRemaining?.let { add(if (it <= 0) "Overdue: ${kotlin.math.abs(it)} days" else "$it days left") }
+                            }.joinToString(" • ")
+                            AppLanguage.FA -> buildList {
+                                if (item.intervalKm != null) add("هر ${item.intervalKm} کیلومتر")
+                                if (item.intervalDays != null) add("هر ${item.intervalDays} روز")
+                                if (item.intervalKm == null && item.intervalDays == null) add("برای تنظیم برنامه ضربه بزنید")
+                                item.lastServiceOdoKm?.let { add("آخرین کیلومتر: ${it.toInt()}")
+                                }
+                                lastServiceDate?.let { add("آخرین تاریخ: $it") }
+                                kmRemaining?.let { add(if (it <= 0) "${kotlin.math.abs(it)} کیلومتر عقب‌افتاده" else "$it کیلومتر مانده") }
+                                daysRemaining?.let { add(if (it <= 0) "${kotlin.math.abs(it)} روز عقب‌افتاده" else "$it روز مانده") }
+                            }.joinToString(" • ")
+                        }
+                        Text(subtitle, style = MaterialTheme.typography.labelMedium, color = statusColor, maxLines = 2, overflow = TextOverflow.Ellipsis)
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         OutlinedButton(onClick = { editingItem = item }, contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp)) { Text(editLabel) }

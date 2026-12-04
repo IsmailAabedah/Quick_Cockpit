@@ -3,6 +3,7 @@ package com.example
 import android.os.Looper
 import androidx.activity.compose.setContent
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
@@ -19,7 +20,10 @@ import com.example.model.ActiveAlert
 import com.example.model.AlertSeverity
 import com.example.model.AlertType
 import com.example.model.DashboardLayoutType
+import com.example.ui.components.CockpitViewportMetrics
+import com.example.ui.components.LocalCockpitMetrics
 import com.example.ui.screens.AppDrawerScreen
+import com.example.ui.screens.DashboardScreen
 import com.example.ui.screens.selectDashboardAlert
 import com.example.ui.strings.LocalizedStrings
 import com.example.vehicle.SimulationPreset
@@ -82,20 +86,36 @@ class CockpitUiRedesignTest {
 
     @Test
     fun homeDashboardKeepsSpeedUnitVisibleWithoutPinnedAppDock() {
-        val vm = ViewModelProvider(composeTestRule.activity)[CockpitViewModel::class.java]
-        composeTestRule.runOnUiThread {
-            vm.updateSettings {
-                it.copy(
-                    layout = DashboardLayoutType.LUXURY_COCKPIT,
-                    homeCustomLayoutEnabled = false,
-                    homeModuleOrder = "speed,vehicle,media,navigation,sensors,trip"
-                )
+        composeTestRule.activity.setContent {
+            MaterialTheme {
+                CompositionLocalProvider(
+                    LocalCockpitMetrics provides CockpitViewportMetrics(widthDp = 634f, heightDp = 400f)
+                ) {
+                    DashboardScreen(
+                        vehicleState = com.example.model.VehicleState(),
+                        mediaState = com.example.model.MediaState(),
+                        liveTrip = com.example.model.LiveTripMetrics(),
+                        activeAlerts = emptyList(),
+                        settings = com.example.model.LauncherSettings(
+                            layout = DashboardLayoutType.LUXURY_COCKPIT,
+                            homeCustomLayoutEnabled = false
+                        ),
+                        previewLayout = null,
+                        strings = LocalizedStrings.get(AppLanguage.AR),
+                        loadAppIcon = { _, _ -> null },
+                        onApplyPreview = {},
+                        onCancelPreview = {},
+                        onSelectMediaSource = {},
+                        onPlayPause = {},
+                        onNext = {},
+                        onPrev = {},
+                        onOpenFactoryMedia = {},
+                        onLaunchNav = {},
+                        onLaunchPhoneLink = {},
+                        onNavigate = {}
+                    )
+                }
             }
-        }
-        composeTestRule.waitUntil(timeoutMillis = 5_000L) {
-            Shadows.shadowOf(Looper.getMainLooper()).idle()
-            vm.settings.value.layout == DashboardLayoutType.LUXURY_COCKPIT &&
-                !vm.settings.value.homeCustomLayoutEnabled
         }
         composeTestRule.waitForIdle()
         composeTestRule.onNodeWithTag("premium_home_module_grid").assertIsDisplayed()

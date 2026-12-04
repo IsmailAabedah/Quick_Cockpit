@@ -45,7 +45,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
@@ -90,7 +89,6 @@ internal fun PremiumHomeDashboard(
     media: MediaState,
     trip: LiveTripMetrics,
     odoKm: Double?,
-    pinnedApps: List<AppInfo>,
     preferredNavApp: AppInfo?,
     connectivity: ConnectivityState,
     settings: LauncherSettings,
@@ -104,7 +102,6 @@ internal fun PremiumHomeDashboard(
     onPrev: () -> Unit,
     onOpenFactoryMedia: () -> Unit,
     onLaunchNav: () -> Unit,
-    onLaunchApp: (AppInfo) -> Unit,
     onNavigate: (CockpitRoute) -> Unit,
     layoutType: DashboardLayoutType = DashboardLayoutType.LUXURY_COCKPIT
 ) {
@@ -127,7 +124,6 @@ internal fun PremiumHomeDashboard(
         // Preset themes stay complete; only the custom editor controls per-module visibility.
         unique.ifEmpty { listOf("speed") }
     }
-    val showApps = settings.homeShowPinnedApps && pinnedApps.isNotEmpty()
 
     BoxWithConstraints(
         modifier = Modifier
@@ -137,6 +133,7 @@ internal fun PremiumHomeDashboard(
         val columns = if (isCustom) {
             when {
                 moduleOrder.size <= 1 -> 1
+                metrics.isCompactHeadUnit -> 2
                 moduleOrder.size <= 2 -> 2
                 moduleOrder.size == 3 -> 3
                 moduleOrder.size == 4 -> 2
@@ -162,14 +159,16 @@ internal fun PremiumHomeDashboard(
             DashboardLayoutType.SPORT_DIGITAL,
             DashboardLayoutType.INFORMATION_TRIP,
             DashboardLayoutType.WIDE_MEDIA -> 2
-            else -> if (isCustom && moduleOrder.size == 5) 2 else (moduleOrder.size + columns - 1) / columns
+            else -> (moduleOrder.size + columns - 1) / columns
         }
-        val dockHeight = if (showApps) 43.dp else 0.dp
         val gridGaps = ((rowCount - 1).coerceAtLeast(0) * metrics.sectionGap.value).dp
-        val availableGridHeight = (maxHeight - dockHeight - if (showApps) metrics.sectionGap else 0.dp)
-            .coerceAtLeast(96.dp)
-        val cellHeight = ((availableGridHeight - gridGaps) / rowCount.coerceAtLeast(1))
-            .coerceAtLeast(88.dp)
+        val minTileHeight = if (metrics.isCompactHeadUnit) 124.dp else 140.dp
+        val cellHeight = ((maxHeight - gridGaps) / rowCount.coerceAtLeast(1))
+            .coerceAtLeast(minTileHeight)
+        val gridContentHeight = cellHeight * rowCount.toFloat() + gridGaps
+        // Never squeeze a module below its readable size. On unusually short windows,
+        // allow the grid to scroll instead of clipping labels and vehicle details.
+        val gridNeedsScroll = gridContentHeight > maxHeight
 
         Column(
             modifier = Modifier.fillMaxSize(),
@@ -178,12 +177,11 @@ internal fun PremiumHomeDashboard(
             LazyVerticalGrid(
                 columns = GridCells.Fixed(columns),
                 modifier = Modifier
-                    .weight(1f)
-                    .fillMaxWidth()
+                    .fillMaxSize()
                     .testTag("premium_home_module_grid"),
                 horizontalArrangement = Arrangement.spacedBy(metrics.sectionGap),
                 verticalArrangement = Arrangement.spacedBy(metrics.sectionGap),
-                userScrollEnabled = rowCount > 2
+                userScrollEnabled = gridNeedsScroll
             ) {
                 items(
                     items = moduleOrder,
@@ -223,16 +221,6 @@ internal fun PremiumHomeDashboard(
                             .height(cellHeight)
                     )
                 }
-            }
-            if (showApps) {
-                PinnedAppsLuxuryDock(
-                    pinnedApps = pinnedApps,
-                    loadAppIcon = loadAppIcon,
-                    onLaunchApp = onLaunchApp,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(dockHeight)
-                )
             }
         }
     }
@@ -353,10 +341,6 @@ private fun SpeedHomeTile(
                 modifier = Modifier
                     .weight(1f)
                     .fillMaxWidth()
-                    .graphicsLayer {
-                        scaleX = 1.16f
-                        scaleY = 1.16f
-                    }
                     .clickable { onNavigate(CockpitRoute.VEHICLE_DETAILS) }
                     .testTag("dashboard_speed_gauge")
             )
@@ -433,7 +417,7 @@ private fun VehicleHomeTile(
                 diagnostics = diagnostics,
                 showHudOverlay = true,
                 showSensorSummary = false,
-                visualScale = 1.12f,
+                visualScale = 1.0f,
                 onTap = { onNavigate(CockpitRoute.VEHICLE_DETAILS) },
                 modifier = Modifier
                     .weight(1f)
@@ -1037,60 +1021,6 @@ private fun TripMetric(
         Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
             Text(value, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface, maxLines = 1, softWrap = false)
             Text(suffix, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary, maxLines = 1)
-        }
-    }
-}
-
-@Composable
-private fun PinnedAppsLuxuryDock(
-    pinnedApps: List<AppInfo>,
-    loadAppIcon: (String, String) -> Bitmap?,
-    onLaunchApp: (AppInfo) -> Unit,
-    modifier: Modifier = Modifier
-) {
-    CockpitGlassCard(modifier=modifier, contentPadding = 4.dp) {
-        Row(
-            modifier=Modifier.fillMaxSize(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(5.dp)
-        ) {
-            pinnedApps.take(5).forEach { app ->
-                val icon = remember(app.packageName, app.activityName) { loadAppIcon(app.packageName, app.activityName) }
-                Row(
-                    modifier = Modifier
-                        .weight(1f)
-                        .fillMaxHeight()
-                        .clip(RoundedCornerShape(8.dp))
-                        .clickable { onLaunchApp(app) }
-                        .padding(horizontal=4.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(5.dp)
-                ) {
-                    if (icon != null) {
-                        Image(
-                            bitmap = icon.asImageBitmap(),
-                            contentDescription = app.label,
-                            contentScale = ContentScale.Fit,
-                            modifier = Modifier.size(25.dp).clip(RoundedCornerShape(6.dp))
-                        )
-                    } else {
-                        Box(
-                            modifier = Modifier.size(25.dp).clip(RoundedCornerShape(6.dp))
-                                .background(MaterialTheme.colorScheme.primary.copy(alpha=.15f)),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Text(app.label.take(1), color=MaterialTheme.colorScheme.primary, fontWeight=FontWeight.Bold)
-                        }
-                    }
-                    Text(
-                        app.label,
-                        style=MaterialTheme.typography.labelSmall,
-                        maxLines=1,
-                        overflow=TextOverflow.Ellipsis,
-                        modifier=Modifier.weight(1f)
-                    )
-                }
-            }
         }
     }
 }

@@ -212,7 +212,6 @@ fun CockpitRoot(viewModel: CockpitViewModel) {
     }
 
     val strings = remember(settings.language) { LocalizedStrings.get(settings.language) }
-    val pinnedApps = remember(apps) { apps.filter { it.isPinnedToDashboard } }
     val preferredNavApp = remember(navApps, settings.preferredNavPackage) {
         navApps.firstOrNull { it.packageName == settings.preferredNavPackage } ?: navApps.firstOrNull()
     }
@@ -356,7 +355,6 @@ fun CockpitRoot(viewModel: CockpitViewModel) {
                                             mediaState = mediaState,
                                             liveTrip = liveTrip,
                                             activeAlerts = activeAlerts,
-                                            pinnedApps = pinnedApps,
                                             settings = settings,
                                             previewLayout = previewLayout,
                                             strings = strings,
@@ -370,7 +368,6 @@ fun CockpitRoot(viewModel: CockpitViewModel) {
                                             onOpenFactoryMedia = { viewModel.openActiveFactoryMedia() },
                                             onLaunchNav = { viewModel.launchPreferredNavigation() },
                                             onLaunchPhoneLink = { viewModel.launchEasyConnected(7) },
-                                            onLaunchApp = { viewModel.launchApp(it) },
                                             onNavigate = { viewModel.navigateTo(it) },
                                             preferredNavApp = preferredNavApp,
                                             connectivity = connectivity,
@@ -410,7 +407,6 @@ fun CockpitRoot(viewModel: CockpitViewModel) {
                                     loadAppIcon = { pkg, act -> viewModel.loadAppIconBitmap(pkg, act) },
                                     onLaunchApp = { viewModel.launchApp(it) },
                                     onToggleFavorite = { viewModel.toggleAppFavorite(it) },
-                                    onTogglePinned = { viewModel.toggleAppPinned(it) },
                                     onOpenAppInfo = { viewModel.openAppInfo(it) },
                                     onRequestUninstall = { viewModel.requestUninstall(it) },
                                     onOpenFileManager = { viewModel.openFileManager() },

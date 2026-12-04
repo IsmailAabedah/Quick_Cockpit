@@ -319,7 +319,6 @@ class VehicleSpriteShowcaseTest {
                         mediaState = MediaState(),
                         liveTrip = LiveTripMetrics(),
                         activeAlerts = emptyList(),
-                        pinnedApps = emptyList(),
                         settings = s,
                         previewLayout = null,
                         strings = LocalizedStrings.get(s.language),
@@ -333,7 +332,6 @@ class VehicleSpriteShowcaseTest {
                         onOpenFactoryMedia = {},
                         onLaunchNav = {},
                         onLaunchPhoneLink = {},
-                        onLaunchApp = {},
                         onNavigate = {}
                     )
                 } else {

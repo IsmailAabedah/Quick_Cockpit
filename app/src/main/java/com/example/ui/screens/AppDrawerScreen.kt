@@ -60,7 +60,6 @@ fun AppDrawerScreen(
     loadAppIcon: (String, String) -> Bitmap?,
     onLaunchApp: (AppInfo) -> Unit,
     onToggleFavorite: (AppInfo) -> Unit,
-    onTogglePinned: (AppInfo) -> Unit,
     onOpenAppInfo: (String) -> Unit,
     onRequestUninstall: (String) -> Unit,
     onOpenFileManager: () -> Unit,
@@ -213,7 +212,6 @@ fun AppDrawerScreen(
             loadAppIcon = loadAppIcon,
             onLaunchApp = onLaunchApp,
             onToggleFavorite = onToggleFavorite,
-            onTogglePinned = onTogglePinned,
             onOpenOptions = { actionTarget = it },
             onResetFilters = {
                 search = ""
@@ -240,12 +238,6 @@ fun AppDrawerScreen(
             },
             dismissButton = {
                 Row {
-                    TextButton(onClick = {
-                        onTogglePinned(target)
-                        actionTarget = null
-                    }) {
-                        Text(if (target.isPinnedToDashboard) strings.unpinFromHome else strings.pinToHome)
-                    }
                     TextButton(onClick = {
                         onOpenAppInfo(target.packageName)
                         actionTarget = null

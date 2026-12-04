@@ -580,15 +580,6 @@ private fun HomeCockpitCustomizationCard(
                     )
                 }
             }
-            HomeCockpitOption(
-                label = when (lang) {
-                    com.example.model.AppLanguage.AR -> "إظهار اختصارات التطبيقات المثبّتة أسفل الرئيسية"
-                    com.example.model.AppLanguage.FA -> "نمایش میانبر برنامه‌های سنجاق‌شده"
-                    com.example.model.AppLanguage.EN -> "Show pinned app shortcuts along the bottom"
-                },
-                checked = settings.homeShowPinnedApps,
-                onCheckedChange = { enabled -> onUpdateSettings { it.copy(homeShowPinnedApps = enabled) } }
-            )
         }
     }
 }

@@ -656,10 +656,6 @@ class CockpitViewModel(application: Application) : AndroidViewModel(application)
         viewModelScope.launch(Dispatchers.IO) { app.appCatalogRepository.toggleFavorite(appInfo) }
     }
 
-    fun toggleAppPinned(appInfo: AppInfo) {
-        viewModelScope.launch(Dispatchers.IO) { app.appCatalogRepository.togglePinned(appInfo) }
-    }
-
     fun openAppInfo(pkg: String) = app.appCatalogRepository.openAppInfo(pkg)
     fun requestUninstall(pkg: String) = app.appCatalogRepository.requestUninstall(pkg)
 

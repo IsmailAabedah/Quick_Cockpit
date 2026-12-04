@@ -78,7 +78,6 @@ class AppCatalogRepository(
                     if (pref != null) {
                         app.copy(
                             isFavorite = pref.isFavorite,
-                            isPinnedToDashboard = pref.isPinned,
                             lastLaunchedMs = pref.lastLaunchedMs
                         )
                     } else app
@@ -180,19 +179,7 @@ class AppCatalogRepository(
             AppPreferenceEntity(
                 packageAndActivity = key,
                 isFavorite = !app.isFavorite,
-                isPinned = app.isPinnedToDashboard,
-                lastLaunchedMs = app.lastLaunchedMs
-            )
-        )
-    }
-
-    suspend fun togglePinned(app: AppInfo) {
-        val key = "${app.packageName}/${app.activityName}"
-        appPreferenceDao.upsert(
-            AppPreferenceEntity(
-                packageAndActivity = key,
-                isFavorite = app.isFavorite,
-                isPinned = !app.isPinnedToDashboard,
+                isPinned = false,
                 lastLaunchedMs = app.lastLaunchedMs
             )
         )
@@ -207,7 +194,7 @@ class AppCatalogRepository(
                     AppPreferenceEntity(
                         packageAndActivity = key,
                         isFavorite = app.isFavorite,
-                        isPinned = app.isPinnedToDashboard,
+                        isPinned = false,
                         lastLaunchedMs = System.currentTimeMillis()
                     )
                 )

@@ -90,13 +90,26 @@ import com.example.ui.theme.NumeralFormatter
 import kotlinx.coroutines.delay
 import java.util.Locale
 
+private val DASHBOARD_ALERT_SLOT_HEIGHT = 38.dp
+private val DASHBOARD_ALERT_BANNER_HEIGHT = 34.dp
+
+internal fun selectDashboardAlert(alerts: List<ActiveAlert>): ActiveAlert? =
+    alerts.maxWithOrNull(
+        compareBy<ActiveAlert> {
+            when (it.severity) {
+                AlertSeverity.CRITICAL -> 3
+                AlertSeverity.WARNING -> 2
+                AlertSeverity.INFO -> 1
+            }
+        }.thenBy { it.triggeredAtMs }
+    )
+
 @Composable
 fun DashboardScreen(
     vehicleState: VehicleState,
     mediaState: MediaState,
     liveTrip: LiveTripMetrics,
     activeAlerts: List<ActiveAlert>,
-    pinnedApps: List<AppInfo>,
     settings: LauncherSettings,
     previewLayout: DashboardLayoutType?,
     strings: CockpitStrings,
@@ -110,7 +123,6 @@ fun DashboardScreen(
     onOpenFactoryMedia: () -> Unit,
     onLaunchNav: () -> Unit,
     onLaunchPhoneLink: () -> Unit,
-    onLaunchApp: (AppInfo) -> Unit,
     onNavigate: (CockpitRoute) -> Unit,
     modifier: Modifier = Modifier,
     preferredNavApp: AppInfo? = null,
@@ -175,18 +187,17 @@ fun DashboardScreen(
         }
 
         Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
-            val topAlert = activeAlerts.firstOrNull()
+            val topAlert = selectDashboardAlert(activeAlerts)
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(top = if (topAlert != null) 34.dp else 0.dp)
+                    .padding(top = if (topAlert != null) DASHBOARD_ALERT_SLOT_HEIGHT else 0.dp)
             ) {
             PremiumHomeDashboard(
                 vehicle = vehicleState,
                 media = mediaState,
                 trip = liveTrip,
                 odoKm = odoKm,
-                pinnedApps = pinnedApps,
                 preferredNavApp = preferredNavApp,
                 connectivity = connectivity,
                 settings = settings,
@@ -200,7 +211,6 @@ fun DashboardScreen(
                 onPrev = onPrev,
                 onOpenFactoryMedia = onOpenFactoryMedia,
                 onLaunchNav = onLaunchNav,
-                onLaunchApp = onLaunchApp,
                 onNavigate = onNavigate,
                 layoutType = activeLayout
             )
@@ -271,7 +281,6 @@ private fun LuxuryCockpitLayout(
     media: MediaState,
     trip: LiveTripMetrics,
     odoKm: Double?,
-    pinnedApps: List<AppInfo>,
     preferredNavApp: AppInfo?,
     connectivity: ConnectivityState,
     settings: LauncherSettings,
@@ -285,7 +294,6 @@ private fun LuxuryCockpitLayout(
     onPrev: () -> Unit,
     onOpenFactoryMedia: () -> Unit,
     onLaunchNav: () -> Unit,
-    onLaunchApp: (AppInfo) -> Unit,
     onNavigate: (CockpitRoute) -> Unit
 ) {
     val metrics = LocalCockpitMetrics.current
@@ -588,13 +596,6 @@ private fun LuxuryCockpitLayout(
                 }
             }
 
-            if (settings.homeShowPinnedApps) {
-                PinnedAppsDock(
-                    pinnedApps = pinnedApps,
-                    loadAppIcon = loadAppIcon,
-                    onLaunchApp = onLaunchApp
-                )
-            }
         }
     }
 }
@@ -1160,7 +1161,6 @@ private fun InformationTripLayout(
 private fun WideMediaLayout(
     vehicle: VehicleState,
     media: MediaState,
-    pinnedApps: List<AppInfo>,
     settings: LauncherSettings,
     strings: CockpitStrings,
     unitLabel: String,
@@ -1173,7 +1173,6 @@ private fun WideMediaLayout(
     onOpenFactoryMedia: () -> Unit,
     onLaunchNav: () -> Unit,
     onLaunchPhoneLink: () -> Unit,
-    onLaunchApp: (AppInfo) -> Unit,
     onNavigate: (CockpitRoute) -> Unit
 ) {
     val metrics = LocalCockpitMetrics.current
@@ -1218,11 +1217,6 @@ private fun WideMediaLayout(
                     Text(strings.phoneLinkLaunch, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }
-            PinnedAppsDock(
-                pinnedApps = pinnedApps,
-                loadAppIcon = loadAppIcon,
-                onLaunchApp = onLaunchApp
-            )
         }
 
         CockpitGlassCard(
@@ -1260,67 +1254,6 @@ private fun WideMediaLayout(
                     CockpitStatusPill(label = engLabel, color = engColor)
                     CockpitStatusPill(label = beltLabel, color = beltColor)
                 }
-            }
-        }
-    }
-}
-
-@Composable
-private fun PinnedAppsDock(
-    pinnedApps: List<AppInfo>,
-    loadAppIcon: (String, String) -> Bitmap?,
-    onLaunchApp: (AppInfo) -> Unit
-) {
-    if (pinnedApps.isEmpty()) return
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(6.dp)
-    ) {
-        pinnedApps.take(4).forEach { app ->
-            val iconBmp = remember(app.packageName, app.activityName) {
-                loadAppIcon(app.packageName, app.activityName)
-            }
-            Row(
-                modifier = Modifier
-                    .weight(1f)
-                    .height(46.dp)
-                    .clip(RoundedCornerShape(11.dp))
-                    .background(MaterialTheme.colorScheme.surface)
-                    .border(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f), RoundedCornerShape(11.dp))
-                    .clickable { onLaunchApp(app) }
-                    .padding(horizontal = 6.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp)
-            ) {
-                if (iconBmp != null) {
-                    Image(
-                        bitmap = iconBmp.asImageBitmap(),
-                        contentDescription = app.label,
-                        contentScale = ContentScale.Fit,
-                        modifier = Modifier.size(24.dp).clip(RoundedCornerShape(6.dp))
-                    )
-                } else {
-                    Box(
-                        modifier = Modifier
-                            .size(24.dp)
-                            .clip(RoundedCornerShape(6.dp))
-                            .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.18f)),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text(
-                            text = app.label.take(2).uppercase(),
-                            style = MaterialTheme.typography.labelMedium,
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.primary
-                        )
-                    }
-                }
-                Text(
-                    text = app.label,
-                    style = MaterialTheme.typography.labelMedium,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
             }
         }
     }

@@ -5,7 +5,6 @@ import androidx.activity.compose.setContent
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.test.assertIsDisplayed
-import androidx.compose.ui.test.assertExists
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
@@ -175,7 +174,7 @@ class CockpitUiRedesignTest {
         composeTestRule.onNodeWithTag("nav_save_current_location").assertIsDisplayed()
         composeTestRule.onNodeWithTag("nav_phone_link_button").assertIsDisplayed()
         composeTestRule.onNodeWithTag("nav_gps_settings_button").assertIsDisplayed()
-        composeTestRule.onNodeWithTag("nav_saved_destinations_panel").assertExists()
+        composeTestRule.onNodeWithTag("nav_saved_destinations_panel").assertIsDisplayed()
     }
 
     @Test
@@ -369,13 +368,13 @@ class CockpitUiRedesignTest {
         }
         composeTestRule.waitForIdle()
 
-        composeTestRule.onNodeWithTag("vehicle_information_list").assertExists()
-        composeTestRule.onNodeWithTag("vehicle_status_card").assertExists()
+        composeTestRule.onNodeWithTag("vehicle_information_list").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("vehicle_status_card").assertIsDisplayed()
         composeTestRule.onNodeWithTag("vehicle_doors_summary")
-            .assertExists()
+            .assertIsDisplayed()
             .assertTextContains("غير متاح")
         composeTestRule.onNodeWithTag("vehicle_seatbelt_summary")
-            .assertExists()
+            .assertIsDisplayed()
             .assertTextContains("غير متاح")
         composeTestRule.onNodeWithTag("hood_preview_toggle").assertIsDisplayed()
         composeTestRule.onNodeWithTag("reset_camera_btn").assertIsDisplayed()

@@ -100,6 +100,7 @@ fun TripAndMaintenanceScreen(
     onArmZeroToHundred: () -> Unit,
     onClearTrips: () -> Unit,
     onAddFuelLog: (Double, Double?, Double, Boolean, String) -> Unit,
+    onUpdateFuelLogFullTank: (Long, Boolean) -> Unit,
     onDeleteFuelLog: (Long) -> Unit,
     onUpdateMaintenance: (MaintenanceEntity) -> Unit,
     onMarkServiced: (MaintenanceEntity) -> Unit,
@@ -170,6 +171,7 @@ fun TripAndMaintenanceScreen(
                     settings = settings,
                     strings = strings,
                     onAddFuelLog = onAddFuelLog,
+                    onUpdateFuelLogFullTank = onUpdateFuelLogFullTank,
                     onDeleteFuelLog = onDeleteFuelLog
                 )
                 2 -> MaintenanceTab(
@@ -469,6 +471,7 @@ private fun FuelLogTab(
     settings: LauncherSettings,
     strings: CockpitStrings,
     onAddFuelLog: (Double, Double?, Double, Boolean, String) -> Unit,
+    onUpdateFuelLogFullTank: (Long, Boolean) -> Unit,
     onDeleteFuelLog: (Long) -> Unit
 ) {
     val lang = settings.language
@@ -499,6 +502,7 @@ private fun FuelLogTab(
     val noteLabel = when (lang) { AppLanguage.AR -> "ملاحظة"; AppLanguage.EN -> "Note"; AppLanguage.FA -> "یادداشت" }
     val fullLabel = when (lang) { AppLanguage.AR -> "وصل الخزان إلى الامتلاء"; AppLanguage.EN -> "Filled to full"; AppLanguage.FA -> "باک کاملاً پر شد" }
     val partialLabel = when (lang) { AppLanguage.AR -> "تعبئة جزئية"; AppLanguage.EN -> "Partial refill"; AppLanguage.FA -> "سوخت‌گیری جزئی" }
+    val toggleFillTypeDescription = when (lang) { AppLanguage.AR -> "تغيير تصنيف التعبئة بين كاملة وجزئية"; AppLanguage.EN -> "Toggle between full and partial refill"; AppLanguage.FA -> "تغییر نوع سوخت‌گیری بین کامل و جزئی" }
     val measuredAvgLabel = when (lang) { AppLanguage.AR -> "استهلاك مقاس (لتر/100 كم)"; AppLanguage.EN -> "Measured (L/100 km)"; AppLanguage.FA -> "مصرف اندازه‌گیری‌شده" }
     val estimatedAvgLabel = when (lang) { AppLanguage.AR -> "استهلاك تقديري (لتر/100 كم)"; AppLanguage.EN -> "Estimated (L/100 km)"; AppLanguage.FA -> "مصرف تخمینی" }
     val trendTitle = when (lang) { AppLanguage.AR -> "اتجاه الاستهلاك بمرور الوقت"; AppLanguage.EN -> "Consumption trend"; AppLanguage.FA -> "روند مصرف در گذر زمان" }
@@ -734,6 +738,17 @@ private fun FuelLogTab(
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                                IconButton(
+                                    onClick = { onUpdateFuelLogFullTank(log.id, !log.fullTank) },
+                                    modifier = Modifier.size(36.dp).testTag("fuel_log_type_toggle_${log.id}")
+                                ) {
+                                    Icon(
+                                        imageVector = if (log.fullTank) Icons.Filled.CheckCircle else Icons.Filled.LocalGasStation,
+                                        contentDescription = toggleFillTypeDescription,
+                                        tint = if (log.fullTank) CockpitColors.StatusGood else MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.size(17.dp)
                                     )
                                 }
                                 IconButton(onClick = { pendingFuelDeleteId = log.id }, modifier = Modifier.size(36.dp)) {

@@ -5,6 +5,7 @@ import androidx.activity.compose.setContent
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
@@ -20,10 +21,13 @@ import com.example.model.ActiveAlert
 import com.example.model.AlertSeverity
 import com.example.model.AlertType
 import com.example.model.DashboardLayoutType
+import com.example.model.LauncherSettings
+import com.example.model.VehicleState
 import com.example.ui.components.CockpitViewportMetrics
 import com.example.ui.components.LocalCockpitMetrics
 import com.example.ui.screens.AppDrawerScreen
 import com.example.ui.screens.DashboardScreen
+import com.example.ui.screens.VehicleDetailsScreen
 import com.example.ui.screens.selectDashboardAlert
 import com.example.ui.strings.LocalizedStrings
 import com.example.vehicle.SimulationPreset
@@ -343,6 +347,38 @@ class CockpitUiRedesignTest {
         composeTestRule.onNodeWithTag("radio_save_favorite_button").assertIsDisplayed()
         composeTestRule.onNodeWithTag("radio_factory_button").assertIsDisplayed()
         composeTestRule.onNodeWithTag("radio_favorites_panel").assertIsDisplayed()
+    }
+
+
+    @Test
+    fun vehicleDetailsShowsUnknownStatesHonestlyAndKeepsTheExistingShowroom() {
+        composeTestRule.activity.setContent {
+            MaterialTheme {
+                CompositionLocalProvider(
+                    LocalCockpitMetrics provides CockpitViewportMetrics(widthDp = 634f, heightDp = 400f)
+                ) {
+                    VehicleDetailsScreen(
+                        vehicleState = VehicleState(),
+                        settings = LauncherSettings(language = AppLanguage.AR),
+                        strings = LocalizedStrings.get(AppLanguage.AR),
+                        onOpenFactoryCarSettings = {}
+                    )
+                }
+            }
+        }
+        composeTestRule.waitForIdle()
+
+        composeTestRule.onNodeWithTag("vehicle_status_card").assertExists()
+        composeTestRule.onNodeWithTag("vehicle_doors_summary")
+            .assertExists()
+            .assertTextContains("غير متاح")
+        composeTestRule.onNodeWithTag("vehicle_seatbelt_summary")
+            .assertExists()
+            .assertTextContains("غير متاح")
+        composeTestRule.onNodeWithTag("hood_preview_toggle").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("reset_camera_btn").assertIsDisplayed()
+        composeTestRule.onAllNodesWithTag("vehicle_obd_card").assertCountEquals(0)
+        composeTestRule.onAllNodesWithTag("vehicle_cvt_reference").assertCountEquals(0)
     }
 
 }

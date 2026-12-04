@@ -705,9 +705,9 @@ internal fun AudioMediaSection(
         ) {
             CockpitSwitchRow(
                 label = when (lang) {
-                    AppLanguage.AR -> "اكتشاف مصدر الوسائط النشط تلقائياً"
-                    AppLanguage.EN -> "Auto-Detect Active Media Source"
-                    AppLanguage.FA -> "تشخیص خودکار منبع صدا"
+                    AppLanguage.AR -> "اكتشاف المصدر النشط عند فتح صفحة الوسائط"
+                    AppLanguage.EN -> "Detect active source when opening media"
+                    AppLanguage.FA -> "تشخیص منبع فعال هنگام ورود به رسانه"
                 },
                 checked = settings.autoDetectMediaSource,
                 onCheckedChange = { v -> onUpdateSettings { it.copy(autoDetectMediaSource = v) } }

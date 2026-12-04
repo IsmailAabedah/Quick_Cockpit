@@ -795,9 +795,9 @@ private fun MaintenanceTab(
 
         item {
             val dueLabel = when (lang) {
-                AppLanguage.AR -> "مستحق قريباً"
-                AppLanguage.EN -> "due soon"
-                AppLanguage.FA -> "نزدیک به سررسید"
+                AppLanguage.AR -> "تنبيه"
+                AppLanguage.EN -> "alerts"
+                AppLanguage.FA -> "هشدار"
             }
             CockpitSectionHeader(
                 title = strings.maintenanceTitle,
@@ -823,7 +823,7 @@ private fun MaintenanceTab(
                 modifier = Modifier
                     .fillMaxWidth()
                     .clickable { editingItem = item },
-                accentColor = if (kmRemaining != null && kmRemaining <= 500) statusColor else null,
+                accentColor = if (schedule.isDueSoon) statusColor else null,
                 contentPadding = 10.dp
             ) {
                 Row(
@@ -859,8 +859,7 @@ private fun MaintenanceTab(
                                 if (item.intervalKm != null) add("هر ${item.intervalKm} کیلومتر")
                                 if (item.intervalDays != null) add("هر ${item.intervalDays} روز")
                                 if (item.intervalKm == null && item.intervalDays == null) add("برای تنظیم برنامه ضربه بزنید")
-                                item.lastServiceOdoKm?.let { add("آخرین کیلومتر: ${it.toInt()}")
-                                }
+                                item.lastServiceOdoKm?.let { add("آخرین کیلومتر: ${it.toInt()}") }
                                 lastServiceDate?.let { add("آخرین تاریخ: $it") }
                                 kmRemaining?.let { add(if (it <= 0) "${kotlin.math.abs(it)} کیلومتر عقب‌افتاده" else "$it کیلومتر مانده") }
                                 daysRemaining?.let { add(if (it <= 0) "${kotlin.math.abs(it)} روز عقب‌افتاده" else "$it روز مانده") }

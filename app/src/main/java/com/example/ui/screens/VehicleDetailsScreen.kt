@@ -43,7 +43,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.QuickCockpitApplication
-import com.example.data.TpmsHistoryEntity
 import com.example.model.AppLanguage
 import com.example.model.DoorOpenState
 import com.example.model.EngineRunningState
@@ -61,7 +60,6 @@ import com.example.ui.components.CockpitSectionHeader
 import com.example.ui.components.CockpitStatusPill
 import com.example.ui.components.LocalCockpitMetrics
 import com.example.ui.components.QuickSpriteVehicleViewport
-import com.example.ui.components.TpmsHistoryCard
 import com.example.ui.strings.CockpitStrings
 import com.example.ui.theme.CockpitColors
 import com.example.ui.theme.DigitalSpeedFontFamily
@@ -70,7 +68,6 @@ import com.example.ui.theme.NumeralFormatter
 @Composable
 fun VehicleDetailsScreen(
     vehicleState: VehicleState,
-    tpmsHistory: List<TpmsHistoryEntity> = emptyList(),
     settings: LauncherSettings,
     strings: CockpitStrings,
     onOpenFactoryCarSettings: () -> Unit,
@@ -537,14 +534,6 @@ fun VehicleDetailsScreen(
                 }
             }
 
-            item {
-                TpmsHistoryCard(
-                    history = tpmsHistory,
-                    settings = settings,
-                    strings = strings,
-                    modifier = Modifier.fillMaxWidth().testTag("vehicle_tpms_history_card")
-                )
-            }
 
             item {
                 CockpitGlassCard(

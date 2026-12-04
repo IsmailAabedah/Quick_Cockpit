@@ -104,27 +104,39 @@ fun MediaCard(
         MediaSourceType.THIRD_PARTY -> Icons.Filled.Headphones
         else -> Icons.Filled.MusicNote
     }
-    val title = mediaState.title.trim().ifBlank {
-        when (mediaState.activeSource) {
-            MediaSourceType.RADIO -> mediaState.radio.formattedFrequency
-            MediaSourceType.BLUETOOTH_MUSIC -> mediaState.btDeviceName.ifBlank { strings.mediaBt }
-            MediaSourceType.USB_MUSIC -> if (mediaState.usbMounted) "USB" else strings.unavailable
-            MediaSourceType.PHONE_LINK -> strings.mediaPhoneLink
-            MediaSourceType.AUX -> strings.mediaAux
-            MediaSourceType.NONE -> strings.mediaNoSource
-            else -> sourceName
+    val isPhoneAudioSource = mediaState.activeSource == MediaSourceType.BLUETOOTH_MUSIC ||
+        mediaState.activeSource == MediaSourceType.PHONE_LINK
+    val title = if (isPhoneAudioSource) {
+        mediaState.btDeviceName.ifBlank {
+            if (mediaState.activeSource == MediaSourceType.PHONE_LINK) strings.mediaPhoneLink else strings.mediaBt
+        }
+    } else {
+        mediaState.title.trim().ifBlank {
+            when (mediaState.activeSource) {
+                MediaSourceType.RADIO -> mediaState.radio.formattedFrequency
+                MediaSourceType.USB_MUSIC -> if (mediaState.usbMounted) "USB" else strings.unavailable
+                MediaSourceType.AUX -> strings.mediaAux
+                MediaSourceType.NONE -> strings.mediaNoSource
+                else -> sourceName
+            }
         }
     }
-    val subtitle = mediaState.artist.trim().ifBlank {
+    val subtitle = if (isPhoneAudioSource) {
         when {
-            mediaState.activeSource == MediaSourceType.BLUETOOTH_MUSIC && mediaState.btConnected ->
-                if (mediaState.isPlaying) strings.liveBadge else strings.mediaNotPlaying
-            mediaState.activeSource == MediaSourceType.RADIO && mediaState.radio.stationName.isNotBlank() ->
-                mediaState.radio.stationName
-            mediaState.activeSource == MediaSourceType.USB_MUSIC && !mediaState.usbMounted -> strings.unavailable
+            !mediaState.btConnected -> strings.unavailable
             mediaState.isPlaying -> strings.liveBadge
-            mediaState.activeSource == MediaSourceType.NONE -> ""
             else -> strings.mediaNotPlaying
+        }
+    } else {
+        mediaState.artist.trim().ifBlank {
+            when {
+                mediaState.activeSource == MediaSourceType.RADIO && mediaState.radio.stationName.isNotBlank() ->
+                    mediaState.radio.stationName
+                mediaState.activeSource == MediaSourceType.USB_MUSIC && !mediaState.usbMounted -> strings.unavailable
+                mediaState.isPlaying -> strings.liveBadge
+                mediaState.activeSource == MediaSourceType.NONE -> ""
+                else -> strings.mediaNotPlaying
+            }
         }
     }
     val spin by rememberInfiniteTransition(label = "media_cover_motion").animateFloat(

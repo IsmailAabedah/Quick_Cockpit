@@ -730,8 +730,8 @@ private fun FuelLogTab(
                                     Text(
                                         text = (log.cost?.let { NumeralFormatter.formatDigits(String.format(Locale.US, "%.0f", it), settings.numeralStyle) } ?: unavailableValue) +
                                             " • " + NumeralFormatter.formatDate(log.timestampMs, settings.calendarType, settings.language, settings.numeralStyle) +
-                                            " • " + if (log.fullTank) fullLabel else partialLabel +
-                                            if (log.note.isNotBlank()) " • ${log.note}" else "",
+                                            " • " + (if (log.fullTank) fullLabel else partialLabel) +
+                                            (if (log.note.isNotBlank()) " • ${log.note}" else ""),
                                         style = MaterialTheme.typography.labelSmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                                         maxLines = 1,

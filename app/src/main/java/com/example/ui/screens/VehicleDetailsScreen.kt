@@ -37,6 +37,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -167,7 +168,7 @@ fun VehicleDetailsScreen(
                     CockpitStatusPill(
                         label = doorSummary,
                         color = doorColor,
-                        modifier = Modifier.weight(1f).testTag("vehicle_doors_summary")
+                        modifier = Modifier.weight(1f).semantics(mergeDescendants = true) {}.testTag("vehicle_doors_summary")
                     )
                     val beltValue = vehicleState.driverSeatbelt.value
                     val beltStatus = vehicleState.driverSeatbelt.status
@@ -191,7 +192,7 @@ fun VehicleDetailsScreen(
                     CockpitStatusPill(
                         label = beltShort,
                         color = beltColor,
-                        modifier = Modifier.weight(1f).testTag("vehicle_seatbelt_summary")
+                        modifier = Modifier.weight(1f).semantics(mergeDescendants = true) {}.testTag("vehicle_seatbelt_summary")
                     )
                 }
 

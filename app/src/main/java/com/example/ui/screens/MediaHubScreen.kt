@@ -676,19 +676,23 @@ private fun RadioTab(
                         }
                     }
                     if (active) {
-                        IconButton(
+                        OutlinedButton(
                             onClick = onPlayPause,
-                            modifier = Modifier
-                                .size(if (compact) 39.dp else 43.dp)
-                                .clip(CircleShape)
-                                .background(primary.copy(alpha = 0.18f))
-                                .testTag("radio_play_pause_button")
+                            modifier = Modifier.weight(1f).height(if (compact) 35.dp else 39.dp).testTag("radio_play_pause_button"),
+                            contentPadding = PaddingValues(horizontal = 4.dp, vertical = 2.dp)
                         ) {
                             Icon(
                                 if (rad.isPlaying) Icons.Filled.Pause else Icons.Filled.PlayArrow,
                                 contentDescription = playDescription,
-                                tint = primary,
-                                modifier = Modifier.size(23.dp)
+                                modifier = Modifier.size(16.dp),
+                                tint = primary
+                            )
+                            Spacer(Modifier.width(4.dp))
+                            Text(
+                                playDescription,
+                                style = MaterialTheme.typography.labelSmall,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
                             )
                         }
                     } else {

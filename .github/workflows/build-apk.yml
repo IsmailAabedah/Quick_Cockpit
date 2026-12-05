@@ -98,13 +98,23 @@ jobs:
               --tests 'com.example.VehicleLogicAndMcuTest.circuit breaker opens after repeated failures and resets after cooldown'
               --tests 'com.example.VehicleLogicAndMcuTest.NumeralFormatter converts Arabic-Indic digits and Jalali dates'
               --tests 'com.example.VehicleLogicAndMcuTest.ExperimentalRemoteKeyDetector stays disabled by default and triggers only after door cycle and sensitivity'
-          - group: vehicle-alert-engine
+          - group: vehicle-tpms-cache
             test_filters: >-
               --tests 'com.example.VehicleLogicAndMcuTest.TpmsCacheStore persists valid wheels and merges cached readings on RF dropout'
+          - group: alert-dangerous-driving
+            test_filters: >-
               --tests 'com.example.VehicleLogicAndMcuTest.AlertEngine dangerous driving triggers only when CAN is fresh and respects disable toggle'
+          - group: alert-door-trunk-repeat
+            test_filters: >-
               --tests 'com.example.VehicleLogicAndMcuTest.AlertEngine repeats dangerous door and trunk alerts every 5 seconds continuously while moving'
+          - group: alert-seatbelt
+            test_filters: >-
               --tests 'com.example.VehicleLogicAndMcuTest.AlertEngine seatbelt stays silent in P or N and triggers on drive gear or movement'
+          - group: alert-lights-left-on
+            test_filters: >-
               --tests 'com.example.VehicleLogicAndMcuTest.AlertEngine LIGHTS_LEFT_ON triggers in OFF, ACC, and STOPPED+door-open while silent when engine running'
+          - group: alert-comprehensive-audit
+            test_filters: >-
               --tests 'com.example.VehicleLogicAndMcuTest.AlertEngine comprehensive audit covers all doors, trunk, TPMS variants, CVT, overspeed, and remote key'
           - group: vehicle-bluetooth-media
             test_filters: >-

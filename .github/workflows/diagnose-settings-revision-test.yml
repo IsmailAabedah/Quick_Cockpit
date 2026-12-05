@@ -5,7 +5,8 @@ on:
     branches: [ main, master ]
     paths:
       - "app/src/main/java/com/example/data/SettingsRepository.kt"
-      - "app/src/test/java/com/example/data/SettingsRepositoryRevisionTest.kt"
+      - "app/src/main/java/com/example/data/SettingsRevisionPolicy.kt"
+      - "app/src/test/java/com/example/data/SettingsRevisionPolicyTest.kt"
       - ".github/workflows/diagnose-settings-revision-test.yml"
 
 concurrency:
@@ -63,7 +64,7 @@ jobs:
               --stacktrace --console=plain --info
           else
             gradle :app:testDebugUnitTest \
-              --tests 'com.example.data.SettingsRepositoryRevisionTest' \
+              --tests 'com.example.data.SettingsRevisionPolicyTest' \
               --stacktrace --console=plain --info
           fi
           echo "SETTINGS_REVISION_ISOLATED_TEST_COMPLETE"

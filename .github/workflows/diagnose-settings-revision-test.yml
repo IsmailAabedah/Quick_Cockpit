@@ -59,7 +59,7 @@ jobs:
           if [ -f ./gradlew ]; then
             chmod +x ./gradlew
             ./gradlew :app:testDebugUnitTest \
-              --tests 'com.example.data.SettingsRepositoryRevisionTest' \
+              --tests 'com.example.data.SettingsRevisionPolicyTest' \
               --stacktrace --console=plain --info
           else
             gradle :app:testDebugUnitTest \

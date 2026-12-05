@@ -7,10 +7,10 @@ import com.example.model.AdapterHealth
 import com.example.model.AudioEqPreset
 import com.example.model.CapabilityConfidence
 import com.example.model.McuAudioSettings
-import com.example.model.MediaSourceType
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -73,8 +73,42 @@ class McuRepository(
     val hardKeyEvents: SharedFlow<HardKeyEvent> = _hardKeyEvents.asSharedFlow()
 
     private var savedInitialSoundSnapshot: Map<String, Int>? = null
-    private val duckMutex = Mutex()
-    private var savedPreDuckBtVolume: Int? = null
+    private val navigationVoiceCommands = Channel<Boolean>(Channel.UNLIMITED)
+
+    init {
+        // Keep start/stop commands ordered while moving synchronous Binder work off the UI thread.
+        scope.launch(ioDispatcher) {
+            var lastAppliedState: Boolean? = null
+            for (active in navigationVoiceCommands) {
+                if (lastAppliedState == active) continue
+                val payload = JSONObject()
+                    .put("NAVI_VOICE", if (active) 1 else 0)
+                    .toString()
+                var sent = false
+                for (attempt in 0 until 3) {
+                    if (sendInfoRaw(DOMAIN_SYSTEM_STATE, payload)) {
+                        sent = true
+                        break
+                    }
+                    if (attempt < 2) delay(150L)
+                }
+                if (sent) {
+                    lastAppliedState = active
+                    diagnostics.log(
+                        "McuRepository",
+                        "INFO",
+                        "Native NAVI_VOICE=" + (if (active) 1 else 0) + " command accepted"
+                    )
+                } else {
+                    diagnostics.log(
+                        "McuRepository",
+                        "WARN",
+                        "Native NAVI_VOICE=" + (if (active) 1 else 0) + " command failed after retries"
+                    )
+                }
+            }
+        }
+    }
 
     @Volatile
     private var mcuBinder: IBinder? = null
@@ -263,34 +297,19 @@ class McuRepository(
     }
 
     /**
-     * Attenuates only per-source MCU channels (currently `SYS_BTVOL` for hardware BT A2DP) during
-     * voice alerts. Master `SYS_VOL` is intentionally NOT lowered because it attenuates the Android
-     * alert playback channel simultaneously with the external source; Android sources duck via
-     * `AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK`.
+     * Queue the factory navigation-voice state command. This head unit reports
+     * Build.PRODUCT=aosp_zh_dragon; ZhongHong ProductUtils maps it to NXP4330 ProductId 1.
+     * MainLogic therefore uses SystemProxy.notifyNaviVoiceToMcu() directly on MCU Domain 3.
+     * This native mixer path avoids rewriting user SYS_VOL or SYS_BTVOL levels.
      */
-    suspend fun setDuckingActive(
-        ducked: Boolean,
-        activeSource: MediaSourceType = MediaSourceType.NONE
-    ): Boolean = duckMutex.withLock {
-        val currentSettings = _audioSettings.value
-        if (!currentSettings.isMcuReachable) return@withLock false
-        if (ducked) {
-            val isBtHardware = activeSource == MediaSourceType.BLUETOOTH_MUSIC || _mcuSourceId.value == 3
-            if (!isBtHardware || savedPreDuckBtVolume != null || currentSettings.isMuted || currentSettings.btVolume <= 2) {
-                return@withLock false
-            }
-            val curBtVol = currentSettings.btVolume
-            val duckedBtVol = (curBtVol * 0.40f).toInt().coerceIn(1, curBtVol - 1)
-            savedPreDuckBtVolume = curBtVol
-            val ok = sendInfoRaw(DOMAIN_SOUND, JSONObject().put("SYS_BTVOL", duckedBtVol).toString())
-            if (!ok) {
-                savedPreDuckBtVolume = null
-            }
-            ok
-        } else {
-            val restoreBtVol = savedPreDuckBtVolume ?: return@withLock false
-            savedPreDuckBtVolume = null
-            sendInfoRaw(DOMAIN_SOUND, JSONObject().put("SYS_BTVOL", restoreBtVol).toString())
+    fun setNavigationVoiceActive(active: Boolean) {
+        val result = navigationVoiceCommands.trySend(active)
+        if (result.isFailure) {
+            diagnostics.log(
+                "McuRepository",
+                "WARN",
+                "Could not queue native NAVI_VOICE=" + (if (active) 1 else 0)
+            )
         }
     }
 

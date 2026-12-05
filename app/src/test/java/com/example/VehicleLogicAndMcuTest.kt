@@ -897,8 +897,8 @@ class VehicleLogicAndMcuTest {
     }
 
     @Test
-    fun `McuRepository ducking never modifies SYS_VOL and only ducks SYS_BTVOL for hardware Bluetooth`() = runBlocking {
-        val sentPayloads = mutableListOf<String>()
+    fun mcuRepositorySendsFactoryNaviVoiceStartAndStopCommandsToDomain3InOrder() = runBlocking {
+        val sentCommands = mutableListOf<Pair<Int, String>>()
         val fakeMcuBinder = object : android.os.Binder() {
             override fun onTransact(code: Int, data: android.os.Parcel, reply: android.os.Parcel?, flags: Int): Boolean {
                 if (code == McuRepository.TX_OBTAIN_INFO) {
@@ -917,10 +917,10 @@ class VehicleLogicAndMcuTest {
                     return true
                 } else if (code == McuRepository.TX_SEND_INFO) {
                     data.enforceInterface(McuRepository.INTERFACE_DESCRIPTOR)
-                    data.readInt()
+                    val domain = data.readInt()
                     data.readInt()
                     val payloadBytes = data.createByteArray() ?: ByteArray(0)
-                    sentPayloads.add(String(payloadBytes))
+                    sentCommands.add(domain to String(payloadBytes))
                     reply?.writeInt(1)
                     return true
                 }
@@ -932,24 +932,22 @@ class VehicleLogicAndMcuTest {
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
         val mcu = McuRepository(diag, scope, Dispatchers.Unconfined)
 
-        // Inject fake binder via reflection to verify exact MCU commands without SystemProperties
+        // Inject the fake Binder and verify the vendor command without a live vehicle test.
         val field = McuRepository::class.java.getDeclaredField("mcuBinder").apply { isAccessible = true }
         field.set(mcu, fakeMcuBinder)
         assertTrue(mcu.readDomain2Sound())
 
-        // Android USB/Video sources must NOT touch SYS_VOL or SYS_BTVOL (Android AudioFocus handles ducking)
-        assertFalse(mcu.setDuckingActive(true, MediaSourceType.USB_MUSIC))
-        assertFalse(mcu.setDuckingActive(true, MediaSourceType.RADIO))
-        assertTrue(sentPayloads.isEmpty())
+        mcu.setNavigationVoiceActive(true)
+        mcu.setNavigationVoiceActive(false)
 
-        // Hardware Bluetooth source ducks SYS_BTVOL only and restores SYS_BTVOL, never touching SYS_VOL
-        assertTrue(mcu.setDuckingActive(true, MediaSourceType.BLUETOOTH_MUSIC))
-        assertTrue(sentPayloads.last().contains("\"SYS_BTVOL\":6"))
-        assertTrue(sentPayloads.none { it.contains("SYS_VOL") })
-
-        assertTrue(mcu.setDuckingActive(false, MediaSourceType.BLUETOOTH_MUSIC))
-        assertTrue(sentPayloads.last().contains("\"SYS_BTVOL\":15"))
-        assertTrue(sentPayloads.none { it.contains("SYS_VOL") })
+        assertEquals(
+            listOf(
+                McuRepository.DOMAIN_SYSTEM_STATE to "{\"NAVI_VOICE\":1}",
+                McuRepository.DOMAIN_SYSTEM_STATE to "{\"NAVI_VOICE\":0}"
+            ),
+            sentCommands
+        )
+        assertTrue(sentCommands.none { it.second.contains("SYS_VOL") || it.second.contains("SYS_BTVOL") })
 
         scope.cancel()
     }

@@ -7,9 +7,10 @@ on:
     branches: [ main, master ]
   workflow_dispatch:
 
-# Keep only one active CI run per PR; a newer revision cancels its predecessor.
+# Give every commit its own group so an orphaned runner from an older revision
+# cannot block a diagnostic run for the latest revision.
 concurrency:
-  group: quick-cockpit-android-${{ github.event.pull_request.number || github.ref }}
+  group: quick-cockpit-android-${{ github.sha }}
   cancel-in-progress: true
 
 jobs:

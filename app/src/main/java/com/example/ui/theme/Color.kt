@@ -52,6 +52,14 @@ object CockpitColors {
     val DayOnBg = Color(0xFF172B3B)
     val DayBorder = Color(0xFFC2D0DA)
 
+    // Daylight Silver keeps its own cool-metal identity when the automatic mode switches to night.
+    val SilverNightBg = Color(0xFF0A131B)
+    val SilverNightSurface = Color(0xFF131F29)
+    val SilverNightSurfaceAlt = Color(0xFF1D2B36)
+    val SilverNightPrimary = Color(0xFF9BC8D9)
+    val SilverNightAccent = Color(0xFFD1DCE3)
+    val SilverNightBorder = Color(0xFF3B5362)
+
     // Emerald Drive: midnight green, jade and pale mint.
     val EmeraldBg = Color(0xFF061411)
     val EmeraldSurface = Color(0xFF0D211D)

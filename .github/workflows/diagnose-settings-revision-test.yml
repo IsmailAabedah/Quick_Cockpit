@@ -1,0 +1,70 @@
+name: Diagnose Settings Revision Test
+
+on:
+  pull_request:
+    branches: [ main, master ]
+    paths:
+      - "app/src/main/java/com/example/data/SettingsRepository.kt"
+      - "app/src/main/java/com/example/data/SettingsRevisionPolicy.kt"
+      - "app/src/test/java/com/example/data/SettingsRevisionPolicyTest.kt"
+      - ".github/workflows/diagnose-settings-revision-test.yml"
+
+concurrency:
+  group: settings-revision-diagnostic-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  isolate:
+    name: Isolated Settings Revision Test
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v5
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v6
+        with:
+          gradle-version: '9.3.1'
+
+      - name: Prepare debug keystore
+        run: |
+          if [ -f debug.keystore.base64 ]; then
+            base64 -d debug.keystore.base64 > debug.keystore
+          elif [ ! -f debug.keystore ]; then
+            keytool -genkeypair -v \
+              -keystore debug.keystore \
+              -storepass android \
+              -alias androiddebugkey \
+              -keypass android \
+              -keyalg RSA \
+              -keysize 2048 \
+              -validity 10000 \
+              -dname "CN=Android Debug,O=Android,C=US"
+          fi
+
+      - name: Run only the settings revision regression test
+        timeout-minutes: 5
+        env:
+          JAVA_TOOL_OPTIONS: -Djava.awt.headless=true
+        run: |
+          set -euo pipefail
+          echo "SETTINGS_REVISION_ISOLATED_TEST_BEGIN"
+          date -u
+          if [ -f ./gradlew ]; then
+            chmod +x ./gradlew
+            ./gradlew :app:testDebugUnitTest \
+              --tests 'com.example.data.SettingsRevisionPolicyTest' \
+              --stacktrace --console=plain --info
+          else
+            gradle :app:testDebugUnitTest \
+              --tests 'com.example.data.SettingsRevisionPolicyTest' \
+              --stacktrace --console=plain --info
+          fi
+          echo "SETTINGS_REVISION_ISOLATED_TEST_COMPLETE"

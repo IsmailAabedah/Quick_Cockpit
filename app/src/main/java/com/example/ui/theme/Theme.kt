@@ -22,6 +22,7 @@ import java.util.Calendar
 
 @Immutable
 data class CockpitThemeSpec(
+    // This always represents the user's persisted selection; day/night never substitutes another palette.
     val effectivePalette: ThemePalette = ThemePalette.MIDNIGHT_LUXURY,
     val isDaylight: Boolean = false
 )
@@ -54,31 +55,31 @@ fun resolveDaylightState(
     DayNightMode.AUTO -> hourOfDay in 6..18
 }
 
+fun resolveCockpitThemeSpec(
+    settings: LauncherSettings,
+    hourOfDay: Int = Calendar.getInstance().get(Calendar.HOUR_OF_DAY)
+): CockpitThemeSpec = CockpitThemeSpec(
+    effectivePalette = settings.palette,
+    isDaylight = resolveDaylightState(
+        dayNightMode = settings.dayNightMode,
+        hourOfDay = hourOfDay
+    )
+)
+
 @Composable
 fun QuickCockpitTheme(
     settings: LauncherSettings,
-    illuminationOn: Boolean = false,
-    hasLiveIlluminationSignal: Boolean = false,
     hourOfDay: Int = Calendar.getInstance().get(Calendar.HOUR_OF_DAY),
     content: @Composable () -> Unit
 ) {
-    val isDaylight = resolveDaylightState(
-        dayNightMode = settings.dayNightMode,
-        illuminationOn = illuminationOn,
-        hasLiveIlluminationSignal = hasLiveIlluminationSignal,
-        hourOfDay = hourOfDay
-    )
+    // Palette identity is immutable unless the user changes settings.palette.
+    // AUTO may switch only the light/dark variant, never the selected palette itself.
+    val themeSpec = resolveCockpitThemeSpec(settings, hourOfDay)
 
-    val effectivePalette = if (!isDaylight && settings.palette == ThemePalette.DAYLIGHT_SILVER) {
-        ThemePalette.MIDNIGHT_LUXURY
+    val colorScheme: ColorScheme = if (themeSpec.isDaylight) {
+        buildDaylightScheme(themeSpec.effectivePalette, settings.customAccentHex)
     } else {
-        settings.palette
-    }
-
-    val colorScheme: ColorScheme = if (isDaylight) {
-        buildDaylightScheme(effectivePalette, settings.customAccentHex)
-    } else {
-        buildNightScheme(effectivePalette, settings.customAccentHex)
+        buildNightScheme(themeSpec.effectivePalette, settings.customAccentHex)
     }
 
     val dir = if (settings.language == AppLanguage.EN) LayoutDirection.Ltr else LayoutDirection.Rtl
@@ -86,10 +87,7 @@ fun QuickCockpitTheme(
 
     CompositionLocalProvider(
         LocalLayoutDirection provides dir,
-        LocalCockpitThemeSpec provides CockpitThemeSpec(
-            effectivePalette = effectivePalette,
-            isDaylight = isDaylight
-        )
+        LocalCockpitThemeSpec provides themeSpec
     ) {
         MaterialTheme(
             colorScheme = colorScheme,
@@ -246,7 +244,25 @@ private fun buildNightScheme(palette: ThemePalette, customAccentHex: Long): Colo
                 error = CockpitColors.StatusCritical
             )
         }
-        ThemePalette.MIDNIGHT_LUXURY, ThemePalette.DAYLIGHT_SILVER -> darkColorScheme(
+        ThemePalette.DAYLIGHT_SILVER -> darkColorScheme(
+            primary = CockpitColors.SilverNightPrimary,
+            onPrimary = Color(0xFF07131B),
+            secondary = CockpitColors.SilverNightAccent,
+            onSecondary = Color(0xFF101820),
+            tertiary = CockpitColors.StatusGood,
+            background = CockpitColors.SilverNightBg,
+            onBackground = Color(0xFFF1F5F8),
+            surface = CockpitColors.SilverNightSurface,
+            onSurface = Color(0xFFF1F5F8),
+            surfaceVariant = CockpitColors.SilverNightSurfaceAlt,
+            surfaceContainerHighest = Color(0xFF2A3A46),
+            surfaceContainerHigh = Color(0xFF22313C),
+            onSurfaceVariant = Color(0xFFD0DCE3),
+            outline = CockpitColors.SilverNightBorder,
+            outlineVariant = Color(0xFF526A78),
+            error = CockpitColors.StatusCritical
+        )
+        ThemePalette.MIDNIGHT_LUXURY -> darkColorScheme(
             primary = CockpitColors.MidnightPrimary,
             onPrimary = Color(0xFF041423),
             secondary = CockpitColors.MidnightAccent,
@@ -269,5 +285,5 @@ private fun buildNightScheme(palette: ThemePalette, customAccentHex: Long): Colo
 
 @Composable
 fun MyApplicationTheme(content: @Composable () -> Unit) {
-    QuickCockpitTheme(settings = LauncherSettings(), illuminationOn = false, content = content)
+    QuickCockpitTheme(settings = LauncherSettings(), content = content)
 }

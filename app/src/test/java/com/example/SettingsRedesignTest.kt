@@ -17,6 +17,7 @@ import com.example.model.LauncherSettings
 import com.example.model.ThemePalette
 import com.example.ui.strings.LocalizedStrings
 import com.example.ui.theme.resolveDaylightState
+import com.example.ui.theme.resolveCockpitThemeSpec
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -52,6 +53,39 @@ class SettingsRedesignTest {
                 assertFalse(resolveDaylightState(DayNightMode.AUTO, illuminationOn = ill, hasLiveIlluminationSignal = live, hourOfDay = 19))
                 assertFalse(resolveDaylightState(DayNightMode.AUTO, illuminationOn = ill, hasLiveIlluminationSignal = live, hourOfDay = 22))
                 assertFalse(resolveDaylightState(DayNightMode.AUTO, illuminationOn = ill, hasLiveIlluminationSignal = live, hourOfDay = 23))
+            }
+        }
+    }
+
+    @Test
+    fun selectedPaletteIdentityRemainsStableAcrossDayNightModesAndLifecycleHours() {
+        val hours = listOf(0, 5, 6, 12, 18, 19, 23)
+
+        ThemePalette.entries.forEach { palette ->
+            DayNightMode.entries.forEach { mode ->
+                hours.forEach { hour ->
+                    val spec = resolveCockpitThemeSpec(
+                        settings = LauncherSettings(palette = palette, dayNightMode = mode),
+                        hourOfDay = hour
+                    )
+
+                    assertEquals(
+                        "Selected palette must not be replaced: palette=$palette mode=$mode hour=$hour",
+                        palette,
+                        spec.effectivePalette
+                    )
+
+                    val expectedDaylight = when (mode) {
+                        DayNightMode.DAY -> true
+                        DayNightMode.NIGHT -> false
+                        DayNightMode.AUTO -> hour in 6..18
+                    }
+                    assertEquals(
+                        "Only AUTO may follow the clock: mode=$mode hour=$hour",
+                        expectedDaylight,
+                        spec.isDaylight
+                    )
+                }
             }
         }
     }

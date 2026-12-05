@@ -287,8 +287,6 @@ fun CockpitRoot(viewModel: CockpitViewModel) {
 
     QuickCockpitTheme(
         settings = settings,
-        illuminationOn = vehicleState.isIlluminationOn,
-        hasLiveIlluminationSignal = hasLiveIlluminationSignal,
         hourOfDay = currentHourOfDay
     ) {
         Scaffold(

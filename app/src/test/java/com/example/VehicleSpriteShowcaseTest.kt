@@ -311,7 +311,7 @@ class VehicleSpriteShowcaseTest {
 
         composeRule.setContent {
             val s = settingsState
-            QuickCockpitTheme(settings = s, illuminationOn = s.dayNightMode == DayNightMode.NIGHT) {
+            QuickCockpitTheme(settings = s) {
                 if (!showDetails) {
                     DashboardScreen(
                         vehicleState = state,

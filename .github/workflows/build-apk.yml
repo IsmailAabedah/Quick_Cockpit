@@ -7,53 +7,16 @@ on:
     branches: [ main, master ]
   workflow_dispatch:
 
-# A new commit on the same PR supersedes its previous diagnostic/build run.
+# Supersede older runs for the same PR/branch when a newer commit arrives.
 concurrency:
   group: quick-cockpit-android-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
-  unit-tests:
-    name: Unit tests - ${{ matrix.group }}
+  build:
+    name: Build APK
     runs-on: ubuntu-latest
-    timeout-minutes: 15
-    strategy:
-      fail-fast: false
-      max-parallel: 3
-      matrix:
-        include:
-          - group: core
-            test_filters: >-
-              --tests com.example.AppDrawerFilterTest
-              --tests com.example.CanSignalDecoderTest
-              --tests com.example.ExampleUnitTest
-              --tests com.example.FuelAnalyticsCalculatorTest
-              --tests com.example.GpsFreshnessPolicyTest
-              --tests com.example.GpsSpeedEvaluatorTest
-              --tests com.example.MaintenanceSchedulePolicyTest
-              --tests com.example.MediaHubPolicyTest
-              --tests com.example.NavigationRepositoryTest
-              --tests com.example.NavigationUiStringsTest
-              --tests com.example.TpmsHistoryPolicyTest
-              --tests com.example.TripAverageSpeedCalculatorTest
-              --tests com.example.TripDistanceCalculatorTest
-          - group: compose-ui
-            test_filters: >-
-              --tests com.example.CockpitTwelveFixesTest
-              --tests com.example.CockpitUiRedesignTest
-              --tests com.example.ExampleRobolectricTest
-              --tests com.example.PhaseFourImprovementsTest
-              --tests com.example.SettingsRedesignTest
-              --tests com.example.VehicleSpriteShowcaseTest
-          - group: vehicle-alerts-mcu
-            # Run this Robolectric class as a unit. Filtering individual test-method
-            # display names caused the runner to stall before reporting test events.
-            test_filters: >-
-              --tests com.example.VehicleAlertFreshnessTest
-              --tests com.example.VehicleLogicAndMcuTest
-
-    env:
-      JAVA_TOOL_OPTIONS: -Djava.awt.headless=true
+    timeout-minutes: 20
 
     steps:
       - name: Checkout repository
@@ -75,75 +38,32 @@ jobs:
           if [ -f debug.keystore.base64 ]; then
             base64 -d debug.keystore.base64 > debug.keystore
           elif [ ! -f debug.keystore ]; then
-            keytool -genkeypair -v -keystore debug.keystore -storepass android -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
+            keytool -genkeypair -v \
+              -keystore debug.keystore \
+              -storepass android \
+              -alias androiddebugkey \
+              -keypass android \
+              -keyalg RSA \
+              -keysize 2048 \
+              -validity 10000 \
+              -dname "CN=Android Debug,O=Android,C=US"
           fi
 
-      - name: Run ${{ matrix.group }} unit tests
-        timeout-minutes: 12
+      - name: Run unit tests and build Debug APK
+        timeout-minutes: 17
+        env:
+          JAVA_TOOL_OPTIONS: -Djava.awt.headless=true
         run: |
           set -euo pipefail
-          echo "TEST_GROUP_BEGIN=${{ matrix.group }}"
+          echo "UNIT_TESTS_AND_APK_BUILD_BEGIN"
           date -u
           if [ -f ./gradlew ]; then
             chmod +x ./gradlew
-            ./gradlew :app:testDebugUnitTest ${{ matrix.test_filters }} --stacktrace --console=plain --info
+            ./gradlew :app:testDebugUnitTest :app:assembleDebug --stacktrace --console=plain --info
           else
-            gradle :app:testDebugUnitTest ${{ matrix.test_filters }} --stacktrace --console=plain --info
+            gradle :app:testDebugUnitTest :app:assembleDebug --stacktrace --console=plain --info
           fi
-          echo "TEST_GROUP_COMPLETE=${{ matrix.group }}"
-
-      - name: Upload unit test reports on failure
-        if: failure()
-        uses: actions/upload-artifact@v7
-        with:
-          name: quick-cockpit-unit-test-reports-${{ matrix.group }}
-          path: |
-            app/build/reports/tests/testDebugUnitTest/**
-            app/build/test-results/testDebugUnitTest/**
-          if-no-files-found: warn
-          retention-days: 7
-
-  assemble-apk:
-    name: Assemble and verify Debug APK
-    runs-on: ubuntu-latest
-    needs: unit-tests
-    timeout-minutes: 15
-    env:
-      JAVA_TOOL_OPTIONS: -Djava.awt.headless=true
-
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@v5
-
-      - name: Set up JDK 21
-        uses: actions/setup-java@v6
-        with:
-          distribution: temurin
-          java-version: '21'
-
-      - name: Set up Gradle
-        uses: gradle/actions/setup-gradle@v6
-        with:
-          gradle-version: '9.3.1'
-
-      - name: Prepare debug keystore
-        run: |
-          if [ -f debug.keystore.base64 ]; then
-            base64 -d debug.keystore.base64 > debug.keystore
-          elif [ ! -f debug.keystore ]; then
-            keytool -genkeypair -v -keystore debug.keystore -storepass android -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
-          fi
-
-      - name: Assemble Debug APK
-        timeout-minutes: 10
-        run: |
-          set -euo pipefail
-          if [ -f ./gradlew ]; then
-            chmod +x ./gradlew
-            ./gradlew :app:assembleDebug --stacktrace --console=plain --info
-          else
-            gradle :app:assembleDebug --stacktrace --console=plain --info
-          fi
+          echo "UNIT_TESTS_AND_APK_BUILD_COMPLETE"
 
       - name: Verify APK
         run: |

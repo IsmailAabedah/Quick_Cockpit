@@ -164,7 +164,7 @@ class SettingsRepository(
     private fun publishSnapshot(snapshot: LauncherSettings, sequence: Long) {
         synchronized(cacheLock) {
             val cachedSequence = fastCache.getLong("write_seq", 0L)
-            if (sequence >= cachedSequence) {
+            if (shouldPublishSettingsSnapshot(sequence, cachedSequence)) {
                 writeFastCache(snapshot, sequence)
                 _settingsState.value = snapshot
             }
@@ -298,7 +298,7 @@ class SettingsRepository(
             val cur = readFromPreferences(prefs)
             val next = transform(cur)
             nextSnapshot = next
-            nextSeq = (prefs[Keys.WRITE_SEQ] ?: 0L) + 1L
+            nextSeq = nextSettingsWriteSequence(prefs[Keys.WRITE_SEQ] ?: 0L)
             prefs[Keys.WRITE_SEQ] = nextSeq
             prefs[Keys.LAYOUT] = next.layout.name
             prefs[Keys.PALETTE] = next.palette.name
@@ -468,7 +468,7 @@ class SettingsRepository(
 
         var newSequence = 0L
         context.cockpitDataStore.edit { prefs ->
-            newSequence = (prefs[Keys.WRITE_SEQ] ?: 0L) + 1L
+            newSequence = nextSettingsWriteSequence(prefs[Keys.WRITE_SEQ] ?: 0L)
             prefs.clear()
             parsed.forEach { (name, typed) ->
                 val (type, value) = typed
@@ -503,7 +503,7 @@ class SettingsRepository(
     suspend fun resetDefaults() {
         var resetSequence = 0L
         context.cockpitDataStore.edit { prefs ->
-            resetSequence = (prefs[Keys.WRITE_SEQ] ?: 0L) + 1L
+            resetSequence = nextSettingsWriteSequence(prefs[Keys.WRITE_SEQ] ?: 0L)
             prefs.clear()
             prefs[Keys.WRITE_SEQ] = resetSequence
         }

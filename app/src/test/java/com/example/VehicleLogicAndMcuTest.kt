@@ -626,7 +626,7 @@ class VehicleLogicAndMcuTest {
     }
 
     @Test
-    fun \`MCU nested JSON wrapper parses off and result strings\`() {
+    fun `MCU nested JSON wrapper parses off and result strings`() {
         val diag = DiagnosticCenter()
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
         try {

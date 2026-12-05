@@ -400,10 +400,17 @@ class CanRepository(
         backoffMs = (backoffMs * 2L).coerceAtMost(RECONNECT_MAX_BACKOFF_MS)
         reconnectJob = scope.launch(ioDispatcher) {
             delay(waitMs)
-            if (!started || canBinder?.isBinderAlive == true) return@launch
+            if (!started || canBinder?.isBinderAlive == true) {
+                reconnectJob = null
+                return@launch
+            }
             bindTimeoutJob?.cancel()
             bindTimeoutJob = null
             unbindConnectionIfRequested()
+            // Clear the job reference before attempting the bind. A failed bind can then
+            // schedule the next exponential-backoff retry instead of mistaking this job
+            // for another pending reconnect and silently stopping after one attempt.
+            reconnectJob = null
             bindServiceInternal()
         }
     }

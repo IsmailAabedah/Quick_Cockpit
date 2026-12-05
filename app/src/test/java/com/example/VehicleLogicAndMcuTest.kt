@@ -14,7 +14,8 @@ import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import com.example.alerts.AlertEngine
 import com.example.alerts.ArabicAudioClip
-import com.example.alerts.ArabicAudioManager
+import com.example.alerts.AlertAudioOutput
+import com.example.model.AlertVoicePersona
 import com.example.data.AppDatabase
 import com.example.data.MaintenanceRepository
 import com.example.media.BluetoothRepository
@@ -195,7 +196,7 @@ class VehicleLogicAndMcuTest {
         val diag = DiagnosticCenter()
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
         val db = Room.inMemoryDatabaseBuilder(ctx, AppDatabase::class.java).allowMainThreadQueries().build()
-        val audio = ArabicAudioManager(ctx, scope, diag)
+        val audio = RecordingAlertAudioOutput()
         val engine = AlertEngine(audio, db.alertHistoryDao(), scope)
 
         val movingOpenState = VehicleState(
@@ -243,7 +244,7 @@ class VehicleLogicAndMcuTest {
         val diag = DiagnosticCenter()
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
         val db = Room.inMemoryDatabaseBuilder(ctx, AppDatabase::class.java).allowMainThreadQueries().build()
-        val audio = ArabicAudioManager(ctx, scope, diag)
+        val audio = RecordingAlertAudioOutput()
         val engine = AlertEngine(audio, db.alertHistoryDao(), scope)
         val settings = LauncherSettings(
             voiceAlertsEnabled = true,
@@ -316,7 +317,7 @@ class VehicleLogicAndMcuTest {
         val diag = DiagnosticCenter()
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
         val db = Room.inMemoryDatabaseBuilder(ctx, AppDatabase::class.java).allowMainThreadQueries().build()
-        val audio = ArabicAudioManager(ctx, scope, diag)
+        val audio = RecordingAlertAudioOutput()
         val engine = AlertEngine(audio, db.alertHistoryDao(), scope)
         val settings = LauncherSettings(
             voiceAlertsEnabled = true,
@@ -765,7 +766,7 @@ class VehicleLogicAndMcuTest {
         val diag = DiagnosticCenter()
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
         val db = Room.inMemoryDatabaseBuilder(ctx, AppDatabase::class.java).allowMainThreadQueries().build()
-        val audio = ArabicAudioManager(ctx, scope, diag)
+        val audio = RecordingAlertAudioOutput()
         val engine = AlertEngine(audio, db.alertHistoryDao(), scope)
         val settings = LauncherSettings(
             voiceAlertsEnabled = true,
@@ -824,7 +825,7 @@ class VehicleLogicAndMcuTest {
         val diag = DiagnosticCenter()
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
         val db = Room.inMemoryDatabaseBuilder(ctx, AppDatabase::class.java).allowMainThreadQueries().build()
-        val audio = ArabicAudioManager(ctx, scope, diag)
+        val audio = RecordingAlertAudioOutput()
         val engine = AlertEngine(audio, db.alertHistoryDao(), scope)
         val settings = LauncherSettings(
             voiceAlertsEnabled = false,
@@ -1200,4 +1201,33 @@ class FakeZhonghongMediaProvider : ContentProvider() {
     override fun insert(uri: Uri, values: ContentValues?): Uri? = null
     override fun delete(uri: Uri, selection: String?, selectionArgs: Array<out String>?): Int = 0
     override fun update(uri: Uri, values: ContentValues?, selection: String?, selectionArgs: Array<out String>?): Int = 0
+}
+
+/**
+ * Recording audio output for AlertEngine policy tests. These tests verify which alert is
+ * requested, not Android's MediaPlayer/TTS internals; those have dedicated audio-manager tests.
+ */
+private class RecordingAlertAudioOutput : AlertAudioOutput {
+    var playClipCalls: Int = 0
+        private set
+    var lastPlayedRawResId: Int? = null
+        private set
+    private var playbackActive: Boolean = false
+
+    override fun playAlertClip(
+        clip: ArabicAudioClip,
+        volumePercent: Int,
+        speechRate: Float,
+        voicePersona: AlertVoicePersona
+    ) {
+        playClipCalls += 1
+        lastPlayedRawResId = clip.rawResIdFor(voicePersona)
+        playbackActive = true
+    }
+
+    override fun isPlaybackActive(): Boolean = playbackActive
+
+    fun releasePlayerAndFocus() {
+        playbackActive = false
+    }
 }

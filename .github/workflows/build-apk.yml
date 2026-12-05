@@ -12,17 +12,17 @@ on:
 # Isolate each commit so a stale, unresponsive runner from an older commit
 # cannot hold the concurrency slot needed by the diagnostic run.
 concurrency:
-  group: quick-cockpit-android-${{ github.sha }}
+  group: quick-cockpit-android-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 
 jobs:
   unit-tests:
     name: Unit tests - ${{ matrix.group }}
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 12
     strategy:
       fail-fast: false
-      max-parallel: 3
+      max-parallel: 4
       matrix:
         include:
           - group: core
@@ -48,9 +48,11 @@ jobs:
               --tests com.example.PhaseFourImprovementsTest
               --tests com.example.SettingsRedesignTest
               --tests com.example.VehicleSpriteShowcaseTest
-          - group: vehicle-mcu
+          - group: vehicle-alert-freshness
             test_filters: >-
               --tests com.example.VehicleAlertFreshnessTest
+          - group: vehicle-logic-mcu
+            test_filters: >-
               --tests com.example.VehicleLogicAndMcuTest
 
     env:
@@ -80,7 +82,7 @@ jobs:
           fi
 
       - name: Run ${{ matrix.group }} unit tests
-        timeout-minutes: 18
+        timeout-minutes: 8
         run: |
           echo "Starting isolated unit test group: ${{ matrix.group }}"
           if [ -f ./gradlew ]; then
@@ -106,7 +108,7 @@ jobs:
     name: Assemble and verify Debug APK
     runs-on: ubuntu-latest
     needs: unit-tests
-    timeout-minutes: 20
+    timeout-minutes: 15
     env:
       JAVA_TOOL_OPTIONS: -Djava.awt.headless=true
 
@@ -134,7 +136,7 @@ jobs:
           fi
 
       - name: Assemble Debug APK
-        timeout-minutes: 12
+        timeout-minutes: 10
         run: |
           if [ -f ./gradlew ]; then
             chmod +x ./gradlew

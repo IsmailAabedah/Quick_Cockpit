@@ -1,4 +1,3 @@
-
 name: Build Android APK
 
 on:
@@ -8,10 +7,19 @@ on:
     branches: [ main, master ]
   workflow_dispatch:
 
+# A newer commit on the same PR supersedes the older build instead of
+# leaving multiple Gradle jobs running against the same change.
+concurrency:
+  group: quick-cockpit-android-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
 jobs:
   build:
-    name: Build APK
+    name: Test and Build APK
     runs-on: ubuntu-latest
+    timeout-minutes: 35
+    env:
+      JAVA_TOOL_OPTIONS: -Djava.awt.headless=true
 
     steps:
       - name: Checkout repository
@@ -33,26 +41,45 @@ jobs:
           if [ -f debug.keystore.base64 ]; then
             base64 -d debug.keystore.base64 > debug.keystore
           elif [ ! -f debug.keystore ]; then
-            keytool -genkeypair -v \
-              -keystore debug.keystore \
-              -storepass android \
-              -alias androiddebugkey \
-              -keypass android \
-              -keyalg RSA \
-              -keysize 2048 \
-              -validity 10000 \
+            keytool -genkeypair -v \\
+              -keystore debug.keystore \\
+              -storepass android \\
+              -alias androiddebugkey \\
+              -keypass android \\
+              -keyalg RSA \\
+              -keysize 2048 \\
+              -validity 10000 \\
               -dname "CN=Android Debug,O=Android,C=US"
           fi
 
-      - name: Run unit tests and build Debug APK
-        env:
-          JAVA_TOOL_OPTIONS: -Djava.awt.headless=true
+      - name: Run JVM unit tests
+        timeout-minutes: 20
         run: |
           if [ -f ./gradlew ]; then
             chmod +x ./gradlew
-            ./gradlew :app:testDebugUnitTest :app:assembleDebug --stacktrace
+            ./gradlew :app:testDebugUnitTest --stacktrace --console=plain --info
           else
-            gradle :app:testDebugUnitTest :app:assembleDebug --stacktrace
+            gradle :app:testDebugUnitTest --stacktrace --console=plain --info
+          fi
+
+      - name: Upload unit test reports on failure
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: quick-cockpit-unit-test-reports
+          path: |
+            app/build/reports/tests/testDebugUnitTest/**
+            app/build/test-results/testDebugUnitTest/**
+          if-no-files-found: warn
+          retention-days: 7
+
+      - name: Assemble Debug APK
+        timeout-minutes: 10
+        run: |
+          if [ -f ./gradlew ]; then
+            ./gradlew :app:assembleDebug --stacktrace --console=plain --info
+          else
+            gradle :app:assembleDebug --stacktrace --console=plain --info
           fi
 
       - name: Verify APK

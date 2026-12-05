@@ -7,19 +7,16 @@ on:
     branches: [ main, master ]
   workflow_dispatch:
 
-# Give every commit its own group so an orphaned runner from an older revision
-# cannot block a diagnostic run for the latest revision.
 concurrency:
-  group: quick-cockpit-android-${{ github.sha }}
+  group: quick-cockpit-android-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
-  runner-health:
-    name: CI runner and Gradle smoke test
+  build:
+    name: Build APK
     runs-on: ubuntu-latest
-    timeout-minutes: 5
-    env:
-      JAVA_TOOL_OPTIONS: -Djava.awt.headless=true
+    timeout-minutes: 20
+
     steps:
       - name: Checkout repository
         uses: actions/checkout@v5
@@ -35,189 +32,33 @@ jobs:
         with:
           gradle-version: '9.3.1'
 
-      - name: Verify runner and Gradle can finish a configuration
-        timeout-minutes: 3
+      - name: Prepare debug keystore
+        run: |
+          if [ -f debug.keystore.base64 ]; then
+            base64 -d debug.keystore.base64 > debug.keystore
+          elif [ ! -f debug.keystore ]; then
+            keytool -genkeypair -v \
+              -keystore debug.keystore \
+              -storepass android \
+              -alias androiddebugkey \
+              -keypass android \
+              -keyalg RSA \
+              -keysize 2048 \
+              -validity 10000 \
+              -dname "CN=Android Debug,O=Android,C=US"
+          fi
+
+      - name: Run unit tests and build Debug APK
+        timeout-minutes: 17
+        env:
+          JAVA_TOOL_OPTIONS: -Djava.awt.headless=true
         run: |
           set -euo pipefail
-          echo "RUNNER_HEALTH_BEGIN"
-          date -u
-          uname -a
-          free -h
-          df -h /
-          gradle --version
-          timeout --signal=TERM --kill-after=20s 150s gradle --no-daemon help --stacktrace --console=plain
-          echo "RUNNER_HEALTH_COMPLETE"
-
-  unit-tests:
-    name: Unit tests - ${{ matrix.group }}
-    needs: runner-health
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    strategy:
-      fail-fast: false
-      max-parallel: 4
-      matrix:
-        include:
-          - group: core
-            test_filters: >-
-              --tests com.example.AppDrawerFilterTest
-              --tests com.example.CanSignalDecoderTest
-              --tests com.example.ExampleUnitTest
-              --tests com.example.FuelAnalyticsCalculatorTest
-              --tests com.example.GpsFreshnessPolicyTest
-              --tests com.example.GpsSpeedEvaluatorTest
-              --tests com.example.MaintenanceSchedulePolicyTest
-              --tests com.example.MediaHubPolicyTest
-              --tests com.example.NavigationRepositoryTest
-              --tests com.example.NavigationUiStringsTest
-              --tests com.example.TpmsHistoryPolicyTest
-              --tests com.example.TripAverageSpeedCalculatorTest
-              --tests com.example.TripDistanceCalculatorTest
-          - group: compose-ui
-            test_filters: >-
-              --tests com.example.CockpitTwelveFixesTest
-              --tests com.example.CockpitUiRedesignTest
-              --tests com.example.ExampleRobolectricTest
-              --tests com.example.PhaseFourImprovementsTest
-              --tests com.example.SettingsRedesignTest
-              --tests com.example.VehicleSpriteShowcaseTest
-          - group: vehicle-alert-freshness
-            test_filters: >-
-              --tests com.example.VehicleAlertFreshnessTest
-          - group: vehicle-evaluation
-            test_filters: >-
-              --tests 'com.example.VehicleLogicAndMcuTest.shutdown debounce ignores 800ms cranking transient and confirms at 2000ms'
-              --tests 'com.example.VehicleLogicAndMcuTest.engine running stays RUNNING when exterior headlights dim DRL and anti-theft is 0'
-              --tests 'com.example.VehicleLogicAndMcuTest.evaluateDriverSeatbelt requires frame 564 non-null, uses 0=BUCKLED 1=UNBUCKLED, and supports inversion'
-              --tests 'com.example.VehicleLogicAndMcuTest.blink window sustains indicator between flashes'
-              --tests 'com.example.VehicleLogicAndMcuTest.speed falls back to GPS after 5s CAN zero while moving'
-              --tests 'com.example.VehicleLogicAndMcuTest.gear transitions preserve valid gear briefly instead of jumping to unknown'
-              --tests 'com.example.VehicleLogicAndMcuTest.BCM vs ICM odometer mismatch triggers warning above tolerance'
-              --tests 'com.example.VehicleLogicAndMcuTest.AM frequency bitwise encoder packs band 3 at bits 14-15'
-              --tests 'com.example.VehicleLogicAndMcuTest.factory Settings_System maintenance parser computes remaining km'
-              --tests 'com.example.VehicleLogicAndMcuTest.circuit breaker opens after repeated failures and resets after cooldown'
-              --tests 'com.example.VehicleLogicAndMcuTest.NumeralFormatter converts Arabic-Indic digits and Jalali dates'
-              --tests 'com.example.VehicleLogicAndMcuTest.ExperimentalRemoteKeyDetector stays disabled by default and triggers only after door cycle and sensitivity'
-          - group: vehicle-tpms-cache
-            test_filters: >-
-              --tests 'com.example.VehicleLogicAndMcuTest.TpmsCacheStore persists valid wheels and merges cached readings on RF dropout'
-          - group: alert-dangerous-driving
-            test_filters: >-
-              --tests 'com.example.VehicleLogicAndMcuTest.AlertEngine dangerous driving triggers only when CAN is fresh and respects disable toggle'
-          - group: alert-door-trunk-repeat
-            test_filters: >-
-              --tests 'com.example.VehicleLogicAndMcuTest.AlertEngine repeats dangerous door and trunk alerts every 5 seconds continuously while moving'
-          - group: alert-seatbelt
-            test_filters: >-
-              --tests 'com.example.VehicleLogicAndMcuTest.AlertEngine seatbelt stays silent in P or N and triggers on drive gear or movement'
-          - group: alert-lights-left-on
-            test_filters: >-
-              --tests 'com.example.VehicleLogicAndMcuTest.AlertEngine LIGHTS_LEFT_ON triggers in OFF, ACC, and STOPPED+door-open while silent when engine running'
-          - group: alert-comprehensive-audit
-            test_filters: >-
-              --tests 'com.example.VehicleLogicAndMcuTest.AlertEngine comprehensive audit covers all doors, trunk, TPMS variants, CVT, overspeed, and remote key'
-          - group: vehicle-bluetooth-media
-            test_filters: >-
-              --tests 'com.example.VehicleLogicAndMcuTest.BluetoothRepository uses A1 80ms and A2 250ms AudioManager keys, Route B MediaController, single acquire, and zero MEDIA_BUTTON broadcasts'
-              --tests 'com.example.VehicleLogicAndMcuTest.BluetoothRepository Route B requires NotificationListenerService enabled and active com_zhonghong_bluetooth session'
-              --tests 'com.example.VehicleLogicAndMcuTest.UsbEjectGuardPolicy and Logic onSourceChanged(0,4099) protect launcher without trapping external apps'
-              --tests 'com.example.VehicleLogicAndMcuTest.UsbMediaRepository steps directly to tapped track and MediaSourceCoordinator preserves source and resumes dropped USB'
-          - group: vehicle-mcu-diagnostics
-            test_filters: >-
-              --tests 'com.example.VehicleLogicAndMcuTest.MCU nested JSON wrapper parses off and result strings'
-              --tests 'com.example.VehicleLogicAndMcuTest.SystemStateRepository deduplicates paired notifyBTPhoneState events'
-              --tests 'com.example.VehicleLogicAndMcuTest.DiagnosticCenter writes rotating logs, sanitizes VIN TUID MAC, and exports ZIP'
-              --tests com.example.VehicleLogicAndMcuTest.mcuRepositorySendsFactoryNaviVoiceStartAndStopCommandsToDomain3InOrder
-              --tests 'com.example.VehicleLogicAndMcuTest.VehicleDataCoordinator keeps CAN illumination ON even when analog isIllon reports false on resume'
-
-    env:
-      JAVA_TOOL_OPTIONS: -Djava.awt.headless=true
-
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@v5
-
-      - name: Set up JDK 21
-        uses: actions/setup-java@v6
-        with:
-          distribution: temurin
-          java-version: '21'
-
-      - name: Set up Gradle
-        uses: gradle/actions/setup-gradle@v6
-        with:
-          gradle-version: '9.3.1'
-
-      - name: Prepare debug keystore
-        run: |
-          if [ -f debug.keystore.base64 ]; then
-            base64 -d debug.keystore.base64 > debug.keystore
-          elif [ ! -f debug.keystore ]; then
-            keytool -genkeypair -v -keystore debug.keystore -storepass android -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
-          fi
-
-      - name: Run ${{ matrix.group }} unit tests
-        timeout-minutes: 6
-        run: |
-          echo "Starting isolated unit test group: ${{ matrix.group }}"
           if [ -f ./gradlew ]; then
             chmod +x ./gradlew
-            timeout --signal=TERM --kill-after=20s 300s ./gradlew :app:testDebugUnitTest ${{ matrix.test_filters }} --stacktrace --console=plain --info
+            ./gradlew :app:testDebugUnitTest :app:assembleDebug --stacktrace --console=plain
           else
-            timeout --signal=TERM --kill-after=20s 300s gradle :app:testDebugUnitTest ${{ matrix.test_filters }} --stacktrace --console=plain --info
-          fi
-          echo "Completed isolated unit test group: ${{ matrix.group }}"
-
-      - name: Upload unit test reports on failure
-        if: failure()
-        uses: actions/upload-artifact@v7
-        with:
-          name: quick-cockpit-unit-test-reports-${{ matrix.group }}
-          path: |
-            app/build/reports/tests/testDebugUnitTest/**
-            app/build/test-results/testDebugUnitTest/**
-          if-no-files-found: warn
-          retention-days: 7
-
-  assemble-apk:
-    name: Assemble and verify Debug APK
-    runs-on: ubuntu-latest
-    needs: unit-tests
-    timeout-minutes: 15
-    env:
-      JAVA_TOOL_OPTIONS: -Djava.awt.headless=true
-
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@v5
-
-      - name: Set up JDK 21
-        uses: actions/setup-java@v6
-        with:
-          distribution: temurin
-          java-version: '21'
-
-      - name: Set up Gradle
-        uses: gradle/actions/setup-gradle@v6
-        with:
-          gradle-version: '9.3.1'
-
-      - name: Prepare debug keystore
-        run: |
-          if [ -f debug.keystore.base64 ]; then
-            base64 -d debug.keystore.base64 > debug.keystore
-          elif [ ! -f debug.keystore ]; then
-            keytool -genkeypair -v -keystore debug.keystore -storepass android -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
-          fi
-
-      - name: Assemble Debug APK
-        timeout-minutes: 10
-        run: |
-          if [ -f ./gradlew ]; then
-            chmod +x ./gradlew
-            ./gradlew :app:assembleDebug --stacktrace --console=plain --info
-          else
-            gradle :app:assembleDebug --stacktrace --console=plain --info
+            gradle :app:testDebugUnitTest :app:assembleDebug --stacktrace --console=plain
           fi
 
       - name: Verify APK

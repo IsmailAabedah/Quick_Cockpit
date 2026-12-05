@@ -69,8 +69,6 @@ fun resolveCockpitThemeSpec(
 @Composable
 fun QuickCockpitTheme(
     settings: LauncherSettings,
-    illuminationOn: Boolean = false,
-    hasLiveIlluminationSignal: Boolean = false,
     hourOfDay: Int = Calendar.getInstance().get(Calendar.HOUR_OF_DAY),
     content: @Composable () -> Unit
 ) {
@@ -287,5 +285,5 @@ private fun buildNightScheme(palette: ThemePalette, customAccentHex: Long): Colo
 
 @Composable
 fun MyApplicationTheme(content: @Composable () -> Unit) {
-    QuickCockpitTheme(settings = LauncherSettings(), illuminationOn = false, content = content)
+    QuickCockpitTheme(settings = LauncherSettings(), content = content)
 }

@@ -56,8 +56,14 @@ jobs:
           set -euo pipefail
           echo "SETTINGS_REVISION_ISOLATED_TEST_BEGIN"
           date -u
-          chmod +x ./gradlew
-          ./gradlew :app:testDebugUnitTest \
-            --tests 'com.example.data.SettingsRepositoryRevisionTest' \
-            --stacktrace --console=plain --info
+          if [ -f ./gradlew ]; then
+            chmod +x ./gradlew
+            ./gradlew :app:testDebugUnitTest \
+              --tests 'com.example.data.SettingsRepositoryRevisionTest' \
+              --stacktrace --console=plain --info
+          else
+            gradle :app:testDebugUnitTest \
+              --tests 'com.example.data.SettingsRepositoryRevisionTest' \
+              --stacktrace --console=plain --info
+          fi
           echo "SETTINGS_REVISION_ISOLATED_TEST_COMPLETE"

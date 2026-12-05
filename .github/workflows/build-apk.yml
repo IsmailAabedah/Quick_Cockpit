@@ -7,10 +7,7 @@ on:
     branches: [ main, master ]
   workflow_dispatch:
 
-# A newer commit on the same PR supersedes the older build instead of
-# leaving multiple Gradle jobs running against the same change.
-# Isolate each commit so a stale, unresponsive runner from an older commit
-# cannot hold the concurrency slot needed by the diagnostic run.
+# Keep only one active CI run per PR; a newer revision cancels its predecessor.
 concurrency:
   group: quick-cockpit-android-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
@@ -19,10 +16,10 @@ jobs:
   unit-tests:
     name: Unit tests - ${{ matrix.group }}
     runs-on: ubuntu-latest
-    timeout-minutes: 12
+    timeout-minutes: 15
     strategy:
       fail-fast: false
-      max-parallel: 4
+      max-parallel: 7
       matrix:
         include:
           - group: core
@@ -51,9 +48,41 @@ jobs:
           - group: vehicle-alert-freshness
             test_filters: >-
               --tests com.example.VehicleAlertFreshnessTest
-          - group: vehicle-logic-mcu
+          - group: vehicle-evaluation
             test_filters: >-
-              --tests com.example.VehicleLogicAndMcuTest
+              --tests 'com.example.VehicleLogicAndMcuTest.shutdown debounce ignores 800ms cranking transient and confirms at 2000ms'
+              --tests 'com.example.VehicleLogicAndMcuTest.engine running stays RUNNING when exterior headlights dim DRL and anti-theft is 0'
+              --tests 'com.example.VehicleLogicAndMcuTest.evaluateDriverSeatbelt requires frame 564 non-null, uses 0=BUCKLED 1=UNBUCKLED, and supports inversion'
+              --tests 'com.example.VehicleLogicAndMcuTest.blink window sustains indicator between flashes'
+              --tests 'com.example.VehicleLogicAndMcuTest.speed falls back to GPS after 5s CAN zero while moving'
+              --tests 'com.example.VehicleLogicAndMcuTest.gear transitions preserve valid gear briefly instead of jumping to unknown'
+              --tests 'com.example.VehicleLogicAndMcuTest.BCM vs ICM odometer mismatch triggers warning above tolerance'
+              --tests 'com.example.VehicleLogicAndMcuTest.AM frequency bitwise encoder packs band 3 at bits 14-15'
+              --tests 'com.example.VehicleLogicAndMcuTest.factory Settings_System maintenance parser computes remaining km'
+              --tests 'com.example.VehicleLogicAndMcuTest.circuit breaker opens after repeated failures and resets after cooldown'
+              --tests 'com.example.VehicleLogicAndMcuTest.NumeralFormatter converts Arabic-Indic digits and Jalali dates'
+              --tests 'com.example.VehicleLogicAndMcuTest.ExperimentalRemoteKeyDetector stays disabled by default and triggers only after door cycle and sensitivity'
+          - group: vehicle-alert-engine
+            test_filters: >-
+              --tests 'com.example.VehicleLogicAndMcuTest.TpmsCacheStore persists valid wheels and merges cached readings on RF dropout'
+              --tests 'com.example.VehicleLogicAndMcuTest.AlertEngine dangerous driving triggers only when CAN is fresh and respects disable toggle'
+              --tests 'com.example.VehicleLogicAndMcuTest.AlertEngine repeats dangerous door and trunk alerts every 5 seconds continuously while moving'
+              --tests 'com.example.VehicleLogicAndMcuTest.AlertEngine seatbelt stays silent in P or N and triggers on drive gear or movement'
+              --tests 'com.example.VehicleLogicAndMcuTest.AlertEngine LIGHTS_LEFT_ON triggers in OFF, ACC, and STOPPED+door-open while silent when engine running'
+              --tests 'com.example.VehicleLogicAndMcuTest.AlertEngine comprehensive audit covers all doors, trunk, TPMS variants, CVT, overspeed, and remote key'
+          - group: vehicle-bluetooth-media
+            test_filters: >-
+              --tests 'com.example.VehicleLogicAndMcuTest.BluetoothRepository uses A1 80ms and A2 250ms AudioManager keys, Route B MediaController, single acquire, and zero MEDIA_BUTTON broadcasts'
+              --tests 'com.example.VehicleLogicAndMcuTest.BluetoothRepository Route B requires NotificationListenerService enabled and active com_zhonghong_bluetooth session'
+              --tests 'com.example.VehicleLogicAndMcuTest.UsbEjectGuardPolicy and Logic onSourceChanged(0,4099) protect launcher without trapping external apps'
+              --tests 'com.example.VehicleLogicAndMcuTest.UsbMediaRepository steps directly to tapped track and MediaSourceCoordinator preserves source and resumes dropped USB'
+          - group: vehicle-mcu-diagnostics
+            test_filters: >-
+              --tests 'com.example.VehicleLogicAndMcuTest.MCU nested JSON wrapper parses off and result strings'
+              --tests 'com.example.VehicleLogicAndMcuTest.SystemStateRepository deduplicates paired notifyBTPhoneState events'
+              --tests 'com.example.VehicleLogicAndMcuTest.DiagnosticCenter writes rotating logs, sanitizes VIN TUID MAC, and exports ZIP'
+              --tests com.example.VehicleLogicAndMcuTest.mcuRepositorySendsFactoryNaviVoiceStartAndStopCommandsToDomain3InOrder
+              --tests 'com.example.VehicleLogicAndMcuTest.VehicleDataCoordinator keeps CAN illumination ON even when analog isIllon reports false on resume'
 
     env:
       JAVA_TOOL_OPTIONS: -Djava.awt.headless=true
@@ -82,7 +111,7 @@ jobs:
           fi
 
       - name: Run ${{ matrix.group }} unit tests
-        timeout-minutes: 8
+        timeout-minutes: 6
         run: |
           echo "Starting isolated unit test group: ${{ matrix.group }}"
           if [ -f ./gradlew ]; then

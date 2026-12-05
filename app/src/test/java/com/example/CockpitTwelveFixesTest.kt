@@ -236,7 +236,7 @@ class CockpitTwelveFixesTest {
     }
 
     @Test
-    fun arabicAudioManagerInvokesDuckCallbackDuringAlertClip() {
+    fun arabicAudioManagerSignalsNativeNavigationDuckWithoutChangingAndroidMusicVolume() {
         val ctx = ApplicationProvider.getApplicationContext<Context>()
         val audioManager = ctx.getSystemService(Context.AUDIO_SERVICE) as AudioManager
         val maxMusic = audioManager.getStreamMaxVolume(AudioManager.STREAM_MUSIC).coerceAtLeast(10)
@@ -255,18 +255,17 @@ class CockpitTwelveFixesTest {
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
         val audio = ArabicAudioManager(ctx, scope, diag, Dispatchers.Unconfined)
         val events = mutableListOf<Boolean>()
-        audio.onExternalSourceDuckChanged = { events.add(it) }
+        audio.onNavigationVoiceStateChanged = { active -> events.add(active) }
 
         try {
             audio.playClip(ArabicAudioClip.OVERSPEED, 85)
-            // Dispatchers.Unconfined runs playClip setup synchronously before MainLooper drains playback completion
+            // Voice playback immediately requests the factory NAVI_VOICE start state.
             assertTrue(events.contains(true))
             assertTrue(audio.isDuckingActive)
             assertTrue(audio.isPlaybackActive())
-            assertTrue(audio.isMusicStreamDucked)
+            assertFalse(audio.isMusicStreamDucked)
+            assertEquals(initialMusic, audioManager.getStreamVolume(AudioManager.STREAM_MUSIC))
             assertTrue(audio.lastAlertStreamType != AudioManager.STREAM_MUSIC)
-            // STREAM_MUSIC must drop substantially while alert stream stays loud (never lowered)
-            assertTrue(audioManager.getStreamVolume(AudioManager.STREAM_MUSIC) < initialMusic)
             assertEquals(maxAlarm, audioManager.getStreamVolume(AudioManager.STREAM_ALARM))
 
             audio.releasePlayerAndFocus()

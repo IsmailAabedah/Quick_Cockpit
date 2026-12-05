@@ -9,8 +9,10 @@ on:
 
 # A newer commit on the same PR supersedes the older build instead of
 # leaving multiple Gradle jobs running against the same change.
+# Isolate each commit so a stale, unresponsive runner from an older commit
+# cannot hold the concurrency slot needed by the diagnostic run.
 concurrency:
-  group: quick-cockpit-android-${{ github.event.pull_request.number || github.ref }}
+  group: quick-cockpit-android-${{ github.sha }}
   cancel-in-progress: true
 
 jobs:

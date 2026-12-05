@@ -14,7 +14,8 @@ import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import com.example.alerts.AlertEngine
 import com.example.alerts.ArabicAudioClip
-import com.example.alerts.ArabicAudioManager
+import com.example.alerts.AlertAudioOutput
+import com.example.model.AlertVoicePersona
 import com.example.data.AppDatabase
 import com.example.data.MaintenanceRepository
 import com.example.media.BluetoothRepository
@@ -195,7 +196,7 @@ class VehicleLogicAndMcuTest {
         val diag = DiagnosticCenter()
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
         val db = Room.inMemoryDatabaseBuilder(ctx, AppDatabase::class.java).allowMainThreadQueries().build()
-        val audio = ArabicAudioManager(ctx, scope, diag)
+        val audio = RecordingAlertAudioOutput()
         val engine = AlertEngine(audio, db.alertHistoryDao(), scope)
 
         val movingOpenState = VehicleState(
@@ -243,7 +244,7 @@ class VehicleLogicAndMcuTest {
         val diag = DiagnosticCenter()
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
         val db = Room.inMemoryDatabaseBuilder(ctx, AppDatabase::class.java).allowMainThreadQueries().build()
-        val audio = ArabicAudioManager(ctx, scope, diag)
+        val audio = RecordingAlertAudioOutput()
         val engine = AlertEngine(audio, db.alertHistoryDao(), scope)
         val settings = LauncherSettings(
             voiceAlertsEnabled = true,
@@ -316,7 +317,7 @@ class VehicleLogicAndMcuTest {
         val diag = DiagnosticCenter()
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
         val db = Room.inMemoryDatabaseBuilder(ctx, AppDatabase::class.java).allowMainThreadQueries().build()
-        val audio = ArabicAudioManager(ctx, scope, diag)
+        val audio = RecordingAlertAudioOutput()
         val engine = AlertEngine(audio, db.alertHistoryDao(), scope)
         val settings = LauncherSettings(
             voiceAlertsEnabled = true,
@@ -628,20 +629,25 @@ class VehicleLogicAndMcuTest {
     @Test
     fun `MCU nested JSON wrapper parses off and result strings`() {
         val diag = DiagnosticCenter()
-        val mcu = McuRepository(diag, CoroutineScope(SupervisorJob() + Dispatchers.Unconfined))
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
+        try {
+            val mcu = McuRepository(diag, scope)
 
-        val offJson = "{\"status\":\"off\"}\u0000".toByteArray()
-        val parsedOff = mcu.parseNestedMcuJson(offJson)
-        assertNotNull(parsedOff)
-        assertEquals("off", parsedOff!!.optString("_wrapper_status"))
+            val offJson = "{\"status\":\"off\"}\u0000".toByteArray()
+            val parsedOff = mcu.parseNestedMcuJson(offJson)
+            assertNotNull(parsedOff)
+            assertEquals("off", parsedOff!!.optString("_wrapper_status"))
 
-        val soundJson = "{\"status\":\"on\",\"result\":\"{\\\"SYS_VOL\\\":14,\\\"SYS_MUTE\\\":false}\"}\u0000".toByteArray()
-        val parsedSound = mcu.parseNestedMcuJson(soundJson)
-        assertNotNull(parsedSound)
-        assertEquals(14, parsedSound!!.optInt("SYS_VOL"))
-        assertFalse(parsedSound.optBoolean("SYS_MUTE"))
+            val soundJson = "{\"status\":\"on\",\"result\":\"{\\\"SYS_VOL\\\":14,\\\"SYS_MUTE\\\":false}\"}\u0000".toByteArray()
+            val parsedSound = mcu.parseNestedMcuJson(soundJson)
+            assertNotNull(parsedSound)
+            assertEquals(14, parsedSound!!.optInt("SYS_VOL"))
+            assertFalse(parsedSound.optBoolean("SYS_MUTE"))
+            assertTrue(scope.coroutineContext[kotlinx.coroutines.Job]?.children?.none() == true)
+        } finally {
+            scope.cancel()
+        }
     }
-
     @Test
     fun `AM frequency bitwise encoder packs band 3 at bits 14-15`() {
         assertEquals(50052, RadioRepository.encodeAmFrequency(900))
@@ -760,7 +766,7 @@ class VehicleLogicAndMcuTest {
         val diag = DiagnosticCenter()
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
         val db = Room.inMemoryDatabaseBuilder(ctx, AppDatabase::class.java).allowMainThreadQueries().build()
-        val audio = ArabicAudioManager(ctx, scope, diag)
+        val audio = RecordingAlertAudioOutput()
         val engine = AlertEngine(audio, db.alertHistoryDao(), scope)
         val settings = LauncherSettings(
             voiceAlertsEnabled = true,
@@ -819,7 +825,7 @@ class VehicleLogicAndMcuTest {
         val diag = DiagnosticCenter()
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
         val db = Room.inMemoryDatabaseBuilder(ctx, AppDatabase::class.java).allowMainThreadQueries().build()
-        val audio = ArabicAudioManager(ctx, scope, diag)
+        val audio = RecordingAlertAudioOutput()
         val engine = AlertEngine(audio, db.alertHistoryDao(), scope)
         val settings = LauncherSettings(
             voiceAlertsEnabled = false,
@@ -897,8 +903,8 @@ class VehicleLogicAndMcuTest {
     }
 
     @Test
-    fun `McuRepository ducking never modifies SYS_VOL and only ducks SYS_BTVOL for hardware Bluetooth`() = runBlocking {
-        val sentPayloads = mutableListOf<String>()
+    fun mcuRepositorySendsFactoryNaviVoiceStartAndStopCommandsToDomain3InOrder() = runBlocking {
+        val sentCommands = mutableListOf<Pair<Int, String>>()
         val fakeMcuBinder = object : android.os.Binder() {
             override fun onTransact(code: Int, data: android.os.Parcel, reply: android.os.Parcel?, flags: Int): Boolean {
                 if (code == McuRepository.TX_OBTAIN_INFO) {
@@ -917,10 +923,10 @@ class VehicleLogicAndMcuTest {
                     return true
                 } else if (code == McuRepository.TX_SEND_INFO) {
                     data.enforceInterface(McuRepository.INTERFACE_DESCRIPTOR)
-                    data.readInt()
+                    val domain = data.readInt()
                     data.readInt()
                     val payloadBytes = data.createByteArray() ?: ByteArray(0)
-                    sentPayloads.add(String(payloadBytes))
+                    sentCommands.add(domain to String(payloadBytes))
                     reply?.writeInt(1)
                     return true
                 }
@@ -931,25 +937,24 @@ class VehicleLogicAndMcuTest {
         val diag = DiagnosticCenter()
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
         val mcu = McuRepository(diag, scope, Dispatchers.Unconfined)
+        assertTrue("Repository construction must not leave an idle worker coroutine", scope.coroutineContext[kotlinx.coroutines.Job]?.children?.none() == true)
 
-        // Inject fake binder via reflection to verify exact MCU commands without SystemProperties
+        // Inject the fake Binder and verify the vendor command without a live vehicle test.
         val field = McuRepository::class.java.getDeclaredField("mcuBinder").apply { isAccessible = true }
         field.set(mcu, fakeMcuBinder)
         assertTrue(mcu.readDomain2Sound())
 
-        // Android USB/Video sources must NOT touch SYS_VOL or SYS_BTVOL (Android AudioFocus handles ducking)
-        assertFalse(mcu.setDuckingActive(true, MediaSourceType.USB_MUSIC))
-        assertFalse(mcu.setDuckingActive(true, MediaSourceType.RADIO))
-        assertTrue(sentPayloads.isEmpty())
+        mcu.setNavigationVoiceActive(true)
+        mcu.setNavigationVoiceActive(false)
 
-        // Hardware Bluetooth source ducks SYS_BTVOL only and restores SYS_BTVOL, never touching SYS_VOL
-        assertTrue(mcu.setDuckingActive(true, MediaSourceType.BLUETOOTH_MUSIC))
-        assertTrue(sentPayloads.last().contains("\"SYS_BTVOL\":6"))
-        assertTrue(sentPayloads.none { it.contains("SYS_VOL") })
-
-        assertTrue(mcu.setDuckingActive(false, MediaSourceType.BLUETOOTH_MUSIC))
-        assertTrue(sentPayloads.last().contains("\"SYS_BTVOL\":15"))
-        assertTrue(sentPayloads.none { it.contains("SYS_VOL") })
+        assertEquals(
+            listOf(
+                McuRepository.DOMAIN_SYSTEM_STATE to "{\"NAVI_VOICE\":1}",
+                McuRepository.DOMAIN_SYSTEM_STATE to "{\"NAVI_VOICE\":0}"
+            ),
+            sentCommands
+        )
+        assertTrue(sentCommands.none { it.second.contains("SYS_VOL") || it.second.contains("SYS_BTVOL") })
 
         scope.cancel()
     }
@@ -1196,4 +1201,33 @@ class FakeZhonghongMediaProvider : ContentProvider() {
     override fun insert(uri: Uri, values: ContentValues?): Uri? = null
     override fun delete(uri: Uri, selection: String?, selectionArgs: Array<out String>?): Int = 0
     override fun update(uri: Uri, values: ContentValues?, selection: String?, selectionArgs: Array<out String>?): Int = 0
+}
+
+/**
+ * Recording audio output for AlertEngine policy tests. These tests verify which alert is
+ * requested, not Android's MediaPlayer/TTS internals; those have dedicated audio-manager tests.
+ */
+private class RecordingAlertAudioOutput : AlertAudioOutput {
+    var playClipCalls: Int = 0
+        private set
+    var lastPlayedRawResId: Int? = null
+        private set
+    private var playbackActive: Boolean = false
+
+    override fun playAlertClip(
+        clip: ArabicAudioClip,
+        volumePercent: Int,
+        speechRate: Float,
+        voicePersona: AlertVoicePersona
+    ) {
+        playClipCalls += 1
+        lastPlayedRawResId = clip.rawResIdFor(voicePersona)
+        playbackActive = true
+    }
+
+    override fun isPlaybackActive(): Boolean = playbackActive
+
+    fun releasePlayerAndFocus() {
+        playbackActive = false
+    }
 }

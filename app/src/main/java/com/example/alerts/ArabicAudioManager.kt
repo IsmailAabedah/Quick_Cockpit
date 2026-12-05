@@ -174,9 +174,10 @@ class ArabicAudioManager(
     private val scope: CoroutineScope,
     private val diagnostics: DiagnosticCenter? = null,
     private val mainDispatcher: CoroutineDispatcher = Dispatchers.Main
-) {
+) : AlertAudioOutput {
     companion object {
         const val STREAM_NAVI = 10
+        const val NAVI_STOP_GRACE_MS = 500L
     }
 
     private val audioManager: AudioManager by lazy {
@@ -196,9 +197,12 @@ class ArabicAudioManager(
     private var activeFocusRequest: AudioFocusRequest? = null
     private val focusChangeListener = AudioManager.OnAudioFocusChangeListener { }
     private var duckSafetyJob: Job? = null
+    private var duckReleaseJob: Job? = null
+    @Volatile
+    private var playbackGeneration: Long = 0L
+    @Volatile
+    private var activeTtsUtteranceId: String? = null
 
-    private var savedPreDuckMusicVolume: Int? = null
-    private var duckedMusicTargetVolume: Int? = null
     private var savedPreBoostAlertStream: Pair<Int, Int>? = null
     private var adjustedAlertStreamTarget: Pair<Int, Int>? = null
 
@@ -221,14 +225,15 @@ class ArabicAudioManager(
     var lastPlayedPersona: AlertVoicePersona? = null
         private set
 
-    var onExternalSourceDuckChanged: ((Boolean) -> Unit)? = null
+    /** Mirrors the factory Logic app's NAVI_VOICE start/stop notifications to the MCU. */
+    var onNavigationVoiceStateChanged: ((Boolean) -> Unit)? = null
     var externalGpsMixVolumeProvider: (() -> Int?)? = null
 
     init {
         initTtsSafe()
     }
 
-    fun isPlaybackActive(): Boolean = runCatching { activePlayer?.isPlaying == true }.getOrDefault(false)
+    override fun isPlaybackActive(): Boolean = runCatching { activePlayer?.isPlaying == true }.getOrDefault(false)
 
     private fun resolveAlertStreamType(): Int {
         val mcuGpsVol = runCatching { externalGpsMixVolumeProvider?.invoke() }.getOrNull()
@@ -257,36 +262,9 @@ class ArabicAudioManager(
         }
     }
 
-    private fun duckMusicStreamIfNeeded() {
-        if (savedPreDuckMusicVolume != null) return
-        runCatching {
-            val maxMusic = audioManager.getStreamMaxVolume(AudioManager.STREAM_MUSIC)
-            val curMusic = audioManager.getStreamVolume(AudioManager.STREAM_MUSIC)
-            if (maxMusic > 0 && curMusic >= 2) {
-                val ducked = kotlin.math.round(curMusic * 0.25f).toInt().coerceIn(1, curMusic - 1)
-                savedPreDuckMusicVolume = curMusic
-                duckedMusicTargetVolume = ducked
-                audioManager.setStreamVolume(AudioManager.STREAM_MUSIC, ducked, 0)
-                isMusicStreamDucked = true
-            }
-        }
-    }
-
     private fun restoreStreamVolumes() {
-        val prevMusic = savedPreDuckMusicVolume
-        val duckedMusic = duckedMusicTargetVolume
-        savedPreDuckMusicVolume = null
-        duckedMusicTargetVolume = null
-        isMusicStreamDucked = false
-        if (prevMusic != null) {
-            runCatching {
-                val cur = audioManager.getStreamVolume(AudioManager.STREAM_MUSIC)
-                if (duckedMusic == null || cur == duckedMusic) {
-                    audioManager.setStreamVolume(AudioManager.STREAM_MUSIC, prevMusic, 0)
-                }
-            }
-        }
-
+        // Restore only the temporary guidance-stream boost if it is still at our target.
+        // STREAM_MUSIC belongs to the active source and is never rewritten by this alert engine.
         val prevAlert = savedPreBoostAlertStream
         val targetAlert = adjustedAlertStreamTarget
         savedPreBoostAlertStream = null
@@ -321,15 +299,22 @@ class ArabicAudioManager(
                     engine.setSpeechRate((lastPlayedSpeechRate * 1.22f).coerceIn(0.95f, 2.0f))
                     engine.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
                         override fun onStart(utteranceId: String?) {}
+
                         override fun onDone(utteranceId: String?) {
-                            abandonFocus()
+                            finishTtsUtterance(utteranceId)
                         }
+
                         @Deprecated("Deprecated in Java")
                         override fun onError(utteranceId: String?) {
-                            abandonFocus()
+                            finishTtsUtterance(utteranceId)
                         }
+
                         override fun onError(utteranceId: String?, errorCode: Int) {
-                            abandonFocus()
+                            finishTtsUtterance(utteranceId)
+                        }
+
+                        override fun onStop(utteranceId: String?, interrupted: Boolean) {
+                            finishTtsUtterance(utteranceId)
                         }
                     })
                     systemArabicTtsAvailable = true
@@ -347,6 +332,15 @@ class ArabicAudioManager(
         }
     }
 
+    override fun playAlertClip(
+        clip: ArabicAudioClip,
+        volumePercent: Int,
+        speechRate: Float,
+        voicePersona: AlertVoicePersona
+    ) {
+        playClip(clip, volumePercent, speechRate, voicePersona)
+    }
+
     fun playClip(
         clip: ArabicAudioClip,
         volumePercent: Int,
@@ -360,49 +354,52 @@ class ArabicAudioManager(
         lastPlayedPersona = voicePersona
         lastPlayedRawResId = rawResId
         scope.launch(mainDispatcher) {
-            stopCurrentPlayerOnly()
+            val playbackToken = beginPlaybackSession()
             val vol = (volumePercent.coerceIn(0, 100) / 100f)
             val chosenStream = resolveAlertStreamType()
             lastAlertStreamType = chosenStream
             ensureAlertStreamAudible(chosenStream, vol)
-            requestTransientDuckFocus(clampedRate, chosenStream)
+            requestTransientDuckFocus(playbackToken, clampedRate, chosenStream)
 
-            // Play the pre-bundled natural AI neural Arabic spoken clip first on an isolated
-            // stream (STREAM_NAVI or STREAM_ALARM) so STREAM_MUSIC ducking never attenuates alerts.
-            if (playRawClipInternal(rawResId, vol, clampedRate, chosenStream)) {
+            // Bundled Arabic speech uses the factory navigation stream. NAVI_VOICE is sent to
+            // the MCU for this same session so hardware radio/USB/BT music uses its native mixer.
+            if (playRawClipInternal(rawResId, vol, clampedRate, chosenStream, playbackToken)) {
                 return@launch
             }
 
-            // Secondary fallback to Android Arabic TTS on the isolated alert stream
+            // Keep fallback TTS on the same guidance stream as the bundled clips.
             val engine = tts
             if (systemArabicTtsAvailable && engine != null) {
+                val utteranceId = UUID.randomUUID().toString()
                 try {
                     engine.setSpeechRate((clampedRate * 1.22f).coerceIn(0.95f, 2.0f))
-                    val ttsStream = if (chosenStream == STREAM_NAVI) AudioManager.STREAM_ALARM else chosenStream
                     val params = Bundle().apply {
                         putFloat(TextToSpeech.Engine.KEY_PARAM_VOLUME, vol)
-                        putString(TextToSpeech.Engine.KEY_PARAM_STREAM, ttsStream.toString())
+                        putString(TextToSpeech.Engine.KEY_PARAM_STREAM, chosenStream.toString())
                     }
-                    if (engine.speak(clip.spokenTextAr, TextToSpeech.QUEUE_FLUSH, params, UUID.randomUUID().toString()) == TextToSpeech.SUCCESS) {
+                    activeTtsUtteranceId = utteranceId
+                    if (engine.speak(clip.spokenTextAr, TextToSpeech.QUEUE_FLUSH, params, utteranceId) == TextToSpeech.SUCCESS) {
                         return@launch
                     }
+                    activeTtsUtteranceId = null
                 } catch (_: Throwable) {
+                    activeTtsUtteranceId = null
                 }
             }
-            abandonFocus()
+            finishPlayback(playbackToken)
         }
     }
 
     fun playToneOnly(@Suppress("UNUSED_PARAMETER") clip: ArabicAudioClip, volumePercent: Int) {
         scope.launch(mainDispatcher) {
-            stopCurrentPlayerOnly()
+            val playbackToken = beginPlaybackSession()
             val vol = (volumePercent.coerceIn(0, 100) / 100f)
             val chosenStream = resolveAlertStreamType()
             lastAlertStreamType = chosenStream
             ensureAlertStreamAudible(chosenStream, vol)
-            requestTransientDuckFocus(1.0f, chosenStream)
-            if (!playRawClipInternal(R.raw.alert_chime, vol, 1.0f, chosenStream)) {
-                abandonFocus()
+            requestTransientDuckFocus(playbackToken, 1.0f, chosenStream)
+            if (!playRawClipInternal(R.raw.alert_chime, vol, 1.0f, chosenStream, playbackToken)) {
+                finishPlayback(playbackToken)
             }
         }
     }
@@ -411,24 +408,29 @@ class ArabicAudioManager(
         rawResId: Int,
         vol: Float,
         speechRate: Float,
-        preferredStream: Int
+        preferredStream: Int,
+        playbackToken: Long
     ): Boolean {
         return try {
             val (mp, actualStream) = createGuidanceMediaPlayer(rawResId, preferredStream) ?: return false
+            if (playbackToken != playbackGeneration) {
+                runCatching { mp.release() }
+                return false
+            }
             if (actualStream != preferredStream) {
                 lastAlertStreamType = actualStream
                 ensureAlertStreamAudible(actualStream, vol)
             }
             activePlayer = mp
             mp.setVolume(vol, vol)
-            mp.setOnCompletionListener { releasePlayerAndFocus() }
+            mp.setOnCompletionListener { finishPlayback(playbackToken) }
             mp.setOnErrorListener { _, _, _ ->
-                releasePlayerAndFocus()
+                finishPlayback(playbackToken)
                 true
             }
             val durationMs = runCatching { mp.duration.toLong() }.getOrDefault(0L)
             if (durationMs > 0L) {
-                scheduleSafetyTimeout(speechRate, durationMs)
+                scheduleSafetyTimeout(playbackToken, speechRate, durationMs)
             }
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && abs(speechRate - 1.0f) > 0.01f) {
                 runCatching {
@@ -436,12 +438,10 @@ class ArabicAudioManager(
                     mp.playbackParams = base.setSpeed(speechRate)
                 }
             }
-            if (!runCatching { mp.isPlaying }.getOrDefault(false)) {
-                mp.start()
-            }
+            mp.start()
             true
         } catch (_: Throwable) {
-            releasePlayerAndFocus()
+            if (playbackToken == playbackGeneration) stopCurrentPlayerOnly()
             false
         }
     }
@@ -506,7 +506,30 @@ class ArabicAudioManager(
             ?.let { it to AudioManager.STREAM_ALARM }
     }
 
-    private fun scheduleSafetyTimeout(speechRate: Float, clipDurationMs: Long = 0L) {
+    private fun beginPlaybackSession(): Long {
+        // The factory MCU keeps NAVI_VOICE asserted for 500ms after an audio stop.
+        // A new alert in that grace window cancels the pending release, avoiding a brief
+        // music-volume jump between consecutive voice alerts.
+        duckReleaseJob?.cancel()
+        duckReleaseJob = null
+        playbackGeneration += 1L
+        val token = playbackGeneration
+        stopCurrentPlayerOnly()
+        return token
+    }
+
+    private fun finishTtsUtterance(utteranceId: String?) {
+        if (utteranceId != null && utteranceId == activeTtsUtteranceId) {
+            activeTtsUtteranceId = null
+            finishPlayback(playbackGeneration)
+        }
+    }
+
+    private fun scheduleSafetyTimeout(
+        playbackToken: Long,
+        speechRate: Float,
+        clipDurationMs: Long = 0L
+    ) {
         val baseMs = if (clipDurationMs > 0L) {
             (clipDurationMs / speechRate.coerceAtLeast(0.5f)).toLong() + 1_500L
         } else {
@@ -516,22 +539,28 @@ class ArabicAudioManager(
         duckSafetyJob?.cancel()
         duckSafetyJob = scope.launch(mainDispatcher) {
             delay(safetyTimeoutMs)
-            if (isDuckingActive) {
-                abandonFocus()
+            if (playbackToken == playbackGeneration && isDuckingActive) {
+                // Stop playback as well as restoring the mixer; speech cannot continue unducked.
+                finishPlayback(playbackToken)
             }
         }
     }
 
     private fun requestTransientDuckFocus(
+        playbackToken: Long,
         speechRate: Float = 1.0f,
         streamType: Int = AudioManager.STREAM_ALARM
     ) {
-        if (!isDuckingActive) {
+        duckReleaseJob?.cancel()
+        duckReleaseJob = null
+        val shouldRequestFocus = !isDuckingActive
+        if (shouldRequestFocus) {
             isDuckingActive = true
-            onExternalSourceDuckChanged?.invoke(true)
+            onNavigationVoiceStateChanged?.invoke(true)
         }
-        duckMusicStreamIfNeeded()
-        scheduleSafetyTimeout(speechRate)
+        scheduleSafetyTimeout(playbackToken, speechRate)
+        if (!shouldRequestFocus) return
+
         try {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                 val usage = if (streamType == STREAM_NAVI) {
@@ -561,13 +590,34 @@ class ArabicAudioManager(
         }
     }
 
+    private fun finishPlayback(playbackToken: Long) {
+        if (playbackToken != playbackGeneration) return
+        // Invalidate old callbacks before stopping the player or TTS engine.
+        playbackGeneration += 1L
+        val releaseGeneration = playbackGeneration
+        stopCurrentPlayerOnly()
+        duckSafetyJob?.cancel()
+        duckSafetyJob = null
+        duckReleaseJob?.cancel()
+        duckReleaseJob = scope.launch(mainDispatcher) {
+            // Match ZhongHong MainLogic.naviStopTip(): allow 500ms before NAVI_VOICE=0.
+            delay(NAVI_STOP_GRACE_MS)
+            if (releaseGeneration == playbackGeneration) {
+                duckReleaseJob = null
+                abandonFocus()
+            }
+        }
+    }
+
     private fun abandonFocus() {
         duckSafetyJob?.cancel()
         duckSafetyJob = null
+        duckReleaseJob?.cancel()
+        duckReleaseJob = null
         restoreStreamVolumes()
         if (isDuckingActive) {
             isDuckingActive = false
-            onExternalSourceDuckChanged?.invoke(false)
+            onNavigationVoiceStateChanged?.invoke(false)
         }
         try {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
@@ -582,22 +632,30 @@ class ArabicAudioManager(
     }
 
     private fun stopCurrentPlayerOnly() {
+        // Clear identities first so stop callbacks from an earlier clip cannot finish a new one.
+        activeTtsUtteranceId = null
+        val player = activePlayer
+        activePlayer = null
         try {
             tts?.stop()
         } catch (_: Throwable) {
         }
         try {
-            activePlayer?.stop()
+            player?.stop()
         } catch (_: Throwable) {
         }
         try {
-            activePlayer?.release()
+            player?.release()
         } catch (_: Throwable) {
         }
-        activePlayer = null
     }
 
     fun releasePlayerAndFocus() {
+        playbackGeneration += 1L
+        duckSafetyJob?.cancel()
+        duckSafetyJob = null
+        duckReleaseJob?.cancel()
+        duckReleaseJob = null
         stopCurrentPlayerOnly()
         abandonFocus()
     }

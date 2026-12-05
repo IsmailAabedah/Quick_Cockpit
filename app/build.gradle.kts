@@ -67,6 +67,13 @@ android {
     unitTests {
       isIncludeAndroidResources = true
       all {
+        // Emit each test lifecycle event so a stalled test is visible in Actions logs.
+        it.testLogging.events = setOf(
+          org.gradle.api.tasks.testing.logging.TestLogEvent.STARTED,
+          org.gradle.api.tasks.testing.logging.TestLogEvent.PASSED,
+          org.gradle.api.tasks.testing.logging.TestLogEvent.SKIPPED,
+          org.gradle.api.tasks.testing.logging.TestLogEvent.FAILED
+        )
         it.systemProperty(
           "robolectric.dependency.repo.url",
           "https://maven-central.storage-download.googleapis.com/maven2"

@@ -30,7 +30,7 @@ import java.util.Calendar
  * quiet hours), and startup greeting control. Alert-only: never executes vehicle control commands.
  */
 class AlertEngine(
-    private val audioManager: ArabicAudioManager,
+    private val audioManager: AlertAudioOutput,
     private val alertHistoryDao: AlertHistoryDao,
     private val scope: CoroutineScope
 ) {
@@ -105,7 +105,7 @@ class AlertEngine(
             wasPowerOffOrUnknown = false
             greetingPlayedThisIgnition = true
             if (canPlayVoice(settings, vehicle, btCallPhase) && settings.startupGreetingEnabled) {
-                audioManager.playClip(
+                audioManager.playAlertClip(
                     clip = ArabicAudioClip.GREETING_ISMAIL,
                     volumePercent = settings.alertVoiceVolumePercent,
                     speechRate = settings.alertSpeechRate,
@@ -445,7 +445,7 @@ class AlertEngine(
                 if (tpmsFingerprint != null && isTpmsType(audioCandidate.type)) {
                     lastTpmsWarningFingerprint = tpmsFingerprint
                 }
-                audioManager.playClip(
+                audioManager.playAlertClip(
                     clip = clip,
                     volumePercent = settings.alertVoiceVolumePercent,
                     speechRate = settings.alertSpeechRate,

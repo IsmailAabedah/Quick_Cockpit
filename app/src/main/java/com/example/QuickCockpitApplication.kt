@@ -129,11 +129,8 @@ class QuickCockpitApplication : Application() {
         arabicAudioManager.externalGpsMixVolumeProvider = {
             mcuRepository.audioSettings.value.let { if (it.isMcuReachable) it.gpsVolume else null }
         }
-        arabicAudioManager.onExternalSourceDuckChanged = { ducked ->
-            val activeSource = mediaCoordinator.mediaState.value.activeSource
-            appScope.launch(Dispatchers.IO) {
-                mcuRepository.setDuckingActive(ducked, activeSource)
-            }
+        arabicAudioManager.onNavigationVoiceStateChanged = { active ->
+            mcuRepository.setNavigationVoiceActive(active)
         }
         vehicleCoordinator.start()
         tpmsHistoryRepository.start()

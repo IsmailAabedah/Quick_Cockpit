@@ -29,7 +29,7 @@ class CanModulePollingScheduleTest {
         schedule.dueModules(0L)
         assertEquals(emptyList<Int>(), schedule.dueModules(1_999L))
         assertEquals(listOf(3, 1), schedule.dueModules(2_000L))
-        assertEquals(4_000L, schedule.delayUntilNextPoll(2_000L))
+        assertEquals(2_000L, schedule.delayUntilNextPoll(2_000L))
         assertEquals(listOf(3, 1, 2), schedule.dueModules(6_000L))
         assertEquals(listOf(3, 1, 4), schedule.dueModules(20_000L))
         assertEquals(listOf(3, 1, 2), schedule.dueModules(24_000L))

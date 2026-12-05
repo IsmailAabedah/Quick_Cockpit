@@ -177,6 +177,7 @@ class ArabicAudioManager(
 ) {
     companion object {
         const val STREAM_NAVI = 10
+        const val NAVI_STOP_GRACE_MS = 500L
     }
 
     private val audioManager: AudioManager by lazy {
@@ -196,6 +197,7 @@ class ArabicAudioManager(
     private var activeFocusRequest: AudioFocusRequest? = null
     private val focusChangeListener = AudioManager.OnAudioFocusChangeListener { }
     private var duckSafetyJob: Job? = null
+    private var duckReleaseJob: Job? = null
     @Volatile
     private var playbackGeneration: Long = 0L
     @Volatile
@@ -496,6 +498,11 @@ class ArabicAudioManager(
     }
 
     private fun beginPlaybackSession(): Long {
+        // The factory MCU keeps NAVI_VOICE asserted for 500ms after an audio stop.
+        // A new alert in that grace window cancels the pending release, avoiding a brief
+        // music-volume jump between consecutive voice alerts.
+        duckReleaseJob?.cancel()
+        duckReleaseJob = null
         playbackGeneration += 1L
         val token = playbackGeneration
         stopCurrentPlayerOnly()
@@ -535,6 +542,8 @@ class ArabicAudioManager(
         speechRate: Float = 1.0f,
         streamType: Int = AudioManager.STREAM_ALARM
     ) {
+        duckReleaseJob?.cancel()
+        duckReleaseJob = null
         val shouldRequestFocus = !isDuckingActive
         if (shouldRequestFocus) {
             isDuckingActive = true
@@ -576,13 +585,26 @@ class ArabicAudioManager(
         if (playbackToken != playbackGeneration) return
         // Invalidate old callbacks before stopping the player or TTS engine.
         playbackGeneration += 1L
+        val releaseGeneration = playbackGeneration
         stopCurrentPlayerOnly()
-        abandonFocus()
+        duckSafetyJob?.cancel()
+        duckSafetyJob = null
+        duckReleaseJob?.cancel()
+        duckReleaseJob = scope.launch(mainDispatcher) {
+            // Match ZhongHong MainLogic.naviStopTip(): allow 500ms before NAVI_VOICE=0.
+            delay(NAVI_STOP_GRACE_MS)
+            if (releaseGeneration == playbackGeneration) {
+                duckReleaseJob = null
+                abandonFocus()
+            }
+        }
     }
 
     private fun abandonFocus() {
         duckSafetyJob?.cancel()
         duckSafetyJob = null
+        duckReleaseJob?.cancel()
+        duckReleaseJob = null
         restoreStreamVolumes()
         if (isDuckingActive) {
             isDuckingActive = false
@@ -621,6 +643,10 @@ class ArabicAudioManager(
 
     fun releasePlayerAndFocus() {
         playbackGeneration += 1L
+        duckSafetyJob?.cancel()
+        duckSafetyJob = null
+        duckReleaseJob?.cancel()
+        duckReleaseJob = null
         stopCurrentPlayerOnly()
         abandonFocus()
     }

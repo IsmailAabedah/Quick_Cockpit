@@ -10,7 +10,6 @@ import com.example.model.McuAudioSettings
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -19,8 +18,6 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
 import org.json.JSONObject
 import java.nio.charset.StandardCharsets
 
@@ -73,39 +70,59 @@ class McuRepository(
     val hardKeyEvents: SharedFlow<HardKeyEvent> = _hardKeyEvents.asSharedFlow()
 
     private var savedInitialSoundSnapshot: Map<String, Int>? = null
-    private val navigationVoiceCommands = Channel<Boolean>(Channel.UNLIMITED)
 
-    init {
-        // Keep start/stop commands ordered while moving synchronous Binder work off the UI thread.
-        scope.launch(ioDispatcher) {
-            var lastAppliedState: Boolean? = null
-            for (active in navigationVoiceCommands) {
-                if (lastAppliedState == active) continue
-                val payload = JSONObject()
-                    .put("NAVI_VOICE", if (active) 1 else 0)
-                    .toString()
-                var sent = false
-                for (attempt in 0 until 3) {
-                    if (sendInfoRaw(DOMAIN_SYSTEM_STATE, payload)) {
-                        sent = true
-                        break
-                    }
-                    if (attempt < 2) delay(150L)
-                }
-                if (sent) {
-                    lastAppliedState = active
-                    diagnostics.log(
-                        "McuRepository",
-                        "INFO",
-                        "Native NAVI_VOICE=" + (if (active) 1 else 0) + " command accepted"
-                    )
+    // Drain queued commands only while work exists. A repository constructed for a short-lived
+    // component or unit test must not create an idle coroutine that waits forever on a channel.
+    private val navigationVoiceLock = Any()
+    private val navigationVoiceCommands = java.util.ArrayDeque<Boolean>()
+    private var navigationVoiceWorker: kotlinx.coroutines.Job? = null
+    private var lastAppliedNavigationVoiceState: Boolean? = null
+
+    private fun startNavigationVoiceWorkerIfNeeded(): kotlinx.coroutines.Job? {
+        val current = navigationVoiceWorker
+        if (current != null && !current.isCompleted) return null
+        return scope.launch(ioDispatcher, start = kotlinx.coroutines.CoroutineStart.LAZY) {
+            drainNavigationVoiceCommands()
+        }.also { navigationVoiceWorker = it }
+    }
+
+    private suspend fun drainNavigationVoiceCommands() {
+        while (true) {
+            val active: Boolean? = synchronized(navigationVoiceLock) {
+                if (navigationVoiceCommands.isEmpty()) {
+                    navigationVoiceWorker = null
+                    null
                 } else {
-                    diagnostics.log(
-                        "McuRepository",
-                        "WARN",
-                        "Native NAVI_VOICE=" + (if (active) 1 else 0) + " command failed after retries"
-                    )
+                    navigationVoiceCommands.removeFirst()
                 }
+            } ?: return
+
+            if (lastAppliedNavigationVoiceState == active) continue
+
+            val payload = JSONObject()
+                .put("NAVI_VOICE", if (active) 1 else 0)
+                .toString()
+            var sent = false
+            for (attempt in 0 until 3) {
+                if (sendInfoRaw(DOMAIN_SYSTEM_STATE, payload)) {
+                    sent = true
+                    break
+                }
+                if (attempt < 2) delay(150L)
+            }
+            if (sent) {
+                lastAppliedNavigationVoiceState = active
+                diagnostics.log(
+                    "McuRepository",
+                    "INFO",
+                    "Native NAVI_VOICE=" + (if (active) 1 else 0) + " command accepted"
+                )
+            } else {
+                diagnostics.log(
+                    "McuRepository",
+                    "WARN",
+                    "Native NAVI_VOICE=" + (if (active) 1 else 0) + " command failed after retries"
+                )
             }
         }
     }
@@ -303,14 +320,11 @@ class McuRepository(
      * This native mixer path avoids rewriting user SYS_VOL or SYS_BTVOL levels.
      */
     fun setNavigationVoiceActive(active: Boolean) {
-        val result = navigationVoiceCommands.trySend(active)
-        if (result.isFailure) {
-            diagnostics.log(
-                "McuRepository",
-                "WARN",
-                "Could not queue native NAVI_VOICE=" + (if (active) 1 else 0)
-            )
+        val worker = synchronized(navigationVoiceLock) {
+            navigationVoiceCommands.addLast(active)
+            startNavigationVoiceWorkerIfNeeded()
         }
+        worker?.start()
     }
 
     suspend fun sendRadioCommand(domain: Int, payload: JSONObject): Boolean {

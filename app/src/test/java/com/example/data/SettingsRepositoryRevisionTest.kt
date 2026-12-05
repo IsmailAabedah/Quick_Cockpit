@@ -1,11 +1,8 @@
 package com.example.data
 
+import com.example.QuickCockpitApplication
 import com.example.model.DayNightMode
 import com.example.model.ThemePalette
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.cancel
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -21,10 +18,9 @@ class SettingsRepositoryRevisionTest {
 
     @Test
     fun resetDefaultsAdvancesTheRevisionInsteadOfReusingAnOldCacheVersion() = runBlocking {
-        val context = RuntimeEnvironment.getApplication()
-        val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
-        val repository = SettingsRepository(context, scope)
-        val fastCache = context.getSharedPreferences(
+        val application = RuntimeEnvironment.getApplication() as QuickCockpitApplication
+        val repository = application.settingsRepository
+        val fastCache = application.getSharedPreferences(
             "quick_cockpit_settings_fast_cache",
             android.content.Context.MODE_PRIVATE
         )
@@ -51,7 +47,7 @@ class SettingsRepositoryRevisionTest {
             assertEquals(ThemePalette.MIDNIGHT_LUXURY, repository.settingsState.value.palette)
             assertEquals(DayNightMode.AUTO, repository.settingsState.value.dayNightMode)
         } finally {
-            scope.cancel()
+            repository.resetDefaults()
         }
     }
 }

@@ -9,8 +9,8 @@ class CanModulePollingScheduleTest {
         intervals = listOf(
             CanModulePollInterval(moduleType = 3, intervalMs = 2_000L),
             CanModulePollInterval(moduleType = 1, intervalMs = 2_000L),
-            CanModulePollInterval(moduleType = 2, intervalMs = 6_000L),
-            CanModulePollInterval(moduleType = 4, intervalMs = 20_000L)
+            CanModulePollInterval(moduleType = 2, intervalMs = 4_000L),
+            CanModulePollInterval(moduleType = 4, intervalMs = 4_000L)
         )
     )
 
@@ -30,9 +30,9 @@ class CanModulePollingScheduleTest {
         assertEquals(emptyList<Int>(), schedule.dueModules(1_999L))
         assertEquals(listOf(3, 1), schedule.dueModules(2_000L))
         assertEquals(2_000L, schedule.delayUntilNextPoll(2_000L))
-        assertEquals(listOf(3, 1, 2), schedule.dueModules(6_000L))
-        assertEquals(listOf(3, 1, 4), schedule.dueModules(20_000L))
-        assertEquals(listOf(3, 1, 2), schedule.dueModules(24_000L))
+        assertEquals(listOf(3, 1, 2, 4), schedule.dueModules(4_000L))
+        assertEquals(listOf(3, 1), schedule.dueModules(6_000L))
+        assertEquals(listOf(3, 1, 2, 4), schedule.dueModules(8_000L))
     }
 
     @Test(expected = IllegalArgumentException::class)

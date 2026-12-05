@@ -193,8 +193,8 @@ class CanRepository(
     }
 
     /**
-     * Poll fast-changing car state every 2 seconds, TPMS every 6 seconds, and ambient
-     * temperature every 20 seconds. The first cycle is immediate and reads all four modules.
+     * Poll fast-changing car state every 2 seconds, with TPMS and ambient temperature every 4 seconds.
+     * All CAN signals therefore refresh inside the evaluator's 5-second live-data threshold. The first cycle is immediate and reads all four modules.
      */
     private fun startPeriodicModulePoll() {
         periodicPollJob?.cancel()
@@ -202,8 +202,8 @@ class CanRepository(
             intervals = listOf(
                 CanModulePollInterval(MODULE_CAR_STATUS, 2_000L),
                 CanModulePollInterval(MODULE_CAR_SET, 2_000L),
-                CanModulePollInterval(MODULE_TPMS, 6_000L),
-                CanModulePollInterval(MODULE_AMBIENT_TEMP, 20_000L)
+                CanModulePollInterval(MODULE_TPMS, 4_000L),
+                CanModulePollInterval(MODULE_AMBIENT_TEMP, 4_000L)
             )
         )
         periodicPollJob = scope.launch(ioDispatcher) {

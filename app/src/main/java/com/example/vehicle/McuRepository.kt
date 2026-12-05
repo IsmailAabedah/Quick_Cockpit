@@ -88,7 +88,7 @@ class McuRepository(
 
     private suspend fun drainNavigationVoiceCommands() {
         while (true) {
-            val active: Boolean? = synchronized(navigationVoiceLock) {
+            val active = synchronized(navigationVoiceLock) {
                 if (navigationVoiceCommands.isEmpty()) {
                     navigationVoiceWorker = null
                     null

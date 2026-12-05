@@ -626,22 +626,27 @@ class VehicleLogicAndMcuTest {
     }
 
     @Test
-    fun `MCU nested JSON wrapper parses off and result strings`() {
+    fun \`MCU nested JSON wrapper parses off and result strings\`() {
         val diag = DiagnosticCenter()
-        val mcu = McuRepository(diag, CoroutineScope(SupervisorJob() + Dispatchers.Unconfined))
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
+        try {
+            val mcu = McuRepository(diag, scope)
 
-        val offJson = "{\"status\":\"off\"}\u0000".toByteArray()
-        val parsedOff = mcu.parseNestedMcuJson(offJson)
-        assertNotNull(parsedOff)
-        assertEquals("off", parsedOff!!.optString("_wrapper_status"))
+            val offJson = "{\"status\":\"off\"}\u0000".toByteArray()
+            val parsedOff = mcu.parseNestedMcuJson(offJson)
+            assertNotNull(parsedOff)
+            assertEquals("off", parsedOff!!.optString("_wrapper_status"))
 
-        val soundJson = "{\"status\":\"on\",\"result\":\"{\\\"SYS_VOL\\\":14,\\\"SYS_MUTE\\\":false}\"}\u0000".toByteArray()
-        val parsedSound = mcu.parseNestedMcuJson(soundJson)
-        assertNotNull(parsedSound)
-        assertEquals(14, parsedSound!!.optInt("SYS_VOL"))
-        assertFalse(parsedSound.optBoolean("SYS_MUTE"))
+            val soundJson = "{\"status\":\"on\",\"result\":\"{\\\"SYS_VOL\\\":14,\\\"SYS_MUTE\\\":false}\"}\u0000".toByteArray()
+            val parsedSound = mcu.parseNestedMcuJson(soundJson)
+            assertNotNull(parsedSound)
+            assertEquals(14, parsedSound!!.optInt("SYS_VOL"))
+            assertFalse(parsedSound.optBoolean("SYS_MUTE"))
+            assertTrue(scope.coroutineContext[kotlinx.coroutines.Job]?.children?.none() == true)
+        } finally {
+            scope.cancel()
+        }
     }
-
     @Test
     fun `AM frequency bitwise encoder packs band 3 at bits 14-15`() {
         assertEquals(50052, RadioRepository.encodeAmFrequency(900))
@@ -931,6 +936,7 @@ class VehicleLogicAndMcuTest {
         val diag = DiagnosticCenter()
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
         val mcu = McuRepository(diag, scope, Dispatchers.Unconfined)
+        assertTrue("Repository construction must not leave an idle worker coroutine", scope.coroutineContext[kotlinx.coroutines.Job]?.children?.none() == true)
 
         // Inject the fake Binder and verify the vendor command without a live vehicle test.
         val field = McuRepository::class.java.getDeclaredField("mcuBinder").apply { isAccessible = true }

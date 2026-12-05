@@ -174,7 +174,7 @@ class ArabicAudioManager(
     private val scope: CoroutineScope,
     private val diagnostics: DiagnosticCenter? = null,
     private val mainDispatcher: CoroutineDispatcher = Dispatchers.Main
-) {
+) : AlertAudioOutput {
     companion object {
         const val STREAM_NAVI = 10
         const val NAVI_STOP_GRACE_MS = 500L
@@ -233,7 +233,7 @@ class ArabicAudioManager(
         initTtsSafe()
     }
 
-    fun isPlaybackActive(): Boolean = runCatching { activePlayer?.isPlaying == true }.getOrDefault(false)
+    override fun isPlaybackActive(): Boolean = runCatching { activePlayer?.isPlaying == true }.getOrDefault(false)
 
     private fun resolveAlertStreamType(): Int {
         val mcuGpsVol = runCatching { externalGpsMixVolumeProvider?.invoke() }.getOrNull()
@@ -330,6 +330,15 @@ class ArabicAudioManager(
             _ttsStatus.value = ArabicTtsStatus.READY_ARABIC
             diagnostics?.log("ArabicAudioManager", "INFO", "Using bundled offline Arabic voice clips (${t.message})")
         }
+    }
+
+    override fun playAlertClip(
+        clip: ArabicAudioClip,
+        volumePercent: Int,
+        speechRate: Float,
+        voicePersona: AlertVoicePersona
+    ) {
+        playClip(clip, volumePercent, speechRate, voicePersona)
     }
 
     fun playClip(

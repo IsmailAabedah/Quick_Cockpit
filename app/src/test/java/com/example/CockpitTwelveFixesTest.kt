@@ -342,10 +342,13 @@ class CockpitTwelveFixesTest {
             composeTestRule.onNodeWithTag("nav_media").performClick()
             composeTestRule.waitUntil(timeoutMillis = 5_000L) {
                 Shadows.shadowOf(Looper.getMainLooper()).idle()
-                composeTestRule.onAllNodesWithTag("bt_activate_button").fetchSemanticsNodes().isNotEmpty()
+                composeTestRule.onAllNodesWithTag("bt_connection_title").fetchSemanticsNodes().isNotEmpty()
             }
-            composeTestRule.onNodeWithTag("bt_stop_button").assertIsDisplayed()
+            composeTestRule.onNodeWithTag("bt_connection_title").assertIsDisplayed()
+            composeTestRule.onNodeWithTag("bt_connection_detail").assertIsDisplayed()
             composeTestRule.onNodeWithTag("bt_play_pause_button").assertIsDisplayed()
+            composeTestRule.onNodeWithTag("bt_open_factory_button").assertIsDisplayed()
+            composeTestRule.onNodeWithTag("bt_stop_button").assertDoesNotExist()
             val btPrev = composeTestRule.onNodeWithTag("bt_prev_button").assertIsDisplayed().getBoundsInRoot()
             val btNext = composeTestRule.onNodeWithTag("bt_next_button").assertIsDisplayed().getBoundsInRoot()
             assertTrue("BT prev button must sit to the left of BT next button", btPrev.left < btNext.left)

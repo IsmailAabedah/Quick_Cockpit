@@ -12,10 +12,12 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.alerts.ArabicAudioClip
 import com.example.data.MaintenanceEntity
-import com.example.data.ManualContactEntity
 import com.example.data.RadioFavoriteEntity
 import com.example.data.SteeringMappingEntity
 import com.example.media.BluetoothMusicCommand
+import com.example.media.PhoneFavorite
+import com.example.media.PhoneNumberPolicy
+import com.example.media.PhoneSerialCommand
 import com.example.model.AppInfo
 import com.example.model.AudioEqPreset
 import com.example.model.BtCallPhase
@@ -84,7 +86,9 @@ class CockpitViewModel(application: Application) : AndroidViewModel(application)
     val alertHistory = db.alertHistoryDao().observeRecent().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
     val radioFavorites = db.radioFavoriteDao().observeAll().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
     val steeringMappings = db.steeringMappingDao().observeAll().stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
-    val manualContacts = db.manualContactDao().observeAll().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+    private val _phoneFavorites = MutableStateFlow<List<PhoneFavorite>>(emptyList())
+    val phoneFavorites: StateFlow<List<PhoneFavorite>> = _phoneFavorites.asStateFlow()
+    private var nextPhoneFavoriteId = -1L
     val phoneProbeSummary = app.phoneIntegrationRepository.probeSummary
     val tpmsHistory = db.tpmsHistoryDao().observeRecent(4000).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
     val adapters = app.diagnostics.adapters
@@ -130,7 +134,6 @@ class CockpitViewModel(application: Application) : AndroidViewModel(application)
             val curBrightness = app.connectivityRepository.readScreenBrightness()
             app.settingsRepository.saveInitialBrightness(curBrightness)
             app.maintenanceRepository.seedAndRefresh(vehicleState.value.odometerIcmKm.value)
-            app.phoneIntegrationRepository.probeProviders()
             if (settings.value.showWeatherCard) {
                 lastWeatherAutoFetchMs = System.currentTimeMillis()
                 refreshWeather()
@@ -427,6 +430,9 @@ class CockpitViewModel(application: Application) : AndroidViewModel(application)
     }
 
     fun onResume() {
+        if (_currentRoute.value == CockpitRoute.PHONE) {
+            viewModelScope.launch { app.phoneIntegrationRepository.probeProviders() }
+        }
         lastTouchMs = System.currentTimeMillis()
         setLauncherForeground(true)
         app.vehicleCoordinator.refreshOnResume()
@@ -773,20 +779,44 @@ class CockpitViewModel(application: Application) : AndroidViewModel(application)
     fun openBrowser() = launchOrToast { app.appCatalogRepository.openBrowser() }
     fun openAndroidSettings() = launchOrToast { app.appCatalogRepository.openAndroidSettings() }
 
-    // Phone experimental & manual contacts
-    fun tryExperimentalCallControl() {
-        val ok = app.phoneIntegrationRepository.tryExperimentalAnswerOrEndCall(settings.value.experimentalCallControlEnabled)
-        if (!ok) openFactoryBtDialer()
-    }
-
-    fun addManualContact(name: String, phone: String) {
-        viewModelScope.launch(Dispatchers.IO) {
-            db.manualContactDao().insert(ManualContactEntity(name = name, phoneNumber = phone))
+    // Phone integration: all private phone information and user favorites remain in RAM only.
+    fun dialPhoneNumber(number: String) {
+        if (!app.phoneIntegrationRepository.probeSummary.value.phoneConnected) return
+        if (!mediaState.value.btControlProbeComplete || !mediaState.value.btControlAvailable) {
+            _toastMessage.tryEmit("التحكم المباشر غير متاح")
+            return
         }
+        val normalized = PhoneNumberPolicy.normalize(number) ?: run {
+            _toastMessage.tryEmit("رقم الهاتف غير صالح")
+            return
+        }
+        app.bluetoothRepository.dialPhoneNumber(normalized)
     }
 
-    fun deleteManualContact(id: Long) {
-        viewModelScope.launch(Dispatchers.IO) { db.manualContactDao().deleteById(id) }
+    fun sendPhoneCommand(command: PhoneSerialCommand) {
+        if (!app.phoneIntegrationRepository.probeSummary.value.phoneConnected) return
+        if (!mediaState.value.btControlProbeComplete || !mediaState.value.btControlAvailable) {
+            _toastMessage.tryEmit("التحكم المباشر غير متاح")
+            return
+        }
+        app.bluetoothRepository.sendPhoneCommand(command)
+    }
+
+    fun addPhoneFavorite(name: String, phone: String) {
+        val cleanName = name.trim().take(64)
+        val normalized = PhoneNumberPolicy.normalize(phone) ?: return
+        if (cleanName.isBlank()) return
+        if (_phoneFavorites.value.any { it.number == normalized }) return
+        val favorite = PhoneFavorite(
+            id = nextPhoneFavoriteId--,
+            name = cleanName,
+            number = normalized
+        )
+        _phoneFavorites.value = _phoneFavorites.value + favorite
+    }
+
+    fun deletePhoneFavorite(id: Long) {
+        _phoneFavorites.value = _phoneFavorites.value.filterNot { it.id == id }
     }
 
     // Trip & Maintenance & Streams

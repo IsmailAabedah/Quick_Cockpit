@@ -47,6 +47,21 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlin.coroutines.resume
 
+
+/** Phone actions confirmed by the owner for the head unit's GOC serial interface. */
+enum class PhoneSerialCommand(val wireCommand: String, val debounceKey: String) {
+    ANSWER_INCOMING("AT#CE", "PHONE_ANSWER"),
+    REJECT_INCOMING("AT#CF", "PHONE_REJECT"),
+    END_CALL("AT#CG", "PHONE_END"),
+    START_VOICE_ASSISTANT("AT#CI", "PHONE_ASSISTANT"),
+    CANCEL_VOICE_ASSISTANT("AT#CJ", "PHONE_ASSISTANT"),
+    MUTE_MICROPHONE("AT#CM0", "PHONE_MICROPHONE"),
+    UNMUTE_MICROPHONE("AT#CM1", "PHONE_MICROPHONE"),
+    AUDIO_TO_PHONE("AT#CN", "PHONE_AUDIO_ROUTE"),
+    AUDIO_TO_CAR("AT#CP", "PHONE_AUDIO_ROUTE"),
+    REDIAL_LAST("AT#CH", "PHONE_REDIAL")
+}
+
 enum class BluetoothMusicButton {
     PLAY_PAUSE, PLAY, PAUSE, STOP, NEXT, PREVIOUS, MUTE
 }
@@ -132,6 +147,9 @@ class BluetoothRepository(
     private val btConnectionObserver = object : ContentObserver(mainHandler) {
         override fun onChange(selfChange: Boolean, uri: Uri?) {
             refreshCoarseState()
+            if (_state.value.btControlProbeComplete && !_state.value.btControlAvailable) {
+                probeSerialAccess(force = true)
+            }
         }
     }
 
@@ -140,7 +158,7 @@ class BluetoothRepository(
         Thread(runnable, "quick-cockpit-bt-serial").apply { isDaemon = true }
     }
     private val serialDebounceLock = Any()
-    private val lastButtonPressAtMs = mutableMapOf<BluetoothMusicButton, Long>()
+    private val lastButtonPressAtMs = mutableMapOf<String, Long>()
     @Volatile private var lastSerialCommandAtMs: Long = 0L
     private val serialProbeLock = Any()
     private var serialProbeQueued: Boolean = false
@@ -632,69 +650,129 @@ class BluetoothRepository(
     fun sendMusicCommand(command: BluetoothMusicCommand): Boolean {
         val current = _state.value
         if (!current.btControlProbeComplete || !current.btControlAvailable) return false
-
-        val pressTime = SystemClock.elapsedRealtime()
-        synchronized(serialDebounceLock) {
-            val previousPress = lastButtonPressAtMs[command.button] ?: Long.MIN_VALUE
-            if (previousPress != Long.MIN_VALUE &&
-                pressTime - previousPress < SERIAL_SAME_BUTTON_DEBOUNCE_MS
-            ) {
-                return false
-            }
-            lastButtonPressAtMs[command.button] = pressTime
-        }
+        val debounceKey = "MUSIC_${command.button.name}"
+        if (!reserveSerialButton(debounceKey)) return false
 
         scope.launch(ioDispatcher) {
             try {
                 commandMutex.withLock {
                     ensureBtSourceWithHandshake()
                 }
-                serialExecutor.execute {
-                    val waitMs = SERIAL_MIN_INTERVAL_MS -
-                        (SystemClock.elapsedRealtime() - lastSerialCommandAtMs)
-                    if (waitMs > 0L) {
-                        try {
-                            Thread.sleep(waitMs)
-                        } catch (_: InterruptedException) {
-                            Thread.currentThread().interrupt()
-                            return@execute
-                        }
-                    }
-
-                    val sent = writeSerialCommand(command.wireCommand)
-                    lastSerialCommandAtMs = SystemClock.elapsedRealtime()
-                    if (sent) {
-                        applyAssumedCommandState(command)
-                        diagnostics.log(
-                            "BluetoothRepository",
-                            "INFO",
-                            "Bluetooth music serial command sent: ${command.name}"
-                        )
-                    } else {
-                        _state.value = _state.value.copy(
-                            btControlAvailable = false,
-                            btControlProbeComplete = true
-                        )
-                        diagnostics.log(
-                            "BluetoothRepository",
-                            "WARN",
-                            "Bluetooth music serial access failed; direct controls disabled"
-                        )
-                    }
+                enqueueReservedSerialCommand(command.wireCommand) {
+                    applyAssumedCommandState(command)
+                    diagnostics.log(
+                        "BluetoothRepository",
+                        "INFO",
+                        "Bluetooth music serial command sent: ${command.name}"
+                    )
                 }
             } catch (t: Throwable) {
-                _state.value = _state.value.copy(
-                    btControlAvailable = false,
-                    btControlProbeComplete = true
-                )
-                diagnostics.log(
-                    "BluetoothRepository",
-                    "WARN",
-                    "Bluetooth music command queue failed: ${t.message}"
-                )
+                disableDirectSerialControls("Bluetooth music command queue failed")
+                diagnostics.log("BluetoothRepository", "WARN", "Bluetooth music command queue failed: ${t.message}")
             }
         }
         return true
+    }
+
+    /** Queue one of the owner's explicitly approved telephone commands. */
+    fun sendPhoneCommand(command: PhoneSerialCommand): Boolean {
+        if (!isPhoneCurrentlyConnected()) return false
+        return enqueueSerialCommand(command.debounceKey, command.wireCommand)
+    }
+
+    /** Validates and queues a dial command; phone digits are never logged or persisted. */
+    fun dialPhoneNumber(number: String): Boolean {
+        if (!isPhoneCurrentlyConnected()) return false
+        val normalized = PhoneNumberPolicy.normalize(number) ?: return false
+        return enqueueSerialCommand("PHONE_DIAL", "AT#CW$normalized")
+    }
+
+    /** Re-check the live system keys immediately before accepting any phone action. */
+    private fun isPhoneCurrentlyConnected(): Boolean {
+        val connectedRaw = runCatching {
+            Settings.System.getString(context.contentResolver, "bt_connected")
+        }.getOrNull()?.trim()?.lowercase(Locale.US)
+        val connected = when (connectedRaw) {
+            "true", "1" -> true
+            "false", "0" -> false
+            else -> runCatching {
+                Settings.System.getString(context.contentResolver, "key_bluetooth_state")?.toIntOrNull() == 2
+            }.getOrDefault(false)
+        }
+        val address = runCatching {
+            Settings.System.getString(context.contentResolver, "remote_phone_info")
+        }.getOrNull()
+        return connected && PhoneNumberPolicy.extractBluetoothAddress(address) != null
+    }
+
+    private fun reserveSerialButton(buttonKey: String): Boolean {
+        val pressTime = SystemClock.elapsedRealtime()
+        synchronized(serialDebounceLock) {
+            val previousPress = lastButtonPressAtMs[buttonKey] ?: Long.MIN_VALUE
+            if (previousPress != Long.MIN_VALUE &&
+                pressTime - previousPress < SERIAL_SAME_BUTTON_DEBOUNCE_MS
+            ) return false
+            lastButtonPressAtMs[buttonKey] = pressTime
+        }
+        return true
+    }
+
+    private fun enqueueSerialCommand(
+        buttonKey: String,
+        commandLine: String,
+        onSuccess: (() -> Unit)? = null
+    ): Boolean {
+        val current = _state.value
+        if (!current.btControlProbeComplete || !current.btControlAvailable) return false
+        if (!PhoneNumberPolicy.isAllowedWireCommand(commandLine)) return false
+        if (!reserveSerialButton(buttonKey)) return false
+        return enqueueReservedSerialCommand(commandLine, onSuccess)
+    }
+
+    /** Must be called only after allowlist validation and button debounce have succeeded. */
+    private fun enqueueReservedSerialCommand(
+        commandLine: String,
+        onSuccess: (() -> Unit)? = null
+    ): Boolean {
+        if (!PhoneNumberPolicy.isAllowedWireCommand(commandLine)) return false
+        return try {
+            serialExecutor.execute {
+                val waitMs = SERIAL_MIN_INTERVAL_MS -
+                    (SystemClock.elapsedRealtime() - lastSerialCommandAtMs)
+                if (waitMs > 0L) {
+                    try {
+                        Thread.sleep(waitMs)
+                    } catch (_: InterruptedException) {
+                        Thread.currentThread().interrupt()
+                        return@execute
+                    }
+                }
+
+                val sent = writeSerialCommand(commandLine)
+                lastSerialCommandAtMs = SystemClock.elapsedRealtime()
+                if (sent) {
+                    onSuccess?.invoke()
+                } else {
+                    disableDirectSerialControls("Serial write failed")
+                    diagnostics.log(
+                        "BluetoothRepository",
+                        "WARN",
+                        "Direct serial access failed; phone and Bluetooth direct controls disabled"
+                    )
+                }
+            }
+            true
+        } catch (_: Throwable) {
+            disableDirectSerialControls("Serial executor unavailable")
+            false
+        }
+    }
+
+    private fun disableDirectSerialControls(@Suppress("UNUSED_PARAMETER") reason: String) {
+        _state.value = _state.value.copy(
+            btControlAvailable = false,
+            btControlProbeComplete = true
+        )
     }
 
     private fun applyAssumedCommandState(command: BluetoothMusicCommand) {
@@ -804,8 +882,8 @@ class BluetoothRepository(
      * These methods intentionally preserve their former AudioManager state bookkeeping.
      */
     /**
-     * Compatibility hook retained for the existing experimental phone headset action.
-     * Bluetooth music UI does not call this method; it uses sendMusicCommand() instead.
+     * Legacy media-key routing for PHONE_LINK and third-party media sources only.
+     * Bluetooth music and all phone-call controls use the allow-listed serial writer.
      */
     fun dispatchMediaKey(keyCode: Int, withHandshake: Boolean = true): Boolean {
         scope.launch(ioDispatcher) {

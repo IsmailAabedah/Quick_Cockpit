@@ -182,7 +182,7 @@ fun CockpitRoot(viewModel: CockpitViewModel) {
     val activeAlerts by viewModel.activeAlerts.collectAsStateWithLifecycle()
     val radioFavorites by viewModel.radioFavorites.collectAsStateWithLifecycle()
     val steeringMappings by viewModel.steeringMappings.collectAsStateWithLifecycle()
-    val manualContacts by viewModel.manualContacts.collectAsStateWithLifecycle()
+    val phoneFavorites by viewModel.phoneFavorites.collectAsStateWithLifecycle()
     val phoneProbeSummary by viewModel.phoneProbeSummary.collectAsStateWithLifecycle()
     val adaptersMap by viewModel.adapters.collectAsStateWithLifecycle()
     val logs by viewModel.logs.collectAsStateWithLifecycle()
@@ -506,17 +506,18 @@ fun CockpitRoot(viewModel: CockpitViewModel) {
 
                                 CockpitRoute.PHONE -> PhoneScreen(
                                     mediaState = mediaState,
-                                    connectivity = connectivity,
                                     probeSummary = phoneProbeSummary,
-                                    manualContacts = manualContacts,
+                                    favorites = phoneFavorites,
                                     settings = settings,
-                                    strings = strings,
+                                    directControlAvailable = mediaState.btControlAvailable,
+                                    directControlProbeComplete = mediaState.btControlProbeComplete,
                                     onOpenFactoryBtDialer = { viewModel.openFactoryBtDialer() },
                                     onOpenFactoryBtSettings = { viewModel.openFactoryBtSettings() },
                                     onLaunchPhoneLink = { viewModel.launchEasyConnected(7) },
-                                    onExperimentalCallControl = { viewModel.tryExperimentalCallControl() },
-                                    onAddManualContact = { n, p -> viewModel.addManualContact(n, p) },
-                                    onDeleteManualContact = { viewModel.deleteManualContact(it) }
+                                    onDialNumber = { viewModel.dialPhoneNumber(it) },
+                                    onCallCommand = { viewModel.sendPhoneCommand(it) },
+                                    onAddFavorite = { n, p -> viewModel.addPhoneFavorite(n, p) },
+                                    onDeleteFavorite = { viewModel.deletePhoneFavorite(it) }
                                 )
 
                                 CockpitRoute.SETTINGS -> SettingsScreen(

@@ -1,10 +1,7 @@
 package com.example.ui.screens
 
-import android.content.Intent
-import android.net.Uri
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -22,19 +19,31 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Backspace
+import androidx.compose.material.icons.filled.BatteryStd
 import androidx.compose.material.icons.filled.Bluetooth
 import androidx.compose.material.icons.filled.Call
+import androidx.compose.material.icons.filled.CallEnd
+import androidx.compose.material.icons.filled.CallMade
+import androidx.compose.material.icons.filled.CallReceived
 import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.OpenInNew
+import androidx.compose.material.icons.filled.Mic
+import androidx.compose.material.icons.filled.MicOff
 import androidx.compose.material.icons.filled.PhoneAndroid
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.SignalCellularAlt
+import androidx.compose.material.icons.filled.SmartToy
+import androidx.compose.material.icons.filled.SwapHoriz
 import androidx.compose.material3.Button
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -44,292 +53,490 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.example.data.ManualContactEntity
+import com.example.media.DiscoveredCallLogEntry
+import com.example.media.DiscoveredContact
+import com.example.media.PhoneDataStatus
+import com.example.media.PhoneFavorite
 import com.example.media.PhoneProbeSummary
+import com.example.media.PhoneSerialCommand
 import com.example.model.AppLanguage
 import com.example.model.BtCallPhase
-import com.example.model.ConnectivityState
 import com.example.model.LauncherSettings
 import com.example.model.MediaState
-import com.example.ui.components.CockpitGlassCard
-import com.example.ui.components.CockpitSectionHeader
-import com.example.ui.components.CockpitStatusPill
-import com.example.ui.components.LocalCockpitMetrics
-import com.example.ui.strings.CockpitStrings
-import com.example.ui.theme.CockpitColors
+
+private enum class PhoneLibraryTab { CONTACTS, HISTORY, FAVORITES }
 
 @Composable
 fun PhoneScreen(
     mediaState: MediaState,
-    connectivity: ConnectivityState,
     probeSummary: PhoneProbeSummary,
-    manualContacts: List<ManualContactEntity>,
+    favorites: List<PhoneFavorite>,
     settings: LauncherSettings,
-    strings: CockpitStrings,
+    directControlAvailable: Boolean,
+    directControlProbeComplete: Boolean,
     onOpenFactoryBtDialer: () -> Unit,
     onOpenFactoryBtSettings: () -> Unit,
     onLaunchPhoneLink: () -> Unit,
-    onExperimentalCallControl: () -> Unit,
-    onAddManualContact: (String, String) -> Unit,
-    onDeleteManualContact: (Long) -> Unit,
+    onDialNumber: (String) -> Unit,
+    onCallCommand: (PhoneSerialCommand) -> Unit,
+    onAddFavorite: (String, String) -> Unit,
+    onDeleteFavorite: (Long) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val ctx = LocalContext.current
-    val lang = settings.language
-    val metrics = LocalCockpitMetrics.current
-    val compact = metrics.isCompactHeadUnit
-    val primary = MaterialTheme.colorScheme.primary
-    var nameInput by remember { mutableStateOf("") }
-    var phoneInput by remember { mutableStateOf("") }
+    val arabic = settings.language == AppLanguage.AR
+    val persian = settings.language == AppLanguage.FA
+    val canControl = probeSummary.phoneConnected && directControlAvailable
+    var dialNumber by remember { mutableStateOf("") }
+    var query by remember { mutableStateOf("") }
+    var favoriteName by remember { mutableStateOf("") }
+    var tab by remember { mutableStateOf(PhoneLibraryTab.CONTACTS) }
 
-    fun dialOrFactory(number: String) {
-        try {
-            val intent = Intent(Intent.ACTION_DIAL, Uri.parse("tel:$number")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            if (intent.resolveActivity(ctx.packageManager) != null) {
-                ctx.startActivity(intent)
-                return
-            }
-        } catch (_: Throwable) {
-        }
-        onOpenFactoryBtDialer()
+    fun tr(ar: String, en: String, fa: String) = when {
+        arabic -> ar
+        persian -> fa
+        else -> en
     }
 
-    val btConnectedNow = connectivity.bluetoothConnected || mediaState.btConnected
-    val callPhaseText = when (mediaState.btCallPhase) {
-        BtCallPhase.OUTGOING_OR_ACTIVE -> when (lang) {
-            AppLanguage.AR -> "مكالمة نشطة"
-            AppLanguage.EN -> "Active Call"
-            AppLanguage.FA -> "تماس فعال"
+    fun dial(number: String) {
+        if (canControl) onDialNumber(number)
+    }
+
+    val contacts = remember(probeSummary.contacts, query) {
+        val q = query.trim()
+        if (q.isEmpty()) probeSummary.contacts else probeSummary.contacts.filter {
+            it.name.contains(q, true) || it.numbers.any { n -> n.contains(q, true) }
         }
-        BtCallPhase.ENDED -> when (lang) {
-            AppLanguage.AR -> "انتهت المكالمة"
-            AppLanguage.EN -> "Call Ended"
-            AppLanguage.FA -> "تماس پایان یافت"
-        }
-        BtCallPhase.IDLE, BtCallPhase.UNKNOWN -> when (lang) {
-            AppLanguage.AR -> "خامل"
-            AppLanguage.EN -> "Idle"
-            AppLanguage.FA -> "آماده"
+    }
+    val callLogs = remember(probeSummary.callLogs, query) {
+        val q = query.trim()
+        if (q.isEmpty()) probeSummary.callLogs else probeSummary.callLogs.filter {
+            it.name.contains(q, true) || it.number.contains(q, true)
         }
     }
 
-    Column(modifier = modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(metrics.sectionGap)) {
-        CockpitGlassCard(
+    Column(modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Surface(
             modifier = Modifier.fillMaxWidth(),
-            accentColor = primary,
-            highlighted = btConnectedNow,
-            contentPadding = if (compact) 8.dp else 12.dp
+            shape = RoundedCornerShape(15.dp),
+            color = MaterialTheme.colorScheme.surface.copy(alpha = 0.95f),
+            tonalElevation = 2.dp
         ) {
             Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
+                Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    val callColor = when (mediaState.btCallPhase) {
-                        BtCallPhase.OUTGOING_OR_ACTIVE -> CockpitColors.StatusGood
-                        BtCallPhase.ENDED -> CockpitColors.StatusWarning
-                        BtCallPhase.IDLE, BtCallPhase.UNKNOWN -> CockpitColors.StatusMuted
-                    }
-                    val connLabel = if (btConnectedNow) {
-                        when (lang) { AppLanguage.AR -> "متصل"; AppLanguage.EN -> "Connected"; AppLanguage.FA -> "متصل" }
-                    } else {
-                        when (lang) { AppLanguage.AR -> "غير متصل"; AppLanguage.EN -> "Disconnected"; AppLanguage.FA -> "قطع" }
-                    }
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        CockpitStatusPill(
-                            label = "${strings.mediaBt}: $connLabel",
-                            color = if (btConnectedNow) CockpitColors.StatusGood else CockpitColors.StatusMuted
-                        )
-                        CockpitStatusPill(label = callPhaseText, color = callColor)
-                    }
-                    Text(
-                        text = when (lang) {
-                            AppLanguage.AR -> "جهات الاتصال: ${probeSummary.contactsSource} | السجل: ${probeSummary.callLogSource}"
-                            AppLanguage.EN -> "Contacts: ${probeSummary.contactsSource} | Call Log: ${probeSummary.callLogSource}"
-                            AppLanguage.FA -> "مخاطبین: ${probeSummary.contactsSource} | سابقه: ${probeSummary.callLogSource}"
-                        },
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
+                Box(
+                    Modifier.size(34.dp).clip(CircleShape).background(
+                        if (probeSummary.phoneConnected) MaterialTheme.colorScheme.primary.copy(alpha = 0.16f)
+                        else MaterialTheme.colorScheme.error.copy(alpha = 0.12f)
+                    ),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        Icons.Filled.Bluetooth, null,
+                        tint = if (probeSummary.phoneConnected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error
                     )
                 }
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                    val btnHeight = if (compact) 38.dp else 42.dp
-                    Button(
-                        onClick = onOpenFactoryBtDialer,
-                        contentPadding = PaddingValues(horizontal = if (compact) 10.dp else 12.dp, vertical = 4.dp),
-                        modifier = Modifier.height(btnHeight).testTag("open_factory_dialer_btn")
-                    ) {
-                        Icon(Icons.Filled.Call, null, Modifier.size(16.dp))
-                        Spacer(Modifier.width(4.dp))
-                        Text(strings.dialerBtn, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                    Text(
+                        if (probeSummary.phoneConnected) tr("الهاتف متصل", "Phone connected", "تلفن متصل است")
+                        else tr("الهاتف غير متصل", "Phone disconnected", "تلفن متصل نیست"),
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.Bold,
+                        color = if (probeSummary.phoneConnected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error,
+                        maxLines = 1
+                    )
+                    val detail = when {
+                        !probeSummary.phoneConnected -> tr(
+                            "وصّل الهاتف عبر البلوتوث لاستخدام وظائف الاتصال",
+                            "Connect a phone over Bluetooth to enable phone controls",
+                            "برای فعال شدن کنترل‌ها تلفن را با بلوتوث متصل کنید"
+                        )
+                        !directControlProbeComplete -> tr("جارٍ التحقق من واجهة التحكم…", "Checking direct control…", "در حال بررسی کنترل مستقیم…")
+                        !directControlAvailable -> "التحكم المباشر غير متاح"
+                        else -> tr("جاهز للاتصال ومزامنة البيانات", "Ready for calls and synchronized data", "آماده تماس و همگام‌سازی داده‌ها")
                     }
-                    OutlinedButton(onClick = onOpenFactoryBtSettings, modifier = Modifier.height(btnHeight), contentPadding = PaddingValues(horizontal = 10.dp)) {
-                        Icon(Icons.Filled.Bluetooth, contentDescription = strings.btSettingsBtn, modifier = Modifier.size(16.dp))
-                    }
-                    OutlinedButton(onClick = onLaunchPhoneLink, modifier = Modifier.height(btnHeight), contentPadding = PaddingValues(horizontal = 10.dp)) {
-                        Icon(Icons.Filled.PhoneAndroid, contentDescription = strings.phoneLinkLaunch, modifier = Modifier.size(16.dp))
-                    }
-                    if (settings.experimentalCallControlEnabled) {
-                        OutlinedButton(onClick = onExperimentalCallControl, modifier = Modifier.height(btnHeight), contentPadding = PaddingValues(horizontal = 10.dp)) {
-                            Text(strings.answerEndCallBtn, maxLines = 1)
+                    Text(detail, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+                if (probeSummary.phoneConnected) {
+                    probeSummary.signalLevel?.let {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(Icons.Filled.SignalCellularAlt, null, Modifier.size(17.dp))
+                            Text("$it/5", style = MaterialTheme.typography.labelSmall)
                         }
+                    }
+                    probeSummary.batteryLevel?.let {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(Icons.Filled.BatteryStd, null, Modifier.size(17.dp))
+                            Text("$it/5", style = MaterialTheme.typography.labelSmall)
+                        }
+                    }
+                }
+                // This recovery shortcut remains enabled so a disconnected phone can be reconnected.
+                IconButton(onClick = onOpenFactoryBtSettings, modifier = Modifier.size(38.dp).testTag("phone_bt_settings")) {
+                    Icon(Icons.Filled.Bluetooth, tr("إعدادات البلوتوث", "Bluetooth settings", "تنظیمات بلوتوث"))
+                }
+                IconButton(
+                    onClick = onOpenFactoryBtDialer,
+                    enabled = probeSummary.phoneConnected,
+                    modifier = Modifier.size(38.dp).testTag("open_factory_dialer_btn")
+                ) {
+                    Icon(Icons.Filled.PhoneAndroid, tr("لوحة المصنع", "Factory phone", "شماره‌گیر کارخانه"))
+                }
+                IconButton(onClick = onLaunchPhoneLink, enabled = probeSummary.phoneConnected, modifier = Modifier.size(38.dp)) {
+                    Icon(Icons.Filled.SwapHoriz, "Phone Link")
+                }
+            }
+        }
+
+        if (mediaState.btCallPhase == BtCallPhase.OUTGOING_OR_ACTIVE && probeSummary.phoneConnected) {
+            Surface(
+                Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(13.dp),
+                color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.72f)
+            ) {
+                Row(
+                    Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(5.dp)
+                ) {
+                    Icon(Icons.Filled.Call, null, tint = MaterialTheme.colorScheme.primary)
+                    Text(tr("مكالمة جارية", "Call in progress", "تماس در حال انجام"), Modifier.weight(1f), fontWeight = FontWeight.Bold, maxLines = 1)
+                    OutlinedButton(onClick = { onCallCommand(PhoneSerialCommand.MUTE_MICROPHONE) }, enabled = canControl, contentPadding = PaddingValues(horizontal = 6.dp, vertical = 0.dp)) {
+                        Icon(Icons.Filled.MicOff, null, Modifier.size(14.dp)); Text(tr("كتم", "Mute", "قطع"))
+                    }
+                    OutlinedButton(onClick = { onCallCommand(PhoneSerialCommand.UNMUTE_MICROPHONE) }, enabled = canControl, contentPadding = PaddingValues(horizontal = 6.dp, vertical = 0.dp)) {
+                        Icon(Icons.Filled.Mic, null, Modifier.size(14.dp)); Text(tr("فتح", "Unmute", "وصل"))
+                    }
+                    OutlinedButton(onClick = { onCallCommand(PhoneSerialCommand.AUDIO_TO_PHONE) }, enabled = canControl, contentPadding = PaddingValues(horizontal = 6.dp, vertical = 0.dp)) {
+                        Text(tr("الهاتف", "Phone", "تلفن"))
+                    }
+                    OutlinedButton(onClick = { onCallCommand(PhoneSerialCommand.AUDIO_TO_CAR) }, enabled = canControl, contentPadding = PaddingValues(horizontal = 6.dp, vertical = 0.dp)) {
+                        Text(tr("السيارة", "Car", "خودرو"))
+                    }
+                    Button(onClick = { onCallCommand(PhoneSerialCommand.END_CALL) }, enabled = canControl, contentPadding = PaddingValues(horizontal = 7.dp, vertical = 0.dp)) {
+                        Icon(Icons.Filled.CallEnd, null, Modifier.size(14.dp)); Text(tr("إنهاء", "End", "پایان"))
                     }
                 }
             }
         }
 
-        Row(modifier = Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(metrics.sectionGap)) {
-            CockpitGlassCard(
-                modifier = Modifier.weight(1f).fillMaxHeight(),
-                contentPadding = metrics.cardPadding
+        Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+            Surface(
+                Modifier.weight(0.88f).fillMaxHeight(),
+                shape = RoundedCornerShape(16.dp),
+                color = MaterialTheme.colorScheme.surface.copy(alpha = 0.95f),
+                tonalElevation = 1.dp
             ) {
-                CockpitSectionHeader(
-                    title = when (lang) {
-                        AppLanguage.AR -> "جهات الاتصال والمكالمات الأخيرة"
-                        AppLanguage.EN -> "Contacts & Recent Calls"
-                        AppLanguage.FA -> "مخاطبین و تماس‌های اخیر"
-                    },
-                    badge = "${probeSummary.contacts.size + probeSummary.callLogs.size}"
-                )
-                Spacer(Modifier.height(6.dp))
-                if (probeSummary.contacts.isEmpty() && probeSummary.callLogs.isEmpty()) {
-                    Box(modifier = Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
-                        Text(
-                            text = when (lang) {
-                                AppLanguage.AR -> "لا يوفر النظام سجل جهات اتصال بلوتوث مباشرة على هذا الرأس. استخدم لوحة اتصال المصنع أو أضف أرقام الاتصال السريع."
-                                AppLanguage.EN -> "No contacts/call logs exposed by GOC/Android providers on this unit. Use Factory BT Dialer or add quick-dial favorites."
-                                AppLanguage.FA -> "سرویس بلوتوث لیست مخاطبین را در دسترس قرار نداده است. از شماره‌گیر کارخانه یا لیست سریع استفاده کنید."
-                            },
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                Column(Modifier.fillMaxSize().padding(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text(tr("لوحة الاتصال", "Dial pad", "صفحه شماره‌گیری"), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                    Row(
+                        Modifier.fillMaxWidth().height(40.dp)
+                            .clip(RoundedCornerShape(9.dp))
+                            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.58f))
+                            .padding(start = 9.dp, end = 3.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        BasicTextField(
+                            value = dialNumber,
+                            onValueChange = {},
+                            readOnly = true,
+                            singleLine = true,
+                            textStyle = MaterialTheme.typography.titleMedium.copy(
+                                color = MaterialTheme.colorScheme.onSurface,
+                                textAlign = TextAlign.Center
+                            ),
+                            modifier = Modifier.weight(1f).testTag("phone_number_display"),
+                            decorationBox = { inner ->
+                                Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                                    if (dialNumber.isEmpty()) {
+                                        Text(
+                                            tr("أدخل الرقم", "Enter number", "شماره را وارد کنید"),
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            style = MaterialTheme.typography.bodyMedium
+                                        )
+                                    }
+                                    inner()
+                                }
+                            }
                         )
+                        IconButton(
+                            onClick = { dialNumber = dialNumber.dropLast(1) },
+                            enabled = canControl && dialNumber.isNotEmpty(),
+                            modifier = Modifier.size(32.dp)
+                        ) {
+                            Icon(Icons.Filled.Backspace, contentDescription = tr("حذف", "Delete", "حذف"), modifier = Modifier.size(17.dp))
+                        }
                     }
-                } else {
-                    LazyColumn(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        items(probeSummary.contacts) { c ->
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clip(RoundedCornerShape(10.dp))
-                                    .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.42f))
-                                    .clickable { if (c.number.isNotBlank()) dialOrFactory(c.number) }
-                                    .padding(horizontal = 10.dp, vertical = 8.dp),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Text(c.name.ifBlank { c.number }, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                    Text("${c.number} (${c.source})", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                }
-                                Icon(Icons.Filled.Call, contentDescription = strings.dialerBtn, tint = primary)
+                    val keys = listOf(listOf("1", "2", "3"), listOf("4", "5", "6"), listOf("7", "8", "9"), listOf("+", "0", "⌫"))
+                    keys.forEachIndexed { rowIndex, row ->
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                            row.forEachIndexed { columnIndex, key ->
+                                OutlinedButton(
+                                    onClick = {
+                                        if (key == "⌫") dialNumber = dialNumber.dropLast(1)
+                                        else if (dialNumber.length < 24 && (key != "+" || dialNumber.isEmpty())) dialNumber += key
+                                    },
+                                    enabled = canControl,
+                                    modifier = Modifier.weight(1f).height(27.dp).testTag("phone_key_${rowIndex}_${columnIndex}"),
+                                    contentPadding = PaddingValues(0.dp),
+                                    shape = RoundedCornerShape(9.dp)
+                                ) { Text(key, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold) }
                             }
                         }
-                        items(probeSummary.callLogs) { log ->
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clip(RoundedCornerShape(10.dp))
-                                    .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.28f))
-                                    .clickable { if (log.number.isNotBlank()) dialOrFactory(log.number) }
-                                    .padding(horizontal = 10.dp, vertical = 8.dp),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
+                    }
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                        Button(
+                            onClick = { dial(dialNumber) },
+                            enabled = canControl && dialNumber.isNotBlank(),
+                            modifier = Modifier.weight(1.35f).height(32.dp).testTag("phone_dial_button"),
+                            contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp)
+                        ) {
+                            Icon(Icons.Filled.Call, null, Modifier.size(16.dp)); Spacer(Modifier.width(3.dp))
+                            Text(tr("اتصال", "Call", "تماس"))
+                        }
+                        OutlinedButton(
+                            onClick = { onCallCommand(PhoneSerialCommand.REDIAL_LAST) },
+                            enabled = canControl,
+                            modifier = Modifier.weight(1f).height(32.dp),
+                            contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp)
+                        ) {
+                            Icon(Icons.Filled.CallMade, null, Modifier.size(15.dp)); Text(tr("إعادة", "Redial", "مجدد"))
+                        }
+                    }
+                    if (mediaState.btCallPhase != BtCallPhase.OUTGOING_OR_ACTIVE) {
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                            OutlinedButton(
+                                onClick = { onCallCommand(PhoneSerialCommand.ANSWER_INCOMING) },
+                                enabled = canControl,
+                                modifier = Modifier.weight(1f).height(27.dp),
+                                contentPadding = PaddingValues(horizontal = 2.dp, vertical = 0.dp)
                             ) {
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Text(log.name.ifBlank { log.number }, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                    Text("${log.number} (${log.source})", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                }
-                                Icon(Icons.Filled.OpenInNew, contentDescription = null)
+                                Icon(Icons.Filled.CallReceived, null, Modifier.size(14.dp)); Text(tr("رد وارد", "Answer", "پاسخ"))
+                            }
+                            OutlinedButton(
+                                onClick = { onCallCommand(PhoneSerialCommand.REJECT_INCOMING) },
+                                enabled = canControl,
+                                modifier = Modifier.weight(1f).height(27.dp),
+                                contentPadding = PaddingValues(horizontal = 2.dp, vertical = 0.dp)
+                            ) {
+                                Icon(Icons.Filled.CallEnd, null, Modifier.size(14.dp)); Text(tr("رفض", "Reject", "رد"))
                             }
                         }
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                            OutlinedButton(
+                                onClick = { onCallCommand(PhoneSerialCommand.START_VOICE_ASSISTANT) },
+                                enabled = canControl,
+                                modifier = Modifier.weight(1f).height(27.dp),
+                                contentPadding = PaddingValues(horizontal = 2.dp, vertical = 0.dp)
+                            ) {
+                                Icon(Icons.Filled.SmartToy, null, Modifier.size(14.dp)); Text(tr("المساعد", "Assistant", "دستیار"))
+                            }
+                            OutlinedButton(
+                                onClick = { onCallCommand(PhoneSerialCommand.CANCEL_VOICE_ASSISTANT) },
+                                enabled = canControl,
+                                modifier = Modifier.weight(1f).height(27.dp),
+                                contentPadding = PaddingValues(horizontal = 2.dp, vertical = 0.dp)
+                            ) { Text(tr("إيقاف", "Cancel", "لغو")) }
+    
+                    }
                     }
                 }
             }
 
-            CockpitGlassCard(
-                modifier = Modifier.weight(1f).fillMaxHeight(),
-                contentPadding = metrics.cardPadding
+            Surface(
+                Modifier.weight(1.35f).fillMaxHeight(),
+                shape = RoundedCornerShape(16.dp),
+                color = MaterialTheme.colorScheme.surface.copy(alpha = 0.95f),
+                tonalElevation = 1.dp
             ) {
-                CockpitSectionHeader(
-                    title = when (lang) {
-                        AppLanguage.AR -> "الاتصال السريع (محلي)"
-                        AppLanguage.EN -> "Quick-Dial Favorites"
-                        AppLanguage.FA -> "شماره‌گیری سریع"
-                    },
-                    badge = "${manualContacts.size}"
-                )
-                Spacer(Modifier.height(6.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                    OutlinedTextField(value = nameInput, onValueChange = { nameInput = it }, label = { Text(strings.contactNameHint, maxLines = 1) }, singleLine = true, modifier = Modifier.weight(0.45f))
-                    OutlinedTextField(value = phoneInput, onValueChange = { phoneInput = it }, label = { Text(strings.phoneNumberHint, maxLines = 1) }, singleLine = true, modifier = Modifier.weight(0.55f))
-                    IconButton(
-                        onClick = {
-                            if (nameInput.isNotBlank() && phoneInput.isNotBlank()) {
-                                onAddManualContact(nameInput.trim(), phoneInput.trim())
-                                nameInput = ""
-                                phoneInput = ""
-                            }
-                        },
-                        modifier = Modifier
-                            .size(46.dp)
-                            .clip(CircleShape)
-                            .background(primary.copy(alpha = 0.18f))
-                    ) {
-                        Icon(Icons.Filled.Add, contentDescription = strings.addContactBtn, tint = primary)
+                Column(Modifier.fillMaxSize().padding(8.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        FilterChip(tab == PhoneLibraryTab.CONTACTS, { tab = PhoneLibraryTab.CONTACTS }, label = { Text(tr("الأسماء", "Contacts", "مخاطبین"), maxLines = 1) }, modifier = Modifier.weight(1f))
+                        FilterChip(tab == PhoneLibraryTab.HISTORY, { tab = PhoneLibraryTab.HISTORY }, label = { Text(tr("السجل", "History", "تماس‌ها"), maxLines = 1) }, modifier = Modifier.weight(1f))
+                        FilterChip(tab == PhoneLibraryTab.FAVORITES, { tab = PhoneLibraryTab.FAVORITES }, label = { Text(tr("المفضلة", "Favorites", "برگزیده"), maxLines = 1) }, modifier = Modifier.weight(1f))
                     }
-                }
-                Spacer(Modifier.height(6.dp))
-                if (manualContacts.isEmpty()) {
-                    Box(modifier = Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
-                        Text(
-                            text = when (lang) {
-                                AppLanguage.AR -> "أضف أرقام الطوارئ أو العائلة للاتصال السريع بنقرة واحدة"
-                                AppLanguage.EN -> "Add family or quick-dial numbers above for one-tap calling"
-                                AppLanguage.FA -> "شماره‌های ضروری را برای تماس تک‌لمسی اضافه کنید"
-                            },
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                    if (tab == PhoneLibraryTab.FAVORITES) {
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) {
+                            OutlinedTextField(
+                                favoriteName, { favoriteName = it },
+                                modifier = Modifier.weight(1f).height(48.dp),
+                                singleLine = true,
+                                placeholder = { Text(tr("اسم المفضلة", "Favorite name", "نام مخاطب")) }
+                            )
+                            Button(
+                                onClick = {
+                                    if (favoriteName.isNotBlank() && dialNumber.isNotBlank()) {
+                                        onAddFavorite(favoriteName.trim(), dialNumber)
+                                        favoriteName = ""
+                                    }
+                                },
+                                enabled = canControl && favoriteName.isNotBlank() && dialNumber.isNotBlank(),
+                                modifier = Modifier.height(44.dp),
+                                contentPadding = PaddingValues(horizontal = 7.dp, vertical = 0.dp)
+                            ) { Text(tr("حفظ", "Save", "ذخیره")) }
+                        }
+                    } else {
+                        OutlinedTextField(
+                            query, { query = it },
+                            modifier = Modifier.fillMaxWidth().height(48.dp),
+                            singleLine = true,
+                            leadingIcon = { Icon(Icons.Filled.Search, null, Modifier.size(17.dp)) },
+                            placeholder = { Text(tr("بحث بالاسم أو الرقم", "Search name or number", "جست‌وجو نام یا شماره")) }
                         )
                     }
-                } else {
-                    LazyColumn(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        items(manualContacts, key = { it.id }) { contact ->
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clip(RoundedCornerShape(10.dp))
-                                    .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f))
-                                    .border(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f), RoundedCornerShape(10.dp))
-                                    .clickable { dialOrFactory(contact.phoneNumber) }
-                                    .padding(horizontal = 10.dp, vertical = 6.dp),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Text(contact.name, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                    Text(contact.phoneNumber, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+
+                    when {
+                        tab == PhoneLibraryTab.FAVORITES -> {
+                            if (favorites.isEmpty()) {
+                                PhoneEmptyState(tr("أدخل رقماً من لوحة الاتصال واكتب اسماً لحفظه هنا", "Enter a number and name to save a favorite here", "شماره و نامی برای ذخیره وارد کنید"))
+                            } else {
+                                LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                                    items(favorites, key = { it.id }) { fav ->
+                                        Row(
+                                            Modifier.fillMaxWidth().clip(RoundedCornerShape(9.dp))
+                                                .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f))
+                                                .padding(horizontal = 7.dp, vertical = 3.dp),
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                            Column(Modifier.weight(1f)) {
+                                                Text(fav.name, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                                Text(fav.number, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                            }
+                                            IconButton(onClick = { dial(fav.number) }, enabled = canControl, modifier = Modifier.size(34.dp)) {
+                                                Icon(Icons.Filled.Call, null, tint = MaterialTheme.colorScheme.primary)
+                                            }
+                                            IconButton(onClick = { onDeleteFavorite(fav.id) }, enabled = probeSummary.phoneConnected, modifier = Modifier.size(34.dp)) {
+                                                Icon(Icons.Filled.Delete, null, tint = MaterialTheme.colorScheme.error)
+                                            }
+                                        }
+                                    }
                                 }
-                                Row {
-                                    IconButton(onClick = { dialOrFactory(contact.phoneNumber) }, modifier = Modifier.size(40.dp)) {
-                                        Icon(Icons.Filled.Call, contentDescription = strings.dialerBtn, tint = CockpitColors.StatusGood)
-                                    }
-                                    IconButton(onClick = { onDeleteManualContact(contact.id) }, modifier = Modifier.size(40.dp)) {
-                                        Icon(Icons.Filled.Delete, contentDescription = strings.uninstallLabel)
-                                    }
+                            }
+                            Text(
+                                tr("المفضلة مؤقتة في ذاكرة التطبيق ولا تُحفظ على القرص", "Favorites remain in memory only; they are not written to disk", "مخاطبین برگزیده فقط در حافظه می‌مانند"),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                        !probeSummary.phoneConnected -> PhoneEmptyState(tr("الهاتف غير متصل. أعد الاتصال لعرض البيانات.", "Phone disconnected. Reconnect to view data.", "تلفن متصل نیست."))
+                        tab == PhoneLibraryTab.CONTACTS -> PhoneProviderState(
+                            probeSummary.contactsStatus, contacts.size,
+                            tr("جارٍ تحميل دفتر الهاتف…", "Loading contacts…", "در حال بارگذاری…"),
+                            if (query.isBlank()) tr("دفتر الهاتف فارغ أو لم تتم مزامنته بعد", "Contacts are empty or not synchronized yet", "دفتر مخاطبین خالی یا همگام نشده") else tr("لا توجد نتائج مطابقة", "No matching contacts", "مخاطبی پیدا نشد"),
+                            tr("مزوّد دفتر الهاتف غير متاح", "Phonebook provider is unavailable", "ارائه‌دهنده دفتر مخاطبین در دسترس نیست"),
+                            tr("تعذّرت قراءة دفتر الهاتف. لم تتغير أي بيانات.", "Could not read contacts. No data was changed.", "خواندن مخاطبین ناموفق بود")
+                        ) {
+                            LazyColumn(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                items(contacts, key = { it.id }) { contact ->
+                                    PhoneContactRow(contact, canControl) { dial(it) }
+                                }
+                            }
+                        }
+                        else -> PhoneProviderState(
+                            probeSummary.callLogStatus, callLogs.size,
+                            tr("جارٍ تحميل سجل المكالمات…", "Loading call history…", "در حال بارگذاری…"),
+                            if (query.isBlank()) tr("لا توجد مكالمات مسجلة لهذا الهاتف", "No calls are recorded for this phone", "تماسی ثبت نشده") else tr("لا توجد نتائج مطابقة", "No matching calls", "تماسی پیدا نشد"),
+                            tr("مزوّد سجل المكالمات غير متاح", "Call-history provider is unavailable", "ارائه‌دهنده سابقه تماس در دسترس نیست"),
+                            tr("تعذّرت قراءة سجل المكالمات. لم تتغير أي بيانات.", "Could not read call history. No data was changed.", "خواندن سابقه تماس ناموفق بود")
+                        ) {
+                            LazyColumn(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                items(callLogs, key = { it.id }) { entry ->
+                                    PhoneCallRow(entry, canControl, { dial(entry.number) }, tr("واردة", "Incoming", "دریافتی"), tr("صادرة", "Outgoing", "خروجی"), tr("فائتة", "Missed", "از دست‌رفته"))
                                 }
                             }
                         }
                     }
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun PhoneEmptyState(message: String) {
+    Box(Modifier.fillMaxSize().padding(10.dp), contentAlignment = Alignment.Center) {
+        Text(message, textAlign = TextAlign.Center, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
+    }
+}
+
+@Composable
+private fun PhoneProviderState(
+    status: PhoneDataStatus,
+    count: Int,
+    loading: String,
+    empty: String,
+    unavailable: String,
+    error: String,
+    content: @Composable () -> Unit
+) {
+    when (status) {
+        PhoneDataStatus.LOADING -> PhoneEmptyState(loading)
+        PhoneDataStatus.EMPTY -> PhoneEmptyState(empty)
+        PhoneDataStatus.UNAVAILABLE -> PhoneEmptyState(unavailable)
+        PhoneDataStatus.ERROR -> PhoneEmptyState(error)
+        PhoneDataStatus.DISCONNECTED -> PhoneEmptyState(empty)
+        PhoneDataStatus.AVAILABLE -> if (count == 0) PhoneEmptyState(empty) else Box(Modifier.fillMaxSize()) { content() }
+    }
+}
+
+@Composable
+private fun PhoneContactRow(contact: DiscoveredContact, enabled: Boolean, onDial: (String) -> Unit) {
+    Column(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(9.dp))
+            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f))
+            .border(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.25f), RoundedCornerShape(9.dp))
+            .padding(horizontal = 8.dp, vertical = 4.dp),
+        verticalArrangement = Arrangement.spacedBy(1.dp)
+    ) {
+        Text(contact.name.ifBlank { contact.numbers.firstOrNull().orEmpty() }, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        contact.numbers.forEach { number ->
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Text(number, Modifier.weight(1f), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                IconButton(onClick = { onDial(number) }, enabled = enabled, modifier = Modifier.size(29.dp)) {
+                    Icon(Icons.Filled.Call, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(16.dp))
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun PhoneCallRow(
+    entry: DiscoveredCallLogEntry,
+    enabled: Boolean,
+    onDial: () -> Unit,
+    incoming: String,
+    outgoing: String,
+    missed: String
+) {
+    val label = when (entry.type) { 5 -> missed; 6 -> incoming; 7 -> outgoing; else -> "" }
+    val icon = when (entry.type) {
+        6 -> Icons.Filled.CallReceived
+        7 -> Icons.Filled.CallMade
+        else -> Icons.Filled.CallEnd
+    }
+    Row(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(9.dp))
+            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f))
+            .padding(horizontal = 7.dp, vertical = 3.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Icon(icon, null, Modifier.size(17.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+        Column(Modifier.weight(1f).padding(start = 7.dp)) {
+            Text(entry.name.ifBlank { entry.number }, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text("${entry.number} · $label", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+        IconButton(onClick = onDial, enabled = enabled, modifier = Modifier.size(33.dp)) {
+            Icon(Icons.Filled.Call, null, tint = MaterialTheme.colorScheme.primary)
         }
     }
 }

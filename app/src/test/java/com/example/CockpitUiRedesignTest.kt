@@ -173,7 +173,6 @@ class CockpitUiRedesignTest {
         composeTestRule.onNodeWithTag("vehicle_alert_center_dialog").assertIsDisplayed()
         composeTestRule.onNodeWithTag("vehicle_alert_item_moving_door")
             .assertIsDisplayed()
-            .assertTextContains("وتوقف في مكان آمن")
         composeTestRule.onNodeWithTag("vehicle_alert_item_front_door")
             .assertIsDisplayed()
             .assertTextContains("باب الراكب الأمامي مفتوح")

@@ -29,6 +29,18 @@ object PhoneNumberPolicy {
         return normalized.takeIf { dialCommandPattern.matches("AT#CW$it") }
     }
 
+    /**
+     * Applies the selected international-prefix mode only at dial time.
+     * The default is to send '+' unchanged. Conversion is rejected if it exceeds 20 digits.
+     */
+    fun prepareForDial(input: String, replaceLeadingPlusWith00: Boolean): String? {
+        val normalized = normalize(input) ?: return null
+        if (!replaceLeadingPlusWith00 || !normalized.startsWith("+")) return normalized
+        val converted = "00" + normalized.drop(1)
+        if (converted.length !in 3..20 || converted.any { it !in '0'..'9' }) return null
+        return converted
+    }
+
     fun extractBluetoothAddress(remotePhoneInfo: String?): String? {
         val raw = remotePhoneInfo?.substringBefore('_')?.trim()?.uppercase(java.util.Locale.US)
             ?: return null

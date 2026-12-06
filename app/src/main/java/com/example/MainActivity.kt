@@ -183,6 +183,7 @@ fun CockpitRoot(viewModel: CockpitViewModel) {
     val radioFavorites by viewModel.radioFavorites.collectAsStateWithLifecycle()
     val steeringMappings by viewModel.steeringMappings.collectAsStateWithLifecycle()
     val phoneFavorites by viewModel.phoneFavorites.collectAsStateWithLifecycle()
+    val phonePlusAs00 by viewModel.phonePlusAs00.collectAsStateWithLifecycle()
     val phoneProbeSummary by viewModel.phoneProbeSummary.collectAsStateWithLifecycle()
     val adaptersMap by viewModel.adapters.collectAsStateWithLifecycle()
     val logs by viewModel.logs.collectAsStateWithLifecycle()
@@ -511,10 +512,12 @@ fun CockpitRoot(viewModel: CockpitViewModel) {
                                     settings = settings,
                                     directControlAvailable = mediaState.btControlAvailable,
                                     directControlProbeComplete = mediaState.btControlProbeComplete,
+                                    replaceLeadingPlusWith00 = phonePlusAs00,
+                                    onPlusModeChange = { viewModel.setPhonePlusAs00(it) },
                                     onOpenFactoryBtDialer = { viewModel.openFactoryBtDialer() },
                                     onOpenFactoryBtSettings = { viewModel.openFactoryBtSettings() },
                                     onLaunchPhoneLink = { viewModel.launchEasyConnected(7) },
-                                    onDialNumber = { viewModel.dialPhoneNumber(it) },
+                                    onDialNumber = { number, plusAs00 -> viewModel.dialPhoneNumber(number, plusAs00) },
                                     onCallCommand = { viewModel.sendPhoneCommand(it) },
                                     onAddFavorite = { n, p -> viewModel.addPhoneFavorite(n, p) },
                                     onDeleteFavorite = { viewModel.deletePhoneFavorite(it) }

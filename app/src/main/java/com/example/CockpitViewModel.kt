@@ -88,6 +88,8 @@ class CockpitViewModel(application: Application) : AndroidViewModel(application)
     val steeringMappings = db.steeringMappingDao().observeAll().stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
     private val _phoneFavorites = MutableStateFlow<List<PhoneFavorite>>(emptyList())
     val phoneFavorites: StateFlow<List<PhoneFavorite>> = _phoneFavorites.asStateFlow()
+    private val _phonePlusAs00 = MutableStateFlow(false)
+    val phonePlusAs00: StateFlow<Boolean> = _phonePlusAs00.asStateFlow()
     private var nextPhoneFavoriteId = -1L
     val phoneProbeSummary = app.phoneIntegrationRepository.probeSummary
     val tpmsHistory = db.tpmsHistoryDao().observeRecent(4000).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
@@ -780,13 +782,17 @@ class CockpitViewModel(application: Application) : AndroidViewModel(application)
     fun openAndroidSettings() = launchOrToast { app.appCatalogRepository.openAndroidSettings() }
 
     // Phone integration: all private phone information and user favorites remain in RAM only.
-    fun dialPhoneNumber(number: String) {
+    fun setPhonePlusAs00(enabled: Boolean) {
+        _phonePlusAs00.value = enabled
+    }
+
+    fun dialPhoneNumber(number: String, replaceLeadingPlusWith00: Boolean = false) {
         if (!app.phoneIntegrationRepository.probeSummary.value.phoneConnected) return
         if (!mediaState.value.btControlProbeComplete || !mediaState.value.btControlAvailable) {
             _toastMessage.tryEmit("التحكم المباشر غير متاح")
             return
         }
-        val normalized = PhoneNumberPolicy.normalize(number) ?: run {
+        val normalized = PhoneNumberPolicy.prepareForDial(number, replaceLeadingPlusWith00) ?: run {
             _toastMessage.tryEmit("رقم الهاتف غير صالح")
             return
         }

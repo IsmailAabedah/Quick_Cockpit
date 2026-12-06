@@ -17,6 +17,14 @@ class PhoneNumberPolicyTest {
     }
 
     @Test
+    fun internationalPrefixModeDefaultsToPlusAndCanConvertSafely() {
+        assertEquals("+12345", PhoneNumberPolicy.prepareForDial("+12345", false))
+        assertEquals("0012345", PhoneNumberPolicy.prepareForDial("+12345", true))
+        assertEquals("12345", PhoneNumberPolicy.prepareForDial("12345", true))
+        assertNull(PhoneNumberPolicy.prepareForDial("+1234567890123456789", true))
+    }
+
+    @Test
     fun rejectsExtensionsLettersAndUnsafeCommandFragments() {
         assertNull(PhoneNumberPolicy.normalize("123 ext 4"))
         assertNull(PhoneNumberPolicy.normalize("123abc"))

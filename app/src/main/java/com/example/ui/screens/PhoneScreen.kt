@@ -31,12 +31,15 @@ import androidx.compose.material.icons.filled.CallReceived
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.MicOff
+import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.PhoneAndroid
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.SignalCellularAlt
 import androidx.compose.material.icons.filled.SmartToy
 import androidx.compose.material.icons.filled.SwapHoriz
 import androidx.compose.material3.Button
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -79,10 +82,12 @@ fun PhoneScreen(
     settings: LauncherSettings,
     directControlAvailable: Boolean,
     directControlProbeComplete: Boolean,
+    replaceLeadingPlusWith00: Boolean,
+    onPlusModeChange: (Boolean) -> Unit,
     onOpenFactoryBtDialer: () -> Unit,
     onOpenFactoryBtSettings: () -> Unit,
     onLaunchPhoneLink: () -> Unit,
-    onDialNumber: (String) -> Unit,
+    onDialNumber: (String, Boolean) -> Unit,
     onCallCommand: (PhoneSerialCommand) -> Unit,
     onAddFavorite: (String, String) -> Unit,
     onDeleteFavorite: (Long) -> Unit,
@@ -94,6 +99,7 @@ fun PhoneScreen(
     var dialNumber by remember { mutableStateOf("") }
     var query by remember { mutableStateOf("") }
     var favoriteName by remember { mutableStateOf("") }
+    var dialOptionsExpanded by remember { mutableStateOf(false) }
     var tab by remember { mutableStateOf(PhoneLibraryTab.CONTACTS) }
 
     fun tr(ar: String, en: String, fa: String) = when {
@@ -103,7 +109,7 @@ fun PhoneScreen(
     }
 
     fun dial(number: String) {
-        if (canControl) onDialNumber(number)
+        if (canControl) onDialNumber(number, replaceLeadingPlusWith00)
     }
 
     val contacts = remember(probeSummary.contacts, query) {
@@ -235,7 +241,51 @@ fun PhoneScreen(
                 tonalElevation = 1.dp
             ) {
                 Column(Modifier.fillMaxSize().padding(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text(tr("لوحة الاتصال", "Dial pad", "صفحه شماره‌گیری"), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            tr("لوحة الاتصال", "Dial pad", "صفحه شماره‌گیری"),
+                            modifier = Modifier.weight(1f),
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Box {
+                            IconButton(
+                                onClick = { dialOptionsExpanded = true },
+                                modifier = Modifier.size(27.dp)
+                            ) {
+                                Icon(Icons.Filled.MoreVert, tr("خيارات الاتصال", "Dial options", "گزینه‌های شماره‌گیری"), modifier = Modifier.size(18.dp))
+                            }
+                            DropdownMenu(
+                                expanded = dialOptionsExpanded,
+                                onDismissRequest = { dialOptionsExpanded = false }
+                            ) {
+                                DropdownMenuItem(
+                                    text = {
+                                        Text(
+                                            if (!replaceLeadingPlusWith00) "✓ " + tr("إرسال + كما هي", "Send + as-is", "ارسال + بدون تغییر")
+                                            else tr("إرسال + كما هي", "Send + as-is", "ارسال + بدون تغییر")
+                                        )
+                                    },
+                                    onClick = {
+                                        onPlusModeChange(false)
+                                        dialOptionsExpanded = false
+                                    }
+                                )
+                                DropdownMenuItem(
+                                    text = {
+                                        Text(
+                                            if (replaceLeadingPlusWith00) "✓ " + tr("تحويل + إلى 00", "Convert + to 00", "تبدیل + به 00")
+                                            else tr("تحويل + إلى 00", "Convert + to 00", "تبدیل + به 00")
+                                        )
+                                    },
+                                    onClick = {
+                                        onPlusModeChange(true)
+                                        dialOptionsExpanded = false
+                                    }
+                                )
+                            }
+                        }
+                    }
                     Row(
                         Modifier.fillMaxWidth().height(40.dp)
                             .clip(RoundedCornerShape(9.dp))

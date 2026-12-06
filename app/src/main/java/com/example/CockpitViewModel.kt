@@ -32,7 +32,6 @@ import com.example.ui.strings.CockpitStrings
 import com.example.ui.strings.LocalizedStrings
 import com.example.vehicle.SimulationPreset
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted

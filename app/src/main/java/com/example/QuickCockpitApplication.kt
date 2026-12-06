@@ -19,6 +19,7 @@ import com.example.media.MediaSourceCoordinator
 import com.example.media.PhoneIntegrationRepository
 import com.example.media.RadioRepository
 import com.example.media.UsbMediaRepository
+import com.example.model.PowerMode
 import com.example.service.UsbEjectGuardPolicy
 import com.example.service.UsbEjectGuardService
 import com.example.vehicle.CanRepository
@@ -32,6 +33,8 @@ import com.example.vehicle.VehicleDataCoordinator
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
 
 class QuickCockpitApplication : Application() {
@@ -135,6 +138,7 @@ class QuickCockpitApplication : Application() {
         vehicleCoordinator.start()
         tpmsHistoryRepository.start()
         mediaCoordinator.start()
+        startVehicleAlertMonitoring()
         appScope.launch {
             settingsRepository.settingsState.collect { s ->
                 bluetoothRepository.updateConfiguredRoutes(
@@ -148,6 +152,64 @@ class QuickCockpitApplication : Application() {
         connectivityRepository.start()
         tripRepository.start()
         startUsbEjectGuardService()
+    }
+
+    private fun startVehicleAlertMonitoring() {
+        appScope.launch {
+            var lastObservedPower: PowerMode? = null
+            combine(
+                vehicleCoordinator.vehicleState,
+                settingsRepository.settingsState,
+                mediaCoordinator.mediaState
+            ) { vehicle, settings, media ->
+                Triple(vehicle, settings, media.btCallPhase)
+            }.collect { (vehicle, settings, btCallPhase) ->
+                val nowMs = System.currentTimeMillis()
+                val powerSignal = vehicle.powerMode
+                val powerFresh = powerSignal.value != null &&
+                    powerSignal.status == com.example.model.SignalStatus.LIVE &&
+                    powerSignal.updatedAtMs > 0L &&
+                    nowMs >= powerSignal.updatedAtMs &&
+                    nowMs - powerSignal.updatedAtMs <= 5_000L
+                val currentPower = if (powerFresh) powerSignal.value else null
+                val previousPower = lastObservedPower
+
+                val enteredAccessoryAfterIgnition = currentPower == PowerMode.ACC &&
+                    (previousPower == PowerMode.IGNITION_ON || previousPower == PowerMode.CRANKING)
+                val switchedFullyOff = currentPower == PowerMode.OFF &&
+                    previousPower != null && previousPower != PowerMode.OFF
+
+                if (powerFresh && (enteredAccessoryAfterIgnition || switchedFullyOff)) {
+                    // Keep the CPU awake briefly so the final light-state refresh and voice alert can finish.
+                    arabicAudioManager.acquireProcessingWakeLock(20_000L)
+                    if (vehicle.providerMode == com.example.model.DataProviderMode.REAL) {
+                        canRepository.refreshAllModules()
+                    }
+                    diagnostics.log(
+                        "VehicleAlertMonitor",
+                        "INFO",
+                        "Power-down transition observed; requested final vehicle-state refresh"
+                    )
+                }
+
+                if (powerFresh) lastObservedPower = currentPower
+                alertEngine.evaluate(vehicle, settings, btCallPhase, nowMs)
+            }
+        }
+
+        // Keep alert hysteresis and critical-repeat timing independent of Activity/ViewModel lifetime.
+        appScope.launch {
+            while (true) {
+                delay(500L)
+                if (alertEngine.hasPendingHysteresis() || alertEngine.activeAlerts.value.isNotEmpty()) {
+                    alertEngine.evaluate(
+                        vehicleCoordinator.vehicleState.value,
+                        settingsRepository.settingsState.value,
+                        mediaCoordinator.mediaState.value.btCallPhase
+                    )
+                }
+            }
+        }
     }
 
     private fun startUsbEjectGuardService() {

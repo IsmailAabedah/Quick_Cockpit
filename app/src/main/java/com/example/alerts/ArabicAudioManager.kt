@@ -9,6 +9,7 @@ import android.media.PlaybackParams
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.os.PowerManager
 import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
 import com.example.R
@@ -70,6 +71,72 @@ enum class ArabicAudioClip(
         "انتبه، الباب الخلفي الأيمن مفتوح",
         "اِنْتَبِهْ، اَلْبَابُ الْخَلْفِيُّ الْأَيْمَنُ مَفْتُوحٌ."
     ),
+    DOORS_FL_FR(
+        R.raw.alert_doors_fl_fr,
+        R.raw.alert_male_doors_fl_fr,
+        "انتبه، الأبواب الأمامية مفتوحة",
+        "اِنْتَبِهْ، اَلْبَابَانِ الْأَمَامِيَّانِ مَفْتُوحَانِ."
+    ),
+    DOORS_FL_RL(
+        R.raw.alert_doors_fl_rl,
+        R.raw.alert_male_doors_fl_rl,
+        "انتبه، الباب الأمامي الأيسر والباب الخلفي الأيسر مفتوحان",
+        "اِنْتَبِهْ، اَلْبَابُ الْأَمَامِيُّ الْأَيْسَرُ وَالْبَابُ الْخَلْفِيُّ الْأَيْسَرُ مَفْتُوحَانِ."
+    ),
+    DOORS_FL_RR(
+        R.raw.alert_doors_fl_rr,
+        R.raw.alert_male_doors_fl_rr,
+        "انتبه، الباب الأمامي الأيسر والباب الخلفي الأيمن مفتوحان",
+        "اِنْتَبِهْ، اَلْبَابُ الْأَمَامِيُّ الْأَيْسَرُ وَالْبَابُ الْخَلْفِيُّ الْأَيْمَنُ مَفْتُوحَانِ."
+    ),
+    DOORS_FR_RL(
+        R.raw.alert_doors_fr_rl,
+        R.raw.alert_male_doors_fr_rl,
+        "انتبه، الباب الأمامي الأيمن والباب الخلفي الأيسر مفتوحان",
+        "اِنْتَبِهْ، اَلْبَابُ الْأَمَامِيُّ الْأَيْمَنُ وَالْبَابُ الْخَلْفِيُّ الْأَيْسَرُ مَفْتُوحَانِ."
+    ),
+    DOORS_FR_RR(
+        R.raw.alert_doors_fr_rr,
+        R.raw.alert_male_doors_fr_rr,
+        "انتبه، الباب الأمامي الأيمن والباب الخلفي الأيمن مفتوحان",
+        "اِنْتَبِهْ، اَلْبَابُ الْأَمَامِيُّ الْأَيْمَنُ وَالْبَابُ الْخَلْفِيُّ الْأَيْمَنُ مَفْتُوحَانِ."
+    ),
+    DOORS_RL_RR(
+        R.raw.alert_doors_rl_rr,
+        R.raw.alert_male_doors_rl_rr,
+        "انتبه، البابان الخلفيان مفتوحان",
+        "اِنْتَبِهْ، اَلْبَابَانِ الْخَلْفِيَّانِ مَفْتُوحَانِ."
+    ),
+    DOORS_FL_FR_RL(
+        R.raw.alert_doors_fl_fr_rl,
+        R.raw.alert_male_doors_fl_fr_rl,
+        "انتبه، الأبواب المفتوحة هي الأمامي الأيسر والأمامي الأيمن والخلفي الأيسر",
+        "اِنْتَبِهْ، اَلْأَبْوَابُ الْمَفْتُوحَةُ هِيَ الْأَمَامِيُّ الْأَيْسَرُ وَالْأَمَامِيُّ الْأَيْمَنُ وَالْخَلْفِيُّ الْأَيْسَرُ."
+    ),
+    DOORS_FL_FR_RR(
+        R.raw.alert_doors_fl_fr_rr,
+        R.raw.alert_male_doors_fl_fr_rr,
+        "انتبه، الأبواب المفتوحة هي الأمامي الأيسر والأمامي الأيمن والخلفي الأيمن",
+        "اِنْتَبِهْ، اَلْأَبْوَابُ الْمَفْتُوحَةُ هِيَ الْأَمَامِيُّ الْأَيْسَرُ وَالْأَمَامِيُّ الْأَيْمَنُ وَالْخَلْفِيُّ الْأَيْمَنُ."
+    ),
+    DOORS_FL_RL_RR(
+        R.raw.alert_doors_fl_rl_rr,
+        R.raw.alert_male_doors_fl_rl_rr,
+        "انتبه، الأبواب المفتوحة هي الأمامي الأيسر والخلفيان",
+        "اِنْتَبِهْ، اَلْأَبْوَابُ الْمَفْتُوحَةُ هِيَ الْأَمَامِيُّ الْأَيْسَرُ وَالْخَلْفِيَّانِ."
+    ),
+    DOORS_FR_RL_RR(
+        R.raw.alert_doors_fr_rl_rr,
+        R.raw.alert_male_doors_fr_rl_rr,
+        "انتبه، الأبواب المفتوحة هي الأمامي الأيمن والخلفيان",
+        "اِنْتَبِهْ، اَلْأَبْوَابُ الْمَفْتُوحَةُ هِيَ الْأَمَامِيُّ الْأَيْمَنُ وَالْخَلْفِيَّانِ."
+    ),
+    DOORS_ALL_FOUR(
+        R.raw.alert_doors_all_four,
+        R.raw.alert_male_doors_all_four,
+        "انتبه، الأبواب الأربعة مفتوحة",
+        "اِنْتَبِهْ، اَلْأَبْوَابُ الْأَرْبَعَةُ مَفْتُوحَةٌ."
+    ),
     TRUNK_OPEN(
         R.raw.alert_trunk_open,
         R.raw.alert_male_trunk_open,
@@ -87,6 +154,30 @@ enum class ArabicAudioClip(
         R.raw.alert_male_tpms_pressure,
         "انتبه، ضغط أحد الإطارات غير طبيعي",
         "اِنْتَبِهْ، ضَغْطُ أَحَدِ الْإِطَارَاتِ غَيْرُ طَبِيعِيٍّ."
+    ),
+    TPMS_HIGH_PRESSURE(
+        R.raw.alert_tpms_high_pressure,
+        R.raw.alert_male_tpms_high_pressure,
+        "انتبه، ضغط إطار واحد أو أكثر مرتفع",
+        "اِنْتَبِهْ، ضَغْطُ إِطَارٍ وَاحِدٍ أَوْ أَكْثَرَ مُرْتَفِعٌ."
+    ),
+    TPMS_HIGH_TEMP(
+        R.raw.alert_tpms_high_temp,
+        R.raw.alert_male_tpms_high_temp,
+        "تحذير، درجة حرارة إطار واحد أو أكثر مرتفعة",
+        "تَحْذِيرٌ، دَرَجَةُ حَرَارَةِ إِطَارٍ وَاحِدٍ أَوْ أَكْثَرَ مُرْتَفِعَةٌ."
+    ),
+    TPMS_LEAK(
+        R.raw.alert_tpms_leak,
+        R.raw.alert_male_tpms_leak,
+        "تحذير، يوجد تسرب سريع للهواء من إطار واحد أو أكثر",
+        "تَحْذِيرٌ، يُوجَدُ تَسَرُّبٌ سَرِيعٌ لِلْهَوَاءِ مِنْ إِطَارٍ وَاحِدٍ أَوْ أَكْثَرَ."
+    ),
+    TPMS_LOW_BATTERY(
+        R.raw.alert_tpms_low_battery,
+        R.raw.alert_male_tpms_low_battery,
+        "انتبه، بطارية أحد حساسات ضغط الإطارات منخفضة",
+        "اِنْتَبِهْ، بَطَّارِيَّةُ أَحَدِ حَسَّاسَاتِ ضَغْطِ الْإِطَارَاتِ مُنْخَفِضَةٌ."
     ),
     TPMS_SENSOR(
         R.raw.alert_tpms_sensor,
@@ -135,8 +226,14 @@ enum class ArabicAudioClip(
         R.raw.alert_male_overspeed,
         "تنبيه، تم تجاوز السرعة المحددة",
         "تَنْبِيهٌ، تَمَّ تَجَاوُزُ السُّرْعَةِ الْمُحَدَّدَةِ."
-    );
+    ),
 
+    TRANSMISSION_WARNING(
+        R.raw.alert_transmission_warning,
+        R.raw.alert_male_transmission_warning,
+        "تحذير، توجد إشارة تحذير في ناقل الحركة CVT",
+        "تَحْذِيرٌ، تُوجَدُ إِشَارَةُ تَحْذِيرٍ فِي نَاقِلِ الْحَرَكَةِ سِي فِي تِي."
+    );
     fun rawResIdFor(persona: AlertVoicePersona): Int = when (persona) {
         AlertVoicePersona.NEURAL_FEMALE -> rawResId
         AlertVoicePersona.NEURAL_MALE -> maleRawResId
@@ -150,8 +247,13 @@ enum class ArabicAudioClip(
             AlertType.DOOR_RR_OPEN -> DOOR_RR
             AlertType.TRUNK_OPEN -> TRUNK_OPEN
             AlertType.HANDBRAKE_WHILE_MOVING -> HANDBRAKE
-            AlertType.TPMS_LOW_PRESSURE, AlertType.TPMS_HIGH_PRESSURE, AlertType.TPMS_LEAK, AlertType.TPMS_HIGH_TEMP -> TPMS_PRESSURE
-            AlertType.TPMS_SENSOR_ERROR, AlertType.TPMS_LOW_BATTERY -> TPMS_SENSOR
+            AlertType.TPMS_LOW_PRESSURE -> TPMS_PRESSURE
+            AlertType.TPMS_HIGH_PRESSURE -> TPMS_HIGH_PRESSURE
+            AlertType.TPMS_HIGH_TEMP -> TPMS_HIGH_TEMP
+            AlertType.TPMS_LEAK -> TPMS_LEAK
+            AlertType.TPMS_SENSOR_ERROR -> TPMS_SENSOR
+            AlertType.TPMS_LOW_BATTERY -> TPMS_LOW_BATTERY
+            AlertType.TRANSMISSION_WARNING -> TRANSMISSION_WARNING
             AlertType.LIGHTS_LEFT_ON -> LIGHTS_ON
             AlertType.REMOTE_KEY_LEFT_EXPERIMENTAL -> REMOTE_KEY
             AlertType.DRIVER_SEATBELT_UNBUCKLED -> DRIVER_SEATBELT
@@ -160,6 +262,37 @@ enum class ArabicAudioClip(
             AlertType.DANGEROUS_SEATBELT_WHILE_MOVING -> DANGER_SEATBELT_MOVING
             AlertType.OVERSPEED -> OVERSPEED
             else -> null
+        }
+
+        fun forOpenDoors(openDoorCodes: Collection<String>): ArabicAudioClip? {
+            val normalized = openDoorCodes.toSet()
+            if (normalized.isEmpty()) return null
+            if (normalized.size == 1) {
+                return when (normalized.first()) {
+                    "fl" -> DOOR_FL
+                    "fr" -> DOOR_FR
+                    "rl" -> DOOR_RL
+                    "rr" -> DOOR_RR
+                    else -> null
+                }
+            }
+            val key = listOf("fl", "fr", "rl", "rr")
+                .filter { it in normalized }
+                .joinToString("_")
+            return when (key) {
+                "fl_fr" -> DOORS_FL_FR
+                "fl_rl" -> DOORS_FL_RL
+                "fl_rr" -> DOORS_FL_RR
+                "fr_rl" -> DOORS_FR_RL
+                "fr_rr" -> DOORS_FR_RR
+                "rl_rr" -> DOORS_RL_RR
+                "fl_fr_rl" -> DOORS_FL_FR_RL
+                "fl_fr_rr" -> DOORS_FL_FR_RR
+                "fl_rl_rr" -> DOORS_FL_RL_RR
+                "fr_rl_rr" -> DOORS_FR_RL_RR
+                "fl_fr_rl_rr" -> DOORS_ALL_FOUR
+                else -> null
+            }
         }
     }
 }
@@ -182,6 +315,30 @@ class ArabicAudioManager(
 
     private val audioManager: AudioManager by lazy {
         context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
+    }
+
+    private val alertWakeLock: PowerManager.WakeLock by lazy {
+        val powerManager = context.getSystemService(Context.POWER_SERVICE) as PowerManager
+        powerManager.newWakeLock(
+            PowerManager.PARTIAL_WAKE_LOCK,
+            "${context.packageName}:AlertAudio"
+        ).apply { setReferenceCounted(false) }
+    }
+
+    @Volatile
+    private var playbackRequested = false
+
+    fun acquireProcessingWakeLock(timeoutMs: Long = 15_000L) {
+        runCatching {
+            if (alertWakeLock.isHeld) alertWakeLock.release()
+            alertWakeLock.acquire(timeoutMs.coerceIn(1_000L, 60_000L))
+        }
+    }
+
+    private fun releaseProcessingWakeLock() {
+        runCatching {
+            if (alertWakeLock.isHeld) alertWakeLock.release()
+        }
     }
 
     private val _ttsStatus = MutableStateFlow(ArabicTtsStatus.READY_ARABIC)
@@ -233,7 +390,11 @@ class ArabicAudioManager(
         initTtsSafe()
     }
 
-    override fun isPlaybackActive(): Boolean = runCatching { activePlayer?.isPlaying == true }.getOrDefault(false)
+    override fun isPlaybackActive(): Boolean =
+        playbackRequested ||
+            activeTtsUtteranceId != null ||
+            runCatching { activePlayer?.isPlaying == true }.getOrDefault(false) ||
+            isDuckingActive
 
     private fun resolveAlertStreamType(): Int {
         val mcuGpsVol = runCatching { externalGpsMixVolumeProvider?.invoke() }.getOrNull()
@@ -353,6 +514,8 @@ class ArabicAudioManager(
         lastPlayedSpeechRate = clampedRate
         lastPlayedPersona = voicePersona
         lastPlayedRawResId = rawResId
+        playbackRequested = true
+        acquireProcessingWakeLock(30_000L)
         scope.launch(mainDispatcher) {
             val playbackToken = beginPlaybackSession()
             val vol = (volumePercent.coerceIn(0, 100) / 100f)
@@ -391,6 +554,8 @@ class ArabicAudioManager(
     }
 
     fun playToneOnly(@Suppress("UNUSED_PARAMETER") clip: ArabicAudioClip, volumePercent: Int) {
+        playbackRequested = true
+        acquireProcessingWakeLock(15_000L)
         scope.launch(mainDispatcher) {
             val playbackToken = beginPlaybackSession()
             val vol = (volumePercent.coerceIn(0, 100) / 100f)
@@ -629,6 +794,8 @@ class ArabicAudioManager(
             }
         } catch (_: Throwable) {
         }
+        playbackRequested = false
+        releaseProcessingWakeLock()
     }
 
     private fun stopCurrentPlayerOnly() {

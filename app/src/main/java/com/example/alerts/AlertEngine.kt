@@ -39,13 +39,9 @@ class AlertEngine(
 
     private val activeConditionTypes = mutableSetOf<AlertType>()
     private val firstSeenConditionAtMs = mutableMapOf<AlertType, Long>()
-    private val lastAudioPlayedAtMs = mutableMapOf<AlertType, Long>()
-    private var lastSeatbeltAudioAtMs: Long? = null
-    private var lastAudioTriggerAtMs: Long? = null
-    private var lastPlayedSeverity: AlertSeverity? = null
-    private var lastTpmsWarningFingerprint: String? = null
     private var greetingPlayedThisIgnition = false
     private var wasPowerOffOrUnknown = true
+    private val audioQueue = AlertAudioQueue(audioManager, scope)
 
     private fun isFresh(signal: SignalValue<*>, nowMs: Long, maxAgeMs: Long = 5_000L): Boolean {
         val updatedAtMs = signal.updatedAtMs
@@ -65,6 +61,25 @@ class AlertEngine(
 
     fun hasPendingHysteresis(): Boolean =
         firstSeenConditionAtMs.keys.any { it !in activeConditionTypes }
+
+    private fun isRecentlyReadable(
+        status: SignalStatus,
+        updatedAtMs: Long,
+        nowMs: Long,
+        maxAgeMs: Long
+    ): Boolean {
+        return (status == SignalStatus.LIVE || status == SignalStatus.STALE) &&
+            updatedAtMs > 0L &&
+            nowMs >= updatedAtMs &&
+            nowMs - updatedAtMs <= maxAgeMs
+    }
+
+    private fun openDoorCodes(vehicle: VehicleState): List<String> = buildList {
+        if (vehicle.doors.frontLeft == DoorOpenState.OPEN) add("fl")
+        if (vehicle.doors.frontRight == DoorOpenState.OPEN) add("fr")
+        if (vehicle.doors.rearLeft == DoorOpenState.OPEN) add("rl")
+        if (vehicle.doors.rearRight == DoorOpenState.OPEN) add("rr")
+    }
 
     fun evaluate(
         vehicle: VehicleState,
@@ -86,6 +101,7 @@ class AlertEngine(
         val gear = if (gearFresh) vehicle.gear.value ?: GearPosition.UNKNOWN else GearPosition.UNKNOWN
         val alerts = mutableListOf<ActiveAlert>()
         val rawTriggered = mutableSetOf<AlertType>()
+        var startupGreetingPending = false
 
         fun hasHeldLongEnough(type: AlertType, requiredHoldMs: Long): Boolean {
             rawTriggered.add(type)
@@ -105,12 +121,7 @@ class AlertEngine(
             wasPowerOffOrUnknown = false
             greetingPlayedThisIgnition = true
             if (canPlayVoice(settings, vehicle, btCallPhase) && settings.startupGreetingEnabled) {
-                audioManager.playAlertClip(
-                    clip = ArabicAudioClip.GREETING_ISMAIL,
-                    volumePercent = settings.alertVoiceVolumePercent,
-                    speechRate = settings.alertSpeechRate,
-                    voicePersona = settings.alertVoicePersona
-                )
+                startupGreetingPending = true
             }
         }
 
@@ -234,8 +245,7 @@ class AlertEngine(
             alerts.add(ActiveAlert("eng_door", AlertType.ENGINE_RUNNING_DOOR_OPEN, AlertSeverity.INFO, "eng_door", "المحرك يعمل وأحد الأبواب مفتوح", nowMs))
         }
 
-        // TPMS warnings (live/ready wheels & live leaks/errors trigger active alerts, never cached stale zeros)
-        var tpmsFingerprint: String? = null
+        // TPMS warnings use live/ready wheels and never cached stale zeros.
         if (settings.alertTpmsEnabled && vehicle.tpms.systemConfigured &&
             isFresh(vehicle.tpms.status, vehicle.tpms.updatedAtMs, nowMs)
         ) {
@@ -251,34 +261,23 @@ class AlertEngine(
             val lowBatWheels = liveWheels.filter { !it.sensorError && it.lowBattery }
 
             if (leakWheels.isNotEmpty()) {
-                alerts.add(ActiveAlert("tpms_leak", AlertType.TPMS_LEAK, AlertSeverity.CRITICAL, "tpms_leak", "تحذير، تسرب هواء سريع في أحد الإطارات", nowMs))
+                alerts.add(ActiveAlert("tpms_leak", AlertType.TPMS_LEAK, AlertSeverity.CRITICAL, "tpms_leak", ArabicAudioClip.TPMS_LEAK.labelAr, nowMs))
             }
             if (lowPressureWheels.isNotEmpty()) {
                 alerts.add(ActiveAlert("tpms_p", AlertType.TPMS_LOW_PRESSURE, AlertSeverity.CRITICAL, "tpms_p", ArabicAudioClip.TPMS_PRESSURE.labelAr, nowMs))
             }
             if (highPressureWheels.isNotEmpty()) {
-                alerts.add(ActiveAlert("tpms_hp", AlertType.TPMS_HIGH_PRESSURE, AlertSeverity.WARNING, "tpms_hp", "انتبه، ضغط أحد الإطارات مرتفع", nowMs))
+                alerts.add(ActiveAlert("tpms_hp", AlertType.TPMS_HIGH_PRESSURE, AlertSeverity.WARNING, "tpms_hp", ArabicAudioClip.TPMS_HIGH_PRESSURE.labelAr, nowMs))
             }
             if (highTempWheels.isNotEmpty()) {
-                alerts.add(ActiveAlert("tpms_temp", AlertType.TPMS_HIGH_TEMP, AlertSeverity.CRITICAL, "tpms_temp", "تحذير، حرارة أحد الإطارات مرتفعة", nowMs))
+                alerts.add(ActiveAlert("tpms_temp", AlertType.TPMS_HIGH_TEMP, AlertSeverity.CRITICAL, "tpms_temp", ArabicAudioClip.TPMS_HIGH_TEMP.labelAr, nowMs))
             }
             if (sensorErrWheels.isNotEmpty()) {
                 alerts.add(ActiveAlert("tpms_err", AlertType.TPMS_SENSOR_ERROR, AlertSeverity.WARNING, "tpms_err", ArabicAudioClip.TPMS_SENSOR.labelAr, nowMs))
             }
             if (lowBatWheels.isNotEmpty()) {
-                alerts.add(ActiveAlert("tpms_bat", AlertType.TPMS_LOW_BATTERY, AlertSeverity.WARNING, "tpms_bat", "انتبه، بطارية حساس ضغط الإطارات منخفضة", nowMs))
+                alerts.add(ActiveAlert("tpms_bat", AlertType.TPMS_LOW_BATTERY, AlertSeverity.WARNING, "tpms_bat", ArabicAudioClip.TPMS_LOW_BATTERY.labelAr, nowMs))
             }
-            if (leakWheels.isNotEmpty() || lowPressureWheels.isNotEmpty() || highPressureWheels.isNotEmpty() ||
-                highTempWheels.isNotEmpty() || sensorErrWheels.isNotEmpty() || lowBatWheels.isNotEmpty()
-            ) {
-                tpmsFingerprint = liveWheels
-                    .filter { it.pressureStatus in 1..4 || it.tempStatus >= 3 || it.airLeakError || it.sensorError || it.lowBattery }
-                    .joinToString("|") { "${it.position}:${it.pressureStatus}:${it.tempStatus}:${it.airLeakError}:${it.sensorError}:${it.lowBattery}" }
-            }
-        }
-        val tpmsChangedSignificantly = tpmsFingerprint != null && tpmsFingerprint != lastTpmsWarningFingerprint
-        if (tpmsFingerprint == null) {
-            lastTpmsWarningFingerprint = null
         }
 
         // Transmission warning persisted beyond startup self-check; stale Frame 1218 is ignored.
@@ -293,16 +292,24 @@ class AlertEngine(
             }
         }
 
-        // Lights left on while engine is off (Power OFF, Power ACC, or engine explicitly STOPPED with driver door open)
+        // A fresh OFF/ACC transition may use a recent last-known light frame while the CAN bus powers down.
         val driverDoorOpen = doorsFresh && vehicle.doors.frontLeft == DoorOpenState.OPEN
-        val engineIsOffForLights = powerFresh &&
-            ((power == PowerMode.OFF || power == PowerMode.ACC) ||
-                (engineFresh && vehicle.engineRunning.value == EngineRunningState.STOPPED &&
-                    (power != PowerMode.IGNITION_ON || driverDoorOpen)))
+        val powerOffOrAcc = powerFresh && (power == PowerMode.OFF || power == PowerMode.ACC)
+        val lightsRecentlyReadable = lightsFresh ||
+            (powerOffOrAcc && isRecentlyReadable(vehicle.lights.status, vehicle.lights.updatedAtMs, nowMs, 15_000L))
+        val engineIsOffForLights = powerOffOrAcc ||
+            (powerFresh && engineFresh &&
+                vehicle.engineRunning.value == EngineRunningState.STOPPED &&
+                (power != PowerMode.IGNITION_ON || driverDoorOpen))
+        val engineNotReportedRunning = if (engineFresh) {
+            vehicle.engineRunning.value != EngineRunningState.RUNNING
+        } else {
+            powerOffOrAcc
+        }
         if (settings.alertLightsLeftOnEnabled &&
-            powerFresh && engineFresh && lightsFresh &&
+            powerFresh && lightsRecentlyReadable &&
             engineIsOffForLights &&
-            vehicle.engineRunning.value != EngineRunningState.RUNNING &&
+            engineNotReportedRunning &&
             vehicle.lights.anyExteriorOn
         ) {
             val holdMs = if (!settings.smartAlertFilteringEnabled || driverDoorOpen) 0L else 600L
@@ -387,71 +394,77 @@ class AlertEngine(
             }
         }
 
-        // Audio playback with anti-spam repeat cooldown, severity prioritization, and meaningful-change support
-        val cooldownMs = settings.dangerRepeatCooldownSec.coerceIn(4, 120) * 1000L
-        fun isSeatbeltType(t: AlertType) =
-            t == AlertType.DRIVER_SEATBELT_UNBUCKLED || t == AlertType.DANGEROUS_SEATBELT_WHILE_MOVING
+        // Build a live audio snapshot. The queue handles ordering, deduplication, and stale removal.
+        val voiceCandidates = mutableListOf<AlertAudioCandidate>()
+        val voiceAllowed = canPlayVoice(settings, vehicle, btCallPhase)
+        val cooldownMs = settings.dangerRepeatCooldownSec.coerceIn(4, 120) * 1_000L
 
-        fun isVoiceAllowedForType(t: AlertType): Boolean {
-            if (t == AlertType.OVERSPEED && !settings.alertOverspeedVoiceEnabled) return false
-            return ArabicAudioClip.forAlertType(t) != null
-        }
-
-        fun canPlayAlertType(type: AlertType): Boolean {
-            if (!isVoiceAllowedForType(type)) return false
-            if (isSeatbeltType(type)) {
-                val lastBelt = lastSeatbeltAudioAtMs
-                if (lastBelt != null && (nowMs - lastBelt) < cooldownMs) return false
-            }
-            val lastType = lastAudioPlayedAtMs[type]
-            return lastType == null || (nowMs - lastType) >= cooldownMs
-        }
-
-        fun isTpmsType(t: AlertType) =
-            t == AlertType.TPMS_LOW_PRESSURE ||
-                t == AlertType.TPMS_HIGH_PRESSURE ||
-                t == AlertType.TPMS_HIGH_TEMP ||
-                t == AlertType.TPMS_LEAK ||
-                t == AlertType.TPMS_SENSOR_ERROR ||
-                t == AlertType.TPMS_LOW_BATTERY
-
-        val criticalOngoing = lastPlayedSeverity == AlertSeverity.CRITICAL &&
-            lastAudioTriggerAtMs != null &&
-            (nowMs - lastAudioTriggerAtMs!!) in 0L until minOf(2_800L, cooldownMs - 1L) &&
-            audioManager.isPlaybackActive()
-
-        val criticalRepeats = sorted
-            .filter { it.severity == AlertSeverity.CRITICAL && canPlayAlertType(it.type) }
-            .sortedBy { lastAudioPlayedAtMs[it.type] ?: 0L }
-
-        val audioCandidate = newlyTriggered.firstOrNull {
-            canPlayAlertType(it.type) && (!criticalOngoing || it.severity == AlertSeverity.CRITICAL)
-        }
-            ?: if (tpmsChangedSignificantly && !criticalOngoing) {
-                sorted.firstOrNull { isTpmsType(it.type) && canPlayAlertType(it.type) }
-            } else {
-                null
-            }
-            ?: if (!criticalOngoing) criticalRepeats.firstOrNull() else null
-
-        if (audioCandidate != null && canPlayVoice(settings, vehicle, btCallPhase)) {
-            ArabicAudioClip.forAlertType(audioCandidate.type)?.let { clip ->
-                lastAudioPlayedAtMs[audioCandidate.type] = nowMs
-                lastAudioTriggerAtMs = nowMs
-                lastPlayedSeverity = audioCandidate.severity
-                if (isSeatbeltType(audioCandidate.type)) {
-                    lastSeatbeltAudioAtMs = nowMs
+        if (voiceAllowed) {
+            val openDoors = if (doorsFresh) openDoorCodes(vehicle) else emptyList()
+            val dangerousDoorMoving = sorted.any { it.type == AlertType.DANGEROUS_DOOR_WHILE_MOVING }
+            if (settings.alertDoorEnabled && openDoors.isNotEmpty() && !dangerousDoorMoving) {
+                ArabicAudioClip.forOpenDoors(openDoors)?.let { clip ->
+                    voiceCandidates.add(
+                        AlertAudioCandidate(
+                            key = "doors",
+                            signature = openDoors.joinToString("_"),
+                            severity = AlertSeverity.WARNING,
+                            clip = clip,
+                            volumePercent = settings.alertVoiceVolumePercent,
+                            speechRate = settings.alertSpeechRate,
+                            voicePersona = settings.alertVoicePersona
+                        )
+                    )
                 }
-                if (tpmsFingerprint != null && isTpmsType(audioCandidate.type)) {
-                    lastTpmsWarningFingerprint = tpmsFingerprint
+            }
+
+            val individualDoorTypes = setOf(
+                AlertType.DOOR_FL_OPEN,
+                AlertType.DOOR_FR_OPEN,
+                AlertType.DOOR_RL_OPEN,
+                AlertType.DOOR_RR_OPEN
+            )
+            sorted.forEach { alert ->
+                if (alert.type in individualDoorTypes || alert.type == AlertType.ENGINE_RUNNING_DOOR_OPEN) {
+                    return@forEach
                 }
-                audioManager.playAlertClip(
-                    clip = clip,
+                if (alert.type == AlertType.OVERSPEED && !settings.alertOverspeedVoiceEnabled) {
+                    return@forEach
+                }
+                val clip = ArabicAudioClip.forAlertType(alert.type) ?: return@forEach
+                val signature = when (alert.type) {
+                    AlertType.DANGEROUS_DOOR_WHILE_MOVING ->
+                        "doors:${openDoors.joinToString("_").ifBlank { "open" }}"
+                    else -> alert.type.name
+                }
+                voiceCandidates.add(
+                    AlertAudioCandidate(
+                        key = "alert:${alert.type.name}",
+                        signature = signature,
+                        severity = alert.severity,
+                        clip = clip,
+                        volumePercent = settings.alertVoiceVolumePercent,
+                        speechRate = settings.alertSpeechRate,
+                        voicePersona = settings.alertVoicePersona,
+                        repeatCooldownMs = if (alert.severity == AlertSeverity.CRITICAL) cooldownMs else 0L
+                    )
+                )
+            }
+        }
+
+        audioQueue.updateActive(voiceCandidates)
+        if (startupGreetingPending && voiceAllowed) {
+            audioQueue.enqueueOneShot(
+                AlertAudioCandidate(
+                    key = "startup-greeting:$nowMs",
+                    signature = "startup",
+                    severity = AlertSeverity.INFO,
+                    clip = ArabicAudioClip.GREETING_ISMAIL,
                     volumePercent = settings.alertVoiceVolumePercent,
                     speechRate = settings.alertSpeechRate,
                     voicePersona = settings.alertVoicePersona
                 )
-            }
+            )
         }
     }
 

@@ -1,0 +1,177 @@
+package com.example.alerts
+
+import com.example.model.AlertSeverity
+import com.example.model.AlertVoicePersona
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertEquals
+import org.junit.Test
+
+class AlertAudioQueueTest {
+
+    private class FakeAudioOutput : AlertAudioOutput {
+        val played = mutableListOf<ArabicAudioClip>()
+        var busy = false
+
+        override fun playAlertClip(
+            clip: ArabicAudioClip,
+            volumePercent: Int,
+            speechRate: Float,
+            voicePersona: AlertVoicePersona
+        ) {
+            played += clip
+            busy = true
+        }
+
+        override fun isPlaybackActive(): Boolean = busy
+    }
+
+    private fun candidate(
+        key: String,
+        signature: String = key,
+        severity: AlertSeverity = AlertSeverity.WARNING,
+        clip: ArabicAudioClip,
+        repeatCooldownMs: Long = 0L
+    ) = AlertAudioCandidate(
+        key = key,
+        signature = signature,
+        severity = severity,
+        clip = clip,
+        volumePercent = 85,
+        speechRate = 1.08f,
+        voicePersona = AlertVoicePersona.NEURAL_FEMALE,
+        repeatCooldownMs = repeatCooldownMs
+    )
+
+    @Test
+    fun criticalAlertsMoveAheadOfPendingWarningsWithoutInterruptingCurrentClip() = runBlocking {
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
+        val audio = FakeAudioOutput()
+        try {
+            val queue = AlertAudioQueue(audio, scope)
+            val door = candidate("door", clip = ArabicAudioClip.DOOR_FL)
+            val overspeed = candidate("overspeed", clip = ArabicAudioClip.OVERSPEED)
+            val transmission = candidate(
+                "transmission",
+                severity = AlertSeverity.CRITICAL,
+                clip = ArabicAudioClip.TRANSMISSION_WARNING
+            )
+
+            queue.updateActive(listOf(door))
+            assertEquals(listOf(ArabicAudioClip.DOOR_FL), audio.played)
+
+            queue.updateActive(listOf(door, overspeed, transmission))
+            assertEquals(1, audio.played.size)
+
+            audio.busy = false
+            delay(120)
+            assertEquals(
+                listOf(ArabicAudioClip.DOOR_FL, ArabicAudioClip.TRANSMISSION_WARNING),
+                audio.played
+            )
+
+            audio.busy = false
+            delay(120)
+            assertEquals(
+                listOf(
+                    ArabicAudioClip.DOOR_FL,
+                    ArabicAudioClip.TRANSMISSION_WARNING,
+                    ArabicAudioClip.OVERSPEED
+                ),
+                audio.played
+            )
+        } finally {
+            scope.cancel()
+        }
+    }
+
+    @Test
+    fun resolvedPendingAlertIsRemovedBeforePlayback() = runBlocking {
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
+        val audio = FakeAudioOutput()
+        try {
+            val queue = AlertAudioQueue(audio, scope)
+            val current = candidate("current", clip = ArabicAudioClip.DOOR_FL)
+            val resolved = candidate("resolved", clip = ArabicAudioClip.DOOR_FR)
+
+            queue.updateActive(listOf(current, resolved))
+            assertEquals(listOf(ArabicAudioClip.DOOR_FL), audio.played)
+
+            queue.updateActive(listOf(current))
+            audio.busy = false
+            delay(120)
+
+            assertEquals(listOf(ArabicAudioClip.DOOR_FL), audio.played)
+        } finally {
+            scope.cancel()
+        }
+    }
+
+    @Test
+    fun changedDoorCombinationReplacesAnOlderPendingCombination() = runBlocking {
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
+        val audio = FakeAudioOutput()
+        try {
+            val queue = AlertAudioQueue(audio, scope)
+            val trunk = candidate("trunk", clip = ArabicAudioClip.TRUNK_OPEN)
+            val firstCombination = candidate(
+                key = "doors",
+                signature = "fl_fr",
+                clip = ArabicAudioClip.DOORS_FL_FR
+            )
+            val latestCombination = candidate(
+                key = "doors",
+                signature = "fl_rr",
+                clip = ArabicAudioClip.DOORS_FL_RR
+            )
+
+            queue.updateActive(listOf(trunk))
+            queue.updateActive(listOf(trunk, firstCombination))
+            queue.updateActive(listOf(trunk, latestCombination))
+            audio.busy = false
+            delay(120)
+
+            assertEquals(
+                listOf(ArabicAudioClip.TRUNK_OPEN, ArabicAudioClip.DOORS_FL_RR),
+                audio.played
+            )
+        } finally {
+            scope.cancel()
+        }
+    }
+
+    @Test
+    fun unchangedSnapshotDoesNotRepeatWarningAndCriticalRepeatsAfterCooldown() = runBlocking {
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
+        val audio = FakeAudioOutput()
+        var now = 10_000L
+        try {
+            val queue = AlertAudioQueue(audio, scope) { now }
+            val critical = candidate(
+                key = "transmission",
+                severity = AlertSeverity.CRITICAL,
+                clip = ArabicAudioClip.TRANSMISSION_WARNING,
+                repeatCooldownMs = 5_000L
+            )
+
+            queue.updateActive(listOf(critical))
+            assertEquals(1, audio.played.size)
+
+            audio.busy = false
+            delay(120)
+            queue.updateActive(listOf(critical))
+            assertEquals(1, audio.played.size)
+
+            now += 5_000L
+            queue.updateActive(listOf(critical))
+            delay(120)
+            assertEquals(2, audio.played.size)
+        } finally {
+            scope.cancel()
+        }
+    }
+}

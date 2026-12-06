@@ -51,6 +51,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -61,6 +62,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import android.os.SystemClock
+import kotlinx.coroutines.delay
+import java.util.Locale
 import com.example.media.DiscoveredCallLogEntry
 import com.example.media.DiscoveredContact
 import com.example.media.PhoneDataStatus
@@ -96,6 +100,25 @@ fun PhoneScreen(
     val arabic = settings.language == AppLanguage.AR
     val persian = settings.language == AppLanguage.FA
     val canControl = probeSummary.phoneConnected && directControlAvailable
+    val confirmedCallActive = mediaState.btCallPhase == BtCallPhase.OUTGOING_OR_ACTIVE && probeSummary.phoneConnected
+    val callDurationMs by produceState(initialValue = 0L, confirmedCallActive) {
+        if (confirmedCallActive) {
+            val startedAt = SystemClock.elapsedRealtime()
+            while (true) {
+                value = (SystemClock.elapsedRealtime() - startedAt).coerceAtLeast(0L)
+                delay(1_000L)
+            }
+        } else {
+            value = 0L
+        }
+    }
+    val totalCallSeconds = callDurationMs / 1_000L
+    val formattedCallDuration = String.format(
+        Locale.US,
+        "%02d:%02d",
+        totalCallSeconds / 60L,
+        totalCallSeconds % 60L
+    )
     var dialNumber by remember { mutableStateOf("") }
     var query by remember { mutableStateOf("") }
     var favoriteName by remember { mutableStateOf("") }
@@ -201,7 +224,7 @@ fun PhoneScreen(
             }
         }
 
-        if (mediaState.btCallPhase == BtCallPhase.OUTGOING_OR_ACTIVE && probeSummary.phoneConnected) {
+        if (confirmedCallActive) {
             Surface(
                 Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(13.dp),
@@ -213,7 +236,7 @@ fun PhoneScreen(
                     horizontalArrangement = Arrangement.spacedBy(5.dp)
                 ) {
                     Icon(Icons.Filled.Call, null, tint = MaterialTheme.colorScheme.primary)
-                    Text(tr("مكالمة جارية", "Call in progress", "تماس در حال انجام"), Modifier.weight(1f), fontWeight = FontWeight.Bold, maxLines = 1)
+                    Text("${tr("مكالمة جارية", "Call in progress", "تماس در حال انجام")} · $formattedCallDuration", Modifier.weight(1f), fontWeight = FontWeight.Bold, maxLines = 1)
                     OutlinedButton(onClick = { onCallCommand(PhoneSerialCommand.MUTE_MICROPHONE) }, enabled = canControl, contentPadding = PaddingValues(horizontal = 6.dp, vertical = 0.dp)) {
                         Icon(Icons.Filled.MicOff, null, Modifier.size(14.dp)); Text(tr("كتم", "Mute", "قطع"))
                     }

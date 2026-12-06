@@ -63,6 +63,8 @@ import com.example.data.MaintenanceEntity
 import com.example.data.MaintenanceSchedulePolicy
 import com.example.data.TpmsHistoryEntity
 import com.example.data.TripEntity
+import com.example.data.ZeroToHundredState
+import com.example.data.isZeroToHundredReady
 import com.example.model.AppLanguage
 import com.example.model.FactoryMaintenanceReminder
 import com.example.model.LauncherSettings
@@ -92,12 +94,14 @@ fun TripAndMaintenanceScreen(
     maintenanceItems: List<MaintenanceEntity>,
     factoryReminders: List<FactoryMaintenanceReminder>,
     zeroToHundredMs: Long?,
+    zeroToHundredState: ZeroToHundredState,
     settings: LauncherSettings,
     strings: CockpitStrings,
     onStartTrip: () -> Unit,
     onEndTrip: () -> Unit,
     onResetTrip: () -> Unit,
     onArmZeroToHundred: () -> Unit,
+    onCancelZeroToHundred: () -> Unit,
     onClearTrips: () -> Unit,
     onAddFuelLog: (Double, Double?, Double, Boolean, String) -> Unit,
     onUpdateFuelLogFullTank: (Long, Boolean) -> Unit,
@@ -157,12 +161,14 @@ fun TripAndMaintenanceScreen(
                     liveTrip = liveTrip,
                     tripHistory = tripHistory,
                     zeroToHundredMs = zeroToHundredMs,
+                    zeroToHundredState = zeroToHundredState,
                     settings = settings,
                     strings = strings,
                     onStartTrip = onStartTrip,
                     onEndTrip = onEndTrip,
                     onResetTrip = onResetTrip,
                     onArmZeroToHundred = onArmZeroToHundred,
+                    onCancelZeroToHundred = onCancelZeroToHundred,
                     onClearTrips = onClearTrips
                 )
                 1 -> FuelLogTab(
@@ -218,12 +224,14 @@ private fun TripsTab(
     liveTrip: LiveTripMetrics,
     tripHistory: List<TripEntity>,
     zeroToHundredMs: Long?,
+    zeroToHundredState: ZeroToHundredState,
     settings: LauncherSettings,
     strings: CockpitStrings,
     onStartTrip: () -> Unit,
     onEndTrip: () -> Unit,
     onResetTrip: () -> Unit,
     onArmZeroToHundred: () -> Unit,
+    onCancelZeroToHundred: () -> Unit,
     onClearTrips: () -> Unit
 ) {
     val lang = settings.language
@@ -289,7 +297,8 @@ private fun TripsTab(
                     OutlinedButton(onClick = onResetTrip, modifier = Modifier.weight(1f).height(42.dp)) { Text(strings.resetTripBtn, maxLines = 1) }
                 }
 
-                val isStopped = (vehicleState.speedKmh.value ?: -1) == 0
+                val isStopped = isZeroToHundredReady(vehicleState, System.currentTimeMillis())
+                val isAccelerationTestActive = zeroToHundredState != ZeroToHundredState.IDLE
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -305,17 +314,29 @@ private fun TripsTab(
                         Text(
                             text = zeroToHundredMs?.let {
                                 NumeralFormatter.formatDigits(String.format(Locale.US, "%.2f s", it / 1000.0), settings.numeralStyle)
-                            } ?: if (isStopped) {
-                                when (lang) {
-                                    AppLanguage.AR -> "جاهز عند التوقف التام (0)"
-                                    AppLanguage.EN -> "Ready at 0 km/h"
-                                    AppLanguage.FA -> "آماده در سرعت ۰"
+                            } ?: when (zeroToHundredState) {
+                                ZeroToHundredState.ARMED -> when (lang) {
+                                    AppLanguage.AR -> "تم التجهيز؛ ابدأ التسارع"
+                                    AppLanguage.EN -> "Armed — accelerate to start"
+                                    AppLanguage.FA -> "آماده است؛ شتاب بگیرید"
                                 }
-                            } else {
-                                when (lang) {
-                                    AppLanguage.AR -> "أوقف السيارة للتجهيز"
-                                    AppLanguage.EN -> "Stop car to arm"
-                                    AppLanguage.FA -> "برای آماده‌سازی متوقف شوید"
+                                ZeroToHundredState.RUNNING -> when (lang) {
+                                    AppLanguage.AR -> "جارٍ قياس التسارع إلى 100..."
+                                    AppLanguage.EN -> "Measuring acceleration to 100..."
+                                    AppLanguage.FA -> "اندازه‌گیری شتاب تا ۱۰۰..."
+                                }
+                                ZeroToHundredState.IDLE -> if (isStopped) {
+                                    when (lang) {
+                                        AppLanguage.AR -> "السيارة متوقفة وجاهزة للتجهيز"
+                                        AppLanguage.EN -> "Stopped — ready to arm"
+                                        AppLanguage.FA -> "خودرو متوقف و آماده‌سازی ممکن است"
+                                    }
+                                } else {
+                                    when (lang) {
+                                        AppLanguage.AR -> "توقف تماماً للتجهيز"
+                                        AppLanguage.EN -> "Stop completely to prepare"
+                                        AppLanguage.FA -> "برای آماده‌سازی کاملاً متوقف شوید"
+                                    }
                                 }
                             },
                             style = MaterialTheme.typography.bodyMedium,
@@ -324,10 +345,23 @@ private fun TripsTab(
                             maxLines = 1
                         )
                     }
-                    OutlinedButton(onClick = onArmZeroToHundred, enabled = isStopped, contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp)) {
+                    OutlinedButton(
+                        onClick = if (isAccelerationTestActive) onCancelZeroToHundred else onArmZeroToHundred,
+                        enabled = isAccelerationTestActive || isStopped,
+                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp)
+                    ) {
                         Icon(Icons.Filled.Timer, null, Modifier.size(16.dp))
                         Spacer(Modifier.width(4.dp))
-                        Text(strings.armZeroToHundredBtn, maxLines = 1)
+                        Text(
+                            text = if (isAccelerationTestActive) {
+                                when (lang) {
+                                    AppLanguage.AR -> "إلغاء"
+                                    AppLanguage.EN -> "Cancel"
+                                    AppLanguage.FA -> "لغو"
+                                }
+                            } else strings.armZeroToHundredBtn,
+                            maxLines = 1
+                        )
                     }
                 }
 

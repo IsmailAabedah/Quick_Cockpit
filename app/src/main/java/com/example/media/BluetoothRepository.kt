@@ -1,9 +1,9 @@
 package com.example.media
 
 import android.annotation.SuppressLint
-import android.bluetooth.BluetoothAdapter
-import android.bluetooth.BluetoothProfile
 import android.content.BroadcastReceiver
+import android.database.ContentObserver
+import android.net.Uri
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
@@ -20,10 +20,12 @@ import android.system.Os
 import android.system.OsConstants
 import java.io.FileDescriptor
 import java.nio.charset.StandardCharsets
+import java.util.Locale
 import java.util.concurrent.Executors
 import android.view.KeyEvent
 import androidx.core.content.ContextCompat
 import com.example.model.AdapterHealth
+import com.example.model.BluetoothConnectionStatus
 import com.example.model.BtControlRoute
 import com.example.model.CapabilityConfidence
 import com.example.service.CockpitNotificationListenerService
@@ -115,7 +117,8 @@ class BluetoothRepository(
         val playbackStateAssumed: Boolean = false,
         val btMutedAssumed: Boolean? = null,
         val streamMusicVolume: Int = 0,
-        val streamMusicMaxVolume: Int = 0
+        val streamMusicMaxVolume: Int = 0,
+        val btConnectionStatus: BluetoothConnectionStatus = BluetoothConnectionStatus.UNKNOWN
     )
 
     private val _state = MutableStateFlow(BtState())
@@ -125,6 +128,12 @@ class BluetoothRepository(
         context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
     }
     private val mainHandler: Handler by lazy { Handler(Looper.getMainLooper()) }
+    private var btConnectionObserverRegistered = false
+    private val btConnectionObserver = object : ContentObserver(mainHandler) {
+        override fun onChange(selfChange: Boolean, uri: Uri?) {
+            refreshCoarseState()
+        }
+    }
 
     private val commandMutex = Mutex()
     private val serialExecutor = Executors.newSingleThreadExecutor { runnable ->
@@ -135,7 +144,6 @@ class BluetoothRepository(
     @Volatile private var lastSerialCommandAtMs: Long = 0L
     private val serialProbeLock = Any()
     private var serialProbeQueued: Boolean = false
-    private var a2dpProxy: BluetoothProfile? = null
     private var logicObserverJob: Job? = null
 
     @Volatile
@@ -143,29 +151,6 @@ class BluetoothRepository(
 
     @Volatile
     private var acquireSentForCurrentSession: Boolean = false
-
-    private val a2dpListener = object : BluetoothProfile.ServiceListener {
-        @SuppressLint("MissingPermission")
-        override fun onServiceConnected(profile: Int, proxy: BluetoothProfile?) {
-            a2dpProxy = proxy
-            try {
-                val devs = proxy?.connectedDevices.orEmpty()
-                val first = devs.firstOrNull()
-                if (first != null) {
-                    val name = first.name ?: ""
-                    _state.value = _state.value.copy(
-                        btConnected = true,
-                        btDeviceName = name.ifBlank { _state.value.btDeviceName }
-                    )
-                }
-            } catch (_: Throwable) {
-            }
-        }
-
-        override fun onServiceDisconnected(profile: Int) {
-            a2dpProxy = null
-        }
-    }
 
     private val receiver = object : BroadcastReceiver() {
         override fun onReceive(ctx: Context?, intent: Intent?) {
@@ -178,11 +163,9 @@ class BluetoothRepository(
                     }
                 }
                 "net.easyconn.bt.connected", "net.easyconn.bt.opened", "com.zhonghong.bt.connected" -> {
-                    val name = intent.getStringExtra("name") ?: intent.getStringExtra("device_name") ?: ""
-                    _state.value = _state.value.copy(
-                        btConnected = true,
-                        btDeviceName = name.ifBlank { _state.value.btDeviceName }
-                    )
+                    // This broadcast has no verified device-name payload. Re-read the system state
+                    // instead of treating a one-way event as a durable connection snapshot.
+                    refreshCoarseState()
                     if (_state.value.btControlProbeComplete && !_state.value.btControlAvailable) {
                         probeSerialAccess(force = true)
                     }
@@ -190,17 +173,18 @@ class BluetoothRepository(
                 "net.easyconn.bt.closed" -> {
                     acquireSentForCurrentSession = false
                     _state.value = _state.value.copy(
-                        btConnected = false,
                         isPlaying = false,
                         playbackStateKnown = false,
                         playbackStateAssumed = false,
                         btMutedAssumed = null,
+                        btDeviceName = "",
                         btTrackTitle = "",
                         btTrackArtist = "",
                         btTrackAlbum = "",
                         easyConnTrackTitle = "",
                         easyConnTrackArtist = ""
                     )
+                    refreshCoarseState()
                 }
                 "net.easyconn.mirror.in" -> {
                     _state.value = _state.value.copy(easyConnMirrorActive = true)
@@ -304,10 +288,17 @@ class BluetoothRepository(
             ContextCompat.registerReceiver(context, receiver, filter, ContextCompat.RECEIVER_EXPORTED)
         } catch (_: Throwable) {
         }
-        try {
-            @Suppress("DEPRECATION")
-            BluetoothAdapter.getDefaultAdapter()?.getProfileProxy(context, a2dpListener, BluetoothProfile.A2DP)
-        } catch (_: Throwable) {
+        if (!btConnectionObserverRegistered) {
+            try {
+                context.contentResolver.registerContentObserver(
+                    Settings.System.getUriFor("bt_connected"),
+                    false,
+                    btConnectionObserver
+                )
+                btConnectionObserverRegistered = true
+            } catch (t: Throwable) {
+                diagnostics.log("BluetoothRepository", "WARN", "Unable to observe bt_connected: ${t.message}")
+            }
         }
         logicObserverJob?.cancel()
         logicObserverJob = scope.launch {
@@ -337,60 +328,55 @@ class BluetoothRepository(
         if (_state.value.experimentalAcquireActive) {
             releaseExperimentalA2dp()
         }
-        try {
-            @Suppress("DEPRECATION")
-            a2dpProxy?.let { BluetoothAdapter.getDefaultAdapter()?.closeProfileProxy(BluetoothProfile.A2DP, it) }
-        } catch (_: Throwable) {
+        if (btConnectionObserverRegistered) {
+            try {
+                context.contentResolver.unregisterContentObserver(btConnectionObserver)
+            } catch (_: Throwable) {
+            }
+            btConnectionObserverRegistered = false
         }
-        a2dpProxy = null
         try {
             context.unregisterReceiver(receiver)
         } catch (_: Throwable) {
         }
     }
 
-    @SuppressLint("MissingPermission")
     fun refreshCoarseState() {
-        val sysConnected = try {
-            Settings.System.getString(context.contentResolver, "bt_connected").equals("true", true) ||
-                Settings.System.getInt(context.contentResolver, "bt_connected", 0) == 1
-        } catch (_: Throwable) {
-            false
-        }
-        val sysName = try {
-            Settings.System.getString(context.contentResolver, "bt_name")
-                ?: Settings.System.getString(context.contentResolver, "bt_dev_name")
-                ?: ""
-        } catch (_: Throwable) {
-            ""
-        }
-        val a2dpName = try {
-            a2dpProxy?.connectedDevices?.firstOrNull()?.name ?: ""
-        } catch (_: Throwable) {
-            ""
-        }
-        val amPlaying = try {
-            audioManager.isMusicActive
-        } catch (_: Throwable) {
-            false
-        }
+        val settingConnection = readSystemBluetoothConnection()
+        val connectionStatus = settingConnection?.let {
+            if (it) BluetoothConnectionStatus.CONNECTED else BluetoothConnectionStatus.DISCONNECTED
+        } ?: BluetoothConnectionStatus.UNKNOWN
+        val amPlaying = runCatching { audioManager.isMusicActive }.getOrDefault(false)
         val streamVolume = runCatching {
             audioManager.getStreamVolume(AudioManager.STREAM_MUSIC)
         }.getOrDefault(_state.value.streamMusicVolume)
         val streamMaxVolume = runCatching {
             audioManager.getStreamMaxVolume(AudioManager.STREAM_MUSIC)
         }.getOrDefault(_state.value.streamMusicMaxVolume)
-        val resolvedName = a2dpName.ifBlank { sysName }.ifBlank { _state.value.btDeviceName }
-        val connected = sysConnected || a2dpName.isNotBlank() || _state.value.btConnected
+
         _state.value = _state.value.copy(
-            btConnected = connected,
-            btDeviceName = resolvedName,
+            btConnected = connectionStatus == BluetoothConnectionStatus.CONNECTED,
+            btConnectionStatus = connectionStatus,
+            // The factory's bt_connected key exposes connection state, not the remote device name.
+            btDeviceName = "",
             audioManagerMusicActive = amPlaying,
             streamMusicVolume = streamVolume,
             streamMusicMaxVolume = streamMaxVolume
         )
     }
 
+    private fun readSystemBluetoothConnection(): Boolean? {
+        return try {
+            val raw = Settings.System.getString(context.contentResolver, "bt_connected") ?: return null
+            when (raw.trim().lowercase(Locale.US)) {
+                "true", "1" -> true
+                "false", "0" -> false
+                else -> null
+            }
+        } catch (_: Throwable) {
+            null
+        }
+    }
     fun refreshStreamMusicVolume() {
         val volume = runCatching {
             audioManager.getStreamVolume(AudioManager.STREAM_MUSIC)

@@ -30,6 +30,25 @@ enum class MediaSourceType(val logicSourceId: Int) {
     }
 }
 
+enum class BluetoothConnectionStatus {
+    UNKNOWN,
+    CONNECTED,
+    DISCONNECTED
+}
+
+/**
+ * Prefer the field-tested system broker. Use the bt_connected setting only as a fallback
+ * when the broker has not produced a current value.
+ */
+fun resolveBluetoothConnectionStatus(
+    brokerConnected: Boolean?,
+    settingsStatus: BluetoothConnectionStatus
+): BluetoothConnectionStatus = when (brokerConnected) {
+    true -> BluetoothConnectionStatus.CONNECTED
+    false -> BluetoothConnectionStatus.DISCONNECTED
+    null -> settingsStatus
+}
+
 enum class BtCallPhase {
     UNKNOWN,
     IDLE,
@@ -94,7 +113,8 @@ data class MediaState(
     val btPlaybackStateAssumed: Boolean = false,
     val btMutedAssumed: Boolean? = null,
     val streamMusicVolume: Int = 0,
-    val streamMusicMaxVolume: Int = 0
+    val streamMusicMaxVolume: Int = 0,
+    val btConnectionStatus: BluetoothConnectionStatus = BluetoothConnectionStatus.UNKNOWN
 )
 
 data class McuAudioSettings(

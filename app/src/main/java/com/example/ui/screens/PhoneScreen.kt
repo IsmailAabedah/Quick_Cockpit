@@ -87,6 +87,7 @@ fun PhoneScreen(
     directControlAvailable: Boolean,
     directControlProbeComplete: Boolean,
     replaceLeadingPlusWith00: Boolean,
+    callStartedAtElapsedMs: Long?,
     onPlusModeChange: (Boolean) -> Unit,
     onOpenFactoryBtDialer: () -> Unit,
     onOpenFactoryBtSettings: () -> Unit,
@@ -101,11 +102,10 @@ fun PhoneScreen(
     val persian = settings.language == AppLanguage.FA
     val canControl = probeSummary.phoneConnected && directControlProbeComplete && directControlAvailable
     val confirmedCallActive = mediaState.btCallPhase == BtCallPhase.OUTGOING_OR_ACTIVE && probeSummary.phoneConnected
-    val callDurationMs by produceState(initialValue = 0L, confirmedCallActive) {
-        if (confirmedCallActive) {
-            val startedAt = SystemClock.elapsedRealtime()
+    val callDurationMs by produceState(initialValue = 0L, confirmedCallActive, callStartedAtElapsedMs) {
+        if (confirmedCallActive && callStartedAtElapsedMs != null) {
             while (true) {
-                value = (SystemClock.elapsedRealtime() - startedAt).coerceAtLeast(0L)
+                value = (SystemClock.elapsedRealtime() - callStartedAtElapsedMs).coerceAtLeast(0L)
                 delay(1_000L)
             }
         } else {

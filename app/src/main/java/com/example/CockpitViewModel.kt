@@ -1,6 +1,7 @@
 package com.example
 
 import android.app.Application
+import android.os.SystemClock
 import android.content.Intent
 import android.graphics.Bitmap
 import android.media.AudioManager
@@ -90,6 +91,8 @@ class CockpitViewModel(application: Application) : AndroidViewModel(application)
     val phoneFavorites: StateFlow<List<PhoneFavorite>> = _phoneFavorites.asStateFlow()
     private val _phonePlusAs00 = MutableStateFlow(false)
     val phonePlusAs00: StateFlow<Boolean> = _phonePlusAs00.asStateFlow()
+    private val _phoneCallStartedAtElapsedMs = MutableStateFlow<Long?>(null)
+    val phoneCallStartedAtElapsedMs: StateFlow<Long?> = _phoneCallStartedAtElapsedMs.asStateFlow()
     private var nextPhoneFavoriteId = -1L
     val phoneProbeSummary = app.phoneIntegrationRepository.probeSummary
     val tpmsHistory = db.tpmsHistoryDao().observeRecent(4000).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
@@ -131,6 +134,23 @@ class CockpitViewModel(application: Application) : AndroidViewModel(application)
     private fun currentStrings(): CockpitStrings = LocalizedStrings.get(settings.value.language)
 
     init {
+        viewModelScope.launch {
+            combine(
+                mediaState,
+                app.phoneIntegrationRepository.probeSummary
+            ) { media, phone ->
+                media.btCallPhase == BtCallPhase.OUTGOING_OR_ACTIVE && phone.phoneConnected
+            }.collect { callActive ->
+                val hasStart = _phoneCallStartedAtElapsedMs.value != null
+                when {
+                    callActive && !hasStart ->
+                        _phoneCallStartedAtElapsedMs.value = SystemClock.elapsedRealtime()
+                    !callActive && hasStart ->
+                        _phoneCallStartedAtElapsedMs.value = null
+                }
+            }
+        }
+
         viewModelScope.launch(Dispatchers.IO) {
             seedSteeringDefaults()
             val curBrightness = app.connectivityRepository.readScreenBrightness()

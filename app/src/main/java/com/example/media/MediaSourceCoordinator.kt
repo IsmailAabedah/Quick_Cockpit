@@ -8,6 +8,8 @@ import android.os.Build
 import android.os.SystemClock
 import android.view.KeyEvent
 import com.example.model.BtCallPhase
+import com.example.model.BluetoothConnectionStatus
+import com.example.model.resolveBluetoothConnectionStatus
 import com.example.model.MediaSourceType
 import com.example.model.MediaState
 import com.example.model.RadioState
@@ -111,32 +113,8 @@ class MediaSourceCoordinator(
                         "",
                         rad.isPlaying
                     )
-                    MediaSourceType.BLUETOOTH_MUSIC -> {
-                        val t = when {
-                            bt.easyConnLinkActive && bt.easyConnTrackTitle.isNotBlank() -> bt.easyConnTrackTitle
-                            bt.btTrackTitle.isNotBlank() -> bt.btTrackTitle
-                            else -> ""
-                        }
-                        val a = when {
-                            bt.easyConnLinkActive && bt.easyConnTrackArtist.isNotBlank() -> bt.easyConnTrackArtist
-                            bt.btTrackArtist.isNotBlank() -> bt.btTrackArtist
-                            else -> ""
-                        }
-                        Quad(t, a, bt.btTrackAlbum, bt.isPlaying)
-                    }
-                    MediaSourceType.PHONE_LINK -> {
-                        val t = when {
-                            bt.easyConnLinkActive && bt.easyConnTrackTitle.isNotBlank() -> bt.easyConnTrackTitle
-                            bt.btTrackTitle.isNotBlank() -> bt.btTrackTitle
-                            else -> ""
-                        }
-                        val a = when {
-                            bt.easyConnLinkActive && bt.easyConnTrackArtist.isNotBlank() -> bt.easyConnTrackArtist
-                            bt.btTrackArtist.isNotBlank() -> bt.btTrackArtist
-                            else -> bt.btDeviceName
-                        }
-                        Quad(t, a, bt.btTrackAlbum, bt.isPlaying || bt.audioManagerMusicActive)
-                    }
+                    MediaSourceType.BLUETOOTH_MUSIC -> Quad("", "", "", bt.isPlaying)
+                    MediaSourceType.PHONE_LINK -> Quad("", "", "", bt.isPlaying || bt.audioManagerMusicActive)
                     MediaSourceType.THIRD_PARTY -> Quad(
                         bt.btTrackTitle,
                         bt.btTrackArtist,
@@ -145,6 +123,11 @@ class MediaSourceCoordinator(
                     )
                     else -> Quad("", "", "", bt.audioManagerMusicActive)
                 }
+
+                val btConnectionStatus = resolveBluetoothConnectionStatus(
+                    brokerConnected = broker.btConnected,
+                    settingsStatus = bt.btConnectionStatus
+                )
 
                 MediaState(
                     activeSource = resolvedSource,
@@ -159,8 +142,9 @@ class MediaSourceCoordinator(
                     usbMounted = usb.usbMounted,
                     usbMountPath = usb.mountPaths.firstOrNull() ?: "",
                     usbTracks = usb.tracks,
-                    btConnected = (broker.btConnected ?: false) || bt.btConnected,
-                    btDeviceName = bt.btDeviceName,
+                    btConnected = btConnectionStatus == BluetoothConnectionStatus.CONNECTED,
+                    btConnectionStatus = btConnectionStatus,
+                    btDeviceName = "",
                     btControlAvailable = bt.btControlAvailable,
                     btControlProbeComplete = bt.btControlProbeComplete,
                     btPlaybackStateKnown = bt.playbackStateKnown,

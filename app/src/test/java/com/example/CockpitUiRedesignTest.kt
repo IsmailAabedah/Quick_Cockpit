@@ -25,6 +25,7 @@ import com.example.model.LauncherSettings
 import com.example.model.VehicleState
 import com.example.ui.components.CockpitViewportMetrics
 import com.example.ui.components.LocalCockpitMetrics
+import com.example.ui.components.VehicleAlertCenterHost
 import com.example.ui.screens.AppDrawerScreen
 import com.example.ui.screens.DashboardScreen
 import com.example.ui.screens.VehicleDetailsScreen

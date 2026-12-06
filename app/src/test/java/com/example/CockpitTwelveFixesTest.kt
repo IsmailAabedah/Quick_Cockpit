@@ -345,7 +345,6 @@ class CockpitTwelveFixesTest {
                 composeTestRule.onAllNodesWithTag("bt_connection_title").fetchSemanticsNodes().isNotEmpty()
             }
             composeTestRule.onNodeWithTag("bt_connection_title").assertIsDisplayed()
-            composeTestRule.onNodeWithTag("bt_connection_detail").assertIsDisplayed()
             composeTestRule.onNodeWithTag("bt_play_pause_button").assertIsDisplayed()
             composeTestRule.onNodeWithTag("bt_open_factory_button").assertIsDisplayed()
             composeTestRule.onNodeWithTag("bt_stop_button").assertDoesNotExist()

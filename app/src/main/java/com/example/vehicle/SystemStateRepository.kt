@@ -53,6 +53,8 @@ class SystemStateRepository(
         val inReverse: Boolean? = null,
         val volume: Int? = null,
         val btConnected: Boolean? = null,
+        val btConnectedService1: Boolean? = null,
+        val btConnectedService2: Boolean? = null,
         val btInCall: Boolean? = null,
         val btCallPhase: BtCallPhase = BtCallPhase.UNKNOWN,
         val networkConnected: Boolean? = null,
@@ -111,7 +113,7 @@ class SystemStateRepository(
                     data.enforceInterface(CB_1)
                     val v = data.readInt() != 0
                     reply?.writeNoException()
-                    _state.value = _state.value.copy(btConnected = v)
+                    updateBluetoothConnection(service1 = v)
                     true
                 }
                 6 -> { // notifyNetworkState(boolean)
@@ -152,6 +154,7 @@ class SystemStateRepository(
 
         override fun onServiceDisconnected(name: ComponentName?) {
             binder1 = null
+            updateBluetoothConnection(service1 = null)
             _state.value = _state.value.copy(bound = false)
         }
     }
@@ -165,6 +168,7 @@ class SystemStateRepository(
 
         override fun onServiceDisconnected(name: ComponentName?) {
             binder2 = null
+            updateBluetoothConnection(service2 = null)
             _state.value = _state.value.copy(service2Bound = false)
         }
     }
@@ -212,6 +216,7 @@ class SystemStateRepository(
         }
         binder1 = null
         binder2 = null
+        updateBluetoothConnection(service1 = null, service2 = null)
     }
 
     /**
@@ -313,9 +318,9 @@ class SystemStateRepository(
         val inCall = transactBoolGetter(binder, IFACE_1, TX_GET_BT_INCALL_1)
         _state.value = _state.value.copy(
             networkConnected = net ?: _state.value.networkConnected,
-            btConnected = bt ?: _state.value.btConnected,
             btInCall = inCall ?: _state.value.btInCall
         )
+        updateBluetoothConnection(service1 = bt)
     }
 
     private fun snapshot2(binder: IBinder) {
@@ -326,8 +331,19 @@ class SystemStateRepository(
         _state.value = _state.value.copy(
             acc = acc ?: _state.value.acc,
             power = pwr ?: _state.value.power,
-            volume = vol ?: _state.value.volume,
-            btConnected = bt ?: _state.value.btConnected
+            volume = vol ?: _state.value.volume
+        )
+        updateBluetoothConnection(service2 = bt)
+    }
+
+    private fun updateBluetoothConnection(
+        service1: Boolean? = _state.value.btConnectedService1,
+        service2: Boolean? = _state.value.btConnectedService2
+    ) {
+        _state.value = _state.value.copy(
+            btConnectedService1 = service1,
+            btConnectedService2 = service2,
+            btConnected = service1 ?: service2
         )
     }
 

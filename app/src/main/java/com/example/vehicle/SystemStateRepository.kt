@@ -227,20 +227,13 @@ class SystemStateRepository(
     /**
      * sys.btcall is "true" during call, "false" after call, or unset ("") meaning UNKNOWN.
      */
+    /**
+     * The head unit's sys.btcall value has no verified non-empty semantics.
+     * Keep it UNKNOWN rather than manufacturing an idle or active call state.
+     */
     fun readSysBtCallProperty(): BtCallPhase {
-        val prop = BinderHelper.getSystemProperty("sys.btcall", "")
-        val phase = when {
-            prop.equals("true", true) -> BtCallPhase.OUTGOING_OR_ACTIVE
-            prop.equals("false", true) -> BtCallPhase.IDLE
-            else -> BtCallPhase.UNKNOWN
-        }
-        if (phase != BtCallPhase.UNKNOWN) {
-            _state.value = _state.value.copy(
-                btCallPhase = phase,
-                btInCall = (phase == BtCallPhase.OUTGOING_OR_ACTIVE)
-            )
-        }
-        return phase
+        BinderHelper.getSystemProperty("sys.btcall", "")
+        return BtCallPhase.UNKNOWN
     }
 
     /**

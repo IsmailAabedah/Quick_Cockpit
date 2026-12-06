@@ -86,7 +86,7 @@ class QuickCockpitApplication : Application() {
     }
 
     val phoneIntegrationRepository by lazy {
-        PhoneIntegrationRepository(this, bluetoothRepository, diagnostics)
+        PhoneIntegrationRepository(this)
     }
     val appCatalogRepository by lazy {
         AppCatalogRepository(
@@ -135,6 +135,7 @@ class QuickCockpitApplication : Application() {
         vehicleCoordinator.start()
         tpmsHistoryRepository.start()
         mediaCoordinator.start()
+        phoneIntegrationRepository.start()
         appScope.launch {
             settingsRepository.settingsState.collect { s ->
                 bluetoothRepository.updateConfiguredRoutes(

@@ -176,6 +176,7 @@ fun CockpitRoot(viewModel: CockpitViewModel) {
     val tripHistory by viewModel.tripHistory.collectAsStateWithLifecycle()
     val fuelLogs by viewModel.fuelLogs.collectAsStateWithLifecycle()
     val zeroToHundredMs by viewModel.zeroToHundredMs.collectAsStateWithLifecycle()
+    val zeroToHundredState by viewModel.zeroToHundredState.collectAsStateWithLifecycle()
     val maintenanceItems by viewModel.maintenanceItems.collectAsStateWithLifecycle()
     val factoryReminders by viewModel.factoryReminders.collectAsStateWithLifecycle()
     val activeAlerts by viewModel.activeAlerts.collectAsStateWithLifecycle()
@@ -484,12 +485,14 @@ fun CockpitRoot(viewModel: CockpitViewModel) {
                                     maintenanceItems = maintenanceItems,
                                     factoryReminders = factoryReminders,
                                     zeroToHundredMs = zeroToHundredMs,
+                                    zeroToHundredState = zeroToHundredState,
                                     settings = settings,
                                     strings = strings,
                                     onStartTrip = { viewModel.startManualTrip() },
                                     onEndTrip = { viewModel.endManualTrip() },
                                     onResetTrip = { viewModel.resetCurrentTrip() },
                                     onArmZeroToHundred = { viewModel.armZeroToHundred() },
+                                    onCancelZeroToHundred = { viewModel.cancelZeroToHundred() },
                                     onClearTrips = { viewModel.clearTrips() },
                                     onAddFuelLog = { l, c, o, full, note -> viewModel.addFuelLog(l, c, o, full, note) },
                                     onUpdateFuelLogFullTank = { id, full -> viewModel.updateFuelLogFullTank(id, full) },

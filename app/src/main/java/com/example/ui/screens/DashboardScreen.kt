@@ -56,7 +56,7 @@ import androidx.compose.ui.unit.sp
 import com.example.CockpitRoute
 import com.example.QuickCockpitApplication
 import com.example.model.ActiveAlert
-import com.example.model.AlertSeverity
+import com.example.model.sortActiveAlertsForDisplay
 import com.example.model.AppInfo
 import com.example.model.AppLanguage
 import com.example.model.ConnectivityState
@@ -82,7 +82,6 @@ import com.example.ui.components.LocalCockpitMetrics
 import com.example.ui.components.MediaCard
 import com.example.ui.components.QuickSpriteVehicleViewport
 import com.example.ui.components.hasLowOrAlertTire
-import com.example.ui.components.isAlertingOnDashboard
 import com.example.ui.strings.CockpitStrings
 import com.example.ui.theme.CockpitColors
 import com.example.ui.theme.DigitalSpeedFontFamily
@@ -90,26 +89,14 @@ import com.example.ui.theme.NumeralFormatter
 import kotlinx.coroutines.delay
 import java.util.Locale
 
-private val DASHBOARD_ALERT_SLOT_HEIGHT = 38.dp
-private val DASHBOARD_ALERT_BANNER_HEIGHT = 34.dp
-
 internal fun selectDashboardAlert(alerts: List<ActiveAlert>): ActiveAlert? =
-    alerts.maxWithOrNull(
-        compareBy<ActiveAlert> {
-            when (it.severity) {
-                AlertSeverity.CRITICAL -> 3
-                AlertSeverity.WARNING -> 2
-                AlertSeverity.INFO -> 1
-            }
-        }.thenBy { it.triggeredAtMs }
-    )
+    sortActiveAlertsForDisplay(alerts).firstOrNull()
 
 @Composable
 fun DashboardScreen(
     vehicleState: VehicleState,
     mediaState: MediaState,
     liveTrip: LiveTripMetrics,
-    activeAlerts: List<ActiveAlert>,
     settings: LauncherSettings,
     previewLayout: DashboardLayoutType?,
     strings: CockpitStrings,
@@ -187,12 +174,6 @@ fun DashboardScreen(
         }
 
         Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
-            val topAlert = selectDashboardAlert(activeAlerts)
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(top = if (topAlert != null) DASHBOARD_ALERT_SLOT_HEIGHT else 0.dp)
-            ) {
             PremiumHomeDashboard(
                 vehicle = vehicleState,
                 media = mediaState,
@@ -214,48 +195,7 @@ fun DashboardScreen(
                 onNavigate = onNavigate,
                 layoutType = activeLayout
             )
-            }
 
-            topAlert?.let { alert ->
-                val alertColor = when (alert.severity) {
-                    AlertSeverity.CRITICAL -> CockpitColors.StatusCritical
-                    AlertSeverity.WARNING -> CockpitColors.StatusWarning
-                    AlertSeverity.INFO -> CockpitColors.StatusInfo
-                }
-                Row(
-                    modifier = Modifier
-                        .align(Alignment.TopCenter)
-                        .fillMaxWidth()
-                        .height(DASHBOARD_ALERT_BANNER_HEIGHT)
-                        .testTag("dashboard_active_alert")
-                        .clip(RoundedCornerShape(11.dp))
-                        .background(alertColor.copy(alpha = 0.16f))
-                        .border(1.dp, alertColor.copy(alpha = 0.48f), RoundedCornerShape(11.dp))
-                        .clickable { onNavigate(CockpitRoute.VEHICLE_DETAILS) }
-                        .padding(horizontal = 10.dp, vertical = 4.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(7.dp)
-                ) {
-                    Icon(Icons.Filled.Warning, contentDescription = null, tint = alertColor, modifier = Modifier.size(15.dp))
-                    Text(
-                        text = alert.message,
-                        style = MaterialTheme.typography.labelLarge,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onSurface,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f)
-                    )
-                    if (activeAlerts.size > 1) {
-                        Text(
-                            text = "+${activeAlerts.size - 1}",
-                            style = MaterialTheme.typography.labelMedium,
-                            color = alertColor,
-                            fontWeight = FontWeight.Bold
-                        )
-                    }
-                }
-            }
         }
     }
 }
@@ -438,16 +378,6 @@ private fun LuxuryCockpitLayout(
                             .fillMaxWidth()
                             .clip(RoundedCornerShape(12.dp))
                     )
-                    if (hasTpmsAlert) {
-                        TpmsAlertBanner(
-                            vehicle = vehicle,
-                            settings = settings,
-                            strings = strings,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clickable { onNavigate(CockpitRoute.VEHICLE_DETAILS) }
-                        )
-                    }
                     if (settings.homeShowSensors) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
@@ -705,14 +635,6 @@ private fun SportDigitalLayout(
                 onOpenNavHub = { onNavigate(CockpitRoute.NAVIGATION) }
             )
 
-            if (hasTpmsAlert) {
-                TpmsAlertBanner(
-                    vehicle = vehicle,
-                    settings = settings,
-                    strings = strings,
-                    modifier = Modifier.fillMaxWidth().clickable { onNavigate(CockpitRoute.VEHICLE_DETAILS) }
-                )
-            }
 
             if (settings.showMediaCard) {
                 MediaCard(
@@ -864,14 +786,6 @@ private fun ClassicAutomotiveLayout(
                 }
             }
 
-            if (hasTpmsAlert) {
-                TpmsAlertBanner(
-                    vehicle = vehicle,
-                    settings = settings,
-                    strings = strings,
-                    modifier = Modifier.fillMaxWidth().clickable { onNavigate(CockpitRoute.VEHICLE_DETAILS) }
-                )
-            }
 
             if (settings.showMediaCard) {
                 MediaCard(
@@ -1245,9 +1159,6 @@ private fun WideMediaLayout(
                     sportStep = vehicle.sportStep,
                     numeralStyle = settings.numeralStyle
                 )
-                if (hasTpmsAlert) {
-                    TpmsAlertBanner(vehicle = vehicle, settings = settings, strings = strings, modifier = Modifier.fillMaxWidth())
-                }
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceEvenly
@@ -1351,49 +1262,6 @@ private fun MetricTile(
 /**
  * Shown ONLY on Dashboard themes when a tire actually has a low/abnormal pressure or sensor/leak fault.
  */
-@Composable
-private fun TpmsAlertBanner(
-    vehicle: VehicleState,
-    settings: LauncherSettings,
-    strings: CockpitStrings,
-    modifier: Modifier = Modifier
-) {
-    val alertingWheels = vehicle.tpms.wheels.filter { it.isAlertingOnDashboard() }
-    if (alertingWheels.isEmpty()) return
-
-    Row(
-        modifier = modifier
-            .testTag("dashboard_tpms_alert")
-            .clip(RoundedCornerShape(10.dp))
-            .background(CockpitColors.StatusCritical.copy(alpha = 0.16f))
-            .border(1.dp, CockpitColors.StatusCritical.copy(alpha = 0.6f), RoundedCornerShape(10.dp))
-            .padding(horizontal = 8.dp, vertical = 5.dp),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(5.dp),
-            modifier = Modifier.weight(1f)
-        ) {
-            Icon(Icons.Filled.Warning, contentDescription = strings.tpmsTitle, tint = CockpitColors.StatusCritical, modifier = Modifier.size(15.dp))
-            Text(
-                text = alertingWheels.joinToString(" • ") { w ->
-                    val valTxt = w.pressureBar?.let {
-                        NumeralFormatter.formatPressure(it, settings.pressureUnit, settings.numeralStyle)
-                    } ?: strings.tpmsWheelConditionLabel(w)
-                    "${w.position.name}: $valTxt"
-                },
-                style = MaterialTheme.typography.labelMedium,
-                fontWeight = FontWeight.Bold,
-                color = CockpitColors.StatusCritical,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-        }
-    }
-}
-
 @Composable
 private fun TpmsGrid(vehicle: VehicleState, settings: LauncherSettings, strings: CockpitStrings) {
     val wheels = vehicle.tpms.wheels

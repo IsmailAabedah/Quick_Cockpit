@@ -49,6 +49,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.example.model.AlertType
 import com.example.model.DataProviderMode
 import com.example.ui.components.CockpitAmbientBackdrop
 import com.example.ui.components.CockpitAnimatedContent
@@ -56,6 +57,7 @@ import com.example.ui.components.CockpitNavRail
 import com.example.ui.components.CockpitViewportMetrics
 import com.example.ui.components.LocalCockpitMetrics
 import com.example.ui.components.TopStatusStrip
+import com.example.ui.components.VehicleAlertCenterHost
 import com.example.ui.screens.AppDrawerScreen
 import com.example.ui.screens.DashboardScreen
 import com.example.ui.screens.DiagnosticsScreen
@@ -190,6 +192,12 @@ fun CockpitRoot(viewModel: CockpitViewModel) {
     val currentRoute by viewModel.currentRoute.collectAsStateWithLifecycle()
     val previewLayout by viewModel.previewLayout.collectAsStateWithLifecycle()
     val screensaverVisible by viewModel.screensaverVisible.collectAsStateWithLifecycle()
+
+    LaunchedEffect(screensaverVisible, activeAlerts.isNotEmpty()) {
+        if (screensaverVisible && activeAlerts.isNotEmpty()) {
+            viewModel.dismissScreensaver()
+        }
+    }
     val lastHardKeyCode by viewModel.lastHardKeyCode.collectAsStateWithLifecycle()
     val lockedBrightness by viewModel.lockedBrightnessOverride.collectAsStateWithLifecycle()
     val currentBrightness by viewModel.currentBrightness.collectAsStateWithLifecycle()
@@ -330,6 +338,21 @@ fun CockpitRoot(viewModel: CockpitViewModel) {
                                 onEmergencyExitLongPress = { viewModel.triggerEmergencyFactoryExit() }
                             )
 
+                            VehicleAlertCenterHost(
+                                activeAlerts = activeAlerts,
+                                vehicleState = vehicleState,
+                                settings = settings,
+                                strings = strings,
+                                onOpenAlert = { alert ->
+                                    val destination = when (alert.type) {
+                                        AlertType.MAINTENANCE_DUE -> CockpitRoute.TRIP_MAINTENANCE
+                                        AlertType.OVERSPEED -> CockpitRoute.DASHBOARD
+                                        else -> CockpitRoute.VEHICLE_DETAILS
+                                    }
+                                    viewModel.navigateTo(destination)
+                                }
+                            )
+
                             Row(
                                 modifier = Modifier.weight(1f).fillMaxWidth(),
                                 horizontalArrangement = Arrangement.spacedBy(metrics.sectionGap)
@@ -350,7 +373,6 @@ fun CockpitRoot(viewModel: CockpitViewModel) {
                                             vehicleState = vehicleState,
                                             mediaState = mediaState,
                                             liveTrip = liveTrip,
-                                            activeAlerts = activeAlerts,
                                             settings = settings,
                                             previewLayout = previewLayout,
                                             strings = strings,

@@ -42,8 +42,11 @@ object PhoneNumberPolicy {
     }
 
     fun extractBluetoothAddress(remotePhoneInfo: String?): String? {
-        val raw = remotePhoneInfo?.substringBefore('_')?.trim()?.uppercase(java.util.Locale.US)
-            ?: return null
+        val info = remotePhoneInfo ?: return null
+        // The factory setting is "<Bluetooth address>_<device info>".
+        // A bare MAC must not be treated as a current phone identity.
+        if ('_' !in info) return null
+        val raw = info.substringBefore('_').trim().uppercase(java.util.Locale.US)
         return raw.takeIf { bluetoothAddressPattern.matches(it) }
     }
 

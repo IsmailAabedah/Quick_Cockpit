@@ -38,6 +38,27 @@ class AlertPresentationTest {
         }
     }
 
+
+    @Test
+    fun dangerousMovingDoorGuidanceIsCorrectInAllSupportedLanguages() {
+        val alert = alert("moving_door", AlertType.DANGEROUS_DOOR_WHILE_MOVING, AlertSeverity.CRITICAL, 1_000L)
+        val expected = mapOf(
+            AppLanguage.AR to "خفّف السرعة وتوقف في مكان آمن ثم أغلق الباب.",
+            AppLanguage.EN to "Slow down, stop safely, and close the door.",
+            AppLanguage.FA to "سرعت را کم کنید، در محل امن توقف کنید و در را ببندید."
+        )
+
+        expected.forEach { (language, guidance) ->
+            val presentation = presentVehicleAlert(
+                alert,
+                VehicleState(),
+                LauncherSettings(language = language),
+                LocalizedStrings.get(language)
+            )
+            assertEquals("$language moving-door guidance", guidance, presentation.guidance)
+        }
+    }
+
     @Test
     fun sortingUsesSeverityThenSemanticUrgencyThenStableAge() {
         val door = alert("door", AlertType.DOOR_FL_OPEN, AlertSeverity.WARNING, 10L)

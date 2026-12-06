@@ -25,6 +25,7 @@ import com.example.model.LauncherSettings
 import com.example.model.VehicleState
 import com.example.ui.components.CockpitViewportMetrics
 import com.example.ui.components.LocalCockpitMetrics
+import com.example.ui.components.VehicleAlertCenterHost
 import com.example.ui.screens.AppDrawerScreen
 import com.example.ui.screens.DashboardScreen
 import com.example.ui.screens.VehicleDetailsScreen
@@ -90,14 +91,6 @@ class CockpitUiRedesignTest {
 
     @Test
     fun homeDashboardKeepsSpeedUnitVisibleWithoutPinnedAppDock() {
-        val criticalAlert = ActiveAlert(
-            id = "critical-home-test",
-            type = AlertType.DANGEROUS_DOOR_WHILE_MOVING,
-            severity = AlertSeverity.CRITICAL,
-            titleKey = "danger",
-            message = "تنبيه خطر",
-            triggeredAtMs = 100L
-        )
         composeTestRule.activity.setContent {
             MaterialTheme {
                 CompositionLocalProvider(
@@ -107,7 +100,6 @@ class CockpitUiRedesignTest {
                         vehicleState = com.example.model.VehicleState(),
                         mediaState = com.example.model.MediaState(),
                         liveTrip = com.example.model.LiveTripMetrics(),
-                        activeAlerts = listOf(criticalAlert),
                         settings = com.example.model.LauncherSettings(
                             layout = DashboardLayoutType.LUXURY_COCKPIT,
                             homeCustomLayoutEnabled = false
@@ -130,11 +122,60 @@ class CockpitUiRedesignTest {
             }
         }
         composeTestRule.waitForIdle()
-        composeTestRule.onNodeWithTag("dashboard_active_alert").assertIsDisplayed()
         composeTestRule.onNodeWithTag("premium_home_module_grid").assertIsDisplayed()
         composeTestRule.onNodeWithTag("dashboard_speed_tile").assertIsDisplayed()
         composeTestRule.onNodeWithTag("speedometer_unit_label", useUnmergedTree = true).assertIsDisplayed()
         composeTestRule.onAllNodesWithTag("premium_home_app_dock").assertCountEquals(0)
+    }
+
+    @Test
+    fun globalAlertCenterShowsEveryActiveAlertAndLocalizedGuidance() {
+        val critical = ActiveAlert(
+            id = "moving_door",
+            type = AlertType.DANGEROUS_DOOR_WHILE_MOVING,
+            severity = AlertSeverity.CRITICAL,
+            titleKey = "danger_door",
+            message = "Door open while moving",
+            triggeredAtMs = 10L
+        )
+        val warning = ActiveAlert(
+            id = "front_door",
+            type = AlertType.DOOR_FR_OPEN,
+            severity = AlertSeverity.WARNING,
+            titleKey = "front_door",
+            message = "Front door open",
+            triggeredAtMs = 5L
+        )
+
+        composeTestRule.activity.setContent {
+            MaterialTheme {
+                CompositionLocalProvider(
+                    LocalCockpitMetrics provides CockpitViewportMetrics(widthDp = 634f, heightDp = 400f)
+                ) {
+                    VehicleAlertCenterHost(
+                        activeAlerts = listOf(warning, critical),
+                        vehicleState = VehicleState(),
+                        settings = LauncherSettings(language = AppLanguage.AR),
+                        strings = LocalizedStrings.get(AppLanguage.AR),
+                        onOpenAlert = {}
+                    )
+                }
+            }
+        }
+
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("vehicle_alert_global_banner")
+            .assertIsDisplayed()
+            .assertTextContains("باب مفتوح أثناء حركة السيارة")
+            .performClick()
+        composeTestRule.waitForIdle()
+
+        composeTestRule.onNodeWithTag("vehicle_alert_center_dialog").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("vehicle_alert_item_moving_door")
+            .assertIsDisplayed()
+        composeTestRule.onNodeWithTag("vehicle_alert_item_front_door")
+            .assertIsDisplayed()
+            .assertTextContains("باب الراكب الأمامي مفتوح")
     }
 
     @Test

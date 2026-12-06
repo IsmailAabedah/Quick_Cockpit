@@ -15,6 +15,7 @@ import com.example.model.SeatbeltState
 import com.example.model.SignalStatus
 import com.example.model.SignalValue
 import com.example.model.VehicleState
+import com.example.model.sortActiveAlertsForDisplay
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -341,7 +342,7 @@ class AlertEngine(
         // Clean expired hysteresis entries
         firstSeenConditionAtMs.keys.retainAll(rawTriggered)
 
-        val sorted = alerts.sortedBy { it.severity.ordinal }
+        val sorted = sortActiveAlertsForDisplay(alerts)
         _activeAlerts.value = sorted
 
         // Deduplicate: trigger DB history only for newly entered alert types

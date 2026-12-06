@@ -317,7 +317,6 @@ class VehicleSpriteShowcaseTest {
                         vehicleState = state,
                         mediaState = MediaState(),
                         liveTrip = LiveTripMetrics(),
-                        activeAlerts = emptyList(),
                         settings = s,
                         previewLayout = null,
                         strings = LocalizedStrings.get(s.language),

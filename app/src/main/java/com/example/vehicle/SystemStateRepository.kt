@@ -53,13 +53,13 @@ class SystemStateRepository(
         val inReverse: Boolean? = null,
         val volume: Int? = null,
         val btConnected: Boolean? = null,
-        val btConnectedService1: Boolean? = null,
-        val btConnectedService2: Boolean? = null,
         val btInCall: Boolean? = null,
         val btCallPhase: BtCallPhase = BtCallPhase.UNKNOWN,
         val networkConnected: Boolean? = null,
         val headlampState: Boolean? = null,
-        val service2Bound: Boolean = false
+        val service2Bound: Boolean = false,
+        val btConnectedService1: Boolean? = null,
+        val btConnectedService2: Boolean? = null
     )
 
     private val _state = MutableStateFlow(BrokerState())
@@ -154,8 +154,13 @@ class SystemStateRepository(
 
         override fun onServiceDisconnected(name: ComponentName?) {
             binder1 = null
-            updateBluetoothConnection(service1 = null)
+            updateBluetoothConnection(service1 = null, service2 = null)
             _state.value = _state.value.copy(bound = false)
+            // Refresh the secondary getter rather than trusting its old snapshot after the
+            // primary broker disconnects.
+            binder2?.let { secondary ->
+                scope.launch(ioDispatcher) { snapshot2(secondary) }
+            }
         }
     }
 

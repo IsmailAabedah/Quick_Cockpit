@@ -1142,23 +1142,6 @@ private fun BluetoothMusicTab(
             AppLanguage.FA -> "وضعیت اتصال نامشخص است"
         }
     }
-    val connectionDetail = when (mediaState.btConnectionStatus) {
-        com.example.model.BluetoothConnectionStatus.CONNECTED -> when (lang) {
-            AppLanguage.AR -> "اسم الهاتف غير متاح من النظام. وحالة الاتصال لا تعني بالضرورة أن الموسيقى تعمل."
-            AppLanguage.EN -> "The phone name is not exposed by the system. A connection does not necessarily mean music is playing."
-            AppLanguage.FA -> "نام تلفن از سیستم در دسترس نیست؛ اتصال لزوماً به معنای پخش موسیقی نیست."
-        }
-        com.example.model.BluetoothConnectionStatus.DISCONNECTED -> when (lang) {
-            AppLanguage.AR -> "صِل هاتفاً عبر البلوتوث لاستخدامه مصدراً للصوت والتحكم بالموسيقى."
-            AppLanguage.EN -> "Connect a phone over Bluetooth to use it as an audio source."
-            AppLanguage.FA -> "برای استفاده از تلفن به‌عنوان منبع صدا، آن را با بلوتوث متصل کنید."
-        }
-        com.example.model.BluetoothConnectionStatus.UNKNOWN -> when (lang) {
-            AppLanguage.AR -> "لم تصل قراءة موثوقة من وسيط النظام أو إعداد الاتصال بعد."
-            AppLanguage.EN -> "No reliable reading is available from the system broker or connection setting yet."
-            AppLanguage.FA -> "هنوز داده قابل اعتماد از واسط سیستم یا تنظیم اتصال دریافت نشده است."
-        }
-    }
     val controlsEnabled = connected &&
         mediaState.btControlProbeComplete &&
         mediaState.btControlAvailable
@@ -1254,14 +1237,6 @@ private fun BluetoothMusicTab(
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.testTag("bt_connection_title")
-                    )
-                    Text(
-                        text = connectionDetail,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 3,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.testTag("bt_connection_detail")
                     )
                 }
             }

@@ -21,7 +21,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 
 /**
- * Average speed across the ignition-on trip duration, including stationary time.
+ * Returns true only when the selected speed source is fresh and confirms a stationary vehicle.
  */
 internal fun isZeroToHundredReady(state: VehicleState, nowMs: Long): Boolean {
     val signal = state.speedKmh

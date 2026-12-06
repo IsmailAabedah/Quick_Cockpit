@@ -87,7 +87,14 @@ data class MediaState(
     val easyConnMirrorActive: Boolean = false,
     val easyConnLinkActive: Boolean = false,
     val radio: RadioState = RadioState(),
-    val updatedAtMs: Long = 0L
+    val updatedAtMs: Long = 0L,
+    val btControlAvailable: Boolean = false,
+    val btControlProbeComplete: Boolean = false,
+    val btPlaybackStateKnown: Boolean = false,
+    val btPlaybackStateAssumed: Boolean = false,
+    val btMutedAssumed: Boolean? = null,
+    val streamMusicVolume: Int = 0,
+    val streamMusicMaxVolume: Int = 0
 )
 
 data class McuAudioSettings(

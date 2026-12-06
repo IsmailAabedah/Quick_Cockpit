@@ -30,6 +30,8 @@ import androidx.compose.material.icons.filled.BluetoothAudio
 import androidx.compose.material.icons.filled.Cable
 import androidx.compose.material.icons.filled.Headphones
 import androidx.compose.material.icons.filled.MusicNote
+import androidx.compose.material.icons.filled.VolumeOff
+import androidx.compose.material.icons.filled.VolumeUp
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PhoneAndroid
 import androidx.compose.material.icons.filled.PlayArrow
@@ -47,6 +49,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -104,12 +107,13 @@ fun MediaCard(
         MediaSourceType.THIRD_PARTY -> Icons.Filled.Headphones
         else -> Icons.Filled.MusicNote
     }
-    val isPhoneAudioSource = mediaState.activeSource == MediaSourceType.BLUETOOTH_MUSIC ||
-        mediaState.activeSource == MediaSourceType.PHONE_LINK
-    val title = if (isPhoneAudioSource) {
-        mediaState.btDeviceName.ifBlank {
-            if (mediaState.activeSource == MediaSourceType.PHONE_LINK) strings.mediaPhoneLink else strings.mediaBt
+    val isBluetoothMusic = mediaState.activeSource == MediaSourceType.BLUETOOTH_MUSIC
+    val title = if (isBluetoothMusic) {
+        mediaState.title.trim().ifBlank {
+            mediaState.btDeviceName.ifBlank { strings.mediaBt }
         }
+    } else if (mediaState.activeSource == MediaSourceType.PHONE_LINK) {
+        mediaState.btDeviceName.ifBlank { strings.mediaPhoneLink }
     } else {
         mediaState.title.trim().ifBlank {
             when (mediaState.activeSource) {
@@ -121,7 +125,16 @@ fun MediaCard(
             }
         }
     }
-    val subtitle = if (isPhoneAudioSource) {
+    val subtitle = if (isBluetoothMusic) {
+        mediaState.artist.trim().ifBlank {
+            when {
+                !mediaState.btConnected -> strings.unavailable
+                mediaState.isPlaying -> strings.liveBadge
+                mediaState.btPlaybackStateKnown -> strings.mediaNotPlaying
+                else -> strings.mediaBt
+            }
+        }
+    } else if (mediaState.activeSource == MediaSourceType.PHONE_LINK) {
         when {
             !mediaState.btConnected -> strings.unavailable
             mediaState.isPlaying -> strings.liveBadge
@@ -316,23 +329,25 @@ fun MediaCard(
                                 overflow = TextOverflow.Ellipsis
                             )
                         }
-                        if (mediaState.isPlaying && subtitle != strings.liveBadge) {
+                        if ((mediaState.isPlaying && subtitle != strings.liveBadge) ||
+                            (isBluetoothMusic && mediaState.btPlaybackStateAssumed)
+                        ) {
+                            val statusLabel = if (isBluetoothMusic && mediaState.btPlaybackStateAssumed) {
+                                "≈ " + if (mediaState.isPlaying) strings.liveBadge else strings.mediaNotPlaying
+                            } else {
+                                strings.liveBadge
+                            }
                             Text(
-                                text = strings.liveBadge,
+                                text = statusLabel,
                                 fontSize = 9.sp,
                                 lineHeight = 11.sp,
-                                color = CockpitColors.StatusGood,
+                                color = if (isBluetoothMusic && mediaState.btPlaybackStateAssumed) {
+                                    MaterialTheme.colorScheme.onSurfaceVariant
+                                } else {
+                                    CockpitColors.StatusGood
+                                },
                                 fontWeight = FontWeight.Bold,
                                 maxLines = 1
-                            )
-                        }
-                        if (mediaState.activeSource == MediaSourceType.BLUETOOTH_MUSIC && mediaState.btConnected && mediaState.title.isBlank() && mediaState.artist.isBlank()) {
-                            Text(
-                                text = mediaState.btDeviceName.ifBlank { strings.mediaBt },
-                                fontSize = 9.sp,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
                             )
                         }
                     }
@@ -347,8 +362,20 @@ fun MediaCard(
                     onStop = if (onStop != null && (mediaState.activeSource == MediaSourceType.BLUETOOTH_MUSIC || mediaState.activeSource == MediaSourceType.THIRD_PARTY)) onStop else null,
                     onOpenFactory = onOpenFactory,
                     compact = compact,
+                    controlsEnabled = !isBluetoothMusic || (mediaState.btConnected && mediaState.btControlAvailable),
                     modifier = Modifier.fillMaxWidth()
                 )
+                if (isBluetoothMusic && mediaState.btControlProbeComplete && !mediaState.btControlAvailable) {
+                    Text(
+                        text = "التحكم المباشر غير متاح",
+                        fontSize = 9.sp,
+                        lineHeight = 11.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
             }
         }
     }
@@ -365,7 +392,10 @@ fun MediaTransportDeck(
     onOpenFactory: (() -> Unit)? = null,
     compact: Boolean = false,
     tagPrefix: String = "media",
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    controlsEnabled: Boolean = true,
+    onMuteToggle: (() -> Unit)? = null,
+    isMuted: Boolean? = null
 ) {
     val buttonSize = if (compact) 40.dp else 48.dp
     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
@@ -385,6 +415,7 @@ fun MediaTransportDeck(
                 icon = Icons.Filled.SkipPrevious,
                 contentDescription = strings.mediaNoSource,
                 size = buttonSize,
+                enabled = controlsEnabled,
                 modifier = Modifier.testTag("${tagPrefix}_prev_button")
             )
             MediaTransportButton(
@@ -393,6 +424,7 @@ fun MediaTransportDeck(
                 contentDescription = strings.liveBadge,
                 size = buttonSize,
                 isPrimary = true,
+                enabled = controlsEnabled,
                 modifier = Modifier.testTag("${tagPrefix}_play_pause_button")
             )
             if (onStop != null) {
@@ -401,6 +433,7 @@ fun MediaTransportDeck(
                     icon = Icons.Filled.Stop,
                     contentDescription = strings.mediaStopBtn,
                     size = buttonSize,
+                    enabled = controlsEnabled,
                     modifier = Modifier.testTag("${tagPrefix}_stop_button")
                 )
             }
@@ -409,6 +442,7 @@ fun MediaTransportDeck(
                 icon = Icons.Filled.SkipNext,
                 contentDescription = strings.mediaNoSource,
                 size = buttonSize,
+                enabled = controlsEnabled,
                 modifier = Modifier.testTag("${tagPrefix}_next_button")
             )
             if (onOpenFactory != null) {
@@ -417,7 +451,18 @@ fun MediaTransportDeck(
                     icon = Icons.AutoMirrored.Filled.OpenInNew,
                     contentDescription = strings.openFactoryApp,
                     size = buttonSize,
+                    enabled = true,
                     modifier = Modifier.testTag("${tagPrefix}_open_factory_button")
+                )
+            }
+            if (onMuteToggle != null) {
+                MediaTransportButton(
+                    onClick = onMuteToggle,
+                    icon = if (isMuted == true) Icons.Filled.VolumeUp else Icons.Filled.VolumeOff,
+                    contentDescription = "Mute / unmute Bluetooth music",
+                    size = buttonSize,
+                    enabled = controlsEnabled,
+                    modifier = Modifier.testTag("${tagPrefix}_mute_button")
                 )
             }
         }
@@ -511,25 +556,30 @@ private fun MediaTransportButton(
     contentDescription: String,
     size: androidx.compose.ui.unit.Dp,
     isPrimary: Boolean = false,
+    enabled: Boolean = true,
     modifier: Modifier = Modifier
 ) {
     Box(
         modifier = modifier
             .size(size)
             .clip(CircleShape)
-            .background(if (isPrimary) MaterialTheme.colorScheme.primary.copy(alpha = 0.20f) else Color.Transparent)
+            .background(
+                if (isPrimary && enabled) MaterialTheme.colorScheme.primary.copy(alpha = 0.20f)
+                else Color.Transparent
+            )
             .border(
-                if (isPrimary) 1.dp else 0.dp,
-                if (isPrimary) MaterialTheme.colorScheme.primary.copy(alpha = 0.72f) else Color.Transparent,
+                if (isPrimary && enabled) 1.dp else 0.dp,
+                if (isPrimary && enabled) MaterialTheme.colorScheme.primary.copy(alpha = 0.72f) else Color.Transparent,
                 CircleShape
             )
-            .clickable(onClick = onClick),
+            .clickable(enabled = enabled, onClick = onClick)
+            .then(if (enabled) Modifier else Modifier.alpha(0.38f)),
         contentAlignment = Alignment.Center
     ) {
         Icon(
             imageVector = icon,
             contentDescription = contentDescription,
-            tint = if (isPrimary) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+            tint = if (isPrimary && enabled) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.size(if (isPrimary) 22.dp else 20.dp)
         )
     }

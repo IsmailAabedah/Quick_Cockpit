@@ -46,6 +46,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -120,7 +121,10 @@ fun MediaHubScreen(
     onOpenFactoryPicture: () -> Unit,
     onOpenFactoryAux: () -> Unit,
     onLaunchEasyConnected: (Int) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onBtMuteToggle: () -> Unit = {},
+    onSetStreamMusicVolume: (Int) -> Unit = {},
+    onAdjustStreamMusicVolume: (Boolean) -> Unit = {}
 ) {
     val initialSource = resolveMediaHubEntrySource(
         autoDetectMediaSource = settings.autoDetectMediaSource,
@@ -325,6 +329,9 @@ fun MediaHubScreen(
                         onStop = onBtStop,
                         onNext = onBtNext,
                         onPrev = onBtPrev,
+                        onMuteToggle = onBtMuteToggle,
+                        onSetStreamMusicVolume = onSetStreamMusicVolume,
+                        onAdjustStreamMusicVolume = onAdjustStreamMusicVolume,
                         onOpenFactoryBtMusic = onOpenFactoryBtMusic
                     )
                     3 -> AuxTab(
@@ -1097,6 +1104,9 @@ private fun BluetoothMusicTab(
     onStop: () -> Unit,
     onNext: () -> Unit,
     onPrev: () -> Unit,
+    onMuteToggle: () -> Unit,
+    onSetStreamMusicVolume: (Int) -> Unit,
+    onAdjustStreamMusicVolume: (Boolean) -> Unit,
     onOpenFactoryBtMusic: () -> Unit
 ) {
     val metrics = LocalCockpitMetrics.current
@@ -1118,6 +1128,13 @@ private fun BluetoothMusicTab(
         AppLanguage.AR -> "استخدم أزرار التحكم لإدارة الموسيقى على الهاتف المتصل"
         AppLanguage.EN -> "Use the transport controls to manage music on the connected phone"
         AppLanguage.FA -> "با کلیدهای کنترل، موسیقی تلفن متصل را مدیریت کنید"
+    }
+    val volumeMax = mediaState.streamMusicMaxVolume.coerceAtLeast(1)
+    val streamVolumeControlsEnabled =
+        mediaState.activeSource == MediaSourceType.BLUETOOTH_MUSIC &&
+            mediaState.btConnected && mediaState.streamMusicMaxVolume > 0
+    var volumeSlider by remember(mediaState.streamMusicVolume, mediaState.streamMusicMaxVolume) {
+        mutableFloatStateOf(mediaState.streamMusicVolume.coerceIn(0, volumeMax).toFloat())
     }
 
     Row(
@@ -1172,24 +1189,34 @@ private fun BluetoothMusicTab(
                         verticalArrangement = Arrangement.spacedBy(5.dp)
                     ) {
                         Text(
-                            text = deviceLabel,
+                            text = mediaState.title.ifBlank { deviceLabel },
                             style = MaterialTheme.typography.titleLarge,
                             fontWeight = FontWeight.Bold,
                             maxLines = 2,
                             overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.testTag("bt_device_name")
+                            modifier = Modifier.testTag("bt_track_title")
                         )
                         CockpitStatusPill(
                             label = connectedLabel,
                             color = if (mediaState.btConnected) CockpitColors.StatusGood else CockpitColors.StatusMuted
                         )
                         Text(
-                            text = helperText,
+                            text = mediaState.artist.ifBlank { helperText },
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             maxLines = 2,
-                            overflow = TextOverflow.Ellipsis
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.testTag("bt_track_artist")
                         )
+                        if (mediaState.album.isNotBlank()) {
+                            Text(
+                                text = mediaState.album,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
                     }
                 }
 
@@ -1202,6 +1229,9 @@ private fun BluetoothMusicTab(
                     onNext = onNext,
                     compact = true,
                     tagPrefix = "bt",
+                    controlsEnabled = mediaState.btConnected && mediaState.btControlAvailable,
+                    onMuteToggle = onMuteToggle,
+                    isMuted = mediaState.btMutedAssumed,
                     modifier = Modifier.fillMaxWidth()
                 )
 
@@ -1291,14 +1321,104 @@ private fun BluetoothMusicTab(
                     }
                 }
                 Text(
-                    text = when (lang) {
-                        AppLanguage.AR -> "بيانات الأغاني غير معروضة لأن الجهاز لا يوفرها بصورة موثوقة."
-                        AppLanguage.EN -> "Track details are hidden because the device does not provide them reliably."
-                        AppLanguage.FA -> "اطلاعات آهنگ نمایش داده نمی‌شود؛ دستگاه آن را به‌طور قابل‌اعتماد ارائه نمی‌کند."
+                    text = when {
+                        !mediaState.btConnected -> when (lang) {
+                            AppLanguage.AR -> "اربط الهاتف عبر البلوتوث لبدء التحكم بالموسيقى."
+                            AppLanguage.EN -> "Connect a phone over Bluetooth to control its music."
+                            AppLanguage.FA -> "برای کنترل موسیقی، تلفن را از طریق بلوتوث متصل کنید."
+                        }
+                        !mediaState.btControlProbeComplete -> when (lang) {
+                            AppLanguage.AR -> "جارٍ التحقق من واجهة التحكم المباشر."
+                            AppLanguage.EN -> "Checking direct Bluetooth controls."
+                            AppLanguage.FA -> "در حال بررسی کنترل مستقیم بلوتوث."
+                        }
+                        !mediaState.btControlAvailable -> when (lang) {
+                            AppLanguage.AR -> "التحكم المباشر غير متاح."
+                            AppLanguage.EN -> "Direct Bluetooth controls are unavailable."
+                            AppLanguage.FA -> "کنترل مستقیم بلوتوث در دسترس نیست."
+                        }
+                        mediaState.btPlaybackStateAssumed -> when (lang) {
+                            AppLanguage.AR -> "حالة التشغيل تقديرية، وليست تأكيداً من وحدة البلوتوث."
+                            AppLanguage.EN -> "Playback status is assumed locally, not confirmed by the Bluetooth unit."
+                            AppLanguage.FA -> "وضعیت پخش به‌صورت محلی تخمین زده می‌شود."
+                        }
+                        mediaState.btPlaybackStateKnown -> when (lang) {
+                            AppLanguage.AR -> if (mediaState.isPlaying) "الموسيقى قيد التشغيل." else "الموسيقى متوقفة."
+                            AppLanguage.EN -> if (mediaState.isPlaying) "Music is playing." else "Music is paused or stopped."
+                            AppLanguage.FA -> if (mediaState.isPlaying) "موسیقی در حال پخش است." else "موسیقی متوقف است."
+                        }
+                        else -> when (lang) {
+                            AppLanguage.AR -> "حالة تشغيل الموسيقى غير مؤكدة."
+                            AppLanguage.EN -> "Playback state is not confirmed."
+                            AppLanguage.FA -> "وضعیت پخش تأیید نشده است."
+                        }
                     },
                     style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.testTag("bt_playback_state_notice")
                 )
+                Text(
+                    text = when (lang) {
+                        AppLanguage.AR -> "مستوى صوت وسائط Android"
+                        AppLanguage.EN -> "Android media volume"
+                        AppLanguage.FA -> "بلندی صدای رسانه Android"
+                    },
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.SemiBold
+                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(7.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    OutlinedButton(
+                        onClick = { onAdjustStreamMusicVolume(false) },
+                        enabled = streamVolumeControlsEnabled,
+                        modifier = Modifier.weight(1f).height(34.dp),
+                        contentPadding = PaddingValues(horizontal = 5.dp, vertical = 0.dp)
+                    ) { Text("−", fontWeight = FontWeight.Bold) }
+                    Text(
+                        text = "${volumeSlider.toInt()} / ${mediaState.streamMusicMaxVolume}",
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.Bold,
+                        textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                        modifier = Modifier.weight(1.4f).testTag("bt_android_music_volume_value")
+                    )
+                    OutlinedButton(
+                        onClick = { onAdjustStreamMusicVolume(true) },
+                        enabled = streamVolumeControlsEnabled,
+                        modifier = Modifier.weight(1f).height(34.dp),
+                        contentPadding = PaddingValues(horizontal = 5.dp, vertical = 0.dp)
+                    ) { Text("+", fontWeight = FontWeight.Bold) }
+                }
+                Slider(
+                    value = volumeSlider.coerceIn(0f, volumeMax.toFloat()),
+                    onValueChange = { volumeSlider = it },
+                    onValueChangeFinished = { onSetStreamMusicVolume(volumeSlider.toInt()) },
+                    valueRange = 0f..volumeMax.toFloat(),
+                    enabled = streamVolumeControlsEnabled,
+                    modifier = Modifier.fillMaxWidth().testTag("bt_android_music_volume_slider")
+                )
+                Text(
+                    text = if (mediaState.activeSource == MediaSourceType.BLUETOOTH_MUSIC && mediaState.btConnected) {
+                        when (lang) {
+                            AppLanguage.AR -> "هذا مستوى صوت Android العام للموسيقى، وليس تحكماً مستقلاً بصوت وحدة البلوتوث."
+                            AppLanguage.EN -> "This is Android's shared media stream volume, not a Bluetooth-unit-only level."
+                            AppLanguage.FA -> "این سطح صدای مشترک رسانه Android است، نه صدای اختصاصی واحد بلوتوث."
+                        }
+                    } else {
+                        when (lang) {
+                            AppLanguage.AR -> "فعّل مصدر موسيقى البلوتوث لاستخدام مستوى صوت Android هنا."
+                            AppLanguage.EN -> "Activate Bluetooth music to adjust Android media volume here."
+                            AppLanguage.FA -> "برای تنظیم صدا از اینجا، منبع موسیقی بلوتوث را فعال کنید."
+                        }
+                    },
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
+                )
+
             }
         }
     }

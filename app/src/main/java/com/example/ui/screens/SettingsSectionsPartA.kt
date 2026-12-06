@@ -65,7 +65,7 @@ import com.example.model.AlertVoicePersona
 import com.example.model.AnimationIntensity
 import com.example.model.AppLanguage
 import com.example.model.AudioEqPreset
-import com.example.model.BtControlRoute
+import com.example.media.BluetoothMusicCommand
 import com.example.model.DashboardLayoutType
 import com.example.model.DayNightMode
 import com.example.model.GaugeStyle
@@ -677,10 +677,10 @@ internal fun AudioMediaSection(
     onTriggerBeep: () -> Unit,
     onOpenFactorySound: () -> Unit,
     onOpenFactoryEq: () -> Unit,
-    logicSourceId: Int = 4096,
-    isBtRouteBAvailable: () -> Boolean = { false },
-    onTestBtControlButton: (Int, BtControlRoute) -> Unit = { _, _ -> },
-    onAdoptBtControlRoute: (Int, BtControlRoute) -> Unit = { _, _ -> }
+    btConnected: Boolean = false,
+    btControlAvailable: Boolean = false,
+    btControlProbeComplete: Boolean = false,
+    onSendBtMusicCommand: (BluetoothMusicCommand) -> Unit = {}
 ) {
     val lang = settings.language
     var volSlider by remember(mcuAudio.volume) { mutableFloatStateOf(mcuAudio.volume.toFloat().coerceIn(0f, 40f)) }
@@ -730,13 +730,13 @@ internal fun AudioMediaSection(
             }
         }
 
-        // 1b. Bluetooth Music Button Test & Route Adoption
+        // 1b. Bluetooth Music Serial Controls
         BluetoothControlTestBlock(
             settings = settings,
-            logicSourceId = logicSourceId,
-            isBtRouteBAvailable = isBtRouteBAvailable,
-            onTestBtControlButton = onTestBtControlButton,
-            onAdoptBtControlRoute = onAdoptBtControlRoute
+            btConnected = btConnected,
+            btControlAvailable = btControlAvailable,
+            btControlProbeComplete = btControlProbeComplete,
+            onSendCommand = onSendBtMusicCommand
         )
 
         // 2. System Volume & Equalizer Sliders

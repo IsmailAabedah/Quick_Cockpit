@@ -99,7 +99,6 @@ class BluetoothRepository(
 
     data class BtState(
         val btConnected: Boolean = false,
-        val btConnectionStatus: BluetoothConnectionStatus = BluetoothConnectionStatus.UNKNOWN,
         val btDeviceName: String = "",
         val isPlaying: Boolean = false,
         val audioManagerMusicActive: Boolean = false,
@@ -118,7 +117,8 @@ class BluetoothRepository(
         val playbackStateAssumed: Boolean = false,
         val btMutedAssumed: Boolean? = null,
         val streamMusicVolume: Int = 0,
-        val streamMusicMaxVolume: Int = 0
+        val streamMusicMaxVolume: Int = 0,
+        val btConnectionStatus: BluetoothConnectionStatus = BluetoothConnectionStatus.UNKNOWN
     )
 
     private val _state = MutableStateFlow(BtState())

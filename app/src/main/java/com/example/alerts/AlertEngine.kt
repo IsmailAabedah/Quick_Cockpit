@@ -455,7 +455,7 @@ class AlertEngine(
             }
         }
 
-        audioQueue.updateActive(voiceCandidates)
+        audioQueue.updateActive(voiceCandidates, nowMs)
         if (startupGreetingPending && voiceAllowed) {
             audioQueue.enqueueOneShot(
                 AlertAudioCandidate(

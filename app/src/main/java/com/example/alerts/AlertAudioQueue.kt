@@ -44,8 +44,10 @@ internal class AlertAudioQueue(
     private val completedOneShots = mutableSetOf<String>()
     private var sequence = 0L
     private var worker: Job? = null
+    private var currentEvaluationTimeMs: Long = clock()
 
-    fun updateActive(candidates: List<AlertAudioCandidate>) {
+    fun updateActive(candidates: List<AlertAudioCandidate>, nowMs: Long = clock()) {
+        currentEvaluationTimeMs = nowMs
         val snapshot = candidates.associateBy { it.key }
         val removedKeys = activeSignatures.keys.filterNot(snapshot::containsKey)
         removedKeys.forEach { key ->
@@ -61,7 +63,7 @@ internal class AlertAudioQueue(
             val queued = pending[candidate.key]
             val lastSignature = lastPlayedSignatures[candidate.key]
             val lastPlayedAt = lastPlayedAtMs[candidate.key]
-            val elapsedSinceLastPlay = lastPlayedAt?.let { clock() - it }
+            val elapsedSinceLastPlay = lastPlayedAt?.let { currentEvaluationTimeMs - it }
             val withinRepeatCooldown = elapsedSinceLastPlay != null &&
                 candidate.repeatCooldownMs > 0L &&
                 elapsedSinceLastPlay < candidate.repeatCooldownMs
@@ -140,7 +142,7 @@ internal class AlertAudioQueue(
                         completedOneShots.add(next.candidate.key)
                     } else {
                         lastPlayedSignatures[next.candidate.key] = next.candidate.signature
-                        lastPlayedAtMs[next.candidate.key] = clock()
+                        lastPlayedAtMs[next.candidate.key] = currentEvaluationTimeMs
                     }
 
                     try {

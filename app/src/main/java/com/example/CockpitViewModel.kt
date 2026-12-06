@@ -76,6 +76,7 @@ class CockpitViewModel(application: Application) : AndroidViewModel(application)
     val tripHistory = app.tripRepository.tripHistory.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
     val fuelLogs = app.tripRepository.fuelLogs.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
     val zeroToHundredMs = app.tripRepository.zeroToHundredMs
+    val zeroToHundredState = app.tripRepository.zeroToHundredState
     val maintenanceItems = app.maintenanceRepository.items.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
     val factoryReminders = app.maintenanceRepository.factoryReminders
     val activeAlerts = app.alertEngine.activeAlerts
@@ -788,6 +789,7 @@ class CockpitViewModel(application: Application) : AndroidViewModel(application)
     fun endManualTrip() = viewModelScope.launch { app.tripRepository.endManualTrip() }
     fun resetCurrentTrip() = viewModelScope.launch { app.tripRepository.resetCurrentTrip() }
     fun armZeroToHundred() = app.tripRepository.armZeroToHundredTest()
+    fun cancelZeroToHundred() = app.tripRepository.cancelZeroToHundredTest()
     fun clearTrips() = viewModelScope.launch { app.tripRepository.clearTrips() }
 
     fun addFuelLog(liters: Double, cost: Double?, odoKm: Double, fullTank: Boolean, note: String) {

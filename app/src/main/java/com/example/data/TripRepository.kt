@@ -21,6 +21,30 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 
 /**
+ * Returns true only when the selected speed source is fresh and confirms a stationary vehicle.
+ */
+internal fun isZeroToHundredReady(state: VehicleState, nowMs: Long): Boolean {
+    val signal = state.speedKmh
+    val maxAgeMs = when (state.speedSource) {
+        SpeedSource.GPS -> GpsFreshnessPolicy.MAX_AGE_MS
+        SpeedSource.CAN -> 5_000L
+        SpeedSource.NONE -> return false
+    }
+    val speed = signal.value ?: return false
+    val ageMs = nowMs - signal.updatedAtMs
+    if (signal.status != SignalStatus.LIVE || signal.updatedAtMs <= 0L || ageMs < 0L || ageMs > maxAgeMs) {
+        return false
+    }
+    return if (state.speedSource == SpeedSource.GPS) speed <= 2 else speed == 0
+}
+
+enum class ZeroToHundredState {
+    IDLE,
+    ARMED,
+    RUNNING
+}
+
+/**
  * Average speed across the ignition-on trip duration, including stationary time.
  */
 internal fun calculateAverageSpeedKmh(distanceKm: Double, ignitionElapsedSec: Long): Double {
@@ -62,6 +86,8 @@ class TripRepository(
     val zeroToHundredMs: StateFlow<Long?> = _zeroToHundredMs.asStateFlow()
     private var accelArmed = false
     private var accelStartMs = 0L
+    private val _zeroToHundredState = MutableStateFlow(ZeroToHundredState.IDLE)
+    val zeroToHundredState: StateFlow<ZeroToHundredState> = _zeroToHundredState.asStateFlow()
 
     fun start() {
         scope.launch(ioDispatcher) {
@@ -106,23 +132,33 @@ class TripRepository(
         val nowMs = System.currentTimeMillis()
         val speed = freshSpeedKmh(nowMs)
         if (accelArmed && speed != null) {
-            if (speed >= 3 && accelStartMs == 0L) {
-                accelStartMs = nowMs
-            } else if (speed >= 100 && accelStartMs > 0L) {
-                _zeroToHundredMs.value = nowMs - accelStartMs
+            val startThreshold = if (lastVehicleState.speedSource == SpeedSource.GPS) 3 else 1
+            val elapsedNowMs = SystemClock.elapsedRealtime()
+            if (accelStartMs == 0L && speed >= startThreshold) {
+                accelStartMs = elapsedNowMs
+                _zeroToHundredState.value = ZeroToHundredState.RUNNING
+            }
+            if (speed >= 100 && accelStartMs > 0L) {
+                _zeroToHundredMs.value = (elapsedNowMs - accelStartMs).coerceAtLeast(0L)
                 accelArmed = false
                 accelStartMs = 0L
+                _zeroToHundredState.value = ZeroToHundredState.IDLE
             }
         }
     }
 
     fun armZeroToHundredTest() {
-        val speed = freshSpeedKmh(System.currentTimeMillis())
-        if (speed == 0) {
-            _zeroToHundredMs.value = null
-            accelStartMs = 0L
-            accelArmed = true
-        }
+        if (!isZeroToHundredReady(lastVehicleState, System.currentTimeMillis())) return
+        _zeroToHundredMs.value = null
+        accelStartMs = 0L
+        accelArmed = true
+        _zeroToHundredState.value = ZeroToHundredState.ARMED
+    }
+
+    fun cancelZeroToHundredTest() {
+        accelArmed = false
+        accelStartMs = 0L
+        _zeroToHundredState.value = ZeroToHundredState.IDLE
     }
 
     private fun freshSpeedKmh(nowMs: Long): Int? {

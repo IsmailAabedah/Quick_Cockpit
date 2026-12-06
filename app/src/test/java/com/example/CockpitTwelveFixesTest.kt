@@ -280,8 +280,13 @@ class CockpitTwelveFixesTest {
 
         composeTestRule.runOnUiThread {
             vm.updateSettings { it.copy(language = AppLanguage.AR, showMediaCard = true) }
+            vm.selectMediaSource(MediaSourceType.BLUETOOTH_MUSIC)
         }
-        composeTestRule.waitForIdle()
+        composeTestRule.waitUntil(timeoutMillis = 5_000L) {
+            Shadows.shadowOf(Looper.getMainLooper()).idle()
+            vm.mediaState.value.activeSource == MediaSourceType.BLUETOOTH_MUSIC &&
+                composeTestRule.onAllNodesWithTag("media_card").fetchSemanticsNodes().isNotEmpty()
+        }
 
         DashboardLayoutType.entries.forEach { layout ->
             composeTestRule.runOnUiThread { vm.applyDashboardLayout(layout) }
@@ -292,6 +297,10 @@ class CockpitTwelveFixesTest {
             }
             composeTestRule.waitForIdle()
 
+            assertTrue(
+                "Bluetooth home card must not show a redundant Stop button on $layout",
+                composeTestRule.onAllNodesWithTag("media_stop_button").fetchSemanticsNodes().isEmpty()
+            )
             val cardBounds = composeTestRule.onNodeWithTag("media_card").assertIsDisplayed().getBoundsInRoot()
             val prevBounds = composeTestRule.onNodeWithTag("media_prev_button").assertIsDisplayed().getBoundsInRoot()
             val playBounds = composeTestRule.onNodeWithTag("media_play_pause_button").assertIsDisplayed().getBoundsInRoot()

@@ -15,6 +15,7 @@ import com.example.data.MaintenanceEntity
 import com.example.data.ManualContactEntity
 import com.example.data.RadioFavoriteEntity
 import com.example.data.SteeringMappingEntity
+import com.example.media.BluetoothMusicCommand
 import com.example.model.AppInfo
 import com.example.model.AudioEqPreset
 import com.example.model.BtCallPhase
@@ -463,6 +464,10 @@ class CockpitViewModel(application: Application) : AndroidViewModel(application)
     fun btStop() = app.mediaCoordinator.btStop(settings.value.experimentalBtAcquireEnabled)
     fun btNext() = app.mediaCoordinator.btNext(settings.value.experimentalBtAcquireEnabled)
     fun btPrev() = app.mediaCoordinator.btPrev(settings.value.experimentalBtAcquireEnabled)
+    fun toggleBtMute() = app.bluetoothRepository.toggleMute()
+    fun sendBtMusicCommand(command: BluetoothMusicCommand) = app.bluetoothRepository.sendMusicCommand(command)
+    fun setStreamMusicVolume(level: Int) = app.bluetoothRepository.setStreamMusicVolume(level)
+    fun adjustStreamMusicVolume(raise: Boolean) = app.bluetoothRepository.adjustStreamMusicVolume(raise)
 
     fun isBtRouteBAvailable(): Boolean = app.bluetoothRepository.isRouteBAvailable()
 

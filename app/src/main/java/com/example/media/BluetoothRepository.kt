@@ -16,6 +16,11 @@ import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
 import android.provider.Settings
+import android.system.Os
+import android.system.OsConstants
+import java.io.FileDescriptor
+import java.nio.charset.StandardCharsets
+import java.util.concurrent.Executors
 import android.view.KeyEvent
 import androidx.core.content.ContextCompat
 import com.example.model.AdapterHealth
@@ -40,11 +45,31 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlin.coroutines.resume
 
+enum class BluetoothMusicButton {
+    PLAY_PAUSE, PLAY, PAUSE, STOP, NEXT, PREVIOUS, MUTE
+}
+
+/**
+ * Commands confirmed for the head-unit Bluetooth music module.
+ * This closed enum is the only source of serial command text used by the UI.
+ * Navigation ducking (VC/VD) and all telephone commands are intentionally excluded.
+ */
+enum class BluetoothMusicCommand(val wireCommand: String, val button: BluetoothMusicButton) {
+    TOGGLE_PLAY_PAUSE("AT#MA", BluetoothMusicButton.PLAY_PAUSE),
+    PLAY("AT#MS", BluetoothMusicButton.PLAY),
+    PAUSE("AT#MJ", BluetoothMusicButton.PAUSE),
+    STOP("AT#MC", BluetoothMusicButton.STOP),
+    NEXT("AT#MD", BluetoothMusicButton.NEXT),
+    PREVIOUS("AT#ME", BluetoothMusicButton.PREVIOUS),
+    MUTE("AT#VA", BluetoothMusicButton.MUTE),
+    UNMUTE("AT#VB", BluetoothMusicButton.MUTE)
+}
+
 /**
  * Bluetooth audio, AVRCP/A2DP state, call status, and EasyConnected integration repository.
- * Never touches /dev/goc_serial, never sends ACTION_MEDIA_BUTTON broadcasts, never runs `input keyevent`
- * or Instrumentation. Supports user-tested per-button routing (A1 80ms, A2 250ms, B MediaController)
- * and one-shot `net.easyconn.a2dp.acquire` handshake polling up to 3s when Logic sourceId != 3.
+ * Bluetooth music commands are sent only through the head-unit's allow-listed serial protocol.
+ * Legacy Android media-key routing remains isolated for non-Bluetooth/third-party media sources.
+ * Source selection and its one-shot A2DP handshake remain unchanged.
  */
 class BluetoothRepository(
     private val context: Context,
@@ -59,6 +84,9 @@ class BluetoothRepository(
         const val A2_HOLD_MS = 250L
         private const val HANDSHAKE_POLL_INTERVAL_MS = 200L
         private const val HANDSHAKE_MAX_POLLS = 15 // 15 * 200ms = 3,000ms
+        private const val SERIAL_DEVICE_PATH = "/dev/goc_serial"
+        private const val SERIAL_MIN_INTERVAL_MS = 200L
+        private const val SERIAL_SAME_BUTTON_DEBOUNCE_MS = 400L
     }
 
     data class BtButtonRoutes(
@@ -80,7 +108,14 @@ class BluetoothRepository(
         val easyConnMirrorActive: Boolean = false,
         val easyConnLinkActive: Boolean = false,
         val easyConnTrackTitle: String = "",
-        val easyConnTrackArtist: String = ""
+        val easyConnTrackArtist: String = "",
+        val btControlAvailable: Boolean = false,
+        val btControlProbeComplete: Boolean = false,
+        val playbackStateKnown: Boolean = false,
+        val playbackStateAssumed: Boolean = false,
+        val btMutedAssumed: Boolean? = null,
+        val streamMusicVolume: Int = 0,
+        val streamMusicMaxVolume: Int = 0
     )
 
     private val _state = MutableStateFlow(BtState())
@@ -92,6 +127,14 @@ class BluetoothRepository(
     private val mainHandler: Handler by lazy { Handler(Looper.getMainLooper()) }
 
     private val commandMutex = Mutex()
+    private val serialExecutor = Executors.newSingleThreadExecutor { runnable ->
+        Thread(runnable, "quick-cockpit-bt-serial").apply { isDaemon = true }
+    }
+    private val serialDebounceLock = Any()
+    private val lastButtonPressAtMs = mutableMapOf<BluetoothMusicButton, Long>()
+    @Volatile private var lastSerialCommandAtMs: Long = 0L
+    private val serialProbeLock = Any()
+    private var serialProbeQueued: Boolean = false
     private var a2dpProxy: BluetoothProfile? = null
     private var logicObserverJob: Job? = null
 
@@ -128,16 +171,36 @@ class BluetoothRepository(
         override fun onReceive(ctx: Context?, intent: Intent?) {
             val action = intent?.action ?: return
             when (action) {
+                "android.media.VOLUME_CHANGED_ACTION" -> {
+                    val streamType = intent.getIntExtra("android.media.EXTRA_VOLUME_STREAM_TYPE", -1)
+                    if (streamType == AudioManager.STREAM_MUSIC) {
+                        refreshStreamMusicVolume()
+                    }
+                }
                 "net.easyconn.bt.connected", "net.easyconn.bt.opened", "com.zhonghong.bt.connected" -> {
                     val name = intent.getStringExtra("name") ?: intent.getStringExtra("device_name") ?: ""
                     _state.value = _state.value.copy(
                         btConnected = true,
                         btDeviceName = name.ifBlank { _state.value.btDeviceName }
                     )
+                    if (_state.value.btControlProbeComplete && !_state.value.btControlAvailable) {
+                        probeSerialAccess(force = true)
+                    }
                 }
                 "net.easyconn.bt.closed" -> {
                     acquireSentForCurrentSession = false
-                    _state.value = _state.value.copy(btConnected = false, isPlaying = false)
+                    _state.value = _state.value.copy(
+                        btConnected = false,
+                        isPlaying = false,
+                        playbackStateKnown = false,
+                        playbackStateAssumed = false,
+                        btMutedAssumed = null,
+                        btTrackTitle = "",
+                        btTrackArtist = "",
+                        btTrackAlbum = "",
+                        easyConnTrackTitle = "",
+                        easyConnTrackArtist = ""
+                    )
                 }
                 "net.easyconn.mirror.in" -> {
                     _state.value = _state.value.copy(easyConnMirrorActive = true)
@@ -161,10 +224,13 @@ class BluetoothRepository(
                     } else {
                         _state.value.isPlaying
                     }
+                    val hasPlaybackState = intent.hasExtra("playing") || intent.hasExtra("isPlaying")
                     _state.value = _state.value.copy(
                         easyConnTrackTitle = title.ifBlank { _state.value.easyConnTrackTitle },
                         easyConnTrackArtist = artist.ifBlank { _state.value.easyConnTrackArtist },
-                        isPlaying = playing
+                        isPlaying = playing,
+                        playbackStateKnown = hasPlaybackState || _state.value.playbackStateKnown,
+                        playbackStateAssumed = if (hasPlaybackState) false else _state.value.playbackStateAssumed
                     )
                 }
                 "com.android.music.metachanged",
@@ -174,18 +240,28 @@ class BluetoothRepository(
                     val title = intent.getStringExtra("track") ?: intent.getStringExtra("title") ?: ""
                     val artist = intent.getStringExtra("artist") ?: ""
                     val album = intent.getStringExtra("album") ?: ""
-                    val hasPlayExtra = intent.hasExtra("playing")
-                    val playing = if (hasPlayExtra) intent.getBooleanExtra("playing", false) else _state.value.isPlaying
+                    val hasPlayExtra = intent.hasExtra("playing") || intent.hasExtra("isPlaying")
+                    val playing = when {
+                        intent.hasExtra("playing") -> intent.getBooleanExtra("playing", false)
+                        intent.hasExtra("isPlaying") -> intent.getBooleanExtra("isPlaying", false)
+                        else -> _state.value.isPlaying
+                    }
                     _state.value = _state.value.copy(
                         btTrackTitle = title.ifBlank { _state.value.btTrackTitle },
                         btTrackArtist = artist.ifBlank { _state.value.btTrackArtist },
                         btTrackAlbum = album.ifBlank { _state.value.btTrackAlbum },
                         isPlaying = playing,
+                        playbackStateKnown = hasPlayExtra || _state.value.playbackStateKnown,
+                        playbackStateAssumed = if (hasPlayExtra) false else _state.value.playbackStateAssumed,
                         audioManagerMusicActive = runCatching { audioManager.isMusicActive }.getOrDefault(false)
                     )
                 }
                 "com.android.music.playbackcomplete" -> {
-                    _state.value = _state.value.copy(isPlaying = false)
+                    _state.value = _state.value.copy(
+                        isPlaying = false,
+                        playbackStateKnown = true,
+                        playbackStateAssumed = false
+                    )
                 }
             }
         }
@@ -222,6 +298,7 @@ class BluetoothRepository(
             addAction("com.zhonghong.bluetooth.music")
             addAction("com.zhonghong.bt.music.info")
             addAction("com.zhonghong.bt.connected")
+            addAction("android.media.VOLUME_CHANGED_ACTION")
         }
         try {
             ContextCompat.registerReceiver(context, receiver, filter, ContextCompat.RECEIVER_EXPORTED)
@@ -242,13 +319,14 @@ class BluetoothRepository(
             }
         }
         refreshCoarseState()
+        probeSerialAccess()
         diagnostics.updateAdapter(
             id = "bluetooth_media",
             name = "Bluetooth Media & EasyConnected",
-            activeRoute = "AudioManager.dispatchMediaKeyEvent / MediaSession + Single A2DP Acquire",
+            activeRoute = "Allow-listed /dev/goc_serial AT# music commands + existing A2DP source selection",
             confidence = CapabilityConfidence.FIELD_CONFIRMED,
             health = AdapterHealth.ACTIVE,
-            details = "No MEDIA_BUTTON broadcasts; GOC stack protected"
+            details = "One write per command; no serial reads, termios changes, or VC/VD calls"
         )
     }
 
@@ -296,14 +374,59 @@ class BluetoothRepository(
         } catch (_: Throwable) {
             false
         }
+        val streamVolume = runCatching {
+            audioManager.getStreamVolume(AudioManager.STREAM_MUSIC)
+        }.getOrDefault(_state.value.streamMusicVolume)
+        val streamMaxVolume = runCatching {
+            audioManager.getStreamMaxVolume(AudioManager.STREAM_MUSIC)
+        }.getOrDefault(_state.value.streamMusicMaxVolume)
         val resolvedName = a2dpName.ifBlank { sysName }.ifBlank { _state.value.btDeviceName }
         val connected = sysConnected || a2dpName.isNotBlank() || _state.value.btConnected
         _state.value = _state.value.copy(
             btConnected = connected,
             btDeviceName = resolvedName,
             audioManagerMusicActive = amPlaying,
-            isPlaying = if (amPlaying) true else _state.value.isPlaying
+            streamMusicVolume = streamVolume,
+            streamMusicMaxVolume = streamMaxVolume
         )
+    }
+
+    fun refreshStreamMusicVolume() {
+        val volume = runCatching {
+            audioManager.getStreamVolume(AudioManager.STREAM_MUSIC)
+        }.getOrDefault(_state.value.streamMusicVolume)
+        val max = runCatching {
+            audioManager.getStreamMaxVolume(AudioManager.STREAM_MUSIC)
+        }.getOrDefault(_state.value.streamMusicMaxVolume)
+        _state.value = _state.value.copy(
+            streamMusicVolume = volume.coerceAtLeast(0),
+            streamMusicMaxVolume = max.coerceAtLeast(0)
+        )
+    }
+
+    /** Changes only Android STREAM_MUSIC; does not send Bluetooth serial volume or ducking commands. */
+    fun setStreamMusicVolume(level: Int) {
+        runCatching {
+            val max = audioManager.getStreamMaxVolume(AudioManager.STREAM_MUSIC)
+            audioManager.setStreamVolume(
+                AudioManager.STREAM_MUSIC,
+                level.coerceIn(0, max.coerceAtLeast(0)),
+                0
+            )
+        }
+        refreshStreamMusicVolume()
+    }
+
+    /** Physical +/- controls use Android's normal media stream adjustment and system volume UI. */
+    fun adjustStreamMusicVolume(raise: Boolean) {
+        runCatching {
+            audioManager.adjustStreamVolume(
+                AudioManager.STREAM_MUSIC,
+                if (raise) AudioManager.ADJUST_RAISE else AudioManager.ADJUST_LOWER,
+                AudioManager.FLAG_SHOW_UI
+            )
+        }
+        refreshStreamMusicVolume()
     }
 
     /**
@@ -489,21 +612,215 @@ class BluetoothRepository(
     }
 
     /**
-     * Triggered strictly by the Settings manual BT button tester for an explicit candidate route.
+     * Settings test is intentionally mapped to the same allow-listed serial path as the live UI.
+     * The legacy route parameter is ignored for backward compatibility with older call sites.
      */
-    fun testBtControlRoute(keyCode: Int, route: BtControlRoute) {
+    fun testBtControlRoute(keyCode: Int, @Suppress("UNUSED_PARAMETER") route: BtControlRoute) {
+        val command = when (keyCode) {
+            KeyEvent.KEYCODE_MEDIA_NEXT, 87 -> BluetoothMusicCommand.NEXT
+            KeyEvent.KEYCODE_MEDIA_PREVIOUS, 88 -> BluetoothMusicCommand.PREVIOUS
+            KeyEvent.KEYCODE_MEDIA_STOP, 86 -> BluetoothMusicCommand.STOP
+            else -> BluetoothMusicCommand.TOGGLE_PLAY_PAUSE
+        }
+        sendMusicCommand(command)
+    }
+
+    fun playPause(): Boolean = sendMusicCommand(BluetoothMusicCommand.TOGGLE_PLAY_PAUSE)
+    fun stopPlayback(): Boolean = sendMusicCommand(BluetoothMusicCommand.STOP)
+    fun next(): Boolean = sendMusicCommand(BluetoothMusicCommand.NEXT)
+    fun previous(): Boolean = sendMusicCommand(BluetoothMusicCommand.PREVIOUS)
+
+    fun toggleMute(): Boolean {
+        val nextCommand = if (_state.value.btMutedAssumed == true) {
+            BluetoothMusicCommand.UNMUTE
+        } else {
+            BluetoothMusicCommand.MUTE
+        }
+        return sendMusicCommand(nextCommand)
+    }
+
+    /**
+     * The only public serial-command entry point accepts the closed enum above.
+     * It never reads from the serial descriptor and never sends VC/VD.
+     */
+    fun sendMusicCommand(command: BluetoothMusicCommand): Boolean {
+        val current = _state.value
+        if (!current.btControlProbeComplete || !current.btControlAvailable) return false
+
+        val pressTime = SystemClock.elapsedRealtime()
+        synchronized(serialDebounceLock) {
+            val previousPress = lastButtonPressAtMs[command.button] ?: Long.MIN_VALUE
+            if (previousPress != Long.MIN_VALUE &&
+                pressTime - previousPress < SERIAL_SAME_BUTTON_DEBOUNCE_MS
+            ) {
+                return false
+            }
+            lastButtonPressAtMs[command.button] = pressTime
+        }
+
         scope.launch(ioDispatcher) {
-            commandMutex.withLock {
-                ensureBtSourceWithHandshake()
-                dispatchSingleRoute(
-                    keyCode = keyCode,
-                    route = route,
-                    allowFallbackToA1IfRouteBUnavailable = false
+            try {
+                commandMutex.withLock {
+                    ensureBtSourceWithHandshake()
+                }
+                serialExecutor.execute {
+                    val waitMs = SERIAL_MIN_INTERVAL_MS -
+                        (SystemClock.elapsedRealtime() - lastSerialCommandAtMs)
+                    if (waitMs > 0L) {
+                        try {
+                            Thread.sleep(waitMs)
+                        } catch (_: InterruptedException) {
+                            Thread.currentThread().interrupt()
+                            return@execute
+                        }
+                    }
+
+                    val sent = writeSerialCommand(command.wireCommand)
+                    lastSerialCommandAtMs = SystemClock.elapsedRealtime()
+                    if (sent) {
+                        applyAssumedCommandState(command)
+                        diagnostics.log(
+                            "BluetoothRepository",
+                            "INFO",
+                            "Bluetooth music serial command sent: ${command.name}"
+                        )
+                    } else {
+                        _state.value = _state.value.copy(
+                            btControlAvailable = false,
+                            btControlProbeComplete = true
+                        )
+                        diagnostics.log(
+                            "BluetoothRepository",
+                            "WARN",
+                            "Bluetooth music serial access failed; direct controls disabled"
+                        )
+                    }
+                }
+            } catch (t: Throwable) {
+                _state.value = _state.value.copy(
+                    btControlAvailable = false,
+                    btControlProbeComplete = true
                 )
+                diagnostics.log(
+                    "BluetoothRepository",
+                    "WARN",
+                    "Bluetooth music command queue failed: ${t.message}"
+                )
+            }
+        }
+        return true
+    }
+
+    private fun applyAssumedCommandState(command: BluetoothMusicCommand) {
+        val current = _state.value
+        _state.value = when (command) {
+            BluetoothMusicCommand.TOGGLE_PLAY_PAUSE -> current.copy(
+                isPlaying = !current.isPlaying,
+                playbackStateKnown = true,
+                playbackStateAssumed = true
+            )
+            BluetoothMusicCommand.PLAY,
+            BluetoothMusicCommand.NEXT,
+            BluetoothMusicCommand.PREVIOUS -> current.copy(
+                isPlaying = true,
+                playbackStateKnown = true,
+                playbackStateAssumed = true
+            )
+            BluetoothMusicCommand.PAUSE,
+            BluetoothMusicCommand.STOP -> current.copy(
+                isPlaying = false,
+                playbackStateKnown = true,
+                playbackStateAssumed = true
+            )
+            BluetoothMusicCommand.MUTE -> current.copy(btMutedAssumed = true)
+            BluetoothMusicCommand.UNMUTE -> current.copy(btMutedAssumed = false)
+        }
+    }
+
+    private fun probeSerialAccess(force: Boolean = false) {
+        val snapshot = _state.value
+        if (!force && snapshot.btControlProbeComplete && snapshot.btControlAvailable) return
+        synchronized(serialProbeLock) {
+            if (serialProbeQueued) return
+            serialProbeQueued = true
+        }
+        try {
+            serialExecutor.execute {
+                val available = openAndCloseSerialPort()
+                _state.value = _state.value.copy(
+                    btControlAvailable = available,
+                    btControlProbeComplete = true
+                )
+                synchronized(serialProbeLock) { serialProbeQueued = false }
+                diagnostics.log(
+                    "BluetoothRepository",
+                    if (available) "INFO" else "WARN",
+                    if (available) {
+                        "Bluetooth serial control port is available"
+                    } else {
+                        "Bluetooth serial control port is unavailable; direct controls disabled"
+                    }
+                )
+            }
+        } catch (_: Throwable) {
+            synchronized(serialProbeLock) { serialProbeQueued = false }
+            _state.value = _state.value.copy(
+                btControlAvailable = false,
+                btControlProbeComplete = true
+            )
+        }
+    }
+
+    private fun openAndCloseSerialPort(): Boolean {
+        var fd: FileDescriptor? = null
+        return try {
+            fd = Os.open(
+                SERIAL_DEVICE_PATH,
+                OsConstants.O_WRONLY or OsConstants.O_NOCTTY or OsConstants.O_NONBLOCK,
+                0
+            )
+            true
+        } catch (_: Throwable) {
+            false
+        } finally {
+            try {
+                fd?.let { Os.close(it) }
+            } catch (_: Throwable) {
             }
         }
     }
 
+    private fun writeSerialCommand(command: String): Boolean {
+        var fd: FileDescriptor? = null
+        var writtenFully = false
+        try {
+            fd = Os.open(
+                SERIAL_DEVICE_PATH,
+                OsConstants.O_WRONLY or OsConstants.O_NOCTTY or OsConstants.O_NONBLOCK,
+                0
+            )
+            val bytes = (command + "\r\n").toByteArray(StandardCharsets.US_ASCII)
+            // Exactly one write call by protocol contract; partial writes are treated as failure.
+            writtenFully = Os.write(fd, bytes, 0, bytes.size) == bytes.size
+        } catch (_: Throwable) {
+            writtenFully = false
+        } finally {
+            try {
+                fd?.let { Os.close(it) }
+            } catch (_: Throwable) {
+            }
+        }
+        return writtenFully
+    }
+
+    /**
+     * Legacy Android media-key routes are retained for PHONE_LINK and third-party sources.
+     * These methods intentionally preserve their former AudioManager state bookkeeping.
+     */
+    /**
+     * Compatibility hook retained for the existing experimental phone headset action.
+     * Bluetooth music UI does not call this method; it uses sendMusicCommand() instead.
+     */
     fun dispatchMediaKey(keyCode: Int, withHandshake: Boolean = true): Boolean {
         scope.launch(ioDispatcher) {
             commandMutex.withLock {
@@ -520,11 +837,12 @@ class BluetoothRepository(
         return true
     }
 
-    fun playPause(): Boolean {
+    fun playPauseLegacy(): Boolean {
         scope.launch(ioDispatcher) {
             commandMutex.withLock {
                 ensureBtSourceWithHandshake()
-                val amWasActive = runCatching { audioManager.isMusicActive }.getOrDefault(_state.value.audioManagerMusicActive)
+                val amWasActive = runCatching { audioManager.isMusicActive }
+                    .getOrDefault(_state.value.audioManagerMusicActive)
                 val wasPlaying = _state.value.isPlaying || amWasActive
                 dispatchSingleRoute(
                     keyCode = KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE,
@@ -542,7 +860,7 @@ class BluetoothRepository(
         return true
     }
 
-    fun stopPlayback(): Boolean {
+    fun stopPlaybackLegacy(): Boolean {
         scope.launch(ioDispatcher) {
             commandMutex.withLock {
                 ensureBtSourceWithHandshake()
@@ -560,7 +878,7 @@ class BluetoothRepository(
         return true
     }
 
-    fun next(): Boolean {
+    fun nextLegacy(): Boolean {
         scope.launch(ioDispatcher) {
             commandMutex.withLock {
                 ensureBtSourceWithHandshake()
@@ -579,7 +897,7 @@ class BluetoothRepository(
         return true
     }
 
-    fun previous(): Boolean {
+    fun previousLegacy(): Boolean {
         scope.launch(ioDispatcher) {
             commandMutex.withLock {
                 ensureBtSourceWithHandshake()

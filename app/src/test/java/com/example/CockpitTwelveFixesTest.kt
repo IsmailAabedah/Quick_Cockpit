@@ -13,6 +13,7 @@ import android.provider.Settings
 import android.view.KeyEvent
 import android.view.WindowManager
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
@@ -128,12 +129,11 @@ class CockpitTwelveFixesTest {
     }
 
     @Test
-    fun bluetoothPlayPauseTogglesWhenIsMusicActiveFalseAndStopWorks() = runBlocking {
+    fun bluetoothMusicControlsDoNotFallbackToAndroidMediaKeysWhenSerialPortIsUnavailable() = runBlocking {
         val ctx = ApplicationProvider.getApplicationContext<Context>()
         val audioManager = ctx.getSystemService(Context.AUDIO_SERVICE) as AudioManager
         val shadowAudio = Shadows.shadowOf(audioManager)
         val shadowApp = Shadows.shadowOf(ctx as Application)
-        val shadowMainLooper = Shadows.shadowOf(Looper.getMainLooper())
         val diag = DiagnosticCenter()
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
         val logic = LogicRepository(diag, scope, Dispatchers.Unconfined)
@@ -141,31 +141,25 @@ class CockpitTwelveFixesTest {
 
         logic.handleEvent("onSourceChanged", "3", "0")
         bt.start()
+
+        repeat(200) {
+            if (!bt.state.value.btControlProbeComplete) delay(10L)
+        }
+        assertTrue(bt.state.value.btControlProbeComplete)
+        assertFalse(bt.state.value.btControlAvailable)
+
+        // With no writable serial endpoint, the Bluetooth music actions must fail closed.
+        assertFalse(bt.playPause())
+        assertFalse(bt.stopPlayback())
+        assertFalse(bt.next())
+        assertFalse(bt.previous())
         assertFalse(bt.state.value.isPlaying)
-
-        // First play/pause -> dispatches 85 and waits 80ms on MainLooper -> playing becomes true
-        bt.playPause()
-        shadowMainLooper.idleFor(Duration.ofMillis(90))
-        assertTrue(bt.state.value.isPlaying)
-
-        // Second play/pause -> toggles back to paused
-        bt.playPause()
-        shadowMainLooper.idleFor(Duration.ofMillis(90))
-        assertFalse(bt.state.value.isPlaying)
-
-        // Resume, then stop dispatches KEYCODE_MEDIA_STOP (86) once and sets playing false
-        bt.playPause()
-        shadowMainLooper.idleFor(Duration.ofMillis(90))
-        assertTrue(bt.state.value.isPlaying)
-
-        bt.stopPlayback()
-        shadowMainLooper.idleFor(Duration.ofMillis(90))
-        assertFalse(bt.state.value.isPlaying)
-        assertTrue(shadowAudio.dispatchedMediaKeyEvents.any { it.keyCode == KeyEvent.KEYCODE_MEDIA_STOP })
-        assertTrue(shadowApp.broadcastIntents.none { it.action == android.content.Intent.ACTION_MEDIA_BUTTON })
+        assertTrue(shadowAudio.dispatchedMediaKeyEvents.isEmpty())
+        assertTrue(shadowApp.broadcastIntents.none {
+            it.action == android.content.Intent.ACTION_MEDIA_BUTTON
+        })
 
         bt.stop()
-        shadowMainLooper.idle()
         scope.cancel()
     }
 
@@ -543,52 +537,31 @@ class CockpitTwelveFixesTest {
     }
 
     @Test
-    fun bluetoothButtonTestSectionPersistsYesNoChoicesAndHidesUnavailableRouteB() {
+    fun bluetoothSerialControlsAreVisibleAndDisabledWithoutAConnectedPhone() {
         composeTestRule.waitForIdle()
-        val vm = ViewModelProvider(composeTestRule.activity)[CockpitViewModel::class.java]
         val app = composeTestRule.activity.application as QuickCockpitApplication
         app.logicRepository.handleEvent("onSourceChanged", "3", "0")
         Shadows.shadowOf(Looper.getMainLooper()).idle()
 
-        try {
-            composeTestRule.onNodeWithTag("nav_settings").performClick()
-            composeTestRule.waitForIdle()
-            composeTestRule.onNodeWithTag("settings_cat_1").performClick()
-            composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("nav_settings").performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("settings_cat_1").performClick()
+        composeTestRule.waitForIdle()
 
-            composeTestRule.onNodeWithText("اختبار أزرار موسيقى البلوتوث").performScrollTo().assertIsDisplayed()
-            composeTestRule.onNodeWithTag("bt_test_toggle_btn").performScrollTo().performClick()
-            composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithText("التحكم بموسيقى البلوتوث")
+            .performScrollTo()
+            .assertIsDisplayed()
 
-            // Route B is unavailable in default environment -> silently absent & displays small note
-            composeTestRule.onNodeWithTag("bt_test_route_b_unavailable").performScrollTo().assertIsDisplayed()
-            composeTestRule.onNodeWithText("المسار B غير متاح").assertIsDisplayed()
-            assertTrue(composeTestRule.onAllNodesWithTag("bt_test_route_B").fetchSemanticsNodes().isEmpty())
-
-            // Test Next (87): send A1, judge No -> advances to A2 -> send -> judge Yes -> persists A2_250MS
-            composeTestRule.onNodeWithTag("bt_test_btn_87").performScrollTo().performClick()
-            composeTestRule.onNodeWithTag("bt_test_send_btn").performScrollTo().performClick()
-            Shadows.shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(90))
-            composeTestRule.onNodeWithTag("bt_test_judge_no_btn").performScrollTo().performClick()
-            composeTestRule.waitForIdle()
-
-            composeTestRule.onNodeWithTag("bt_test_send_btn").performScrollTo().performClick()
-            Shadows.shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(260))
-            composeTestRule.onNodeWithTag("bt_test_judge_yes_btn").performScrollTo().performClick()
-
-            composeTestRule.waitUntil(timeoutMillis = 5_000L) {
-                Shadows.shadowOf(Looper.getMainLooper()).idle()
-                vm.settings.value.btNextRoute == BtControlRoute.A2_250MS
-            }
-            assertEquals(BtControlRoute.A2_250MS, vm.settings.value.btNextRoute)
-        } finally {
-            composeTestRule.runOnUiThread {
-                vm.updateSettings { LauncherSettings() }
-            }
-            composeTestRule.waitUntil(timeoutMillis = 5_000L) {
-                Shadows.shadowOf(Looper.getMainLooper()).idle()
-                vm.settings.value.btNextRoute == BtControlRoute.A1_80MS
-            }
-        }
+        // The serial tester exposes the actual approved command buttons; without a connected
+        // phone/direct control endpoint none of them may be actionable.
+        composeTestRule.onNodeWithTag("bt_serial_test_toggle_play_pause")
+            .performScrollTo()
+            .assertIsNotEnabled()
+        composeTestRule.onNodeWithTag("bt_serial_test_next")
+            .performScrollTo()
+            .assertIsNotEnabled()
+        composeTestRule.onNodeWithTag("bt_serial_test_mute")
+            .performScrollTo()
+            .assertIsNotEnabled()
     }
 }

@@ -111,7 +111,20 @@ class MediaSourceCoordinator(
                         "",
                         rad.isPlaying
                     )
-                    MediaSourceType.BLUETOOTH_MUSIC, MediaSourceType.PHONE_LINK -> {
+                    MediaSourceType.BLUETOOTH_MUSIC -> {
+                        val t = when {
+                            bt.easyConnLinkActive && bt.easyConnTrackTitle.isNotBlank() -> bt.easyConnTrackTitle
+                            bt.btTrackTitle.isNotBlank() -> bt.btTrackTitle
+                            else -> ""
+                        }
+                        val a = when {
+                            bt.easyConnLinkActive && bt.easyConnTrackArtist.isNotBlank() -> bt.easyConnTrackArtist
+                            bt.btTrackArtist.isNotBlank() -> bt.btTrackArtist
+                            else -> ""
+                        }
+                        Quad(t, a, bt.btTrackAlbum, bt.isPlaying)
+                    }
+                    MediaSourceType.PHONE_LINK -> {
                         val t = when {
                             bt.easyConnLinkActive && bt.easyConnTrackTitle.isNotBlank() -> bt.easyConnTrackTitle
                             bt.btTrackTitle.isNotBlank() -> bt.btTrackTitle
@@ -148,6 +161,13 @@ class MediaSourceCoordinator(
                     usbTracks = usb.tracks,
                     btConnected = (broker.btConnected ?: false) || bt.btConnected,
                     btDeviceName = bt.btDeviceName,
+                    btControlAvailable = bt.btControlAvailable,
+                    btControlProbeComplete = bt.btControlProbeComplete,
+                    btPlaybackStateKnown = bt.playbackStateKnown,
+                    btPlaybackStateAssumed = bt.playbackStateAssumed,
+                    btMutedAssumed = bt.btMutedAssumed,
+                    streamMusicVolume = bt.streamMusicVolume,
+                    streamMusicMaxVolume = bt.streamMusicMaxVolume,
                     btCallPhase = broker.btCallPhase,
                     btExperimentalAcquireActive = bt.experimentalAcquireActive,
                     easyConnMirrorActive = bt.easyConnMirrorActive,
@@ -410,12 +430,12 @@ class MediaSourceCoordinator(
         when (_mediaState.value.activeSource) {
             MediaSourceType.USB_MUSIC -> usbMediaRepository.playPause()
             MediaSourceType.RADIO -> radioRepository.togglePlayPause(!_mediaState.value.radio.isPlaying)
-            MediaSourceType.BLUETOOTH_MUSIC,
+            MediaSourceType.BLUETOOTH_MUSIC -> bluetoothRepository.playPause()
             MediaSourceType.PHONE_LINK,
             MediaSourceType.THIRD_PARTY,
             MediaSourceType.NONE,
-            MediaSourceType.UNKNOWN -> bluetoothRepository.playPause()
-            else -> bluetoothRepository.playPause()
+            MediaSourceType.UNKNOWN -> bluetoothRepository.playPauseLegacy()
+            else -> bluetoothRepository.playPauseLegacy()
         }
     }
 
@@ -423,7 +443,8 @@ class MediaSourceCoordinator(
         when (_mediaState.value.activeSource) {
             MediaSourceType.USB_MUSIC -> usbMediaRepository.pause()
             MediaSourceType.RADIO -> radioRepository.togglePlayPause(false)
-            else -> bluetoothRepository.stopPlayback()
+            MediaSourceType.BLUETOOTH_MUSIC -> bluetoothRepository.stopPlayback()
+            else -> bluetoothRepository.stopPlaybackLegacy()
         }
     }
 
@@ -431,12 +452,8 @@ class MediaSourceCoordinator(
         when (_mediaState.value.activeSource) {
             MediaSourceType.USB_MUSIC -> usbMediaRepository.next()
             MediaSourceType.RADIO -> radioRepository.seekNext()
-            MediaSourceType.BLUETOOTH_MUSIC,
-            MediaSourceType.PHONE_LINK,
-            MediaSourceType.THIRD_PARTY,
-            MediaSourceType.NONE,
-            MediaSourceType.UNKNOWN -> bluetoothRepository.next()
-            else -> bluetoothRepository.next()
+            MediaSourceType.BLUETOOTH_MUSIC -> bluetoothRepository.next()
+            else -> bluetoothRepository.nextLegacy()
         }
     }
 
@@ -444,12 +461,8 @@ class MediaSourceCoordinator(
         when (_mediaState.value.activeSource) {
             MediaSourceType.USB_MUSIC -> usbMediaRepository.prev()
             MediaSourceType.RADIO -> radioRepository.seekPrevExperimental()
-            MediaSourceType.BLUETOOTH_MUSIC,
-            MediaSourceType.PHONE_LINK,
-            MediaSourceType.THIRD_PARTY,
-            MediaSourceType.NONE,
-            MediaSourceType.UNKNOWN -> bluetoothRepository.previous()
-            else -> bluetoothRepository.previous()
+            MediaSourceType.BLUETOOTH_MUSIC -> bluetoothRepository.previous()
+            else -> bluetoothRepository.previousLegacy()
         }
     }
 

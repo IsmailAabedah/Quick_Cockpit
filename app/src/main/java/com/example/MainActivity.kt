@@ -453,6 +453,9 @@ fun CockpitRoot(viewModel: CockpitViewModel) {
                                     onBtStop = { viewModel.btStop() },
                                     onBtNext = { viewModel.btNext() },
                                     onBtPrev = { viewModel.btPrev() },
+                                    onBtMuteToggle = { viewModel.toggleBtMute() },
+                                    onSetStreamMusicVolume = { viewModel.setStreamMusicVolume(it) },
+                                    onAdjustStreamMusicVolume = { viewModel.adjustStreamMusicVolume(it) },
                                     onTuneFm = { viewModel.tuneFm(it) },
                                     onTuneAmExperimental = { viewModel.tuneAmExperimental(it) },
                                     onToggleRadioScan = { viewModel.toggleRadioScanExperimental(it) },
@@ -559,10 +562,10 @@ fun CockpitRoot(viewModel: CockpitViewModel) {
                                     onImportSettingsBackup = { settingsBackupImportLauncher.launch(arrayOf("application/json", "text/json", "*/*")) },
                                     vehicleIlluminationOn = vehicleState.isIlluminationOn,
                                     hasLiveIlluminationSignal = hasLiveIlluminationSignal,
-                                    logicSourceId = mediaState.rawLogicSourceId,
-                                    isBtRouteBAvailable = { viewModel.isBtRouteBAvailable() },
-                                    onTestBtControlButton = { code, route -> viewModel.testBtControlButton(code, route) },
-                                    onAdoptBtControlRoute = { code, route -> viewModel.adoptBtControlRoute(code, route) }
+                                    btConnected = mediaState.btConnected,
+                                    btControlAvailable = mediaState.btControlAvailable,
+                                    btControlProbeComplete = mediaState.btControlProbeComplete,
+                                    onSendBtMusicCommand = { viewModel.sendBtMusicCommand(it) }
                                 )
 
                                 CockpitRoute.DIAGNOSTICS -> DiagnosticsScreen(

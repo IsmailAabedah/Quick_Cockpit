@@ -37,6 +37,7 @@ import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.SignalCellularAlt
 import androidx.compose.material.icons.filled.SmartToy
 import androidx.compose.material.icons.filled.SwapHoriz
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -48,6 +49,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -123,6 +125,10 @@ fun PhoneScreen(
     var query by remember { mutableStateOf("") }
     var favoriteName by remember { mutableStateOf("") }
     var dialOptionsExpanded by remember { mutableStateOf(false) }
+    var pendingDialNumber by remember { mutableStateOf<String?>(null) }
+    var pendingConfirmedCommand by remember { mutableStateOf<PhoneSerialCommand?>(null) }
+    var showAdvancedWarning by remember { mutableStateOf(false) }
+    var advancedCommandsAcknowledged by remember { mutableStateOf(false) }
     var tab by remember { mutableStateOf(PhoneLibraryTab.CONTACTS) }
 
     fun tr(ar: String, en: String, fa: String) = when {
@@ -132,7 +138,7 @@ fun PhoneScreen(
     }
 
     fun dial(number: String) {
-        if (canControl) onDialNumber(number, replaceLeadingPlusWith00)
+        if (canControl && number.isNotBlank()) pendingDialNumber = number
     }
 
     val contacts = remember(probeSummary.contacts, query) {
@@ -306,6 +312,58 @@ fun PhoneScreen(
                                         dialOptionsExpanded = false
                                     }
                                 )
+                                if (!advancedCommandsAcknowledged) {
+                                    DropdownMenuItem(
+                                        text = { Text(tr("خيارات الهاتف المتقدمة…", "Advanced phone options…", "گزینه‌های پیشرفته تلفن…")) },
+                                        onClick = {
+                                            dialOptionsExpanded = false
+                                            showAdvancedWarning = true
+                                        }
+                                    )
+                                } else {
+                                    DropdownMenuItem(
+                                        text = { Text(tr("رد المكالمة الواردة يدويًا", "Manually answer incoming call", "پاسخ دستی به تماس")) },
+                                        onClick = {
+                                            dialOptionsExpanded = false
+                                            pendingConfirmedCommand = PhoneSerialCommand.ANSWER_INCOMING
+                                        }
+                                    )
+                                    DropdownMenuItem(
+                                        text = { Text(tr("رفض المكالمة الواردة يدويًا", "Manually reject incoming call", "رد دستی تماس")) },
+                                        onClick = {
+                                            dialOptionsExpanded = false
+                                            pendingConfirmedCommand = PhoneSerialCommand.REJECT_INCOMING
+                                        }
+                                    )
+                                    DropdownMenuItem(
+                                        text = { Text(tr("بدء وضع الاقتران", "Start pairing mode", "شروع حالت جفت‌سازی")) },
+                                        onClick = {
+                                            dialOptionsExpanded = false
+                                            pendingConfirmedCommand = PhoneSerialCommand.START_PAIRING_MODE
+                                        }
+                                    )
+                                    DropdownMenuItem(
+                                        text = { Text(tr("إلغاء وضع الاقتران", "Cancel pairing mode", "لغو حالت جفت‌سازی")) },
+                                        onClick = {
+                                            dialOptionsExpanded = false
+                                            pendingConfirmedCommand = PhoneSerialCommand.CANCEL_PAIRING_MODE
+                                        }
+                                    )
+                                    DropdownMenuItem(
+                                        text = { Text(tr("بدء البحث عن جهاز", "Start device search", "شروع جست‌وجوی دستگاه")) },
+                                        onClick = {
+                                            dialOptionsExpanded = false
+                                            pendingConfirmedCommand = PhoneSerialCommand.START_DEVICE_SEARCH
+                                        }
+                                    )
+                                    DropdownMenuItem(
+                                        text = { Text(tr("إيقاف البحث عن جهاز", "Stop device search", "توقف جست‌وجوی دستگاه")) },
+                                        onClick = {
+                                            dialOptionsExpanded = false
+                                            pendingConfirmedCommand = PhoneSerialCommand.STOP_DEVICE_SEARCH
+                                        }
+                                    )
+                                }
                             }
                         }
                     }
@@ -375,7 +433,7 @@ fun PhoneScreen(
                             Text(tr("اتصال", "Call", "تماس"))
                         }
                         OutlinedButton(
-                            onClick = { onCallCommand(PhoneSerialCommand.REDIAL_LAST) },
+                            onClick = { pendingConfirmedCommand = PhoneSerialCommand.REDIAL_LAST },
                             enabled = canControl,
                             modifier = Modifier.weight(1f).height(32.dp),
                             contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp)
@@ -384,24 +442,6 @@ fun PhoneScreen(
                         }
                     }
                     if (mediaState.btCallPhase != BtCallPhase.OUTGOING_OR_ACTIVE) {
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                            OutlinedButton(
-                                onClick = { onCallCommand(PhoneSerialCommand.ANSWER_INCOMING) },
-                                enabled = canControl,
-                                modifier = Modifier.weight(1f).height(27.dp),
-                                contentPadding = PaddingValues(horizontal = 2.dp, vertical = 0.dp)
-                            ) {
-                                Icon(Icons.Filled.CallReceived, null, Modifier.size(14.dp)); Text(tr("رد وارد", "Answer", "پاسخ"))
-                            }
-                            OutlinedButton(
-                                onClick = { onCallCommand(PhoneSerialCommand.REJECT_INCOMING) },
-                                enabled = canControl,
-                                modifier = Modifier.weight(1f).height(27.dp),
-                                contentPadding = PaddingValues(horizontal = 2.dp, vertical = 0.dp)
-                            ) {
-                                Icon(Icons.Filled.CallEnd, null, Modifier.size(14.dp)); Text(tr("رفض", "Reject", "رد"))
-                            }
-                        }
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                             OutlinedButton(
                                 onClick = { onCallCommand(PhoneSerialCommand.START_VOICE_ASSISTANT) },
@@ -531,6 +571,89 @@ fun PhoneScreen(
                 }
             }
         }
+    }
+
+    pendingDialNumber?.let { number ->
+        AlertDialog(
+            onDismissRequest = { pendingDialNumber = null },
+            title = { Text(tr("تأكيد الاتصال", "Confirm call", "تأیید تماس")) },
+            text = { Text("${tr("هل تريد الاتصال بهذا الرقم؟", "Call this number?", "با این شماره تماس گرفته شود؟")}\n$number") },
+            confirmButton = {
+                TextButton(
+                    enabled = canControl,
+                    onClick = {
+                        onDialNumber(number, replaceLeadingPlusWith00)
+                        pendingDialNumber = null
+                    }
+                ) { Text(tr("اتصال", "Call", "تماس")) }
+            },
+            dismissButton = {
+                TextButton(onClick = { pendingDialNumber = null }) {
+                    Text(tr("إلغاء", "Cancel", "لغو"))
+                }
+            }
+        )
+    }
+
+    pendingConfirmedCommand?.let { command ->
+        val description = when (command) {
+            PhoneSerialCommand.REDIAL_LAST -> tr("إعادة الاتصال بآخر رقم مستخدم؟", "Redial the last number?", "تماس مجدد با آخرین شماره؟")
+            PhoneSerialCommand.ANSWER_INCOMING -> tr("إرسال أمر الرد على المكالمة الواردة؟", "Send the manual answer command?", "فرمان پاسخ دستی ارسال شود؟")
+            PhoneSerialCommand.REJECT_INCOMING -> tr("إرسال أمر رفض المكالمة الواردة؟", "Send the manual reject command?", "فرمان رد تماس ارسال شود؟")
+            PhoneSerialCommand.START_PAIRING_MODE -> tr("قد يوقف هذا الأمر اتصال البلوتوث أو الصوت مؤقتًا. هل تريد بدء وضع الاقتران؟", "This may temporarily interrupt Bluetooth/audio. Start pairing mode?", "این کار ممکن است بلوتوث یا صدا را موقتاً قطع کند. حالت جفت‌سازی آغاز شود؟")
+            PhoneSerialCommand.CANCEL_PAIRING_MODE -> tr("قد يوقف هذا الأمر الاتصال أو الصوت مؤقتًا. هل تريد إلغاء وضع الاقتران؟", "This may temporarily interrupt Bluetooth/audio. Cancel pairing mode?", "این کار ممکن است اتصال یا صدا را موقتاً قطع کند. حالت جفت‌سازی لغو شود؟")
+            PhoneSerialCommand.START_DEVICE_SEARCH -> tr("قد ينقطع الصوت أو الاتصال مؤقتًا أثناء البحث. هل تريد المتابعة؟", "Audio or connection may pause during search. Continue?", "ممکن است صدا یا اتصال هنگام جست‌وجو موقتاً قطع شود. ادامه می‌دهید؟")
+            PhoneSerialCommand.STOP_DEVICE_SEARCH -> tr("إيقاف البحث عن الأجهزة الآن؟", "Stop device search now?", "جست‌وجوی دستگاه متوقف شود؟")
+            else -> ""
+        }
+        AlertDialog(
+            onDismissRequest = { pendingConfirmedCommand = null },
+            title = { Text(tr("تأكيد الأمر", "Confirm command", "تأیید فرمان")) },
+            text = { Text(description) },
+            confirmButton = {
+                TextButton(
+                    enabled = canControl,
+                    onClick = {
+                        onCallCommand(command)
+                        pendingConfirmedCommand = null
+                    }
+                ) { Text(tr("متابعة", "Continue", "ادامه")) }
+            },
+            dismissButton = {
+                TextButton(onClick = { pendingConfirmedCommand = null }) {
+                    Text(tr("إلغاء", "Cancel", "لغو"))
+                }
+            }
+        )
+    }
+
+    if (showAdvancedWarning) {
+        AlertDialog(
+            onDismissRequest = { showAdvancedWarning = false },
+            title = { Text(tr("أوامر هاتف متقدمة", "Advanced phone commands", "فرمان‌های پیشرفته تلفن")) },
+            text = {
+                Text(
+                    tr(
+                        "قد تؤدي أوامر الاقتران والبحث إلى قطع اتصال البلوتوث أو إيقاف الصوت لبضع ثوانٍ. لن يُرسل أي أمر قبل تأكيده مرة أخرى. هل فهمت المخاطر وتريد إظهار هذه الأوامر؟",
+                        "Pairing and device-search commands may interrupt Bluetooth or audio for a few seconds. Each command will still require its own confirmation. Do you understand and want to reveal these controls?",
+                        "فرمان‌های جفت‌سازی و جست‌وجو ممکن است بلوتوث یا صدا را چند ثانیه قطع کنند. هر فرمان همچنان جداگانه تأیید می‌شود. آیا متوجه خطر هستید و می‌خواهید این گزینه‌ها نمایش داده شوند؟"
+                    )
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        advancedCommandsAcknowledged = true
+                        showAdvancedWarning = false
+                    }
+                ) { Text(tr("أفهم، أظهر الأوامر", "I understand, show commands", "متوجه شدم، نمایش فرمان‌ها")) }
+            },
+            dismissButton = {
+                TextButton(onClick = { showAdvancedWarning = false }) {
+                    Text(tr("إلغاء", "Cancel", "لغو"))
+                }
+            }
+        )
     }
 }
 

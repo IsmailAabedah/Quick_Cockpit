@@ -70,7 +70,7 @@ object PhoneNumberPolicy {
         val fixed = setOf(
             "AT#MA", "AT#MS", "AT#MJ", "AT#MC", "AT#MD", "AT#ME", "AT#VA", "AT#VB",
             "AT#CE", "AT#CF", "AT#CG", "AT#CI", "AT#CJ", "AT#CM0", "AT#CM1",
-            "AT#CN", "AT#CP", "AT#CH"
+            "AT#CN", "AT#CP", "AT#CH", "AT#CA", "AT#CB", "AT#SD", "AT#ST"
         )
         return command in fixed || dialCommandPattern.matches(command)
     }

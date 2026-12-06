@@ -39,7 +39,8 @@ class PhoneNumberPolicyTest {
         assertEquals(
             listOf(
                 "AT#CE", "AT#CF", "AT#CG", "AT#CI", "AT#CJ",
-                "AT#CM0", "AT#CM1", "AT#CN", "AT#CP", "AT#CH"
+                "AT#CM0", "AT#CM1", "AT#CN", "AT#CP", "AT#CH",
+                "AT#CA", "AT#CB", "AT#SD", "AT#ST"
             ),
             PhoneSerialCommand.values().map { it.wireCommand }
         )
@@ -50,12 +51,13 @@ class PhoneNumberPolicyTest {
         val approved = listOf(
             "AT#MA", "AT#MS", "AT#MJ", "AT#MC", "AT#MD", "AT#ME", "AT#VA", "AT#VB",
             "AT#CE", "AT#CF", "AT#CG", "AT#CI", "AT#CJ", "AT#CM0", "AT#CM1",
-            "AT#CN", "AT#CP", "AT#CH", "AT#CW123", "AT#CW+123456789"
+            "AT#CN", "AT#CP", "AT#CH", "AT#CA", "AT#CB", "AT#SD", "AT#ST",
+            "AT#CW123", "AT#CW+123456789"
         )
         approved.forEach { assertTrue(it, PhoneNumberPolicy.isAllowedWireCommand(it)) }
 
         val rejected = listOf(
-            "AT#CA", "AT#CB", "AT#SD", "AT#ST", "AT#MR1", "AT#MT0",
+            "AT#MR1", "AT#MT0",
             "AT#VF", "AT#CZ", "AT#UP", "AT#CV", "AT#CD", "AT#DA",
             "AT#SE", "AT#P0", "AT#MM", "AT#MN", "AT#MP", "AT#DB",
             "AT#CC", "AT#DC", "AT#CW123;AT#CG", "AT#CW+12"

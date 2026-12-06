@@ -324,14 +324,9 @@ fun MediaHubScreen(
                         mediaState = mediaState,
                         lang = lang,
                         strings = strings,
-                        onActivateBt = { onSelectSource(MediaSourceType.BLUETOOTH_MUSIC) },
                         onPlayPause = onBtPlayPause,
-                        onStop = onBtStop,
                         onNext = onBtNext,
                         onPrev = onBtPrev,
-                        onMuteToggle = onBtMuteToggle,
-                        onSetStreamMusicVolume = onSetStreamMusicVolume,
-                        onAdjustStreamMusicVolume = onAdjustStreamMusicVolume,
                         onOpenFactoryBtMusic = onOpenFactoryBtMusic
                     )
                     3 -> AuxTab(
@@ -1099,327 +1094,199 @@ private fun BluetoothMusicTab(
     mediaState: MediaState,
     lang: AppLanguage,
     strings: CockpitStrings,
-    onActivateBt: () -> Unit,
     onPlayPause: () -> Unit,
-    onStop: () -> Unit,
     onNext: () -> Unit,
     onPrev: () -> Unit,
-    onMuteToggle: () -> Unit,
-    onSetStreamMusicVolume: (Int) -> Unit,
-    onAdjustStreamMusicVolume: (Boolean) -> Unit,
     onOpenFactoryBtMusic: () -> Unit
 ) {
     val metrics = LocalCockpitMetrics.current
-    val primary = MaterialTheme.colorScheme.primary
     val compact = metrics.isCompactHeadUnit
-    val connectedLabel = when (lang) {
-        AppLanguage.AR -> if (mediaState.btConnected) "متصل" else "غير متصل"
-        AppLanguage.EN -> if (mediaState.btConnected) "Connected" else "Not connected"
-        AppLanguage.FA -> if (mediaState.btConnected) "متصل" else "قطع"
-    }
-    val deviceLabel = mediaState.btDeviceName.ifBlank {
-        when (lang) {
-            AppLanguage.AR -> "لا يوجد هاتف معروف"
-            AppLanguage.EN -> "No known phone"
-            AppLanguage.FA -> "تلفن شناخته‌شده‌ای نیست"
+    val primary = MaterialTheme.colorScheme.primary
+    val connected = mediaState.btConnectionStatus == com.example.model.BluetoothConnectionStatus.CONNECTED
+    val statusLabel = when (mediaState.btConnectionStatus) {
+        com.example.model.BluetoothConnectionStatus.CONNECTED -> when (lang) {
+            AppLanguage.AR -> "متصل"
+            AppLanguage.EN -> "CONNECTED"
+            AppLanguage.FA -> "متصل"
+        }
+        com.example.model.BluetoothConnectionStatus.DISCONNECTED -> when (lang) {
+            AppLanguage.AR -> "غير متصل"
+            AppLanguage.EN -> "DISCONNECTED"
+            AppLanguage.FA -> "قطع"
+        }
+        com.example.model.BluetoothConnectionStatus.UNKNOWN -> when (lang) {
+            AppLanguage.AR -> "جارٍ التحقق"
+            AppLanguage.EN -> "CHECKING"
+            AppLanguage.FA -> "در حال بررسی"
         }
     }
-    val helperText = when (lang) {
-        AppLanguage.AR -> "استخدم أزرار التحكم لإدارة الموسيقى على الهاتف المتصل"
-        AppLanguage.EN -> "Use the transport controls to manage music on the connected phone"
-        AppLanguage.FA -> "با کلیدهای کنترل، موسیقی تلفن متصل را مدیریت کنید"
+    val statusColor = when (mediaState.btConnectionStatus) {
+        com.example.model.BluetoothConnectionStatus.CONNECTED -> CockpitColors.StatusGood
+        com.example.model.BluetoothConnectionStatus.DISCONNECTED,
+        com.example.model.BluetoothConnectionStatus.UNKNOWN -> CockpitColors.StatusMuted
     }
-    val volumeMax = mediaState.streamMusicMaxVolume.coerceAtLeast(1)
-    val streamVolumeControlsEnabled =
-        mediaState.activeSource == MediaSourceType.BLUETOOTH_MUSIC &&
-            mediaState.btConnected && mediaState.streamMusicMaxVolume > 0
-    var volumeSlider by remember(mediaState.streamMusicVolume, mediaState.streamMusicMaxVolume) {
-        mutableFloatStateOf(mediaState.streamMusicVolume.coerceIn(0, volumeMax).toFloat())
+    val connectionTitle = when (mediaState.btConnectionStatus) {
+        com.example.model.BluetoothConnectionStatus.CONNECTED -> when (lang) {
+            AppLanguage.AR -> "الهاتف متصل بالسيارة"
+            AppLanguage.EN -> "Phone connected to the car"
+            AppLanguage.FA -> "تلفن به خودرو متصل است"
+        }
+        com.example.model.BluetoothConnectionStatus.DISCONNECTED -> when (lang) {
+            AppLanguage.AR -> "لا يوجد هاتف متصل"
+            AppLanguage.EN -> "No phone connected"
+            AppLanguage.FA -> "هیچ تلفنی متصل نیست"
+        }
+        com.example.model.BluetoothConnectionStatus.UNKNOWN -> when (lang) {
+            AppLanguage.AR -> "حالة الاتصال غير مؤكدة"
+            AppLanguage.EN -> "Connection status is unknown"
+            AppLanguage.FA -> "وضعیت اتصال نامشخص است"
+        }
+    }
+    val connectionDetail = when (mediaState.btConnectionStatus) {
+        com.example.model.BluetoothConnectionStatus.CONNECTED -> when (lang) {
+            AppLanguage.AR -> "اسم الهاتف غير متاح من النظام. وحالة الاتصال لا تعني بالضرورة أن الموسيقى تعمل."
+            AppLanguage.EN -> "The phone name is not exposed by the system. A connection does not necessarily mean music is playing."
+            AppLanguage.FA -> "نام تلفن از سیستم در دسترس نیست؛ اتصال لزوماً به معنای پخش موسیقی نیست."
+        }
+        com.example.model.BluetoothConnectionStatus.DISCONNECTED -> when (lang) {
+            AppLanguage.AR -> "صِل هاتفاً عبر البلوتوث لاستخدامه مصدراً للصوت والتحكم بالموسيقى."
+            AppLanguage.EN -> "Connect a phone over Bluetooth to use it as an audio source."
+            AppLanguage.FA -> "برای استفاده از تلفن به‌عنوان منبع صدا، آن را با بلوتوث متصل کنید."
+        }
+        com.example.model.BluetoothConnectionStatus.UNKNOWN -> when (lang) {
+            AppLanguage.AR -> "لم تصل قراءة موثوقة من وسيط النظام أو إعداد الاتصال بعد."
+            AppLanguage.EN -> "No reliable reading is available from the system broker or connection setting yet."
+            AppLanguage.FA -> "هنوز داده قابل اعتماد از واسط سیستم یا تنظیم اتصال دریافت نشده است."
+        }
+    }
+    val controlsEnabled = connected &&
+        mediaState.btControlProbeComplete &&
+        mediaState.btControlAvailable
+    val controlsHint = when {
+        mediaState.btConnectionStatus == com.example.model.BluetoothConnectionStatus.UNKNOWN -> when (lang) {
+            AppLanguage.AR -> "تُعطّل الأزرار حتى تتأكد حالة الاتصال."
+            AppLanguage.EN -> "Controls stay disabled until the connection is confirmed."
+            AppLanguage.FA -> "تا زمان تأیید اتصال، کلیدها غیرفعال هستند."
+        }
+        !connected -> when (lang) {
+            AppLanguage.AR -> "تظهر عناصر التحكم عند اتصال الهاتف."
+            AppLanguage.EN -> "Playback controls become available when a phone connects."
+            AppLanguage.FA -> "پس از اتصال تلفن، کلیدهای پخش فعال می‌شوند."
+        }
+        !mediaState.btControlProbeComplete -> when (lang) {
+            AppLanguage.AR -> "جارٍ التحقق من قناة التحكم."
+            AppLanguage.EN -> "Checking the control channel."
+            AppLanguage.FA -> "در حال بررسی کانال کنترل."
+        }
+        !mediaState.btControlAvailable -> when (lang) {
+            AppLanguage.AR -> "الهاتف متصل، لكن قناة التحكم المباشر غير متاحة حالياً."
+            AppLanguage.EN -> "The phone is connected, but direct controls are currently unavailable."
+            AppLanguage.FA -> "تلفن متصل است، اما کنترل مستقیم اکنون در دسترس نیست."
+        }
+        else -> when (lang) {
+            AppLanguage.AR -> "يمكنك التحكم بالتشغيل من هنا أو فتح مشغل البلوتوث الأصلي."
+            AppLanguage.EN -> "Control playback here or open the factory Bluetooth player."
+            AppLanguage.FA -> "پخش را از اینجا کنترل کنید یا پخش‌کننده اصلی بلوتوث را باز کنید."
+        }
     }
 
-    Row(
+    CockpitGlassCard(
         modifier = Modifier.fillMaxSize(),
-        horizontalArrangement = Arrangement.spacedBy(metrics.sectionGap)
+        accentColor = primary,
+        highlighted = mediaState.activeSource == MediaSourceType.BLUETOOTH_MUSIC,
+        contentPadding = if (compact) 11.dp else 16.dp
     ) {
-        CockpitGlassCard(
-            modifier = Modifier.weight(1.35f).fillMaxHeight(),
-            accentColor = primary,
-            highlighted = mediaState.activeSource == MediaSourceType.BLUETOOTH_MUSIC,
-            contentPadding = if (compact) 10.dp else 14.dp
+        Column(
+            modifier = Modifier.fillMaxSize(),
+            verticalArrangement = Arrangement.spacedBy(if (compact) 9.dp else 13.dp)
         ) {
-            Column(
-                modifier = Modifier.fillMaxSize(),
-                verticalArrangement = Arrangement.spacedBy(if (compact) 8.dp else 11.dp)
-            ) {
-                CockpitSectionHeader(
-                    title = strings.mediaBt,
-                    badge = connectedLabel,
-                    badgeColor = if (mediaState.btConnected) CockpitColors.StatusGood else CockpitColors.StatusMuted
-                )
-                Row(
-                    modifier = Modifier
-                        .weight(1f)
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(16.dp))
-                        .background(
-                            Brush.linearGradient(
-                                listOf(
-                                    primary.copy(alpha = 0.20f),
-                                    MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.42f),
-                                    MaterialTheme.colorScheme.secondary.copy(alpha = 0.08f)
-                                )
+            CockpitSectionHeader(
+                title = strings.mediaBt,
+                badge = statusLabel,
+                badgeColor = statusColor
+            )
+
+            Row(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(18.dp))
+                    .background(
+                        Brush.linearGradient(
+                            listOf(
+                                primary.copy(alpha = 0.22f),
+                                MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.52f),
+                                MaterialTheme.colorScheme.secondary.copy(alpha = 0.10f)
                             )
                         )
-                        .border(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f), RoundedCornerShape(16.dp))
-                        .padding(if (compact) 10.dp else 16.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(13.dp)
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .size(if (compact) 58.dp else 72.dp)
-                            .clip(RoundedCornerShape(18.dp))
-                            .background(primary.copy(alpha = 0.20f)),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(Icons.Filled.Bluetooth, null, tint = primary, modifier = Modifier.size(if (compact) 30.dp else 36.dp))
-                    }
-                    Column(
-                        modifier = Modifier.weight(1f),
-                        verticalArrangement = Arrangement.spacedBy(5.dp)
-                    ) {
-                        Text(
-                            text = mediaState.title.ifBlank { deviceLabel },
-                            style = MaterialTheme.typography.titleLarge,
-                            fontWeight = FontWeight.Bold,
-                            maxLines = 2,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.testTag("bt_track_title")
-                        )
-                        CockpitStatusPill(
-                            label = connectedLabel,
-                            color = if (mediaState.btConnected) CockpitColors.StatusGood else CockpitColors.StatusMuted
-                        )
-                        Text(
-                            text = mediaState.artist.ifBlank { helperText },
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 2,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.testTag("bt_track_artist")
-                        )
-                        if (mediaState.album.isNotBlank()) {
-                            Text(
-                                text = mediaState.album,
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        }
-                    }
-                }
-
-                MediaTransportDeck(
-                    isPlaying = mediaState.isPlaying,
-                    strings = strings,
-                    onPrev = onPrev,
-                    onPlayPause = onPlayPause,
-                    onStop = onStop,
-                    onNext = onNext,
-                    compact = true,
-                    tagPrefix = "bt",
-                    controlsEnabled = mediaState.btConnected && mediaState.btControlAvailable,
-                    onMuteToggle = onMuteToggle,
-                    isMuted = mediaState.btMutedAssumed,
-                    modifier = Modifier.fillMaxWidth()
-                )
-
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    Button(
-                        onClick = onActivateBt,
-                        modifier = Modifier.weight(1f).height(38.dp).testTag("bt_activate_button"),
-                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp)
-                    ) {
-                        Icon(Icons.Filled.Bluetooth, null, modifier = Modifier.size(16.dp))
-                        Spacer(Modifier.width(5.dp))
-                        Text(
-                            text = when (lang) {
-                                AppLanguage.AR -> "تفعيل البلوتوث"
-                                AppLanguage.EN -> "Activate Bluetooth"
-                                AppLanguage.FA -> "فعال‌سازی بلوتوث"
-                            },
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
-                    OutlinedButton(
-                        onClick = onOpenFactoryBtMusic,
-                        modifier = Modifier.height(38.dp).testTag("bt_open_factory_button"),
-                        contentPadding = PaddingValues(horizontal = 11.dp, vertical = 4.dp)
-                    ) {
-                        Icon(Icons.AutoMirrored.Filled.OpenInNew, contentDescription = strings.openFactoryApp, modifier = Modifier.size(17.dp))
-                    }
-                }
-            }
-        }
-
-        CockpitGlassCard(
-            modifier = Modifier.weight(0.72f).fillMaxHeight(),
-            contentPadding = if (compact) 10.dp else 14.dp
-        ) {
-            Column(
-                modifier = Modifier.fillMaxSize(),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
+                    )
+                    .border(
+                        1.dp,
+                        MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f),
+                        RoundedCornerShape(18.dp)
+                    )
+                    .padding(if (compact) 11.dp else 16.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(if (compact) 12.dp else 16.dp)
             ) {
-                CockpitSectionHeader(
-                    title = when (lang) {
-                        AppLanguage.AR -> "حالة الاتصال"
-                        AppLanguage.EN -> "Connection"
-                        AppLanguage.FA -> "وضعیت اتصال"
-                    }
-                )
                 Box(
                     modifier = Modifier
-                        .fillMaxWidth()
-                        .weight(1f)
-                        .clip(RoundedCornerShape(14.dp))
-                        .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.42f)),
+                        .size(if (compact) 58.dp else 72.dp)
+                        .clip(RoundedCornerShape(19.dp))
+                        .background(primary.copy(alpha = 0.17f)),
                     contentAlignment = Alignment.Center
                 ) {
-                    Column(
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
-                        modifier = Modifier.padding(10.dp)
-                    ) {
-                        Icon(
-                            Icons.Filled.Bluetooth,
-                            contentDescription = null,
-                            tint = if (mediaState.btConnected) CockpitColors.StatusGood else MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.size(34.dp)
-                        )
-                        Text(
-                            text = connectedLabel,
-                            fontWeight = FontWeight.Bold,
-                            style = MaterialTheme.typography.titleMedium
-                        )
-                        Text(
-                            text = if (mediaState.btConnected) deviceLabel else when (lang) {
-                                AppLanguage.AR -> "تحقق من اقتران الهاتف بالسيارة"
-                                AppLanguage.EN -> "Check that the phone is paired with the car"
-                                AppLanguage.FA -> "اتصال تلفن با خودرو را بررسی کنید"
-                            },
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            style = MaterialTheme.typography.bodySmall,
-                            maxLines = 3,
-                            overflow = TextOverflow.Ellipsis,
-                            textAlign = androidx.compose.ui.text.style.TextAlign.Center
-                        )
-                    }
-                }
-                Text(
-                    text = when {
-                        !mediaState.btConnected -> when (lang) {
-                            AppLanguage.AR -> "اربط الهاتف عبر البلوتوث لبدء التحكم بالموسيقى."
-                            AppLanguage.EN -> "Connect a phone over Bluetooth to control its music."
-                            AppLanguage.FA -> "برای کنترل موسیقی، تلفن را از طریق بلوتوث متصل کنید."
-                        }
-                        !mediaState.btControlProbeComplete -> when (lang) {
-                            AppLanguage.AR -> "جارٍ التحقق من واجهة التحكم المباشر."
-                            AppLanguage.EN -> "Checking direct Bluetooth controls."
-                            AppLanguage.FA -> "در حال بررسی کنترل مستقیم بلوتوث."
-                        }
-                        !mediaState.btControlAvailable -> when (lang) {
-                            AppLanguage.AR -> "التحكم المباشر غير متاح."
-                            AppLanguage.EN -> "Direct Bluetooth controls are unavailable."
-                            AppLanguage.FA -> "کنترل مستقیم بلوتوث در دسترس نیست."
-                        }
-                        mediaState.btPlaybackStateAssumed -> when (lang) {
-                            AppLanguage.AR -> "حالة التشغيل تقديرية، وليست تأكيداً من وحدة البلوتوث."
-                            AppLanguage.EN -> "Playback status is assumed locally, not confirmed by the Bluetooth unit."
-                            AppLanguage.FA -> "وضعیت پخش به‌صورت محلی تخمین زده می‌شود."
-                        }
-                        mediaState.btPlaybackStateKnown -> when (lang) {
-                            AppLanguage.AR -> if (mediaState.isPlaying) "الموسيقى قيد التشغيل." else "الموسيقى متوقفة."
-                            AppLanguage.EN -> if (mediaState.isPlaying) "Music is playing." else "Music is paused or stopped."
-                            AppLanguage.FA -> if (mediaState.isPlaying) "موسیقی در حال پخش است." else "موسیقی متوقف است."
-                        }
-                        else -> when (lang) {
-                            AppLanguage.AR -> "حالة تشغيل الموسيقى غير مؤكدة."
-                            AppLanguage.EN -> "Playback state is not confirmed."
-                            AppLanguage.FA -> "وضعیت پخش تأیید نشده است."
-                        }
-                    },
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.testTag("bt_playback_state_notice")
-                )
-                Text(
-                    text = when (lang) {
-                        AppLanguage.AR -> "مستوى صوت وسائط Android"
-                        AppLanguage.EN -> "Android media volume"
-                        AppLanguage.FA -> "بلندی صدای رسانه Android"
-                    },
-                    style = MaterialTheme.typography.labelMedium,
-                    fontWeight = FontWeight.SemiBold
-                )
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(7.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    OutlinedButton(
-                        onClick = { onAdjustStreamMusicVolume(false) },
-                        enabled = streamVolumeControlsEnabled,
-                        modifier = Modifier.weight(1f).height(34.dp),
-                        contentPadding = PaddingValues(horizontal = 5.dp, vertical = 0.dp)
-                    ) { Text("−", fontWeight = FontWeight.Bold) }
-                    Text(
-                        text = "${volumeSlider.toInt()} / ${mediaState.streamMusicMaxVolume}",
-                        style = MaterialTheme.typography.labelMedium,
-                        fontWeight = FontWeight.Bold,
-                        textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-                        modifier = Modifier.weight(1.4f).testTag("bt_android_music_volume_value")
+                    Icon(
+                        Icons.Filled.Bluetooth,
+                        contentDescription = null,
+                        tint = if (connected) CockpitColors.StatusGood else primary,
+                        modifier = Modifier.size(if (compact) 31.dp else 38.dp)
                     )
-                    OutlinedButton(
-                        onClick = { onAdjustStreamMusicVolume(true) },
-                        enabled = streamVolumeControlsEnabled,
-                        modifier = Modifier.weight(1f).height(34.dp),
-                        contentPadding = PaddingValues(horizontal = 5.dp, vertical = 0.dp)
-                    ) { Text("+", fontWeight = FontWeight.Bold) }
                 }
-                Slider(
-                    value = volumeSlider.coerceIn(0f, volumeMax.toFloat()),
-                    onValueChange = { volumeSlider = it },
-                    onValueChangeFinished = { onSetStreamMusicVolume(volumeSlider.toInt()) },
-                    valueRange = 0f..volumeMax.toFloat(),
-                    enabled = streamVolumeControlsEnabled,
-                    modifier = Modifier.fillMaxWidth().testTag("bt_android_music_volume_slider")
-                )
-                Text(
-                    text = if (mediaState.activeSource == MediaSourceType.BLUETOOTH_MUSIC && mediaState.btConnected) {
-                        when (lang) {
-                            AppLanguage.AR -> "هذا مستوى صوت Android العام للموسيقى، وليس تحكماً مستقلاً بصوت وحدة البلوتوث."
-                            AppLanguage.EN -> "This is Android's shared media stream volume, not a Bluetooth-unit-only level."
-                            AppLanguage.FA -> "این سطح صدای مشترک رسانه Android است، نه صدای اختصاصی واحد بلوتوث."
-                        }
-                    } else {
-                        when (lang) {
-                            AppLanguage.AR -> "فعّل مصدر موسيقى البلوتوث لاستخدام مستوى صوت Android هنا."
-                            AppLanguage.EN -> "Activate Bluetooth music to adjust Android media volume here."
-                            AppLanguage.FA -> "برای تنظیم صدا از اینجا، منبع موسیقی بلوتوث را فعال کنید."
-                        }
-                    },
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis
-                )
-
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Text(
+                        text = connectionTitle,
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.testTag("bt_connection_title")
+                    )
+                    Text(
+                        text = connectionDetail,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 3,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.testTag("bt_connection_detail")
+                    )
+                }
             }
+
+            MediaTransportDeck(
+                isPlaying = mediaState.isPlaying,
+                strings = strings,
+                onPrev = onPrev,
+                onPlayPause = onPlayPause,
+                onNext = onNext,
+                onOpenFactory = onOpenFactoryBtMusic,
+                compact = true,
+                tagPrefix = "bt",
+                controlsEnabled = controlsEnabled,
+                modifier = Modifier.fillMaxWidth()
+            )
+
+            Text(
+                text = controlsHint,
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.testTag("bt_controls_hint")
+            )
         }
     }
 }

@@ -359,7 +359,7 @@ fun MediaCard(
                     onPrev = onPrev,
                     onPlayPause = onPlayPause,
                     onNext = onNext,
-                    onStop = if (onStop != null && (mediaState.activeSource == MediaSourceType.BLUETOOTH_MUSIC || mediaState.activeSource == MediaSourceType.THIRD_PARTY)) onStop else null,
+                    onStop = if (onStop != null && mediaState.activeSource == MediaSourceType.THIRD_PARTY) onStop else null,
                     onOpenFactory = onOpenFactory,
                     compact = compact,
                     controlsEnabled = !isBluetoothMusic || (mediaState.btConnected && mediaState.btControlAvailable),

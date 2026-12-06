@@ -32,7 +32,6 @@ import com.example.ui.strings.CockpitStrings
 import com.example.ui.strings.LocalizedStrings
 import com.example.vehicle.SimulationPreset
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -149,7 +148,6 @@ class CockpitViewModel(application: Application) : AndroidViewModel(application)
                 app.vehicleCoordinator.updateSettings(s)
                 app.vehicleCoordinator.updateConnectivity(c)
                 app.tripRepository.onVehicleUpdate(v, c, s)
-                app.alertEngine.evaluate(v, s, m.btCallPhase)
                 syncFloatingReturnVisibility(s, v.isInReverse, m.btCallPhase, fg)
 
 
@@ -172,16 +170,6 @@ class CockpitViewModel(application: Application) : AndroidViewModel(application)
                 lastNetAvailable = c.networkAvailable
                 lastShowWeatherCard = s.showWeatherCard
             }.collect {}
-        }
-
-        // Advance alert hysteresis & repeat cooldown timers even when vehicle state stays steady
-        viewModelScope.launch {
-            while (true) {
-                delay(500L)
-                if (app.alertEngine.hasPendingHysteresis() || activeAlerts.value.isNotEmpty()) {
-                    app.alertEngine.evaluate(vehicleState.value, settings.value, mediaState.value.btCallPhase)
-                }
-            }
         }
 
         // Listen to MCU Domain 4 steering hard keys

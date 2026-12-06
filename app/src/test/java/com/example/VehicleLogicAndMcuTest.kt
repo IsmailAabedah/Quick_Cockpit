@@ -64,6 +64,7 @@ import com.example.vehicle.VehicleDataCoordinator
 import com.example.vehicle.VehicleStateEvaluator
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
 import kotlinx.coroutines.cancel
@@ -286,6 +287,7 @@ class VehicleLogicAndMcuTest {
         // t=13s -> release previous audio & evaluate -> trunk moving plays next without re-playing door prematurely
         audio.releasePlayerAndFocus()
         engine.evaluate(freshAt(13_000L), settings, BtCallPhase.IDLE, nowMs = 13_000L)
+        runBlocking { delay(120L) }
         assertEquals(2, audio.playClipCalls)
         assertEquals(ArabicAudioClip.DANGER_TRUNK_MOVING.rawResId, audio.lastPlayedRawResId)
 
@@ -296,12 +298,14 @@ class VehicleLogicAndMcuTest {
 
         // t=15s (5s after door at 10s) -> door moving repeats!
         engine.evaluate(freshAt(15_000L), settings, BtCallPhase.IDLE, nowMs = 15_000L)
+        runBlocking { delay(120L) }
         assertEquals(3, audio.playClipCalls)
         assertEquals(ArabicAudioClip.DANGER_DOOR_MOVING.rawResId, audio.lastPlayedRawResId)
 
         // t=18s (5s after trunk at 13s) -> trunk moving repeats!
         audio.releasePlayerAndFocus()
         engine.evaluate(freshAt(18_000L), settings, BtCallPhase.IDLE, nowMs = 18_000L)
+        runBlocking { delay(120L) }
         assertEquals(4, audio.playClipCalls)
         assertEquals(ArabicAudioClip.DANGER_TRUNK_MOVING.rawResId, audio.lastPlayedRawResId)
 
@@ -379,6 +383,9 @@ class VehicleLogicAndMcuTest {
         assertTrue(engine.activeAlerts.value.any { it.type == AlertType.DANGEROUS_SEATBELT_WHILE_MOVING })
         assertEquals(1, audio.playClipCalls)
 
+        // Let the first spoken seatbelt warning finish; the queue never cuts it off.
+        audio.releasePlayerAndFocus()
+
         // After cooldown (>= 15s later at 28_000ms with fresh CAN) -> critical repeat audio plays once more
         engine.evaluate(
             movingFast.copy(
@@ -391,6 +398,7 @@ class VehicleLogicAndMcuTest {
             BtCallPhase.IDLE,
             nowMs = 28_000L
         )
+        runBlocking { delay(120L) }
         assertEquals(2, audio.playClipCalls)
         Shadows.shadowOf(Looper.getMainLooper()).idle()
         scope.cancel()

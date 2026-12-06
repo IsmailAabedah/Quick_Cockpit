@@ -415,6 +415,7 @@ class UsbEjectGuardService : Service() {
         startForegroundCompat()
         registerDynamicReceivers()
         observeLogicRadioFallback()
+        observeVehicleAlerts()
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -471,6 +472,67 @@ class UsbEjectGuardService : Service() {
             ContextCompat.registerReceiver(this, ejectReceiver, usbFilter, ContextCompat.RECEIVER_EXPORTED)
             usbReceiverRegistered = true
         } catch (_: Throwable) {
+        }
+    }
+
+    private fun observeVehicleAlerts() {
+        val app = application as? QuickCockpitApplication ?: return
+
+        serviceScope.launch {
+            var lastObservedPower: com.example.model.PowerMode? = null
+            combine(
+                app.vehicleCoordinator.vehicleState,
+                app.settingsRepository.settingsState,
+                app.mediaCoordinator.mediaState
+            ) { vehicle, settings, media ->
+                Triple(vehicle, settings, media.btCallPhase)
+            }.collect { (vehicle, settings, btCallPhase) ->
+                val nowMs = System.currentTimeMillis()
+                val powerSignal = vehicle.powerMode
+                val powerFresh = powerSignal.value != null &&
+                    powerSignal.status == com.example.model.SignalStatus.LIVE &&
+                    powerSignal.updatedAtMs > 0L &&
+                    nowMs >= powerSignal.updatedAtMs &&
+                    nowMs - powerSignal.updatedAtMs <= 5_000L
+                val currentPower = if (powerFresh) powerSignal.value else null
+                val previousPower = lastObservedPower
+
+                val enteredAccessoryAfterIgnition = currentPower == com.example.model.PowerMode.ACC &&
+                    (previousPower == com.example.model.PowerMode.IGNITION_ON ||
+                        previousPower == com.example.model.PowerMode.CRANKING)
+                val switchedFullyOff = currentPower == com.example.model.PowerMode.OFF &&
+                    previousPower != null && previousPower != com.example.model.PowerMode.OFF
+
+                if (powerFresh && (enteredAccessoryAfterIgnition || switchedFullyOff)) {
+                    // Keep the CPU awake briefly so the final light-state refresh and voice alert can finish.
+                    app.arabicAudioManager.acquireProcessingWakeLock(20_000L)
+                    if (vehicle.providerMode == com.example.model.DataProviderMode.REAL) {
+                        app.canRepository.refreshAllModules()
+                    }
+                    app.diagnostics.log(
+                        "VehicleAlertMonitor",
+                        "INFO",
+                        "Power-down transition observed; requested final vehicle-state refresh"
+                    )
+                }
+
+                if (powerFresh) lastObservedPower = currentPower
+                app.alertEngine.evaluate(vehicle, settings, btCallPhase, nowMs)
+            }
+        }
+
+        // Keep alert hysteresis and critical-repeat timing independent of Activity/ViewModel lifetime.
+        serviceScope.launch {
+            while (true) {
+                delay(500L)
+                if (app.alertEngine.hasPendingHysteresis() || app.alertEngine.activeAlerts.value.isNotEmpty()) {
+                    app.alertEngine.evaluate(
+                        app.vehicleCoordinator.vehicleState.value,
+                        app.settingsRepository.settingsState.value,
+                        app.mediaCoordinator.mediaState.value.btCallPhase
+                    )
+                }
+            }
         }
     }
 

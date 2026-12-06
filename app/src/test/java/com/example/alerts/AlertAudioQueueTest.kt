@@ -174,4 +174,29 @@ class AlertAudioQueueTest {
             scope.cancel()
         }
     }
+
+    @Test
+    fun everyDoorCombinationSelectsItsDedicatedClip() {
+        assertEquals(ArabicAudioClip.DOORS_FL_FR, ArabicAudioClip.forOpenDoors(listOf("fl", "fr")))
+        assertEquals(ArabicAudioClip.DOORS_FL_RL, ArabicAudioClip.forOpenDoors(listOf("fl", "rl")))
+        assertEquals(ArabicAudioClip.DOORS_FL_RR, ArabicAudioClip.forOpenDoors(listOf("fl", "rr")))
+        assertEquals(ArabicAudioClip.DOORS_FR_RL, ArabicAudioClip.forOpenDoors(listOf("fr", "rl")))
+        assertEquals(ArabicAudioClip.DOORS_FR_RR, ArabicAudioClip.forOpenDoors(listOf("fr", "rr")))
+        assertEquals(ArabicAudioClip.DOORS_RL_RR, ArabicAudioClip.forOpenDoors(listOf("rl", "rr")))
+        assertEquals(ArabicAudioClip.DOORS_FL_FR_RL, ArabicAudioClip.forOpenDoors(listOf("fl", "fr", "rl")))
+        assertEquals(ArabicAudioClip.DOORS_FL_FR_RR, ArabicAudioClip.forOpenDoors(listOf("fl", "fr", "rr")))
+        assertEquals(ArabicAudioClip.DOORS_FL_RL_RR, ArabicAudioClip.forOpenDoors(listOf("fl", "rl", "rr")))
+        assertEquals(ArabicAudioClip.DOORS_FR_RL_RR, ArabicAudioClip.forOpenDoors(listOf("fr", "rl", "rr")))
+        assertEquals(ArabicAudioClip.DOORS_ALL_FOUR, ArabicAudioClip.forOpenDoors(listOf("fl", "fr", "rl", "rr")))
+        assertEquals(ArabicAudioClip.DOOR_FL, ArabicAudioClip.forOpenDoors(listOf("fl")))
+    }
+
+    @Test
+    fun dedicatedTpmsAndTransmissionClipsAreSelected() {
+        assertEquals(ArabicAudioClip.TPMS_HIGH_PRESSURE, ArabicAudioClip.forAlertType(com.example.model.AlertType.TPMS_HIGH_PRESSURE))
+        assertEquals(ArabicAudioClip.TPMS_HIGH_TEMP, ArabicAudioClip.forAlertType(com.example.model.AlertType.TPMS_HIGH_TEMP))
+        assertEquals(ArabicAudioClip.TPMS_LEAK, ArabicAudioClip.forAlertType(com.example.model.AlertType.TPMS_LEAK))
+        assertEquals(ArabicAudioClip.TPMS_LOW_BATTERY, ArabicAudioClip.forAlertType(com.example.model.AlertType.TPMS_LOW_BATTERY))
+        assertEquals(ArabicAudioClip.TRANSMISSION_WARNING, ArabicAudioClip.forAlertType(com.example.model.AlertType.TRANSMISSION_WARNING))
+    }
 }

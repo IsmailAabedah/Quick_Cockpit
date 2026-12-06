@@ -13,6 +13,7 @@ import com.example.model.DoorOpenState
 import com.example.model.DoorsState
 import com.example.model.GearPosition
 import com.example.model.LauncherSettings
+import com.example.model.LightsState
 import com.example.model.PowerMode
 import com.example.model.SignalStatus
 import com.example.model.SignalValue
@@ -146,6 +147,60 @@ class VehicleAlertFreshnessTest {
             harness.engine.evaluate(state, settings, BtCallPhase.IDLE, nowMs = 10_000L)
 
             assertTrue(harness.engine.activeAlerts.value.any { it.type == AlertType.OVERSPEED })
+        } finally {
+            close(harness)
+        }
+    }
+
+    @Test
+    fun recentLastKnownExteriorLightsStillWarnImmediatelyAfterPowerDown() {
+        val harness = createHarness()
+        try {
+            val settings = LauncherSettings(
+                voiceAlertsEnabled = false,
+                startupGreetingEnabled = false,
+                alertLightsLeftOnEnabled = true,
+                smartAlertFilteringEnabled = false
+            )
+            val state = VehicleState(
+                powerMode = SignalValue(PowerMode.OFF, SignalStatus.LIVE, 20_000L),
+                lights = LightsState(
+                    positionLamp = true,
+                    updatedAtMs = 12_000L,
+                    status = SignalStatus.STALE
+                )
+            )
+
+            harness.engine.evaluate(state, settings, BtCallPhase.IDLE, nowMs = 20_000L)
+
+            assertTrue(harness.engine.activeAlerts.value.any { it.type == AlertType.LIGHTS_LEFT_ON })
+        } finally {
+            close(harness)
+        }
+    }
+
+    @Test
+    fun staleExteriorLightSnapshotOlderThanShutdownGraceDoesNotWarn() {
+        val harness = createHarness()
+        try {
+            val settings = LauncherSettings(
+                voiceAlertsEnabled = false,
+                startupGreetingEnabled = false,
+                alertLightsLeftOnEnabled = true,
+                smartAlertFilteringEnabled = false
+            )
+            val state = VehicleState(
+                powerMode = SignalValue(PowerMode.OFF, SignalStatus.LIVE, 20_000L),
+                lights = LightsState(
+                    positionLamp = true,
+                    updatedAtMs = 4_000L,
+                    status = SignalStatus.STALE
+                )
+            )
+
+            harness.engine.evaluate(state, settings, BtCallPhase.IDLE, nowMs = 20_000L)
+
+            assertFalse(harness.engine.activeAlerts.value.any { it.type == AlertType.LIGHTS_LEFT_ON })
         } finally {
             close(harness)
         }

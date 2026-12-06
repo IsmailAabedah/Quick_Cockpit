@@ -537,7 +537,7 @@ class CockpitTwelveFixesTest {
     }
 
     @Test
-    fun bluetoothSerialControlsAreVisibleAndDisabledWithoutAConnectedPhone() {
+    fun bluetoothSerialTestSectionIsRemovedFromSettings() {
         composeTestRule.waitForIdle()
         val app = composeTestRule.activity.application as QuickCockpitApplication
         app.logicRepository.handleEvent("onSourceChanged", "3", "0")
@@ -549,19 +549,8 @@ class CockpitTwelveFixesTest {
         composeTestRule.waitForIdle()
 
         composeTestRule.onNodeWithText("التحكم بموسيقى البلوتوث")
-            .performScrollTo()
-            .assertIsDisplayed()
-
-        // The serial tester exposes the actual approved command buttons; without a connected
-        // phone/direct control endpoint none of them may be actionable.
+            .assertDoesNotExist()
         composeTestRule.onNodeWithTag("bt_serial_test_toggle_play_pause")
-            .performScrollTo()
-            .assertIsNotEnabled()
-        composeTestRule.onNodeWithTag("bt_serial_test_next")
-            .performScrollTo()
-            .assertIsNotEnabled()
-        composeTestRule.onNodeWithTag("bt_serial_test_mute")
-            .performScrollTo()
-            .assertIsNotEnabled()
+            .assertDoesNotExist()
     }
 }

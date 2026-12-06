@@ -562,10 +562,6 @@ fun CockpitRoot(viewModel: CockpitViewModel) {
                                     onImportSettingsBackup = { settingsBackupImportLauncher.launch(arrayOf("application/json", "text/json", "*/*")) },
                                     vehicleIlluminationOn = vehicleState.isIlluminationOn,
                                     hasLiveIlluminationSignal = hasLiveIlluminationSignal,
-                                    btConnected = mediaState.btConnected,
-                                    btControlAvailable = mediaState.btControlAvailable,
-                                    btControlProbeComplete = mediaState.btControlProbeComplete,
-                                    onSendBtMusicCommand = { viewModel.sendBtMusicCommand(it) }
                                 )
 
                                 CockpitRoute.DIAGNOSTICS -> DiagnosticsScreen(

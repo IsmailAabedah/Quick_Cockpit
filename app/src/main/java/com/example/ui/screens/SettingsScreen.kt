@@ -58,7 +58,6 @@ import com.example.alerts.ArabicTtsStatus
 import com.example.data.SteeringMappingEntity
 import com.example.model.AppInfo
 import com.example.model.AudioEqPreset
-import com.example.media.BluetoothMusicCommand
 import com.example.model.DashboardLayoutType
 import com.example.model.GaugeStyle
 import com.example.model.LauncherSettings
@@ -117,10 +116,6 @@ fun SettingsScreen(
     onImportSettingsBackup: () -> Unit,
     vehicleIlluminationOn: Boolean = false,
     hasLiveIlluminationSignal: Boolean = false,
-    btConnected: Boolean = false,
-    btControlAvailable: Boolean = false,
-    btControlProbeComplete: Boolean = false,
-    onSendBtMusicCommand: (BluetoothMusicCommand) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     var selectedCategory by remember { mutableIntStateOf(0) }
@@ -354,10 +349,6 @@ fun SettingsScreen(
                             onTriggerBeep = onTriggerBeep,
                             onOpenFactorySound = onOpenFactorySound,
                             onOpenFactoryEq = onOpenFactoryEq,
-                            btConnected = btConnected,
-                            btControlAvailable = btControlAvailable,
-                            btControlProbeComplete = btControlProbeComplete,
-                            onSendBtMusicCommand = onSendBtMusicCommand
                         )
                         2 -> AlertsVoiceSection(
                             settings = settings,

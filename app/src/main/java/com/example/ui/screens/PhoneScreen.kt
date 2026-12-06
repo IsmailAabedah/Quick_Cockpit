@@ -99,7 +99,7 @@ fun PhoneScreen(
 ) {
     val arabic = settings.language == AppLanguage.AR
     val persian = settings.language == AppLanguage.FA
-    val canControl = probeSummary.phoneConnected && directControlAvailable
+    val canControl = probeSummary.phoneConnected && directControlProbeComplete && directControlAvailable
     val confirmedCallActive = mediaState.btCallPhase == BtCallPhase.OUTGOING_OR_ACTIVE && probeSummary.phoneConnected
     val callDurationMs by produceState(initialValue = 0L, confirmedCallActive) {
         if (confirmedCallActive) {

@@ -288,15 +288,17 @@ class BluetoothRepository(
             ContextCompat.registerReceiver(context, receiver, filter, ContextCompat.RECEIVER_EXPORTED)
         } catch (_: Throwable) {
         }
-        try {
-            context.contentResolver.registerContentObserver(
-                Settings.System.getUriFor("bt_connected"),
-                false,
-                btConnectionObserver
-            )
-            btConnectionObserverRegistered = true
-        } catch (t: Throwable) {
-            diagnostics.log("BluetoothRepository", "WARN", "Unable to observe bt_connected: ${t.message}")
+        if (!btConnectionObserverRegistered) {
+            try {
+                context.contentResolver.registerContentObserver(
+                    Settings.System.getUriFor("bt_connected"),
+                    false,
+                    btConnectionObserver
+                )
+                btConnectionObserverRegistered = true
+            } catch (t: Throwable) {
+                diagnostics.log("BluetoothRepository", "WARN", "Unable to observe bt_connected: ${t.message}")
+            }
         }
         logicObserverJob?.cancel()
         logicObserverJob = scope.launch {

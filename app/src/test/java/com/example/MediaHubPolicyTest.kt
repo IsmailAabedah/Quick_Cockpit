@@ -1,6 +1,8 @@
 package com.example
 
+import com.example.model.BluetoothConnectionStatus
 import com.example.model.GearPosition
+import com.example.model.resolveBluetoothConnectionStatus
 import com.example.model.MediaSourceType
 import com.example.model.SignalStatus
 import com.example.model.SignalValue
@@ -13,6 +15,34 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class MediaHubPolicyTest {
+    @Test
+    fun bluetoothBrokerIsAuthoritativeOverTheSettingsFallback() {
+        assertEquals(
+            BluetoothConnectionStatus.CONNECTED,
+            resolveBluetoothConnectionStatus(true, BluetoothConnectionStatus.DISCONNECTED)
+        )
+        assertEquals(
+            BluetoothConnectionStatus.DISCONNECTED,
+            resolveBluetoothConnectionStatus(false, BluetoothConnectionStatus.CONNECTED)
+        )
+    }
+
+    @Test
+    fun bluetoothSettingsAreUsedOnlyWhenBrokerHasNoValue() {
+        assertEquals(
+            BluetoothConnectionStatus.CONNECTED,
+            resolveBluetoothConnectionStatus(null, BluetoothConnectionStatus.CONNECTED)
+        )
+        assertEquals(
+            BluetoothConnectionStatus.DISCONNECTED,
+            resolveBluetoothConnectionStatus(null, BluetoothConnectionStatus.DISCONNECTED)
+        )
+        assertEquals(
+            BluetoothConnectionStatus.UNKNOWN,
+            resolveBluetoothConnectionStatus(null, BluetoothConnectionStatus.UNKNOWN)
+        )
+    }
+
     @Test
     fun manualEntryUsesSavedPreferredSource() {
         assertEquals(

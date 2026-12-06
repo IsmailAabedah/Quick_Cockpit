@@ -817,6 +817,26 @@ class BluetoothRepository(
      * Legacy Android media-key routes are retained for PHONE_LINK and third-party sources.
      * These methods intentionally preserve their former AudioManager state bookkeeping.
      */
+    /**
+     * Compatibility hook retained for the existing experimental phone headset action.
+     * Bluetooth music UI does not call this method; it uses sendMusicCommand() instead.
+     */
+    fun dispatchMediaKey(keyCode: Int, withHandshake: Boolean = true): Boolean {
+        scope.launch(ioDispatcher) {
+            commandMutex.withLock {
+                if (withHandshake) {
+                    ensureBtSourceWithHandshake()
+                }
+                dispatchSingleRoute(
+                    keyCode = keyCode,
+                    route = routeForKey(keyCode),
+                    allowFallbackToA1IfRouteBUnavailable = true
+                )
+            }
+        }
+        return true
+    }
+
     fun playPauseLegacy(): Boolean {
         scope.launch(ioDispatcher) {
             commandMutex.withLock {

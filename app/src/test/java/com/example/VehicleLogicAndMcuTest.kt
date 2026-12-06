@@ -64,6 +64,7 @@ import com.example.vehicle.VehicleDataCoordinator
 import com.example.vehicle.VehicleStateEvaluator
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
 import kotlinx.coroutines.cancel

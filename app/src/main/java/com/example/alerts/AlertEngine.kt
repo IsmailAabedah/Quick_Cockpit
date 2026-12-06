@@ -438,16 +438,18 @@ class AlertEngine(
                         "doors:${openDoors.joinToString("_").ifBlank { "open" }}"
                     else -> alert.type.name
                 }
+                val isSeatbeltAlert = alert.type == AlertType.DRIVER_SEATBELT_UNBUCKLED ||
+                    alert.type == AlertType.DANGEROUS_SEATBELT_WHILE_MOVING
                 voiceCandidates.add(
                     AlertAudioCandidate(
-                        key = "alert:${alert.type.name}",
+                        key = if (isSeatbeltAlert) "alert:seatbelt" else "alert:${alert.type.name}",
                         signature = signature,
                         severity = alert.severity,
                         clip = clip,
                         volumePercent = settings.alertVoiceVolumePercent,
                         speechRate = settings.alertSpeechRate,
                         voicePersona = settings.alertVoicePersona,
-                        repeatCooldownMs = if (alert.severity == AlertSeverity.CRITICAL) cooldownMs else 0L
+                        repeatCooldownMs = if (isSeatbeltAlert || alert.severity == AlertSeverity.CRITICAL) cooldownMs else 0L
                     )
                 )
             }

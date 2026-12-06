@@ -61,15 +61,28 @@ internal class AlertAudioQueue(
             val queued = pending[candidate.key]
             val lastSignature = lastPlayedSignatures[candidate.key]
             val lastPlayedAt = lastPlayedAtMs[candidate.key]
-            val repeatDue = candidate.severity == AlertSeverity.CRITICAL &&
+            val elapsedSinceLastPlay = lastPlayedAt?.let { clock() - it }
+            val withinRepeatCooldown = elapsedSinceLastPlay != null &&
                 candidate.repeatCooldownMs > 0L &&
-                lastPlayedAt != null &&
-                clock() - lastPlayedAt >= candidate.repeatCooldownMs
+                elapsedSinceLastPlay < candidate.repeatCooldownMs
+            val repeatDue = candidate.severity == AlertSeverity.CRITICAL &&
+                elapsedSinceLastPlay != null &&
+                candidate.repeatCooldownMs > 0L &&
+                elapsedSinceLastPlay >= candidate.repeatCooldownMs
 
-            if (isNewState || (queued == null &&
-                    (lastSignature != candidate.signature || repeatDue))
-            ) {
-                pending[candidate.key] = Pending(candidate, ++sequence, oneShot = false, readyAtMs = clock() + candidate.coalesceDelayMs)
+            val shouldQueue = when {
+                isNewState -> !withinRepeatCooldown || repeatDue
+                queued != null -> false
+                else -> (lastSignature != candidate.signature || repeatDue) &&
+                    (!withinRepeatCooldown || repeatDue)
+            }
+            if (shouldQueue) {
+                pending[candidate.key] = Pending(
+                    candidate,
+                    ++sequence,
+                    oneShot = false,
+                    readyAtMs = clock() + candidate.coalesceDelayMs
+                )
             }
         }
 

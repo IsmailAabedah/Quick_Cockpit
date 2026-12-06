@@ -233,4 +233,47 @@ class AlertAudioQueueTest {
         }
     }
 
+    @Test
+    fun changedCriticalSignatureDoesNotBypassTheSameConditionCooldown() = runBlocking {
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
+        val audio = FakeAudioOutput()
+        var now = 10_000L
+        try {
+            val queue = AlertAudioQueue(audio, scope) { now }
+            val ordinaryBelt = candidate(
+                key = "seatbelt",
+                signature = "ordinary",
+                severity = AlertSeverity.WARNING,
+                clip = ArabicAudioClip.DRIVER_SEATBELT,
+                repeatCooldownMs = 15_000L
+            )
+            val criticalBelt = candidate(
+                key = "seatbelt",
+                signature = "critical",
+                severity = AlertSeverity.CRITICAL,
+                clip = ArabicAudioClip.DANGER_SEATBELT_MOVING,
+                repeatCooldownMs = 15_000L
+            )
+
+            queue.updateActive(listOf(ordinaryBelt))
+            assertEquals(listOf(ArabicAudioClip.DRIVER_SEATBELT), audio.played)
+            audio.busy = false
+
+            now += 3_000L
+            queue.updateActive(listOf(criticalBelt))
+            delay(120L)
+            assertEquals(listOf(ArabicAudioClip.DRIVER_SEATBELT), audio.played)
+
+            now += 13_000L
+            queue.updateActive(listOf(criticalBelt))
+            delay(120L)
+            assertEquals(
+                listOf(ArabicAudioClip.DRIVER_SEATBELT, ArabicAudioClip.DANGER_SEATBELT_MOVING),
+                audio.played
+            )
+        } finally {
+            scope.cancel()
+        }
+    }
+
 }

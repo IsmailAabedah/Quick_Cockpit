@@ -35,7 +35,8 @@ class AlertAudioQueueTest {
         signature: String = key,
         severity: AlertSeverity = AlertSeverity.WARNING,
         clip: ArabicAudioClip,
-        repeatCooldownMs: Long = 0L
+        repeatCooldownMs: Long = 0L,
+        coalesceDelayMs: Long = 0L
     ) = AlertAudioCandidate(
         key = key,
         signature = signature,
@@ -44,7 +45,8 @@ class AlertAudioQueueTest {
         volumePercent = 85,
         speechRate = 1.08f,
         voicePersona = AlertVoicePersona.NEURAL_FEMALE,
-        repeatCooldownMs = repeatCooldownMs
+        repeatCooldownMs = repeatCooldownMs,
+        coalesceDelayMs = coalesceDelayMs
     )
 
     @Test
@@ -199,4 +201,36 @@ class AlertAudioQueueTest {
         assertEquals(ArabicAudioClip.TPMS_LOW_BATTERY, ArabicAudioClip.forAlertType(com.example.model.AlertType.TPMS_LOW_BATTERY))
         assertEquals(ArabicAudioClip.TRANSMISSION_WARNING, ArabicAudioClip.forAlertType(com.example.model.AlertType.TRANSMISSION_WARNING))
     }
+    @Test
+    fun rapidDoorChangesCoalesceToTheLatestCombinationBeforeSpeech() = runBlocking {
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
+        val audio = FakeAudioOutput()
+        try {
+            val queue = AlertAudioQueue(audio, scope)
+            val first = candidate(
+                key = "doors",
+                signature = "fl_fr",
+                clip = ArabicAudioClip.DOORS_FL_FR,
+                coalesceDelayMs = 300L
+            )
+            val latest = candidate(
+                key = "doors",
+                signature = "fl_rr",
+                clip = ArabicAudioClip.DOORS_FL_RR,
+                coalesceDelayMs = 300L
+            )
+
+            queue.updateActive(listOf(first))
+            delay(100L)
+            queue.updateActive(listOf(latest))
+            delay(150L)
+            assertEquals(emptyList<ArabicAudioClip>(), audio.played)
+
+            delay(250L)
+            assertEquals(listOf(ArabicAudioClip.DOORS_FL_RR), audio.played)
+        } finally {
+            scope.cancel()
+        }
+    }
+
 }

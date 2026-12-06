@@ -412,7 +412,8 @@ class AlertEngine(
                             clip = clip,
                             volumePercent = settings.alertVoiceVolumePercent,
                             speechRate = settings.alertSpeechRate,
-                            voicePersona = settings.alertVoicePersona
+                            voicePersona = settings.alertVoicePersona,
+                            coalesceDelayMs = 350L
                         )
                     )
                 }

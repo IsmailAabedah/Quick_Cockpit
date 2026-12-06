@@ -15,7 +15,8 @@ internal data class AlertAudioCandidate(
     val volumePercent: Int,
     val speechRate: Float,
     val voicePersona: AlertVoicePersona,
-    val repeatCooldownMs: Long = 0L
+    val repeatCooldownMs: Long = 0L,
+    val coalesceDelayMs: Long = 0L
 )
 
 /**
@@ -32,7 +33,8 @@ internal class AlertAudioQueue(
     private data class Pending(
         val candidate: AlertAudioCandidate,
         val sequence: Long,
-        val oneShot: Boolean
+        val oneShot: Boolean,
+        val readyAtMs: Long
     )
 
     private val activeSignatures = mutableMapOf<String, String>()
@@ -67,7 +69,7 @@ internal class AlertAudioQueue(
             if (isNewState || (queued == null &&
                     (lastSignature != candidate.signature || repeatDue))
             ) {
-                pending[candidate.key] = Pending(candidate, ++sequence, oneShot = false)
+                pending[candidate.key] = Pending(candidate, ++sequence, oneShot = false, readyAtMs = clock() + candidate.coalesceDelayMs)
             }
         }
 
@@ -77,7 +79,7 @@ internal class AlertAudioQueue(
 
     fun enqueueOneShot(candidate: AlertAudioCandidate) {
         if (candidate.key in completedOneShots || candidate.key in pending) return
-        pending[candidate.key] = Pending(candidate, ++sequence, oneShot = true)
+        pending[candidate.key] = Pending(candidate, ++sequence, oneShot = true, readyAtMs = clock())
         pump()
     }
 
@@ -90,9 +92,11 @@ internal class AlertAudioQueue(
 
     private fun nextPending(): Pending? {
         discardStalePending()
-        return pending.values.minWithOrNull(
-            compareBy<Pending> { it.candidate.severity.ordinal }.thenBy { it.sequence }
-        )
+        return pending.values
+            .filter { it.readyAtMs <= clock() }
+            .minWithOrNull(
+                compareBy<Pending> { it.candidate.severity.ordinal }.thenBy { it.sequence }
+            )
     }
 
     private fun pump() {
@@ -100,7 +104,13 @@ internal class AlertAudioQueue(
         worker = scope.launch {
             try {
                 while (true) {
-                    val next = nextPending() ?: break
+                    val next = nextPending()
+                    if (next == null) {
+                        val nextReadyAt = pending.values.minOfOrNull { it.readyAtMs } ?: break
+                        val waitMs = (nextReadyAt - clock()).coerceAtLeast(1L).coerceAtMost(POLL_INTERVAL_MS)
+                        delay(waitMs)
+                        continue
+                    }
                     if (audioOutput.isPlaybackActive()) {
                         delay(POLL_INTERVAL_MS)
                         continue

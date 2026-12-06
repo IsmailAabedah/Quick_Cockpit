@@ -368,7 +368,7 @@ class BluetoothRepository(
     private fun readSystemBluetoothConnection(): Boolean? {
         return try {
             val raw = Settings.System.getString(context.contentResolver, "bt_connected") ?: return null
-            when (raw.trim().toLowerCase(Locale.US)) {
+            when (raw.trim().lowercase(Locale.US)) {
                 "true", "1" -> true
                 "false", "0" -> false
                 else -> null

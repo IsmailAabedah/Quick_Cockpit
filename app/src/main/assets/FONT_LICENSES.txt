@@ -1,0 +1,20 @@
+Quick Cockpit — Bundled Font Licenses
+======================================
+
+1. IBM Plex Sans Arabic (app/src/main/res/font/ibm_plex_sans_arabic.ttf)
+   Licensed under the SIL Open Font License, Version 1.1 (OFL-1.1).
+   Copyright IBM Corp.
+
+2. Vazirmatn (app/src/main/res/font/vazirmatn.ttf)
+   Licensed under the SIL Open Font License, Version 1.1 (OFL-1.1).
+   Copyright Saber Rastikerdar & contributors.
+
+3. Inter (app/src/main/res/font/inter.ttf)
+   Licensed under the SIL Open Font License, Version 1.1 (OFL-1.1).
+   Copyright The Inter Project Authors.
+
+4. Chakra Petch (app/src/main/res/font/chakra_petch.ttf)
+   Licensed under the SIL Open Font License, Version 1.1 (OFL-1.1).
+   Copyright Cadson Demak.
+
+All bundled fonts are local static TTF assets and require zero runtime network access.

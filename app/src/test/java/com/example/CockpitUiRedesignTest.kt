@@ -1,0 +1,434 @@
+package com.example
+
+import android.os.Looper
+import androidx.activity.compose.setContent
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertTextContains
+import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.lifecycle.ViewModelProvider
+import com.example.model.AppCategory
+import com.example.model.AppInfo
+import com.example.model.AppLanguage
+import com.example.model.ActiveAlert
+import com.example.model.AlertSeverity
+import com.example.model.AlertType
+import com.example.model.DashboardLayoutType
+import com.example.model.LauncherSettings
+import com.example.model.VehicleState
+import com.example.ui.components.CockpitViewportMetrics
+import com.example.ui.components.LocalCockpitMetrics
+import com.example.ui.components.VehicleAlertCenterHost
+import com.example.ui.screens.AppDrawerScreen
+import com.example.ui.screens.DashboardScreen
+import com.example.ui.screens.VehicleDetailsScreen
+import com.example.ui.screens.selectDashboardAlert
+import com.example.ui.strings.LocalizedStrings
+import com.example.vehicle.SimulationPreset
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows
+import org.robolectric.annotation.Config
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [36], qualifiers = "land-hdpi-952x600")
+class CockpitUiRedesignTest {
+
+    @get:Rule
+    val composeTestRule = createAndroidComposeRule<MainActivity>()
+
+    @Test
+    fun appGridLongPressOpensOptionsWithoutPerTileOverflowButton() {
+        val testApp = AppInfo(
+            packageName = "com.example.testapp",
+            activityName = "com.example.testapp.MainActivity",
+            label = "Test App",
+            category = AppCategory.USER_APPS,
+            isSystemApp = false,
+            isFactoryZhongHong = false
+        )
+
+        composeTestRule.activity.setContent {
+            MaterialTheme {
+                AppDrawerScreen(
+                    apps = listOf(testApp),
+                    language = AppLanguage.AR,
+                    strings = LocalizedStrings.get(AppLanguage.AR),
+                    loadAppIcon = { _, _ -> null },
+                    onLaunchApp = {},
+                    onToggleFavorite = {},
+                    onOpenAppInfo = {},
+                    onRequestUninstall = {},
+                    onOpenFileManager = {},
+                    onOpenBrowser = {},
+                    onOpenAndroidSettings = {},
+                    onOpenFactoryCarSettings = {},
+                    onLaunchPhoneLink = {},
+                    onPickApkToInstall = {}
+                )
+            }
+        }
+
+        composeTestRule.waitForIdle()
+        composeTestRule.onAllNodesWithTag("app_grid_options_button").assertCountEquals(0)
+        composeTestRule.onNodeWithTag("app_grid_item")
+            .assertIsDisplayed()
+            .performSemanticsAction(SemanticsActions.OnLongClick) { it() }
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("app_options_dialog").assertIsDisplayed()
+    }
+
+    @Test
+    fun homeDashboardKeepsSpeedUnitVisibleWithoutPinnedAppDock() {
+        composeTestRule.activity.setContent {
+            MaterialTheme {
+                CompositionLocalProvider(
+                    LocalCockpitMetrics provides CockpitViewportMetrics(widthDp = 634f, heightDp = 400f)
+                ) {
+                    DashboardScreen(
+                        vehicleState = com.example.model.VehicleState(),
+                        mediaState = com.example.model.MediaState(),
+                        liveTrip = com.example.model.LiveTripMetrics(),
+                        settings = com.example.model.LauncherSettings(
+                            layout = DashboardLayoutType.LUXURY_COCKPIT,
+                            homeCustomLayoutEnabled = false
+                        ),
+                        previewLayout = null,
+                        strings = LocalizedStrings.get(AppLanguage.AR),
+                        loadAppIcon = { _, _ -> null },
+                        onApplyPreview = {},
+                        onCancelPreview = {},
+                        onSelectMediaSource = {},
+                        onPlayPause = {},
+                        onNext = {},
+                        onPrev = {},
+                        onOpenFactoryMedia = {},
+                        onLaunchNav = {},
+                        onLaunchPhoneLink = {},
+                        onNavigate = {}
+                    )
+                }
+            }
+        }
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("premium_home_module_grid").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("dashboard_speed_tile").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("speedometer_unit_label", useUnmergedTree = true).assertIsDisplayed()
+        composeTestRule.onAllNodesWithTag("premium_home_app_dock").assertCountEquals(0)
+    }
+
+    @Test
+    fun globalAlertCenterShowsEveryActiveAlertAndLocalizedGuidance() {
+        val critical = ActiveAlert(
+            id = "moving_door",
+            type = AlertType.DANGEROUS_DOOR_WHILE_MOVING,
+            severity = AlertSeverity.CRITICAL,
+            titleKey = "danger_door",
+            message = "Door open while moving",
+            triggeredAtMs = 10L
+        )
+        val warning = ActiveAlert(
+            id = "front_door",
+            type = AlertType.DOOR_FR_OPEN,
+            severity = AlertSeverity.WARNING,
+            titleKey = "front_door",
+            message = "Front door open",
+            triggeredAtMs = 5L
+        )
+
+        composeTestRule.activity.setContent {
+            MaterialTheme {
+                CompositionLocalProvider(
+                    LocalCockpitMetrics provides CockpitViewportMetrics(widthDp = 634f, heightDp = 400f)
+                ) {
+                    VehicleAlertCenterHost(
+                        activeAlerts = listOf(warning, critical),
+                        vehicleState = VehicleState(),
+                        settings = LauncherSettings(language = AppLanguage.AR),
+                        strings = LocalizedStrings.get(AppLanguage.AR),
+                        onOpenAlert = {}
+                    )
+                }
+            }
+        }
+
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("vehicle_alert_global_banner")
+            .assertIsDisplayed()
+            .assertTextContains("باب مفتوح أثناء حركة السيارة")
+            .performClick()
+        composeTestRule.waitForIdle()
+
+        composeTestRule.onNodeWithTag("vehicle_alert_center_dialog").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("vehicle_alert_item_moving_door")
+            .assertIsDisplayed()
+        composeTestRule.onNodeWithTag("vehicle_alert_item_front_door")
+            .assertIsDisplayed()
+            .assertTextContains("باب الراكب الأمامي مفتوح")
+    }
+
+    @Test
+    fun criticalDashboardAlertTakesPriorityOverEarlierWarnings() {
+        val warning = ActiveAlert(
+            id = "door",
+            type = AlertType.DOOR_FL_OPEN,
+            severity = AlertSeverity.WARNING,
+            titleKey = "door",
+            message = "Door open",
+            triggeredAtMs = 100L
+        )
+        val critical = ActiveAlert(
+            id = "danger",
+            type = AlertType.DANGEROUS_DOOR_WHILE_MOVING,
+            severity = AlertSeverity.CRITICAL,
+            titleKey = "danger",
+            message = "Dangerous door while moving",
+            triggeredAtMs = 90L
+        )
+
+        assertTrue(selectDashboardAlert(listOf(warning, critical)) == critical)
+    }
+
+    @Test
+    fun navigationHubOpensAndDisplaysLaunchControlsOn952x600() {
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("nav_navigation").assertIsDisplayed().performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("nav_hub_launch_btn").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("nav_destination_search").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("nav_direction_compass").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("nav_gps_location_card").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("nav_preferred_app_selector").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("nav_trip_distance_value").assertDoesNotExist()
+        composeTestRule.onNodeWithTag("nav_ignition_time_value").assertDoesNotExist()
+        composeTestRule.onNodeWithTag("nav_save_current_location").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("nav_phone_link_button").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("nav_gps_settings_button").assertIsDisplayed()
+        composeTestRule.onAllNodesWithTag("nav_saved_destinations_panel").assertCountEquals(1)
+    }
+
+    @Test
+    fun tpmsWarningDoesNotOverlayVehiclePreviewAcrossAllThemes() {
+        composeTestRule.waitForIdle()
+        val vm = ViewModelProvider(composeTestRule.activity)[CockpitViewModel::class.java]
+
+        // Ensure normal tire pressures
+        composeTestRule.runOnUiThread {
+            vm.applySimulationPreset(SimulationPreset.CITY_DRIVE_D)
+        }
+        composeTestRule.waitUntil(timeoutMillis = 5_000L) {
+            Shadows.shadowOf(Looper.getMainLooper()).idle()
+            vm.vehicleState.value.tpms.wheels.none { it.hasWarning || it.pressureStatus in 1..4 }
+        }
+        composeTestRule.waitForIdle()
+
+        // Verify ALL 6 dashboard layouts render without clipping primary nav/media controls and HIDE TPMS
+        DashboardLayoutType.entries.forEach { layout ->
+            val expectedNavTag = when (layout) {
+                DashboardLayoutType.LUXURY_COCKPIT,
+                DashboardLayoutType.SPORT_DIGITAL,
+                DashboardLayoutType.INFORMATION_TRIP -> "theme_nav_card"
+                DashboardLayoutType.CLASSIC_AUTOMOTIVE -> "classic_nav_button"
+                DashboardLayoutType.MINIMAL_DRIVE -> "minimal_nav_button"
+                DashboardLayoutType.WIDE_MEDIA -> "wide_nav_button"
+            }
+
+            composeTestRule.runOnUiThread {
+                vm.applyDashboardLayout(layout)
+            }
+            composeTestRule.waitUntil(timeoutMillis = 5_000L) {
+                Shadows.shadowOf(Looper.getMainLooper()).idle()
+                vm.settings.value.layout == layout &&
+                    composeTestRule.onAllNodesWithTag(expectedNavTag).fetchSemanticsNodes().isNotEmpty()
+            }
+            composeTestRule.waitForIdle()
+
+            composeTestRule.onNodeWithTag("nav_home").assertIsDisplayed()
+            composeTestRule.onNodeWithTag("dashboard_tpms_alert").assertDoesNotExist()
+            composeTestRule.onNodeWithTag("media_play_pause_button").assertIsDisplayed()
+            composeTestRule.onNodeWithTag(expectedNavTag).assertIsDisplayed()
+        }
+
+        // Low pressure still highlights the vehicle tile, but sensor pills stay off the 3D preview.
+        composeTestRule.runOnUiThread {
+            vm.applyDashboardLayout(DashboardLayoutType.LUXURY_COCKPIT)
+            vm.applySimulationPreset(SimulationPreset.TPMS_LOW_WARNING)
+        }
+        composeTestRule.waitUntil(timeoutMillis = 5_000L) {
+            Shadows.shadowOf(Looper.getMainLooper()).idle()
+            vm.settings.value.layout == DashboardLayoutType.LUXURY_COCKPIT &&
+                vm.vehicleState.value.tpms.wheels.any { it.hasWarning || it.pressureStatus in 1..4 }
+        }
+        composeTestRule.onNodeWithTag("dashboard_tpms_alert").assertDoesNotExist()
+        composeTestRule.onNodeWithTag("dashboard_nav_trip_tile").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("dashboard_trip_distance_metric").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("dashboard_trip_avg_speed_metric").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("dashboard_trip_time_metric").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("dashboard_vehicle_tile").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("media_source_radio").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("media_source_usb_music").assertIsDisplayed()
+    }
+
+    @Test
+    fun customHomeLayoutShowsOnlySelectedModulesOn952x600() {
+        composeTestRule.waitForIdle()
+        val vm = ViewModelProvider(composeTestRule.activity)[CockpitViewModel::class.java]
+        composeTestRule.runOnUiThread {
+            vm.updateSettings {
+                it.copy(
+                    layout = DashboardLayoutType.LUXURY_COCKPIT,
+                    homeCustomLayoutEnabled = true,
+                    homeModuleOrder = "speed,vehicle,media,navigation"
+                )
+            }
+        }
+        composeTestRule.waitUntil(timeoutMillis = 5_000L) {
+            Shadows.shadowOf(Looper.getMainLooper()).idle()
+            vm.settings.value.homeCustomLayoutEnabled &&
+                vm.settings.value.homeModuleOrder == "speed,vehicle,media,navigation"
+        }
+        composeTestRule.waitForIdle()
+
+        composeTestRule.onNodeWithTag("premium_home_module_grid").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("dashboard_speed_tile").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("dashboard_vehicle_tile").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("dashboard_nav_tile").assertIsDisplayed()
+        assertTrue(composeTestRule.onAllNodesWithTag("dashboard_sensors_tile").fetchSemanticsNodes().isEmpty())
+        assertTrue(composeTestRule.onAllNodesWithTag("dashboard_trip_tile").fetchSemanticsNodes().isEmpty())
+        composeTestRule.onNodeWithTag("media_play_pause_button").assertIsDisplayed()
+
+        composeTestRule.runOnUiThread {
+            vm.updateSettings {
+                it.copy(
+                    homeCustomLayoutEnabled = false,
+                    homeModuleOrder = "speed,vehicle,media,navigation,sensors,trip"
+                )
+            }
+        }
+        composeTestRule.waitUntil(timeoutMillis = 5_000L) {
+            Shadows.shadowOf(Looper.getMainLooper()).idle()
+            !vm.settings.value.homeCustomLayoutEnabled
+        }
+    }
+
+    @Test
+    fun allRedesignedScreensRenderCleanlyOnCompactHeadUnit() {
+        composeTestRule.waitForIdle()
+
+        composeTestRule.onNodeWithTag("nav_home").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("nav_navigation").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("nav_apps").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("nav_media").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("nav_vehicle").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("nav_trip").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("nav_phone").assertIsDisplayed()
+
+        composeTestRule.onNodeWithTag("nav_vehicle").performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("hood_preview_toggle").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("reset_camera_btn").assertIsDisplayed()
+
+        composeTestRule.onNodeWithTag("nav_media").performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("media_tab_video").assertIsDisplayed()
+
+        composeTestRule.onNodeWithTag("nav_trip").performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("tab_trips").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("tab_fuel").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("tab_maintenance").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("tab_tpms").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("tab_fuel").performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("save_fuel_log_btn").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("fuel_analytics_total_cost").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("fuel_analytics_total_liters").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("fuel_analytics_avg_consumption").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("fuel_analytics_cost_per_km").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("tab_maintenance").performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("maintenance_schedule_header").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("tab_tpms").performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("trip_tpms_history_card").assertIsDisplayed()
+
+        composeTestRule.onNodeWithTag("nav_phone").assertIsDisplayed().performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("open_factory_dialer_btn").assertIsDisplayed()
+
+        composeTestRule.onNodeWithTag("nav_apps").performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("app_search_input").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("app_view_toggle").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("app_filter_recent").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("app_more_tools_button").assertIsDisplayed().performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("app_more_tools_car_settings").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("app_more_tools_android_settings").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("app_more_tools_install_apk").assertIsDisplayed()
+
+    }
+    @Test
+    fun radioTunerUsesVerticalSplitAndShowsRefinedControlsOnCompactHeadUnit() {
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("nav_media").performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("media_tab_radio").performClick()
+        composeTestRule.waitForIdle()
+
+        composeTestRule.onNodeWithTag("radio_frequency_display").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("radio_tune_slider").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("radio_tune_decrease_button").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("radio_tune_increase_button").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("radio_seek_next_button").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("radio_save_favorite_button").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("radio_factory_button").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("radio_favorites_panel").assertIsDisplayed()
+    }
+
+
+    @Test
+    fun vehicleDetailsShowsUnknownStatesHonestlyAndKeepsTheExistingShowroom() {
+        composeTestRule.activity.setContent {
+            MaterialTheme {
+                CompositionLocalProvider(
+                    LocalCockpitMetrics provides CockpitViewportMetrics(widthDp = 634f, heightDp = 400f)
+                ) {
+                    VehicleDetailsScreen(
+                        vehicleState = VehicleState(),
+                        settings = LauncherSettings(language = AppLanguage.AR),
+                        strings = LocalizedStrings.get(AppLanguage.AR),
+                        onOpenFactoryCarSettings = {}
+                    )
+                }
+            }
+        }
+        composeTestRule.waitForIdle()
+
+        composeTestRule.onNodeWithTag("vehicle_information_list").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("vehicle_status_card").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("vehicle_doors_summary")
+            .assertIsDisplayed()
+            .assertTextContains("غير متاح")
+        composeTestRule.onNodeWithTag("vehicle_seatbelt_summary")
+            .assertIsDisplayed()
+            .assertTextContains("غير متاح")
+        composeTestRule.onNodeWithTag("hood_preview_toggle").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("reset_camera_btn").assertIsDisplayed()
+        composeTestRule.onAllNodesWithTag("vehicle_tpms_history_card").assertCountEquals(0)
+        composeTestRule.onAllNodesWithTag("vehicle_obd_card").assertCountEquals(0)
+        composeTestRule.onAllNodesWithTag("vehicle_cvt_reference").assertCountEquals(0)
+    }
+
+}

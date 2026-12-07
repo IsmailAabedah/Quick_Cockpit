@@ -1,0 +1,10388 @@
+{
+ "frame_size": [
+  640,
+  400
+ ],
+ "orbit_step_deg": 7.5,
+ "orbit": [
+  "sprites/orbit_00.webp",
+  "sprites/orbit_01.webp",
+  "sprites/orbit_02.webp",
+  "sprites/orbit_03.webp",
+  "sprites/orbit_04.webp",
+  "sprites/orbit_05.webp",
+  "sprites/orbit_06.webp",
+  "sprites/orbit_07.webp",
+  "sprites/orbit_08.webp",
+  "sprites/orbit_09.webp",
+  "sprites/orbit_10.webp",
+  "sprites/orbit_11.webp",
+  "sprites/orbit_12.webp",
+  "sprites/orbit_13.webp",
+  "sprites/orbit_14.webp",
+  "sprites/orbit_15.webp",
+  "sprites/orbit_16.webp",
+  "sprites/orbit_17.webp",
+  "sprites/orbit_18.webp",
+  "sprites/orbit_19.webp",
+  "sprites/orbit_20.webp",
+  "sprites/orbit_21.webp",
+  "sprites/orbit_22.webp",
+  "sprites/orbit_23.webp",
+  "sprites/orbit_24.webp",
+  "sprites/orbit_25.webp",
+  "sprites/orbit_26.webp",
+  "sprites/orbit_27.webp",
+  "sprites/orbit_28.webp",
+  "sprites/orbit_29.webp",
+  "sprites/orbit_30.webp",
+  "sprites/orbit_31.webp",
+  "sprites/orbit_32.webp",
+  "sprites/orbit_33.webp",
+  "sprites/orbit_34.webp",
+  "sprites/orbit_35.webp",
+  "sprites/orbit_36.webp",
+  "sprites/orbit_37.webp",
+  "sprites/orbit_38.webp",
+  "sprites/orbit_39.webp",
+  "sprites/orbit_40.webp",
+  "sprites/orbit_41.webp",
+  "sprites/orbit_42.webp",
+  "sprites/orbit_43.webp",
+  "sprites/orbit_44.webp",
+  "sprites/orbit_45.webp",
+  "sprites/orbit_46.webp",
+  "sprites/orbit_47.webp"
+ ],
+ "layers": {
+  "0": {
+   "head": {
+    "file": "sprites/lamp_00_head.webp",
+    "x": 199,
+    "y": 203,
+    "w": 242,
+    "h": 117
+   },
+   "indL": {
+    "file": "sprites/lamp_00_indL.webp",
+    "x": 343,
+    "y": 216,
+    "w": 88,
+    "h": 70
+   },
+   "indR": {
+    "file": "sprites/lamp_00_indR.webp",
+    "x": 208,
+    "y": 216,
+    "w": 88,
+    "h": 70
+   },
+   "brake3": {
+    "file": "sprites/lamp_00_brake3.webp",
+    "x": 295,
+    "y": 67,
+    "w": 49,
+    "h": 17
+   }
+  },
+  "1": {
+   "head": {
+    "file": "sprites/lamp_01_head.webp",
+    "x": 172,
+    "y": 204,
+    "w": 239,
+    "h": 117
+   },
+   "indL": {
+    "file": "sprites/lamp_01_indL.webp",
+    "x": 310,
+    "y": 216,
+    "w": 105,
+    "h": 71
+   },
+   "indR": {
+    "file": "sprites/lamp_01_indR.webp",
+    "x": 206,
+    "y": 224,
+    "w": 57,
+    "h": 58
+   },
+   "brake3": {
+    "file": "sprites/lamp_01_brake3.webp",
+    "x": 317,
+    "y": 67,
+    "w": 49,
+    "h": 18
+   }
+  },
+  "2": {
+   "head": {
+    "file": "sprites/lamp_02_head.webp",
+    "x": 148,
+    "y": 203,
+    "w": 232,
+    "h": 118
+   },
+   "indL": {
+    "file": "sprites/lamp_02_indL.webp",
+    "x": 279,
+    "y": 215,
+    "w": 118,
+    "h": 71
+   },
+   "indR": {
+    "file": "sprites/lamp_02_indR.webp",
+    "x": 178,
+    "y": 225,
+    "w": 52,
+    "h": 54
+   },
+   "brake3": {
+    "file": "sprites/lamp_02_brake3.webp",
+    "x": 338,
+    "y": 68,
+    "w": 49,
+    "h": 19
+   }
+  },
+  "3": {
+   "head": {
+    "file": "sprites/lamp_03_head.webp",
+    "x": 128,
+    "y": 204,
+    "w": 220,
+    "h": 115
+   },
+   "indL": {
+    "file": "sprites/lamp_03_indL.webp",
+    "x": 247,
+    "y": 216,
+    "w": 130,
+    "h": 68
+   },
+   "indR": {
+    "file": "sprites/lamp_03_indR.webp",
+    "x": 153,
+    "y": 223,
+    "w": 46,
+    "h": 50
+   },
+   "tail_body": {
+    "file": "sprites/lamp_03_tail_body.webp",
+    "x": 475,
+    "y": 128,
+    "w": 19,
+    "h": 22
+   },
+   "brake3": {
+    "file": "sprites/lamp_03_brake3.webp",
+    "x": 360,
+    "y": 69,
+    "w": 47,
+    "h": 20
+   }
+  },
+  "4": {
+   "head": {
+    "file": "sprites/lamp_04_head.webp",
+    "x": 111,
+    "y": 203,
+    "w": 205,
+    "h": 111
+   },
+   "indL": {
+    "file": "sprites/lamp_04_indL.webp",
+    "x": 217,
+    "y": 215,
+    "w": 139,
+    "h": 66
+   },
+   "indR": {
+    "file": "sprites/lamp_04_indR.webp",
+    "x": 130,
+    "y": 221,
+    "w": 41,
+    "h": 45
+   },
+   "tail_body": {
+    "file": "sprites/lamp_04_tail_body.webp",
+    "x": 490,
+    "y": 131,
+    "w": 27,
+    "h": 28
+   },
+   "brake3": {
+    "file": "sprites/lamp_04_brake3.webp",
+    "x": 380,
+    "y": 69,
+    "w": 45,
+    "h": 22
+   }
+  },
+  "5": {
+   "head": {
+    "file": "sprites/lamp_05_head.webp",
+    "x": 102,
+    "y": 202,
+    "w": 182,
+    "h": 106
+   },
+   "indL": {
+    "file": "sprites/lamp_05_indL.webp",
+    "x": 189,
+    "y": 215,
+    "w": 146,
+    "h": 62
+   },
+   "indR": {
+    "file": "sprites/lamp_05_indR.webp",
+    "x": 111,
+    "y": 220,
+    "w": 34,
+    "h": 39
+   },
+   "tail_body": {
+    "file": "sprites/lamp_05_tail_body.webp",
+    "x": 504,
+    "y": 133,
+    "w": 34,
+    "h": 35
+   },
+   "brake3": {
+    "file": "sprites/lamp_05_brake3.webp",
+    "x": 399,
+    "y": 71,
+    "w": 44,
+    "h": 24
+   }
+  },
+  "6": {
+   "head": {
+    "file": "sprites/lamp_06_head.webp",
+    "x": 101,
+    "y": 201,
+    "w": 153,
+    "h": 100
+   },
+   "indL": {
+    "file": "sprites/lamp_06_indL.webp",
+    "x": 162,
+    "y": 214,
+    "w": 152,
+    "h": 57
+   },
+   "indR": {
+    "file": "sprites/lamp_06_indR.webp",
+    "x": 95,
+    "y": 221,
+    "w": 26,
+    "h": 30
+   },
+   "tail_body": {
+    "file": "sprites/lamp_06_tail_body.webp",
+    "x": 514,
+    "y": 136,
+    "w": 39,
+    "h": 39
+   },
+   "brake3": {
+    "file": "sprites/lamp_06_brake3.webp",
+    "x": 416,
+    "y": 73,
+    "w": 42,
+    "h": 26
+   }
+  },
+  "7": {
+   "head": {
+    "file": "sprites/lamp_07_head.webp",
+    "x": 131,
+    "y": 198,
+    "w": 94,
+    "h": 94
+   },
+   "indL": {
+    "file": "sprites/lamp_07_indL.webp",
+    "x": 137,
+    "y": 212,
+    "w": 155,
+    "h": 53
+   },
+   "indR": {
+    "file": "sprites/lamp_07_indR.webp",
+    "x": 84,
+    "y": 227,
+    "w": 14,
+    "h": 14
+   },
+   "tail_body": {
+    "file": "sprites/lamp_07_tail_body.webp",
+    "x": 518,
+    "y": 136,
+    "w": 47,
+    "h": 48
+   },
+   "brake3": {
+    "file": "sprites/lamp_07_brake3.webp",
+    "x": 431,
+    "y": 75,
+    "w": 40,
+    "h": 28
+   }
+  },
+  "8": {
+   "head": {
+    "file": "sprites/lamp_08_head.webp",
+    "x": 108,
+    "y": 196,
+    "w": 90,
+    "h": 86
+   },
+   "indL": {
+    "file": "sprites/lamp_08_indL.webp",
+    "x": 117,
+    "y": 170,
+    "w": 443,
+    "h": 87
+   },
+   "tail_body": {
+    "file": "sprites/lamp_08_tail_body.webp",
+    "x": 517,
+    "y": 136,
+    "w": 60,
+    "h": 61
+   },
+   "brake3": {
+    "file": "sprites/lamp_08_brake3.webp",
+    "x": 445,
+    "y": 78,
+    "w": 38,
+    "h": 30
+   }
+  },
+  "9": {
+   "head": {
+    "file": "sprites/lamp_09_head.webp",
+    "x": 88,
+    "y": 192,
+    "w": 86,
+    "h": 83
+   },
+   "indL": {
+    "file": "sprites/lamp_09_indL.webp",
+    "x": 100,
+    "y": 170,
+    "w": 469,
+    "h": 78
+   },
+   "tail_body": {
+    "file": "sprites/lamp_09_tail_body.webp",
+    "x": 515,
+    "y": 138,
+    "w": 70,
+    "h": 69
+   },
+   "brake3": {
+    "file": "sprites/lamp_09_brake3.webp",
+    "x": 455,
+    "y": 81,
+    "w": 36,
+    "h": 31
+   }
+  },
+  "10": {
+   "head": {
+    "file": "sprites/lamp_10_head.webp",
+    "x": 73,
+    "y": 190,
+    "w": 79,
+    "h": 78
+   },
+   "indL": {
+    "file": "sprites/lamp_10_indL.webp",
+    "x": 86,
+    "y": 173,
+    "w": 484,
+    "h": 71
+   },
+   "tail_body": {
+    "file": "sprites/lamp_10_tail_body.webp",
+    "x": 510,
+    "y": 141,
+    "w": 77,
+    "h": 76
+   },
+   "brake3": {
+    "file": "sprites/lamp_10_brake3.webp",
+    "x": 463,
+    "y": 84,
+    "w": 35,
+    "h": 33
+   }
+  },
+  "11": {
+   "head": {
+    "file": "sprites/lamp_11_head.webp",
+    "x": 62,
+    "y": 187,
+    "w": 73,
+    "h": 72
+   },
+   "indL": {
+    "file": "sprites/lamp_11_indL.webp",
+    "x": 77,
+    "y": 178,
+    "w": 490,
+    "h": 64
+   },
+   "tail_body": {
+    "file": "sprites/lamp_11_tail_body.webp",
+    "x": 501,
+    "y": 143,
+    "w": 83,
+    "h": 82
+   },
+   "brake3": {
+    "file": "sprites/lamp_11_brake3.webp",
+    "x": 468,
+    "y": 88,
+    "w": 33,
+    "h": 34
+   }
+  },
+  "12": {
+   "head": {
+    "file": "sprites/lamp_12_head.webp",
+    "x": 54,
+    "y": 186,
+    "w": 64,
+    "h": 63
+   },
+   "indL": {
+    "file": "sprites/lamp_12_indL.webp",
+    "x": 162,
+    "y": 182,
+    "w": 398,
+    "h": 56
+   },
+   "tail_body": {
+    "file": "sprites/lamp_12_tail_body.webp",
+    "x": 490,
+    "y": 147,
+    "w": 88,
+    "h": 86
+   },
+   "brake3": {
+    "file": "sprites/lamp_12_brake3.webp",
+    "x": 468,
+    "y": 91,
+    "w": 36,
+    "h": 38
+   }
+  },
+  "13": {
+   "head": {
+    "file": "sprites/lamp_13_head.webp",
+    "x": 53,
+    "y": 186,
+    "w": 50,
+    "h": 49
+   },
+   "indL": {
+    "file": "sprites/lamp_13_indL.webp",
+    "x": 150,
+    "y": 187,
+    "w": 398,
+    "h": 47
+   },
+   "tail_body": {
+    "file": "sprites/lamp_13_tail_body.webp",
+    "x": 475,
+    "y": 152,
+    "w": 91,
+    "h": 89
+   },
+   "brake3": {
+    "file": "sprites/lamp_13_brake3.webp",
+    "x": 462,
+    "y": 92,
+    "w": 46,
+    "h": 46
+   }
+  },
+  "14": {
+   "head": {
+    "file": "sprites/lamp_14_head.webp",
+    "x": 60,
+    "y": 190,
+    "w": 30,
+    "h": 30
+   },
+   "indL": {
+    "file": "sprites/lamp_14_indL.webp",
+    "x": 141,
+    "y": 191,
+    "w": 393,
+    "h": 43
+   },
+   "tail_body": {
+    "file": "sprites/lamp_14_tail_body.webp",
+    "x": 458,
+    "y": 155,
+    "w": 107,
+    "h": 91
+   },
+   "brake3": {
+    "file": "sprites/lamp_14_brake3.webp",
+    "x": 454,
+    "y": 93,
+    "w": 53,
+    "h": 53
+   }
+  },
+  "15": {
+   "indL": {
+    "file": "sprites/lamp_15_indL.webp",
+    "x": 134,
+    "y": 187,
+    "w": 380,
+    "h": 52
+   },
+   "tail_body": {
+    "file": "sprites/lamp_15_tail_body.webp",
+    "x": 437,
+    "y": 159,
+    "w": 129,
+    "h": 94
+   },
+   "brake3": {
+    "file": "sprites/lamp_15_brake3.webp",
+    "x": 445,
+    "y": 95,
+    "w": 59,
+    "h": 58
+   }
+  },
+  "16": {
+   "indL": {
+    "file": "sprites/lamp_16_indL.webp",
+    "x": 131,
+    "y": 183,
+    "w": 361,
+    "h": 61
+   },
+   "tail_body": {
+    "file": "sprites/lamp_16_tail_body.webp",
+    "x": 414,
+    "y": 162,
+    "w": 152,
+    "h": 96
+   },
+   "rev": {
+    "file": "sprites/lamp_16_rev.webp",
+    "x": 482,
+    "y": 189,
+    "w": 76,
+    "h": 37
+   },
+   "brake3": {
+    "file": "sprites/lamp_16_brake3.webp",
+    "x": 433,
+    "y": 97,
+    "w": 64,
+    "h": 62
+   }
+  },
+  "17": {
+   "indL": {
+    "file": "sprites/lamp_17_indL.webp",
+    "x": 130,
+    "y": 178,
+    "w": 338,
+    "h": 71
+   },
+   "tail_body": {
+    "file": "sprites/lamp_17_tail_body.webp",
+    "x": 388,
+    "y": 165,
+    "w": 173,
+    "h": 97
+   },
+   "rev": {
+    "file": "sprites/lamp_17_rev.webp",
+    "x": 455,
+    "y": 192,
+    "w": 97,
+    "h": 42
+   },
+   "brake3": {
+    "file": "sprites/lamp_17_brake3.webp",
+    "x": 418,
+    "y": 100,
+    "w": 69,
+    "h": 64
+   }
+  },
+  "18": {
+   "indL": {
+    "file": "sprites/lamp_18_indL.webp",
+    "x": 132,
+    "y": 175,
+    "w": 308,
+    "h": 77
+   },
+   "tail_body": {
+    "file": "sprites/lamp_18_tail_body.webp",
+    "x": 362,
+    "y": 167,
+    "w": 190,
+    "h": 98
+   },
+   "rev": {
+    "file": "sprites/lamp_18_rev.webp",
+    "x": 428,
+    "y": 195,
+    "w": 113,
+    "h": 43
+   },
+   "brake3": {
+    "file": "sprites/lamp_18_brake3.webp",
+    "x": 401,
+    "y": 102,
+    "w": 74,
+    "h": 67
+   }
+  },
+  "19": {
+   "indL": {
+    "file": "sprites/lamp_19_indL.webp",
+    "x": 138,
+    "y": 171,
+    "w": 273,
+    "h": 83
+   },
+   "indR": {
+    "file": "sprites/lamp_19_indR.webp",
+    "x": 516,
+    "y": 200,
+    "w": 15,
+    "h": 15
+   },
+   "tail_body": {
+    "file": "sprites/lamp_19_tail_body.webp",
+    "x": 334,
+    "y": 169,
+    "w": 208,
+    "h": 99
+   },
+   "rev": {
+    "file": "sprites/lamp_19_rev.webp",
+    "x": 398,
+    "y": 200,
+    "w": 126,
+    "h": 44
+   },
+   "brake3": {
+    "file": "sprites/lamp_19_brake3.webp",
+    "x": 384,
+    "y": 104,
+    "w": 77,
+    "h": 68
+   }
+  },
+  "20": {
+   "indL": {
+    "file": "sprites/lamp_20_indL.webp",
+    "x": 147,
+    "y": 167,
+    "w": 234,
+    "h": 88
+   },
+   "indR": {
+    "file": "sprites/lamp_20_indR.webp",
+    "x": 493,
+    "y": 199,
+    "w": 26,
+    "h": 26
+   },
+   "tail_body": {
+    "file": "sprites/lamp_20_tail_body.webp",
+    "x": 305,
+    "y": 171,
+    "w": 226,
+    "h": 98
+   },
+   "rev": {
+    "file": "sprites/lamp_20_rev.webp",
+    "x": 367,
+    "y": 203,
+    "w": 138,
+    "h": 44
+   },
+   "brake3": {
+    "file": "sprites/lamp_20_brake3.webp",
+    "x": 363,
+    "y": 106,
+    "w": 80,
+    "h": 70
+   }
+  },
+  "21": {
+   "indL": {
+    "file": "sprites/lamp_21_indL.webp",
+    "x": 158,
+    "y": 164,
+    "w": 191,
+    "h": 92
+   },
+   "indR": {
+    "file": "sprites/lamp_21_indR.webp",
+    "x": 469,
+    "y": 202,
+    "w": 32,
+    "h": 32
+   },
+   "tail_body": {
+    "file": "sprites/lamp_21_tail_body.webp",
+    "x": 275,
+    "y": 172,
+    "w": 241,
+    "h": 97
+   },
+   "rev": {
+    "file": "sprites/lamp_21_rev.webp",
+    "x": 335,
+    "y": 206,
+    "w": 147,
+    "h": 43
+   },
+   "brake3": {
+    "file": "sprites/lamp_21_brake3.webp",
+    "x": 344,
+    "y": 107,
+    "w": 82,
+    "h": 70
+   }
+  },
+  "22": {
+   "indL": {
+    "file": "sprites/lamp_22_indL.webp",
+    "x": 173,
+    "y": 162,
+    "w": 145,
+    "h": 93
+   },
+   "indR": {
+    "file": "sprites/lamp_22_indR.webp",
+    "x": 443,
+    "y": 203,
+    "w": 38,
+    "h": 37
+   },
+   "tail_body": {
+    "file": "sprites/lamp_22_tail_body.webp",
+    "x": 246,
+    "y": 171,
+    "w": 250,
+    "h": 97
+   },
+   "rev": {
+    "file": "sprites/lamp_22_rev.webp",
+    "x": 304,
+    "y": 209,
+    "w": 154,
+    "h": 41
+   },
+   "brake3": {
+    "file": "sprites/lamp_22_brake3.webp",
+    "x": 322,
+    "y": 108,
+    "w": 83,
+    "h": 71
+   }
+  },
+  "23": {
+   "indL": {
+    "file": "sprites/lamp_23_indL.webp",
+    "x": 190,
+    "y": 162,
+    "w": 97,
+    "h": 91
+   },
+   "indR": {
+    "file": "sprites/lamp_23_indR.webp",
+    "x": 414,
+    "y": 205,
+    "w": 42,
+    "h": 41
+   },
+   "tail_body": {
+    "file": "sprites/lamp_23_tail_body.webp",
+    "x": 217,
+    "y": 171,
+    "w": 257,
+    "h": 95
+   },
+   "rev": {
+    "file": "sprites/lamp_23_rev.webp",
+    "x": 271,
+    "y": 212,
+    "w": 158,
+    "h": 38
+   },
+   "brake3": {
+    "file": "sprites/lamp_23_brake3.webp",
+    "x": 299,
+    "y": 109,
+    "w": 85,
+    "h": 71
+   }
+  },
+  "24": {
+   "indL": {
+    "file": "sprites/lamp_24_indL.webp",
+    "x": 211,
+    "y": 206,
+    "w": 46,
+    "h": 44
+   },
+   "indR": {
+    "file": "sprites/lamp_24_indR.webp",
+    "x": 384,
+    "y": 207,
+    "w": 46,
+    "h": 43
+   },
+   "tail_body": {
+    "file": "sprites/lamp_24_tail_body.webp",
+    "x": 190,
+    "y": 171,
+    "w": 260,
+    "h": 92
+   },
+   "rev": {
+    "file": "sprites/lamp_24_rev.webp",
+    "x": 241,
+    "y": 214,
+    "w": 159,
+    "h": 36
+   },
+   "brake3": {
+    "file": "sprites/lamp_24_brake3.webp",
+    "x": 278,
+    "y": 110,
+    "w": 85,
+    "h": 71
+   }
+  },
+  "25": {
+   "indL": {
+    "file": "sprites/lamp_25_indL.webp",
+    "x": 185,
+    "y": 205,
+    "w": 42,
+    "h": 41
+   },
+   "indR": {
+    "file": "sprites/lamp_25_indR.webp",
+    "x": 354,
+    "y": 161,
+    "w": 97,
+    "h": 92
+   },
+   "tail_body": {
+    "file": "sprites/lamp_25_tail_body.webp",
+    "x": 166,
+    "y": 171,
+    "w": 257,
+    "h": 95
+   },
+   "rev": {
+    "file": "sprites/lamp_25_rev.webp",
+    "x": 211,
+    "y": 212,
+    "w": 158,
+    "h": 38
+   },
+   "brake3": {
+    "file": "sprites/lamp_25_brake3.webp",
+    "x": 256,
+    "y": 109,
+    "w": 85,
+    "h": 72
+   }
+  },
+  "26": {
+   "indL": {
+    "file": "sprites/lamp_26_indL.webp",
+    "x": 160,
+    "y": 203,
+    "w": 38,
+    "h": 37
+   },
+   "indR": {
+    "file": "sprites/lamp_26_indR.webp",
+    "x": 323,
+    "y": 162,
+    "w": 145,
+    "h": 93
+   },
+   "tail_body": {
+    "file": "sprites/lamp_26_tail_body.webp",
+    "x": 143,
+    "y": 171,
+    "w": 251,
+    "h": 98
+   },
+   "rev": {
+    "file": "sprites/lamp_26_rev.webp",
+    "x": 183,
+    "y": 209,
+    "w": 154,
+    "h": 41
+   },
+   "brake3": {
+    "file": "sprites/lamp_26_brake3.webp",
+    "x": 236,
+    "y": 108,
+    "w": 83,
+    "h": 71
+   }
+  },
+  "27": {
+   "indL": {
+    "file": "sprites/lamp_27_indL.webp",
+    "x": 139,
+    "y": 202,
+    "w": 33,
+    "h": 32
+   },
+   "indR": {
+    "file": "sprites/lamp_27_indR.webp",
+    "x": 290,
+    "y": 164,
+    "w": 192,
+    "h": 92
+   },
+   "tail_body": {
+    "file": "sprites/lamp_27_tail_body.webp",
+    "x": 125,
+    "y": 172,
+    "w": 241,
+    "h": 98
+   },
+   "rev": {
+    "file": "sprites/lamp_27_rev.webp",
+    "x": 158,
+    "y": 207,
+    "w": 147,
+    "h": 42
+   },
+   "brake3": {
+    "file": "sprites/lamp_27_brake3.webp",
+    "x": 215,
+    "y": 108,
+    "w": 82,
+    "h": 70
+   }
+  },
+  "28": {
+   "indL": {
+    "file": "sprites/lamp_28_indL.webp",
+    "x": 121,
+    "y": 199,
+    "w": 27,
+    "h": 27
+   },
+   "indR": {
+    "file": "sprites/lamp_28_indR.webp",
+    "x": 259,
+    "y": 167,
+    "w": 235,
+    "h": 88
+   },
+   "tail_body": {
+    "file": "sprites/lamp_28_tail_body.webp",
+    "x": 110,
+    "y": 171,
+    "w": 226,
+    "h": 98
+   },
+   "rev": {
+    "file": "sprites/lamp_28_rev.webp",
+    "x": 136,
+    "y": 203,
+    "w": 138,
+    "h": 44
+   },
+   "brake3": {
+    "file": "sprites/lamp_28_brake3.webp",
+    "x": 197,
+    "y": 106,
+    "w": 79,
+    "h": 70
+   }
+  },
+  "29": {
+   "indL": {
+    "file": "sprites/lamp_29_indL.webp",
+    "x": 109,
+    "y": 200,
+    "w": 16,
+    "h": 15
+   },
+   "indR": {
+    "file": "sprites/lamp_29_indR.webp",
+    "x": 230,
+    "y": 171,
+    "w": 273,
+    "h": 83
+   },
+   "tail_body": {
+    "file": "sprites/lamp_29_tail_body.webp",
+    "x": 99,
+    "y": 170,
+    "w": 208,
+    "h": 98
+   },
+   "rev": {
+    "file": "sprites/lamp_29_rev.webp",
+    "x": 116,
+    "y": 199,
+    "w": 127,
+    "h": 45
+   },
+   "brake3": {
+    "file": "sprites/lamp_29_brake3.webp",
+    "x": 180,
+    "y": 104,
+    "w": 77,
+    "h": 68
+   }
+  },
+  "30": {
+   "indR": {
+    "file": "sprites/lamp_30_indR.webp",
+    "x": 200,
+    "y": 175,
+    "w": 307,
+    "h": 77
+   },
+   "tail_body": {
+    "file": "sprites/lamp_30_tail_body.webp",
+    "x": 88,
+    "y": 167,
+    "w": 192,
+    "h": 98
+   },
+   "rev": {
+    "file": "sprites/lamp_30_rev.webp",
+    "x": 100,
+    "y": 195,
+    "w": 113,
+    "h": 44
+   },
+   "brake3": {
+    "file": "sprites/lamp_30_brake3.webp",
+    "x": 166,
+    "y": 102,
+    "w": 73,
+    "h": 67
+   }
+  },
+  "31": {
+   "indR": {
+    "file": "sprites/lamp_31_indR.webp",
+    "x": 173,
+    "y": 179,
+    "w": 337,
+    "h": 70
+   },
+   "tail_body": {
+    "file": "sprites/lamp_31_tail_body.webp",
+    "x": 79,
+    "y": 165,
+    "w": 173,
+    "h": 97
+   },
+   "rev": {
+    "file": "sprites/lamp_31_rev.webp",
+    "x": 88,
+    "y": 192,
+    "w": 96,
+    "h": 42
+   },
+   "brake3": {
+    "file": "sprites/lamp_31_brake3.webp",
+    "x": 153,
+    "y": 100,
+    "w": 70,
+    "h": 64
+   }
+  },
+  "32": {
+   "indR": {
+    "file": "sprites/lamp_32_indR.webp",
+    "x": 148,
+    "y": 183,
+    "w": 361,
+    "h": 62
+   },
+   "tail_body": {
+    "file": "sprites/lamp_32_tail_body.webp",
+    "x": 74,
+    "y": 162,
+    "w": 152,
+    "h": 96
+   },
+   "rev": {
+    "file": "sprites/lamp_32_rev.webp",
+    "x": 82,
+    "y": 189,
+    "w": 77,
+    "h": 37
+   },
+   "brake3": {
+    "file": "sprites/lamp_32_brake3.webp",
+    "x": 144,
+    "y": 97,
+    "w": 65,
+    "h": 62
+   }
+  },
+  "33": {
+   "indR": {
+    "file": "sprites/lamp_33_indR.webp",
+    "x": 126,
+    "y": 187,
+    "w": 380,
+    "h": 52
+   },
+   "tail_body": {
+    "file": "sprites/lamp_33_tail_body.webp",
+    "x": 73,
+    "y": 159,
+    "w": 130,
+    "h": 95
+   },
+   "brake3": {
+    "file": "sprites/lamp_33_brake3.webp",
+    "x": 136,
+    "y": 95,
+    "w": 59,
+    "h": 58
+   }
+  },
+  "34": {
+   "head": {
+    "file": "sprites/lamp_34_head.webp",
+    "x": 550,
+    "y": 190,
+    "w": 30,
+    "h": 30
+   },
+   "indR": {
+    "file": "sprites/lamp_34_indR.webp",
+    "x": 107,
+    "y": 191,
+    "w": 393,
+    "h": 43
+   },
+   "tail_body": {
+    "file": "sprites/lamp_34_tail_body.webp",
+    "x": 75,
+    "y": 155,
+    "w": 107,
+    "h": 92
+   },
+   "brake3": {
+    "file": "sprites/lamp_34_brake3.webp",
+    "x": 133,
+    "y": 93,
+    "w": 53,
+    "h": 53
+   }
+  },
+  "35": {
+   "head": {
+    "file": "sprites/lamp_35_head.webp",
+    "x": 537,
+    "y": 186,
+    "w": 50,
+    "h": 49
+   },
+   "indR": {
+    "file": "sprites/lamp_35_indR.webp",
+    "x": 92,
+    "y": 187,
+    "w": 398,
+    "h": 47
+   },
+   "tail_body": {
+    "file": "sprites/lamp_35_tail_body.webp",
+    "x": 73,
+    "y": 152,
+    "w": 91,
+    "h": 89
+   },
+   "brake3": {
+    "file": "sprites/lamp_35_brake3.webp",
+    "x": 132,
+    "y": 92,
+    "w": 46,
+    "h": 46
+   }
+  },
+  "36": {
+   "head": {
+    "file": "sprites/lamp_36_head.webp",
+    "x": 521,
+    "y": 186,
+    "w": 64,
+    "h": 63
+   },
+   "indR": {
+    "file": "sprites/lamp_36_indR.webp",
+    "x": 80,
+    "y": 182,
+    "w": 398,
+    "h": 56
+   },
+   "tail_body": {
+    "file": "sprites/lamp_36_tail_body.webp",
+    "x": 62,
+    "y": 148,
+    "w": 88,
+    "h": 85
+   },
+   "brake3": {
+    "file": "sprites/lamp_36_brake3.webp",
+    "x": 136,
+    "y": 91,
+    "w": 36,
+    "h": 38
+   }
+  },
+  "37": {
+   "head": {
+    "file": "sprites/lamp_37_head.webp",
+    "x": 506,
+    "y": 187,
+    "w": 73,
+    "h": 72
+   },
+   "indR": {
+    "file": "sprites/lamp_37_indR.webp",
+    "x": 72,
+    "y": 178,
+    "w": 490,
+    "h": 64
+   },
+   "tail_body": {
+    "file": "sprites/lamp_37_tail_body.webp",
+    "x": 55,
+    "y": 143,
+    "w": 83,
+    "h": 82
+   },
+   "brake3": {
+    "file": "sprites/lamp_37_brake3.webp",
+    "x": 139,
+    "y": 88,
+    "w": 33,
+    "h": 34
+   }
+  },
+  "38": {
+   "head": {
+    "file": "sprites/lamp_38_head.webp",
+    "x": 487,
+    "y": 190,
+    "w": 80,
+    "h": 78
+   },
+   "indR": {
+    "file": "sprites/lamp_38_indR.webp",
+    "x": 69,
+    "y": 173,
+    "w": 484,
+    "h": 71
+   },
+   "tail_body": {
+    "file": "sprites/lamp_38_tail_body.webp",
+    "x": 53,
+    "y": 141,
+    "w": 77,
+    "h": 76
+   },
+   "brake3": {
+    "file": "sprites/lamp_38_brake3.webp",
+    "x": 143,
+    "y": 84,
+    "w": 34,
+    "h": 33
+   }
+  },
+  "39": {
+   "head": {
+    "file": "sprites/lamp_39_head.webp",
+    "x": 466,
+    "y": 193,
+    "w": 85,
+    "h": 82
+   },
+   "indR": {
+    "file": "sprites/lamp_39_indR.webp",
+    "x": 71,
+    "y": 170,
+    "w": 469,
+    "h": 78
+   },
+   "tail_body": {
+    "file": "sprites/lamp_39_tail_body.webp",
+    "x": 55,
+    "y": 138,
+    "w": 70,
+    "h": 70
+   },
+   "brake3": {
+    "file": "sprites/lamp_39_brake3.webp",
+    "x": 148,
+    "y": 81,
+    "w": 36,
+    "h": 32
+   }
+  },
+  "40": {
+   "head": {
+    "file": "sprites/lamp_40_head.webp",
+    "x": 442,
+    "y": 196,
+    "w": 90,
+    "h": 86
+   },
+   "indR": {
+    "file": "sprites/lamp_40_indR.webp",
+    "x": 79,
+    "y": 170,
+    "w": 444,
+    "h": 87
+   },
+   "tail_body": {
+    "file": "sprites/lamp_40_tail_body.webp",
+    "x": 62,
+    "y": 137,
+    "w": 61,
+    "h": 60
+   },
+   "brake3": {
+    "file": "sprites/lamp_40_brake3.webp",
+    "x": 158,
+    "y": 78,
+    "w": 37,
+    "h": 30
+   }
+  },
+  "41": {
+   "head": {
+    "file": "sprites/lamp_41_head.webp",
+    "x": 415,
+    "y": 198,
+    "w": 94,
+    "h": 94
+   },
+   "indL": {
+    "file": "sprites/lamp_41_indL.webp",
+    "x": 542,
+    "y": 227,
+    "w": 13,
+    "h": 13
+   },
+   "indR": {
+    "file": "sprites/lamp_41_indR.webp",
+    "x": 347,
+    "y": 213,
+    "w": 155,
+    "h": 52
+   },
+   "tail_body": {
+    "file": "sprites/lamp_41_tail_body.webp",
+    "x": 74,
+    "y": 136,
+    "w": 47,
+    "h": 48
+   },
+   "brake3": {
+    "file": "sprites/lamp_41_brake3.webp",
+    "x": 169,
+    "y": 75,
+    "w": 39,
+    "h": 28
+   }
+  },
+  "42": {
+   "head": {
+    "file": "sprites/lamp_42_head.webp",
+    "x": 386,
+    "y": 201,
+    "w": 153,
+    "h": 100
+   },
+   "indL": {
+    "file": "sprites/lamp_42_indL.webp",
+    "x": 519,
+    "y": 222,
+    "w": 25,
+    "h": 29
+   },
+   "indR": {
+    "file": "sprites/lamp_42_indR.webp",
+    "x": 327,
+    "y": 214,
+    "w": 151,
+    "h": 57
+   },
+   "tail_body": {
+    "file": "sprites/lamp_42_tail_body.webp",
+    "x": 87,
+    "y": 136,
+    "w": 39,
+    "h": 40
+   },
+   "brake3": {
+    "file": "sprites/lamp_42_brake3.webp",
+    "x": 182,
+    "y": 73,
+    "w": 41,
+    "h": 26
+   }
+  },
+  "43": {
+   "head": {
+    "file": "sprites/lamp_43_head.webp",
+    "x": 355,
+    "y": 202,
+    "w": 182,
+    "h": 106
+   },
+   "indL": {
+    "file": "sprites/lamp_43_indL.webp",
+    "x": 495,
+    "y": 220,
+    "w": 34,
+    "h": 39
+   },
+   "indR": {
+    "file": "sprites/lamp_43_indR.webp",
+    "x": 304,
+    "y": 215,
+    "w": 147,
+    "h": 62
+   },
+   "tail_body": {
+    "file": "sprites/lamp_43_tail_body.webp",
+    "x": 102,
+    "y": 134,
+    "w": 34,
+    "h": 34
+   },
+   "brake3": {
+    "file": "sprites/lamp_43_brake3.webp",
+    "x": 196,
+    "y": 71,
+    "w": 44,
+    "h": 25
+   }
+  },
+  "44": {
+   "head": {
+    "file": "sprites/lamp_44_head.webp",
+    "x": 323,
+    "y": 203,
+    "w": 205,
+    "h": 112
+   },
+   "indL": {
+    "file": "sprites/lamp_44_indL.webp",
+    "x": 468,
+    "y": 221,
+    "w": 41,
+    "h": 45
+   },
+   "indR": {
+    "file": "sprites/lamp_44_indR.webp",
+    "x": 283,
+    "y": 215,
+    "w": 139,
+    "h": 66
+   },
+   "tail_body": {
+    "file": "sprites/lamp_44_tail_body.webp",
+    "x": 122,
+    "y": 131,
+    "w": 27,
+    "h": 28
+   },
+   "brake3": {
+    "file": "sprites/lamp_44_brake3.webp",
+    "x": 214,
+    "y": 69,
+    "w": 45,
+    "h": 23
+   }
+  },
+  "45": {
+   "head": {
+    "file": "sprites/lamp_45_head.webp",
+    "x": 292,
+    "y": 204,
+    "w": 220,
+    "h": 115
+   },
+   "indL": {
+    "file": "sprites/lamp_45_indL.webp",
+    "x": 440,
+    "y": 223,
+    "w": 47,
+    "h": 50
+   },
+   "indR": {
+    "file": "sprites/lamp_45_indR.webp",
+    "x": 262,
+    "y": 216,
+    "w": 130,
+    "h": 68
+   },
+   "tail_body": {
+    "file": "sprites/lamp_45_tail_body.webp",
+    "x": 145,
+    "y": 129,
+    "w": 20,
+    "h": 21
+   },
+   "brake3": {
+    "file": "sprites/lamp_45_brake3.webp",
+    "x": 233,
+    "y": 69,
+    "w": 47,
+    "h": 21
+   }
+  },
+  "46": {
+   "head": {
+    "file": "sprites/lamp_46_head.webp",
+    "x": 259,
+    "y": 203,
+    "w": 232,
+    "h": 118
+   },
+   "indL": {
+    "file": "sprites/lamp_46_indL.webp",
+    "x": 409,
+    "y": 225,
+    "w": 52,
+    "h": 54
+   },
+   "indR": {
+    "file": "sprites/lamp_46_indR.webp",
+    "x": 242,
+    "y": 215,
+    "w": 118,
+    "h": 71
+   },
+   "brake3": {
+    "file": "sprites/lamp_46_brake3.webp",
+    "x": 253,
+    "y": 67,
+    "w": 48,
+    "h": 20
+   }
+  },
+  "47": {
+   "head": {
+    "file": "sprites/lamp_47_head.webp",
+    "x": 229,
+    "y": 204,
+    "w": 239,
+    "h": 117
+   },
+   "indL": {
+    "file": "sprites/lamp_47_indL.webp",
+    "x": 377,
+    "y": 225,
+    "w": 56,
+    "h": 57
+   },
+   "indR": {
+    "file": "sprites/lamp_47_indR.webp",
+    "x": 224,
+    "y": 216,
+    "w": 105,
+    "h": 72
+   },
+   "brake3": {
+    "file": "sprites/lamp_47_brake3.webp",
+    "x": 273,
+    "y": 67,
+    "w": 49,
+    "h": 19
+   }
+  }
+ },
+ "patches": {
+  "0": {
+   "door_dside_f": {
+    "1": {
+     "file": "sprites/patch_00_door_dside_f_1.webp",
+     "x": 377,
+     "y": 88,
+     "w": 96,
+     "h": 196
+    },
+    "2": {
+     "file": "sprites/patch_00_door_dside_f_2.webp",
+     "x": 377,
+     "y": 88,
+     "w": 135,
+     "h": 196
+    },
+    "3": {
+     "file": "sprites/patch_00_door_dside_f_3.webp",
+     "x": 377,
+     "y": 88,
+     "w": 163,
+     "h": 196
+    }
+   },
+   "door_dside_r": {
+    "1": {
+     "file": "sprites/patch_00_door_dside_r_1.webp",
+     "x": 377,
+     "y": 79,
+     "w": 92,
+     "h": 178
+    },
+    "2": {
+     "file": "sprites/patch_00_door_dside_r_2.webp",
+     "x": 377,
+     "y": 79,
+     "w": 130,
+     "h": 178
+    },
+    "3": {
+     "file": "sprites/patch_00_door_dside_r_3.webp",
+     "x": 377,
+     "y": 79,
+     "w": 160,
+     "h": 178
+    }
+   },
+   "door_pside_f": {
+    "1": {
+     "file": "sprites/patch_00_door_pside_f_1.webp",
+     "x": 167,
+     "y": 88,
+     "w": 96,
+     "h": 196
+    },
+    "2": {
+     "file": "sprites/patch_00_door_pside_f_2.webp",
+     "x": 128,
+     "y": 88,
+     "w": 135,
+     "h": 196
+    },
+    "3": {
+     "file": "sprites/patch_00_door_pside_f_3.webp",
+     "x": 99,
+     "y": 88,
+     "w": 164,
+     "h": 196
+    }
+   },
+   "door_pside_r": {
+    "1": {
+     "file": "sprites/patch_00_door_pside_r_1.webp",
+     "x": 170,
+     "y": 79,
+     "w": 92,
+     "h": 178
+    },
+    "2": {
+     "file": "sprites/patch_00_door_pside_r_2.webp",
+     "x": 133,
+     "y": 79,
+     "w": 129,
+     "h": 178
+    },
+    "3": {
+     "file": "sprites/patch_00_door_pside_r_3.webp",
+     "x": 102,
+     "y": 79,
+     "w": 160,
+     "h": 178
+    }
+   },
+   "bonnet": {
+    "1": {
+     "file": "sprites/patch_00_bonnet_1.webp",
+     "x": 219,
+     "y": 144,
+     "w": 201,
+     "h": 120
+    },
+    "2": {
+     "file": "sprites/patch_00_bonnet_2.webp",
+     "x": 219,
+     "y": 144,
+     "w": 201,
+     "h": 120
+    },
+    "3": {
+     "file": "sprites/patch_00_bonnet_3.webp",
+     "x": 219,
+     "y": 144,
+     "w": 201,
+     "h": 120
+    }
+   },
+   "boot": {
+    "1": {
+     "file": "sprites/patch_00_boot_1.webp",
+     "x": 218,
+     "y": 69,
+     "w": 202,
+     "h": 104,
+     "lamps": {
+      "brake3": {
+       "file": "sprites/bootlamp_00_1_brake3.webp",
+       "x": 288,
+       "y": 50,
+       "w": 63,
+       "h": 41
+      }
+     }
+    },
+    "2": {
+     "file": "sprites/patch_00_boot_2.webp",
+     "x": 218,
+     "y": 43,
+     "w": 202,
+     "h": 130,
+     "lamps": {
+      "brake3": {
+       "file": "sprites/bootlamp_00_2_brake3.webp",
+       "x": 284,
+       "y": 39,
+       "w": 71,
+       "h": 54
+      }
+     }
+    },
+    "3": {
+     "file": "sprites/patch_00_boot_3.webp",
+     "x": 218,
+     "y": 12,
+     "w": 202,
+     "h": 161,
+     "lamps": {
+      "brake3": {
+       "file": "sprites/bootlamp_00_3_brake3.webp",
+       "x": 282,
+       "y": 33,
+       "w": 75,
+       "h": 60
+      }
+     }
+    }
+   }
+  },
+  "1": {
+   "door_dside_f": {
+    "1": {
+     "file": "sprites/patch_01_door_dside_f_1.webp",
+     "x": 378,
+     "y": 90,
+     "w": 95,
+     "h": 196
+    },
+    "2": {
+     "file": "sprites/patch_01_door_dside_f_2.webp",
+     "x": 378,
+     "y": 90,
+     "w": 131,
+     "h": 196
+    },
+    "3": {
+     "file": "sprites/patch_01_door_dside_f_3.webp",
+     "x": 378,
+     "y": 90,
+     "w": 155,
+     "h": 196
+    }
+   },
+   "door_dside_r": {
+    "1": {
+     "file": "sprites/patch_01_door_dside_r_1.webp",
+     "x": 381,
+     "y": 82,
+     "w": 105,
+     "h": 178
+    },
+    "2": {
+     "file": "sprites/patch_01_door_dside_r_2.webp",
+     "x": 381,
+     "y": 82,
+     "w": 140,
+     "h": 178
+    },
+    "3": {
+     "file": "sprites/patch_01_door_dside_r_3.webp",
+     "x": 381,
+     "y": 82,
+     "w": 167,
+     "h": 178
+    }
+   },
+   "door_pside_f": {
+    "1": {
+     "file": "sprites/patch_01_door_pside_f_1.webp",
+     "x": 170,
+     "y": 86,
+     "w": 98,
+     "h": 194
+    },
+    "2": {
+     "file": "sprites/patch_01_door_pside_f_2.webp",
+     "x": 128,
+     "y": 86,
+     "w": 140,
+     "h": 194
+    },
+    "3": {
+     "file": "sprites/patch_01_door_pside_f_3.webp",
+     "x": 96,
+     "y": 86,
+     "w": 172,
+     "h": 194
+    }
+   },
+   "door_pside_r": {
+    "1": {
+     "file": "sprites/patch_01_door_pside_r_1.webp",
+     "x": 187,
+     "y": 77,
+     "w": 89,
+     "h": 178
+    },
+    "2": {
+     "file": "sprites/patch_01_door_pside_r_2.webp",
+     "x": 151,
+     "y": 77,
+     "w": 125,
+     "h": 178
+    },
+    "3": {
+     "file": "sprites/patch_01_door_pside_r_3.webp",
+     "x": 117,
+     "y": 77,
+     "w": 159,
+     "h": 178
+    }
+   },
+   "bonnet": {
+    "1": {
+     "file": "sprites/patch_01_bonnet_1.webp",
+     "x": 200,
+     "y": 143,
+     "w": 202,
+     "h": 121
+    },
+    "2": {
+     "file": "sprites/patch_01_bonnet_2.webp",
+     "x": 200,
+     "y": 143,
+     "w": 202,
+     "h": 121
+    },
+    "3": {
+     "file": "sprites/patch_01_bonnet_3.webp",
+     "x": 200,
+     "y": 143,
+     "w": 202,
+     "h": 121
+    }
+   },
+   "boot": {
+    "1": {
+     "file": "sprites/patch_01_boot_1.webp",
+     "x": 246,
+     "y": 69,
+     "w": 202,
+     "h": 105,
+     "lamps": {
+      "brake3": {
+       "file": "sprites/bootlamp_01_1_brake3.webp",
+       "x": 311,
+       "y": 50,
+       "w": 62,
+       "h": 41
+      }
+     }
+    },
+    "2": {
+     "file": "sprites/patch_01_boot_2.webp",
+     "x": 246,
+     "y": 43,
+     "w": 202,
+     "h": 131,
+     "lamps": {
+      "brake3": {
+       "file": "sprites/bootlamp_01_2_brake3.webp",
+       "x": 307,
+       "y": 39,
+       "w": 69,
+       "h": 54
+      }
+     }
+    },
+    "3": {
+     "file": "sprites/patch_01_boot_3.webp",
+     "x": 246,
+     "y": 12,
+     "w": 202,
+     "h": 162,
+     "lamps": {
+      "brake3": {
+       "file": "sprites/bootlamp_01_3_brake3.webp",
+       "x": 304,
+       "y": 34,
+       "w": 74,
+       "h": 59
+      }
+     }
+    }
+   }
+  },
+  "2": {
+   "door_dside_f": {
+    "1": {
+     "file": "sprites/patch_02_door_dside_f_1.webp",
+     "x": 370,
+     "y": 92,
+     "w": 104,
+     "h": 197
+    },
+    "2": {
+     "file": "sprites/patch_02_door_dside_f_2.webp",
+     "x": 370,
+     "y": 92,
+     "w": 132,
+     "h": 197
+    },
+    "3": {
+     "file": "sprites/patch_02_door_dside_f_3.webp",
+     "x": 370,
+     "y": 92,
+     "w": 154,
+     "h": 197
+    }
+   },
+   "door_dside_r": {
+    "1": {
+     "file": "sprites/patch_02_door_dside_r_1.webp",
+     "x": 383,
+     "y": 84,
+     "w": 117,
+     "h": 178
+    },
+    "2": {
+     "file": "sprites/patch_02_door_dside_r_2.webp",
+     "x": 383,
+     "y": 84,
+     "w": 150,
+     "h": 178
+    },
+    "3": {
+     "file": "sprites/patch_02_door_dside_r_3.webp",
+     "x": 383,
+     "y": 84,
+     "w": 172,
+     "h": 178
+    }
+   },
+   "door_pside_f": {
+    "1": {
+     "file": "sprites/patch_02_door_pside_f_1.webp",
+     "x": 163,
+     "y": 85,
+     "w": 111,
+     "h": 193
+    },
+    "2": {
+     "file": "sprites/patch_02_door_pside_f_2.webp",
+     "x": 131,
+     "y": 85,
+     "w": 143,
+     "h": 193
+    },
+    "3": {
+     "file": "sprites/patch_02_door_pside_f_3.webp",
+     "x": 95,
+     "y": 85,
+     "w": 179,
+     "h": 193
+    }
+   },
+   "door_pside_r": {
+    "1": {
+     "file": "sprites/patch_02_door_pside_r_1.webp",
+     "x": 165,
+     "y": 74,
+     "w": 129,
+     "h": 178
+    },
+    "2": {
+     "file": "sprites/patch_02_door_pside_r_2.webp",
+     "x": 165,
+     "y": 74,
+     "w": 129,
+     "h": 178
+    },
+    "3": {
+     "file": "sprites/patch_02_door_pside_r_3.webp",
+     "x": 135,
+     "y": 74,
+     "w": 159,
+     "h": 178
+    }
+   },
+   "bonnet": {
+    "1": {
+     "file": "sprites/patch_02_bonnet_1.webp",
+     "x": 173,
+     "y": 142,
+     "w": 210,
+     "h": 121
+    },
+    "2": {
+     "file": "sprites/patch_02_bonnet_2.webp",
+     "x": 173,
+     "y": 142,
+     "w": 210,
+     "h": 121
+    },
+    "3": {
+     "file": "sprites/patch_02_bonnet_3.webp",
+     "x": 173,
+     "y": 142,
+     "w": 210,
+     "h": 121
+    }
+   },
+   "boot": {
+    "1": {
+     "file": "sprites/patch_02_boot_1.webp",
+     "x": 274,
+     "y": 69,
+     "w": 197,
+     "h": 107,
+     "lamps": {
+      "rev": {
+       "file": "sprites/bootlamp_02_1_rev.webp",
+       "x": 437,
+       "y": 101,
+       "w": 14,
+       "h": 14
+      },
+      "brake3": {
+       "file": "sprites/bootlamp_02_1_brake3.webp",
+       "x": 332,
+       "y": 51,
+       "w": 61,
+       "h": 41
+      }
+     }
+    },
+    "2": {
+     "file": "sprites/patch_02_boot_2.webp",
+     "x": 274,
+     "y": 44,
+     "w": 197,
+     "h": 132,
+     "lamps": {
+      "brake3": {
+       "file": "sprites/bootlamp_02_2_brake3.webp",
+       "x": 327,
+       "y": 41,
+       "w": 69,
+       "h": 53
+      }
+     }
+    },
+    "3": {
+     "file": "sprites/patch_02_boot_3.webp",
+     "x": 274,
+     "y": 13,
+     "w": 197,
+     "h": 163,
+     "lamps": {
+      "brake3": {
+       "file": "sprites/bootlamp_02_3_brake3.webp",
+       "x": 324,
+       "y": 35,
+       "w": 73,
+       "h": 59
+      }
+     }
+    }
+   }
+  },
+  "3": {
+   "door_dside_f": {
+    "1": {
+     "file": "sprites/patch_03_door_dside_f_1.webp",
+     "x": 354,
+     "y": 94,
+     "w": 140,
+     "h": 196
+    },
+    "2": {
+     "file": "sprites/patch_03_door_dside_f_2.webp",
+     "x": 354,
+     "y": 94,
+     "w": 140,
+     "h": 196
+    },
+    "3": {
+     "file": "sprites/patch_03_door_dside_f_3.webp",
+     "x": 354,
+     "y": 94,
+     "w": 159,
+     "h": 196
+    }
+   },
+   "door_dside_r": {
+    "1": {
+     "file": "sprites/patch_03_door_dside_r_1.webp",
+     "x": 386,
+     "y": 86,
+     "w": 126,
+     "h": 179
+    },
+    "2": {
+     "file": "sprites/patch_03_door_dside_r_2.webp",
+     "x": 386,
+     "y": 86,
+     "w": 156,
+     "h": 179
+    },
+    "3": {
+     "file": "sprites/patch_03_door_dside_r_3.webp",
+     "x": 386,
+     "y": 86,
+     "w": 174,
+     "h": 179
+    }
+   },
+   "door_pside_f": {
+    "1": {
+     "file": "sprites/patch_03_door_pside_f_1.webp",
+     "x": 142,
+     "y": 83,
+     "w": 140,
+     "h": 191
+    },
+    "2": {
+     "file": "sprites/patch_03_door_pside_f_2.webp",
+     "x": 138,
+     "y": 83,
+     "w": 144,
+     "h": 191
+    },
+    "3": {
+     "file": "sprites/patch_03_door_pside_f_3.webp",
+     "x": 99,
+     "y": 83,
+     "w": 183,
+     "h": 191
+    }
+   },
+   "door_pside_r": {
+    "1": {
+     "file": "sprites/patch_03_door_pside_r_1.webp",
+     "x": 144,
+     "y": 74,
+     "w": 170,
+     "h": 176
+    },
+    "2": {
+     "file": "sprites/patch_03_door_pside_r_2.webp",
+     "x": 144,
+     "y": 74,
+     "w": 170,
+     "h": 176
+    },
+    "3": {
+     "file": "sprites/patch_03_door_pside_r_3.webp",
+     "x": 144,
+     "y": 74,
+     "w": 170,
+     "h": 176
+    }
+   },
+   "bonnet": {
+    "1": {
+     "file": "sprites/patch_03_bonnet_1.webp",
+     "x": 147,
+     "y": 139,
+     "w": 215,
+     "h": 122
+    },
+    "2": {
+     "file": "sprites/patch_03_bonnet_2.webp",
+     "x": 147,
+     "y": 139,
+     "w": 215,
+     "h": 122
+    },
+    "3": {
+     "file": "sprites/patch_03_bonnet_3.webp",
+     "x": 147,
+     "y": 139,
+     "w": 215,
+     "h": 122
+    }
+   },
+   "boot": {
+    "1": {
+     "file": "sprites/patch_03_boot_1.webp",
+     "x": 302,
+     "y": 71,
+     "w": 191,
+     "h": 109,
+     "lamps": {
+      "brake3": {
+       "file": "sprites/bootlamp_03_1_brake3.webp",
+       "x": 353,
+       "y": 53,
+       "w": 60,
+       "h": 41
+      }
+     }
+    },
+    "2": {
+     "file": "sprites/patch_03_boot_2.webp",
+     "x": 302,
+     "y": 46,
+     "w": 191,
+     "h": 134,
+     "lamps": {
+      "brake3": {
+       "file": "sprites/bootlamp_03_2_brake3.webp",
+       "x": 349,
+       "y": 43,
+       "w": 67,
+       "h": 53
+      }
+     }
+    },
+    "3": {
+     "file": "sprites/patch_03_boot_3.webp",
+     "x": 302,
+     "y": 15,
+     "w": 191,
+     "h": 165,
+     "lamps": {
+      "brake3": {
+       "file": "sprites/bootlamp_03_3_brake3.webp",
+       "x": 345,
+       "y": 37,
+       "w": 72,
+       "h": 59
+      }
+     }
+    }
+   }
+  },
+  "4": {
+   "door_dside_f": {
+    "1": {
+     "file": "sprites/patch_04_door_dside_f_1.webp",
+     "x": 337,
+     "y": 96,
+     "w": 174,
+     "h": 195
+    },
+    "2": {
+     "file": "sprites/patch_04_door_dside_f_2.webp",
+     "x": 337,
+     "y": 96,
+     "w": 174,
+     "h": 195
+    },
+    "3": {
+     "file": "sprites/patch_04_door_dside_f_3.webp",
+     "x": 337,
+     "y": 96,
+     "w": 174,
+     "h": 195
+    }
+   },
+   "door_dside_r": {
+    "1": {
+     "file": "sprites/patch_04_door_dside_r_1.webp",
+     "x": 386,
+     "y": 90,
+     "w": 135,
+     "h": 178
+    },
+    "2": {
+     "file": "sprites/patch_04_door_dside_r_2.webp",
+     "x": 386,
+     "y": 90,
+     "w": 161,
+     "h": 178
+    },
+    "3": {
+     "file": "sprites/patch_04_door_dside_r_3.webp",
+     "x": 386,
+     "y": 90,
+     "w": 173,
+     "h": 178
+    }
+   },
+   "door_pside_f": {
+    "1": {
+     "file": "sprites/patch_04_door_pside_f_1.webp",
+     "x": 121,
+     "y": 82,
+     "w": 168,
+     "h": 188
+    },
+    "2": {
+     "file": "sprites/patch_04_door_pside_f_2.webp",
+     "x": 121,
+     "y": 82,
+     "w": 168,
+     "h": 188
+    },
+    "3": {
+     "file": "sprites/patch_04_door_pside_f_3.webp",
+     "x": 106,
+     "y": 82,
+     "w": 183,
+     "h": 188
+    }
+   },
+   "door_pside_r": {
+    "1": {
+     "file": "sprites/patch_04_door_pside_r_1.webp",
+     "x": 166,
+     "y": 73,
+     "w": 170,
+     "h": 174
+    },
+    "2": {
+     "file": "sprites/patch_04_door_pside_r_2.webp",
+     "x": 166,
+     "y": 73,
+     "w": 170,
+     "h": 174
+    },
+    "3": {
+     "file": "sprites/patch_04_door_pside_r_3.webp",
+     "x": 166,
+     "y": 73,
+     "w": 170,
+     "h": 174
+    }
+   },
+   "bonnet": {
+    "1": {
+     "file": "sprites/patch_04_bonnet_1.webp",
+     "x": 125,
+     "y": 135,
+     "w": 218,
+     "h": 124
+    },
+    "2": {
+     "file": "sprites/patch_04_bonnet_2.webp",
+     "x": 125,
+     "y": 135,
+     "w": 218,
+     "h": 124
+    },
+    "3": {
+     "file": "sprites/patch_04_bonnet_3.webp",
+     "x": 125,
+     "y": 135,
+     "w": 218,
+     "h": 124
+    }
+   },
+   "boot": {
+    "1": {
+     "file": "sprites/patch_04_boot_1.webp",
+     "x": 327,
+     "y": 71,
+     "w": 186,
+     "h": 113,
+     "lamps": {
+      "brake3": {
+       "file": "sprites/bootlamp_04_1_brake3.webp",
+       "x": 374,
+       "y": 55,
+       "w": 58,
+       "h": 41
+      }
+     }
+    },
+    "2": {
+     "file": "sprites/patch_04_boot_2.webp",
+     "x": 327,
+     "y": 48,
+     "w": 190,
+     "h": 136,
+     "lamps": {
+      "brake3": {
+       "file": "sprites/bootlamp_04_2_brake3.webp",
+       "x": 369,
+       "y": 45,
+       "w": 65,
+       "h": 53
+      }
+     }
+    },
+    "3": {
+     "file": "sprites/patch_04_boot_3.webp",
+     "x": 327,
+     "y": 17,
+     "w": 190,
+     "h": 167,
+     "lamps": {
+      "brake3": {
+       "file": "sprites/bootlamp_04_3_brake3.webp",
+       "x": 365,
+       "y": 39,
+       "w": 69,
+       "h": 58
+      }
+     }
+    }
+   }
+  },
+  "5": {
+   "door_dside_f": {
+    "1": {
+     "file": "sprites/patch_05_door_dside_f_1.webp",
+     "x": 318,
+     "y": 98,
+     "w": 177,
+     "h": 197
+    },
+    "2": {
+     "file": "sprites/patch_05_door_dside_f_2.webp",
+     "x": 318,
+     "y": 98,
+     "w": 177,
+     "h": 197
+    },
+    "3": {
+     "file": "sprites/patch_05_door_dside_f_3.webp",
+     "x": 318,
+     "y": 98,
+     "w": 177,
+     "h": 197
+    }
+   },
+   "door_dside_r": {
+    "1": {
+     "file": "sprites/patch_05_door_dside_r_1.webp",
+     "x": 385,
+     "y": 92,
+     "w": 147,
+     "h": 180
+    },
+    "2": {
+     "file": "sprites/patch_05_door_dside_r_2.webp",
+     "x": 385,
+     "y": 92,
+     "w": 163,
+     "h": 180
+    },
+    "3": {
+     "file": "sprites/patch_05_door_dside_r_3.webp",
+     "x": 385,
+     "y": 92,
+     "w": 170,
+     "h": 180
+    }
+   },
+   "door_pside_f": {
+    "1": {
+     "file": "sprites/patch_05_door_pside_f_1.webp",
+     "x": 106,
+     "y": 83,
+     "w": 192,
+     "h": 185
+    },
+    "2": {
+     "file": "sprites/patch_05_door_pside_f_2.webp",
+     "x": 106,
+     "y": 82,
+     "w": 192,
+     "h": 186
+    },
+    "3": {
+     "file": "sprites/patch_05_door_pside_f_3.webp",
+     "x": 106,
+     "y": 81,
+     "w": 192,
+     "h": 187
+    }
+   },
+   "door_pside_r": {
+    "1": {
+     "file": "sprites/patch_05_door_pside_r_1.webp",
+     "x": 191,
+     "y": 74,
+     "w": 168,
+     "h": 172
+    },
+    "2": {
+     "file": "sprites/patch_05_door_pside_r_2.webp",
+     "x": 191,
+     "y": 74,
+     "w": 168,
+     "h": 172
+    },
+    "3": {
+     "file": "sprites/patch_05_door_pside_r_3.webp",
+     "x": 191,
+     "y": 74,
+     "w": 168,
+     "h": 172
+    }
+   },
+   "bonnet": {
+    "1": {
+     "file": "sprites/patch_05_bonnet_1.webp",
+     "x": 106,
+     "y": 130,
+     "w": 216,
+     "h": 126
+    },
+    "2": {
+     "file": "sprites/patch_05_bonnet_2.webp",
+     "x": 106,
+     "y": 130,
+     "w": 216,
+     "h": 126
+    },
+    "3": {
+     "file": "sprites/patch_05_bonnet_3.webp",
+     "x": 106,
+     "y": 130,
+     "w": 216,
+     "h": 126
+    }
+   },
+   "boot": {
+    "1": {
+     "file": "sprites/patch_05_boot_1.webp",
+     "x": 349,
+     "y": 74,
+     "w": 185,
+     "h": 115,
+     "lamps": {
+      "brake3": {
+       "file": "sprites/bootlamp_05_1_brake3.webp",
+       "x": 393,
+       "y": 57,
+       "w": 56,
+       "h": 41
+      }
+     }
+    },
+    "2": {
+     "file": "sprites/patch_05_boot_2.webp",
+     "x": 349,
+     "y": 51,
+     "w": 193,
+     "h": 138,
+     "lamps": {
+      "brake3": {
+       "file": "sprites/bootlamp_05_2_brake3.webp",
+       "x": 388,
+       "y": 47,
+       "w": 63,
+       "h": 52
+      }
+     }
+    },
+    "3": {
+     "file": "sprites/patch_05_boot_3.webp",
+     "x": 349,
+     "y": 20,
+     "w": 193,
+     "h": 169,
+     "lamps": {
+      "brake3": {
+       "file": "sprites/bootlamp_05_3_brake3.webp",
+       "x": 385,
+       "y": 42,
+       "w": 66,
+       "h": 56
+      }
+     }
+    }
+   }
+  },
+  "6": {
+   "door_dside_f": {
+    "1": {
+     "file": "sprites/patch_06_door_dside_f_1.webp",
+     "x": 300,
+     "y": 100,
+     "w": 176,
+     "h": 199
+    },
+    "2": {
+     "file": "sprites/patch_06_door_dside_f_2.webp",
+     "x": 300,
+     "y": 100,
+     "w": 176,
+     "h": 199
+    },
+    "3": {
+     "file": "sprites/patch_06_door_dside_f_3.webp",
+     "x": 300,
+     "y": 100,
+     "w": 176,
+     "h": 199
+    }
+   },
+   "door_dside_r": {
+    "1": {
+     "file": "sprites/patch_06_door_dside_r_1.webp",
+     "x": 382,
+     "y": 95,
+     "w": 164,
+     "h": 182
+    },
+    "2": {
+     "file": "sprites/patch_06_door_dside_r_2.webp",
+     "x": 382,
+     "y": 95,
+     "w": 164,
+     "h": 182
+    },
+    "3": {
+     "file": "sprites/patch_06_door_dside_r_3.webp",
+     "x": 382,
+     "y": 95,
+     "w": 165,
+     "h": 182
+    }
+   },
+   "door_pside_f": {
+    "1": {
+     "file": "sprites/patch_06_door_pside_f_1.webp",
+     "x": 121,
+     "y": 82,
+     "w": 187,
+     "h": 182
+    },
+    "2": {
+     "file": "sprites/patch_06_door_pside_f_2.webp",
+     "x": 121,
+     "y": 78,
+     "w": 187,
+     "h": 186
+    },
+    "3": {
+     "file": "sprites/patch_06_door_pside_f_3.webp",
+     "x": 121,
+     "y": 76,
+     "w": 187,
+     "h": 188
+    }
+   },
+   "door_pside_r": {
+    "1": {
+     "file": "sprites/patch_06_door_pside_r_1.webp",
+     "x": 218,
+     "y": 75,
+     "w": 163,
+     "h": 169
+    },
+    "2": {
+     "file": "sprites/patch_06_door_pside_r_2.webp",
+     "x": 218,
+     "y": 75,
+     "w": 163,
+     "h": 169
+    },
+    "3": {
+     "file": "sprites/patch_06_door_pside_r_3.webp",
+     "x": 218,
+     "y": 74,
+     "w": 163,
+     "h": 170
+    }
+   },
+   "bonnet": {
+    "1": {
+     "file": "sprites/patch_06_bonnet_1.webp",
+     "x": 90,
+     "y": 125,
+     "w": 211,
+     "h": 129
+    },
+    "2": {
+     "file": "sprites/patch_06_bonnet_2.webp",
+     "x": 90,
+     "y": 125,
+     "w": 211,
+     "h": 129
+    },
+    "3": {
+     "file": "sprites/patch_06_bonnet_3.webp",
+     "x": 90,
+     "y": 125,
+     "w": 211,
+     "h": 129
+    }
+   },
+   "boot": {
+    "1": {
+     "file": "sprites/patch_06_boot_1.webp",
+     "x": 370,
+     "y": 76,
+     "w": 183,
+     "h": 118,
+     "lamps": {
+      "brake3": {
+       "file": "sprites/bootlamp_06_1_brake3.webp",
+       "x": 410,
+       "y": 60,
+       "w": 53,
+       "h": 41
+      }
+     }
+    },
+    "2": {
+     "file": "sprites/patch_06_boot_2.webp",
+     "x": 370,
+     "y": 54,
+     "w": 193,
+     "h": 140,
+     "lamps": {
+      "brake3": {
+       "file": "sprites/bootlamp_06_2_brake3.webp",
+       "x": 407,
+       "y": 52,
+       "w": 59,
+       "h": 50
+      }
+     }
+    },
+    "3": {
+     "file": "sprites/patch_06_boot_3.webp",
+     "x": 370,
+     "y": 23,
+     "w": 193,
+     "h": 171,
+     "lamps": {
+      "brake3": {
+       "file": "sprites/bootlamp_06_3_brake3.webp",
+       "x": 402,
+       "y": 45,
+       "w": 63,
+       "h": 55
+      }
+     }
+    }
+   }
+  },
+  "7": {
+   "door_dside_f": {
+    "1": {
+     "file": "sprites/patch_07_door_dside_f_1.webp",
+     "x": 282,
+     "y": 102,
+     "w": 173,
+     "h": 198
+    },
+    "2": {
+     "file": "sprites/patch_07_door_dside_f_2.webp",
+     "x": 282,
+     "y": 102,
+     "w": 173,
+     "h": 198
+    },
+    "3": {
+     "file": "sprites/patch_07_door_dside_f_3.webp",
+     "x": 282,
+     "y": 102,
+     "w": 173,
+     "h": 198
+    }
+   },
+   "door_dside_r": {
+    "1": {
+     "file": "sprites/patch_07_door_dside_r_1.webp",
+     "x": 378,
+     "y": 98,
+     "w": 168,
+     "h": 182
+    },
+    "2": {
+     "file": "sprites/patch_07_door_dside_r_2.webp",
+     "x": 378,
+     "y": 98,
+     "w": 168,
+     "h": 182
+    },
+    "3": {
+     "file": "sprites/patch_07_door_dside_r_3.webp",
+     "x": 378,
+     "y": 98,
+     "w": 168,
+     "h": 182
+    }
+   },
+   "door_pside_f": {
+    "1": {
+     "file": "sprites/patch_07_door_pside_f_1.webp",
+     "x": 133,
+     "y": 82,
+     "w": 185,
+     "h": 178
+    },
+    "2": {
+     "file": "sprites/patch_07_door_pside_f_2.webp",
+     "x": 133,
+     "y": 76,
+     "w": 185,
+     "h": 184
+    },
+    "3": {
+     "file": "sprites/patch_07_door_pside_f_3.webp",
+     "x": 133,
+     "y": 73,
+     "w": 185,
+     "h": 187
+    }
+   },
+   "door_pside_r": {
+    "1": {
+     "file": "sprites/patch_07_door_pside_r_1.webp",
+     "x": 247,
+     "y": 75,
+     "w": 156,
+     "h": 163
+    },
+    "2": {
+     "file": "sprites/patch_07_door_pside_r_2.webp",
+     "x": 247,
+     "y": 75,
+     "w": 156,
+     "h": 163
+    },
+    "3": {
+     "file": "sprites/patch_07_door_pside_r_3.webp",
+     "x": 247,
+     "y": 73,
+     "w": 156,
+     "h": 165
+    }
+   },
+   "bonnet": {
+    "1": {
+     "file": "sprites/patch_07_bonnet_1.webp",
+     "x": 78,
+     "y": 119,
+     "w": 204,
+     "h": 130
+    },
+    "2": {
+     "file": "sprites/patch_07_bonnet_2.webp",
+     "x": 78,
+     "y": 119,
+     "w": 204,
+     "h": 130
+    },
+    "3": {
+     "file": "sprites/patch_07_bonnet_3.webp",
+     "x": 78,
+     "y": 119,
+     "w": 204,
+     "h": 130
+    }
+   },
+   "boot": {
+    "1": {
+     "file": "sprites/patch_07_boot_1.webp",
+     "x": 390,
+     "y": 78,
+     "w": 179,
+     "h": 122,
+     "lamps": {
+      "brake3": {
+       "file": "sprites/bootlamp_07_1_brake3.webp",
+       "x": 426,
+       "y": 64,
+       "w": 49,
+       "h": 41
+      }
+     }
+    },
+    "2": {
+     "file": "sprites/patch_07_boot_2.webp",
+     "x": 390,
+     "y": 58,
+     "w": 191,
+     "h": 142,
+     "lamps": {
+      "brake3": {
+       "file": "sprites/bootlamp_07_2_brake3.webp",
+       "x": 422,
+       "y": 56,
+       "w": 55,
+       "h": 48
+      }
+     }
+    },
+    "3": {
+     "file": "sprites/patch_07_boot_3.webp",
+     "x": 390,
+     "y": 27,
+     "w": 190,
+     "h": 173,
+     "lamps": {
+      "brake3": {
+       "file": "sprites/bootlamp_07_3_brake3.webp",
+       "x": 417,
+       "y": 50,
+       "w": 60,
+       "h": 53
+      }
+     }
+    }
+   }
+  },
+  "8": {
+   "door_dside_f": {
+    "1": {
+     "file": "sprites/patch_08_door_dside_f_1.webp",
+     "x": 264,
+     "y": 104,
+     "w": 168,
+     "h": 190
+    },
+    "2": {
+     "file": "sprites/patch_08_door_dside_f_2.webp",
+     "x": 264,
+     "y": 104,
+     "w": 168,
+     "h": 190
+    },
+    "3": {
+     "file": "sprites/patch_08_door_dside_f_3.webp",
+     "x": 264,
+     "y": 104,
+     "w": 168,
+     "h": 190
+    }
+   },
+   "door_dside_r": {
+    "1": {
+     "file": "sprites/patch_08_door_dside_r_1.webp",
+     "x": 374,
+     "y": 102,
+     "w": 158,
+     "h": 183
+    },
+    "2": {
+     "file": "sprites/patch_08_door_dside_r_2.webp",
+     "x": 374,
+     "y": 102,
+     "w": 158,
+     "h": 183
+    },
+    "3": {
+     "file": "sprites/patch_08_door_dside_r_3.webp",
+     "x": 374,
+     "y": 102,
+     "w": 158,
+     "h": 183
+    }
+   },
+   "door_pside_f": {
+    "1": {
+     "file": "sprites/patch_08_door_pside_f_1.webp",
+     "x": 141,
+     "y": 80,
+     "w": 187,
+     "h": 175
+    },
+    "2": {
+     "file": "sprites/patch_08_door_pside_f_2.webp",
+     "x": 141,
+     "y": 73,
+     "w": 187,
+     "h": 182
+    },
+    "3": {
+     "file": "sprites/patch_08_door_pside_f_3.webp",
+     "x": 141,
+     "y": 68,
+     "w": 187,
+     "h": 187
+    }
+   },
+   "door_pside_r": {
+    "1": {
+     "file": "sprites/patch_08_door_pside_r_1.webp",
+     "x": 274,
+     "y": 77,
+     "w": 150,
+     "h": 152
+    },
+    "2": {
+     "file": "sprites/patch_08_door_pside_r_2.webp",
+     "x": 274,
+     "y": 76,
+     "w": 150,
+     "h": 153
+    },
+    "3": {
+     "file": "sprites/patch_08_door_pside_r_3.webp",
+     "x": 274,
+     "y": 72,
+     "w": 150,
+     "h": 157
+    }
+   },
+   "bonnet": {
+    "1": {
+     "file": "sprites/patch_08_bonnet_1.webp",
+     "x": 68,
+     "y": 113,
+     "w": 195,
+     "h": 132
+    },
+    "2": {
+     "file": "sprites/patch_08_bonnet_2.webp",
+     "x": 68,
+     "y": 113,
+     "w": 195,
+     "h": 132
+    },
+    "3": {
+     "file": "sprites/patch_08_bonnet_3.webp",
+     "x": 68,
+     "y": 113,
+     "w": 195,
+     "h": 132
+    }
+   },
+   "boot": {
+    "1": {
+     "file": "sprites/patch_08_boot_1.webp",
+     "x": 409,
+     "y": 82,
+     "w": 173,
+     "h": 124,
+     "lamps": {
+      "brake3": {
+       "file": "sprites/bootlamp_08_1_brake3.webp",
+       "x": 440,
+       "y": 68,
+       "w": 46,
+       "h": 40
+      }
+     }
+    },
+    "2": {
+     "file": "sprites/patch_08_boot_2.webp",
+     "x": 409,
+     "y": 63,
+     "w": 185,
+     "h": 143,
+     "lamps": {
+      "brake3": {
+       "file": "sprites/bootlamp_08_2_brake3.webp",
+       "x": 436,
+       "y": 60,
+       "w": 51,
+       "h": 46
+      }
+     }
+    },
+    "3": {
+     "file": "sprites/patch_08_boot_3.webp",
+     "x": 409,
+     "y": 32,
+     "w": 185,
+     "h": 174,
+     "lamps": {
+      "brake3": {
+       "file": "sprites/bootlamp_08_3_brake3.webp",
+       "x": 431,
+       "y": 54,
+       "w": 56,
+       "h": 52
+      }
+     }
+    }
+   }
+  },
+  "9": {
+   "door_dside_f": {
+    "1": {
+     "file": "sprites/patch_09_door_dside_f_1.webp",
+     "x": 247,
+     "y": 106,
+     "w": 159,
+     "h": 187
+    },
+    "2": {
+     "file": "sprites/patch_09_door_dside_f_2.webp",
+     "x": 247,
+     "y": 106,
+     "w": 159,
+     "h": 187
+    },
+    "3": {
+     "file": "sprites/patch_09_door_dside_f_3.webp",
+     "x": 247,
+     "y": 106,
+     "w": 159,
+     "h": 188
+    }
+   },
+   "door_dside_r": {
+    "1": {
+     "file": "sprites/patch_09_door_dside_r_1.webp",
+     "x": 368,
+     "y": 104,
+     "w": 145,
+     "h": 185
+    },
+    "2": {
+     "file": "sprites/patch_09_door_dside_r_2.webp",
+     "x": 368,
+     "y": 104,
+     "w": 145,
+     "h": 185
+    },
+    "3": {
+     "file": "sprites/patch_09_door_dside_r_3.webp",
+     "x": 368,
+     "y": 104,
+     "w": 145,
+     "h": 185
+    }
+   },
+   "door_pside_f": {
+    "1": {
+     "file": "sprites/patch_09_door_pside_f_1.webp",
+     "x": 153,
+     "y": 80,
+     "w": 185,
+     "h": 171
+    },
+    "2": {
+     "file": "sprites/patch_09_door_pside_f_2.webp",
+     "x": 153,
+     "y": 72,
+     "w": 185,
+     "h": 179
+    },
+    "3": {
+     "file": "sprites/patch_09_door_pside_f_3.webp",
+     "x": 153,
+     "y": 67,
+     "w": 185,
+     "h": 184
+    }
+   },
+   "door_pside_r": {
+    "1": {
+     "file": "sprites/patch_09_door_pside_r_1.webp",
+     "x": 289,
+     "y": 79,
+     "w": 154,
+     "h": 156
+    },
+    "2": {
+     "file": "sprites/patch_09_door_pside_r_2.webp",
+     "x": 289,
+     "y": 77,
+     "w": 154,
+     "h": 158
+    },
+    "3": {
+     "file": "sprites/patch_09_door_pside_r_3.webp",
+     "x": 289,
+     "y": 73,
+     "w": 154,
+     "h": 162
+    }
+   },
+   "bonnet": {
+    "1": {
+     "file": "sprites/patch_09_bonnet_1.webp",
+     "x": 61,
+     "y": 110,
+     "w": 186,
+     "h": 129
+    },
+    "2": {
+     "file": "sprites/patch_09_bonnet_2.webp",
+     "x": 61,
+     "y": 110,
+     "w": 186,
+     "h": 129
+    },
+    "3": {
+     "file": "sprites/patch_09_bonnet_3.webp",
+     "x": 61,
+     "y": 110,
+     "w": 186,
+     "h": 129
+    }
+   },
+   "boot": {
+    "1": {
+     "file": "sprites/patch_09_boot_1.webp",
+     "x": 425,
+     "y": 84,
+     "w": 164,
+     "h": 128,
+     "lamps": {
+      "brake3": {
+       "file": "sprites/bootlamp_09_1_brake3.webp",
+       "x": 452,
+       "y": 73,
+       "w": 43,
+       "h": 39
+      }
+     }
+    },
+    "2": {
+     "file": "sprites/patch_09_boot_2.webp",
+     "x": 425,
+     "y": 68,
+     "w": 178,
+     "h": 144,
+     "lamps": {
+      "brake3": {
+       "file": "sprites/bootlamp_09_2_brake3.webp",
+       "x": 448,
+       "y": 65,
+       "w": 46,
+       "h": 44
+      }
+     }
+    },
+    "3": {
+     "file": "sprites/patch_09_boot_3.webp",
+     "x": 425,
+     "y": 36,
+     "w": 178,
+     "h": 176,
+     "lamps": {
+      "brake3": {
+       "file": "sprites/bootlamp_09_3_brake3.webp",
+       "x": 443,
+       "y": 59,
+       "w": 52,
+       "h": 50
+      }
+     }
+    }
+   }
+  },
+  "10": {
+   "door_dside_f": {
+    "1": {
+     "file": "sprites/patch_10_door_dside_f_1.webp",
+     "x": 230,
+     "y": 107,
+     "w": 155,
+     "h": 183
+    },
+    "2": {
+     "file": "sprites/patch_10_door_dside_f_2.webp",
+     "x": 230,
+     "y": 107,
+     "w": 155,
+     "h": 183
+    },
+    "3": {
+     "file": "sprites/patch_10_door_dside_f_3.webp",
+     "x": 230,
+     "y": 107,
+     "w": 155,
+     "h": 188
+    }
+   },
+   "door_dside_r": {
+    "1": {
+     "file": "sprites/patch_10_door_dside_r_1.webp",
+     "x": 358,
+     "y": 106,
+     "w": 150,
+     "h": 186
+    },
+    "2": {
+     "file": "sprites/patch_10_door_dside_r_2.webp",
+     "x": 358,
+     "y": 106,
+     "w": 150,
+     "h": 186
+    },
+    "3": {
+     "file": "sprites/patch_10_door_dside_r_3.webp",
+     "x": 358,
+     "y": 106,
+     "w": 150,
+     "h": 186
+    }
+   },
+   "door_pside_f": {
+    "1": {
+     "file": "sprites/patch_10_door_pside_f_1.webp",
+     "x": 166,
+     "y": 80,
+     "w": 182,
+     "h": 168
+    },
+    "2": {
+     "file": "sprites/patch_10_door_pside_f_2.webp",
+     "x": 166,
+     "y": 71,
+     "w": 182,
+     "h": 177
+    },
+    "3": {
+     "file": "sprites/patch_10_door_pside_f_3.webp",
+     "x": 166,
+     "y": 65,
+     "w": 182,
+     "h": 183
+    }
+   },
+   "door_pside_r": {
+    "1": {
+     "file": "sprites/patch_10_door_pside_r_1.webp",
+     "x": 303,
+     "y": 81,
+     "w": 158,
+     "h": 160
+    },
+    "2": {
+     "file": "sprites/patch_10_door_pside_r_2.webp",
+     "x": 303,
+     "y": 79,
+     "w": 158,
+     "h": 162
+    },
+    "3": {
+     "file": "sprites/patch_10_door_pside_r_3.webp",
+     "x": 303,
+     "y": 74,
+     "w": 158,
+     "h": 167
+    }
+   },
+   "bonnet": {
+    "1": {
+     "file": "sprites/patch_10_bonnet_1.webp",
+     "x": 57,
+     "y": 121,
+     "w": 174,
+     "h": 113
+    },
+    "2": {
+     "file": "sprites/patch_10_bonnet_2.webp",
+     "x": 57,
+     "y": 121,
+     "w": 174,
+     "h": 113
+    },
+    "3": {
+     "file": "sprites/patch_10_bonnet_3.webp",
+     "x": 57,
+     "y": 110,
+     "w": 174,
+     "h": 124
+    }
+   },
+   "boot": {
+    "1": {
+     "file": "sprites/patch_10_boot_1.webp",
+     "x": 439,
+     "y": 88,
+     "w": 152,
+     "h": 130,
+     "lamps": {
+      "brake3": {
+       "file": "sprites/bootlamp_10_1_brake3.webp",
+       "x": 461,
+       "y": 78,
+       "w": 39,
+       "h": 37
+      }
+     }
+    },
+    "2": {
+     "file": "sprites/patch_10_boot_2.webp",
+     "x": 439,
+     "y": 74,
+     "w": 168,
+     "h": 144,
+     "lamps": {
+      "brake3": {
+       "file": "sprites/bootlamp_10_2_brake3.webp",
+       "x": 457,
+       "y": 71,
+       "w": 43,
+       "h": 42
+      }
+     }
+    },
+    "3": {
+     "file": "sprites/patch_10_boot_3.webp",
+     "x": 439,
+     "y": 42,
+     "w": 168,
+     "h": 176,
+     "lamps": {
+      "brake3": {
+       "file": "sprites/bootlamp_10_3_brake3.webp",
+       "x": 452,
+       "y": 64,
+       "w": 49,
+       "h": 48
+      }
+     }
+    }
+   }
+  },
+  "11": {
+   "door_dside_f": {
+    "1": {
+     "file": "sprites/patch_11_door_dside_f_1.webp",
+     "x": 213,
+     "y": 108,
+     "w": 162,
+     "h": 179
+    },
+    "2": {
+     "file": "sprites/patch_11_door_dside_f_2.webp",
+     "x": 213,
+     "y": 108,
+     "w": 162,
+     "h": 180
+    },
+    "3": {
+     "file": "sprites/patch_11_door_dside_f_3.webp",
+     "x": 213,
+     "y": 108,
+     "w": 162,
+     "h": 187
+    }
+   },
+   "door_dside_r": {
+    "1": {
+     "file": "sprites/patch_11_door_dside_r_1.webp",
+     "x": 345,
+     "y": 108,
+     "w": 154,
+     "h": 186
+    },
+    "2": {
+     "file": "sprites/patch_11_door_dside_r_2.webp",
+     "x": 345,
+     "y": 108,
+     "w": 154,
+     "h": 186
+    },
+    "3": {
+     "file": "sprites/patch_11_door_dside_r_3.webp",
+     "x": 345,
+     "y": 108,
+     "w": 154,
+     "h": 186
+    }
+   },
+   "door_pside_f": {
+    "1": {
+     "file": "sprites/patch_11_door_pside_f_1.webp",
+     "x": 182,
+     "y": 80,
+     "w": 176,
+     "h": 165
+    },
+    "2": {
+     "file": "sprites/patch_11_door_pside_f_2.webp",
+     "x": 182,
+     "y": 71,
+     "w": 176,
+     "h": 174
+    },
+    "3": {
+     "file": "sprites/patch_11_door_pside_f_3.webp",
+     "x": 182,
+     "y": 63,
+     "w": 176,
+     "h": 182
+    }
+   },
+   "door_pside_r": {
+    "1": {
+     "file": "sprites/patch_11_door_pside_r_1.webp",
+     "x": 318,
+     "y": 84,
+     "w": 158,
+     "h": 157
+    },
+    "2": {
+     "file": "sprites/patch_11_door_pside_r_2.webp",
+     "x": 318,
+     "y": 81,
+     "w": 158,
+     "h": 160
+    },
+    "3": {
+     "file": "sprites/patch_11_door_pside_r_3.webp",
+     "x": 318,
+     "y": 76,
+     "w": 158,
+     "h": 165
+    }
+   },
+   "bonnet": {
+    "1": {
+     "file": "sprites/patch_11_bonnet_1.webp",
+     "x": 56,
+     "y": 133,
+     "w": 160,
+     "h": 95
+    },
+    "2": {
+     "file": "sprites/patch_11_bonnet_2.webp",
+     "x": 56,
+     "y": 130,
+     "w": 160,
+     "h": 98
+    },
+    "3": {
+     "file": "sprites/patch_11_bonnet_3.webp",
+     "x": 56,
+     "y": 104,
+     "w": 160,
+     "h": 124
+    }
+   },
+   "boot": {
+    "1": {
+     "file": "sprites/patch_11_boot_1.webp",
+     "x": 450,
+     "y": 92,
+     "w": 140,
+     "h": 132,
+     "lamps": {
+      "brake3": {
+       "file": "sprites/bootlamp_11_1_brake3.webp",
+       "x": 466,
+       "y": 82,
+       "w": 37,
+       "h": 37
+      }
+     }
+    },
+    "2": {
+     "file": "sprites/patch_11_boot_2.webp",
+     "x": 450,
+     "y": 80,
+     "w": 156,
+     "h": 144,
+     "lamps": {
+      "brake3": {
+       "file": "sprites/bootlamp_11_2_brake3.webp",
+       "x": 462,
+       "y": 75,
+       "w": 42,
+       "h": 42
+      }
+     }
+    },
+    "3": {
+     "file": "sprites/patch_11_boot_3.webp",
+     "x": 450,
+     "y": 48,
+     "w": 157,
+     "h": 176,
+     "lamps": {
+      "brake3": {
+       "file": "sprites/bootlamp_11_3_brake3.webp",
+       "x": 458,
+       "y": 69,
+       "w": 45,
+       "h": 46
+      }
+     }
+    }
+   }
+  },
+  "12": {
+   "door_dside_f": {
+    "1": {
+     "file": "sprites/patch_12_door_dside_f_1.webp",
+     "x": 198,
+     "y": 110,
+     "w": 168,
+     "h": 176
+    },
+    "2": {
+     "file": "sprites/patch_12_door_dside_f_2.webp",
+     "x": 198,
+     "y": 110,
+     "w": 168,
+     "h": 179
+    },
+    "3": {
+     "file": "sprites/patch_12_door_dside_f_3.webp",
+     "x": 198,
+     "y": 110,
+     "w": 168,
+     "h": 185
+    }
+   },
+   "door_dside_r": {
+    "1": {
+     "file": "sprites/patch_12_door_dside_r_1.webp",
+     "x": 332,
+     "y": 110,
+     "w": 157,
+     "h": 187
+    },
+    "2": {
+     "file": "sprites/patch_12_door_dside_r_2.webp",
+     "x": 332,
+     "y": 110,
+     "w": 157,
+     "h": 187
+    },
+    "3": {
+     "file": "sprites/patch_12_door_dside_r_3.webp",
+     "x": 332,
+     "y": 110,
+     "w": 157,
+     "h": 187
+    }
+   },
+   "door_pside_f": {
+    "1": {
+     "file": "sprites/patch_12_door_pside_f_1.webp",
+     "x": 198,
+     "y": 81,
+     "w": 168,
+     "h": 160
+    },
+    "2": {
+     "file": "sprites/patch_12_door_pside_f_2.webp",
+     "x": 198,
+     "y": 71,
+     "w": 168,
+     "h": 170
+    },
+    "3": {
+     "file": "sprites/patch_12_door_pside_f_3.webp",
+     "x": 198,
+     "y": 62,
+     "w": 168,
+     "h": 179
+    }
+   },
+   "door_pside_r": {
+    "1": {
+     "file": "sprites/patch_12_door_pside_r_1.webp",
+     "x": 332,
+     "y": 85,
+     "w": 157,
+     "h": 158
+    },
+    "2": {
+     "file": "sprites/patch_12_door_pside_r_2.webp",
+     "x": 332,
+     "y": 83,
+     "w": 157,
+     "h": 160
+    },
+    "3": {
+     "file": "sprites/patch_12_door_pside_r_3.webp",
+     "x": 332,
+     "y": 78,
+     "w": 157,
+     "h": 165
+    }
+   },
+   "bonnet": {
+    "1": {
+     "file": "sprites/patch_12_bonnet_1.webp",
+     "x": 55,
+     "y": 143,
+     "w": 149,
+     "h": 78
+    },
+    "2": {
+     "file": "sprites/patch_12_bonnet_2.webp",
+     "x": 55,
+     "y": 123,
+     "w": 149,
+     "h": 98
+    },
+    "3": {
+     "file": "sprites/patch_12_bonnet_3.webp",
+     "x": 55,
+     "y": 97,
+     "w": 149,
+     "h": 124
+    }
+   },
+   "boot": {
+    "1": {
+     "file": "sprites/patch_12_boot_1.webp",
+     "x": 459,
+     "y": 97,
+     "w": 131,
+     "h": 134,
+     "lamps": {
+      "brake3": {
+       "file": "sprites/bootlamp_12_1_brake3.webp",
+       "x": 466,
+       "y": 85,
+       "w": 41,
+       "h": 42
+      }
+     }
+    },
+    "2": {
+     "file": "sprites/patch_12_boot_2.webp",
+     "x": 459,
+     "y": 87,
+     "w": 147,
+     "h": 144,
+     "lamps": {
+      "brake3": {
+       "file": "sprites/bootlamp_12_2_brake3.webp",
+       "x": 464,
+       "y": 79,
+       "w": 42,
+       "h": 43
+      }
+     }
+    },
+    "3": {
+     "file": "sprites/patch_12_boot_3.webp",
+     "x": 459,
+     "y": 55,
+     "w": 148,
+     "h": 176,
+     "lamps": {
+      "brake3": {
+       "file": "sprites/bootlamp_12_3_brake3.webp",
+       "x": 461,
+       "y": 75,
+       "w": 42,
+       "h": 43
+      }
+     }
+    }
+   }
+  },
+  "13": {
+   "door_dside_f": {
+    "1": {
+     "file": "sprites/patch_13_door_dside_f_1.webp",
+     "x": 182,
+     "y": 110,
+     "w": 176,
+     "h": 175
+    },
+    "2": {
+     "file": "sprites/patch_13_door_dside_f_2.webp",
+     "x": 182,
+     "y": 110,
+     "w": 176,
+     "h": 177
+    },
+    "3": {
+     "file": "sprites/patch_13_door_dside_f_3.webp",
+     "x": 182,
+     "y": 110,
+     "w": 176,
+     "h": 182
+    }
+   },
+   "door_dside_r": {
+    "1": {
+     "file": "sprites/patch_13_door_dside_r_1.webp",
+     "x": 318,
+     "y": 110,
+     "w": 158,
+     "h": 188
+    },
+    "2": {
+     "file": "sprites/patch_13_door_dside_r_2.webp",
+     "x": 318,
+     "y": 110,
+     "w": 158,
+     "h": 188
+    },
+    "3": {
+     "file": "sprites/patch_13_door_dside_r_3.webp",
+     "x": 318,
+     "y": 110,
+     "w": 158,
+     "h": 188
+    }
+   },
+   "door_pside_f": {
+    "1": {
+     "file": "sprites/patch_13_door_pside_f_1.webp",
+     "x": 213,
+     "y": 82,
+     "w": 162,
+     "h": 131
+    },
+    "2": {
+     "file": "sprites/patch_13_door_pside_f_2.webp",
+     "x": 213,
+     "y": 72,
+     "w": 162,
+     "h": 141
+    },
+    "3": {
+     "file": "sprites/patch_13_door_pside_f_3.webp",
+     "x": 213,
+     "y": 63,
+     "w": 162,
+     "h": 150
+    }
+   },
+   "door_pside_r": {
+    "1": {
+     "file": "sprites/patch_13_door_pside_r_1.webp",
+     "x": 346,
+     "y": 86,
+     "w": 154,
+     "h": 160
+    },
+    "2": {
+     "file": "sprites/patch_13_door_pside_r_2.webp",
+     "x": 346,
+     "y": 86,
+     "w": 154,
+     "h": 160
+    },
+    "3": {
+     "file": "sprites/patch_13_door_pside_r_3.webp",
+     "x": 346,
+     "y": 80,
+     "w": 154,
+     "h": 166
+    }
+   },
+   "bonnet": {
+    "1": {
+     "file": "sprites/patch_13_bonnet_1.webp",
+     "x": 56,
+     "y": 138,
+     "w": 161,
+     "h": 77
+    },
+    "2": {
+     "file": "sprites/patch_13_bonnet_2.webp",
+     "x": 56,
+     "y": 117,
+     "w": 161,
+     "h": 98
+    },
+    "3": {
+     "file": "sprites/patch_13_bonnet_3.webp",
+     "x": 56,
+     "y": 92,
+     "w": 161,
+     "h": 123
+    }
+   },
+   "boot": {
+    "1": {
+     "file": "sprites/patch_13_boot_1.webp",
+     "x": 451,
+     "y": 92,
+     "w": 140,
+     "h": 145,
+     "lamps": {
+      "brake3": {
+       "file": "sprites/bootlamp_13_1_brake3.webp",
+       "x": 463,
+       "y": 87,
+       "w": 46,
+       "h": 46
+      }
+     }
+    },
+    "2": {
+     "file": "sprites/patch_13_boot_2.webp",
+     "x": 451,
+     "y": 92,
+     "w": 156,
+     "h": 145,
+     "lamps": {
+      "brake3": {
+       "file": "sprites/bootlamp_13_2_brake3.webp",
+       "x": 462,
+       "y": 83,
+       "w": 44,
+       "h": 44
+      }
+     }
+    },
+    "3": {
+     "file": "sprites/patch_13_boot_3.webp",
+     "x": 451,
+     "y": 61,
+     "w": 156,
+     "h": 176,
+     "lamps": {
+      "brake3": {
+       "file": "sprites/bootlamp_13_3_brake3.webp",
+       "x": 462,
+       "y": 81,
+       "w": 39,
+       "h": 40
+      }
+     }
+    }
+   }
+  },
+  "14": {
+   "door_dside_f": {
+    "1": {
+     "file": "sprites/patch_14_door_dside_f_1.webp",
+     "x": 166,
+     "y": 110,
+     "w": 182,
+     "h": 179
+    },
+    "2": {
+     "file": "sprites/patch_14_door_dside_f_2.webp",
+     "x": 166,
+     "y": 110,
+     "w": 182,
+     "h": 179
+    },
+    "3": {
+     "file": "sprites/patch_14_door_dside_f_3.webp",
+     "x": 166,
+     "y": 110,
+     "w": 182,
+     "h": 180
+    }
+   },
+   "door_dside_r": {
+    "1": {
+     "file": "sprites/patch_14_door_dside_r_1.webp",
+     "x": 303,
+     "y": 110,
+     "w": 158,
+     "h": 189
+    },
+    "2": {
+     "file": "sprites/patch_14_door_dside_r_2.webp",
+     "x": 303,
+     "y": 110,
+     "w": 158,
+     "h": 189
+    },
+    "3": {
+     "file": "sprites/patch_14_door_dside_r_3.webp",
+     "x": 303,
+     "y": 110,
+     "w": 158,
+     "h": 189
+    }
+   },
+   "door_pside_f": {
+    "1": {
+     "file": "sprites/patch_14_door_pside_f_1.webp",
+     "x": 230,
+     "y": 84,
+     "w": 155,
+     "h": 137
+    },
+    "2": {
+     "file": "sprites/patch_14_door_pside_f_2.webp",
+     "x": 230,
+     "y": 74,
+     "w": 155,
+     "h": 147
+    },
+    "3": {
+     "file": "sprites/patch_14_door_pside_f_3.webp",
+     "x": 230,
+     "y": 64,
+     "w": 155,
+     "h": 157
+    }
+   },
+   "door_pside_r": {
+    "1": {
+     "file": "sprites/patch_14_door_pside_r_1.webp",
+     "x": 358,
+     "y": 87,
+     "w": 150,
+     "h": 161
+    },
+    "2": {
+     "file": "sprites/patch_14_door_pside_r_2.webp",
+     "x": 358,
+     "y": 87,
+     "w": 150,
+     "h": 161
+    },
+    "3": {
+     "file": "sprites/patch_14_door_pside_r_3.webp",
+     "x": 358,
+     "y": 83,
+     "w": 150,
+     "h": 165
+    }
+   },
+   "bonnet": {
+    "1": {
+     "file": "sprites/patch_14_bonnet_1.webp",
+     "x": 59,
+     "y": 131,
+     "w": 172,
+     "h": 76
+    },
+    "2": {
+     "file": "sprites/patch_14_bonnet_2.webp",
+     "x": 59,
+     "y": 111,
+     "w": 172,
+     "h": 96
+    },
+    "3": {
+     "file": "sprites/patch_14_bonnet_3.webp",
+     "x": 59,
+     "y": 85,
+     "w": 172,
+     "h": 122
+    }
+   },
+   "boot": {
+    "1": {
+     "file": "sprites/patch_14_boot_1.webp",
+     "x": 439,
+     "y": 94,
+     "w": 152,
+     "h": 150,
+     "lamps": {
+      "brake3": {
+       "file": "sprites/bootlamp_14_1_brake3.webp",
+       "x": 455,
+       "y": 89,
+       "w": 52,
+       "h": 51
+      }
+     }
+    },
+    "2": {
+     "file": "sprites/patch_14_boot_2.webp",
+     "x": 439,
+     "y": 94,
+     "w": 168,
+     "h": 150,
+     "lamps": {
+      "brake3": {
+       "file": "sprites/bootlamp_14_2_brake3.webp",
+       "x": 458,
+       "y": 87,
+       "w": 46,
+       "h": 45
+      }
+     }
+    },
+    "3": {
+     "file": "sprites/patch_14_boot_3.webp",
+     "x": 439,
+     "y": 68,
+     "w": 168,
+     "h": 176,
+     "lamps": {
+      "brake3": {
+       "file": "sprites/bootlamp_14_3_brake3.webp",
+       "x": 457,
+       "y": 84,
+       "w": 42,
+       "h": 41
+      }
+     }
+    }
+   }
+  },
+  "15": {
+   "door_dside_f": {
+    "1": {
+     "file": "sprites/patch_15_door_dside_f_1.webp",
+     "x": 152,
+     "y": 111,
+     "w": 186,
+     "h": 179
+    },
+    "2": {
+     "file": "sprites/patch_15_door_dside_f_2.webp",
+     "x": 152,
+     "y": 111,
+     "w": 186,
+     "h": 179
+    },
+    "3": {
+     "file": "sprites/patch_15_door_dside_f_3.webp",
+     "x": 152,
+     "y": 111,
+     "w": 186,
+     "h": 179
+    }
+   },
+   "door_dside_r": {
+    "1": {
+     "file": "sprites/patch_15_door_dside_r_1.webp",
+     "x": 289,
+     "y": 111,
+     "w": 154,
+     "h": 188
+    },
+    "2": {
+     "file": "sprites/patch_15_door_dside_r_2.webp",
+     "x": 289,
+     "y": 111,
+     "w": 154,
+     "h": 188
+    },
+    "3": {
+     "file": "sprites/patch_15_door_dside_r_3.webp",
+     "x": 289,
+     "y": 111,
+     "w": 154,
+     "h": 188
+    }
+   },
+   "door_pside_f": {
+    "1": {
+     "file": "sprites/patch_15_door_pside_f_1.webp",
+     "x": 247,
+     "y": 85,
+     "w": 160,
+     "h": 160
+    },
+    "2": {
+     "file": "sprites/patch_15_door_pside_f_2.webp",
+     "x": 247,
+     "y": 75,
+     "w": 160,
+     "h": 170
+    },
+    "3": {
+     "file": "sprites/patch_15_door_pside_f_3.webp",
+     "x": 247,
+     "y": 65,
+     "w": 160,
+     "h": 180
+    }
+   },
+   "door_pside_r": {
+    "1": {
+     "file": "sprites/patch_15_door_pside_r_1.webp",
+     "x": 368,
+     "y": 89,
+     "w": 145,
+     "h": 163
+    },
+    "2": {
+     "file": "sprites/patch_15_door_pside_r_2.webp",
+     "x": 368,
+     "y": 89,
+     "w": 145,
+     "h": 163
+    },
+    "3": {
+     "file": "sprites/patch_15_door_pside_r_3.webp",
+     "x": 368,
+     "y": 88,
+     "w": 145,
+     "h": 164
+    }
+   },
+   "bonnet": {
+    "1": {
+     "file": "sprites/patch_15_bonnet_1.webp",
+     "x": 66,
+     "y": 122,
+     "w": 181,
+     "h": 78
+    },
+    "2": {
+     "file": "sprites/patch_15_bonnet_2.webp",
+     "x": 66,
+     "y": 105,
+     "w": 181,
+     "h": 95
+    },
+    "3": {
+     "file": "sprites/patch_15_bonnet_3.webp",
+     "x": 66,
+     "y": 80,
+     "w": 181,
+     "h": 120
+    }
+   },
+   "boot": {
+    "1": {
+     "file": "sprites/patch_15_boot_1.webp",
+     "x": 426,
+     "y": 94,
+     "w": 163,
+     "h": 155,
+     "lamps": {
+      "rev": {
+       "file": "sprites/bootlamp_15_1_rev.webp",
+       "x": 522,
+       "y": 154,
+       "w": 60,
+       "h": 37
+      },
+      "brake3": {
+       "file": "sprites/bootlamp_15_1_brake3.webp",
+       "x": 447,
+       "y": 91,
+       "w": 56,
+       "h": 54
+      }
+     }
+    },
+    "2": {
+     "file": "sprites/patch_15_boot_2.webp",
+     "x": 426,
+     "y": 94,
+     "w": 178,
+     "h": 155,
+     "lamps": {
+      "rev": {
+       "file": "sprites/bootlamp_15_2_rev.webp",
+       "x": 532,
+       "y": 119,
+       "w": 59,
+       "h": 36
+      },
+      "brake3": {
+       "file": "sprites/bootlamp_15_2_brake3.webp",
+       "x": 448,
+       "y": 90,
+       "w": 50,
+       "h": 48
+      }
+     }
+    },
+    "3": {
+     "file": "sprites/patch_15_boot_3.webp",
+     "x": 426,
+     "y": 75,
+     "w": 178,
+     "h": 174,
+     "lamps": {
+      "rev": {
+       "file": "sprites/bootlamp_15_3_rev.webp",
+       "x": 530,
+       "y": 84,
+       "w": 53,
+       "h": 31
+      },
+      "brake3": {
+       "file": "sprites/bootlamp_15_3_brake3.webp",
+       "x": 448,
+       "y": 88,
+       "w": 45,
+       "h": 42
+      }
+     }
+    }
+   }
+  },
+  "16": {
+   "door_dside_f": {
+    "1": {
+     "file": "sprites/patch_16_door_dside_f_1.webp",
+     "x": 141,
+     "y": 110,
+     "w": 187,
+     "h": 179
+    },
+    "2": {
+     "file": "sprites/patch_16_door_dside_f_2.webp",
+     "x": 141,
+     "y": 110,
+     "w": 187,
+     "h": 179
+    },
+    "3": {
+     "file": "sprites/patch_16_door_dside_f_3.webp",
+     "x": 141,
+     "y": 110,
+     "w": 187,
+     "h": 179
+    }
+   },
+   "door_dside_r": {
+    "1": {
+     "file": "sprites/patch_16_door_dside_r_1.webp",
+     "x": 275,
+     "y": 111,
+     "w": 149,
+     "h": 187
+    },
+    "2": {
+     "file": "sprites/patch_16_door_dside_r_2.webp",
+     "x": 275,
+     "y": 111,
+     "w": 149,
+     "h": 187
+    },
+    "3": {
+     "file": "sprites/patch_16_door_dside_r_3.webp",
+     "x": 275,
+     "y": 111,
+     "w": 149,
+     "h": 187
+    }
+   },
+   "door_pside_f": {
+    "1": {
+     "file": "sprites/patch_16_door_pside_f_1.webp",
+     "x": 265,
+     "y": 88,
+     "w": 167,
+     "h": 159
+    },
+    "2": {
+     "file": "sprites/patch_16_door_pside_f_2.webp",
+     "x": 265,
+     "y": 78,
+     "w": 167,
+     "h": 169
+    },
+    "3": {
+     "file": "sprites/patch_16_door_pside_f_3.webp",
+     "x": 265,
+     "y": 68,
+     "w": 167,
+     "h": 179
+    }
+   },
+   "door_pside_r": {
+    "1": {
+     "file": "sprites/patch_16_door_pside_r_1.webp",
+     "x": 374,
+     "y": 90,
+     "w": 158,
+     "h": 166
+    },
+    "2": {
+     "file": "sprites/patch_16_door_pside_r_2.webp",
+     "x": 374,
+     "y": 90,
+     "w": 158,
+     "h": 166
+    },
+    "3": {
+     "file": "sprites/patch_16_door_pside_r_3.webp",
+     "x": 374,
+     "y": 90,
+     "w": 158,
+     "h": 166
+    }
+   },
+   "bonnet": {
+    "1": {
+     "file": "sprites/patch_16_bonnet_1.webp",
+     "x": 71,
+     "y": 114,
+     "w": 193,
+     "h": 81
+    },
+    "2": {
+     "file": "sprites/patch_16_bonnet_2.webp",
+     "x": 71,
+     "y": 102,
+     "w": 193,
+     "h": 93
+    },
+    "3": {
+     "file": "sprites/patch_16_bonnet_3.webp",
+     "x": 71,
+     "y": 76,
+     "w": 193,
+     "h": 119
+    }
+   },
+   "boot": {
+    "1": {
+     "file": "sprites/patch_16_boot_1.webp",
+     "x": 409,
+     "y": 93,
+     "w": 173,
+     "h": 160,
+     "lamps": {
+      "rev": {
+       "file": "sprites/bootlamp_16_1_rev.webp",
+       "x": 497,
+       "y": 158,
+       "w": 82,
+       "h": 41
+      },
+      "brake3": {
+       "file": "sprites/bootlamp_16_1_brake3.webp",
+       "x": 435,
+       "y": 95,
+       "w": 60,
+       "h": 56
+      }
+     }
+    },
+    "2": {
+     "file": "sprites/patch_16_boot_2.webp",
+     "x": 409,
+     "y": 93,
+     "w": 186,
+     "h": 160,
+     "lamps": {
+      "rev": {
+       "file": "sprites/bootlamp_16_2_rev.webp",
+       "x": 507,
+       "y": 123,
+       "w": 79,
+       "h": 40
+      },
+      "brake3": {
+       "file": "sprites/bootlamp_16_2_brake3.webp",
+       "x": 437,
+       "y": 93,
+       "w": 54,
+       "h": 50
+      }
+     }
+    },
+    "3": {
+     "file": "sprites/patch_16_boot_3.webp",
+     "x": 409,
+     "y": 80,
+     "w": 186,
+     "h": 173,
+     "lamps": {
+      "rev": {
+       "file": "sprites/bootlamp_16_3_rev.webp",
+       "x": 506,
+       "y": 89,
+       "w": 72,
+       "h": 35
+      },
+      "brake3": {
+       "file": "sprites/bootlamp_16_3_brake3.webp",
+       "x": 437,
+       "y": 92,
+       "w": 47,
+       "h": 42
+      }
+     }
+    }
+   }
+  },
+  "17": {
+   "door_dside_f": {
+    "1": {
+     "file": "sprites/patch_17_door_dside_f_1.webp",
+     "x": 132,
+     "y": 110,
+     "w": 186,
+     "h": 179
+    },
+    "2": {
+     "file": "sprites/patch_17_door_dside_f_2.webp",
+     "x": 132,
+     "y": 110,
+     "w": 186,
+     "h": 179
+    },
+    "3": {
+     "file": "sprites/patch_17_door_dside_f_3.webp",
+     "x": 132,
+     "y": 110,
+     "w": 186,
+     "h": 179
+    }
+   },
+   "door_dside_r": {
+    "1": {
+     "file": "sprites/patch_17_door_dside_r_1.webp",
+     "x": 247,
+     "y": 111,
+     "w": 156,
+     "h": 186
+    },
+    "2": {
+     "file": "sprites/patch_17_door_dside_r_2.webp",
+     "x": 247,
+     "y": 111,
+     "w": 156,
+     "h": 186
+    },
+    "3": {
+     "file": "sprites/patch_17_door_dside_r_3.webp",
+     "x": 247,
+     "y": 111,
+     "w": 156,
+     "h": 186
+    }
+   },
+   "door_pside_f": {
+    "1": {
+     "file": "sprites/patch_17_door_pside_f_1.webp",
+     "x": 282,
+     "y": 90,
+     "w": 173,
+     "h": 158
+    },
+    "2": {
+     "file": "sprites/patch_17_door_pside_f_2.webp",
+     "x": 282,
+     "y": 81,
+     "w": 173,
+     "h": 167
+    },
+    "3": {
+     "file": "sprites/patch_17_door_pside_f_3.webp",
+     "x": 282,
+     "y": 70,
+     "w": 173,
+     "h": 178
+    }
+   },
+   "door_pside_r": {
+    "1": {
+     "file": "sprites/patch_17_door_pside_r_1.webp",
+     "x": 379,
+     "y": 92,
+     "w": 168,
+     "h": 168
+    },
+    "2": {
+     "file": "sprites/patch_17_door_pside_r_2.webp",
+     "x": 379,
+     "y": 92,
+     "w": 168,
+     "h": 168
+    },
+    "3": {
+     "file": "sprites/patch_17_door_pside_r_3.webp",
+     "x": 379,
+     "y": 92,
+     "w": 168,
+     "h": 168
+    }
+   },
+   "bonnet": {
+    "1": {
+     "file": "sprites/patch_17_bonnet_1.webp",
+     "x": 79,
+     "y": 106,
+     "w": 203,
+     "h": 82
+    },
+    "2": {
+     "file": "sprites/patch_17_bonnet_2.webp",
+     "x": 79,
+     "y": 97,
+     "w": 203,
+     "h": 91
+    },
+    "3": {
+     "file": "sprites/patch_17_bonnet_3.webp",
+     "x": 79,
+     "y": 71,
+     "w": 203,
+     "h": 117
+    }
+   },
+   "boot": {
+    "1": {
+     "file": "sprites/patch_17_boot_1.webp",
+     "x": 391,
+     "y": 93,
+     "w": 179,
+     "h": 166,
+     "lamps": {
+      "rev": {
+       "file": "sprites/bootlamp_17_1_rev.webp",
+       "x": 471,
+       "y": 162,
+       "w": 99,
+       "h": 45
+      },
+      "brake3": {
+       "file": "sprites/bootlamp_17_1_brake3.webp",
+       "x": 421,
+       "y": 97,
+       "w": 64,
+       "h": 59
+      }
+     }
+    },
+    "2": {
+     "file": "sprites/patch_17_boot_2.webp",
+     "x": 391,
+     "y": 93,
+     "w": 190,
+     "h": 166,
+     "lamps": {
+      "rev": {
+       "file": "sprites/bootlamp_17_2_rev.webp",
+       "x": 480,
+       "y": 129,
+       "w": 96,
+       "h": 42
+      },
+      "brake3": {
+       "file": "sprites/bootlamp_17_2_brake3.webp",
+       "x": 423,
+       "y": 95,
+       "w": 58,
+       "h": 53
+      }
+     }
+    },
+    "3": {
+     "file": "sprites/patch_17_boot_3.webp",
+     "x": 391,
+     "y": 87,
+     "w": 190,
+     "h": 172,
+     "lamps": {
+      "rev": {
+       "file": "sprites/bootlamp_17_3_rev.webp",
+       "x": 480,
+       "y": 95,
+       "w": 89,
+       "h": 34
+      },
+      "brake3": {
+       "file": "sprites/bootlamp_17_3_brake3.webp",
+       "x": 424,
+       "y": 98,
+       "w": 45,
+       "h": 38
+      }
+     }
+    }
+   }
+  },
+  "18": {
+   "door_dside_f": {
+    "1": {
+     "file": "sprites/patch_18_door_dside_f_1.webp",
+     "x": 121,
+     "y": 109,
+     "w": 187,
+     "h": 178
+    },
+    "2": {
+     "file": "sprites/patch_18_door_dside_f_2.webp",
+     "x": 121,
+     "y": 109,
+     "w": 187,
+     "h": 178
+    },
+    "3": {
+     "file": "sprites/patch_18_door_dside_f_3.webp",
+     "x": 121,
+     "y": 109,
+     "w": 187,
+     "h": 178
+    }
+   },
+   "door_dside_r": {
+    "1": {
+     "file": "sprites/patch_18_door_dside_r_1.webp",
+     "x": 219,
+     "y": 110,
+     "w": 163,
+     "h": 186
+    },
+    "2": {
+     "file": "sprites/patch_18_door_dside_r_2.webp",
+     "x": 219,
+     "y": 110,
+     "w": 163,
+     "h": 186
+    },
+    "3": {
+     "file": "sprites/patch_18_door_dside_r_3.webp",
+     "x": 219,
+     "y": 110,
+     "w": 163,
+     "h": 186
+    }
+   },
+   "door_pside_f": {
+    "1": {
+     "file": "sprites/patch_18_door_pside_f_1.webp",
+     "x": 301,
+     "y": 91,
+     "w": 176,
+     "h": 159
+    },
+    "2": {
+     "file": "sprites/patch_18_door_pside_f_2.webp",
+     "x": 301,
+     "y": 84,
+     "w": 176,
+     "h": 166
+    },
+    "3": {
+     "file": "sprites/patch_18_door_pside_f_3.webp",
+     "x": 301,
+     "y": 74,
+     "w": 176,
+     "h": 176
+    }
+   },
+   "door_pside_r": {
+    "1": {
+     "file": "sprites/patch_18_door_pside_r_1.webp",
+     "x": 382,
+     "y": 94,
+     "w": 164,
+     "h": 169
+    },
+    "2": {
+     "file": "sprites/patch_18_door_pside_r_2.webp",
+     "x": 382,
+     "y": 94,
+     "w": 164,
+     "h": 169
+    },
+    "3": {
+     "file": "sprites/patch_18_door_pside_r_3.webp",
+     "x": 382,
+     "y": 94,
+     "w": 165,
+     "h": 169
+    }
+   },
+   "bonnet": {
+    "1": {
+     "file": "sprites/patch_18_bonnet_1.webp",
+     "x": 93,
+     "y": 102,
+     "w": 208,
+     "h": 81
+    },
+    "2": {
+     "file": "sprites/patch_18_bonnet_2.webp",
+     "x": 93,
+     "y": 93,
+     "w": 208,
+     "h": 90
+    },
+    "3": {
+     "file": "sprites/patch_18_bonnet_3.webp",
+     "x": 93,
+     "y": 67,
+     "w": 208,
+     "h": 116
+    }
+   },
+   "boot": {
+    "1": {
+     "file": "sprites/patch_18_boot_1.webp",
+     "x": 371,
+     "y": 91,
+     "w": 183,
+     "h": 170,
+     "lamps": {
+      "rev": {
+       "file": "sprites/bootlamp_18_1_rev.webp",
+       "x": 442,
+       "y": 166,
+       "w": 114,
+       "h": 46
+      },
+      "brake3": {
+       "file": "sprites/bootlamp_18_1_brake3.webp",
+       "x": 405,
+       "y": 100,
+       "w": 67,
+       "h": 60
+      }
+     }
+    },
+    "2": {
+     "file": "sprites/patch_18_boot_2.webp",
+     "x": 371,
+     "y": 91,
+     "w": 193,
+     "h": 170,
+     "lamps": {
+      "rev": {
+       "file": "sprites/bootlamp_18_2_rev.webp",
+       "x": 449,
+       "y": 133,
+       "w": 112,
+       "h": 43
+      },
+      "brake3": {
+       "file": "sprites/bootlamp_18_2_brake3.webp",
+       "x": 406,
+       "y": 97,
+       "w": 63,
+       "h": 55
+      }
+     }
+    },
+    "3": {
+     "file": "sprites/patch_18_boot_3.webp",
+     "x": 371,
+     "y": 91,
+     "w": 192,
+     "h": 170,
+     "lamps": {
+      "rev": {
+       "file": "sprites/bootlamp_18_3_rev.webp",
+       "x": 451,
+       "y": 100,
+       "w": 103,
+       "h": 34
+      },
+      "brake3": {
+       "file": "sprites/bootlamp_18_3_brake3.webp",
+       "x": 411,
+       "y": 108,
+       "w": 28,
+       "h": 26
+      }
+     }
+    }
+   }
+  },
+  "19": {
+   "door_dside_f": {
+    "1": {
+     "file": "sprites/patch_19_door_dside_f_1.webp",
+     "x": 106,
+     "y": 107,
+     "w": 193,
+     "h": 175
+    },
+    "2": {
+     "file": "sprites/patch_19_door_dside_f_2.webp",
+     "x": 106,
+     "y": 107,
+     "w": 193,
+     "h": 175
+    },
+    "3": {
+     "file": "sprites/patch_19_door_dside_f_3.webp",
+     "x": 106,
+     "y": 107,
+     "w": 193,
+     "h": 175
+    }
+   },
+   "door_dside_r": {
+    "1": {
+     "file": "sprites/patch_19_door_dside_r_1.webp",
+     "x": 192,
+     "y": 110,
+     "w": 168,
+     "h": 184
+    },
+    "2": {
+     "file": "sprites/patch_19_door_dside_r_2.webp",
+     "x": 192,
+     "y": 110,
+     "w": 168,
+     "h": 184
+    },
+    "3": {
+     "file": "sprites/patch_19_door_dside_r_3.webp",
+     "x": 192,
+     "y": 110,
+     "w": 168,
+     "h": 184
+    }
+   },
+   "door_pside_f": {
+    "1": {
+     "file": "sprites/patch_19_door_pside_f_1.webp",
+     "x": 319,
+     "y": 93,
+     "w": 176,
+     "h": 160
+    },
+    "2": {
+     "file": "sprites/patch_19_door_pside_f_2.webp",
+     "x": 319,
+     "y": 88,
+     "w": 176,
+     "h": 165
+    },
+    "3": {
+     "file": "sprites/patch_19_door_pside_f_3.webp",
+     "x": 319,
+     "y": 78,
+     "w": 176,
+     "h": 175
+    }
+   },
+   "door_pside_r": {
+    "1": {
+     "file": "sprites/patch_19_door_pside_r_1.webp",
+     "x": 385,
+     "y": 95,
+     "w": 148,
+     "h": 171
+    },
+    "2": {
+     "file": "sprites/patch_19_door_pside_r_2.webp",
+     "x": 385,
+     "y": 95,
+     "w": 163,
+     "h": 171
+    },
+    "3": {
+     "file": "sprites/patch_19_door_pside_r_3.webp",
+     "x": 385,
+     "y": 95,
+     "w": 171,
+     "h": 171
+    }
+   },
+   "bonnet": {
+    "1": {
+     "file": "sprites/patch_19_bonnet_1.webp",
+     "x": 108,
+     "y": 99,
+     "w": 213,
+     "h": 78
+    },
+    "2": {
+     "file": "sprites/patch_19_bonnet_2.webp",
+     "x": 108,
+     "y": 90,
+     "w": 213,
+     "h": 87
+    },
+    "3": {
+     "file": "sprites/patch_19_bonnet_3.webp",
+     "x": 108,
+     "y": 64,
+     "w": 213,
+     "h": 113
+    }
+   },
+   "boot": {
+    "1": {
+     "file": "sprites/patch_19_boot_1.webp",
+     "x": 350,
+     "y": 93,
+     "w": 184,
+     "h": 172,
+     "lamps": {
+      "rev": {
+       "file": "sprites/bootlamp_19_1_rev.webp",
+       "x": 409,
+       "y": 171,
+       "w": 128,
+       "h": 46
+      },
+      "brake3": {
+       "file": "sprites/bootlamp_19_1_brake3.webp",
+       "x": 388,
+       "y": 102,
+       "w": 70,
+       "h": 61
+      }
+     }
+    },
+    "2": {
+     "file": "sprites/patch_19_boot_2.webp",
+     "x": 350,
+     "y": 93,
+     "w": 193,
+     "h": 172,
+     "lamps": {
+      "rev": {
+       "file": "sprites/bootlamp_19_2_rev.webp",
+       "x": 418,
+       "y": 139,
+       "w": 124,
+       "h": 42
+      },
+      "brake3": {
+       "file": "sprites/bootlamp_19_2_brake3.webp",
+       "x": 389,
+       "y": 99,
+       "w": 65,
+       "h": 56
+      }
+     }
+    },
+    "3": {
+     "file": "sprites/patch_19_boot_3.webp",
+     "x": 350,
+     "y": 93,
+     "w": 193,
+     "h": 172,
+     "lamps": {
+      "rev": {
+       "file": "sprites/bootlamp_19_3_rev.webp",
+       "x": 420,
+       "y": 105,
+       "w": 115,
+       "h": 33
+      }
+     }
+    }
+   }
+  },
+  "20": {
+   "door_dside_f": {
+    "1": {
+     "file": "sprites/patch_20_door_dside_f_1.webp",
+     "x": 122,
+     "y": 106,
+     "w": 168,
+     "h": 171
+    },
+    "2": {
+     "file": "sprites/patch_20_door_dside_f_2.webp",
+     "x": 122,
+     "y": 106,
+     "w": 168,
+     "h": 171
+    },
+    "3": {
+     "file": "sprites/patch_20_door_dside_f_3.webp",
+     "x": 106,
+     "y": 106,
+     "w": 184,
+     "h": 171
+    }
+   },
+   "door_dside_r": {
+    "1": {
+     "file": "sprites/patch_20_door_dside_r_1.webp",
+     "x": 167,
+     "y": 109,
+     "w": 170,
+     "h": 182
+    },
+    "2": {
+     "file": "sprites/patch_20_door_dside_r_2.webp",
+     "x": 167,
+     "y": 109,
+     "w": 170,
+     "h": 182
+    },
+    "3": {
+     "file": "sprites/patch_20_door_dside_r_3.webp",
+     "x": 167,
+     "y": 109,
+     "w": 170,
+     "h": 182
+    }
+   },
+   "door_pside_f": {
+    "1": {
+     "file": "sprites/patch_20_door_pside_f_1.webp",
+     "x": 338,
+     "y": 94,
+     "w": 174,
+     "h": 161
+    },
+    "2": {
+     "file": "sprites/patch_20_door_pside_f_2.webp",
+     "x": 338,
+     "y": 92,
+     "w": 174,
+     "h": 163
+    },
+    "3": {
+     "file": "sprites/patch_20_door_pside_f_3.webp",
+     "x": 338,
+     "y": 83,
+     "w": 174,
+     "h": 172
+    }
+   },
+   "door_pside_r": {
+    "1": {
+     "file": "sprites/patch_20_door_pside_r_1.webp",
+     "x": 386,
+     "y": 96,
+     "w": 135,
+     "h": 172
+    },
+    "2": {
+     "file": "sprites/patch_20_door_pside_r_2.webp",
+     "x": 386,
+     "y": 96,
+     "w": 160,
+     "h": 172
+    },
+    "3": {
+     "file": "sprites/patch_20_door_pside_r_3.webp",
+     "x": 386,
+     "y": 96,
+     "w": 173,
+     "h": 172
+    }
+   },
+   "bonnet": {
+    "1": {
+     "file": "sprites/patch_20_bonnet_1.webp",
+     "x": 127,
+     "y": 98,
+     "w": 216,
+     "h": 74
+    },
+    "2": {
+     "file": "sprites/patch_20_bonnet_2.webp",
+     "x": 127,
+     "y": 88,
+     "w": 216,
+     "h": 84
+    },
+    "3": {
+     "file": "sprites/patch_20_bonnet_3.webp",
+     "x": 127,
+     "y": 61,
+     "w": 216,
+     "h": 111
+    }
+   },
+   "boot": {
+    "1": {
+     "file": "sprites/patch_20_boot_1.webp",
+     "x": 327,
+     "y": 94,
+     "w": 187,
+     "h": 173,
+     "lamps": {
+      "rev": {
+       "file": "sprites/bootlamp_20_1_rev.webp",
+       "x": 377,
+       "y": 176,
+       "w": 139,
+       "h": 45
+      },
+      "brake3": {
+       "file": "sprites/bootlamp_20_1_brake3.webp",
+       "x": 367,
+       "y": 104,
+       "w": 73,
+       "h": 63
+      }
+     }
+    },
+    "2": {
+     "file": "sprites/patch_20_boot_2.webp",
+     "x": 327,
+     "y": 94,
+     "w": 191,
+     "h": 173,
+     "lamps": {
+      "rev": {
+       "file": "sprites/bootlamp_20_2_rev.webp",
+       "x": 384,
+       "y": 143,
+       "w": 135,
+       "h": 40
+      },
+      "brake3": {
+       "file": "sprites/bootlamp_20_2_brake3.webp",
+       "x": 369,
+       "y": 101,
+       "w": 69,
+       "h": 58
+      }
+     }
+    },
+    "3": {
+     "file": "sprites/patch_20_boot_3.webp",
+     "x": 327,
+     "y": 94,
+     "w": 190,
+     "h": 173,
+     "lamps": {
+      "rev": {
+       "file": "sprites/bootlamp_20_3_rev.webp",
+       "x": 387,
+       "y": 111,
+       "w": 125,
+       "h": 30
+      }
+     }
+    }
+   }
+  },
+  "21": {
+   "door_dside_f": {
+    "1": {
+     "file": "sprites/patch_21_door_dside_f_1.webp",
+     "x": 143,
+     "y": 104,
+     "w": 140,
+     "h": 170
+    },
+    "2": {
+     "file": "sprites/patch_21_door_dside_f_2.webp",
+     "x": 139,
+     "y": 104,
+     "w": 144,
+     "h": 170
+    },
+    "3": {
+     "file": "sprites/patch_21_door_dside_f_3.webp",
+     "x": 99,
+     "y": 104,
+     "w": 184,
+     "h": 170
+    }
+   },
+   "door_dside_r": {
+    "1": {
+     "file": "sprites/patch_21_door_dside_r_1.webp",
+     "x": 145,
+     "y": 107,
+     "w": 170,
+     "h": 182
+    },
+    "2": {
+     "file": "sprites/patch_21_door_dside_r_2.webp",
+     "x": 145,
+     "y": 107,
+     "w": 170,
+     "h": 182
+    },
+    "3": {
+     "file": "sprites/patch_21_door_dside_r_3.webp",
+     "x": 145,
+     "y": 107,
+     "w": 170,
+     "h": 182
+    }
+   },
+   "door_pside_f": {
+    "1": {
+     "file": "sprites/patch_21_door_pside_f_1.webp",
+     "x": 355,
+     "y": 96,
+     "w": 139,
+     "h": 163
+    },
+    "2": {
+     "file": "sprites/patch_21_door_pside_f_2.webp",
+     "x": 355,
+     "y": 96,
+     "w": 139,
+     "h": 163
+    },
+    "3": {
+     "file": "sprites/patch_21_door_pside_f_3.webp",
+     "x": 355,
+     "y": 88,
+     "w": 159,
+     "h": 171
+    }
+   },
+   "door_pside_r": {
+    "1": {
+     "file": "sprites/patch_21_door_pside_r_1.webp",
+     "x": 386,
+     "y": 98,
+     "w": 127,
+     "h": 175
+    },
+    "2": {
+     "file": "sprites/patch_21_door_pside_r_2.webp",
+     "x": 386,
+     "y": 98,
+     "w": 157,
+     "h": 175
+    },
+    "3": {
+     "file": "sprites/patch_21_door_pside_r_3.webp",
+     "x": 386,
+     "y": 98,
+     "w": 174,
+     "h": 175
+    }
+   },
+   "bonnet": {
+    "1": {
+     "file": "sprites/patch_21_bonnet_1.webp",
+     "x": 148,
+     "y": 99,
+     "w": 215,
+     "h": 69
+    },
+    "2": {
+     "file": "sprites/patch_21_bonnet_2.webp",
+     "x": 148,
+     "y": 87,
+     "w": 215,
+     "h": 81
+    },
+    "3": {
+     "file": "sprites/patch_21_bonnet_3.webp",
+     "x": 148,
+     "y": 59,
+     "w": 215,
+     "h": 109
+    }
+   },
+   "boot": {
+    "1": {
+     "file": "sprites/patch_21_boot_1.webp",
+     "x": 303,
+     "y": 96,
+     "w": 191,
+     "h": 173,
+     "lamps": {
+      "rev": {
+       "file": "sprites/bootlamp_21_1_rev.webp",
+       "x": 343,
+       "y": 178,
+       "w": 148,
+       "h": 44
+      },
+      "brake3": {
+       "file": "sprites/bootlamp_21_1_brake3.webp",
+       "x": 347,
+       "y": 106,
+       "w": 76,
+       "h": 63
+      }
+     }
+    },
+    "2": {
+     "file": "sprites/patch_21_boot_2.webp",
+     "x": 303,
+     "y": 96,
+     "w": 191,
+     "h": 173,
+     "lamps": {
+      "rev": {
+       "file": "sprites/bootlamp_21_2_rev.webp",
+       "x": 349,
+       "y": 147,
+       "w": 143,
+       "h": 38
+      },
+      "brake3": {
+       "file": "sprites/bootlamp_21_2_brake3.webp",
+       "x": 349,
+       "y": 102,
+       "w": 71,
+       "h": 59
+      }
+     }
+    },
+    "3": {
+     "file": "sprites/patch_21_boot_3.webp",
+     "x": 303,
+     "y": 96,
+     "w": 191,
+     "h": 173,
+     "lamps": {
+      "rev": {
+       "file": "sprites/bootlamp_21_3_rev.webp",
+       "x": 353,
+       "y": 114,
+       "w": 133,
+       "h": 28
+      }
+     }
+    }
+   }
+  },
+  "22": {
+   "door_dside_f": {
+    "1": {
+     "file": "sprites/patch_22_door_dside_f_1.webp",
+     "x": 164,
+     "y": 105,
+     "w": 111,
+     "h": 167
+    },
+    "2": {
+     "file": "sprites/patch_22_door_dside_f_2.webp",
+     "x": 132,
+     "y": 105,
+     "w": 143,
+     "h": 167
+    },
+    "3": {
+     "file": "sprites/patch_22_door_dside_f_3.webp",
+     "x": 96,
+     "y": 105,
+     "w": 179,
+     "h": 167
+    }
+   },
+   "door_dside_r": {
+    "1": {
+     "file": "sprites/patch_22_door_dside_r_1.webp",
+     "x": 164,
+     "y": 106,
+     "w": 131,
+     "h": 181
+    },
+    "2": {
+     "file": "sprites/patch_22_door_dside_r_2.webp",
+     "x": 164,
+     "y": 106,
+     "w": 131,
+     "h": 181
+    },
+    "3": {
+     "file": "sprites/patch_22_door_dside_r_3.webp",
+     "x": 135,
+     "y": 106,
+     "w": 160,
+     "h": 181
+    }
+   },
+   "door_pside_f": {
+    "1": {
+     "file": "sprites/patch_22_door_pside_f_1.webp",
+     "x": 371,
+     "y": 97,
+     "w": 102,
+     "h": 164
+    },
+    "2": {
+     "file": "sprites/patch_22_door_pside_f_2.webp",
+     "x": 371,
+     "y": 97,
+     "w": 132,
+     "h": 164
+    },
+    "3": {
+     "file": "sprites/patch_22_door_pside_f_3.webp",
+     "x": 371,
+     "y": 93,
+     "w": 153,
+     "h": 168
+    }
+   },
+   "door_pside_r": {
+    "1": {
+     "file": "sprites/patch_22_door_pside_r_1.webp",
+     "x": 384,
+     "y": 99,
+     "w": 117,
+     "h": 177
+    },
+    "2": {
+     "file": "sprites/patch_22_door_pside_r_2.webp",
+     "x": 384,
+     "y": 99,
+     "w": 149,
+     "h": 177
+    },
+    "3": {
+     "file": "sprites/patch_22_door_pside_r_3.webp",
+     "x": 384,
+     "y": 99,
+     "w": 172,
+     "h": 177
+    }
+   },
+   "bonnet": {
+    "1": {
+     "file": "sprites/patch_22_bonnet_1.webp",
+     "x": 174,
+     "y": 97,
+     "w": 210,
+     "h": 68
+    },
+    "2": {
+     "file": "sprites/patch_22_bonnet_2.webp",
+     "x": 174,
+     "y": 85,
+     "w": 210,
+     "h": 80
+    },
+    "3": {
+     "file": "sprites/patch_22_bonnet_3.webp",
+     "x": 174,
+     "y": 57,
+     "w": 210,
+     "h": 108
+    }
+   },
+   "boot": {
+    "1": {
+     "file": "sprites/patch_22_boot_1.webp",
+     "x": 274,
+     "y": 99,
+     "w": 198,
+     "h": 171,
+     "lamps": {
+      "rev": {
+       "file": "sprites/bootlamp_22_1_rev.webp",
+       "x": 308,
+       "y": 181,
+       "w": 155,
+       "h": 42
+      },
+      "brake3": {
+       "file": "sprites/bootlamp_22_1_brake3.webp",
+       "x": 325,
+       "y": 108,
+       "w": 77,
+       "h": 63
+      }
+     }
+    },
+    "2": {
+     "file": "sprites/patch_22_boot_2.webp",
+     "x": 274,
+     "y": 99,
+     "w": 198,
+     "h": 171,
+     "lamps": {
+      "rev": {
+       "file": "sprites/bootlamp_22_2_rev.webp",
+       "x": 314,
+       "y": 150,
+       "w": 149,
+       "h": 36
+      },
+      "brake3": {
+       "file": "sprites/bootlamp_22_2_brake3.webp",
+       "x": 327,
+       "y": 104,
+       "w": 72,
+       "h": 59
+      }
+     }
+    },
+    "3": {
+     "file": "sprites/patch_22_boot_3.webp",
+     "x": 274,
+     "y": 99,
+     "w": 198,
+     "h": 171,
+     "lamps": {
+      "rev": {
+       "file": "sprites/bootlamp_22_3_rev.webp",
+       "x": 318,
+       "y": 118,
+       "w": 139,
+       "h": 24
+      }
+     }
+    }
+   }
+  },
+  "23": {
+   "door_dside_f": {
+    "1": {
+     "file": "sprites/patch_23_door_dside_f_1.webp",
+     "x": 170,
+     "y": 102,
+     "w": 99,
+     "h": 166
+    },
+    "2": {
+     "file": "sprites/patch_23_door_dside_f_2.webp",
+     "x": 129,
+     "y": 102,
+     "w": 140,
+     "h": 166
+    },
+    "3": {
+     "file": "sprites/patch_23_door_dside_f_3.webp",
+     "x": 96,
+     "y": 102,
+     "w": 173,
+     "h": 166
+    }
+   },
+   "door_dside_r": {
+    "1": {
+     "file": "sprites/patch_23_door_dside_r_1.webp",
+     "x": 186,
+     "y": 105,
+     "w": 90,
+     "h": 180
+    },
+    "2": {
+     "file": "sprites/patch_23_door_dside_r_2.webp",
+     "x": 151,
+     "y": 105,
+     "w": 125,
+     "h": 180
+    },
+    "3": {
+     "file": "sprites/patch_23_door_dside_r_3.webp",
+     "x": 117,
+     "y": 105,
+     "w": 159,
+     "h": 180
+    }
+   },
+   "door_pside_f": {
+    "1": {
+     "file": "sprites/patch_23_door_pside_f_1.webp",
+     "x": 378,
+     "y": 99,
+     "w": 95,
+     "h": 165
+    },
+    "2": {
+     "file": "sprites/patch_23_door_pside_f_2.webp",
+     "x": 378,
+     "y": 99,
+     "w": 131,
+     "h": 165
+    },
+    "3": {
+     "file": "sprites/patch_23_door_pside_f_3.webp",
+     "x": 378,
+     "y": 98,
+     "w": 155,
+     "h": 166
+    }
+   },
+   "door_pside_r": {
+    "1": {
+     "file": "sprites/patch_23_door_pside_r_1.webp",
+     "x": 382,
+     "y": 101,
+     "w": 105,
+     "h": 178
+    },
+    "2": {
+     "file": "sprites/patch_23_door_pside_r_2.webp",
+     "x": 382,
+     "y": 101,
+     "w": 140,
+     "h": 178
+    },
+    "3": {
+     "file": "sprites/patch_23_door_pside_r_3.webp",
+     "x": 382,
+     "y": 101,
+     "w": 167,
+     "h": 178
+    }
+   },
+   "bonnet": {
+    "1": {
+     "file": "sprites/patch_23_bonnet_1.webp",
+     "x": 201,
+     "y": 99,
+     "w": 202,
+     "h": 63
+    },
+    "2": {
+     "file": "sprites/patch_23_bonnet_2.webp",
+     "x": 201,
+     "y": 83,
+     "w": 202,
+     "h": 79
+    },
+    "3": {
+     "file": "sprites/patch_23_bonnet_3.webp",
+     "x": 201,
+     "y": 55,
+     "w": 202,
+     "h": 107
+    }
+   },
+   "boot": {
+    "1": {
+     "file": "sprites/patch_23_boot_1.webp",
+     "x": 246,
+     "y": 101,
+     "w": 203,
+     "h": 170,
+     "lamps": {
+      "rev": {
+       "file": "sprites/bootlamp_23_1_rev.webp",
+       "x": 274,
+       "y": 185,
+       "w": 159,
+       "h": 40
+      },
+      "brake3": {
+       "file": "sprites/bootlamp_23_1_brake3.webp",
+       "x": 303,
+       "y": 108,
+       "w": 78,
+       "h": 63
+      }
+     }
+    },
+    "2": {
+     "file": "sprites/patch_23_boot_2.webp",
+     "x": 246,
+     "y": 101,
+     "w": 203,
+     "h": 170,
+     "lamps": {
+      "rev": {
+       "file": "sprites/bootlamp_23_2_rev.webp",
+       "x": 278,
+       "y": 152,
+       "w": 153,
+       "h": 34
+      },
+      "brake3": {
+       "file": "sprites/bootlamp_23_2_brake3.webp",
+       "x": 305,
+       "y": 105,
+       "w": 73,
+       "h": 59
+      }
+     }
+    },
+    "3": {
+     "file": "sprites/patch_23_boot_3.webp",
+     "x": 246,
+     "y": 101,
+     "w": 203,
+     "h": 170,
+     "lamps": {
+      "rev": {
+       "file": "sprites/bootlamp_23_3_rev.webp",
+       "x": 284,
+       "y": 120,
+       "w": 142,
+       "h": 21
+      }
+     }
+    }
+   }
+  },
+  "24": {
+   "door_dside_f": {
+    "1": {
+     "file": "sprites/patch_24_door_dside_f_1.webp",
+     "x": 167,
+     "y": 101,
+     "w": 96,
+     "h": 166
+    },
+    "2": {
+     "file": "sprites/patch_24_door_dside_f_2.webp",
+     "x": 128,
+     "y": 101,
+     "w": 135,
+     "h": 166
+    },
+    "3": {
+     "file": "sprites/patch_24_door_dside_f_3.webp",
+     "x": 100,
+     "y": 101,
+     "w": 163,
+     "h": 166
+    }
+   },
+   "door_dside_r": {
+    "1": {
+     "file": "sprites/patch_24_door_dside_r_1.webp",
+     "x": 171,
+     "y": 102,
+     "w": 92,
+     "h": 180
+    },
+    "2": {
+     "file": "sprites/patch_24_door_dside_r_2.webp",
+     "x": 134,
+     "y": 102,
+     "w": 129,
+     "h": 180
+    },
+    "3": {
+     "file": "sprites/patch_24_door_dside_r_3.webp",
+     "x": 103,
+     "y": 102,
+     "w": 160,
+     "h": 180
+    }
+   },
+   "door_pside_f": {
+    "1": {
+     "file": "sprites/patch_24_door_pside_f_1.webp",
+     "x": 378,
+     "y": 101,
+     "w": 96,
+     "h": 166
+    },
+    "2": {
+     "file": "sprites/patch_24_door_pside_f_2.webp",
+     "x": 378,
+     "y": 101,
+     "w": 135,
+     "h": 166
+    },
+    "3": {
+     "file": "sprites/patch_24_door_pside_f_3.webp",
+     "x": 378,
+     "y": 101,
+     "w": 164,
+     "h": 166
+    }
+   },
+   "door_pside_r": {
+    "1": {
+     "file": "sprites/patch_24_door_pside_r_1.webp",
+     "x": 378,
+     "y": 102,
+     "w": 92,
+     "h": 180
+    },
+    "2": {
+     "file": "sprites/patch_24_door_pside_r_2.webp",
+     "x": 378,
+     "y": 102,
+     "w": 129,
+     "h": 180
+    },
+    "3": {
+     "file": "sprites/patch_24_door_pside_r_3.webp",
+     "x": 378,
+     "y": 102,
+     "w": 160,
+     "h": 180
+    }
+   },
+   "bonnet": {
+    "1": {
+     "file": "sprites/patch_24_bonnet_1.webp",
+     "x": 220,
+     "y": 100,
+     "w": 201,
+     "h": 61
+    },
+    "2": {
+     "file": "sprites/patch_24_bonnet_2.webp",
+     "x": 220,
+     "y": 84,
+     "w": 201,
+     "h": 77
+    },
+    "3": {
+     "file": "sprites/patch_24_bonnet_3.webp",
+     "x": 220,
+     "y": 56,
+     "w": 201,
+     "h": 105
+    }
+   },
+   "boot": {
+    "1": {
+     "file": "sprites/patch_24_boot_1.webp",
+     "x": 219,
+     "y": 102,
+     "w": 202,
+     "h": 170,
+     "lamps": {
+      "rev": {
+       "file": "sprites/bootlamp_24_1_rev.webp",
+       "x": 240,
+       "y": 186,
+       "w": 161,
+       "h": 37
+      },
+      "brake3": {
+       "file": "sprites/bootlamp_24_1_brake3.webp",
+       "x": 281,
+       "y": 108,
+       "w": 79,
+       "h": 64
+      }
+     }
+    },
+    "2": {
+     "file": "sprites/patch_24_boot_2.webp",
+     "x": 219,
+     "y": 102,
+     "w": 202,
+     "h": 170,
+     "lamps": {
+      "rev": {
+       "file": "sprites/bootlamp_24_2_rev.webp",
+       "x": 243,
+       "y": 154,
+       "w": 155,
+       "h": 31
+      },
+      "brake3": {
+       "file": "sprites/bootlamp_24_2_brake3.webp",
+       "x": 283,
+       "y": 104,
+       "w": 74,
+       "h": 60
+      }
+     }
+    },
+    "3": {
+     "file": "sprites/patch_24_boot_3.webp",
+     "x": 219,
+     "y": 102,
+     "w": 202,
+     "h": 170,
+     "lamps": {
+      "rev": {
+       "file": "sprites/bootlamp_24_3_rev.webp",
+       "x": 248,
+       "y": 122,
+       "w": 145,
+       "h": 18
+      }
+     }
+    }
+   }
+  },
+  "25": {
+   "door_dside_f": {
+    "1": {
+     "file": "sprites/patch_25_door_dside_f_1.webp",
+     "x": 167,
+     "y": 99,
+     "w": 95,
+     "h": 165
+    },
+    "2": {
+     "file": "sprites/patch_25_door_dside_f_2.webp",
+     "x": 131,
+     "y": 99,
+     "w": 131,
+     "h": 165
+    },
+    "3": {
+     "file": "sprites/patch_25_door_dside_f_3.webp",
+     "x": 107,
+     "y": 98,
+     "w": 155,
+     "h": 166
+    }
+   },
+   "door_dside_r": {
+    "1": {
+     "file": "sprites/patch_25_door_dside_r_1.webp",
+     "x": 154,
+     "y": 101,
+     "w": 105,
+     "h": 178
+    },
+    "2": {
+     "file": "sprites/patch_25_door_dside_r_2.webp",
+     "x": 119,
+     "y": 101,
+     "w": 140,
+     "h": 178
+    },
+    "3": {
+     "file": "sprites/patch_25_door_dside_r_3.webp",
+     "x": 92,
+     "y": 101,
+     "w": 167,
+     "h": 178
+    }
+   },
+   "door_pside_f": {
+    "1": {
+     "file": "sprites/patch_25_door_pside_f_1.webp",
+     "x": 372,
+     "y": 102,
+     "w": 98,
+     "h": 167
+    },
+    "2": {
+     "file": "sprites/patch_25_door_pside_f_2.webp",
+     "x": 372,
+     "y": 102,
+     "w": 140,
+     "h": 167
+    },
+    "3": {
+     "file": "sprites/patch_25_door_pside_f_3.webp",
+     "x": 372,
+     "y": 102,
+     "w": 172,
+     "h": 167
+    }
+   },
+   "door_pside_r": {
+    "1": {
+     "file": "sprites/patch_25_door_pside_r_1.webp",
+     "x": 365,
+     "y": 105,
+     "w": 89,
+     "h": 180
+    },
+    "2": {
+     "file": "sprites/patch_25_door_pside_r_2.webp",
+     "x": 365,
+     "y": 105,
+     "w": 125,
+     "h": 180
+    },
+    "3": {
+     "file": "sprites/patch_25_door_pside_r_3.webp",
+     "x": 365,
+     "y": 105,
+     "w": 159,
+     "h": 180
+    }
+   },
+   "bonnet": {
+    "1": {
+     "file": "sprites/patch_25_bonnet_1.webp",
+     "x": 238,
+     "y": 99,
+     "w": 202,
+     "h": 63
+    },
+    "2": {
+     "file": "sprites/patch_25_bonnet_2.webp",
+     "x": 238,
+     "y": 83,
+     "w": 202,
+     "h": 79
+    },
+    "3": {
+     "file": "sprites/patch_25_bonnet_3.webp",
+     "x": 238,
+     "y": 56,
+     "w": 202,
+     "h": 106
+    }
+   },
+   "boot": {
+    "1": {
+     "file": "sprites/patch_25_boot_1.webp",
+     "x": 190,
+     "y": 101,
+     "w": 204,
+     "h": 170,
+     "lamps": {
+      "rev": {
+       "file": "sprites/bootlamp_25_1_rev.webp",
+       "x": 208,
+       "y": 185,
+       "w": 159,
+       "h": 40
+      },
+      "brake3": {
+       "file": "sprites/bootlamp_25_1_brake3.webp",
+       "x": 259,
+       "y": 108,
+       "w": 78,
+       "h": 63
+      }
+     }
+    },
+    "2": {
+     "file": "sprites/patch_25_boot_2.webp",
+     "x": 190,
+     "y": 101,
+     "w": 204,
+     "h": 170,
+     "lamps": {
+      "rev": {
+       "file": "sprites/bootlamp_25_2_rev.webp",
+       "x": 209,
+       "y": 152,
+       "w": 153,
+       "h": 34
+      },
+      "brake3": {
+       "file": "sprites/bootlamp_25_2_brake3.webp",
+       "x": 262,
+       "y": 105,
+       "w": 73,
+       "h": 59
+      }
+     }
+    },
+    "3": {
+     "file": "sprites/patch_25_boot_3.webp",
+     "x": 190,
+     "y": 101,
+     "w": 204,
+     "h": 170,
+     "lamps": {
+      "rev": {
+       "file": "sprites/bootlamp_25_3_rev.webp",
+       "x": 215,
+       "y": 120,
+       "w": 142,
+       "h": 21
+      }
+     }
+    }
+   }
+  },
+  "26": {
+   "door_dside_f": {
+    "1": {
+     "file": "sprites/patch_26_door_dside_f_1.webp",
+     "x": 168,
+     "y": 97,
+     "w": 102,
+     "h": 164
+    },
+    "2": {
+     "file": "sprites/patch_26_door_dside_f_2.webp",
+     "x": 138,
+     "y": 97,
+     "w": 132,
+     "h": 164
+    },
+    "3": {
+     "file": "sprites/patch_26_door_dside_f_3.webp",
+     "x": 116,
+     "y": 93,
+     "w": 154,
+     "h": 168
+    }
+   },
+   "door_dside_r": {
+    "1": {
+     "file": "sprites/patch_26_door_dside_r_1.webp",
+     "x": 140,
+     "y": 99,
+     "w": 117,
+     "h": 177
+    },
+    "2": {
+     "file": "sprites/patch_26_door_dside_r_2.webp",
+     "x": 107,
+     "y": 99,
+     "w": 150,
+     "h": 177
+    },
+    "3": {
+     "file": "sprites/patch_26_door_dside_r_3.webp",
+     "x": 85,
+     "y": 99,
+     "w": 172,
+     "h": 177
+    }
+   },
+   "door_pside_f": {
+    "1": {
+     "file": "sprites/patch_26_door_pside_f_1.webp",
+     "x": 366,
+     "y": 105,
+     "w": 111,
+     "h": 167
+    },
+    "2": {
+     "file": "sprites/patch_26_door_pside_f_2.webp",
+     "x": 366,
+     "y": 105,
+     "w": 143,
+     "h": 167
+    },
+    "3": {
+     "file": "sprites/patch_26_door_pside_f_3.webp",
+     "x": 366,
+     "y": 105,
+     "w": 179,
+     "h": 167
+    }
+   },
+   "door_pside_r": {
+    "1": {
+     "file": "sprites/patch_26_door_pside_r_1.webp",
+     "x": 346,
+     "y": 106,
+     "w": 131,
+     "h": 181
+    },
+    "2": {
+     "file": "sprites/patch_26_door_pside_r_2.webp",
+     "x": 346,
+     "y": 106,
+     "w": 131,
+     "h": 181
+    },
+    "3": {
+     "file": "sprites/patch_26_door_pside_r_3.webp",
+     "x": 346,
+     "y": 106,
+     "w": 159,
+     "h": 181
+    }
+   },
+   "bonnet": {
+    "1": {
+     "file": "sprites/patch_26_bonnet_1.webp",
+     "x": 257,
+     "y": 97,
+     "w": 210,
+     "h": 68
+    },
+    "2": {
+     "file": "sprites/patch_26_bonnet_2.webp",
+     "x": 257,
+     "y": 85,
+     "w": 210,
+     "h": 80
+    },
+    "3": {
+     "file": "sprites/patch_26_bonnet_3.webp",
+     "x": 257,
+     "y": 57,
+     "w": 210,
+     "h": 108
+    }
+   },
+   "boot": {
+    "1": {
+     "file": "sprites/patch_26_boot_1.webp",
+     "x": 167,
+     "y": 99,
+     "w": 199,
+     "h": 171,
+     "lamps": {
+      "rev": {
+       "file": "sprites/bootlamp_26_1_rev.webp",
+       "x": 178,
+       "y": 181,
+       "w": 155,
+       "h": 43
+      },
+      "brake3": {
+       "file": "sprites/bootlamp_26_1_brake3.webp",
+       "x": 239,
+       "y": 108,
+       "w": 77,
+       "h": 63
+      }
+     }
+    },
+    "2": {
+     "file": "sprites/patch_26_boot_2.webp",
+     "x": 167,
+     "y": 99,
+     "w": 199,
+     "h": 171,
+     "lamps": {
+      "rev": {
+       "file": "sprites/bootlamp_26_2_rev.webp",
+       "x": 177,
+       "y": 150,
+       "w": 150,
+       "h": 36
+      },
+      "brake3": {
+       "file": "sprites/bootlamp_26_2_brake3.webp",
+       "x": 241,
+       "y": 104,
+       "w": 72,
+       "h": 59
+      }
+     }
+    },
+    "3": {
+     "file": "sprites/patch_26_boot_3.webp",
+     "x": 167,
+     "y": 99,
+     "w": 199,
+     "h": 171,
+     "lamps": {
+      "rev": {
+       "file": "sprites/bootlamp_26_3_rev.webp",
+       "x": 184,
+       "y": 118,
+       "w": 138,
+       "h": 24
+      }
+     }
+    }
+   }
+  },
+  "27": {
+   "door_dside_f": {
+    "1": {
+     "file": "sprites/patch_27_door_dside_f_1.webp",
+     "x": 147,
+     "y": 96,
+     "w": 139,
+     "h": 163
+    },
+    "2": {
+     "file": "sprites/patch_27_door_dside_f_2.webp",
+     "x": 146,
+     "y": 96,
+     "w": 140,
+     "h": 163
+    },
+    "3": {
+     "file": "sprites/patch_27_door_dside_f_3.webp",
+     "x": 127,
+     "y": 88,
+     "w": 159,
+     "h": 171
+    }
+   },
+   "door_dside_r": {
+    "1": {
+     "file": "sprites/patch_27_door_dside_r_1.webp",
+     "x": 128,
+     "y": 98,
+     "w": 126,
+     "h": 175
+    },
+    "2": {
+     "file": "sprites/patch_27_door_dside_r_2.webp",
+     "x": 98,
+     "y": 98,
+     "w": 156,
+     "h": 175
+    },
+    "3": {
+     "file": "sprites/patch_27_door_dside_r_3.webp",
+     "x": 80,
+     "y": 98,
+     "w": 174,
+     "h": 175
+    }
+   },
+   "door_pside_f": {
+    "1": {
+     "file": "sprites/patch_27_door_pside_f_1.webp",
+     "x": 358,
+     "y": 104,
+     "w": 140,
+     "h": 170
+    },
+    "2": {
+     "file": "sprites/patch_27_door_pside_f_2.webp",
+     "x": 358,
+     "y": 104,
+     "w": 144,
+     "h": 170
+    },
+    "3": {
+     "file": "sprites/patch_27_door_pside_f_3.webp",
+     "x": 358,
+     "y": 104,
+     "w": 183,
+     "h": 170
+    }
+   },
+   "door_pside_r": {
+    "1": {
+     "file": "sprites/patch_27_door_pside_r_1.webp",
+     "x": 326,
+     "y": 107,
+     "w": 170,
+     "h": 182
+    },
+    "2": {
+     "file": "sprites/patch_27_door_pside_r_2.webp",
+     "x": 326,
+     "y": 107,
+     "w": 170,
+     "h": 182
+    },
+    "3": {
+     "file": "sprites/patch_27_door_pside_r_3.webp",
+     "x": 326,
+     "y": 107,
+     "w": 170,
+     "h": 182
+    }
+   },
+   "bonnet": {
+    "1": {
+     "file": "sprites/patch_27_bonnet_1.webp",
+     "x": 278,
+     "y": 99,
+     "w": 214,
+     "h": 69
+    },
+    "2": {
+     "file": "sprites/patch_27_bonnet_2.webp",
+     "x": 278,
+     "y": 87,
+     "w": 214,
+     "h": 81
+    },
+    "3": {
+     "file": "sprites/patch_27_bonnet_3.webp",
+     "x": 278,
+     "y": 59,
+     "w": 214,
+     "h": 109
+    }
+   },
+   "boot": {
+    "1": {
+     "file": "sprites/patch_27_boot_1.webp",
+     "x": 147,
+     "y": 96,
+     "w": 191,
+     "h": 173,
+     "lamps": {
+      "rev": {
+       "file": "sprites/bootlamp_27_1_rev.webp",
+       "x": 150,
+       "y": 178,
+       "w": 147,
+       "h": 44
+      },
+      "brake3": {
+       "file": "sprites/bootlamp_27_1_brake3.webp",
+       "x": 218,
+       "y": 106,
+       "w": 76,
+       "h": 63
+      }
+     }
+    },
+    "2": {
+     "file": "sprites/patch_27_boot_2.webp",
+     "x": 147,
+     "y": 96,
+     "w": 191,
+     "h": 173,
+     "lamps": {
+      "rev": {
+       "file": "sprites/bootlamp_27_2_rev.webp",
+       "x": 148,
+       "y": 147,
+       "w": 144,
+       "h": 38
+      },
+      "brake3": {
+       "file": "sprites/bootlamp_27_2_brake3.webp",
+       "x": 221,
+       "y": 102,
+       "w": 71,
+       "h": 59
+      }
+     }
+    },
+    "3": {
+     "file": "sprites/patch_27_boot_3.webp",
+     "x": 147,
+     "y": 96,
+     "w": 191,
+     "h": 173,
+     "lamps": {
+      "rev": {
+       "file": "sprites/bootlamp_27_3_rev.webp",
+       "x": 156,
+       "y": 114,
+       "w": 132,
+       "h": 27
+      }
+     }
+    }
+   }
+  },
+  "28": {
+   "door_dside_f": {
+    "1": {
+     "file": "sprites/patch_28_door_dside_f_1.webp",
+     "x": 129,
+     "y": 94,
+     "w": 174,
+     "h": 162
+    },
+    "2": {
+     "file": "sprites/patch_28_door_dside_f_2.webp",
+     "x": 129,
+     "y": 92,
+     "w": 174,
+     "h": 164
+    },
+    "3": {
+     "file": "sprites/patch_28_door_dside_f_3.webp",
+     "x": 129,
+     "y": 83,
+     "w": 174,
+     "h": 173
+    }
+   },
+   "door_dside_r": {
+    "1": {
+     "file": "sprites/patch_28_door_dside_r_1.webp",
+     "x": 119,
+     "y": 96,
+     "w": 135,
+     "h": 173
+    },
+    "2": {
+     "file": "sprites/patch_28_door_dside_r_2.webp",
+     "x": 94,
+     "y": 96,
+     "w": 160,
+     "h": 173
+    },
+    "3": {
+     "file": "sprites/patch_28_door_dside_r_3.webp",
+     "x": 81,
+     "y": 96,
+     "w": 173,
+     "h": 173
+    }
+   },
+   "door_pside_f": {
+    "1": {
+     "file": "sprites/patch_28_door_pside_f_1.webp",
+     "x": 350,
+     "y": 106,
+     "w": 168,
+     "h": 171
+    },
+    "2": {
+     "file": "sprites/patch_28_door_pside_f_2.webp",
+     "x": 350,
+     "y": 106,
+     "w": 168,
+     "h": 171
+    },
+    "3": {
+     "file": "sprites/patch_28_door_pside_f_3.webp",
+     "x": 350,
+     "y": 106,
+     "w": 183,
+     "h": 171
+    }
+   },
+   "door_pside_r": {
+    "1": {
+     "file": "sprites/patch_28_door_pside_r_1.webp",
+     "x": 303,
+     "y": 109,
+     "w": 170,
+     "h": 182
+    },
+    "2": {
+     "file": "sprites/patch_28_door_pside_r_2.webp",
+     "x": 303,
+     "y": 109,
+     "w": 170,
+     "h": 182
+    },
+    "3": {
+     "file": "sprites/patch_28_door_pside_r_3.webp",
+     "x": 303,
+     "y": 109,
+     "w": 170,
+     "h": 182
+    }
+   },
+   "bonnet": {
+    "1": {
+     "file": "sprites/patch_28_bonnet_1.webp",
+     "x": 298,
+     "y": 98,
+     "w": 217,
+     "h": 74
+    },
+    "2": {
+     "file": "sprites/patch_28_bonnet_2.webp",
+     "x": 298,
+     "y": 88,
+     "w": 217,
+     "h": 84
+    },
+    "3": {
+     "file": "sprites/patch_28_bonnet_3.webp",
+     "x": 298,
+     "y": 61,
+     "w": 217,
+     "h": 111
+    }
+   },
+   "boot": {
+    "1": {
+     "file": "sprites/patch_28_boot_1.webp",
+     "x": 126,
+     "y": 94,
+     "w": 187,
+     "h": 173,
+     "lamps": {
+      "rev": {
+       "file": "sprites/bootlamp_28_1_rev.webp",
+       "x": 124,
+       "y": 176,
+       "w": 139,
+       "h": 45
+      },
+      "brake3": {
+       "file": "sprites/bootlamp_28_1_brake3.webp",
+       "x": 200,
+       "y": 105,
+       "w": 73,
+       "h": 62
+      }
+     }
+    },
+    "2": {
+     "file": "sprites/patch_28_boot_2.webp",
+     "x": 123,
+     "y": 94,
+     "w": 190,
+     "h": 173,
+     "lamps": {
+      "rev": {
+       "file": "sprites/bootlamp_28_2_rev.webp",
+       "x": 122,
+       "y": 143,
+       "w": 135,
+       "h": 41
+      },
+      "brake3": {
+       "file": "sprites/bootlamp_28_2_brake3.webp",
+       "x": 203,
+       "y": 101,
+       "w": 69,
+       "h": 58
+      }
+     }
+    },
+    "3": {
+     "file": "sprites/patch_28_boot_3.webp",
+     "x": 123,
+     "y": 94,
+     "w": 190,
+     "h": 173,
+     "lamps": {
+      "rev": {
+       "file": "sprites/bootlamp_28_3_rev.webp",
+       "x": 128,
+       "y": 110,
+       "w": 126,
+       "h": 31
+      }
+     }
+    }
+   }
+  },
+  "29": {
+   "door_dside_f": {
+    "1": {
+     "file": "sprites/patch_29_door_dside_f_1.webp",
+     "x": 145,
+     "y": 93,
+     "w": 177,
+     "h": 160
+    },
+    "2": {
+     "file": "sprites/patch_29_door_dside_f_2.webp",
+     "x": 145,
+     "y": 88,
+     "w": 177,
+     "h": 165
+    },
+    "3": {
+     "file": "sprites/patch_29_door_dside_f_3.webp",
+     "x": 145,
+     "y": 78,
+     "w": 177,
+     "h": 175
+    }
+   },
+   "door_dside_r": {
+    "1": {
+     "file": "sprites/patch_29_door_dside_r_1.webp",
+     "x": 108,
+     "y": 95,
+     "w": 147,
+     "h": 171
+    },
+    "2": {
+     "file": "sprites/patch_29_door_dside_r_2.webp",
+     "x": 92,
+     "y": 95,
+     "w": 163,
+     "h": 171
+    },
+    "3": {
+     "file": "sprites/patch_29_door_dside_r_3.webp",
+     "x": 85,
+     "y": 95,
+     "w": 170,
+     "h": 171
+    }
+   },
+   "door_pside_f": {
+    "1": {
+     "file": "sprites/patch_29_door_pside_f_1.webp",
+     "x": 342,
+     "y": 107,
+     "w": 192,
+     "h": 175
+    },
+    "2": {
+     "file": "sprites/patch_29_door_pside_f_2.webp",
+     "x": 342,
+     "y": 107,
+     "w": 192,
+     "h": 175
+    },
+    "3": {
+     "file": "sprites/patch_29_door_pside_f_3.webp",
+     "x": 342,
+     "y": 107,
+     "w": 192,
+     "h": 175
+    }
+   },
+   "door_pside_r": {
+    "1": {
+     "file": "sprites/patch_29_door_pside_r_1.webp",
+     "x": 281,
+     "y": 110,
+     "w": 168,
+     "h": 184
+    },
+    "2": {
+     "file": "sprites/patch_29_door_pside_r_2.webp",
+     "x": 281,
+     "y": 110,
+     "w": 168,
+     "h": 184
+    },
+    "3": {
+     "file": "sprites/patch_29_door_pside_r_3.webp",
+     "x": 281,
+     "y": 110,
+     "w": 168,
+     "h": 184
+    }
+   },
+   "bonnet": {
+    "1": {
+     "file": "sprites/patch_29_bonnet_1.webp",
+     "x": 318,
+     "y": 99,
+     "w": 214,
+     "h": 78
+    },
+    "2": {
+     "file": "sprites/patch_29_bonnet_2.webp",
+     "x": 318,
+     "y": 91,
+     "w": 214,
+     "h": 86
+    },
+    "3": {
+     "file": "sprites/patch_29_bonnet_3.webp",
+     "x": 318,
+     "y": 64,
+     "w": 214,
+     "h": 113
+    }
+   },
+   "boot": {
+    "1": {
+     "file": "sprites/patch_29_boot_1.webp",
+     "x": 106,
+     "y": 93,
+     "w": 185,
+     "h": 172,
+     "lamps": {
+      "rev": {
+       "file": "sprites/bootlamp_29_1_rev.webp",
+       "x": 102,
+       "y": 171,
+       "w": 128,
+       "h": 46
+      },
+      "brake3": {
+       "file": "sprites/bootlamp_29_1_brake3.webp",
+       "x": 183,
+       "y": 102,
+       "w": 70,
+       "h": 61
+      }
+     }
+    },
+    "2": {
+     "file": "sprites/patch_29_boot_2.webp",
+     "x": 97,
+     "y": 93,
+     "w": 194,
+     "h": 172,
+     "lamps": {
+      "rev": {
+       "file": "sprites/bootlamp_29_2_rev.webp",
+       "x": 99,
+       "y": 138,
+       "w": 124,
+       "h": 42
+      },
+      "brake3": {
+       "file": "sprites/bootlamp_29_2_brake3.webp",
+       "x": 186,
+       "y": 99,
+       "w": 66,
+       "h": 56
+      }
+     }
+    },
+    "3": {
+     "file": "sprites/patch_29_boot_3.webp",
+     "x": 98,
+     "y": 93,
+     "w": 193,
+     "h": 172,
+     "lamps": {
+      "rev": {
+       "file": "sprites/bootlamp_29_3_rev.webp",
+       "x": 106,
+       "y": 105,
+       "w": 115,
+       "h": 33
+      }
+     }
+    }
+   }
+  },
+  "30": {
+   "door_dside_f": {
+    "1": {
+     "file": "sprites/patch_30_door_dside_f_1.webp",
+     "x": 164,
+     "y": 91,
+     "w": 176,
+     "h": 159
+    },
+    "2": {
+     "file": "sprites/patch_30_door_dside_f_2.webp",
+     "x": 164,
+     "y": 84,
+     "w": 176,
+     "h": 166
+    },
+    "3": {
+     "file": "sprites/patch_30_door_dside_f_3.webp",
+     "x": 164,
+     "y": 74,
+     "w": 176,
+     "h": 176
+    }
+   },
+   "door_dside_r": {
+    "1": {
+     "file": "sprites/patch_30_door_dside_r_1.webp",
+     "x": 94,
+     "y": 94,
+     "w": 164,
+     "h": 169
+    },
+    "2": {
+     "file": "sprites/patch_30_door_dside_r_2.webp",
+     "x": 94,
+     "y": 94,
+     "w": 164,
+     "h": 169
+    },
+    "3": {
+     "file": "sprites/patch_30_door_dside_r_3.webp",
+     "x": 93,
+     "y": 94,
+     "w": 165,
+     "h": 169
+    }
+   },
+   "door_pside_f": {
+    "1": {
+     "file": "sprites/patch_30_door_pside_f_1.webp",
+     "x": 332,
+     "y": 109,
+     "w": 187,
+     "h": 178
+    },
+    "2": {
+     "file": "sprites/patch_30_door_pside_f_2.webp",
+     "x": 332,
+     "y": 109,
+     "w": 187,
+     "h": 178
+    },
+    "3": {
+     "file": "sprites/patch_30_door_pside_f_3.webp",
+     "x": 332,
+     "y": 109,
+     "w": 187,
+     "h": 178
+    }
+   },
+   "door_pside_r": {
+    "1": {
+     "file": "sprites/patch_30_door_pside_r_1.webp",
+     "x": 258,
+     "y": 110,
+     "w": 163,
+     "h": 186
+    },
+    "2": {
+     "file": "sprites/patch_30_door_pside_r_2.webp",
+     "x": 258,
+     "y": 110,
+     "w": 163,
+     "h": 186
+    },
+    "3": {
+     "file": "sprites/patch_30_door_pside_r_3.webp",
+     "x": 258,
+     "y": 110,
+     "w": 163,
+     "h": 186
+    }
+   },
+   "bonnet": {
+    "1": {
+     "file": "sprites/patch_30_bonnet_1.webp",
+     "x": 339,
+     "y": 102,
+     "w": 208,
+     "h": 81
+    },
+    "2": {
+     "file": "sprites/patch_30_bonnet_2.webp",
+     "x": 339,
+     "y": 94,
+     "w": 208,
+     "h": 89
+    },
+    "3": {
+     "file": "sprites/patch_30_bonnet_3.webp",
+     "x": 339,
+     "y": 67,
+     "w": 208,
+     "h": 116
+    }
+   },
+   "boot": {
+    "1": {
+     "file": "sprites/patch_30_boot_1.webp",
+     "x": 86,
+     "y": 91,
+     "w": 183,
+     "h": 170,
+     "lamps": {
+      "rev": {
+       "file": "sprites/bootlamp_30_1_rev.webp",
+       "x": 84,
+       "y": 166,
+       "w": 115,
+       "h": 46
+      },
+      "brake3": {
+       "file": "sprites/bootlamp_30_1_brake3.webp",
+       "x": 168,
+       "y": 100,
+       "w": 67,
+       "h": 60
+      }
+     }
+    },
+    "2": {
+     "file": "sprites/patch_30_boot_2.webp",
+     "x": 76,
+     "y": 91,
+     "w": 193,
+     "h": 170,
+     "lamps": {
+      "rev": {
+       "file": "sprites/bootlamp_30_2_rev.webp",
+       "x": 80,
+       "y": 134,
+       "w": 111,
+       "h": 42
+      },
+      "brake3": {
+       "file": "sprites/bootlamp_30_2_brake3.webp",
+       "x": 172,
+       "y": 97,
+       "w": 63,
+       "h": 55
+      }
+     }
+    },
+    "3": {
+     "file": "sprites/patch_30_boot_3.webp",
+     "x": 76,
+     "y": 91,
+     "w": 193,
+     "h": 170,
+     "lamps": {
+      "rev": {
+       "file": "sprites/bootlamp_30_3_rev.webp",
+       "x": 87,
+       "y": 100,
+       "w": 103,
+       "h": 34
+      },
+      "brake3": {
+       "file": "sprites/bootlamp_30_3_brake3.webp",
+       "x": 202,
+       "y": 109,
+       "w": 27,
+       "h": 25
+      }
+     }
+    }
+   }
+  },
+  "31": {
+   "door_dside_f": {
+    "1": {
+     "file": "sprites/patch_31_door_dside_f_1.webp",
+     "x": 185,
+     "y": 90,
+     "w": 173,
+     "h": 158
+    },
+    "2": {
+     "file": "sprites/patch_31_door_dside_f_2.webp",
+     "x": 185,
+     "y": 81,
+     "w": 173,
+     "h": 167
+    },
+    "3": {
+     "file": "sprites/patch_31_door_dside_f_3.webp",
+     "x": 185,
+     "y": 71,
+     "w": 173,
+     "h": 177
+    }
+   },
+   "door_dside_r": {
+    "1": {
+     "file": "sprites/patch_31_door_dside_r_1.webp",
+     "x": 94,
+     "y": 92,
+     "w": 168,
+     "h": 168
+    },
+    "2": {
+     "file": "sprites/patch_31_door_dside_r_2.webp",
+     "x": 94,
+     "y": 92,
+     "w": 168,
+     "h": 168
+    },
+    "3": {
+     "file": "sprites/patch_31_door_dside_r_3.webp",
+     "x": 94,
+     "y": 92,
+     "w": 168,
+     "h": 168
+    }
+   },
+   "door_pside_f": {
+    "1": {
+     "file": "sprites/patch_31_door_pside_f_1.webp",
+     "x": 322,
+     "y": 110,
+     "w": 185,
+     "h": 179
+    },
+    "2": {
+     "file": "sprites/patch_31_door_pside_f_2.webp",
+     "x": 322,
+     "y": 110,
+     "w": 185,
+     "h": 179
+    },
+    "3": {
+     "file": "sprites/patch_31_door_pside_f_3.webp",
+     "x": 322,
+     "y": 110,
+     "w": 185,
+     "h": 179
+    }
+   },
+   "door_pside_r": {
+    "1": {
+     "file": "sprites/patch_31_door_pside_r_1.webp",
+     "x": 237,
+     "y": 111,
+     "w": 156,
+     "h": 186
+    },
+    "2": {
+     "file": "sprites/patch_31_door_pside_r_2.webp",
+     "x": 237,
+     "y": 111,
+     "w": 156,
+     "h": 186
+    },
+    "3": {
+     "file": "sprites/patch_31_door_pside_r_3.webp",
+     "x": 237,
+     "y": 111,
+     "w": 156,
+     "h": 186
+    }
+   },
+   "bonnet": {
+    "1": {
+     "file": "sprites/patch_31_bonnet_1.webp",
+     "x": 358,
+     "y": 106,
+     "w": 202,
+     "h": 82
+    },
+    "2": {
+     "file": "sprites/patch_31_bonnet_2.webp",
+     "x": 358,
+     "y": 97,
+     "w": 202,
+     "h": 91
+    },
+    "3": {
+     "file": "sprites/patch_31_bonnet_3.webp",
+     "x": 358,
+     "y": 71,
+     "w": 202,
+     "h": 117
+    }
+   },
+   "boot": {
+    "1": {
+     "file": "sprites/patch_31_boot_1.webp",
+     "x": 71,
+     "y": 93,
+     "w": 179,
+     "h": 166,
+     "lamps": {
+      "rev": {
+       "file": "sprites/bootlamp_31_1_rev.webp",
+       "x": 70,
+       "y": 162,
+       "w": 100,
+       "h": 45
+      },
+      "brake3": {
+       "file": "sprites/bootlamp_31_1_brake3.webp",
+       "x": 155,
+       "y": 97,
+       "w": 64,
+       "h": 59
+      }
+     }
+    },
+    "2": {
+     "file": "sprites/patch_31_boot_2.webp",
+     "x": 59,
+     "y": 93,
+     "w": 191,
+     "h": 166,
+     "lamps": {
+      "rev": {
+       "file": "sprites/bootlamp_31_2_rev.webp",
+       "x": 65,
+       "y": 130,
+       "w": 96,
+       "h": 41
+      },
+      "brake3": {
+       "file": "sprites/bootlamp_31_2_brake3.webp",
+       "x": 159,
+       "y": 95,
+       "w": 59,
+       "h": 53
+      }
+     }
+    },
+    "3": {
+     "file": "sprites/patch_31_boot_3.webp",
+     "x": 59,
+     "y": 87,
+     "w": 191,
+     "h": 172,
+     "lamps": {
+      "rev": {
+       "file": "sprites/bootlamp_31_3_rev.webp",
+       "x": 72,
+       "y": 95,
+       "w": 89,
+       "h": 34
+      },
+      "brake3": {
+       "file": "sprites/bootlamp_31_3_brake3.webp",
+       "x": 173,
+       "y": 99,
+       "w": 43,
+       "h": 37
+      }
+     }
+    }
+   }
+  },
+  "32": {
+   "door_dside_f": {
+    "1": {
+     "file": "sprites/patch_32_door_dside_f_1.webp",
+     "x": 208,
+     "y": 89,
+     "w": 168,
+     "h": 158
+    },
+    "2": {
+     "file": "sprites/patch_32_door_dside_f_2.webp",
+     "x": 208,
+     "y": 78,
+     "w": 168,
+     "h": 169
+    },
+    "3": {
+     "file": "sprites/patch_32_door_dside_f_3.webp",
+     "x": 208,
+     "y": 68,
+     "w": 168,
+     "h": 179
+    }
+   },
+   "door_dside_r": {
+    "1": {
+     "file": "sprites/patch_32_door_dside_r_1.webp",
+     "x": 109,
+     "y": 90,
+     "w": 158,
+     "h": 166
+    },
+    "2": {
+     "file": "sprites/patch_32_door_dside_r_2.webp",
+     "x": 109,
+     "y": 90,
+     "w": 158,
+     "h": 166
+    },
+    "3": {
+     "file": "sprites/patch_32_door_dside_r_3.webp",
+     "x": 109,
+     "y": 90,
+     "w": 158,
+     "h": 166
+    }
+   },
+   "door_pside_f": {
+    "1": {
+     "file": "sprites/patch_32_door_pside_f_1.webp",
+     "x": 312,
+     "y": 110,
+     "w": 187,
+     "h": 179
+    },
+    "2": {
+     "file": "sprites/patch_32_door_pside_f_2.webp",
+     "x": 312,
+     "y": 110,
+     "w": 187,
+     "h": 179
+    },
+    "3": {
+     "file": "sprites/patch_32_door_pside_f_3.webp",
+     "x": 312,
+     "y": 110,
+     "w": 187,
+     "h": 179
+    }
+   },
+   "door_pside_r": {
+    "1": {
+     "file": "sprites/patch_32_door_pside_r_1.webp",
+     "x": 216,
+     "y": 111,
+     "w": 150,
+     "h": 188
+    },
+    "2": {
+     "file": "sprites/patch_32_door_pside_r_2.webp",
+     "x": 216,
+     "y": 111,
+     "w": 150,
+     "h": 188
+    },
+    "3": {
+     "file": "sprites/patch_32_door_pside_r_3.webp",
+     "x": 216,
+     "y": 111,
+     "w": 150,
+     "h": 188
+    }
+   },
+   "bonnet": {
+    "1": {
+     "file": "sprites/patch_32_bonnet_1.webp",
+     "x": 377,
+     "y": 114,
+     "w": 193,
+     "h": 81
+    },
+    "2": {
+     "file": "sprites/patch_32_bonnet_2.webp",
+     "x": 377,
+     "y": 102,
+     "w": 193,
+     "h": 93
+    },
+    "3": {
+     "file": "sprites/patch_32_bonnet_3.webp",
+     "x": 377,
+     "y": 76,
+     "w": 193,
+     "h": 119
+    }
+   },
+   "boot": {
+    "1": {
+     "file": "sprites/patch_32_boot_1.webp",
+     "x": 58,
+     "y": 94,
+     "w": 173,
+     "h": 159,
+     "lamps": {
+      "rev": {
+       "file": "sprites/bootlamp_32_1_rev.webp",
+       "x": 62,
+       "y": 158,
+       "w": 81,
+       "h": 41
+      },
+      "brake3": {
+       "file": "sprites/bootlamp_32_1_brake3.webp",
+       "x": 145,
+       "y": 95,
+       "w": 60,
+       "h": 56
+      }
+     }
+    },
+    "2": {
+     "file": "sprites/patch_32_boot_2.webp",
+     "x": 45,
+     "y": 94,
+     "w": 186,
+     "h": 159,
+     "lamps": {
+      "rev": {
+       "file": "sprites/bootlamp_32_2_rev.webp",
+       "x": 55,
+       "y": 123,
+       "w": 78,
+       "h": 40
+      },
+      "brake3": {
+       "file": "sprites/bootlamp_32_2_brake3.webp",
+       "x": 149,
+       "y": 93,
+       "w": 54,
+       "h": 50
+      }
+     }
+    },
+    "3": {
+     "file": "sprites/patch_32_boot_3.webp",
+     "x": 46,
+     "y": 81,
+     "w": 185,
+     "h": 172,
+     "lamps": {
+      "rev": {
+       "file": "sprites/bootlamp_32_3_rev.webp",
+       "x": 61,
+       "y": 89,
+       "w": 73,
+       "h": 35
+      },
+      "brake3": {
+       "file": "sprites/bootlamp_32_3_brake3.webp",
+       "x": 157,
+       "y": 92,
+       "w": 47,
+       "h": 42
+      }
+     }
+    }
+   }
+  },
+  "33": {
+   "door_dside_f": {
+    "1": {
+     "file": "sprites/patch_33_door_dside_f_1.webp",
+     "x": 234,
+     "y": 86,
+     "w": 159,
+     "h": 159
+    },
+    "2": {
+     "file": "sprites/patch_33_door_dside_f_2.webp",
+     "x": 234,
+     "y": 75,
+     "w": 159,
+     "h": 170
+    },
+    "3": {
+     "file": "sprites/patch_33_door_dside_f_3.webp",
+     "x": 234,
+     "y": 65,
+     "w": 159,
+     "h": 180
+    }
+   },
+   "door_dside_r": {
+    "1": {
+     "file": "sprites/patch_33_door_dside_r_1.webp",
+     "x": 127,
+     "y": 89,
+     "w": 145,
+     "h": 163
+    },
+    "2": {
+     "file": "sprites/patch_33_door_dside_r_2.webp",
+     "x": 127,
+     "y": 89,
+     "w": 145,
+     "h": 163
+    },
+    "3": {
+     "file": "sprites/patch_33_door_dside_r_3.webp",
+     "x": 127,
+     "y": 88,
+     "w": 145,
+     "h": 164
+    }
+   },
+   "door_pside_f": {
+    "1": {
+     "file": "sprites/patch_33_door_pside_f_1.webp",
+     "x": 302,
+     "y": 111,
+     "w": 185,
+     "h": 178
+    },
+    "2": {
+     "file": "sprites/patch_33_door_pside_f_2.webp",
+     "x": 302,
+     "y": 111,
+     "w": 185,
+     "h": 178
+    },
+    "3": {
+     "file": "sprites/patch_33_door_pside_f_3.webp",
+     "x": 302,
+     "y": 111,
+     "w": 185,
+     "h": 178
+    }
+   },
+   "door_pside_r": {
+    "1": {
+     "file": "sprites/patch_33_door_pside_r_1.webp",
+     "x": 197,
+     "y": 111,
+     "w": 154,
+     "h": 188
+    },
+    "2": {
+     "file": "sprites/patch_33_door_pside_r_2.webp",
+     "x": 197,
+     "y": 111,
+     "w": 154,
+     "h": 188
+    },
+    "3": {
+     "file": "sprites/patch_33_door_pside_r_3.webp",
+     "x": 197,
+     "y": 111,
+     "w": 154,
+     "h": 188
+    }
+   },
+   "bonnet": {
+    "1": {
+     "file": "sprites/patch_33_bonnet_1.webp",
+     "x": 394,
+     "y": 122,
+     "w": 182,
+     "h": 78
+    },
+    "2": {
+     "file": "sprites/patch_33_bonnet_2.webp",
+     "x": 394,
+     "y": 105,
+     "w": 182,
+     "h": 95
+    },
+    "3": {
+     "file": "sprites/patch_33_bonnet_3.webp",
+     "x": 394,
+     "y": 80,
+     "w": 182,
+     "h": 120
+    }
+   },
+   "boot": {
+    "1": {
+     "file": "sprites/patch_33_boot_1.webp",
+     "x": 52,
+     "y": 94,
+     "w": 164,
+     "h": 155,
+     "lamps": {
+      "rev": {
+       "file": "sprites/bootlamp_33_1_rev.webp",
+       "x": 58,
+       "y": 155,
+       "w": 60,
+       "h": 36
+      },
+      "brake3": {
+       "file": "sprites/bootlamp_33_1_brake3.webp",
+       "x": 138,
+       "y": 92,
+       "w": 56,
+       "h": 54
+      }
+     }
+    },
+    "2": {
+     "file": "sprites/patch_33_boot_2.webp",
+     "x": 38,
+     "y": 94,
+     "w": 178,
+     "h": 155,
+     "lamps": {
+      "rev": {
+       "file": "sprites/bootlamp_33_2_rev.webp",
+       "x": 49,
+       "y": 119,
+       "w": 60,
+       "h": 36
+      },
+      "brake3": {
+       "file": "sprites/bootlamp_33_2_brake3.webp",
+       "x": 141,
+       "y": 90,
+       "w": 50,
+       "h": 48
+      }
+     }
+    },
+    "3": {
+     "file": "sprites/patch_33_boot_3.webp",
+     "x": 37,
+     "y": 75,
+     "w": 179,
+     "h": 174,
+     "lamps": {
+      "rev": {
+       "file": "sprites/bootlamp_33_3_rev.webp",
+       "x": 57,
+       "y": 84,
+       "w": 54,
+       "h": 31
+      },
+      "brake3": {
+       "file": "sprites/bootlamp_33_3_brake3.webp",
+       "x": 147,
+       "y": 88,
+       "w": 46,
+       "h": 43
+      }
+     }
+    }
+   }
+  },
+  "34": {
+   "door_dside_f": {
+    "1": {
+     "file": "sprites/patch_34_door_dside_f_1.webp",
+     "x": 255,
+     "y": 84,
+     "w": 155,
+     "h": 131
+    },
+    "2": {
+     "file": "sprites/patch_34_door_dside_f_2.webp",
+     "x": 255,
+     "y": 74,
+     "w": 155,
+     "h": 141
+    },
+    "3": {
+     "file": "sprites/patch_34_door_dside_f_3.webp",
+     "x": 255,
+     "y": 64,
+     "w": 155,
+     "h": 151
+    }
+   },
+   "door_dside_r": {
+    "1": {
+     "file": "sprites/patch_34_door_dside_r_1.webp",
+     "x": 133,
+     "y": 87,
+     "w": 150,
+     "h": 161
+    },
+    "2": {
+     "file": "sprites/patch_34_door_dside_r_2.webp",
+     "x": 133,
+     "y": 87,
+     "w": 150,
+     "h": 161
+    },
+    "3": {
+     "file": "sprites/patch_34_door_dside_r_3.webp",
+     "x": 133,
+     "y": 84,
+     "w": 150,
+     "h": 164
+    }
+   },
+   "door_pside_f": {
+    "1": {
+     "file": "sprites/patch_34_door_pside_f_1.webp",
+     "x": 292,
+     "y": 110,
+     "w": 182,
+     "h": 176
+    },
+    "2": {
+     "file": "sprites/patch_34_door_pside_f_2.webp",
+     "x": 292,
+     "y": 110,
+     "w": 182,
+     "h": 176
+    },
+    "3": {
+     "file": "sprites/patch_34_door_pside_f_3.webp",
+     "x": 292,
+     "y": 110,
+     "w": 182,
+     "h": 180
+    }
+   },
+   "door_pside_r": {
+    "1": {
+     "file": "sprites/patch_34_door_pside_r_1.webp",
+     "x": 179,
+     "y": 111,
+     "w": 158,
+     "h": 188
+    },
+    "2": {
+     "file": "sprites/patch_34_door_pside_r_2.webp",
+     "x": 179,
+     "y": 111,
+     "w": 158,
+     "h": 188
+    },
+    "3": {
+     "file": "sprites/patch_34_door_pside_r_3.webp",
+     "x": 179,
+     "y": 111,
+     "w": 158,
+     "h": 188
+    }
+   },
+   "bonnet": {
+    "1": {
+     "file": "sprites/patch_34_bonnet_1.webp",
+     "x": 410,
+     "y": 131,
+     "w": 172,
+     "h": 77
+    },
+    "2": {
+     "file": "sprites/patch_34_bonnet_2.webp",
+     "x": 410,
+     "y": 111,
+     "w": 172,
+     "h": 97
+    },
+    "3": {
+     "file": "sprites/patch_34_bonnet_3.webp",
+     "x": 410,
+     "y": 86,
+     "w": 172,
+     "h": 122
+    }
+   },
+   "boot": {
+    "1": {
+     "file": "sprites/patch_34_boot_1.webp",
+     "x": 49,
+     "y": 93,
+     "w": 152,
+     "h": 150,
+     "lamps": {
+      "brake3": {
+       "file": "sprites/bootlamp_34_1_brake3.webp",
+       "x": 133,
+       "y": 89,
+       "w": 52,
+       "h": 50
+      }
+     }
+    },
+    "2": {
+     "file": "sprites/patch_34_boot_2.webp",
+     "x": 34,
+     "y": 93,
+     "w": 167,
+     "h": 150,
+     "lamps": {
+      "brake3": {
+       "file": "sprites/bootlamp_34_2_brake3.webp",
+       "x": 137,
+       "y": 87,
+       "w": 46,
+       "h": 45
+      }
+     }
+    },
+    "3": {
+     "file": "sprites/patch_34_boot_3.webp",
+     "x": 33,
+     "y": 68,
+     "w": 168,
+     "h": 175,
+     "lamps": {
+      "brake3": {
+       "file": "sprites/bootlamp_34_3_brake3.webp",
+       "x": 142,
+       "y": 85,
+       "w": 42,
+       "h": 41
+      }
+     }
+    }
+   }
+  },
+  "35": {
+   "door_dside_f": {
+    "1": {
+     "file": "sprites/patch_35_door_dside_f_1.webp",
+     "x": 265,
+     "y": 82,
+     "w": 162,
+     "h": 134
+    },
+    "2": {
+     "file": "sprites/patch_35_door_dside_f_2.webp",
+     "x": 265,
+     "y": 72,
+     "w": 162,
+     "h": 144
+    },
+    "3": {
+     "file": "sprites/patch_35_door_dside_f_3.webp",
+     "x": 265,
+     "y": 63,
+     "w": 162,
+     "h": 153
+    }
+   },
+   "door_dside_r": {
+    "1": {
+     "file": "sprites/patch_35_door_dside_r_1.webp",
+     "x": 141,
+     "y": 86,
+     "w": 154,
+     "h": 160
+    },
+    "2": {
+     "file": "sprites/patch_35_door_dside_r_2.webp",
+     "x": 141,
+     "y": 86,
+     "w": 154,
+     "h": 160
+    },
+    "3": {
+     "file": "sprites/patch_35_door_dside_r_3.webp",
+     "x": 141,
+     "y": 80,
+     "w": 154,
+     "h": 166
+    }
+   },
+   "door_pside_f": {
+    "1": {
+     "file": "sprites/patch_35_door_pside_f_1.webp",
+     "x": 282,
+     "y": 110,
+     "w": 176,
+     "h": 175
+    },
+    "2": {
+     "file": "sprites/patch_35_door_pside_f_2.webp",
+     "x": 282,
+     "y": 110,
+     "w": 176,
+     "h": 177
+    },
+    "3": {
+     "file": "sprites/patch_35_door_pside_f_3.webp",
+     "x": 282,
+     "y": 110,
+     "w": 176,
+     "h": 182
+    }
+   },
+   "door_pside_r": {
+    "1": {
+     "file": "sprites/patch_35_door_pside_r_1.webp",
+     "x": 164,
+     "y": 110,
+     "w": 158,
+     "h": 188
+    },
+    "2": {
+     "file": "sprites/patch_35_door_pside_r_2.webp",
+     "x": 164,
+     "y": 110,
+     "w": 158,
+     "h": 188
+    },
+    "3": {
+     "file": "sprites/patch_35_door_pside_r_3.webp",
+     "x": 164,
+     "y": 110,
+     "w": 158,
+     "h": 188
+    }
+   },
+   "bonnet": {
+    "1": {
+     "file": "sprites/patch_35_bonnet_1.webp",
+     "x": 424,
+     "y": 139,
+     "w": 160,
+     "h": 76
+    },
+    "2": {
+     "file": "sprites/patch_35_bonnet_2.webp",
+     "x": 424,
+     "y": 117,
+     "w": 160,
+     "h": 98
+    },
+    "3": {
+     "file": "sprites/patch_35_bonnet_3.webp",
+     "x": 424,
+     "y": 92,
+     "w": 160,
+     "h": 123
+    }
+   },
+   "boot": {
+    "1": {
+     "file": "sprites/patch_35_boot_1.webp",
+     "x": 49,
+     "y": 92,
+     "w": 141,
+     "h": 145,
+     "lamps": {
+      "brake3": {
+       "file": "sprites/bootlamp_35_1_brake3.webp",
+       "x": 131,
+       "y": 87,
+       "w": 46,
+       "h": 46
+      }
+     }
+    },
+    "2": {
+     "file": "sprites/patch_35_boot_2.webp",
+     "x": 33,
+     "y": 92,
+     "w": 157,
+     "h": 145,
+     "lamps": {
+      "brake3": {
+       "file": "sprites/bootlamp_35_2_brake3.webp",
+       "x": 134,
+       "y": 83,
+       "w": 44,
+       "h": 45
+      }
+     }
+    },
+    "3": {
+     "file": "sprites/patch_35_boot_3.webp",
+     "x": 33,
+     "y": 61,
+     "w": 157,
+     "h": 176,
+     "lamps": {
+      "brake3": {
+       "file": "sprites/bootlamp_35_3_brake3.webp",
+       "x": 139,
+       "y": 81,
+       "w": 39,
+       "h": 40
+      }
+     }
+    }
+   }
+  },
+  "36": {
+   "door_dside_f": {
+    "1": {
+     "file": "sprites/patch_36_door_dside_f_1.webp",
+     "x": 274,
+     "y": 81,
+     "w": 168,
+     "h": 156
+    },
+    "2": {
+     "file": "sprites/patch_36_door_dside_f_2.webp",
+     "x": 274,
+     "y": 71,
+     "w": 168,
+     "h": 166
+    },
+    "3": {
+     "file": "sprites/patch_36_door_dside_f_3.webp",
+     "x": 274,
+     "y": 62,
+     "w": 168,
+     "h": 175
+    }
+   },
+   "door_dside_r": {
+    "1": {
+     "file": "sprites/patch_36_door_dside_r_1.webp",
+     "x": 151,
+     "y": 85,
+     "w": 157,
+     "h": 158
+    },
+    "2": {
+     "file": "sprites/patch_36_door_dside_r_2.webp",
+     "x": 151,
+     "y": 83,
+     "w": 157,
+     "h": 160
+    },
+    "3": {
+     "file": "sprites/patch_36_door_dside_r_3.webp",
+     "x": 151,
+     "y": 78,
+     "w": 157,
+     "h": 165
+    }
+   },
+   "door_pside_f": {
+    "1": {
+     "file": "sprites/patch_36_door_pside_f_1.webp",
+     "x": 274,
+     "y": 110,
+     "w": 168,
+     "h": 176
+    },
+    "2": {
+     "file": "sprites/patch_36_door_pside_f_2.webp",
+     "x": 274,
+     "y": 110,
+     "w": 168,
+     "h": 179
+    },
+    "3": {
+     "file": "sprites/patch_36_door_pside_f_3.webp",
+     "x": 274,
+     "y": 110,
+     "w": 168,
+     "h": 185
+    }
+   },
+   "door_pside_r": {
+    "1": {
+     "file": "sprites/patch_36_door_pside_r_1.webp",
+     "x": 151,
+     "y": 110,
+     "w": 157,
+     "h": 187
+    },
+    "2": {
+     "file": "sprites/patch_36_door_pside_r_2.webp",
+     "x": 151,
+     "y": 110,
+     "w": 157,
+     "h": 187
+    },
+    "3": {
+     "file": "sprites/patch_36_door_pside_r_3.webp",
+     "x": 151,
+     "y": 110,
+     "w": 157,
+     "h": 187
+    }
+   },
+   "bonnet": {
+    "1": {
+     "file": "sprites/patch_36_bonnet_1.webp",
+     "x": 436,
+     "y": 144,
+     "w": 149,
+     "h": 77
+    },
+    "2": {
+     "file": "sprites/patch_36_bonnet_2.webp",
+     "x": 436,
+     "y": 123,
+     "w": 149,
+     "h": 98
+    },
+    "3": {
+     "file": "sprites/patch_36_bonnet_3.webp",
+     "x": 436,
+     "y": 97,
+     "w": 149,
+     "h": 124
+    }
+   },
+   "boot": {
+    "1": {
+     "file": "sprites/patch_36_boot_1.webp",
+     "x": 50,
+     "y": 97,
+     "w": 131,
+     "h": 134,
+     "lamps": {
+      "brake3": {
+       "file": "sprites/bootlamp_36_1_brake3.webp",
+       "x": 133,
+       "y": 85,
+       "w": 41,
+       "h": 41
+      }
+     }
+    },
+    "2": {
+     "file": "sprites/patch_36_boot_2.webp",
+     "x": 33,
+     "y": 87,
+     "w": 148,
+     "h": 144,
+     "lamps": {
+      "brake3": {
+       "file": "sprites/bootlamp_36_2_brake3.webp",
+       "x": 134,
+       "y": 79,
+       "w": 42,
+       "h": 43
+      }
+     }
+    },
+    "3": {
+     "file": "sprites/patch_36_boot_3.webp",
+     "x": 33,
+     "y": 55,
+     "w": 148,
+     "h": 176,
+     "lamps": {
+      "brake3": {
+       "file": "sprites/bootlamp_36_3_brake3.webp",
+       "x": 137,
+       "y": 75,
+       "w": 42,
+       "h": 43
+      }
+     }
+    }
+   }
+  },
+  "37": {
+   "door_dside_f": {
+    "1": {
+     "file": "sprites/patch_37_door_dside_f_1.webp",
+     "x": 282,
+     "y": 81,
+     "w": 176,
+     "h": 164
+    },
+    "2": {
+     "file": "sprites/patch_37_door_dside_f_2.webp",
+     "x": 282,
+     "y": 71,
+     "w": 176,
+     "h": 174
+    },
+    "3": {
+     "file": "sprites/patch_37_door_dside_f_3.webp",
+     "x": 282,
+     "y": 63,
+     "w": 176,
+     "h": 182
+    }
+   },
+   "door_dside_r": {
+    "1": {
+     "file": "sprites/patch_37_door_dside_r_1.webp",
+     "x": 164,
+     "y": 84,
+     "w": 158,
+     "h": 157
+    },
+    "2": {
+     "file": "sprites/patch_37_door_dside_r_2.webp",
+     "x": 164,
+     "y": 81,
+     "w": 158,
+     "h": 160
+    },
+    "3": {
+     "file": "sprites/patch_37_door_dside_r_3.webp",
+     "x": 164,
+     "y": 76,
+     "w": 158,
+     "h": 165
+    }
+   },
+   "door_pside_f": {
+    "1": {
+     "file": "sprites/patch_37_door_pside_f_1.webp",
+     "x": 265,
+     "y": 108,
+     "w": 162,
+     "h": 180
+    },
+    "2": {
+     "file": "sprites/patch_37_door_pside_f_2.webp",
+     "x": 265,
+     "y": 108,
+     "w": 162,
+     "h": 180
+    },
+    "3": {
+     "file": "sprites/patch_37_door_pside_f_3.webp",
+     "x": 265,
+     "y": 108,
+     "w": 162,
+     "h": 187
+    }
+   },
+   "door_pside_r": {
+    "1": {
+     "file": "sprites/patch_37_door_pside_r_1.webp",
+     "x": 141,
+     "y": 108,
+     "w": 154,
+     "h": 186
+    },
+    "2": {
+     "file": "sprites/patch_37_door_pside_r_2.webp",
+     "x": 141,
+     "y": 108,
+     "w": 154,
+     "h": 186
+    },
+    "3": {
+     "file": "sprites/patch_37_door_pside_r_3.webp",
+     "x": 141,
+     "y": 108,
+     "w": 154,
+     "h": 186
+    }
+   },
+   "bonnet": {
+    "1": {
+     "file": "sprites/patch_37_bonnet_1.webp",
+     "x": 423,
+     "y": 132,
+     "w": 161,
+     "h": 96
+    },
+    "2": {
+     "file": "sprites/patch_37_bonnet_2.webp",
+     "x": 423,
+     "y": 130,
+     "w": 161,
+     "h": 98
+    },
+    "3": {
+     "file": "sprites/patch_37_bonnet_3.webp",
+     "x": 423,
+     "y": 104,
+     "w": 161,
+     "h": 124
+    }
+   },
+   "boot": {
+    "1": {
+     "file": "sprites/patch_37_boot_1.webp",
+     "x": 49,
+     "y": 92,
+     "w": 140,
+     "h": 132,
+     "lamps": {
+      "brake3": {
+       "file": "sprites/bootlamp_37_1_brake3.webp",
+       "x": 137,
+       "y": 82,
+       "w": 37,
+       "h": 37
+      }
+     }
+    },
+    "2": {
+     "file": "sprites/patch_37_boot_2.webp",
+     "x": 33,
+     "y": 80,
+     "w": 156,
+     "h": 144,
+     "lamps": {
+      "brake3": {
+       "file": "sprites/bootlamp_37_2_brake3.webp",
+       "x": 136,
+       "y": 75,
+       "w": 42,
+       "h": 42
+      }
+     }
+    },
+    "3": {
+     "file": "sprites/patch_37_boot_3.webp",
+     "x": 33,
+     "y": 48,
+     "w": 156,
+     "h": 176,
+     "lamps": {
+      "brake3": {
+       "file": "sprites/bootlamp_37_3_brake3.webp",
+       "x": 137,
+       "y": 69,
+       "w": 45,
+       "h": 46
+      }
+     }
+    }
+   }
+  },
+  "38": {
+   "door_dside_f": {
+    "1": {
+     "file": "sprites/patch_38_door_dside_f_1.webp",
+     "x": 292,
+     "y": 79,
+     "w": 182,
+     "h": 169
+    },
+    "2": {
+     "file": "sprites/patch_38_door_dside_f_2.webp",
+     "x": 292,
+     "y": 70,
+     "w": 182,
+     "h": 178
+    },
+    "3": {
+     "file": "sprites/patch_38_door_dside_f_3.webp",
+     "x": 292,
+     "y": 64,
+     "w": 182,
+     "h": 184
+    }
+   },
+   "door_dside_r": {
+    "1": {
+     "file": "sprites/patch_38_door_dside_r_1.webp",
+     "x": 179,
+     "y": 81,
+     "w": 158,
+     "h": 160
+    },
+    "2": {
+     "file": "sprites/patch_38_door_dside_r_2.webp",
+     "x": 179,
+     "y": 79,
+     "w": 158,
+     "h": 162
+    },
+    "3": {
+     "file": "sprites/patch_38_door_dside_r_3.webp",
+     "x": 179,
+     "y": 74,
+     "w": 158,
+     "h": 167
+    }
+   },
+   "door_pside_f": {
+    "1": {
+     "file": "sprites/patch_38_door_pside_f_1.webp",
+     "x": 255,
+     "y": 107,
+     "w": 155,
+     "h": 183
+    },
+    "2": {
+     "file": "sprites/patch_38_door_pside_f_2.webp",
+     "x": 255,
+     "y": 107,
+     "w": 155,
+     "h": 183
+    },
+    "3": {
+     "file": "sprites/patch_38_door_pside_f_3.webp",
+     "x": 255,
+     "y": 107,
+     "w": 155,
+     "h": 188
+    }
+   },
+   "door_pside_r": {
+    "1": {
+     "file": "sprites/patch_38_door_pside_r_1.webp",
+     "x": 133,
+     "y": 106,
+     "w": 150,
+     "h": 186
+    },
+    "2": {
+     "file": "sprites/patch_38_door_pside_r_2.webp",
+     "x": 133,
+     "y": 106,
+     "w": 150,
+     "h": 186
+    },
+    "3": {
+     "file": "sprites/patch_38_door_pside_r_3.webp",
+     "x": 133,
+     "y": 106,
+     "w": 150,
+     "h": 186
+    }
+   },
+   "bonnet": {
+    "1": {
+     "file": "sprites/patch_38_bonnet_1.webp",
+     "x": 410,
+     "y": 122,
+     "w": 173,
+     "h": 112
+    },
+    "2": {
+     "file": "sprites/patch_38_bonnet_2.webp",
+     "x": 410,
+     "y": 122,
+     "w": 173,
+     "h": 112
+    },
+    "3": {
+     "file": "sprites/patch_38_bonnet_3.webp",
+     "x": 410,
+     "y": 110,
+     "w": 173,
+     "h": 124
+    }
+   },
+   "boot": {
+    "1": {
+     "file": "sprites/patch_38_boot_1.webp",
+     "x": 49,
+     "y": 89,
+     "w": 152,
+     "h": 130,
+     "lamps": {
+      "brake3": {
+       "file": "sprites/bootlamp_38_1_brake3.webp",
+       "x": 141,
+       "y": 78,
+       "w": 39,
+       "h": 37
+      }
+     }
+    },
+    "2": {
+     "file": "sprites/patch_38_boot_2.webp",
+     "x": 33,
+     "y": 74,
+     "w": 168,
+     "h": 145,
+     "lamps": {
+      "brake3": {
+       "file": "sprites/bootlamp_38_2_brake3.webp",
+       "x": 141,
+       "y": 71,
+       "w": 42,
+       "h": 42
+      }
+     }
+    },
+    "3": {
+     "file": "sprites/patch_38_boot_3.webp",
+     "x": 33,
+     "y": 43,
+     "w": 168,
+     "h": 176,
+     "lamps": {
+      "brake3": {
+       "file": "sprites/bootlamp_38_3_brake3.webp",
+       "x": 140,
+       "y": 64,
+       "w": 49,
+       "h": 48
+      }
+     }
+    }
+   }
+  },
+  "39": {
+   "door_dside_f": {
+    "1": {
+     "file": "sprites/patch_39_door_dside_f_1.webp",
+     "x": 302,
+     "y": 80,
+     "w": 186,
+     "h": 172
+    },
+    "2": {
+     "file": "sprites/patch_39_door_dside_f_2.webp",
+     "x": 302,
+     "y": 72,
+     "w": 186,
+     "h": 180
+    },
+    "3": {
+     "file": "sprites/patch_39_door_dside_f_3.webp",
+     "x": 302,
+     "y": 67,
+     "w": 186,
+     "h": 185
+    }
+   },
+   "door_dside_r": {
+    "1": {
+     "file": "sprites/patch_39_door_dside_r_1.webp",
+     "x": 197,
+     "y": 79,
+     "w": 154,
+     "h": 160
+    },
+    "2": {
+     "file": "sprites/patch_39_door_dside_r_2.webp",
+     "x": 197,
+     "y": 77,
+     "w": 154,
+     "h": 162
+    },
+    "3": {
+     "file": "sprites/patch_39_door_dside_r_3.webp",
+     "x": 197,
+     "y": 73,
+     "w": 154,
+     "h": 166
+    }
+   },
+   "door_pside_f": {
+    "1": {
+     "file": "sprites/patch_39_door_pside_f_1.webp",
+     "x": 233,
+     "y": 106,
+     "w": 160,
+     "h": 187
+    },
+    "2": {
+     "file": "sprites/patch_39_door_pside_f_2.webp",
+     "x": 233,
+     "y": 106,
+     "w": 160,
+     "h": 187
+    },
+    "3": {
+     "file": "sprites/patch_39_door_pside_f_3.webp",
+     "x": 233,
+     "y": 106,
+     "w": 160,
+     "h": 189
+    }
+   },
+   "door_pside_r": {
+    "1": {
+     "file": "sprites/patch_39_door_pside_r_1.webp",
+     "x": 127,
+     "y": 104,
+     "w": 145,
+     "h": 185
+    },
+    "2": {
+     "file": "sprites/patch_39_door_pside_r_2.webp",
+     "x": 127,
+     "y": 104,
+     "w": 145,
+     "h": 185
+    },
+    "3": {
+     "file": "sprites/patch_39_door_pside_r_3.webp",
+     "x": 127,
+     "y": 104,
+     "w": 145,
+     "h": 185
+    }
+   },
+   "bonnet": {
+    "1": {
+     "file": "sprites/patch_39_bonnet_1.webp",
+     "x": 394,
+     "y": 110,
+     "w": 185,
+     "h": 129
+    },
+    "2": {
+     "file": "sprites/patch_39_bonnet_2.webp",
+     "x": 394,
+     "y": 110,
+     "w": 185,
+     "h": 129
+    },
+    "3": {
+     "file": "sprites/patch_39_bonnet_3.webp",
+     "x": 394,
+     "y": 110,
+     "w": 185,
+     "h": 129
+    }
+   },
+   "boot": {
+    "1": {
+     "file": "sprites/patch_39_boot_1.webp",
+     "x": 52,
+     "y": 84,
+     "w": 163,
+     "h": 128,
+     "lamps": {
+      "brake3": {
+       "file": "sprites/bootlamp_39_1_brake3.webp",
+       "x": 146,
+       "y": 73,
+       "w": 43,
+       "h": 39
+      }
+     }
+    },
+    "2": {
+     "file": "sprites/patch_39_boot_2.webp",
+     "x": 38,
+     "y": 68,
+     "w": 177,
+     "h": 144,
+     "lamps": {
+      "brake3": {
+       "file": "sprites/bootlamp_39_2_brake3.webp",
+       "x": 145,
+       "y": 66,
+       "w": 46,
+       "h": 43
+      }
+     }
+    },
+    "3": {
+     "file": "sprites/patch_39_boot_3.webp",
+     "x": 37,
+     "y": 37,
+     "w": 178,
+     "h": 175,
+     "lamps": {
+      "brake3": {
+       "file": "sprites/bootlamp_39_3_brake3.webp",
+       "x": 145,
+       "y": 59,
+       "w": 52,
+       "h": 50
+      }
+     }
+    }
+   }
+  },
+  "40": {
+   "door_dside_f": {
+    "1": {
+     "file": "sprites/patch_40_door_dside_f_1.webp",
+     "x": 312,
+     "y": 80,
+     "w": 187,
+     "h": 175
+    },
+    "2": {
+     "file": "sprites/patch_40_door_dside_f_2.webp",
+     "x": 312,
+     "y": 73,
+     "w": 187,
+     "h": 182
+    },
+    "3": {
+     "file": "sprites/patch_40_door_dside_f_3.webp",
+     "x": 312,
+     "y": 69,
+     "w": 187,
+     "h": 186
+    }
+   },
+   "door_dside_r": {
+    "1": {
+     "file": "sprites/patch_40_door_dside_r_1.webp",
+     "x": 216,
+     "y": 77,
+     "w": 149,
+     "h": 164
+    },
+    "2": {
+     "file": "sprites/patch_40_door_dside_r_2.webp",
+     "x": 216,
+     "y": 76,
+     "w": 149,
+     "h": 165
+    },
+    "3": {
+     "file": "sprites/patch_40_door_dside_r_3.webp",
+     "x": 216,
+     "y": 72,
+     "w": 149,
+     "h": 169
+    }
+   },
+   "door_pside_f": {
+    "1": {
+     "file": "sprites/patch_40_door_pside_f_1.webp",
+     "x": 208,
+     "y": 104,
+     "w": 167,
+     "h": 190
+    },
+    "2": {
+     "file": "sprites/patch_40_door_pside_f_2.webp",
+     "x": 208,
+     "y": 104,
+     "w": 167,
+     "h": 190
+    },
+    "3": {
+     "file": "sprites/patch_40_door_pside_f_3.webp",
+     "x": 208,
+     "y": 104,
+     "w": 167,
+     "h": 190
+    }
+   },
+   "door_pside_r": {
+    "1": {
+     "file": "sprites/patch_40_door_pside_r_1.webp",
+     "x": 108,
+     "y": 102,
+     "w": 158,
+     "h": 183
+    },
+    "2": {
+     "file": "sprites/patch_40_door_pside_r_2.webp",
+     "x": 108,
+     "y": 102,
+     "w": 158,
+     "h": 183
+    },
+    "3": {
+     "file": "sprites/patch_40_door_pside_r_3.webp",
+     "x": 108,
+     "y": 102,
+     "w": 158,
+     "h": 183
+    }
+   },
+   "bonnet": {
+    "1": {
+     "file": "sprites/patch_40_bonnet_1.webp",
+     "x": 376,
+     "y": 113,
+     "w": 195,
+     "h": 132
+    },
+    "2": {
+     "file": "sprites/patch_40_bonnet_2.webp",
+     "x": 376,
+     "y": 113,
+     "w": 195,
+     "h": 132
+    },
+    "3": {
+     "file": "sprites/patch_40_bonnet_3.webp",
+     "x": 376,
+     "y": 113,
+     "w": 195,
+     "h": 132
+    }
+   },
+   "boot": {
+    "1": {
+     "file": "sprites/patch_40_boot_1.webp",
+     "x": 58,
+     "y": 82,
+     "w": 173,
+     "h": 124,
+     "lamps": {
+      "brake3": {
+       "file": "sprites/bootlamp_40_1_brake3.webp",
+       "x": 153,
+       "y": 68,
+       "w": 46,
+       "h": 40
+      }
+     }
+    },
+    "2": {
+     "file": "sprites/patch_40_boot_2.webp",
+     "x": 45,
+     "y": 63,
+     "w": 186,
+     "h": 143,
+     "lamps": {
+      "brake3": {
+       "file": "sprites/bootlamp_40_2_brake3.webp",
+       "x": 153,
+       "y": 60,
+       "w": 51,
+       "h": 46
+      }
+     }
+    },
+    "3": {
+     "file": "sprites/patch_40_boot_3.webp",
+     "x": 45,
+     "y": 32,
+     "w": 186,
+     "h": 174,
+     "lamps": {
+      "brake3": {
+       "file": "sprites/bootlamp_40_3_brake3.webp",
+       "x": 152,
+       "y": 54,
+       "w": 56,
+       "h": 52
+      }
+     }
+    }
+   }
+  },
+  "41": {
+   "door_dside_f": {
+    "1": {
+     "file": "sprites/patch_41_door_dside_f_1.webp",
+     "x": 322,
+     "y": 82,
+     "w": 186,
+     "h": 178
+    },
+    "2": {
+     "file": "sprites/patch_41_door_dside_f_2.webp",
+     "x": 322,
+     "y": 76,
+     "w": 186,
+     "h": 184
+    },
+    "3": {
+     "file": "sprites/patch_41_door_dside_f_3.webp",
+     "x": 322,
+     "y": 73,
+     "w": 186,
+     "h": 187
+    }
+   },
+   "door_dside_r": {
+    "1": {
+     "file": "sprites/patch_41_door_dside_r_1.webp",
+     "x": 237,
+     "y": 75,
+     "w": 156,
+     "h": 167
+    },
+    "2": {
+     "file": "sprites/patch_41_door_dside_r_2.webp",
+     "x": 237,
+     "y": 75,
+     "w": 156,
+     "h": 167
+    },
+    "3": {
+     "file": "sprites/patch_41_door_dside_r_3.webp",
+     "x": 237,
+     "y": 73,
+     "w": 156,
+     "h": 169
+    }
+   },
+   "door_pside_f": {
+    "1": {
+     "file": "sprites/patch_41_door_pside_f_1.webp",
+     "x": 185,
+     "y": 102,
+     "w": 173,
+     "h": 193
+    },
+    "2": {
+     "file": "sprites/patch_41_door_pside_f_2.webp",
+     "x": 185,
+     "y": 102,
+     "w": 173,
+     "h": 193
+    },
+    "3": {
+     "file": "sprites/patch_41_door_pside_f_3.webp",
+     "x": 185,
+     "y": 102,
+     "w": 173,
+     "h": 193
+    }
+   },
+   "door_pside_r": {
+    "1": {
+     "file": "sprites/patch_41_door_pside_r_1.webp",
+     "x": 93,
+     "y": 98,
+     "w": 168,
+     "h": 182
+    },
+    "2": {
+     "file": "sprites/patch_41_door_pside_r_2.webp",
+     "x": 93,
+     "y": 98,
+     "w": 168,
+     "h": 182
+    },
+    "3": {
+     "file": "sprites/patch_41_door_pside_r_3.webp",
+     "x": 93,
+     "y": 98,
+     "w": 168,
+     "h": 182
+    }
+   },
+   "bonnet": {
+    "1": {
+     "file": "sprites/patch_41_bonnet_1.webp",
+     "x": 358,
+     "y": 119,
+     "w": 204,
+     "h": 130
+    },
+    "2": {
+     "file": "sprites/patch_41_bonnet_2.webp",
+     "x": 358,
+     "y": 119,
+     "w": 204,
+     "h": 130
+    },
+    "3": {
+     "file": "sprites/patch_41_bonnet_3.webp",
+     "x": 358,
+     "y": 119,
+     "w": 204,
+     "h": 130
+    }
+   },
+   "boot": {
+    "1": {
+     "file": "sprites/patch_41_boot_1.webp",
+     "x": 70,
+     "y": 78,
+     "w": 179,
+     "h": 122,
+     "lamps": {
+      "brake3": {
+       "file": "sprites/bootlamp_41_1_brake3.webp",
+       "x": 164,
+       "y": 64,
+       "w": 49,
+       "h": 41
+      }
+     }
+    },
+    "2": {
+     "file": "sprites/patch_41_boot_2.webp",
+     "x": 59,
+     "y": 59,
+     "w": 190,
+     "h": 141,
+     "lamps": {
+      "brake3": {
+       "file": "sprites/bootlamp_41_2_brake3.webp",
+       "x": 162,
+       "y": 56,
+       "w": 55,
+       "h": 48
+      }
+     }
+    },
+    "3": {
+     "file": "sprites/patch_41_boot_3.webp",
+     "x": 60,
+     "y": 27,
+     "w": 189,
+     "h": 173,
+     "lamps": {
+      "brake3": {
+       "file": "sprites/bootlamp_41_3_brake3.webp",
+       "x": 162,
+       "y": 50,
+       "w": 60,
+       "h": 54
+      }
+     }
+    }
+   }
+  },
+  "42": {
+   "door_dside_f": {
+    "1": {
+     "file": "sprites/patch_42_door_dside_f_1.webp",
+     "x": 332,
+     "y": 83,
+     "w": 187,
+     "h": 181
+    },
+    "2": {
+     "file": "sprites/patch_42_door_dside_f_2.webp",
+     "x": 332,
+     "y": 78,
+     "w": 187,
+     "h": 186
+    },
+    "3": {
+     "file": "sprites/patch_42_door_dside_f_3.webp",
+     "x": 332,
+     "y": 77,
+     "w": 187,
+     "h": 187
+    }
+   },
+   "door_dside_r": {
+    "1": {
+     "file": "sprites/patch_42_door_dside_r_1.webp",
+     "x": 258,
+     "y": 75,
+     "w": 163,
+     "h": 169
+    },
+    "2": {
+     "file": "sprites/patch_42_door_dside_r_2.webp",
+     "x": 258,
+     "y": 75,
+     "w": 163,
+     "h": 169
+    },
+    "3": {
+     "file": "sprites/patch_42_door_dside_r_3.webp",
+     "x": 258,
+     "y": 74,
+     "w": 163,
+     "h": 170
+    }
+   },
+   "door_pside_f": {
+    "1": {
+     "file": "sprites/patch_42_door_pside_f_1.webp",
+     "x": 163,
+     "y": 100,
+     "w": 176,
+     "h": 199
+    },
+    "2": {
+     "file": "sprites/patch_42_door_pside_f_2.webp",
+     "x": 163,
+     "y": 100,
+     "w": 176,
+     "h": 199
+    },
+    "3": {
+     "file": "sprites/patch_42_door_pside_f_3.webp",
+     "x": 163,
+     "y": 100,
+     "w": 176,
+     "h": 199
+    }
+   },
+   "door_pside_r": {
+    "1": {
+     "file": "sprites/patch_42_door_pside_r_1.webp",
+     "x": 94,
+     "y": 95,
+     "w": 164,
+     "h": 182
+    },
+    "2": {
+     "file": "sprites/patch_42_door_pside_r_2.webp",
+     "x": 94,
+     "y": 95,
+     "w": 164,
+     "h": 182
+    },
+    "3": {
+     "file": "sprites/patch_42_door_pside_r_3.webp",
+     "x": 93,
+     "y": 95,
+     "w": 165,
+     "h": 182
+    }
+   },
+   "bonnet": {
+    "1": {
+     "file": "sprites/patch_42_bonnet_1.webp",
+     "x": 338,
+     "y": 125,
+     "w": 211,
+     "h": 129
+    },
+    "2": {
+     "file": "sprites/patch_42_bonnet_2.webp",
+     "x": 338,
+     "y": 125,
+     "w": 211,
+     "h": 129
+    },
+    "3": {
+     "file": "sprites/patch_42_bonnet_3.webp",
+     "x": 338,
+     "y": 125,
+     "w": 211,
+     "h": 129
+    }
+   },
+   "boot": {
+    "1": {
+     "file": "sprites/patch_42_boot_1.webp",
+     "x": 86,
+     "y": 76,
+     "w": 183,
+     "h": 118,
+     "lamps": {
+      "brake3": {
+       "file": "sprites/bootlamp_42_1_brake3.webp",
+       "x": 176,
+       "y": 60,
+       "w": 53,
+       "h": 41
+      }
+     }
+    },
+    "2": {
+     "file": "sprites/patch_42_boot_2.webp",
+     "x": 76,
+     "y": 54,
+     "w": 193,
+     "h": 140,
+     "lamps": {
+      "brake3": {
+       "file": "sprites/bootlamp_42_2_brake3.webp",
+       "x": 175,
+       "y": 52,
+       "w": 59,
+       "h": 50
+      }
+     }
+    },
+    "3": {
+     "file": "sprites/patch_42_boot_3.webp",
+     "x": 77,
+     "y": 23,
+     "w": 192,
+     "h": 171,
+     "lamps": {
+      "brake3": {
+       "file": "sprites/bootlamp_42_3_brake3.webp",
+       "x": 175,
+       "y": 45,
+       "w": 62,
+       "h": 55
+      }
+     }
+    }
+   }
+  },
+  "43": {
+   "door_dside_f": {
+    "1": {
+     "file": "sprites/patch_43_door_dside_f_1.webp",
+     "x": 341,
+     "y": 82,
+     "w": 193,
+     "h": 185
+    },
+    "2": {
+     "file": "sprites/patch_43_door_dside_f_2.webp",
+     "x": 341,
+     "y": 80,
+     "w": 193,
+     "h": 187
+    },
+    "3": {
+     "file": "sprites/patch_43_door_dside_f_3.webp",
+     "x": 341,
+     "y": 80,
+     "w": 193,
+     "h": 187
+    }
+   },
+   "door_dside_r": {
+    "1": {
+     "file": "sprites/patch_43_door_dside_r_1.webp",
+     "x": 280,
+     "y": 74,
+     "w": 168,
+     "h": 172
+    },
+    "2": {
+     "file": "sprites/patch_43_door_dside_r_2.webp",
+     "x": 280,
+     "y": 74,
+     "w": 168,
+     "h": 172
+    },
+    "3": {
+     "file": "sprites/patch_43_door_dside_r_3.webp",
+     "x": 280,
+     "y": 74,
+     "w": 168,
+     "h": 172
+    }
+   },
+   "door_pside_f": {
+    "1": {
+     "file": "sprites/patch_43_door_pside_f_1.webp",
+     "x": 145,
+     "y": 98,
+     "w": 176,
+     "h": 197
+    },
+    "2": {
+     "file": "sprites/patch_43_door_pside_f_2.webp",
+     "x": 145,
+     "y": 98,
+     "w": 176,
+     "h": 197
+    },
+    "3": {
+     "file": "sprites/patch_43_door_pside_f_3.webp",
+     "x": 145,
+     "y": 98,
+     "w": 176,
+     "h": 197
+    }
+   },
+   "door_pside_r": {
+    "1": {
+     "file": "sprites/patch_43_door_pside_r_1.webp",
+     "x": 108,
+     "y": 93,
+     "w": 148,
+     "h": 179
+    },
+    "2": {
+     "file": "sprites/patch_43_door_pside_r_2.webp",
+     "x": 93,
+     "y": 93,
+     "w": 163,
+     "h": 179
+    },
+    "3": {
+     "file": "sprites/patch_43_door_pside_r_3.webp",
+     "x": 85,
+     "y": 93,
+     "w": 171,
+     "h": 179
+    }
+   },
+   "bonnet": {
+    "1": {
+     "file": "sprites/patch_43_bonnet_1.webp",
+     "x": 318,
+     "y": 130,
+     "w": 215,
+     "h": 126
+    },
+    "2": {
+     "file": "sprites/patch_43_bonnet_2.webp",
+     "x": 318,
+     "y": 130,
+     "w": 215,
+     "h": 126
+    },
+    "3": {
+     "file": "sprites/patch_43_bonnet_3.webp",
+     "x": 318,
+     "y": 130,
+     "w": 215,
+     "h": 126
+    }
+   },
+   "boot": {
+    "1": {
+     "file": "sprites/patch_43_boot_1.webp",
+     "x": 106,
+     "y": 73,
+     "w": 184,
+     "h": 115,
+     "lamps": {
+      "brake3": {
+       "file": "sprites/bootlamp_43_1_brake3.webp",
+       "x": 191,
+       "y": 57,
+       "w": 55,
+       "h": 41
+      }
+     }
+    },
+    "2": {
+     "file": "sprites/patch_43_boot_2.webp",
+     "x": 97,
+     "y": 50,
+     "w": 193,
+     "h": 138,
+     "lamps": {
+      "brake3": {
+       "file": "sprites/bootlamp_43_2_brake3.webp",
+       "x": 189,
+       "y": 47,
+       "w": 62,
+       "h": 52
+      }
+     }
+    },
+    "3": {
+     "file": "sprites/patch_43_boot_3.webp",
+     "x": 98,
+     "y": 19,
+     "w": 192,
+     "h": 169,
+     "lamps": {
+      "brake3": {
+       "file": "sprites/bootlamp_43_3_brake3.webp",
+       "x": 189,
+       "y": 42,
+       "w": 66,
+       "h": 57
+      }
+     }
+    }
+   }
+  },
+  "44": {
+   "door_dside_f": {
+    "1": {
+     "file": "sprites/patch_44_door_dside_f_1.webp",
+     "x": 350,
+     "y": 83,
+     "w": 168,
+     "h": 187
+    },
+    "2": {
+     "file": "sprites/patch_44_door_dside_f_2.webp",
+     "x": 350,
+     "y": 83,
+     "w": 168,
+     "h": 187
+    },
+    "3": {
+     "file": "sprites/patch_44_door_dside_f_3.webp",
+     "x": 350,
+     "y": 83,
+     "w": 184,
+     "h": 187
+    }
+   },
+   "door_dside_r": {
+    "1": {
+     "file": "sprites/patch_44_door_dside_r_1.webp",
+     "x": 302,
+     "y": 73,
+     "w": 170,
+     "h": 174
+    },
+    "2": {
+     "file": "sprites/patch_44_door_dside_r_2.webp",
+     "x": 302,
+     "y": 73,
+     "w": 170,
+     "h": 174
+    },
+    "3": {
+     "file": "sprites/patch_44_door_dside_r_3.webp",
+     "x": 302,
+     "y": 73,
+     "w": 170,
+     "h": 174
+    }
+   },
+   "door_pside_f": {
+    "1": {
+     "file": "sprites/patch_44_door_pside_f_1.webp",
+     "x": 129,
+     "y": 96,
+     "w": 174,
+     "h": 195
+    },
+    "2": {
+     "file": "sprites/patch_44_door_pside_f_2.webp",
+     "x": 129,
+     "y": 96,
+     "w": 174,
+     "h": 195
+    },
+    "3": {
+     "file": "sprites/patch_44_door_pside_f_3.webp",
+     "x": 129,
+     "y": 96,
+     "w": 174,
+     "h": 195
+    }
+   },
+   "door_pside_r": {
+    "1": {
+     "file": "sprites/patch_44_door_pside_r_1.webp",
+     "x": 119,
+     "y": 90,
+     "w": 135,
+     "h": 178
+    },
+    "2": {
+     "file": "sprites/patch_44_door_pside_r_2.webp",
+     "x": 94,
+     "y": 90,
+     "w": 160,
+     "h": 178
+    },
+    "3": {
+     "file": "sprites/patch_44_door_pside_r_3.webp",
+     "x": 81,
+     "y": 90,
+     "w": 173,
+     "h": 178
+    }
+   },
+   "bonnet": {
+    "1": {
+     "file": "sprites/patch_44_bonnet_1.webp",
+     "x": 298,
+     "y": 135,
+     "w": 217,
+     "h": 124
+    },
+    "2": {
+     "file": "sprites/patch_44_bonnet_2.webp",
+     "x": 298,
+     "y": 135,
+     "w": 217,
+     "h": 124
+    },
+    "3": {
+     "file": "sprites/patch_44_bonnet_3.webp",
+     "x": 298,
+     "y": 135,
+     "w": 217,
+     "h": 124
+    }
+   },
+   "boot": {
+    "1": {
+     "file": "sprites/patch_44_boot_1.webp",
+     "x": 126,
+     "y": 72,
+     "w": 187,
+     "h": 112,
+     "lamps": {
+      "brake3": {
+       "file": "sprites/bootlamp_44_1_brake3.webp",
+       "x": 208,
+       "y": 55,
+       "w": 57,
+       "h": 41
+      }
+     }
+    },
+    "2": {
+     "file": "sprites/patch_44_boot_2.webp",
+     "x": 122,
+     "y": 48,
+     "w": 191,
+     "h": 136,
+     "lamps": {
+      "brake3": {
+       "file": "sprites/bootlamp_44_2_brake3.webp",
+       "x": 205,
+       "y": 45,
+       "w": 65,
+       "h": 53
+      }
+     }
+    },
+    "3": {
+     "file": "sprites/patch_44_boot_3.webp",
+     "x": 123,
+     "y": 17,
+     "w": 190,
+     "h": 167,
+     "lamps": {
+      "brake3": {
+       "file": "sprites/bootlamp_44_3_brake3.webp",
+       "x": 205,
+       "y": 39,
+       "w": 69,
+       "h": 58
+      }
+     }
+    }
+   }
+  },
+  "45": {
+   "door_dside_f": {
+    "1": {
+     "file": "sprites/patch_45_door_dside_f_1.webp",
+     "x": 358,
+     "y": 83,
+     "w": 140,
+     "h": 191
+    },
+    "2": {
+     "file": "sprites/patch_45_door_dside_f_2.webp",
+     "x": 358,
+     "y": 83,
+     "w": 144,
+     "h": 191
+    },
+    "3": {
+     "file": "sprites/patch_45_door_dside_f_3.webp",
+     "x": 358,
+     "y": 83,
+     "w": 184,
+     "h": 191
+    }
+   },
+   "door_dside_r": {
+    "1": {
+     "file": "sprites/patch_45_door_dside_r_1.webp",
+     "x": 325,
+     "y": 74,
+     "w": 170,
+     "h": 176
+    },
+    "2": {
+     "file": "sprites/patch_45_door_dside_r_2.webp",
+     "x": 325,
+     "y": 74,
+     "w": 170,
+     "h": 176
+    },
+    "3": {
+     "file": "sprites/patch_45_door_dside_r_3.webp",
+     "x": 325,
+     "y": 74,
+     "w": 170,
+     "h": 176
+    }
+   },
+   "door_pside_f": {
+    "1": {
+     "file": "sprites/patch_45_door_pside_f_1.webp",
+     "x": 146,
+     "y": 94,
+     "w": 139,
+     "h": 196
+    },
+    "2": {
+     "file": "sprites/patch_45_door_pside_f_2.webp",
+     "x": 146,
+     "y": 94,
+     "w": 139,
+     "h": 196
+    },
+    "3": {
+     "file": "sprites/patch_45_door_pside_f_3.webp",
+     "x": 126,
+     "y": 94,
+     "w": 159,
+     "h": 196
+    }
+   },
+   "door_pside_r": {
+    "1": {
+     "file": "sprites/patch_45_door_pside_r_1.webp",
+     "x": 128,
+     "y": 86,
+     "w": 127,
+     "h": 179
+    },
+    "2": {
+     "file": "sprites/patch_45_door_pside_r_2.webp",
+     "x": 98,
+     "y": 86,
+     "w": 157,
+     "h": 179
+    },
+    "3": {
+     "file": "sprites/patch_45_door_pside_r_3.webp",
+     "x": 81,
+     "y": 86,
+     "w": 174,
+     "h": 179
+    }
+   },
+   "bonnet": {
+    "1": {
+     "file": "sprites/patch_45_bonnet_1.webp",
+     "x": 277,
+     "y": 139,
+     "w": 215,
+     "h": 122
+    },
+    "2": {
+     "file": "sprites/patch_45_bonnet_2.webp",
+     "x": 277,
+     "y": 139,
+     "w": 215,
+     "h": 122
+    },
+    "3": {
+     "file": "sprites/patch_45_bonnet_3.webp",
+     "x": 277,
+     "y": 139,
+     "w": 215,
+     "h": 122
+    }
+   },
+   "boot": {
+    "1": {
+     "file": "sprites/patch_45_boot_1.webp",
+     "x": 146,
+     "y": 71,
+     "w": 191,
+     "h": 109,
+     "lamps": {
+      "brake3": {
+       "file": "sprites/bootlamp_45_1_brake3.webp",
+       "x": 227,
+       "y": 53,
+       "w": 60,
+       "h": 41
+      }
+     }
+    },
+    "2": {
+     "file": "sprites/patch_45_boot_2.webp",
+     "x": 146,
+     "y": 46,
+     "w": 191,
+     "h": 134,
+     "lamps": {
+      "brake3": {
+       "file": "sprites/bootlamp_45_2_brake3.webp",
+       "x": 223,
+       "y": 43,
+       "w": 67,
+       "h": 53
+      }
+     }
+    },
+    "3": {
+     "file": "sprites/patch_45_boot_3.webp",
+     "x": 146,
+     "y": 15,
+     "w": 191,
+     "h": 165,
+     "lamps": {
+      "brake3": {
+       "file": "sprites/bootlamp_45_3_brake3.webp",
+       "x": 223,
+       "y": 37,
+       "w": 71,
+       "h": 59
+      }
+     }
+    }
+   }
+  },
+  "46": {
+   "door_dside_f": {
+    "1": {
+     "file": "sprites/patch_46_door_dside_f_1.webp",
+     "x": 365,
+     "y": 85,
+     "w": 111,
+     "h": 193
+    },
+    "2": {
+     "file": "sprites/patch_46_door_dside_f_2.webp",
+     "x": 365,
+     "y": 85,
+     "w": 143,
+     "h": 193
+    },
+    "3": {
+     "file": "sprites/patch_46_door_dside_f_3.webp",
+     "x": 365,
+     "y": 85,
+     "w": 179,
+     "h": 193
+    }
+   },
+   "door_dside_r": {
+    "1": {
+     "file": "sprites/patch_46_door_dside_r_1.webp",
+     "x": 346,
+     "y": 74,
+     "w": 129,
+     "h": 178
+    },
+    "2": {
+     "file": "sprites/patch_46_door_dside_r_2.webp",
+     "x": 346,
+     "y": 74,
+     "w": 129,
+     "h": 178
+    },
+    "3": {
+     "file": "sprites/patch_46_door_dside_r_3.webp",
+     "x": 346,
+     "y": 74,
+     "w": 160,
+     "h": 178
+    }
+   },
+   "door_pside_f": {
+    "1": {
+     "file": "sprites/patch_46_door_pside_f_1.webp",
+     "x": 167,
+     "y": 92,
+     "w": 102,
+     "h": 197
+    },
+    "2": {
+     "file": "sprites/patch_46_door_pside_f_2.webp",
+     "x": 137,
+     "y": 92,
+     "w": 132,
+     "h": 197
+    },
+    "3": {
+     "file": "sprites/patch_46_door_pside_f_3.webp",
+     "x": 116,
+     "y": 92,
+     "w": 153,
+     "h": 197
+    }
+   },
+   "door_pside_r": {
+    "1": {
+     "file": "sprites/patch_46_door_pside_r_1.webp",
+     "x": 139,
+     "y": 84,
+     "w": 117,
+     "h": 178
+    },
+    "2": {
+     "file": "sprites/patch_46_door_pside_r_2.webp",
+     "x": 107,
+     "y": 84,
+     "w": 149,
+     "h": 178
+    },
+    "3": {
+     "file": "sprites/patch_46_door_pside_r_3.webp",
+     "x": 84,
+     "y": 84,
+     "w": 172,
+     "h": 178
+    }
+   },
+   "bonnet": {
+    "1": {
+     "file": "sprites/patch_46_bonnet_1.webp",
+     "x": 257,
+     "y": 142,
+     "w": 210,
+     "h": 121
+    },
+    "2": {
+     "file": "sprites/patch_46_bonnet_2.webp",
+     "x": 257,
+     "y": 142,
+     "w": 210,
+     "h": 121
+    },
+    "3": {
+     "file": "sprites/patch_46_bonnet_3.webp",
+     "x": 257,
+     "y": 142,
+     "w": 210,
+     "h": 121
+    }
+   },
+   "boot": {
+    "1": {
+     "file": "sprites/patch_46_boot_1.webp",
+     "x": 168,
+     "y": 70,
+     "w": 197,
+     "h": 107,
+     "lamps": {
+      "rev": {
+       "file": "sprites/bootlamp_46_1_rev.webp",
+       "x": 188,
+       "y": 101,
+       "w": 14,
+       "h": 14
+      },
+      "brake3": {
+       "file": "sprites/bootlamp_46_1_brake3.webp",
+       "x": 246,
+       "y": 51,
+       "w": 62,
+       "h": 42
+      }
+     }
+    },
+    "2": {
+     "file": "sprites/patch_46_boot_2.webp",
+     "x": 168,
+     "y": 45,
+     "w": 197,
+     "h": 132,
+     "lamps": {
+      "brake3": {
+       "file": "sprites/bootlamp_46_2_brake3.webp",
+       "x": 243,
+       "y": 41,
+       "w": 69,
+       "h": 53
+      }
+     }
+    },
+    "3": {
+     "file": "sprites/patch_46_boot_3.webp",
+     "x": 168,
+     "y": 14,
+     "w": 197,
+     "h": 163,
+     "lamps": {
+      "brake3": {
+       "file": "sprites/bootlamp_46_3_brake3.webp",
+       "x": 241,
+       "y": 35,
+       "w": 73,
+       "h": 59
+      }
+     }
+    }
+   }
+  },
+  "47": {
+   "door_dside_f": {
+    "1": {
+     "file": "sprites/patch_47_door_dside_f_1.webp",
+     "x": 371,
+     "y": 86,
+     "w": 99,
+     "h": 194
+    },
+    "2": {
+     "file": "sprites/patch_47_door_dside_f_2.webp",
+     "x": 371,
+     "y": 86,
+     "w": 140,
+     "h": 194
+    },
+    "3": {
+     "file": "sprites/patch_47_door_dside_f_3.webp",
+     "x": 371,
+     "y": 86,
+     "w": 173,
+     "h": 194
+    }
+   },
+   "door_dside_r": {
+    "1": {
+     "file": "sprites/patch_47_door_dside_r_1.webp",
+     "x": 364,
+     "y": 77,
+     "w": 90,
+     "h": 178
+    },
+    "2": {
+     "file": "sprites/patch_47_door_dside_r_2.webp",
+     "x": 364,
+     "y": 77,
+     "w": 125,
+     "h": 178
+    },
+    "3": {
+     "file": "sprites/patch_47_door_dside_r_3.webp",
+     "x": 364,
+     "y": 77,
+     "w": 159,
+     "h": 178
+    }
+   },
+   "door_pside_f": {
+    "1": {
+     "file": "sprites/patch_47_door_pside_f_1.webp",
+     "x": 166,
+     "y": 90,
+     "w": 95,
+     "h": 196
+    },
+    "2": {
+     "file": "sprites/patch_47_door_pside_f_2.webp",
+     "x": 130,
+     "y": 90,
+     "w": 131,
+     "h": 196
+    },
+    "3": {
+     "file": "sprites/patch_47_door_pside_f_3.webp",
+     "x": 106,
+     "y": 90,
+     "w": 155,
+     "h": 196
+    }
+   },
+   "door_pside_r": {
+    "1": {
+     "file": "sprites/patch_47_door_pside_r_1.webp",
+     "x": 153,
+     "y": 82,
+     "w": 105,
+     "h": 178
+    },
+    "2": {
+     "file": "sprites/patch_47_door_pside_r_2.webp",
+     "x": 118,
+     "y": 82,
+     "w": 140,
+     "h": 178
+    },
+    "3": {
+     "file": "sprites/patch_47_door_pside_r_3.webp",
+     "x": 91,
+     "y": 82,
+     "w": 167,
+     "h": 178
+    }
+   },
+   "bonnet": {
+    "1": {
+     "file": "sprites/patch_47_bonnet_1.webp",
+     "x": 238,
+     "y": 143,
+     "w": 202,
+     "h": 121
+    },
+    "2": {
+     "file": "sprites/patch_47_bonnet_2.webp",
+     "x": 238,
+     "y": 143,
+     "w": 202,
+     "h": 121
+    },
+    "3": {
+     "file": "sprites/patch_47_bonnet_3.webp",
+     "x": 238,
+     "y": 143,
+     "w": 202,
+     "h": 121
+    }
+   },
+   "boot": {
+    "1": {
+     "file": "sprites/patch_47_boot_1.webp",
+     "x": 191,
+     "y": 69,
+     "w": 202,
+     "h": 105,
+     "lamps": {
+      "brake3": {
+       "file": "sprites/bootlamp_47_1_brake3.webp",
+       "x": 266,
+       "y": 50,
+       "w": 63,
+       "h": 41
+      }
+     }
+    },
+    "2": {
+     "file": "sprites/patch_47_boot_2.webp",
+     "x": 191,
+     "y": 43,
+     "w": 202,
+     "h": 131,
+     "lamps": {
+      "brake3": {
+       "file": "sprites/bootlamp_47_2_brake3.webp",
+       "x": 263,
+       "y": 39,
+       "w": 70,
+       "h": 54
+      }
+     }
+    },
+    "3": {
+     "file": "sprites/patch_47_boot_3.webp",
+     "x": 191,
+     "y": 12,
+     "w": 202,
+     "h": 162,
+     "lamps": {
+      "brake3": {
+       "file": "sprites/bootlamp_47_3_brake3.webp",
+       "x": 261,
+       "y": 34,
+       "w": 74,
+       "h": 59
+      }
+     }
+    }
+   }
+  }
+ },
+ "ground": {
+  "textures": {
+   "head_low": "sprites/ground_head_low.webp",
+   "head_high": "sprites/ground_head_high.webp",
+   "tail": "sprites/ground_tail.webp",
+   "brake": "sprites/ground_brake.webp",
+   "rev": "sprites/ground_rev.webp",
+   "indL": "sprites/ground_indL.webp",
+   "indR": "sprites/ground_indR.webp"
+  },
+  "texture_size": [
+   256,
+   480
+  ],
+  "matrices": [
+   [
+    3.5714285714286405,
+    0.0,
+    -137.14285714285717,
+    0.0,
+    -0.7303244876643475,
+    501.50805889218327
+   ],
+   [
+    3.540874504906469,
+    0.46616497221452846,
+    -267.4874486257949,
+    0.09532647445985276,
+    -0.724076460430183,
+    487.5068383179055
+   ],
+   [
+    3.449735093889444,
+    0.9243537325089051,
+    -387.7799669804523,
+    0.1890218865122506,
+    -0.7054392842063066,
+    470.14631882270135
+   ],
+   [
+    3.299569758968744,
+    1.3667265441611676,
+    -495.96217386639483,
+    0.2794830816796434,
+    -0.6747318462449243,
+    449.7235437083791
+   ],
+   [
+    3.0929478706588043,
+    1.7857142857143344,
+    -590.1830417300291,
+    0.36516224383211693,
+    -0.6324795593233148,
+    426.5879523194077
+   ],
+   [
+    2.833404786754386,
+    2.174147960745472,
+    -668.8304253992486,
+    0.44459337875059646,
+    -0.5794053717850716,
+    401.13540103885026
+   ],
+   [
+    2.525381361380596,
+    2.525381361380596,
+    -730.5586463342993,
+    0.516417397694056,
+    -0.516417397694056,
+    373.8013900758976
+   ],
+   [
+    2.1741479607453584,
+    2.833404786754272,
+    -774.3115175606854,
+    0.5794053717850147,
+    -0.44459337875059646,
+    345.0536119365453
+   ],
+   [
+    1.7857142857142208,
+    3.092947870658577,
+    -799.3404153211368,
+    0.6324795593232011,
+    -0.36516224383211693,
+    315.3839490751475
+   ],
+   [
+    1.3667265441611107,
+    3.2995697589688007,
+    -805.2170882356503,
+    0.6747318462449812,
+    -0.27948308167970026,
+    285.30005764924755
+   ],
+   [
+    0.9243537325090756,
+    3.4497350938896716,
+    -791.840984801337,
+    0.7054392842063351,
+    -0.18902188651227902,
+    255.31668138197293
+   ],
+   [
+    0.46616497221452846,
+    3.5408745049063555,
+    -759.4409738565143,
+    0.7240764604303251,
+    -0.09532647445985276,
+    225.9468441542191
+   ],
+   [
+    0.0,
+    3.571428571428669,
+    -708.5714285714287,
+    0.730324487664376,
+    0.0,
+    197.69307202381034
+   ],
+   [
+    -0.4661649722143011,
+    3.5408745049066965,
+    -640.1027409696101,
+    0.7240764604302967,
+    0.09532647445985276,
+    171.03879486532324
+   ],
+   [
+    -0.9243537325089619,
+    3.4497350938896716,
+    -555.206429279032,
+    0.7054392842062498,
+    0.18902188651219376,
+    146.44007475090152
+   ],
+   [
+    -1.3667265441608833,
+    3.2995697589689144,
+    -455.33509293042545,
+    0.6747318462449527,
+    0.2794830816797429,
+    124.31780260175616
+   ],
+   [
+    -1.7857142857143344,
+    3.0929478706586337,
+    -342.19755817828,
+    0.6324795593231585,
+    0.3651622438322164,
+    105.05049662781235
+   ],
+   [
+    -2.174147960745387,
+    2.833404786754386,
+    -217.72963960985533,
+    0.5794053717849437,
+    0.4445933787506249,
+    88.9678257761902
+   ],
+   [
+    -2.5253813613805107,
+    2.5253813613804965,
+    -84.06101782088406,
+    0.5164173976940702,
+    0.5164173976939566,
+    76.3449690041198
+   ],
+   [
+    -2.8334047867543433,
+    2.174147960745472,
+    56.521200009880594,
+    0.44459337875061067,
+    0.5794053717849437,
+    67.39790689068835
+   ],
+   [
+    -3.0929478706586337,
+    1.785714285714306,
+    201.61161315860065,
+    0.3651622438322164,
+    0.6324795593231727,
+    62.279726149250706
+   ],
+   [
+    -3.2995697589688007,
+    1.3667265441610539,
+    348.7276844296385,
+    0.2794830816797287,
+    0.6747318462448462,
+    61.078000271321116
+   ],
+   [
+    -3.449735093889501,
+    0.9243537325089619,
+    495.3522170552667,
+    0.18902188651220797,
+    0.705439284206264,
+    63.81329111985204
+   ],
+   [
+    -3.5408745049063555,
+    0.46616497221452846,
+    638.9764246302602,
+    0.0953264744598954,
+    0.7240764604302541,
+    70.43879711005926
+   ],
+   [
+    -3.571428571428555,
+    0.0,
+    777.142857142857,
+    0.0,
+    0.7303244876643191,
+    80.84115399751309
+   ],
+   [
+    -3.5408745049063555,
+    -0.4661649722144148,
+    907.4874486257946,
+    -0.09532647445992382,
+    0.7240764604302399,
+    94.8423745717908
+   ],
+   [
+    -3.449735093889558,
+    -0.9243537325089619,
+    1027.7799669804526,
+    -0.18902188651232166,
+    0.7054392842063635,
+    112.20289406699497
+   ],
+   [
+    -3.2995697589688007,
+    -1.3667265441608833,
+    1135.9621738663948,
+    -0.27948308167967184,
+    0.6747318462449527,
+    132.62566918131716
+   ],
+   [
+    -3.0929478706586906,
+    -1.7857142857142208,
+    1230.183041730029,
+    -0.36516224383217377,
+    0.6324795593231727,
+    155.76126057028867
+   ],
+   [
+    -2.8334047867544996,
+    -2.174147960745586,
+    1308.8304253992487,
+    -0.4445933787506249,
+    0.5794053717850147,
+    181.21381185084607
+   ],
+   [
+    -2.525381361380596,
+    -2.525381361380596,
+    1370.5586463342995,
+    -0.516417397694056,
+    0.5164173976940845,
+    208.54782281379872
+   ],
+   [
+    -2.1741479607453584,
+    -2.8334047867544996,
+    1414.3115175606854,
+    -0.5794053717850147,
+    0.44459337875059646,
+    237.29560095315102
+   ],
+   [
+    -1.7857142857139934,
+    -3.092947870658463,
+    1439.340415321137,
+    -0.6324795593232011,
+    0.36516224383217377,
+    266.9652638145487
+   ],
+   [
+    -1.3667265441608833,
+    -3.299569758969028,
+    1445.2170882356502,
+    -0.6747318462449243,
+    0.27948308167970026,
+    297.0491552404488
+   ],
+   [
+    -0.9243537325089619,
+    -3.449735093889558,
+    1431.8409848013366,
+    -0.7054392842063066,
+    0.18902188651230745,
+    327.03253150772343
+   ],
+   [
+    -0.46616497221475584,
+    -3.540874504906924,
+    1399.4409738565146,
+    -0.7240764604302967,
+    0.09532647445985276,
+    356.4023687354771
+   ],
+   [
+    0.0,
+    -3.5714285714284415,
+    1348.5714285714284,
+    -0.7303244876643475,
+    0.0,
+    384.65614086588596
+   ],
+   [
+    0.4661649722143011,
+    -3.5408745049066965,
+    1280.1027409696103,
+    -0.7240764604302967,
+    -0.09532647445996645,
+    411.31041802437306
+   ],
+   [
+    0.9243537325087345,
+    -3.4497350938897853,
+    1195.2064292790326,
+    -0.7054392842063635,
+    -0.1890218865123643,
+    435.9091381387948
+   ],
+   [
+    1.366726544161338,
+    -3.2995697589685733,
+    1095.335092930425,
+    -0.6747318462448675,
+    -0.2794830816795866,
+    458.03141028794
+   ],
+   [
+    1.7857142857143344,
+    -3.092947870658577,
+    982.1975581782796,
+    -0.6324795593233148,
+    -0.3651622438323443,
+    477.298716261884
+   ],
+   [
+    2.174147960745472,
+    -2.833404786754386,
+    857.7296396098553,
+    -0.5794053717850147,
+    -0.44459337875059646,
+    493.38138711350615
+   ],
+   [
+    2.525381361380596,
+    -2.525381361380596,
+    724.0610178208844,
+    -0.516417397694056,
+    -0.516417397694056,
+    506.0042438855766
+   ],
+   [
+    2.833404786754272,
+    -2.174147960745472,
+    583.4787999901199,
+    -0.44459337875059646,
+    -0.5794053717850147,
+    514.951305999008
+   ],
+   [
+    3.0929478706586337,
+    -1.7857142857143344,
+    438.38838684140023,
+    -0.3651622438320601,
+    -0.6324795593230874,
+    520.0694867404454
+   ],
+   [
+    3.2995697589688007,
+    -1.3667265441610539,
+    291.27231557036106,
+    -0.2794830816795866,
+    -0.6747318462448675,
+    521.2712126183751
+   ],
+   [
+    3.449735093889558,
+    -0.9243537325089619,
+    144.6477829447329,
+    -0.1890218865122506,
+    -0.7054392842062498,
+    518.5359217698442
+   ],
+   [
+    3.540874504906455,
+    -0.4661649722144645,
+    1.0235753697398664,
+    -0.09532647445985276,
+    -0.7240764604302967,
+    511.910415779637
+   ]
+  ],
+  "note": "x'=a*tx+b*ty+c ; y'=d*tx+e*ty+f with matrix=[a,b,c,d,e,f]; draw BEFORE the orbit frame"
+ }
+}

@@ -24,6 +24,7 @@ import com.example.data.AppDatabase
 import com.example.data.ConnectivityRepository
 import com.example.media.M3uPlaylistParser
 import com.example.model.AppLanguage
+import com.example.model.LauncherSettings
 import com.example.model.TpmsWheelState
 import com.example.model.WheelPosition
 import com.example.service.FloatingReturnController
@@ -63,9 +64,11 @@ class PhaseFourImprovementsTest {
             inReverse = false,
             inActiveCall = false
         )
+        assertTrue(LauncherSettings().floatingReturnEnabled)
         assertTrue(outsideReady.shouldBeVisible)
+        assertTrue("Transient system-window focus must not hide the background return button",
+            outsideReady.copy(hasWindowFocus = true).shouldBeVisible)
         assertFalse(outsideReady.copy(launcherForeground = true).shouldBeVisible)
-        assertFalse(outsideReady.copy(hasWindowFocus = true).shouldBeVisible)
         assertFalse(outsideReady.copy(inReverse = true).shouldBeVisible)
         assertFalse(outsideReady.copy(inActiveCall = true).shouldBeVisible)
         assertFalse(outsideReady.copy(enabled = false).shouldBeVisible)
@@ -73,7 +76,7 @@ class PhaseFourImprovementsTest {
         FloatingReturnController.update(
             enabled = true,
             launcherForeground = false,
-            hasWindowFocus = false,
+            hasWindowFocus = true,
             inReverse = false,
             inActiveCall = false
         )

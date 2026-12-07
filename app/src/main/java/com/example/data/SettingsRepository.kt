@@ -253,7 +253,7 @@ class SettingsRepository(
         saveGpsTripLocations = p[Keys.SAVE_GPS_TRIPS] ?: false,
         odometerPreference = enumOrDefault(p[Keys.ODO_PREF], OdometerPreference.AUTO_ICM_FIRST),
         emergencyExitHoldMs = p[Keys.EMERGENCY_HOLD_MS] ?: 2000L,
-        floatingReturnEnabled = p[Keys.FLOATING_RETURN] ?: false,
+        floatingReturnEnabled = p[Keys.FLOATING_RETURN] ?: true,
         screensaverIdleSeconds = p[Keys.SCREENSAVER_SEC] ?: 120,
         screensaverEnabled = p[Keys.SCREENSAVER_ENABLED] ?: false,
         screensaverDisableWhileDriving = p[Keys.SCREENSAVER_NO_DRIVE] ?: true,

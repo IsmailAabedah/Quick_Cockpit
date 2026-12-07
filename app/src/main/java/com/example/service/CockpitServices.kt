@@ -40,7 +40,8 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlin.math.abs
@@ -148,8 +149,10 @@ data class FloatingReturnPolicyState(
     val inActiveCall: Boolean = false,
     val reverseExitGraceActive: Boolean = false
 ) {
+    // Window focus can be taken by transient system UI (for example, the volume panel).
+    // It must not control visibility once the launcher has actually moved to the background.
     val shouldBeVisible: Boolean
-        get() = enabled && !launcherForeground && !hasWindowFocus && !inReverse && !inActiveCall && !reverseExitGraceActive
+        get() = enabled && !launcherForeground && !inReverse && !inActiveCall && !reverseExitGraceActive
 }
 
 object FloatingReturnController {
@@ -208,14 +211,12 @@ object FloatingReturnController {
 
 /**
  * Smart floating return-to-launcher button.
- * Only visible outside Quick Cockpit when owner enables it and SYSTEM_ALERT_WINDOW is granted;
- * hides immediately (0ms) whenever Quick Cockpit is in the foreground, focused, in reverse gear,
- * or in an active call, and suppresses transient flashes when exiting the reverse camera.
+ * The controller is the single source of truth: the button is visible only after the launcher
+ * has left the foreground, and remains suppressed during reverse gear, calls, and reverse exit.
+ * Transient focus changes from system UI do not toggle the button.
  */
 class FloatingReturnService : Service() {
     companion object {
-        const val ACTION_SET_HIDDEN = "com.example.FLOATING_SET_HIDDEN"
-        const val EXTRA_HIDDEN = "hidden"
         private const val SHOW_DEBOUNCE_MS = 500L
     }
 
@@ -225,8 +226,6 @@ class FloatingReturnService : Service() {
     private var windowManager: WindowManager? = null
     private var buttonView: ImageView? = null
     private var layoutParams: WindowManager.LayoutParams? = null
-    private val forcedHidden = MutableStateFlow(false)
-
     override fun onBind(intent: Intent?): IBinder? = null
 
     @SuppressLint("ClickableViewAccessibility")
@@ -365,39 +364,29 @@ class FloatingReturnService : Service() {
 
     private fun observeController() {
         serviceScope.launch {
-            combine(FloatingReturnController.state, forcedHidden) { policy, hidden ->
-                policy.shouldBeVisible && !hidden
-            }.collect { allowShow ->
-                debounceJob?.cancel()
-                if (!allowShow) {
-                    // Instantaneous 0ms hide so it never lingers inside launcher or after reverse camera exit
-                    buttonView?.visibility = View.GONE
-                } else {
-                    debounceJob = serviceScope.launch {
-                        delay(SHOW_DEBOUNCE_MS)
-                        val latest = FloatingReturnController.state.value
-                        if (latest.shouldBeVisible && !forcedHidden.value) {
-                            buttonView?.visibility = View.VISIBLE
-                        } else {
-                            buttonView?.visibility = View.GONE
+            FloatingReturnController.state
+                .map { it.shouldBeVisible }
+                .distinctUntilChanged()
+                .collect { allowShow ->
+                    debounceJob?.cancel()
+                    if (!allowShow) {
+                        // Safety-critical hide transitions are immediate.
+                        buttonView?.visibility = View.GONE
+                    } else {
+                        debounceJob = serviceScope.launch {
+                            delay(SHOW_DEBOUNCE_MS)
+                            buttonView?.visibility = if (FloatingReturnController.state.value.shouldBeVisible) {
+                                View.VISIBLE
+                            } else {
+                                View.GONE
+                            }
                         }
                     }
                 }
-            }
         }
     }
 
-    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        if (intent?.action == ACTION_SET_HIDDEN) {
-            val hidden = intent.getBooleanExtra(EXTRA_HIDDEN, false)
-            forcedHidden.value = hidden
-            if (hidden || !FloatingReturnController.state.value.shouldBeVisible) {
-                debounceJob?.cancel()
-                buttonView?.visibility = View.GONE
-            }
-        }
-        return START_NOT_STICKY
-    }
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int = START_NOT_STICKY
 
     override fun onDestroy() {
         debounceJob?.cancel()

@@ -886,7 +886,8 @@ private fun UsbTab(
     var selectedFolderPath by remember { mutableStateOf<String?>(null) }
 
     LaunchedEffect(folderPaths) {
-        if (selectedFolderPath != null && selectedFolderPath !in folderPaths) {
+        val currentFolderPath = selectedFolderPath
+        if (currentFolderPath != null && currentFolderPath !in folderPaths) {
             selectedFolderPath = null
         }
     }

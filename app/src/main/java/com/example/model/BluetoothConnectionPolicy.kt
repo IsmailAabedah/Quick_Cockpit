@@ -38,7 +38,8 @@ object BluetoothConnectionPolicy {
             broker == true && hasNegativeEvidence -> BluetoothConnectionStatus.UNKNOWN
             broker == true -> BluetoothConnectionStatus.CONNECTED
             broker == false && hasPositiveEvidence -> BluetoothConnectionStatus.UNKNOWN
-            broker == false -> BluetoothConnectionStatus.DISCONNECTED
+            broker == false && hasNegativeEvidence -> BluetoothConnectionStatus.DISCONNECTED
+            broker == false -> BluetoothConnectionStatus.UNKNOWN
             hasPositiveEvidence && hasNegativeEvidence -> BluetoothConnectionStatus.UNKNOWN
             hasPositiveEvidence -> BluetoothConnectionStatus.CONNECTED
             settings == false && broadcast == false -> BluetoothConnectionStatus.DISCONNECTED

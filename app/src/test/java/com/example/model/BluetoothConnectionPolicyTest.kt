@@ -48,10 +48,26 @@ class BluetoothConnectionPolicyTest {
     }
 
     @Test
-    fun freshBrokerDisconnectedAfterPositiveSettingExpiresIsDisconnected() {
+    fun freshBrokerDisconnectedWithoutIndependentNegativeEvidenceRemainsUnknown() {
+        assertEquals(
+            BluetoothConnectionStatus.UNKNOWN,
+            resolve(broker = false, brokerAge = 500L, setting = true, settingAge = 20_000L)
+        )
+    }
+
+    @Test
+    fun brokerAndIndependentFreshNegativeSettingConfirmDisconnection() {
         assertEquals(
             BluetoothConnectionStatus.DISCONNECTED,
-            resolve(broker = false, brokerAge = 500L, setting = true, settingAge = 20_000L)
+            resolve(broker = false, brokerAge = 500L, setting = false, settingAge = 500L)
+        )
+    }
+
+    @Test
+    fun brokerAndIndependentFreshCloseBroadcastConfirmDisconnection() {
+        assertEquals(
+            BluetoothConnectionStatus.DISCONNECTED,
+            resolve(broker = false, brokerAge = 500L, broadcast = false, broadcastAge = 500L)
         )
     }
 

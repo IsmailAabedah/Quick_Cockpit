@@ -616,71 +616,125 @@ fun PhoneScreen(
                         )
                     }
 
-                    when {
-                        tab == PhoneLibraryTab.FAVORITES -> {
-                            if (favorites.isEmpty()) {
-                                PhoneEmptyState(tr("أدخل رقماً من لوحة الاتصال واكتب اسماً لحفظه هنا", "Enter a number and name to save a favorite here", "شماره و نامی برای ذخیره وارد کنید"))
-                            } else {
-                                LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                                    items(favorites, key = { it.id }) { fav ->
-                                        Row(
-                                            Modifier.fillMaxWidth().clip(RoundedCornerShape(9.dp))
-                                                .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f))
-                                                .padding(horizontal = 7.dp, vertical = 3.dp),
-                                            verticalAlignment = Alignment.CenterVertically
-                                        ) {
-                                            Column(Modifier.weight(1f)) {
-                                                Text(fav.name, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                                Text(fav.number, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                            }
-                                            IconButton(onClick = { dial(fav.number) }, enabled = canControl, modifier = Modifier.size(34.dp)) {
-                                                Icon(Icons.Filled.Call, null, tint = MaterialTheme.colorScheme.primary)
-                                            }
-                                            IconButton(onClick = { onDeleteFavorite(fav.id) }, enabled = phoneConnected, modifier = Modifier.size(34.dp)) {
-                                                Icon(Icons.Filled.Delete, null, tint = MaterialTheme.colorScheme.error)
+                    Box(Modifier.weight(1f).fillMaxWidth()) {
+                        when {
+                            tab == PhoneLibraryTab.FAVORITES && favoriteQuery.isNotBlank() -> {
+                                when {
+                                    !phoneConnected -> PhoneEmptyState(
+                                        if (phoneConnectionUnknown) {
+                                            tr("جارٍ التحقق من اتصال الهاتف…", "Checking phone connection…", "در حال بررسی اتصال تلفن…")
+                                        } else {
+                                            tr("الهاتف غير متصل. أعد الاتصال لعرض دفتر الهاتف.", "Phone disconnected. Reconnect to search the phonebook.", "تلفن متصل نیست.")
+                                        }
+                                    )
+                                    else -> PhoneProviderState(
+                                        probeSummary.contactsStatus,
+                                        favoriteMatches.size,
+                                        tr("جارٍ البحث في دفتر الهاتف…", "Searching the phonebook…", "در حال جست‌وجو در دفتر تلفن…"),
+                                        tr("لا توجد أسماء أو أرقام مطابقة", "No matching names or numbers", "نام یا شماره‌ای پیدا نشد"),
+                                        tr("دفتر الهاتف غير متاح حالياً", "Phonebook is currently unavailable", "دفتر تلفن اکنون در دسترس نیست"),
+                                        tr("تعذّرت قراءة دفتر الهاتف. لم تتغير أي بيانات.", "Could not read contacts. No data was changed.", "خواندن دفتر تلفن ناموفق بود")
+                                    ) {
+                                        LazyColumn(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                            items(favoriteMatches, key = { it.id }) { contact ->
+                                                PhoneContactRow(
+                                                    contact = contact,
+                                                    enabled = canControl,
+                                                    favoriteNumbers = favoriteNumbers,
+                                                    onAddFavorite = { number ->
+                                                        onAddFavorite(contact.name.ifBlank { number }, number)
+                                                    }
+                                                ) { dial(it) }
                                             }
                                         }
                                     }
                                 }
                             }
-                            Text(
-                                tr("المفضلة مؤقتة في ذاكرة التطبيق ولا تُحفظ على القرص", "Favorites remain in memory only; they are not written to disk", "مخاطبین برگزیده فقط در حافظه می‌مانند"),
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        }
-                        !phoneConnected -> PhoneEmptyState(
-                            if (phoneConnectionUnknown) {
-                                tr("جارٍ التحقق من اتصال الهاتف…", "Checking phone connection…", "در حال بررسی اتصال تلفن…")
-                            } else {
-                                tr("الهاتف غير متصل. أعد الاتصال لعرض البيانات.", "Phone disconnected. Reconnect to view data.", "تلفن متصل نیست.")
-                            }
-                        )
-                        tab == PhoneLibraryTab.CONTACTS -> PhoneProviderState(
-                            probeSummary.contactsStatus, contacts.size,
-                            tr("جارٍ تحميل دفتر الهاتف…", "Loading contacts…", "در حال بارگذاری…"),
-                            if (query.isBlank()) tr("دفتر الهاتف فارغ أو لم تتم مزامنته بعد", "Contacts are empty or not synchronized yet", "دفتر مخاطبین خالی یا همگام نشده") else tr("لا توجد نتائج مطابقة", "No matching contacts", "مخاطبی پیدا نشد"),
-                            tr("مزوّد دفتر الهاتف غير متاح", "Phonebook provider is unavailable", "ارائه‌دهنده دفتر مخاطبین در دسترس نیست"),
-                            tr("تعذّرت قراءة دفتر الهاتف. لم تتغير أي بيانات.", "Could not read contacts. No data was changed.", "خواندن مخاطبین ناموفق بود")
-                        ) {
-                            LazyColumn(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                items(contacts, key = { it.id }) { contact ->
-                                    PhoneContactRow(contact, canControl) { dial(it) }
+                            tab == PhoneLibraryTab.FAVORITES -> {
+                                Column(Modifier.fillMaxSize()) {
+                                    if (favorites.isEmpty()) {
+                                        PhoneEmptyState(
+                                            tr(
+                                                "ابحث في دفتر الهاتف أعلاه، أو أدخل رقماً واسماً لحفظ مفضلة.",
+                                                "Search the phonebook above, or enter a number and name to save a favorite.",
+                                                "در دفتر تلفن بالا جست‌وجو کنید یا نام و شماره‌ای برای ذخیره وارد کنید."
+                                            )
+                                        )
+                                    } else {
+                                        LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                                            items(favorites, key = { it.id }) { fav ->
+                                                Row(
+                                                    Modifier.fillMaxWidth().clip(RoundedCornerShape(9.dp))
+                                                        .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f))
+                                                        .padding(horizontal = 7.dp, vertical = 3.dp),
+                                                    verticalAlignment = Alignment.CenterVertically
+                                                ) {
+                                                    Column(Modifier.weight(1f)) {
+                                                        Text(fav.name, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                                        Text(
+                                                            fav.number,
+                                                            style = MaterialTheme.typography.labelSmall.copy(textDirection = TextDirection.Ltr),
+                                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                                        )
+                                                    }
+                                                    IconButton(onClick = { dial(fav.number) }, enabled = canControl, modifier = Modifier.size(34.dp)) {
+                                                        Icon(Icons.Filled.Call, null, tint = MaterialTheme.colorScheme.primary)
+                                                    }
+                                                    IconButton(onClick = { onDeleteFavorite(fav.id) }, enabled = phoneConnected, modifier = Modifier.size(34.dp)) {
+                                                        Icon(Icons.Filled.Delete, null, tint = MaterialTheme.colorScheme.error)
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                    Text(
+                                        tr("المفضلة مؤقتة في ذاكرة التطبيق ولا تُحفظ على القرص", "Favorites remain in memory only; they are not written to disk", "مخاطبین برگزیده فقط در حافظه می‌مانند"),
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
                                 }
                             }
-                        }
-                        else -> PhoneProviderState(
-                            probeSummary.callLogStatus, callLogs.size,
-                            tr("جارٍ تحميل سجل المكالمات…", "Loading call history…", "در حال بارگذاری…"),
-                            if (query.isBlank()) tr("لا توجد مكالمات مسجلة لهذا الهاتف", "No calls are recorded for this phone", "تماسی ثبت نشده") else tr("لا توجد نتائج مطابقة", "No matching calls", "تماسی پیدا نشد"),
-                            tr("مزوّد سجل المكالمات غير متاح", "Call-history provider is unavailable", "ارائه‌دهنده سابقه تماس در دسترس نیست"),
-                            tr("تعذّرت قراءة سجل المكالمات. لم تتغير أي بيانات.", "Could not read call history. No data was changed.", "خواندن سابقه تماس ناموفق بود")
-                        ) {
-                            LazyColumn(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                items(callLogs, key = { it.id }) { entry ->
-                                    PhoneCallRow(entry, canControl, { dial(entry.number) }, tr("واردة", "Incoming", "دریافتی"), tr("صادرة", "Outgoing", "خروجی"), tr("فائتة", "Missed", "از دست‌رفته"))
+                            !phoneConnected -> PhoneEmptyState(
+                                if (phoneConnectionUnknown) {
+                                    tr("جارٍ التحقق من اتصال الهاتف…", "Checking phone connection…", "در حال بررسی اتصال تلفن…")
+                                } else {
+                                    tr("الهاتف غير متصل. أعد الاتصال لعرض البيانات.", "Phone disconnected. Reconnect to view data.", "تلفن متصل نیست.")
+                                }
+                            )
+                            tab == PhoneLibraryTab.CONTACTS -> PhoneProviderState(
+                                probeSummary.contactsStatus, contacts.size,
+                                tr("جارٍ تحميل دفتر الهاتف…", "Loading contacts…", "در حال بارگذاری…"),
+                                if (contactsQuery.isBlank()) tr("دفتر الهاتف فارغ أو لم تتم مزامنته بعد", "Contacts are empty or not synchronized yet", "دفتر مخاطبین خالی یا همگام نشده") else tr("لا توجد نتائج مطابقة", "No matching contacts", "مخاطبی پیدا نشد"),
+                                tr("مزوّد دفتر الهاتف غير متاح", "Phonebook provider is unavailable", "ارائه‌دهنده دفتر مخاطبین در دسترس نیست"),
+                                tr("تعذّرت قراءة دفتر الهاتف. لم تتغير أي بيانات.", "Could not read contacts. No data was changed.", "خواندن مخاطبین ناموفق بود")
+                            ) {
+                                LazyColumn(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                    items(contacts, key = { it.id }) { contact ->
+                                        PhoneContactRow(contact, canControl) { dial(it) }
+                                    }
+                                }
+                            }
+                            else -> PhoneProviderState(
+                                probeSummary.callLogStatus, callLogs.size,
+                                tr("جارٍ تحميل سجل المكالمات…", "Loading call history…", "در حال بارگذاری…"),
+                                if (historyQuery.isBlank()) tr("لا توجد مكالمات مسجلة لهذا الهاتف", "No calls are recorded for this phone", "تماسی ثبت نشده") else tr("لا توجد نتائج مطابقة", "No matching calls", "تماسی پیدا نشد"),
+                                tr("مزوّد سجل المكالمات غير متاح", "Call-history provider is unavailable", "ارائه‌دهنده سابقه تماس در دسترس نیست"),
+                                tr("تعذّرت قراءة سجل المكالمات. لم تتغير أي بيانات.", "Could not read call history. No data was changed.", "خواندن سابقه تماس ناموفق بود")
+                            ) {
+                                LazyColumn(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                    items(callLogs, key = { it.id }) { entry ->
+                                        PhoneCallRow(
+                                            entry,
+                                            canControl,
+                                            { dial(entry.number) },
+                                            tr("واردة", "Incoming", "دریافتی"),
+                                            tr("صادرة", "Outgoing", "خروجی"),
+                                            tr("فائتة", "Missed", "از دست‌رفته"),
+                                            tr("رقم غير محفوظ", "Unknown caller", "تماس‌گیرنده ناشناس")
+                                        )
+                                    }
                                 }
                             }
                         }

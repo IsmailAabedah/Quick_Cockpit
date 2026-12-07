@@ -598,6 +598,7 @@ fun PhoneScreen(
                                 if (tab == PhoneLibraryTab.CONTACTS) "phone_contacts_search" else "phone_history_search"
                             ),
                             singleLine = true,
+                            textStyle = MaterialTheme.typography.bodySmall,
                             leadingIcon = { Icon(Icons.Filled.Search, null, Modifier.size(17.dp)) },
                             placeholder = {
                                 Text(
@@ -605,7 +606,9 @@ fun PhoneScreen(
                                         tr("بحث في دفتر الأسماء بالاسم أو الرقم", "Search contacts by name or number", "جست‌وجوی مخاطبین با نام یا شماره")
                                     } else {
                                         tr("بحث في سجل المكالمات بالاسم أو الرقم", "Search call history by name or number", "جست‌وجو در سابقه تماس با نام یا شماره")
-                                    }
+                                    },
+                                    style = MaterialTheme.typography.labelSmall,
+                                    maxLines = 1
                                 )
                             }
                         )

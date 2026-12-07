@@ -91,6 +91,9 @@ class UsbMediaRepository(
 
     private var trackSeekJob: Job? = null
 
+    @Volatile
+    private var navigationScopeIndexes: List<Int>? = null
+
     private val listener = object : Binder() {
         init {
             attachInterface(null, LISTENER_DESC)
@@ -241,6 +244,7 @@ class UsbMediaRepository(
 
     fun clearStaleMetadata() {
         userExplicitlyPaused = false
+        navigationScopeIndexes = null
         lastConfirmedPlayingAtMs = 0L
         lastServicePausedAtMs = 0L
         _state.value = _state.value.copy(
@@ -282,14 +286,55 @@ class UsbMediaRepository(
         sendSimpleCommand(TX_PAUSE)
     }
 
-    fun next() {
-        userExplicitlyPaused = false
-        sendSimpleCommand(TX_NEXT)
+    fun setNavigationScope(originalTrackIndexes: List<Int>?) {
+        navigationScopeIndexes = originalTrackIndexes?.distinct()?.toList()
     }
 
-    fun prev() {
+    fun next(onEnsureUsbSource: () -> Unit = {}) {
         userExplicitlyPaused = false
-        sendSimpleCommand(TX_PREV)
+        val scope = navigationScopeIndexes
+        if (scope == null) {
+            sendSimpleCommand(TX_NEXT)
+        } else {
+            navigateWithinScope(scope, forward = true, onEnsureUsbSource = onEnsureUsbSource)
+        }
+    }
+
+    fun prev(onEnsureUsbSource: () -> Unit = {}) {
+        userExplicitlyPaused = false
+        val scope = navigationScopeIndexes
+        if (scope == null) {
+            sendSimpleCommand(TX_PREV)
+        } else {
+            navigateWithinScope(scope, forward = false, onEnsureUsbSource = onEnsureUsbSource)
+        }
+    }
+
+    private fun navigateWithinScope(
+        originalTrackIndexes: List<Int>,
+        forward: Boolean,
+        onEnsureUsbSource: () -> Unit
+    ) {
+        val tracks = _state.value.tracks
+        val validIndexes = originalTrackIndexes.filter { it in tracks.indices }.distinct()
+        if (validIndexes.isEmpty()) {
+            diagnostics.log("UsbMediaRepository", "INFO", "Scoped USB navigation skipped because the selected folder has no available tracks")
+            return
+        }
+
+        val currentIndex = findMatchingTrackIndex(tracks, _state.value.title, _state.value.artist)
+        val targetIndex = resolveUsbNavigationTargetIndex(
+            originalTrackIndexes = validIndexes,
+            currentTrackIndex = currentIndex,
+            forward = forward
+        ) ?: return
+        val targetTrack = tracks.getOrNull(targetIndex) ?: return
+
+        selectTrackAtIndex(
+            targetIndex = targetIndex,
+            targetTrack = targetTrack,
+            onEnsureUsbSource = onEnsureUsbSource
+        )
     }
 
     fun setMusicSource() {
@@ -407,7 +452,11 @@ class UsbMediaRepository(
             }
         }
         val tracks = queryMediaLibraryTracks()
-        _state.value = _state.value.copy(
+        val previous = _state.value
+        if (previous.mountPaths != mounts || previous.tracks != tracks) {
+            navigationScopeIndexes = null
+        }
+        _state.value = previous.copy(
             usbMounted = mounts.isNotEmpty() || tracks.isNotEmpty(),
             mountPaths = mounts,
             tracks = tracks
@@ -584,4 +633,22 @@ class UsbMediaRepository(
             reply.recycle()
         }
     }
+}
+
+
+internal fun resolveUsbNavigationTargetIndex(
+    originalTrackIndexes: List<Int>,
+    currentTrackIndex: Int?,
+    forward: Boolean
+): Int? {
+    val indexes = originalTrackIndexes.distinct()
+    if (indexes.isEmpty()) return null
+
+    val currentPosition = currentTrackIndex?.let(indexes::indexOf) ?: -1
+    val targetPosition = when {
+        currentPosition < 0 -> if (forward) 0 else indexes.lastIndex
+        forward -> (currentPosition + 1) % indexes.size
+        else -> (currentPosition - 1 + indexes.size) % indexes.size
+    }
+    return indexes[targetPosition]
 }

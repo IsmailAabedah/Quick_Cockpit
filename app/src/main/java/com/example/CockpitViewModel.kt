@@ -487,6 +487,10 @@ class CockpitViewModel(application: Application) : AndroidViewModel(application)
         app.mediaCoordinator.selectUsbTrack(index, track)
     }
 
+    fun setUsbNavigationScope(originalTrackIndexes: List<Int>?) {
+        app.mediaCoordinator.setUsbNavigationScope(originalTrackIndexes)
+    }
+
     fun mediaPlayPause() = app.mediaCoordinator.playPauseCurrent()
     fun mediaStop() = app.mediaCoordinator.stopCurrent()
     fun mediaNext() = app.mediaCoordinator.nextCurrent()

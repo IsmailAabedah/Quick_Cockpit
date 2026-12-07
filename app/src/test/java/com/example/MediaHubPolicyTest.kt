@@ -12,6 +12,7 @@ import com.example.ui.screens.canOpenMediaVideo
 import com.example.ui.screens.buildUsbFolderOptions
 import com.example.ui.screens.filterUsbTracksByFolder
 import com.example.ui.screens.resolveUsbTrackFolderPath
+import com.example.media.resolveUsbNavigationTargetIndex
 import com.example.ui.screens.resolveMediaHubEntrySource
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -171,6 +172,28 @@ class MediaHubPolicyTest {
         assertEquals(listOf(0, 2), rockTracks.map { it.index })
         assertEquals(listOf(11L, 13L), rockTracks.map { it.track.id })
         assertEquals(3, filterUsbTracksByFolder(tracks, null).size)
+    }
+
+
+    @Test
+    fun usbFolderNavigationMovesWithinOriginalIndexesAndWrapsAtBothEnds() {
+        val folderIndexes = listOf(0, 2, 4)
+
+        assertEquals(4, resolveUsbNavigationTargetIndex(folderIndexes, 2, forward = true))
+        assertEquals(0, resolveUsbNavigationTargetIndex(folderIndexes, 2, forward = false))
+        assertEquals(0, resolveUsbNavigationTargetIndex(folderIndexes, 4, forward = true))
+        assertEquals(4, resolveUsbNavigationTargetIndex(folderIndexes, 0, forward = false))
+    }
+
+    @Test
+    fun usbFolderNavigationStartsAtTheCorrectEdgeWhenCurrentTrackIsOutsideFolder() {
+        val folderIndexes = listOf(1, 3, 5)
+
+        assertEquals(1, resolveUsbNavigationTargetIndex(folderIndexes, null, forward = true))
+        assertEquals(5, resolveUsbNavigationTargetIndex(folderIndexes, null, forward = false))
+        assertEquals(1, resolveUsbNavigationTargetIndex(folderIndexes, 4, forward = true))
+        assertEquals(5, resolveUsbNavigationTargetIndex(folderIndexes, 4, forward = false))
+        assertEquals(null, resolveUsbNavigationTargetIndex(emptyList(), null, forward = true))
     }
 
 }

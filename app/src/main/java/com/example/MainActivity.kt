@@ -466,6 +466,7 @@ fun CockpitRoot(viewModel: CockpitViewModel) {
                                     onOpenFactoryRadio = { viewModel.openFactoryRadio() },
                                     onOpenFactoryUsbMusic = { viewModel.openFactoryUsbMusic() },
                                     onSelectUsbTrack = { idx, tr -> viewModel.selectUsbTrack(idx, tr) },
+                                    onSetUsbNavigationScope = { viewModel.setUsbNavigationScope(it) },
                                     onOpenFactoryBtMusic = { viewModel.openFactoryBtMusic() },
                                     onOpenFactoryVideo = { viewModel.openFactoryVideo() },
                                     onOpenFactoryPicture = { viewModel.openFactoryPicture() },

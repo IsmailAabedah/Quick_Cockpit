@@ -11,8 +11,10 @@ import com.example.model.VehicleState
 internal fun resolveMediaHubEntrySource(
     autoDetectMediaSource: Boolean,
     preferredMediaSource: MediaSourceType,
-    activeSource: MediaSourceType
+    activeSource: MediaSourceType,
+    forceUsbMediaTab: Boolean = false
 ): MediaSourceType {
+    if (forceUsbMediaTab) return MediaSourceType.USB_MUSIC
     if (!autoDetectMediaSource) return preferredMediaSource
 
     return when (activeSource) {

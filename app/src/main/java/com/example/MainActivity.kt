@@ -76,10 +76,15 @@ import java.util.Calendar
 
 class MainActivity : ComponentActivity() {
 
+    companion object {
+        const val EXTRA_OPEN_USB_MEDIA = "com.example.extra.OPEN_USB_MEDIA"
+    }
+
     private val viewModel: CockpitViewModel by viewModels()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        handleUsbMediaInsertionIntent(intent)
         enableEdgeToEdge()
         setContent {
             CockpitRoot(viewModel = viewModel)
@@ -142,8 +147,17 @@ class MainActivity : ComponentActivity() {
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
+        setIntent(intent)
+        handleUsbMediaInsertionIntent(intent)
         if (intent.action == Intent.ACTION_MAIN && intent.hasCategory(Intent.CATEGORY_HOME)) {
             viewModel.navigateTo(CockpitRoute.DASHBOARD)
+        }
+    }
+
+    private fun handleUsbMediaInsertionIntent(intent: Intent?) {
+        if (intent?.getBooleanExtra(EXTRA_OPEN_USB_MEDIA, false) == true) {
+            intent.removeExtra(EXTRA_OPEN_USB_MEDIA)
+            viewModel.openUsbMediaAfterInsertion()
         }
     }
 }
@@ -194,6 +208,7 @@ fun CockpitRoot(viewModel: CockpitViewModel) {
     val ttsStatus by viewModel.arabicTtsStatus.collectAsStateWithLifecycle()
 
     val currentRoute by viewModel.currentRoute.collectAsStateWithLifecycle()
+    val forceUsbMediaTab by viewModel.forceUsbMediaTab.collectAsStateWithLifecycle()
     val previewLayout by viewModel.previewLayout.collectAsStateWithLifecycle()
     val screensaverVisible by viewModel.screensaverVisible.collectAsStateWithLifecycle()
 
@@ -444,6 +459,7 @@ fun CockpitRoot(viewModel: CockpitViewModel) {
                                 CockpitRoute.MEDIA -> MediaHubScreen(
                                     mediaState = mediaState,
                                     vehicleState = vehicleState,
+                                    forceUsbMediaTab = forceUsbMediaTab,
                                     settings = settings,
                                     radioFavorites = radioFavorites,
                                     strings = strings,

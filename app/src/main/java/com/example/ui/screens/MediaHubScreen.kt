@@ -125,6 +125,7 @@ fun MediaHubScreen(
     onOpenFactoryAux: () -> Unit,
     onLaunchEasyConnected: (Int) -> Unit,
     modifier: Modifier = Modifier,
+    forceUsbMediaTab: Boolean = false,
     onBtMuteToggle: () -> Unit = {},
     onSetStreamMusicVolume: (Int) -> Unit = {},
     onAdjustStreamMusicVolume: (Boolean) -> Unit = {}
@@ -132,10 +133,15 @@ fun MediaHubScreen(
     val initialSource = resolveMediaHubEntrySource(
         autoDetectMediaSource = settings.autoDetectMediaSource,
         preferredMediaSource = settings.preferredMediaSource,
-        activeSource = mediaState.activeSource
+        activeSource = mediaState.activeSource,
+        forceUsbMediaTab = forceUsbMediaTab
     )
-    var selectedTab by remember { mutableIntStateOf(tabIndexForSource(initialSource) ?: 0) }
-    var entrySourceApplied by remember { mutableStateOf(false) }
+    var selectedTab by remember(forceUsbMediaTab) {
+        mutableIntStateOf(tabIndexForSource(initialSource) ?: 0)
+    }
+    var entrySourceApplied by remember(forceUsbMediaTab) {
+        mutableStateOf(forceUsbMediaTab)
+    }
     val lang = settings.language
     val metrics = LocalCockpitMetrics.current
     val linkActive = mediaState.easyConnLinkActive || mediaState.easyConnMirrorActive
@@ -163,7 +169,7 @@ fun MediaHubScreen(
     }
 
     LaunchedEffect(mediaState.activeSource, entrySourceApplied) {
-        if (entrySourceApplied) {
+        if (entrySourceApplied && !forceUsbMediaTab) {
             tabIndexForSource(mediaState.activeSource)?.let { selectedTab = it }
         }
     }

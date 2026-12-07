@@ -31,6 +31,7 @@ import androidx.core.content.ContextCompat
 import com.example.MainActivity
 import com.example.QuickCockpitApplication
 import com.example.R
+import com.example.media.UsbMediaRepository
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -62,7 +63,37 @@ class CockpitAccessibilityService : AccessibilityService() {
         instance = this
     }
 
-    override fun onAccessibilityEvent(event: AccessibilityEvent?) {}
+    override fun onAccessibilityEvent(event: AccessibilityEvent?) {
+        if (event?.eventType != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) return
+        if (event.packageName?.toString() != UsbMediaRepository.SERVICE_PKG) return
+
+        val app = application as? QuickCockpitApplication ?: return
+        if (!app.usbEjectGuardPolicy.shouldReturnAfterFactoryMusicWindow()) return
+
+        app.diagnostics.log(
+            "UsbEjectGuardService",
+            "INFO",
+            "Factory USB music window detected after USB mount; restoring launcher media tab"
+        )
+        try {
+            startActivity(
+                Intent(this, MainActivity::class.java).apply {
+                    putExtra(MainActivity.EXTRA_OPEN_USB_MEDIA, true)
+                    addFlags(
+                        Intent.FLAG_ACTIVITY_NEW_TASK or
+                            Intent.FLAG_ACTIVITY_REORDER_TO_FRONT or
+                            Intent.FLAG_ACTIVITY_SINGLE_TOP
+                    )
+                }
+            )
+        } catch (t: Throwable) {
+            app.diagnostics.log(
+                "UsbEjectGuardService",
+                "WARN",
+                "Accessibility USB media return failed: ${t.message}"
+            )
+        }
+    }
     override fun onInterrupt() {}
 
     override fun onDestroy() {
@@ -383,10 +414,9 @@ class FloatingReturnService : Service() {
 }
 
 /**
- * Foreground service dynamically monitoring USB eject / unmount / detachment and ZhongHong
- * `onSourceChanged(0, 4099)` events so ejecting a USB drive returns the user cleanly to
- * Quick Cockpit (500ms + 1500ms retry) if they were in the launcher, without pulling them out of
- * other active apps and without issuing any setSourceId/releaseSourceId commands.
+ * Foreground service monitoring USB insertion/eject signals and ZhongHong source fallbacks.
+ * A newly mounted USB volume returns the user to the launcher USB tab when the launcher was
+ * recently in use; eject recovery remains limited to the existing launcher foreground policy.
  */
 class UsbEjectGuardService : Service() {
     companion object {
@@ -394,17 +424,25 @@ class UsbEjectGuardService : Service() {
         private const val NOTIFICATION_ID = 4099
         private const val FIRST_DELAY_MS = 500L
         private const val RETRY_DELTA_MS = 1_000L // total 1500ms after trigger
+        private val USB_INSERTION_RETRY_DELAYS_MS = longArrayOf(350L, 600L, 900L, 1_300L, 1_800L)
     }
 
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private var recoveryJob: Job? = null
+    private var usbInsertionRecoveryJob: Job? = null
     private var mediaReceiverRegistered = false
     private var usbReceiverRegistered = false
 
     private val ejectReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
             val action = intent?.action ?: return
-            onEjectSignalDetected(action)
+            when (action) {
+                Intent.ACTION_MEDIA_MOUNTED -> onUsbMediaMountedSignal(intent.data?.path)
+                Intent.ACTION_MEDIA_EJECT,
+                Intent.ACTION_MEDIA_UNMOUNTED,
+                Intent.ACTION_MEDIA_REMOVED,
+                UsbManager.ACTION_USB_DEVICE_DETACHED -> onEjectSignalDetected(action)
+            }
         }
     }
 
@@ -454,6 +492,7 @@ class UsbEjectGuardService : Service() {
 
     private fun registerDynamicReceivers() {
         val mediaFilter = IntentFilter().apply {
+            addAction(Intent.ACTION_MEDIA_MOUNTED)
             addAction(Intent.ACTION_MEDIA_EJECT)
             addAction(Intent.ACTION_MEDIA_UNMOUNTED)
             addAction(Intent.ACTION_MEDIA_REMOVED)
@@ -547,6 +586,37 @@ class UsbEjectGuardService : Service() {
         }
     }
 
+    private fun onUsbMediaMountedSignal(path: String?) {
+        if (!isUsbMediaMountPath(path)) return
+        val app = application as? QuickCockpitApplication ?: return
+        val now = System.currentTimeMillis()
+        if (!app.usbEjectGuardPolicy.onUsbMediaMounted(now)) {
+            app.diagnostics.log(
+                "UsbEjectGuardService",
+                "INFO",
+                "Ignored USB mount at $path because launcher was not the recent active app"
+            )
+            return
+        }
+
+        app.diagnostics.log(
+            "UsbEjectGuardService",
+            "INFO",
+            "USB media mounted at $path; restoring launcher USB tab"
+        )
+        usbInsertionRecoveryJob?.cancel()
+        usbInsertionRecoveryJob = serviceScope.launch {
+            bringLauncherToFront(openUsbMedia = true)
+            for (delayMs in USB_INSERTION_RETRY_DELAYS_MS) {
+                delay(delayMs)
+                if (!app.usbEjectGuardPolicy.isUsbMediaReturnPending()) break
+                if (!app.usbEjectGuardPolicy.isForeground) {
+                    bringLauncherToFront(openUsbMedia = true)
+                }
+            }
+        }
+    }
+
     private fun onEjectSignalDetected(reason: String) {
         val app = application as? QuickCockpitApplication ?: return
         val now = System.currentTimeMillis()
@@ -571,9 +641,10 @@ class UsbEjectGuardService : Service() {
         }
     }
 
-    private fun bringLauncherToFront() {
+    private fun bringLauncherToFront(openUsbMedia: Boolean = false) {
         try {
             val intent = Intent(this, MainActivity::class.java).apply {
+                if (openUsbMedia) putExtra(MainActivity.EXTRA_OPEN_USB_MEDIA, true)
                 addFlags(
                     Intent.FLAG_ACTIVITY_NEW_TASK or
                         Intent.FLAG_ACTIVITY_REORDER_TO_FRONT or
@@ -587,6 +658,7 @@ class UsbEjectGuardService : Service() {
 
     override fun onDestroy() {
         recoveryJob?.cancel()
+        usbInsertionRecoveryJob?.cancel()
         if (mediaReceiverRegistered || usbReceiverRegistered) {
             try {
                 unregisterReceiver(ejectReceiver)

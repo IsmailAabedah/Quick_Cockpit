@@ -37,6 +37,7 @@ import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.Usb
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -44,6 +45,7 @@ import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -57,9 +59,11 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.data.RadioFavoriteEntity
@@ -100,11 +104,10 @@ fun MediaHubScreen(
     strings: CockpitStrings,
     onSelectSource: (MediaSourceType) -> Unit,
     onPlayPause: () -> Unit,
-    onStop: () -> Unit = {},
     onNext: () -> Unit,
     onPrev: () -> Unit,
     onBtPlayPause: () -> Unit = onPlayPause,
-    onBtStop: () -> Unit = onStop,
+    onBtStop: () -> Unit = {},
     onBtNext: () -> Unit = onNext,
     onBtPrev: () -> Unit = onPrev,
     onTuneFm: (Int) -> Unit,
@@ -114,7 +117,6 @@ fun MediaHubScreen(
     onDeleteRadioFavorite: (Long) -> Unit,
     onOpenFactoryRadio: () -> Unit,
     onOpenFactoryUsbMusic: () -> Unit,
-    onOpenFactoryUsbList: () -> Unit,
     onSelectUsbTrack: (Int, UsbTrackItem) -> Unit = { _, _ -> },
     onOpenFactoryBtMusic: () -> Unit,
     onOpenFactoryVideo: () -> Unit,
@@ -311,13 +313,10 @@ fun MediaHubScreen(
                         mediaState = mediaState,
                         lang = lang,
                         strings = strings,
-                        onActivate = { onSelectSource(MediaSourceType.USB_MUSIC) },
                         onPlayPause = onPlayPause,
-                        onStop = onStop,
                         onNext = onNext,
                         onPrev = onPrev,
                         onOpenFactory = onOpenFactoryUsbMusic,
-                        onOpenTrackList = onOpenFactoryUsbList,
                         onSelectTrack = onSelectUsbTrack
                     )
                     2 -> BluetoothMusicTab(
@@ -871,215 +870,429 @@ private fun UsbTab(
     mediaState: MediaState,
     lang: AppLanguage,
     strings: CockpitStrings,
-    onActivate: () -> Unit,
     onPlayPause: () -> Unit,
-    onStop: () -> Unit,
     onNext: () -> Unit,
     onPrev: () -> Unit,
     onOpenFactory: () -> Unit,
-    onOpenTrackList: () -> Unit,
     onSelectTrack: (Int, UsbTrackItem) -> Unit
 ) {
     val metrics = LocalCockpitMetrics.current
     val primary = MaterialTheme.colorScheme.primary
-    val listBtn = when (lang) {
-        AppLanguage.AR -> "قائمة الملفات"
-        AppLanguage.EN -> "Track library"
-        AppLanguage.FA -> "فهرست آهنگ‌ها"
+    val contentDirection = LocalLayoutDirection.current
+    val folderPaths = remember(mediaState.usbTracks) {
+        buildUsbFolderOptions(mediaState.usbTracks)
     }
-    val emptyUsbMsg = when {
+    var selectedFolderPath by remember { mutableStateOf<String?>(null) }
+
+    LaunchedEffect(folderPaths) {
+        val currentFolderPath = selectedFolderPath
+        if (currentFolderPath != null && currentFolderPath !in folderPaths) {
+            selectedFolderPath = null
+        }
+    }
+
+    val visibleTracks = remember(mediaState.usbTracks, selectedFolderPath) {
+        filterUsbTracksByFolder(mediaState.usbTracks, selectedFolderPath)
+    }
+    val playerTitle = when (lang) {
+        AppLanguage.AR -> "مشغّل USB"
+        AppLanguage.EN -> "USB PLAYER"
+        AppLanguage.FA -> "پخش‌کننده USB"
+    }
+    val filesTitle = when (lang) {
+        AppLanguage.AR -> "ملفات الذاكرة"
+        AppLanguage.EN -> "USB FILES"
+        AppLanguage.FA -> "فایل‌های USB"
+    }
+    val allFilesLabel = when (lang) {
+        AppLanguage.AR -> "كل الملفات"
+        AppLanguage.EN -> "All files"
+        AppLanguage.FA -> "همه فایل‌ها"
+    }
+    val rootFolderLabel = when (lang) {
+        AppLanguage.AR -> "جذر USB"
+        AppLanguage.EN -> "USB root"
+        AppLanguage.FA -> "ریشه USB"
+    }
+    val chooseTrackLabel = when (lang) {
+        AppLanguage.AR -> "اختر أغنية من قائمة الملفات"
+        AppLanguage.EN -> "Choose a song from the file list"
+        AppLanguage.FA -> "یک آهنگ از فهرست فایل‌ها انتخاب کنید"
+    }
+    val noMediaLabel = when {
         mediaState.usbMounted -> when (lang) {
-            AppLanguage.AR -> "ذاكرة USB متصلة. افتح قائمة الملفات لاختيار مقطع."
-            AppLanguage.EN -> "USB is connected. Open the library to choose a track."
-            AppLanguage.FA -> "حافظه USB متصل است؛ برای انتخاب فایل، فهرست را باز کنید."
+            AppLanguage.AR -> "الذاكرة متصلة، لكن لم تُكتشف ملفات صوتية."
+            AppLanguage.EN -> "USB is connected, but no audio files were found."
+            AppLanguage.FA -> "حافظه متصل است، اما فایل صوتی پیدا نشد."
         }
         else -> when (lang) {
-            AppLanguage.AR -> "لا توجد وسائط USB متصلة حالياً"
-            AppLanguage.EN -> "No USB media is currently connected"
-            AppLanguage.FA -> "رسانه USB متصل نیست"
+            AppLanguage.AR -> "صل ذاكرة USB لعرض المجلدات والأغاني."
+            AppLanguage.EN -> "Connect a USB drive to browse folders and songs."
+            AppLanguage.FA -> "برای مشاهده پوشه‌ها و آهنگ‌ها، حافظه USB را وصل کنید."
         }
     }
+    val folderEmptyLabel = when (lang) {
+        AppLanguage.AR -> "لا توجد أغانٍ في هذا المجلد."
+        AppLanguage.EN -> "There are no songs in this folder."
+        AppLanguage.FA -> "در این پوشه آهنگی وجود ندارد."
+    }
+    val mountedLabel = when (lang) {
+        AppLanguage.AR -> "متصل"
+        AppLanguage.EN -> "READY"
+        AppLanguage.FA -> "متصل"
+    }
+    val noDriveLabel = when (lang) {
+        AppLanguage.AR -> "غير متصل"
+        AppLanguage.EN -> "NOT CONNECTED"
+        AppLanguage.FA -> "متصل نیست"
+    }
+    val playingLabel = when (lang) {
+        AppLanguage.AR -> "قيد التشغيل"
+        AppLanguage.EN -> "NOW PLAYING"
+        AppLanguage.FA -> "در حال پخش"
+    }
+    val pausedLabel = when (lang) {
+        AppLanguage.AR -> "متوقف مؤقتاً"
+        AppLanguage.EN -> "PAUSED"
+        AppLanguage.FA -> "مکث"
+    }
+    val currentTitle = mediaState.title.ifBlank { chooseTrackLabel }
+    val currentSubtitle = mediaState.artist.ifBlank {
+        mediaState.album.ifBlank { mediaState.usbMountPath }
+    }
+    val activeTitle = mediaState.title.trim().lowercase()
 
-    Column(
-        modifier = Modifier.fillMaxSize(),
-        verticalArrangement = Arrangement.spacedBy(metrics.sectionGap)
-    ) {
-        CockpitGlassCard(
-            modifier = Modifier.fillMaxWidth(),
-            accentColor = primary,
-            highlighted = mediaState.activeSource == MediaSourceType.USB_MUSIC,
-            contentPadding = if (metrics.isCompactHeadUnit) 8.dp else 12.dp
+    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+        Row(
+            modifier = Modifier.fillMaxSize(),
+            horizontalArrangement = Arrangement.spacedBy(metrics.sectionGap)
         ) {
-            Column(
-                modifier = Modifier.fillMaxWidth(),
-                verticalArrangement = Arrangement.spacedBy(7.dp)
-            ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+            CompositionLocalProvider(LocalLayoutDirection provides contentDirection) {
+                CockpitGlassCard(
+                    modifier = Modifier.weight(1.12f).fillMaxHeight().testTag("usb_file_browser_panel"),
+                    contentPadding = if (metrics.isCompactHeadUnit) 8.dp else 11.dp
                 ) {
-                    Box(
-                        modifier = Modifier
-                            .size(if (metrics.isCompactHeadUnit) 48.dp else 58.dp)
-                            .clip(RoundedCornerShape(14.dp))
-                            .background(
-                                Brush.linearGradient(
-                                    listOf(
-                                        primary.copy(alpha = 0.42f),
-                                        MaterialTheme.colorScheme.surfaceVariant,
-                                        MaterialTheme.colorScheme.secondary.copy(alpha = 0.18f)
-                                    )
+                    Column(
+                        modifier = Modifier.fillMaxSize(),
+                        verticalArrangement = Arrangement.spacedBy(7.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = filesTitle,
+                                    style = MaterialTheme.typography.titleSmall,
+                                    fontWeight = FontWeight.Bold,
+                                    maxLines = 1
                                 )
-                            ),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(Icons.Filled.Usb, null, tint = MaterialTheme.colorScheme.onSurface, modifier = Modifier.size(25.dp))
-                    }
-                    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                        Text(
-                            text = mediaState.title.ifBlank { if (mediaState.usbMounted) strings.mediaUsb else strings.unavailable },
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Bold,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                        Text(
-                            text = mediaState.artist.ifBlank { mediaState.usbMountPath.ifBlank { strings.mediaUsb } },
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                        CockpitStatusPill(
-                            label = if (mediaState.usbMounted) strings.liveBadge else strings.unavailable,
-                            color = if (mediaState.usbMounted) CockpitColors.StatusGood else CockpitColors.StatusMuted
-                        )
-                    }
-                    Text(
-                        text = mediaState.usbTracks.size.toString(),
-                        style = MaterialTheme.typography.titleLarge,
-                        fontWeight = FontWeight.Bold,
-                        color = primary
-                    )
-                }
+                                Text(
+                                    text = visibleTracks.size.toString() + " / " + mediaState.usbTracks.size,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 1
+                                )
+                            }
+                            CockpitStatusPill(
+                                label = if (mediaState.usbMounted) mountedLabel else noDriveLabel,
+                                color = if (mediaState.usbMounted) CockpitColors.StatusGood else CockpitColors.StatusMuted
+                            )
+                        }
 
-                MediaTransportDeck(
-                    isPlaying = mediaState.isPlaying,
-                    strings = strings,
-                    onPrev = onPrev,
-                    onPlayPause = onPlayPause,
-                    onStop = onStop,
-                    onNext = onNext,
-                    compact = true,
-                    tagPrefix = "usb",
-                    modifier = Modifier.fillMaxWidth()
-                )
+                        if (folderPaths.isNotEmpty()) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .horizontalScroll(rememberScrollState()),
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                FilterChip(
+                                    selected = selectedFolderPath == null,
+                                    onClick = { selectedFolderPath = null },
+                                    label = {
+                                        Text(
+                                            text = allFilesLabel,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    },
+                                    modifier = Modifier.testTag("usb_folder_all")
+                                )
+                                folderPaths.forEachIndexed { index, folderPath ->
+                                    val label = usbFolderChipLabel(folderPath, folderPaths, rootFolderLabel)
+                                    FilterChip(
+                                        selected = selectedFolderPath == folderPath,
+                                        onClick = { selectedFolderPath = folderPath },
+                                        label = {
+                                            Text(
+                                                text = label,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                        },
+                                        modifier = Modifier.testTag("usb_folder_" + index)
+                                    )
+                                }
+                            }
+                        }
 
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(7.dp)
-                ) {
-                    Button(
-                        onClick = onActivate,
-                        modifier = Modifier.weight(1f).height(36.dp).testTag("usb_activate_button"),
-                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 3.dp)
-                    ) {
-                        Text(strings.mediaUsb, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    }
-                    OutlinedButton(
-                        onClick = onOpenTrackList,
-                        modifier = Modifier.weight(1f).height(36.dp),
-                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 3.dp)
-                    ) {
-                        Text(listBtn, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    }
-                    IconButton(
-                        onClick = onOpenFactory,
-                        modifier = Modifier.size(36.dp).testTag("usb_open_factory_button")
-                    ) {
-                        Icon(Icons.AutoMirrored.Filled.OpenInNew, contentDescription = strings.openFactoryApp, modifier = Modifier.size(18.dp))
+                        if (visibleTracks.isEmpty()) {
+                            Box(
+                                modifier = Modifier.weight(1f).fillMaxWidth(),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(
+                                    text = if (mediaState.usbTracks.isEmpty()) noMediaLabel else folderEmptyLabel,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    style = MaterialTheme.typography.bodySmall
+                                )
+                            }
+                        } else {
+                            LazyColumn(
+                                modifier = Modifier.weight(1f).fillMaxWidth().testTag("usb_track_list"),
+                                verticalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                items(
+                                    items = visibleTracks,
+                                    key = { entry -> entry.track.id.toString() + "_" + entry.index }
+                                ) { entry ->
+                                    val track = entry.track
+                                    val fileName = track.title.ifBlank {
+                                        track.name.substringBeforeLast('.').ifBlank { track.name }
+                                    }
+                                    val rawFileName = track.name.substringBeforeLast('.').ifBlank { track.name }
+                                    val pathFileName = track.path.substringAfterLast('/').substringBeforeLast('.')
+                                    val isCurrent = activeTitle.isNotEmpty() && (
+                                        fileName.trim().lowercase() == activeTitle ||
+                                            rawFileName.trim().lowercase() == activeTitle ||
+                                            pathFileName.trim().lowercase() == activeTitle
+                                        )
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .clip(RoundedCornerShape(10.dp))
+                                            .background(
+                                                if (isCurrent) primary.copy(alpha = 0.16f)
+                                                else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.34f)
+                                            )
+                                            .border(
+                                                width = if (isCurrent) 1.dp else 0.dp,
+                                                color = if (isCurrent) primary.copy(alpha = 0.58f) else Color.Transparent,
+                                                shape = RoundedCornerShape(10.dp)
+                                            )
+                                            .clickable { onSelectTrack(entry.index, track) }
+                                            .testTag("usb_track_item_" + entry.index)
+                                            .padding(horizontal = 9.dp, vertical = 6.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Filled.MusicNote,
+                                            contentDescription = null,
+                                            tint = if (isCurrent) primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                            modifier = Modifier.size(17.dp)
+                                        )
+                                        Column(modifier = Modifier.weight(1f)) {
+                                            Text(
+                                                text = fileName,
+                                                fontWeight = if (isCurrent) FontWeight.Bold else FontWeight.Medium,
+                                                color = if (isCurrent) primary else MaterialTheme.colorScheme.onSurface,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis,
+                                                style = MaterialTheme.typography.bodySmall
+                                            )
+                                            val trackSubtitle = track.artist.ifBlank { track.album }
+                                            if (trackSubtitle.isNotBlank()) {
+                                                Text(
+                                                    text = trackSubtitle,
+                                                    style = MaterialTheme.typography.labelSmall,
+                                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                    maxLines = 1,
+                                                    overflow = TextOverflow.Ellipsis
+                                                )
+                                            }
+                                        }
+                                        if (isCurrent && mediaState.isPlaying) {
+                                            CockpitStatusPill(
+                                                label = strings.liveBadge,
+                                                color = CockpitColors.StatusGood
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
                     }
                 }
             }
-        }
 
-        CockpitGlassCard(
-            modifier = Modifier.weight(1f).fillMaxWidth(),
-            contentPadding = metrics.cardPadding
-        ) {
-            CockpitSectionHeader(
-                title = listBtn,
-                badge = mediaState.usbTracks.size.toString(),
-                badgeColor = if (mediaState.usbMounted) CockpitColors.StatusGood else CockpitColors.StatusMuted
-            )
-            Spacer(Modifier.height(5.dp))
-            if (mediaState.usbTracks.isEmpty()) {
-                Box(modifier = Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
-                    Text(
-                        text = emptyUsbMsg,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        style = MaterialTheme.typography.bodyMedium
-                    )
-                }
-            } else {
-                LazyColumn(
-                    modifier = Modifier.weight(1f).fillMaxWidth(),
-                    verticalArrangement = Arrangement.spacedBy(4.dp)
+            CompositionLocalProvider(LocalLayoutDirection provides contentDirection) {
+                CockpitGlassCard(
+                    modifier = Modifier.weight(0.88f).fillMaxHeight().testTag("usb_player_panel"),
+                    accentColor = primary,
+                    highlighted = mediaState.activeSource == MediaSourceType.USB_MUSIC,
+                    contentPadding = if (metrics.isCompactHeadUnit) 9.dp else 12.dp
                 ) {
-                    val activeTitle = mediaState.title.trim().lowercase()
-                    itemsIndexed(mediaState.usbTracks, key = { _, tr -> tr.id }) { index, tr ->
-                        val isCurrent = activeTitle.isNotEmpty() && (
-                            tr.title.trim().lowercase() == activeTitle ||
-                                tr.name.trim().lowercase().substringBeforeLast('.') == activeTitle.substringBeforeLast('.')
-                            )
+                    Column(
+                        modifier = Modifier.fillMaxSize(),
+                        verticalArrangement = Arrangement.spacedBy(if (metrics.isCompactHeadUnit) 8.dp else 10.dp)
+                    ) {
                         Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clip(RoundedCornerShape(10.dp))
-                                .background(
-                                    if (isCurrent) primary.copy(alpha = 0.16f)
-                                    else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.36f)
-                                )
-                                .border(
-                                    width = if (isCurrent) 1.dp else 0.dp,
-                                    color = if (isCurrent) primary.copy(alpha = 0.60f) else Color.Transparent,
-                                    shape = RoundedCornerShape(10.dp)
-                                )
-                                .clickable { onSelectTrack(index, tr) }
-                                .testTag("usb_track_item_\${tr.id}")
-                                .padding(horizontal = 9.dp, vertical = 6.dp),
+                            modifier = Modifier.fillMaxWidth(),
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
-                            Icon(
-                                Icons.Filled.MusicNote,
-                                null,
-                                tint = if (isCurrent) primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.size(16.dp)
-                            )
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
-                                    text = tr.title,
-                                    fontWeight = if (isCurrent) FontWeight.Bold else FontWeight.Medium,
-                                    color = if (isCurrent) primary else MaterialTheme.colorScheme.onSurface,
+                                    text = playerTitle,
+                                    style = MaterialTheme.typography.titleSmall,
+                                    fontWeight = FontWeight.Bold,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
                                 )
-                                if (tr.artist.isNotBlank()) {
+                                Text(
+                                    text = "USB AUDIO",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    letterSpacing = 1.sp,
+                                    maxLines = 1
+                                )
+                            }
+                            CockpitStatusPill(
+                                label = if (mediaState.usbMounted) mountedLabel else noDriveLabel,
+                                color = if (mediaState.usbMounted) CockpitColors.StatusGood else CockpitColors.StatusMuted
+                            )
+                            IconButton(
+                                onClick = onOpenFactory,
+                                modifier = Modifier.size(34.dp).testTag("usb_open_factory_button")
+                            ) {
+                                Icon(
+                                    imageVector = Icons.AutoMirrored.Filled.OpenInNew,
+                                    contentDescription = strings.openFactoryApp,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            }
+                        }
+
+                        Row(
+                            modifier = Modifier
+                                .weight(1f)
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(16.dp))
+                                .background(
+                                    Brush.linearGradient(
+                                        listOf(
+                                            primary.copy(alpha = 0.20f),
+                                            MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.52f),
+                                            MaterialTheme.colorScheme.secondary.copy(alpha = 0.10f)
+                                        )
+                                    )
+                                )
+                                .border(
+                                    1.dp,
+                                    MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.56f),
+                                    RoundedCornerShape(16.dp)
+                                )
+                                .padding(if (metrics.isCompactHeadUnit) 9.dp else 12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(if (metrics.isCompactHeadUnit) 64.dp else 76.dp)
+                                    .clip(RoundedCornerShape(17.dp))
+                                    .background(
+                                        Brush.linearGradient(
+                                            listOf(
+                                                primary.copy(alpha = 0.36f),
+                                                MaterialTheme.colorScheme.surfaceVariant,
+                                                MaterialTheme.colorScheme.secondary.copy(alpha = 0.18f)
+                                            )
+                                        )
+                                    )
+                                    .border(
+                                        1.dp,
+                                        Color.White.copy(alpha = 0.16f),
+                                        RoundedCornerShape(17.dp)
+                                    ),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Filled.Usb,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.onSurface,
+                                    modifier = Modifier.size(if (metrics.isCompactHeadUnit) 31.dp else 37.dp)
+                                )
+                                Box(
+                                    modifier = Modifier
+                                        .align(Alignment.BottomEnd)
+                                        .padding(6.dp)
+                                        .size(7.dp)
+                                        .clip(CircleShape)
+                                        .background(
+                                            if (mediaState.isPlaying) CockpitColors.StatusGood
+                                            else MaterialTheme.colorScheme.outline
+                                        )
+                                )
+                            }
+
+                            Column(
+                                modifier = Modifier.weight(1f),
+                                verticalArrangement = Arrangement.spacedBy(5.dp)
+                            ) {
+                                Text(
+                                    text = currentTitle,
+                                    fontSize = if (metrics.isCompactHeadUnit) 14.sp else 16.sp,
+                                    lineHeight = if (metrics.isCompactHeadUnit) 17.sp else 19.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                if (currentSubtitle.isNotBlank()) {
                                     Text(
-                                        text = tr.artist,
+                                        text = currentSubtitle,
                                         style = MaterialTheme.typography.labelSmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis
                                     )
                                 }
-                            }
-                            if (isCurrent) {
-                                CockpitStatusPill(label = strings.liveBadge, color = CockpitColors.StatusGood)
+                                Text(
+                                    text = if (mediaState.isPlaying) playingLabel else pausedLabel,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = if (mediaState.isPlaying) CockpitColors.StatusGood else MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 1
+                                )
                             }
                         }
+
+                        MediaTransportDeck(
+                            isPlaying = mediaState.isPlaying,
+                            strings = strings,
+                            onPrev = onPrev,
+                            onPlayPause = onPlayPause,
+                            onNext = onNext,
+                            compact = true,
+                            tagPrefix = "usb",
+                            controlsEnabled = mediaState.usbMounted,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+
+                        Text(
+                            text = mediaState.usbTracks.size.toString() + " " + when (lang) {
+                                AppLanguage.AR -> "ملف صوتي"
+                                AppLanguage.EN -> "audio files"
+                                AppLanguage.FA -> "فایل صوتی"
+                            },
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            modifier = Modifier.fillMaxWidth()
+                        )
                     }
                 }
             }
@@ -1087,6 +1300,25 @@ private fun UsbTab(
     }
 }
 
+private fun usbFolderChipLabel(
+    folderPath: String,
+    allFolderPaths: List<String>,
+    rootFolderLabel: String
+): String {
+    val segments = folderPath.trim('/').split('/').filter { it.isNotBlank() }
+    val leaf = segments.lastOrNull().orEmpty()
+    if (leaf.isBlank() || leaf.matches(Regex("udisk\\d+", RegexOption.IGNORE_CASE))) {
+        return rootFolderLabel
+    }
+    val sameNameCount = allFolderPaths.count {
+        it.trimEnd('/').substringAfterLast('/').equals(leaf, ignoreCase = true)
+    }
+    return if (sameNameCount > 1) {
+        segments.takeLast(2).joinToString(" / ")
+    } else {
+        leaf
+    }
+}
 
 
 @Composable

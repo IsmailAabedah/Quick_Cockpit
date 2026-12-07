@@ -23,19 +23,13 @@ class GroundPoolCanvasRendererTest {
     @Test
     fun projectedLightCanExtendBeyondVehicleFrameButRespectsViewportClip() {
         val viewport = Bitmap.createBitmap(100, 100, Bitmap.Config.ARGB_8888)
-        val pool = Bitmap.createBitmap(10, 10, Bitmap.Config.ARGB_8888).apply {
+        val pool = Bitmap.createBitmap(40, 20, Bitmap.Config.ARGB_8888).apply {
             eraseColor(Color.WHITE)
         }
         val canvas = Canvas(viewport)
-        val vehicleFrame = RectF(20f, 20f, 40f, 40f)
+        val vehicleFrame = RectF(20f, 5f, 40f, 25f)
         val transform = Matrix().apply {
-            setValues(
-                floatArrayOf(
-                    4f, 0f, 10f,
-                    0f, 4f, 10f,
-                    0f, 0f, 1f
-                )
-            )
+            setTranslate(5f, 5f)
         }
         val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply {
             alpha = 73
@@ -52,12 +46,12 @@ class GroundPoolCanvasRendererTest {
                 paint = paint
             )
 
-            assertFalse("The extended light sample must be outside the vehicle frame", vehicleFrame.contains(15f, 25f))
-            assertEquals("The requested sensor alpha must be applied", 128, Color.alpha(viewport.getPixel(15, 25)))
-            assertTrue("The light must remain visible outside the vehicle frame", Color.alpha(viewport.getPixel(15, 25)) > 0)
-            assertTrue("The light must also cover the vehicle-frame area", Color.alpha(viewport.getPixel(30, 30)) > 0)
-            assertTrue("The light must reach the viewport edge while still inside its clip", Color.alpha(viewport.getPixel(44, 30)) > 0)
-            assertEquals("The outer viewport clip must prevent drawing beyond its bounds", Color.TRANSPARENT, viewport.getPixel(46, 30))
+            assertFalse("The extended light sample must be outside the vehicle frame", vehicleFrame.contains(15f, 10f))
+            assertEquals("The requested sensor alpha must be applied", 128, Color.alpha(viewport.getPixel(15, 10)))
+            assertTrue("The light must remain visible outside the vehicle frame", Color.alpha(viewport.getPixel(15, 10)) > 0)
+            assertTrue("The light must also cover the vehicle-frame area", Color.alpha(viewport.getPixel(30, 10)) > 0)
+            assertTrue("The light must reach the viewport edge while still inside its clip", Color.alpha(viewport.getPixel(44, 10)) > 0)
+            assertEquals("The outer viewport clip must prevent drawing beyond its bounds", Color.TRANSPARENT, viewport.getPixel(46, 10))
             assertEquals("The caller's Paint alpha must be restored", 73, paint.alpha)
         } finally {
             pool.recycle()

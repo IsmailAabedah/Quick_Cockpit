@@ -118,6 +118,7 @@ fun MediaHubScreen(
     onOpenFactoryRadio: () -> Unit,
     onOpenFactoryUsbMusic: () -> Unit,
     onSelectUsbTrack: (Int, UsbTrackItem) -> Unit = { _, _ -> },
+    onSetUsbNavigationScope: (List<Int>?) -> Unit,
     onOpenFactoryBtMusic: () -> Unit,
     onOpenFactoryVideo: () -> Unit,
     onOpenFactoryPicture: () -> Unit,
@@ -317,7 +318,8 @@ fun MediaHubScreen(
                         onNext = onNext,
                         onPrev = onPrev,
                         onOpenFactory = onOpenFactoryUsbMusic,
-                        onSelectTrack = onSelectUsbTrack
+                        onSelectTrack = onSelectUsbTrack,
+                        onSetNavigationScope = onSetUsbNavigationScope
                     )
                     2 -> BluetoothMusicTab(
                         mediaState = mediaState,
@@ -874,7 +876,8 @@ private fun UsbTab(
     onNext: () -> Unit,
     onPrev: () -> Unit,
     onOpenFactory: () -> Unit,
-    onSelectTrack: (Int, UsbTrackItem) -> Unit
+    onSelectTrack: (Int, UsbTrackItem) -> Unit,
+    onSetNavigationScope: (List<Int>?) -> Unit
 ) {
     val metrics = LocalCockpitMetrics.current
     val primary = MaterialTheme.colorScheme.primary
@@ -884,11 +887,25 @@ private fun UsbTab(
     }
     var selectedFolderPath by remember { mutableStateOf<String?>(null) }
 
-    LaunchedEffect(folderPaths) {
-        val currentFolderPath = selectedFolderPath
-        if (currentFolderPath != null && currentFolderPath !in folderPaths) {
-            selectedFolderPath = null
+    fun selectFolder(folderPath: String?) {
+        selectedFolderPath = folderPath
+        onSetNavigationScope(
+            folderPath?.let { path ->
+                filterUsbTracksByFolder(mediaState.usbTracks, path).map { it.index }
+            }
+        )
+    }
+
+    LaunchedEffect(mediaState.usbTracks, selectedFolderPath) {
+        val validFolderPath = selectedFolderPath?.takeIf { it in folderPaths }
+        if (validFolderPath != selectedFolderPath) {
+            selectedFolderPath = validFolderPath
         }
+        onSetNavigationScope(
+            validFolderPath?.let { path ->
+                filterUsbTracksByFolder(mediaState.usbTracks, path).map { it.index }
+            }
+        )
     }
 
     val visibleTracks = remember(mediaState.usbTracks, selectedFolderPath) {
@@ -1010,7 +1027,7 @@ private fun UsbTab(
                             ) {
                                 FilterChip(
                                     selected = selectedFolderPath == null,
-                                    onClick = { selectedFolderPath = null },
+                                    onClick = { selectFolder(null) },
                                     label = {
                                         Text(
                                             text = allFilesLabel,
@@ -1024,7 +1041,7 @@ private fun UsbTab(
                                     val label = usbFolderChipLabel(folderPath, folderPaths, rootFolderLabel)
                                     FilterChip(
                                         selected = selectedFolderPath == folderPath,
-                                        onClick = { selectedFolderPath = folderPath },
+                                        onClick = { selectFolder(folderPath) },
                                         label = {
                                             Text(
                                                 text = label,
@@ -1291,6 +1308,26 @@ private fun UsbTab(
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             maxLines = 1,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                        Text(
+                            text = selectedFolderPath?.let {
+                                val folderLabel = usbFolderChipLabel(it, folderPaths, rootFolderLabel)
+                                when (lang) {
+                                    AppLanguage.AR -> "التنقل ضمن: $folderLabel"
+                                    AppLanguage.EN -> "Next / previous within: $folderLabel"
+                                    AppLanguage.FA -> "پخش در پوشه: $folderLabel"
+                                }
+                            } ?: when (lang) {
+                                AppLanguage.AR -> "التنقل ضمن جميع الملفات"
+                                AppLanguage.EN -> "Next / previous across all files"
+                                AppLanguage.FA -> "پخش میان همه فایل‌ها"
+                            },
+                            style = MaterialTheme.typography.labelSmall,
+                            color = if (selectedFolderPath != null) primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                            fontWeight = if (selectedFolderPath != null) FontWeight.SemiBold else FontWeight.Normal,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.fillMaxWidth()
                         )
                     }

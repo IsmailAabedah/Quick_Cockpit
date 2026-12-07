@@ -87,13 +87,16 @@ class CockpitViewModel(application: Application) : AndroidViewModel(application)
     val alertHistory = db.alertHistoryDao().observeRecent().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
     val radioFavorites = db.radioFavoriteDao().observeAll().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
     val steeringMappings = db.steeringMappingDao().observeAll().stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
-    private val _phoneFavorites = MutableStateFlow<List<PhoneFavorite>>(emptyList())
+    private val _phoneFavorites = MutableStateFlow(app.phoneFavoritesStore.load())
     val phoneFavorites: StateFlow<List<PhoneFavorite>> = _phoneFavorites.asStateFlow()
     private val _phonePlusAs00 = MutableStateFlow(false)
     val phonePlusAs00: StateFlow<Boolean> = _phonePlusAs00.asStateFlow()
     private val _phoneCallStartedAtElapsedMs = MutableStateFlow<Long?>(null)
     val phoneCallStartedAtElapsedMs: StateFlow<Long?> = _phoneCallStartedAtElapsedMs.asStateFlow()
-    private var nextPhoneFavoriteId = -1L
+    private var nextPhoneFavoriteId = run {
+        val lowestExistingId = _phoneFavorites.value.minOfOrNull { it.id }
+        if (lowestExistingId == null || lowestExistingId == Long.MIN_VALUE) -1L else lowestExistingId - 1L
+    }
     val phoneProbeSummary = app.phoneIntegrationRepository.probeSummary
     val tpmsHistory = db.tpmsHistoryDao().observeRecent(4000).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
     val adapters = app.diagnostics.adapters
@@ -801,7 +804,7 @@ class CockpitViewModel(application: Application) : AndroidViewModel(application)
     fun openBrowser() = launchOrToast { app.appCatalogRepository.openBrowser() }
     fun openAndroidSettings() = launchOrToast { app.appCatalogRepository.openAndroidSettings() }
 
-    // Phone integration: all private phone information and user favorites remain in RAM only.
+    // Live phone-provider data remains in RAM; explicitly saved favorites use private app storage.
     fun setPhonePlusAs00(enabled: Boolean) {
         _phonePlusAs00.value = enabled
     }
@@ -839,17 +842,23 @@ class CockpitViewModel(application: Application) : AndroidViewModel(application)
         val cleanName = name.trim().take(64)
         val normalized = PhoneNumberPolicy.normalize(phone) ?: return
         if (cleanName.isBlank()) return
-        if (_phoneFavorites.value.any { it.number == normalized }) return
+        if (_phoneFavorites.value.any { PhoneNumberPolicy.normalize(it.number) == normalized }) return
+        while (_phoneFavorites.value.any { it.id == nextPhoneFavoriteId }) {
+            nextPhoneFavoriteId = if (nextPhoneFavoriteId == Long.MIN_VALUE) -1L else nextPhoneFavoriteId - 1L
+        }
         val favorite = PhoneFavorite(
-            id = nextPhoneFavoriteId--,
+            id = nextPhoneFavoriteId,
             name = cleanName,
             number = normalized
         )
+        nextPhoneFavoriteId = if (nextPhoneFavoriteId == Long.MIN_VALUE) -1L else nextPhoneFavoriteId - 1L
         _phoneFavorites.value = _phoneFavorites.value + favorite
+        app.phoneFavoritesStore.save(_phoneFavorites.value)
     }
 
     fun deletePhoneFavorite(id: Long) {
         _phoneFavorites.value = _phoneFavorites.value.filterNot { it.id == id }
+        app.phoneFavoritesStore.save(_phoneFavorites.value)
     }
 
     // Trip & Maintenance & Streams

@@ -309,6 +309,9 @@ class MediaSourceCoordinator(
         triggerBtAcquire: Boolean = true
     ) {
         val prev = _mediaState.value.activeSource
+        if (target != MediaSourceType.USB_MUSIC) {
+            usbMediaRepository.setNavigationScope(null)
+        }
         if (isPreservableMusicSource(target)) {
             lastStickyMusicSource = target
             pausedMusicSource = target
@@ -429,9 +432,19 @@ class MediaSourceCoordinator(
         }
     }
 
+    fun setUsbNavigationScope(originalTrackIndexes: List<Int>?) {
+        usbMediaRepository.setNavigationScope(originalTrackIndexes)
+    }
+
+    private fun ensureUsbLogicSource() {
+        if (logicRepository.state.value.sourceId != 1) {
+            logicRepository.setSourceId(1)
+        }
+    }
+
     fun nextCurrent() {
         when (_mediaState.value.activeSource) {
-            MediaSourceType.USB_MUSIC -> usbMediaRepository.next()
+            MediaSourceType.USB_MUSIC -> usbMediaRepository.next(::ensureUsbLogicSource)
             MediaSourceType.RADIO -> radioRepository.seekNext()
             MediaSourceType.BLUETOOTH_MUSIC -> bluetoothRepository.next()
             else -> bluetoothRepository.nextLegacy()
@@ -440,7 +453,7 @@ class MediaSourceCoordinator(
 
     fun prevCurrent() {
         when (_mediaState.value.activeSource) {
-            MediaSourceType.USB_MUSIC -> usbMediaRepository.prev()
+            MediaSourceType.USB_MUSIC -> usbMediaRepository.prev(::ensureUsbLogicSource)
             MediaSourceType.RADIO -> radioRepository.seekPrevExperimental()
             MediaSourceType.BLUETOOTH_MUSIC -> bluetoothRepository.previous()
             else -> bluetoothRepository.previousLegacy()

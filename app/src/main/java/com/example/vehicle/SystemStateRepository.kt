@@ -535,60 +535,55 @@ class SystemStateRepository(
     }
 
     private fun refreshBluetoothConnection() {
-        val now = System.currentTimeMillis()
-        val evidence = synchronized(bluetoothLock) {
+        // Resolve and publish under the same lock. Otherwise two simultaneous callbacks
+        // could publish their snapshots out of order and let an older result overwrite a newer one.
+        synchronized(bluetoothLock) {
+            val now = System.currentTimeMillis()
             val service1Fresh = service1BluetoothUpdatedAtMs > 0L &&
                 now >= service1BluetoothUpdatedAtMs &&
                 now - service1BluetoothUpdatedAtMs <= BluetoothConnectionPolicy.BROKER_MAX_AGE_MS
             val service2Fresh = service2BluetoothUpdatedAtMs > 0L &&
                 now >= service2BluetoothUpdatedAtMs &&
                 now - service2BluetoothUpdatedAtMs <= BluetoothConnectionPolicy.BROKER_MAX_AGE_MS
-            // Service 1 is the field-confirmed authority. Service 2 is used only when
-            // Service 1 is unavailable/stale; their values are never OR-combined.
+
+            // Service 1 is the field-confirmed authority. Service 2 is a fallback only
+            // while Service 1 is unavailable or its last sample has expired.
             val primaryFresh = service1Fresh
-            val selectedConnected = if (primaryFresh) service1BluetoothConnected else service2BluetoothConnected
-            val selectedUpdatedAt = if (primaryFresh) service1BluetoothUpdatedAtMs else service2BluetoothUpdatedAtMs
-            val selectedFalseSamples = if (primaryFresh) service1FalseSamples else service2FalseSamples
-            val brokerConnected = when (selectedConnected) {
+            val brokerValue = if (primaryFresh) service1BluetoothConnected else service2BluetoothConnected
+            val brokerTimestamp = if (primaryFresh) service1BluetoothUpdatedAtMs else service2BluetoothUpdatedAtMs
+            val falseSamples = if (primaryFresh) service1FalseSamples else service2FalseSamples
+            val brokerConnected = when (brokerValue) {
                 true -> true
-                false -> false.takeIf { selectedFalseSamples >= 2 }
+                false -> false.takeIf { falseSamples >= 2 }
                 null -> null
             }
-            val service1Value = service1BluetoothConnected
-            val service2Value = service2BluetoothConnected
-            Triple(
-                Triple(brokerConnected, selectedUpdatedAt, service1Value),
-                Triple(settingsBluetoothConnected, settingsBluetoothUpdatedAtMs, service2Value),
-                broadcastBluetoothConnected to broadcastBluetoothUpdatedAtMs
+
+            val resolved = BluetoothConnectionPolicy.resolve(
+                brokerConnected = brokerConnected,
+                brokerUpdatedAtMs = brokerTimestamp,
+                settingsConnected = settingsBluetoothConnected,
+                settingsUpdatedAtMs = settingsBluetoothUpdatedAtMs,
+                broadcastConnected = broadcastBluetoothConnected,
+                broadcastUpdatedAtMs = broadcastBluetoothUpdatedAtMs,
+                nowMs = now
+            )
+            val updatedAt = maxOf(
+                brokerTimestamp,
+                settingsBluetoothUpdatedAtMs,
+                broadcastBluetoothUpdatedAtMs
+            )
+            _state.value = _state.value.copy(
+                btConnected = when (resolved) {
+                    BluetoothConnectionStatus.CONNECTED -> true
+                    BluetoothConnectionStatus.DISCONNECTED -> false
+                    BluetoothConnectionStatus.UNKNOWN -> null
+                },
+                btConnectionStatus = resolved,
+                btConnectionUpdatedAtMs = updatedAt,
+                btConnectedService1 = service1BluetoothConnected,
+                btConnectedService2 = service2BluetoothConnected
             )
         }
-        val brokerValue = evidence.first.first
-        val brokerTimestamp = evidence.first.second
-        val settingsValue = evidence.second.first
-        val settingsTimestamp = evidence.second.second
-        val broadcastValue = evidence.third.first
-        val broadcastTimestamp = evidence.third.second
-        val resolved = BluetoothConnectionPolicy.resolve(
-            brokerConnected = brokerValue,
-            brokerUpdatedAtMs = brokerTimestamp,
-            settingsConnected = settingsValue,
-            settingsUpdatedAtMs = settingsTimestamp,
-            broadcastConnected = broadcastValue,
-            broadcastUpdatedAtMs = broadcastTimestamp,
-            nowMs = now
-        )
-        val updatedAt = maxOf(brokerTimestamp, settingsTimestamp, broadcastTimestamp)
-        _state.value = _state.value.copy(
-            btConnected = when (resolved) {
-                BluetoothConnectionStatus.CONNECTED -> true
-                BluetoothConnectionStatus.DISCONNECTED -> false
-                BluetoothConnectionStatus.UNKNOWN -> null
-            },
-            btConnectionStatus = resolved,
-            btConnectionUpdatedAtMs = updatedAt,
-            btConnectedService1 = evidence.first.third,
-            btConnectedService2 = evidence.second.third
-        )
     }
 
     private fun transactBoolGetter(binder: IBinder, iface: String, code: Int): Boolean? {

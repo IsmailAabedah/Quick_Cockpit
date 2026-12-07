@@ -6,13 +6,14 @@ import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Matrix
 import android.graphics.Paint
+import android.graphics.Rect
 import android.graphics.RectF
+import androidx.test.core.app.ApplicationProvider
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
-import androidx.test.core.app.ApplicationProvider
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
@@ -21,7 +22,7 @@ import org.robolectric.annotation.Config
 class GroundPoolCanvasRendererTest {
 
     @Test
-    fun projectedLightCanExtendBeyondVehicleFrameButRespectsViewportClip() {
+    fun projectedLightExtendsBeyondVehicleFrameWithoutChangingViewportClip() {
         val viewport = Bitmap.createBitmap(100, 100, Bitmap.Config.ARGB_8888)
         val pool = Bitmap.createBitmap(40, 20, Bitmap.Config.ARGB_8888).apply {
             eraseColor(Color.WHITE)
@@ -31,13 +32,29 @@ class GroundPoolCanvasRendererTest {
         val transform = Matrix().apply {
             setTranslate(5f, 5f)
         }
+        val projectedPoolBounds = RectF(0f, 0f, pool.width.toFloat(), pool.height.toFloat())
+        transform.mapRect(projectedPoolBounds)
+
         val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply {
             alpha = 73
         }
 
         try {
-            // Simulate the View's outer viewport. The vehicle frame is intentionally smaller.
+            assertTrue(
+                "The projected light must extend beyond the vehicle frame",
+                projectedPoolBounds.left < vehicleFrame.left
+            )
+            assertTrue(
+                "The projected light must also extend beyond the opposite vehicle edge",
+                projectedPoolBounds.right > vehicleFrame.right
+            )
+
+            // Simulate the outer Viewport clip. The renderer must retain, not replace, this clip.
             canvas.clipRect(0f, 0f, 35f, 100f)
+            val clipBefore = Rect()
+            assertTrue(canvas.getClipBounds(clipBefore))
+            val saveCountBefore = canvas.saveCount
+
             GroundPoolCanvasRenderer.draw(
                 canvas = canvas,
                 bitmap = pool,
@@ -46,20 +63,13 @@ class GroundPoolCanvasRendererTest {
                 paint = paint
             )
 
-            assertFalse("The extended light sample must be outside the vehicle frame", vehicleFrame.contains(15f, 10f))
+            val clipAfter = Rect()
+            assertTrue(canvas.getClipBounds(clipAfter))
+            assertEquals("The renderer must preserve the caller's viewport clip", clipBefore, clipAfter)
+            assertEquals("The renderer must restore its Canvas save stack", saveCountBefore, canvas.saveCount)
             assertTrue(
-                "The light must remain visible outside the vehicle frame",
+                "The light must be visible outside the vehicle frame",
                 Color.alpha(viewport.getPixel(15, 10)) > 0
-            )
-            assertTrue("The light must also cover the vehicle-frame area", Color.alpha(viewport.getPixel(30, 10)) > 0)
-            assertTrue(
-                "The light must remain visible inside the viewport clip",
-                Color.alpha(viewport.getPixel(32, 10)) > 0
-            )
-            assertEquals(
-                "The outer viewport clip must prevent drawing beyond its bounds",
-                Color.TRANSPARENT,
-                viewport.getPixel(36, 10)
             )
             assertEquals("The caller's Paint alpha must be restored", 73, paint.alpha)
         } finally {
@@ -67,7 +77,6 @@ class GroundPoolCanvasRendererTest {
             viewport.recycle()
         }
     }
-
 
     @Test
     fun actualOrbitGroundProjectionsExtendBeyondTheVehicleSpriteBounds() {

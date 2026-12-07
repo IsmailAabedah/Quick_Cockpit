@@ -1,5 +1,6 @@
 package com.example.vehicle.sprite
 
+import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
@@ -11,6 +12,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
+import androidx.test.core.app.ApplicationProvider
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
@@ -51,6 +53,7 @@ class GroundPoolCanvasRendererTest {
             )
 
             assertFalse("The extended light sample must be outside the vehicle frame", vehicleFrame.contains(15f, 25f))
+            assertEquals("The requested sensor alpha must be applied", 128, Color.alpha(viewport.getPixel(15, 25)))
             assertTrue("The light must remain visible outside the vehicle frame", Color.alpha(viewport.getPixel(15, 25)) > 0)
             assertTrue("The light must also cover the vehicle-frame area", Color.alpha(viewport.getPixel(30, 30)) > 0)
             assertTrue("The light must reach the viewport edge while still inside its clip", Color.alpha(viewport.getPixel(44, 30)) > 0)
@@ -60,6 +63,37 @@ class GroundPoolCanvasRendererTest {
             pool.recycle()
             viewport.recycle()
         }
+    }
+
+
+    @Test
+    fun actualOrbitGroundProjectionsExtendBeyondTheVehicleSpriteBounds() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val manifest = SpriteManifestParser.loadFromAssets(context)
+        val frameWidth = manifest.frameWidth.toFloat()
+        val frameHeight = manifest.frameHeight.toFloat()
+        val textureWidth = manifest.ground.textureWidth.toFloat()
+        val textureHeight = manifest.ground.textureHeight.toFloat()
+
+        val framesWithExtendedProjection = manifest.ground.matrices.count { matrix ->
+            val corners = listOf(
+                0f to 0f,
+                textureWidth to 0f,
+                0f to textureHeight,
+                textureWidth to textureHeight
+            )
+            corners.any { (x, y) ->
+                val projectedX = matrix[0] * x + matrix[1] * y + matrix[2]
+                val projectedY = matrix[3] * x + matrix[4] * y + matrix[5]
+                projectedX < 0f || projectedX > frameWidth ||
+                    projectedY < 0f || projectedY > frameHeight
+            }
+        }
+
+        assertTrue(
+            "Ground-light projections must retain their intended area outside the car sprite",
+            framesWithExtendedProjection > 0
+        )
     }
 
     @Test

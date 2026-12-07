@@ -789,7 +789,6 @@ class CockpitViewModel(application: Application) : AndroidViewModel(application)
     }
 
     fun openFactoryUsbMusic() = launchOrToast { app.appCatalogRepository.openFactoryUsbMusic() }
-    fun openFactoryUsbMusicList() = launchOrToast { app.appCatalogRepository.openFactoryUsbMusicList() }
     fun openFactoryRadio() = launchOrToast { app.appCatalogRepository.openFactoryRadio() }
     fun openFactoryBtDialer() = launchOrToast { app.appCatalogRepository.openFactoryBtDialer() }
     fun openFactoryBtMusic() = launchOrToast { app.appCatalogRepository.openFactoryBtMusic() }

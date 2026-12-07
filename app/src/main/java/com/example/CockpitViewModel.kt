@@ -129,7 +129,7 @@ class CockpitViewModel(application: Application) : AndroidViewModel(application)
     val lockedBrightnessOverride: StateFlow<Float?> = _lockedBrightnessOverride.asStateFlow()
 
     private var lastTouchMs = System.currentTimeMillis()
-    private var lastFloatingHidden: Boolean? = null
+    private var floatingReturnServiceStarted: Boolean = false
     private var pendingBrightnessValue: Int? = null
     private var pendingFloatingReturnEnable: Boolean = false
     private var lastAppliedLockState: Triple<Boolean, Int, Boolean>? = null
@@ -1058,20 +1058,12 @@ class CockpitViewModel(application: Application) : AndroidViewModel(application)
             return
         }
         updateSettings { it.copy(floatingReturnEnabled = enabled) }
-        val svcIntent = Intent(app, FloatingReturnService::class.java)
-        if (enabled) {
-            app.startService(svcIntent)
-            syncFloatingReturnVisibility(
-                settings = settings.value.copy(floatingReturnEnabled = true),
-                inReverse = vehicleState.value.isInReverse,
-                callPhase = mediaState.value.btCallPhase,
-                foreground = _isLauncherForeground.value
-            )
-        } else {
-            lastFloatingHidden = null
-            FloatingReturnController.update(enabled = false)
-            app.stopService(svcIntent)
-        }
+        syncFloatingReturnVisibility(
+            settings = settings.value.copy(floatingReturnEnabled = enabled),
+            inReverse = vehicleState.value.isInReverse,
+            callPhase = mediaState.value.btCallPhase,
+            foreground = _isLauncherForeground.value
+        )
     }
 
     fun triggerAccessibilityBack() {
@@ -1092,18 +1084,26 @@ class CockpitViewModel(application: Application) : AndroidViewModel(application)
             inReverse = inReverse,
             inActiveCall = inCall
         )
-        if (!settings.floatingReturnEnabled) return
-        val shouldHide = foreground || _isWindowFocused.value || inReverse || inCall
-        if (lastFloatingHidden != shouldHide) {
-            lastFloatingHidden = shouldHide
+        val shouldRunService = settings.floatingReturnEnabled && app.connectivityRepository.canDrawOverlays()
+        if (!shouldRunService) {
+            if (floatingReturnServiceStarted) {
+                app.stopService(Intent(app, FloatingReturnService::class.java))
+                floatingReturnServiceStarted = false
+            }
+            return
+        }
+
+        if (!floatingReturnServiceStarted) {
             try {
-                app.startService(
-                    Intent(app, FloatingReturnService::class.java).apply {
-                        action = FloatingReturnService.ACTION_SET_HIDDEN
-                        putExtra(FloatingReturnService.EXTRA_HIDDEN, shouldHide)
-                    }
+                floatingReturnServiceStarted =
+                    app.startService(Intent(app, FloatingReturnService::class.java)) != null
+            } catch (t: Throwable) {
+                floatingReturnServiceStarted = false
+                app.diagnostics.log(
+                    "FloatingReturnService",
+                    "WARN",
+                    "Unable to start floating return button: ${t.message}"
                 )
-            } catch (_: Throwable) {
             }
         }
     }

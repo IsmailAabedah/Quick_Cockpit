@@ -7,7 +7,11 @@ import com.example.model.MediaSourceType
 import com.example.model.SignalStatus
 import com.example.model.SignalValue
 import com.example.model.VehicleState
+import com.example.model.UsbTrackItem
 import com.example.ui.screens.canOpenMediaVideo
+import com.example.ui.screens.buildUsbFolderOptions
+import com.example.ui.screens.filterUsbTracksByFolder
+import com.example.ui.screens.resolveUsbTrackFolderPath
 import com.example.ui.screens.resolveMediaHubEntrySource
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -125,4 +129,48 @@ class MediaHubPolicyTest {
         )
         assertFalse(canOpenMediaVideo(reverse))
     }
+
+    @Test
+    fun usbFolderPathPrefersProviderDirectoryAndFallsBackToFilePath() {
+        val fromProvider = UsbTrackItem(
+            id = 1L,
+            path = "/storage/udisk1/Music/Rock/one.mp3",
+            name = "one.mp3",
+            parentPath = "/storage/udisk1/Music/Rock/",
+            title = "One",
+            artist = "",
+            album = ""
+        )
+        val fromPath = UsbTrackItem(
+            id = 2L,
+            path = "/storage/udisk1/Music/Jazz/two.mp3",
+            name = "two.mp3",
+            parentPath = "",
+            title = "Two",
+            artist = "",
+            album = ""
+        )
+
+        assertEquals("/storage/udisk1/Music/Rock", resolveUsbTrackFolderPath(fromProvider))
+        assertEquals("/storage/udisk1/Music/Jazz", resolveUsbTrackFolderPath(fromPath))
+    }
+
+    @Test
+    fun usbFolderFilteringKeepsOriginalLibraryIndexesForPlaybackSelection() {
+        val tracks = listOf(
+            UsbTrackItem(11L, "/usb/Rock/one.mp3", "one.mp3", "/usb/Rock", "One", "", ""),
+            UsbTrackItem(12L, "/usb/Jazz/two.mp3", "two.mp3", "/usb/Jazz", "Two", "", ""),
+            UsbTrackItem(13L, "/usb/Rock/three.mp3", "three.mp3", "/usb/Rock", "Three", "", "")
+        )
+
+        assertEquals(
+            listOf("/usb/Jazz", "/usb/Rock"),
+            buildUsbFolderOptions(tracks)
+        )
+        val rockTracks = filterUsbTracksByFolder(tracks, "/usb/Rock")
+        assertEquals(listOf(0, 2), rockTracks.map { it.index })
+        assertEquals(listOf(11L, 13L), rockTracks.map { it.track.id })
+        assertEquals(3, filterUsbTracksByFolder(tracks, null).size)
+    }
+
 }

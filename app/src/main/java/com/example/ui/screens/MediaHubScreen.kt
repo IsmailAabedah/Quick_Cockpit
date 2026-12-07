@@ -1243,6 +1243,7 @@ private fun BluetoothMusicTab(
 
             MediaTransportDeck(
                 isPlaying = mediaState.isPlaying,
+                neutralPlayPause = true,
                 strings = strings,
                 onPrev = onPrev,
                 onPlayPause = onPlayPause,

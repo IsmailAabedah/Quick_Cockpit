@@ -57,6 +57,8 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.LayoutDirection
@@ -355,6 +357,7 @@ fun MediaCard(
 
                 MediaTransportDeck(
                     isPlaying = mediaState.isPlaying,
+                    neutralPlayPause = isBluetoothMusic,
                     strings = strings,
                     onPrev = onPrev,
                     onPlayPause = onPlayPause,
@@ -395,7 +398,8 @@ fun MediaTransportDeck(
     modifier: Modifier = Modifier,
     controlsEnabled: Boolean = true,
     onMuteToggle: (() -> Unit)? = null,
-    isMuted: Boolean? = null
+    isMuted: Boolean? = null,
+    neutralPlayPause: Boolean = false
 ) {
     val buttonSize = if (compact) 40.dp else 48.dp
     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
@@ -418,10 +422,19 @@ fun MediaTransportDeck(
                 enabled = controlsEnabled,
                 modifier = Modifier.testTag("${tagPrefix}_prev_button")
             )
+            val playPauseVisual = resolvePlayPauseButtonVisual(
+                isPlaying = isPlaying,
+                neutralForSource = neutralPlayPause
+            )
             MediaTransportButton(
                 onClick = onPlayPause,
-                icon = if (isPlaying) Icons.Filled.Pause else Icons.Filled.PlayArrow,
-                contentDescription = strings.liveBadge,
+                icon = when (playPauseVisual) {
+                    PlayPauseButtonVisual.PAUSE -> Icons.Filled.Pause
+                    PlayPauseButtonVisual.PLAY,
+                    PlayPauseButtonVisual.NEUTRAL -> Icons.Filled.PlayArrow
+                },
+                neutralGlyph = if (playPauseVisual == PlayPauseButtonVisual.NEUTRAL) "⏯" else null,
+                contentDescription = if (playPauseVisual == PlayPauseButtonVisual.NEUTRAL) strings.mediaPlayPause else strings.liveBadge,
                 size = buttonSize,
                 isPrimary = true,
                 enabled = controlsEnabled,
@@ -553,6 +566,7 @@ private fun MediaArtworkGlyph(
 private fun MediaTransportButton(
     onClick: () -> Unit,
     icon: androidx.compose.ui.graphics.vector.ImageVector,
+    neutralGlyph: String? = null,
     contentDescription: String,
     size: androidx.compose.ui.unit.Dp,
     isPrimary: Boolean = false,
@@ -576,11 +590,24 @@ private fun MediaTransportButton(
             .then(if (enabled) Modifier else Modifier.alpha(0.38f)),
         contentAlignment = Alignment.Center
     ) {
-        Icon(
-            imageVector = icon,
-            contentDescription = contentDescription,
-            tint = if (isPrimary && enabled) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.size(if (isPrimary) 22.dp else 20.dp)
-        )
+        if (neutralGlyph != null) {
+            Text(
+                text = neutralGlyph,
+                fontSize = 23.sp,
+                fontWeight = FontWeight.Medium,
+                color = if (isPrimary && enabled) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                modifier = Modifier.semantics {
+                    this.contentDescription = contentDescription
+                }
+            )
+        } else {
+            Icon(
+                imageVector = icon,
+                contentDescription = contentDescription,
+                tint = if (isPrimary && enabled) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(if (isPrimary) 22.dp else 20.dp)
+            )
+        }
     }
 }

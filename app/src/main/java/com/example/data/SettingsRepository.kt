@@ -126,6 +126,7 @@ class SettingsRepository(
         val ODO_PREF = stringPreferencesKey("odo_pref")
         val EMERGENCY_HOLD_MS = longPreferencesKey("emergency_hold_ms")
         val FLOATING_RETURN = booleanPreferencesKey("floating_return")
+        val MIGRATED_FLOATING_RETURN_DEFAULT_V1 = booleanPreferencesKey("migrated_floating_return_default_v1")
         val SCREENSAVER_SEC = intPreferencesKey("screensaver_sec")
         val SCREENSAVER_ENABLED = booleanPreferencesKey("screensaver_enabled")
         val SCREENSAVER_NO_DRIVE = booleanPreferencesKey("screensaver_no_drive")
@@ -276,6 +277,10 @@ class SettingsRepository(
         scope.launch {
             // Remove preferences belonging to the retired automatic driving/stopped profile feature.
             context.cockpitDataStore.edit { prefs ->
+                if (prefs[Keys.MIGRATED_FLOATING_RETURN_DEFAULT_V1] != true) {
+                    prefs[Keys.FLOATING_RETURN] = true
+                    prefs[Keys.MIGRATED_FLOATING_RETURN_DEFAULT_V1] = true
+                }
                 prefs.remove(booleanPreferencesKey("auto_drive_mode"))
                 prefs.remove(stringPreferencesKey("drive_mode_layout"))
                 prefs.remove(booleanPreferencesKey("startup_welcome"))
@@ -481,6 +486,7 @@ class SettingsRepository(
                     "double" -> prefs[doublePreferencesKey(name)] = value.toDouble()
                 }
             }
+            prefs[Keys.MIGRATED_FLOATING_RETURN_DEFAULT_V1] = true
             prefs[Keys.WRITE_SEQ] = newSequence
         }
 
@@ -506,6 +512,7 @@ class SettingsRepository(
             resetSequence = nextSettingsWriteSequence(prefs[Keys.WRITE_SEQ] ?: 0L)
             prefs.clear()
             prefs[Keys.WRITE_SEQ] = resetSequence
+            prefs[Keys.MIGRATED_FLOATING_RETURN_DEFAULT_V1] = true
         }
         publishSnapshot(LauncherSettings(), resetSequence)
     }

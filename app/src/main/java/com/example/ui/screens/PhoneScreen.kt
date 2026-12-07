@@ -146,8 +146,8 @@ fun PhoneScreen(
     var dialNumber by remember { mutableStateOf("") }
     var contactsQuery by remember { mutableStateOf("") }
     var historyQuery by remember { mutableStateOf("") }
-    var favoriteQuery by remember { mutableStateOf("") }
     var favoriteName by remember { mutableStateOf("") }
+    var favoriteNumber by remember { mutableStateOf("") }
     var dialOptionsExpanded by remember { mutableStateOf(false) }
     var pendingDialNumber by remember { mutableStateOf<String?>(null) }
     var pendingConfirmedCommand by remember { mutableStateOf<PhoneSerialCommand?>(null) }
@@ -171,11 +171,16 @@ fun PhoneScreen(
     val callLogs = remember(probeSummary.callLogs, historyQuery) {
         filterPhoneCallLogs(probeSummary.callLogs, historyQuery)
     }
-    val favoriteMatches = remember(probeSummary.contacts, favoriteQuery) {
-        filterPhoneContacts(probeSummary.contacts, favoriteQuery)
-    }
     val favoriteNumbers = remember(favorites) {
         favorites.mapNotNull { PhoneNumberPolicy.normalize(it.number) }.toSet()
+    }
+    val normalizedFavoriteNumber = PhoneNumberPolicy.normalize(favoriteNumber)
+    val favoriteAlreadySaved = normalizedFavoriteNumber != null && normalizedFavoriteNumber in favoriteNumbers
+    val fallbackFavorites = remember(favorites, contactsQuery) {
+        val term = contactsQuery.trim()
+        if (term.isEmpty()) favorites else favorites.filter {
+            it.name.contains(term, ignoreCase = true) || it.number.contains(term, ignoreCase = true)
+        }
     }
 
     Column(modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -558,33 +563,59 @@ fun PhoneScreen(
                         overflow = TextOverflow.Ellipsis
                     )
                     if (tab == PhoneLibraryTab.FAVORITES) {
-                        OutlinedTextField(
-                            favoriteQuery,
-                            { favoriteQuery = it },
-                            modifier = Modifier.fillMaxWidth().height(48.dp).testTag("phone_favorites_search"),
-                            singleLine = true,
-                            leadingIcon = { Icon(Icons.Filled.Search, null, Modifier.size(17.dp)) },
-                            placeholder = { Text(tr("ابحث في دفتر الهاتف بالاسم أو الرقم", "Search phonebook by name or number", "جست‌وجو در دفتر تلفن با نام یا شماره")) }
-                        )
-                        if (favoriteQuery.isBlank()) {
-                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Column(
+                            Modifier.fillMaxWidth(),
+                            verticalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            OutlinedTextField(
+                                value = favoriteName,
+                                onValueChange = { favoriteName = it.take(64) },
+                                modifier = Modifier.fillMaxWidth().height(46.dp).testTag("phone_favorite_name"),
+                                singleLine = true,
+                                textStyle = MaterialTheme.typography.bodySmall,
+                                placeholder = {
+                                    Text(
+                                        tr("اسم المفضلة", "Favorite name", "نام مخاطب"),
+                                        maxLines = 1,
+                                        style = MaterialTheme.typography.bodySmall
+                                    )
+                                }
+                            )
+                            Row(
+                                Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(5.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
                                 OutlinedTextField(
-                                    favoriteName, { favoriteName = it },
-                                    modifier = Modifier.weight(1f).height(48.dp),
+                                    value = favoriteNumber,
+                                    onValueChange = { favoriteNumber = it.take(32) },
+                                    modifier = Modifier.weight(1f).height(46.dp).testTag("phone_favorite_number"),
                                     singleLine = true,
-                                    placeholder = { Text(tr("اسم المفضلة", "Favorite name", "نام مخاطب")) }
+                                    textStyle = MaterialTheme.typography.bodySmall.copy(textDirection = TextDirection.Ltr),
+                                    placeholder = {
+                                        Text(
+                                            tr("رقم الهاتف", "Phone number", "شماره تلفن"),
+                                            maxLines = 1,
+                                            style = MaterialTheme.typography.bodySmall
+                                        )
+                                    }
                                 )
                                 Button(
                                     onClick = {
-                                        if (favoriteName.isNotBlank() && dialNumber.isNotBlank()) {
-                                            onAddFavorite(favoriteName.trim(), dialNumber)
+                                        normalizedFavoriteNumber?.let { number ->
+                                            onAddFavorite(favoriteName.trim(), number)
                                             favoriteName = ""
+                                            favoriteNumber = ""
                                         }
                                     },
-                                    enabled = phoneConnected && favoriteName.isNotBlank() && dialNumber.isNotBlank(),
-                                    modifier = Modifier.height(44.dp),
-                                    contentPadding = PaddingValues(horizontal = 7.dp, vertical = 0.dp)
-                                ) { Text(tr("حفظ", "Save", "ذخیره")) }
+                                    enabled = favoriteName.isNotBlank() &&
+                                        normalizedFavoriteNumber != null &&
+                                        !favoriteAlreadySaved,
+                                    modifier = Modifier.height(44.dp).testTag("phone_favorite_add"),
+                                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp)
+                                ) {
+                                    Text(tr("إضافة", "Add", "افزودن"))
+                                }
                             }
                         }
                     } else {
@@ -613,87 +644,103 @@ fun PhoneScreen(
 
                     Box(Modifier.weight(1f).fillMaxWidth()) {
                         when {
-                            tab == PhoneLibraryTab.FAVORITES && favoriteQuery.isNotBlank() -> {
-                                when {
-                                    !phoneConnected -> PhoneEmptyState(
-                                        if (phoneConnectionUnknown) {
-                                            tr("جارٍ التحقق من اتصال الهاتف…", "Checking phone connection…", "در حال بررسی اتصال تلفن…")
-                                        } else {
-                                            tr("الهاتف غير متصل. أعد الاتصال لعرض دفتر الهاتف.", "Phone disconnected. Reconnect to search the phonebook.", "تلفن متصل نیست.")
-                                        }
-                                    )
-                                    else -> PhoneProviderState(
-                                        probeSummary.contactsStatus,
-                                        favoriteMatches.size,
-                                        tr("جارٍ البحث في دفتر الهاتف…", "Searching the phonebook…", "در حال جست‌وجو در دفتر تلفن…"),
-                                        tr("لا توجد أسماء أو أرقام مطابقة", "No matching names or numbers", "نام یا شماره‌ای پیدا نشد"),
-                                        tr("دفتر الهاتف غير متاح حالياً", "Phonebook is currently unavailable", "دفتر تلفن اکنون در دسترس نیست"),
-                                        tr("تعذّرت قراءة دفتر الهاتف. لم تتغير أي بيانات.", "Could not read contacts. No data was changed.", "خواندن دفتر تلفن ناموفق بود")
-                                    ) {
-                                        LazyColumn(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                            items(favoriteMatches, key = { it.id }) { contact ->
-                                                PhoneContactRow(
-                                                    contact = contact,
-                                                    enabled = canControl,
-                                                    favoriteNumbers = favoriteNumbers,
-                                                    favoriteAddedDescription = tr("موجود في المفضلة", "Already a favorite", "از قبل در برگزیده‌هاست"),
-                                                    addFavoriteDescription = tr("إضافة إلى المفضلة", "Add to favorites", "افزودن به برگزیده‌ها"),
-                                                    onAddFavorite = { number ->
-                                                        onAddFavorite(contact.name.ifBlank { number }, number)
-                                                    }
-                                                ) { dial(it) }
-                                            }
-                                        }
-                                    }
-                                }
-                            }
                             tab == PhoneLibraryTab.FAVORITES -> {
                                 Column(Modifier.fillMaxSize()) {
                                     if (favorites.isEmpty()) {
-                                        PhoneEmptyState(
-                                            tr(
-                                                "ابحث في دفتر الهاتف أعلاه، أو أدخل رقماً واسماً لحفظ مفضلة.",
-                                                "Search the phonebook above, or enter a number and name to save a favorite.",
-                                                "در دفتر تلفن بالا جست‌وجو کنید یا نام و شماره‌ای برای ذخیره وارد کنید."
+                                        Box(
+                                            Modifier.weight(1f).fillMaxWidth(),
+                                            contentAlignment = Alignment.Center
+                                        ) {
+                                            Text(
+                                                tr(
+                                                    "أدخل اسماً ورقم هاتف لإضافتهما إلى المفضلة، أو أضف الأسماء من دفتر الهاتف.",
+                                                    "Enter a name and number to add a favorite, or add contacts from the phonebook.",
+                                                    "برای افزودن مخاطب، نام و شماره را وارد کنید یا از دفتر تلفن بیفزایید."
+                                                ),
+                                                textAlign = TextAlign.Center,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant
                                             )
-                                        )
+                                        }
                                     } else {
-                                        LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                                            items(favorites, key = { it.id }) { fav ->
-                                                Row(
-                                                    Modifier.fillMaxWidth().clip(RoundedCornerShape(9.dp))
-                                                        .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f))
-                                                        .padding(horizontal = 7.dp, vertical = 3.dp),
-                                                    verticalAlignment = Alignment.CenterVertically
-                                                ) {
-                                                    Column(Modifier.weight(1f)) {
-                                                        Text(fav.name, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                                        Text(
-                                                            fav.number,
-                                                            style = MaterialTheme.typography.labelSmall.copy(textDirection = TextDirection.Ltr),
-                                                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                                                        )
-                                                    }
-                                                    IconButton(onClick = { dial(fav.number) }, enabled = canControl, modifier = Modifier.size(34.dp)) {
-                                                        Icon(Icons.Filled.Call, null, tint = MaterialTheme.colorScheme.primary)
-                                                    }
-                                                    IconButton(onClick = { onDeleteFavorite(fav.id) }, enabled = phoneConnected, modifier = Modifier.size(34.dp)) {
-                                                        Icon(Icons.Filled.Delete, null, tint = MaterialTheme.colorScheme.error)
-                                                    }
-                                                }
+                                        LazyColumn(
+                                            Modifier.weight(1f),
+                                            verticalArrangement = Arrangement.spacedBy(5.dp)
+                                        ) {
+                                            items(favorites, key = { it.id }) { favorite ->
+                                                PhoneFavoriteRow(
+                                                    favorite = favorite,
+                                                    canControl = canControl,
+                                                    onDial = { dial(favorite.number) },
+                                                    onDelete = { onDeleteFavorite(favorite.id) },
+                                                    removeDescription = tr(
+                                                        "حذف من المفضلة",
+                                                        "Remove favorite",
+                                                        "حذف از برگزیده‌ها"
+                                                    )
+                                                )
                                             }
                                         }
                                     }
                                     Text(
-                                        tr("المفضلة مؤقتة في ذاكرة التطبيق ولا تُحفظ على القرص", "Favorites remain in memory only; they are not written to disk", "مخاطبین برگزیده فقط در حافظه می‌مانند"),
+                                        tr(
+                                            "تُحفظ المفضلة محلياً على هذا الجهاز، ولا تتأثر باتصال الهاتف أو مزامنة دفتر الأسماء.",
+                                            "Favorites are saved locally on this device and do not depend on phone connectivity or phonebook sync.",
+                                            "مخاطبین برگزیده به‌صورت محلی ذخیره می‌شوند و به اتصال تلفن یا همگام‌سازی دفتر تلفن وابسته نیستند."
+                                        ),
                                         style = MaterialTheme.typography.labelSmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        maxLines = 1,
+                                        maxLines = 2,
                                         overflow = TextOverflow.Ellipsis
                                     )
                                 }
                             }
-                            !phoneConnected -> PhoneEmptyState(
+                            tab == PhoneLibraryTab.CONTACTS &&
+                                probeSummary.contactsStatus != PhoneDataStatus.AVAILABLE &&
+                                favorites.isNotEmpty() -> {
+                                Column(Modifier.fillMaxSize()) {
+                                    Text(
+                                        tr(
+                                            "بيانات دفتر الهاتف غير متاحة حالياً؛ نعرض مفضلاتك المحفوظة محلياً.",
+                                            "Phonebook entries are not currently available; showing your locally saved favorites.",
+                                            "اطلاعات دفتر تلفن اکنون در دسترس نیست؛ مخاطبین برگزیده ذخیره‌شده محلی نمایش داده می‌شوند."
+                                        ),
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                    if (fallbackFavorites.isEmpty()) {
+                                        Box(
+                                            Modifier.weight(1f).fillMaxWidth(),
+                                            contentAlignment = Alignment.Center
+                                        ) {
+                                            Text(
+                                                tr("لا توجد مفضلات مطابقة", "No matching saved favorites", "مخاطب برگزیده‌ای پیدا نشد"),
+                                                textAlign = TextAlign.Center,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                            )
+                                        }
+                                    } else {
+                                        LazyColumn(
+                                            Modifier.weight(1f),
+                                            verticalArrangement = Arrangement.spacedBy(5.dp)
+                                        ) {
+                                            items(fallbackFavorites, key = { it.id }) { favorite ->
+                                                PhoneFavoriteRow(
+                                                    favorite = favorite,
+                                                    canControl = canControl,
+                                                    onDial = { dial(favorite.number) },
+                                                    onDelete = { onDeleteFavorite(favorite.id) },
+                                                    removeDescription = tr(
+                                                        "حذف من المفضلة",
+                                                        "Remove favorite",
+                                                        "حذف از برگزیده‌ها"
+                                                    )
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                            tab == PhoneLibraryTab.CONTACTS && !phoneConnected -> PhoneEmptyState(
                                 if (phoneConnectionUnknown) {
                                     tr("جارٍ التحقق من اتصال الهاتف…", "Checking phone connection…", "در حال بررسی اتصال تلفن…")
                                 } else {
@@ -709,10 +756,35 @@ fun PhoneScreen(
                             ) {
                                 LazyColumn(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                     items(contacts, key = { it.id }) { contact ->
-                                        PhoneContactRow(contact, canControl) { dial(it) }
+                                        PhoneContactRow(
+                                            contact = contact,
+                                            enabled = canControl,
+                                            favoriteNumbers = favoriteNumbers,
+                                            favoriteAddedDescription = tr(
+                                                "موجود في المفضلة",
+                                                "Already a favorite",
+                                                "از قبل در برگزیده‌هاست"
+                                            ),
+                                            addFavoriteDescription = tr(
+                                                "إضافة إلى المفضلة",
+                                                "Add to favorites",
+                                                "افزودن به برگزیده‌ها"
+                                            ),
+                                            onAddFavorite = { number ->
+                                                onAddFavorite(contact.name.ifBlank { number }, number)
+                                            },
+                                            onDial = { dial(it) }
+                                        )
                                     }
                                 }
                             }
+                            !phoneConnected -> PhoneEmptyState(
+                                if (phoneConnectionUnknown) {
+                                    tr("جارٍ التحقق من اتصال الهاتف…", "Checking phone connection…", "در حال بررسی اتصال تلفن…")
+                                } else {
+                                    tr("الهاتف غير متصل. أعد الاتصال لعرض البيانات.", "Phone disconnected. Reconnect to view data.", "تلفن متصل نیست.")
+                                }
+                            )
                             else -> PhoneProviderState(
                                 probeSummary.callLogStatus, callLogs.size,
                                 tr("جارٍ تحميل سجل المكالمات…", "Loading call history…", "در حال بارگذاری…"),
@@ -955,6 +1027,42 @@ private fun PhoneContactRow(
                     Icon(Icons.Filled.Call, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(16.dp))
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun PhoneFavoriteRow(
+    favorite: PhoneFavorite,
+    canControl: Boolean,
+    onDial: () -> Unit,
+    onDelete: () -> Unit,
+    removeDescription: String
+) {
+    Row(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(9.dp))
+            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f))
+            .padding(horizontal = 7.dp, vertical = 3.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(
+                favorite.name,
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            Text(
+                favorite.number,
+                style = MaterialTheme.typography.labelSmall.copy(textDirection = TextDirection.Ltr),
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+        IconButton(onClick = onDial, enabled = canControl, modifier = Modifier.size(34.dp)) {
+            Icon(Icons.Filled.Call, null, tint = MaterialTheme.colorScheme.primary)
+        }
+        IconButton(onClick = onDelete, modifier = Modifier.size(34.dp)) {
+            Icon(Icons.Filled.Delete, removeDescription, tint = MaterialTheme.colorScheme.error)
         }
     }
 }

@@ -10,6 +10,7 @@ import com.example.data.AppDatabase
 import com.example.data.ConnectivityRepository
 import com.example.data.MaintenanceRepository
 import com.example.data.NavigationRepository
+import com.example.data.PhoneFavoritesStore
 import com.example.data.SettingsRepository
 import com.example.data.TripRepository
 import com.example.data.TpmsHistoryRepository
@@ -41,6 +42,7 @@ class QuickCockpitApplication : Application() {
     val database by lazy { AppDatabase.getInstance(this) }
     val diagnostics by lazy { DiagnosticCenter() }
     val settingsRepository by lazy { SettingsRepository(this, appScope) }
+    val phoneFavoritesStore by lazy { PhoneFavoritesStore(this) }
     val navigationRepository by lazy { NavigationRepository(this) }
     val tpmsCacheStore by lazy { TpmsCacheStore(this) }
     val usbEjectGuardPolicy by lazy { UsbEjectGuardPolicy() }

@@ -1,0 +1,73 @@
+package com.example.ui.screens
+
+import com.example.media.DiscoveredCallLogEntry
+import com.example.media.DiscoveredContact
+import org.junit.Assert.assertEquals
+import org.junit.Test
+
+class PhoneScreenPolicyTest {
+
+    @Test
+    fun dialPadRowsAreSpecifiedInLeftToRightOrder() {
+        assertEquals(listOf("1", "2", "3"), PHONE_DIAL_PAD_ROWS[0])
+        assertEquals(listOf("4", "5", "6"), PHONE_DIAL_PAD_ROWS[1])
+        assertEquals(listOf("7", "8", "9"), PHONE_DIAL_PAD_ROWS[2])
+        assertEquals(listOf("+", "0", "⌫"), PHONE_DIAL_PAD_ROWS[3])
+    }
+
+    @Test
+    fun contactsSearchMatchesNamesAndPartialNumbersImmediately() {
+        val contacts = listOf(
+            DiscoveredContact("1", "Ali Hassan", listOf("+989121234567")),
+            DiscoveredContact("2", "Mariam", listOf("021445566")),
+            DiscoveredContact("3", "Ali Reza", listOf("09125550000"))
+        )
+
+        assertEquals(
+            listOf("1", "3"),
+            filterPhoneContacts(contacts, "ali").map { it.id }
+        )
+        assertEquals(
+            listOf("1"),
+            filterPhoneContacts(contacts, "12345").map { it.id }
+        )
+        assertEquals(contacts, filterPhoneContacts(contacts, "  "))
+    }
+
+    @Test
+    fun callHistorySearchMatchesNamesAndPartialNumbers() {
+        val entries = listOf(
+            DiscoveredCallLogEntry("1", "Ali", "0912000111", 7),
+            DiscoveredCallLogEntry("2", "Mariam", "0215550101", 6),
+            DiscoveredCallLogEntry("3", "Unknown", "+989121234567", 5)
+        )
+
+        assertEquals(
+            listOf("1"),
+            filterPhoneCallLogs(entries, "ali").map { it.id }
+        )
+        assertEquals(
+            listOf("3"),
+            filterPhoneCallLogs(entries, "1234567").map { it.id }
+        )
+    }
+
+    @Test
+    fun batteryIndicatorShowsProgressAndDescendingColorBands() {
+        val levels = (0..5).map(::resolvePhoneBatteryVisual)
+        assertEquals(0f, levels[0].fraction)
+        assertEquals(0.2f, levels[1].fraction)
+        assertEquals(0.4f, levels[2].fraction)
+        assertEquals(0.6f, levels[3].fraction)
+        assertEquals(0.8f, levels[4].fraction)
+        assertEquals(1f, levels[5].fraction)
+        assertEquals(PhoneBatteryBand.RED, levels[0].band)
+        assertEquals(PhoneBatteryBand.RED, levels[1].band)
+        assertEquals(PhoneBatteryBand.ORANGE, levels[2].band)
+        assertEquals(PhoneBatteryBand.YELLOW, levels[3].band)
+        assertEquals(PhoneBatteryBand.LIME, levels[4].band)
+        assertEquals(PhoneBatteryBand.GREEN, levels[5].band)
+        assertEquals(1f, resolvePhoneBatteryVisual(9).fraction)
+        assertEquals(0f, resolvePhoneBatteryVisual(-1).fraction)
+    }
+}

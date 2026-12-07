@@ -9,7 +9,6 @@ import android.os.SystemClock
 import android.view.KeyEvent
 import com.example.model.BtCallPhase
 import com.example.model.BluetoothConnectionStatus
-import com.example.model.resolveBluetoothConnectionStatus
 import com.example.model.MediaSourceType
 import com.example.model.MediaState
 import com.example.model.RadioState
@@ -124,10 +123,8 @@ class MediaSourceCoordinator(
                     else -> Quad("", "", "", bt.audioManagerMusicActive)
                 }
 
-                val btConnectionStatus = resolveBluetoothConnectionStatus(
-                    brokerConnected = broker.btConnected,
-                    settingsStatus = bt.btConnectionStatus
-                )
+                // Both phone and media pages use the same central connection decision.
+                val btConnectionStatus = broker.btConnectionStatus
 
                 MediaState(
                     activeSource = resolvedSource,

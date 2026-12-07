@@ -1,22 +1,36 @@
 package com.example.vehicle
 
+import android.content.BroadcastReceiver
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.content.ServiceConnection
+import android.database.ContentObserver
+import android.net.Uri
 import android.os.Binder
+import android.os.Handler
 import android.os.IBinder
+import android.os.Looper
 import android.os.Parcel
+import android.provider.Settings
+import androidx.core.content.ContextCompat
 import com.example.model.AdapterHealth
+import com.example.model.BluetoothConnectionPolicy
+import com.example.model.BluetoothConnectionStatus
 import com.example.model.BtCallPhase
 import com.example.model.CapabilityConfidence
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import java.util.Locale
 
 /**
  * Binds com.zhonghong.aidlserver/.service.SystemStateService (and optional SystemStateService2).
@@ -44,6 +58,7 @@ class SystemStateRepository(
 
         const val TX2_GET_BOOL = 8
         const val TX2_GET_INT = 9
+        private const val BLUETOOTH_POLL_INTERVAL_MS = 2_500L
     }
 
     data class BrokerState(
@@ -53,6 +68,8 @@ class SystemStateRepository(
         val inReverse: Boolean? = null,
         val volume: Int? = null,
         val btConnected: Boolean? = null,
+        val btConnectionStatus: BluetoothConnectionStatus = BluetoothConnectionStatus.UNKNOWN,
+        val btConnectionUpdatedAtMs: Long = 0L,
         val btInCall: Boolean? = null,
         val btCallPhase: BtCallPhase = BtCallPhase.UNKNOWN,
         val networkConnected: Boolean? = null,
@@ -73,6 +90,38 @@ class SystemStateRepository(
 
     private var lastBtPhoneTimestampMs = 0L
     private var pendingFirstPairValue: Int? = null
+
+    private val bluetoothLock = Any()
+    private var service1BluetoothConnected: Boolean? = null
+    private var service1BluetoothUpdatedAtMs = 0L
+    private var service1FalseSamples = 0
+    private var service2BluetoothConnected: Boolean? = null
+    private var service2BluetoothUpdatedAtMs = 0L
+    private var service2FalseSamples = 0
+    private var settingsBluetoothConnected: Boolean? = null
+    private var settingsBluetoothUpdatedAtMs = 0L
+    private var broadcastBluetoothConnected: Boolean? = null
+    private var broadcastBluetoothUpdatedAtMs = 0L
+    private var settingsObserverRegistered = false
+    private var connectionReceiverRegistered = false
+    private var bluetoothPollingJob: Job? = null
+
+    private val bluetoothSettingsObserver = object : ContentObserver(Handler(Looper.getMainLooper())) {
+        override fun onChange(selfChange: Boolean, uri: Uri?) {
+            refreshSettingsBluetoothConnection()
+        }
+    }
+
+    private val bluetoothConnectionReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context?, intent: Intent?) {
+            when (intent?.action) {
+                "net.easyconn.bt.connected",
+                "net.easyconn.bt.opened",
+                "com.zhonghong.bt.connected" -> recordBroadcastBluetoothConnection(true)
+                "net.easyconn.bt.closed" -> recordBroadcastBluetoothConnection(false)
+            }
+        }
+    }
 
     private val callback1 = object : Binder() {
         init {
@@ -113,7 +162,7 @@ class SystemStateRepository(
                     data.enforceInterface(CB_1)
                     val v = data.readInt() != 0
                     reply?.writeNoException()
-                    updateBluetoothConnection(service1 = v)
+                    recordServiceBluetoothConnection(service = 1, connected = v)
                     true
                 }
                 6 -> { // notifyNetworkState(boolean)
@@ -154,7 +203,7 @@ class SystemStateRepository(
 
         override fun onServiceDisconnected(name: ComponentName?) {
             binder1 = null
-            updateBluetoothConnection(service1 = null, service2 = null)
+            clearServiceBluetoothConnection(service = 1)
             _state.value = _state.value.copy(bound = false)
             // Refresh the secondary getter rather than trusting its old snapshot after the
             // primary broker disconnects.
@@ -173,7 +222,7 @@ class SystemStateRepository(
 
         override fun onServiceDisconnected(name: ComponentName?) {
             binder2 = null
-            updateBluetoothConnection(service2 = null)
+            clearServiceBluetoothConnection(service = 2)
             _state.value = _state.value.copy(service2Bound = false)
         }
     }
@@ -203,10 +252,21 @@ class SystemStateRepository(
         } catch (t: Throwable) {
             diagnostics.log("SystemStateRepository", "WARN", "Bind error: ${t.message}")
         }
+        startBluetoothConnectionMonitor()
         readSysBtCallProperty()
     }
 
     fun stop() {
+        bluetoothPollingJob?.cancel()
+        bluetoothPollingJob = null
+        if (settingsObserverRegistered) {
+            runCatching { context.contentResolver.unregisterContentObserver(bluetoothSettingsObserver) }
+            settingsObserverRegistered = false
+        }
+        if (connectionReceiverRegistered) {
+            runCatching { context.unregisterReceiver(bluetoothConnectionReceiver) }
+            connectionReceiverRegistered = false
+        }
         val b1 = binder1
         if (b1 != null) {
             scope.launch(ioDispatcher) { unregisterCallback1(b1) }
@@ -221,7 +281,19 @@ class SystemStateRepository(
         }
         binder1 = null
         binder2 = null
-        updateBluetoothConnection(service1 = null, service2 = null)
+        synchronized(bluetoothLock) {
+            service1BluetoothConnected = null
+            service1BluetoothUpdatedAtMs = 0L
+            service1FalseSamples = 0
+            service2BluetoothConnected = null
+            service2BluetoothUpdatedAtMs = 0L
+            service2FalseSamples = 0
+            settingsBluetoothConnected = null
+            settingsBluetoothUpdatedAtMs = 0L
+            broadcastBluetoothConnected = null
+            broadcastBluetoothUpdatedAtMs = 0L
+        }
+        refreshBluetoothConnection()
     }
 
     /**
@@ -318,7 +390,7 @@ class SystemStateRepository(
             networkConnected = net ?: _state.value.networkConnected,
             btInCall = inCall ?: _state.value.btInCall
         )
-        updateBluetoothConnection(service1 = bt)
+        bt?.let { recordServiceBluetoothConnection(service = 1, connected = it) }
     }
 
     private fun snapshot2(binder: IBinder) {
@@ -331,18 +403,187 @@ class SystemStateRepository(
             power = pwr ?: _state.value.power,
             volume = vol ?: _state.value.volume
         )
-        updateBluetoothConnection(service2 = bt)
+        bt?.let { recordServiceBluetoothConnection(service = 2, connected = it) }
     }
 
-    private fun updateBluetoothConnection(
-        service1: Boolean? = _state.value.btConnectedService1,
-        service2: Boolean? = _state.value.btConnectedService2
-    ) {
-        _state.value = _state.value.copy(
-            btConnectedService1 = service1,
-            btConnectedService2 = service2,
-            btConnected = service1 ?: service2
-        )
+    /**
+     * Re-poll the field-tested ZhongHong broker instead of trusting the one-time start snapshot.
+     * Settings and EasyConnected broadcasts remain corroborating signals, not independent page state.
+     */
+    private fun startBluetoothConnectionMonitor() {
+        if (!settingsObserverRegistered) {
+            listOf("bt_connected", "key_bluetooth_state").forEach { key ->
+                runCatching {
+                    context.contentResolver.registerContentObserver(
+                        Settings.System.getUriFor(key),
+                        false,
+                        bluetoothSettingsObserver
+                    )
+                }.onFailure { error ->
+                    diagnostics.log(
+                        "SystemStateRepository",
+                        "WARN",
+                        "Unable to observe Bluetooth setting $key: ${error.message}"
+                    )
+                }
+            }
+            settingsObserverRegistered = true
+        }
+
+        if (!connectionReceiverRegistered) {
+            val filter = IntentFilter().apply {
+                addAction("net.easyconn.bt.connected")
+                addAction("net.easyconn.bt.opened")
+                addAction("net.easyconn.bt.closed")
+                addAction("com.zhonghong.bt.connected")
+            }
+            runCatching {
+                ContextCompat.registerReceiver(
+                    context,
+                    bluetoothConnectionReceiver,
+                    filter,
+                    ContextCompat.RECEIVER_EXPORTED
+                )
+                connectionReceiverRegistered = true
+            }.onFailure { error ->
+                diagnostics.log(
+                    "SystemStateRepository",
+                    "WARN",
+                    "Unable to register Bluetooth connection receiver: ${error.message}"
+                )
+            }
+        }
+
+        refreshSettingsBluetoothConnection()
+        bluetoothPollingJob?.cancel()
+        bluetoothPollingJob = scope.launch(ioDispatcher) {
+            while (isActive) {
+                binder1?.let { runCatching { snapshot1(it) } }
+                binder2?.let { runCatching { snapshot2(it) } }
+                refreshSettingsBluetoothConnection()
+                refreshBluetoothConnection()
+                delay(BLUETOOTH_POLL_INTERVAL_MS)
+            }
+        }
+    }
+
+    private fun refreshSettingsBluetoothConnection() {
+        val rawConnected = runCatching {
+            Settings.System.getString(context.contentResolver, "bt_connected")
+        }.getOrNull()?.trim()?.lowercase(Locale.US)
+        val keyBluetoothState = runCatching {
+            Settings.System.getString(context.contentResolver, "key_bluetooth_state")?.toIntOrNull()
+        }.getOrNull()
+        val rawValue = when (rawConnected) {
+            "true", "1" -> true
+            "false", "0" -> false
+            else -> null
+        }
+        // The observed value 2 is a positive connection signal. Other undocumented values
+        // are deliberately not interpreted as a disconnection.
+        val value = if (keyBluetoothState == 2) true else rawValue
+        synchronized(bluetoothLock) {
+            if (value == null) {
+                settingsBluetoothConnected = null
+                settingsBluetoothUpdatedAtMs = 0L
+            } else if (settingsBluetoothConnected != value || settingsBluetoothUpdatedAtMs == 0L) {
+                // Do not make an unchanged stale setting look fresh merely because it was polled.
+                settingsBluetoothConnected = value
+                settingsBluetoothUpdatedAtMs = System.currentTimeMillis()
+            }
+        }
+        refreshBluetoothConnection()
+    }
+
+    private fun recordBroadcastBluetoothConnection(connected: Boolean) {
+        synchronized(bluetoothLock) {
+            broadcastBluetoothConnected = connected
+            broadcastBluetoothUpdatedAtMs = System.currentTimeMillis()
+        }
+        refreshBluetoothConnection()
+    }
+
+    private fun recordServiceBluetoothConnection(service: Int, connected: Boolean) {
+        synchronized(bluetoothLock) {
+            val now = System.currentTimeMillis()
+            if (service == 1) {
+                service1BluetoothConnected = connected
+                service1BluetoothUpdatedAtMs = now
+                service1FalseSamples = if (connected) 0 else service1FalseSamples + 1
+            } else {
+                service2BluetoothConnected = connected
+                service2BluetoothUpdatedAtMs = now
+                service2FalseSamples = if (connected) 0 else service2FalseSamples + 1
+            }
+        }
+        refreshBluetoothConnection()
+    }
+
+    private fun clearServiceBluetoothConnection(service: Int) {
+        synchronized(bluetoothLock) {
+            if (service == 1) {
+                service1BluetoothConnected = null
+                service1BluetoothUpdatedAtMs = 0L
+                service1FalseSamples = 0
+            } else {
+                service2BluetoothConnected = null
+                service2BluetoothUpdatedAtMs = 0L
+                service2FalseSamples = 0
+            }
+        }
+        refreshBluetoothConnection()
+    }
+
+    private fun refreshBluetoothConnection() {
+        // Resolve and publish under the same lock. Otherwise two simultaneous callbacks
+        // could publish their snapshots out of order and let an older result overwrite a newer one.
+        synchronized(bluetoothLock) {
+            val now = System.currentTimeMillis()
+            val service1Fresh = service1BluetoothUpdatedAtMs > 0L &&
+                now >= service1BluetoothUpdatedAtMs &&
+                now - service1BluetoothUpdatedAtMs <= BluetoothConnectionPolicy.BROKER_MAX_AGE_MS
+            val service2Fresh = service2BluetoothUpdatedAtMs > 0L &&
+                now >= service2BluetoothUpdatedAtMs &&
+                now - service2BluetoothUpdatedAtMs <= BluetoothConnectionPolicy.BROKER_MAX_AGE_MS
+
+            // Service 1 is the field-confirmed authority. Service 2 is a fallback only
+            // while Service 1 is unavailable or its last sample has expired.
+            val primaryFresh = service1Fresh
+            val brokerValue = if (primaryFresh) service1BluetoothConnected else service2BluetoothConnected
+            val brokerTimestamp = if (primaryFresh) service1BluetoothUpdatedAtMs else service2BluetoothUpdatedAtMs
+            val falseSamples = if (primaryFresh) service1FalseSamples else service2FalseSamples
+            val brokerConnected = when (brokerValue) {
+                true -> true
+                false -> false.takeIf { falseSamples >= 2 }
+                null -> null
+            }
+
+            val resolved = BluetoothConnectionPolicy.resolve(
+                brokerConnected = brokerConnected,
+                brokerUpdatedAtMs = brokerTimestamp,
+                settingsConnected = settingsBluetoothConnected,
+                settingsUpdatedAtMs = settingsBluetoothUpdatedAtMs,
+                broadcastConnected = broadcastBluetoothConnected,
+                broadcastUpdatedAtMs = broadcastBluetoothUpdatedAtMs,
+                nowMs = now
+            )
+            val updatedAt = maxOf(
+                brokerTimestamp,
+                settingsBluetoothUpdatedAtMs,
+                broadcastBluetoothUpdatedAtMs
+            )
+            _state.value = _state.value.copy(
+                btConnected = when (resolved) {
+                    BluetoothConnectionStatus.CONNECTED -> true
+                    BluetoothConnectionStatus.DISCONNECTED -> false
+                    BluetoothConnectionStatus.UNKNOWN -> null
+                },
+                btConnectionStatus = resolved,
+                btConnectionUpdatedAtMs = updatedAt,
+                btConnectedService1 = service1BluetoothConnected,
+                btConnectedService2 = service2BluetoothConnected
+            )
+        }
     }
 
     private fun transactBoolGetter(binder: IBinder, iface: String, code: Int): Boolean? {

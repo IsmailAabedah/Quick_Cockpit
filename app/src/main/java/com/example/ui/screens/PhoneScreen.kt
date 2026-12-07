@@ -563,54 +563,59 @@ fun PhoneScreen(
                         overflow = TextOverflow.Ellipsis
                     )
                     if (tab == PhoneLibraryTab.FAVORITES) {
-                        Row(
+                        Column(
                             Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(4.dp),
-                            verticalAlignment = Alignment.CenterVertically
+                            verticalArrangement = Arrangement.spacedBy(4.dp)
                         ) {
                             OutlinedTextField(
                                 value = favoriteName,
                                 onValueChange = { favoriteName = it.take(64) },
-                                modifier = Modifier.weight(1f).height(48.dp).testTag("phone_favorite_name"),
+                                modifier = Modifier.fillMaxWidth().height(46.dp).testTag("phone_favorite_name"),
                                 singleLine = true,
                                 textStyle = MaterialTheme.typography.bodySmall,
                                 placeholder = {
                                     Text(
-                                        tr("الاسم", "Name", "نام"),
+                                        tr("اسم المفضلة", "Favorite name", "نام مخاطب"),
                                         maxLines = 1,
                                         style = MaterialTheme.typography.bodySmall
                                     )
                                 }
                             )
-                            OutlinedTextField(
-                                value = favoriteNumber,
-                                onValueChange = { favoriteNumber = it.take(32) },
-                                modifier = Modifier.weight(1f).height(48.dp).testTag("phone_favorite_number"),
-                                singleLine = true,
-                                textStyle = MaterialTheme.typography.bodySmall.copy(textDirection = TextDirection.Ltr),
-                                placeholder = {
-                                    Text(
-                                        tr("رقم الهاتف", "Phone number", "شماره تلفن"),
-                                        maxLines = 1,
-                                        style = MaterialTheme.typography.bodySmall
-                                    )
-                                }
-                            )
-                            Button(
-                                onClick = {
-                                    normalizedFavoriteNumber?.let { number ->
-                                        onAddFavorite(favoriteName.trim(), number)
-                                        favoriteName = ""
-                                        favoriteNumber = ""
-                                    }
-                                },
-                                enabled = favoriteName.isNotBlank() &&
-                                    normalizedFavoriteNumber != null &&
-                                    !favoriteAlreadySaved,
-                                modifier = Modifier.height(46.dp).testTag("phone_favorite_add"),
-                                contentPadding = PaddingValues(horizontal = 7.dp, vertical = 0.dp)
+                            Row(
+                                Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(5.dp),
+                                verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Text(tr("إضافة", "Add", "افزودن"))
+                                OutlinedTextField(
+                                    value = favoriteNumber,
+                                    onValueChange = { favoriteNumber = it.take(32) },
+                                    modifier = Modifier.weight(1f).height(46.dp).testTag("phone_favorite_number"),
+                                    singleLine = true,
+                                    textStyle = MaterialTheme.typography.bodySmall.copy(textDirection = TextDirection.Ltr),
+                                    placeholder = {
+                                        Text(
+                                            tr("رقم الهاتف", "Phone number", "شماره تلفن"),
+                                            maxLines = 1,
+                                            style = MaterialTheme.typography.bodySmall
+                                        )
+                                    }
+                                )
+                                Button(
+                                    onClick = {
+                                        normalizedFavoriteNumber?.let { number ->
+                                            onAddFavorite(favoriteName.trim(), number)
+                                            favoriteName = ""
+                                            favoriteNumber = ""
+                                        }
+                                    },
+                                    enabled = favoriteName.isNotBlank() &&
+                                        normalizedFavoriteNumber != null &&
+                                        !favoriteAlreadySaved,
+                                    modifier = Modifier.height(44.dp).testTag("phone_favorite_add"),
+                                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp)
+                                ) {
+                                    Text(tr("إضافة", "Add", "افزودن"))
+                                }
                             }
                         }
                     } else {
@@ -703,9 +708,16 @@ fun PhoneScreen(
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
                                     if (fallbackFavorites.isEmpty()) {
-                                        PhoneEmptyState(
-                                            tr("لا توجد مفضلات مطابقة", "No matching saved favorites", "مخاطب برگزیده‌ای پیدا نشد")
-                                        )
+                                        Box(
+                                            Modifier.weight(1f).fillMaxWidth(),
+                                            contentAlignment = Alignment.Center
+                                        ) {
+                                            Text(
+                                                tr("لا توجد مفضلات مطابقة", "No matching saved favorites", "مخاطب برگزیده‌ای پیدا نشد"),
+                                                textAlign = TextAlign.Center,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                            )
+                                        }
                                     } else {
                                         LazyColumn(
                                             Modifier.weight(1f),

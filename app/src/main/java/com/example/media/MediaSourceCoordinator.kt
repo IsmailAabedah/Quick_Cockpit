@@ -124,8 +124,10 @@ class MediaSourceCoordinator(
                     else -> Quad("", "", "", bt.audioManagerMusicActive)
                 }
 
-                // Phone and media pages consume the one centrally resolved broker status.
-                // Do not re-merge independent settings snapshots here.
+                val btConnectionStatus = resolveBluetoothConnectionStatus(
+                    brokerConnected = broker.btConnected,
+                    settingsStatus = bt.btConnectionStatus
+                )
 
                 MediaState(
                     activeSource = resolvedSource,
@@ -140,8 +142,8 @@ class MediaSourceCoordinator(
                     usbMounted = usb.usbMounted,
                     usbMountPath = usb.mountPaths.firstOrNull() ?: "",
                     usbTracks = usb.tracks,
-                    btConnected = broker.btConnectionStatus == BluetoothConnectionStatus.CONNECTED,
-                    btConnectionStatus = broker.btConnectionStatus,
+                    btConnected = btConnectionStatus == BluetoothConnectionStatus.CONNECTED,
+                    btConnectionStatus = btConnectionStatus,
                     btDeviceName = "",
                     btControlAvailable = bt.btControlAvailable,
                     btControlProbeComplete = bt.btControlProbeComplete,

@@ -70,7 +70,7 @@ class QuickCockpitApplication : Application() {
     }
 
     val usbMediaRepository by lazy { UsbMediaRepository(this, diagnostics, appScope) }
-    val bluetoothRepository by lazy { BluetoothRepository(this, logicRepository, diagnostics, systemStateRepository, appScope) }
+    val bluetoothRepository by lazy { BluetoothRepository(this, logicRepository, diagnostics, appScope) }
     val radioRepository by lazy { RadioRepository(mcuRepository, logicRepository, diagnostics, appScope) }
     val mediaCoordinator by lazy {
         MediaSourceCoordinator(
@@ -86,7 +86,7 @@ class QuickCockpitApplication : Application() {
     }
 
     val phoneIntegrationRepository by lazy {
-        PhoneIntegrationRepository(this, systemStateRepository)
+        PhoneIntegrationRepository(this)
     }
     val appCatalogRepository by lazy {
         AppCatalogRepository(

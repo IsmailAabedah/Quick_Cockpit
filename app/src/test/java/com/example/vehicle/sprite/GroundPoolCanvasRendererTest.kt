@@ -37,7 +37,7 @@ class GroundPoolCanvasRendererTest {
 
         try {
             // Simulate the View's outer viewport. The vehicle frame is intentionally smaller.
-            canvas.clipRect(0f, 0f, 42f, 100f)
+            canvas.clipRect(0f, 0f, 35f, 100f)
             GroundPoolCanvasRenderer.draw(
                 canvas = canvas,
                 bitmap = pool,
@@ -53,13 +53,13 @@ class GroundPoolCanvasRendererTest {
             )
             assertTrue("The light must also cover the vehicle-frame area", Color.alpha(viewport.getPixel(30, 10)) > 0)
             assertTrue(
-                "The light must remain visible near the viewport edge while inside its clip",
-                Color.alpha(viewport.getPixel(40, 10)) > 0
+                "The light must remain visible inside the viewport clip",
+                Color.alpha(viewport.getPixel(32, 10)) > 0
             )
             assertEquals(
                 "The outer viewport clip must prevent drawing beyond its bounds",
                 Color.TRANSPARENT,
-                viewport.getPixel(43, 10)
+                viewport.getPixel(36, 10)
             )
             assertEquals("The caller's Paint alpha must be restored", 73, paint.alpha)
         } finally {

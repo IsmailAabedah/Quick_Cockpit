@@ -55,19 +55,19 @@ class PhoneScreenPolicyTest {
     @Test
     fun batteryIndicatorShowsProgressAndDescendingColorBands() {
         val levels = (0..5).map(::resolvePhoneBatteryVisual)
-        assertEquals(0f, levels[0].fraction)
-        assertEquals(0.2f, levels[1].fraction)
-        assertEquals(0.4f, levels[2].fraction)
-        assertEquals(0.6f, levels[3].fraction)
-        assertEquals(0.8f, levels[4].fraction)
-        assertEquals(1f, levels[5].fraction)
+        assertEquals(0f, levels[0].fraction, 0.0001f)
+        assertEquals(0.2f, levels[1].fraction, 0.0001f)
+        assertEquals(0.4f, levels[2].fraction, 0.0001f)
+        assertEquals(0.6f, levels[3].fraction, 0.0001f)
+        assertEquals(0.8f, levels[4].fraction, 0.0001f)
+        assertEquals(1f, levels[5].fraction, 0.0001f)
         assertEquals(PhoneBatteryBand.RED, levels[0].band)
         assertEquals(PhoneBatteryBand.RED, levels[1].band)
         assertEquals(PhoneBatteryBand.ORANGE, levels[2].band)
         assertEquals(PhoneBatteryBand.YELLOW, levels[3].band)
         assertEquals(PhoneBatteryBand.LIME, levels[4].band)
         assertEquals(PhoneBatteryBand.GREEN, levels[5].band)
-        assertEquals(1f, resolvePhoneBatteryVisual(9).fraction)
-        assertEquals(0f, resolvePhoneBatteryVisual(-1).fraction)
+        assertEquals(1f, resolvePhoneBatteryVisual(9).fraction, 0.0001f)
+        assertEquals(0f, resolvePhoneBatteryVisual(-1).fraction, 0.0001f)
     }
 }

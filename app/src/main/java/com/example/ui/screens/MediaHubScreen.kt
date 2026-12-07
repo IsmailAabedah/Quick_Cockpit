@@ -107,7 +107,7 @@ fun MediaHubScreen(
     onNext: () -> Unit,
     onPrev: () -> Unit,
     onBtPlayPause: () -> Unit = onPlayPause,
-    onBtStop: () -> Unit = onStop,
+    onBtStop: () -> Unit = {},
     onBtNext: () -> Unit = onNext,
     onBtPrev: () -> Unit = onPrev,
     onTuneFm: (Int) -> Unit,

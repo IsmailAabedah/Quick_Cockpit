@@ -93,9 +93,9 @@ class BluetoothRepository(
     private val context: Context,
     private val logicRepository: LogicRepository,
     private val diagnostics: DiagnosticCenter,
-    private val systemStateRepository: SystemStateRepository,
     private val scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.IO),
-    private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO
+    private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
+    private val systemStateRepository: SystemStateRepository? = null
 ) {
     companion object {
         const val ZHONGHONG_BT_PACKAGE = "com.zhonghong.bluetooth"
@@ -301,9 +301,11 @@ class BluetoothRepository(
         } catch (_: Throwable) {
         }
         systemStateObserverJob?.cancel()
-        systemStateObserverJob = scope.launch {
-            systemStateRepository.state.collect { broker ->
-                applyConnectionStatus(broker.btConnectionStatus)
+        systemStateObserverJob = systemStateRepository?.let { stateRepository ->
+            scope.launch {
+                stateRepository.state.collect { broker ->
+                    applyConnectionStatus(broker.btConnectionStatus)
+                }
             }
         }
         logicObserverJob?.cancel()
@@ -343,7 +345,8 @@ class BluetoothRepository(
     }
 
     fun refreshCoarseState() {
-        val connectionStatus = systemStateRepository.state.value.btConnectionStatus
+        val connectionStatus = systemStateRepository?.state?.value?.btConnectionStatus
+            ?: _state.value.btConnectionStatus
         val amPlaying = runCatching { audioManager.isMusicActive }.getOrDefault(false)
         val streamVolume = runCatching {
             audioManager.getStreamVolume(AudioManager.STREAM_MUSIC)
@@ -681,7 +684,7 @@ class BluetoothRepository(
 
     /** Re-check the live system keys immediately before accepting any phone action. */
     private fun isPhoneCurrentlyConnected(): Boolean {
-        if (systemStateRepository.state.value.btConnectionStatus != BluetoothConnectionStatus.CONNECTED) {
+        if (systemStateRepository?.state?.value?.btConnectionStatus != BluetoothConnectionStatus.CONNECTED) {
             return false
         }
         val address = runCatching {

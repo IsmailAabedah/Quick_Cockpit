@@ -533,38 +533,86 @@ fun PhoneScreen(
                 tonalElevation = 1.dp
             ) {
                 Column(Modifier.fillMaxSize().padding(8.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
                         FilterChip(tab == PhoneLibraryTab.CONTACTS, { tab = PhoneLibraryTab.CONTACTS }, label = { Text(tr("الأسماء", "Contacts", "مخاطبین"), maxLines = 1) }, modifier = Modifier.weight(1f))
                         FilterChip(tab == PhoneLibraryTab.HISTORY, { tab = PhoneLibraryTab.HISTORY }, label = { Text(tr("السجل", "History", "تماس‌ها"), maxLines = 1) }, modifier = Modifier.weight(1f))
                         FilterChip(tab == PhoneLibraryTab.FAVORITES, { tab = PhoneLibraryTab.FAVORITES }, label = { Text(tr("المفضلة", "Favorites", "برگزیده"), maxLines = 1) }, modifier = Modifier.weight(1f))
-                    }
-                    if (tab == PhoneLibraryTab.FAVORITES) {
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) {
-                            OutlinedTextField(
-                                favoriteName, { favoriteName = it },
-                                modifier = Modifier.weight(1f).height(48.dp),
-                                singleLine = true,
-                                placeholder = { Text(tr("اسم المفضلة", "Favorite name", "نام مخاطب")) }
+                        IconButton(
+                            onClick = onRefreshPhoneData,
+                            enabled = phoneConnected && probeSummary.phoneAddressAvailable &&
+                                probeSummary.contactsStatus != PhoneDataStatus.LOADING &&
+                                probeSummary.callLogStatus != PhoneDataStatus.LOADING,
+                            modifier = Modifier.size(34.dp).testTag("phone_refresh_data")
+                        ) {
+                            Icon(
+                                Icons.Filled.Refresh,
+                                contentDescription = tr("تحديث الأسماء والسجل", "Refresh contacts and call history", "به‌روزرسانی مخاطبین و سابقه تماس"),
+                                modifier = Modifier.size(19.dp)
                             )
-                            Button(
-                                onClick = {
-                                    if (favoriteName.isNotBlank() && dialNumber.isNotBlank()) {
-                                        onAddFavorite(favoriteName.trim(), dialNumber)
-                                        favoriteName = ""
-                                    }
-                                },
-                                enabled = canControl && favoriteName.isNotBlank() && dialNumber.isNotBlank(),
-                                modifier = Modifier.height(44.dp),
-                                contentPadding = PaddingValues(horizontal = 7.dp, vertical = 0.dp)
-                            ) { Text(tr("حفظ", "Save", "ذخیره")) }
                         }
-                    } else {
+                    }
+                    Text(
+                        tr(
+                            "تُقرأ الأسماء والسجلات من مزامنة تطبيق المصنع عند فتح الصفحة أو تغيّر الهاتف؛ ويمكن إعادة قراءتها يدوياً.",
+                            "Phone data is read from the factory app's mirror on page entry or handset change; you can also refresh it manually.",
+                            "مخاطبین و تماس‌ها هنگام ورود به صفحه یا تغییر تلفن از داده‌های برنامه کارخانه خوانده می‌شوند؛ به‌روزرسانی دستی هم ممکن است."
+                        ),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    if (tab == PhoneLibraryTab.FAVORITES) {
                         OutlinedTextField(
-                            query, { query = it },
-                            modifier = Modifier.fillMaxWidth().height(48.dp),
+                            favoriteQuery,
+                            { favoriteQuery = it },
+                            modifier = Modifier.fillMaxWidth().height(48.dp).testTag("phone_favorites_search"),
                             singleLine = true,
                             leadingIcon = { Icon(Icons.Filled.Search, null, Modifier.size(17.dp)) },
-                            placeholder = { Text(tr("بحث بالاسم أو الرقم", "Search name or number", "جست‌وجو نام یا شماره")) }
+                            placeholder = { Text(tr("ابحث في دفتر الهاتف بالاسم أو الرقم", "Search phonebook by name or number", "جست‌وجو در دفتر تلفن با نام یا شماره")) }
+                        )
+                        if (favoriteQuery.isBlank()) {
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) {
+                                OutlinedTextField(
+                                    favoriteName, { favoriteName = it },
+                                    modifier = Modifier.weight(1f).height(48.dp),
+                                    singleLine = true,
+                                    placeholder = { Text(tr("اسم المفضلة", "Favorite name", "نام مخاطب")) }
+                                )
+                                Button(
+                                    onClick = {
+                                        if (favoriteName.isNotBlank() && dialNumber.isNotBlank()) {
+                                            onAddFavorite(favoriteName.trim(), dialNumber)
+                                            favoriteName = ""
+                                        }
+                                    },
+                                    enabled = phoneConnected && favoriteName.isNotBlank() && dialNumber.isNotBlank(),
+                                    modifier = Modifier.height(44.dp),
+                                    contentPadding = PaddingValues(horizontal = 7.dp, vertical = 0.dp)
+                                ) { Text(tr("حفظ", "Save", "ذخیره")) }
+                            }
+                        }
+                    } else {
+                        val activeQuery = if (tab == PhoneLibraryTab.CONTACTS) contactsQuery else historyQuery
+                        OutlinedTextField(
+                            activeQuery,
+                            { value ->
+                                if (tab == PhoneLibraryTab.CONTACTS) contactsQuery = value else historyQuery = value
+                            },
+                            modifier = Modifier.fillMaxWidth().height(48.dp).testTag(
+                                if (tab == PhoneLibraryTab.CONTACTS) "phone_contacts_search" else "phone_history_search"
+                            ),
+                            singleLine = true,
+                            leadingIcon = { Icon(Icons.Filled.Search, null, Modifier.size(17.dp)) },
+                            placeholder = {
+                                Text(
+                                    if (tab == PhoneLibraryTab.CONTACTS) {
+                                        tr("بحث في دفتر الأسماء بالاسم أو الرقم", "Search contacts by name or number", "جست‌وجوی مخاطبین با نام یا شماره")
+                                    } else {
+                                        tr("بحث في سجل المكالمات بالاسم أو الرقم", "Search call history by name or number", "جست‌وجو در سابقه تماس با نام یا شماره")
+                                    }
+                                )
+                            }
                         )
                     }
 

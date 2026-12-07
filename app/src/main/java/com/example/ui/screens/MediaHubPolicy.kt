@@ -117,6 +117,6 @@ private fun normalizeUsbTrackKey(value: String): String {
         .replace('\\', '/')
         .substringAfterLast('/')
         .lowercase()
-        .replace(Regex("\\\\.(mp3|flac|wav|aac|m4a|ogg|wma|opus|ape)$"), "")
-        .replace(Regex("\\\\s+"), " ")
+        .replace(Regex("\\.(mp3|flac|wav|aac|m4a|ogg|wma|opus|ape)$"), "")
+        .replace(Regex("\\s+"), " ")
 }

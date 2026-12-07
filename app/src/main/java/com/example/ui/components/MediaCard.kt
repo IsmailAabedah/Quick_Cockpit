@@ -355,6 +355,7 @@ fun MediaCard(
 
                 MediaTransportDeck(
                     isPlaying = mediaState.isPlaying,
+                    neutralPlayPause = isBluetoothMusic,
                     strings = strings,
                     onPrev = onPrev,
                     onPlayPause = onPlayPause,
@@ -394,6 +395,7 @@ fun MediaTransportDeck(
     tagPrefix: String = "media",
     modifier: Modifier = Modifier,
     controlsEnabled: Boolean = true,
+    neutralPlayPause: Boolean = false,
     onMuteToggle: (() -> Unit)? = null,
     isMuted: Boolean? = null
 ) {
@@ -418,10 +420,19 @@ fun MediaTransportDeck(
                 enabled = controlsEnabled,
                 modifier = Modifier.testTag("${tagPrefix}_prev_button")
             )
+            val playPauseVisual = resolvePlayPauseButtonVisual(
+                isPlaying = isPlaying,
+                neutralForSource = neutralPlayPause
+            )
             MediaTransportButton(
                 onClick = onPlayPause,
-                icon = if (isPlaying) Icons.Filled.Pause else Icons.Filled.PlayArrow,
-                contentDescription = strings.liveBadge,
+                icon = when (playPauseVisual) {
+                    PlayPauseButtonVisual.PAUSE -> Icons.Filled.Pause
+                    PlayPauseButtonVisual.PLAY,
+                    PlayPauseButtonVisual.NEUTRAL -> Icons.Filled.PlayArrow
+                },
+                neutralGlyph = if (playPauseVisual == PlayPauseButtonVisual.NEUTRAL) "⏯" else null,
+                contentDescription = if (playPauseVisual == PlayPauseButtonVisual.NEUTRAL) strings.mediaBt else strings.liveBadge,
                 size = buttonSize,
                 isPrimary = true,
                 enabled = controlsEnabled,
@@ -553,6 +564,7 @@ private fun MediaArtworkGlyph(
 private fun MediaTransportButton(
     onClick: () -> Unit,
     icon: androidx.compose.ui.graphics.vector.ImageVector,
+    neutralGlyph: String? = null,
     contentDescription: String,
     size: androidx.compose.ui.unit.Dp,
     isPrimary: Boolean = false,
@@ -576,11 +588,21 @@ private fun MediaTransportButton(
             .then(if (enabled) Modifier else Modifier.alpha(0.38f)),
         contentAlignment = Alignment.Center
     ) {
-        Icon(
-            imageVector = icon,
-            contentDescription = contentDescription,
-            tint = if (isPrimary && enabled) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.size(if (isPrimary) 22.dp else 20.dp)
-        )
+        if (neutralGlyph != null) {
+            Text(
+                text = neutralGlyph,
+                fontSize = 23.sp,
+                fontWeight = FontWeight.Medium,
+                color = if (isPrimary && enabled) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1
+            )
+        } else {
+            Icon(
+                imageVector = icon,
+                contentDescription = contentDescription,
+                tint = if (isPrimary && enabled) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(if (isPrimary) 22.dp else 20.dp)
+            )
+        }
     }
 }

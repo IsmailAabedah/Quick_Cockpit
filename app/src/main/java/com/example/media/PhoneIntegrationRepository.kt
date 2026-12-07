@@ -16,11 +16,7 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
-import com.example.model.BluetoothConnectionStatus
-import com.example.vehicle.SystemStateRepository
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -57,8 +53,6 @@ data class PhoneFavorite(
 
 data class PhoneProbeSummary(
     val phoneConnected: Boolean = false,
-    val connectionStatus: BluetoothConnectionStatus = BluetoothConnectionStatus.UNKNOWN,
-    val phoneAddressAvailable: Boolean = false,
     val batteryLevel: Int? = null,
     val signalLevel: Int? = null,
     val contactsStatus: PhoneDataStatus = PhoneDataStatus.DISCONNECTED,
@@ -76,7 +70,6 @@ data class PhoneProbeSummary(
  */
 class PhoneIntegrationRepository(
     private val context: Context,
-    private val systemStateRepository: SystemStateRepository,
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO
 ) {
     companion object {
@@ -84,6 +77,8 @@ class PhoneIntegrationRepository(
         private const val CONTACTS_URI = "content://com.car.phone_data/force_contactes"
         private const val CALL_LOG_URI = "content://com.car.phone_data/call_log"
         private val OBSERVED_KEYS = listOf(
+            "bt_connected",
+            "key_bluetooth_state",
             "key_battery_state",
             "key_signal_state",
             "remote_phone_info"
@@ -91,7 +86,7 @@ class PhoneIntegrationRepository(
     }
 
     private data class DeviceSnapshot(
-        val connectionStatus: BluetoothConnectionStatus,
+        val connected: Boolean,
         val address: String?,
         val battery: Int?,
         val signal: Int?
@@ -109,7 +104,6 @@ class PhoneIntegrationRepository(
     private val refreshMutex = Mutex()
     private val observerHandler = Handler(Looper.getMainLooper())
     private var observersRegistered = false
-    private var connectionStateJob: kotlinx.coroutines.Job? = null
     private var lastQueriedAddress: String? = null
 
     private val settingsObserver = object : ContentObserver(observerHandler) {
@@ -131,21 +125,10 @@ class PhoneIntegrationRepository(
             }
             observersRegistered = true
         }
-        connectionStateJob?.cancel()
-        connectionStateJob = repositoryScope.launch {
-            systemStateRepository.state
-                .map { it.btConnectionStatus }
-                .distinctUntilChanged()
-                .collect { status ->
-                    scheduleRefresh(forceQuery = status == BluetoothConnectionStatus.CONNECTED)
-                }
-        }
         scheduleRefresh(forceQuery = true)
     }
 
     fun stop() {
-        connectionStateJob?.cancel()
-        connectionStateJob = null
         if (observersRegistered) {
             runCatching { context.contentResolver.unregisterContentObserver(settingsObserver) }
             observersRegistered = false
@@ -168,38 +151,14 @@ class PhoneIntegrationRepository(
 
     private suspend fun refreshLocked(forceQuery: Boolean) {
         val snapshot = withContext(ioDispatcher) { readDeviceSnapshot() }
-        if (snapshot.connectionStatus != BluetoothConnectionStatus.CONNECTED) {
+        if (!snapshot.connected || snapshot.address == null) {
             lastQueriedAddress = null
             _probeSummary.value = PhoneProbeSummary(
                 phoneConnected = false,
-                connectionStatus = snapshot.connectionStatus,
-                phoneAddressAvailable = false,
                 batteryLevel = snapshot.battery,
                 signalLevel = snapshot.signal,
-                contactsStatus = if (snapshot.connectionStatus == BluetoothConnectionStatus.DISCONNECTED) {
-                    PhoneDataStatus.DISCONNECTED
-                } else {
-                    PhoneDataStatus.UNAVAILABLE
-                },
-                callLogStatus = if (snapshot.connectionStatus == BluetoothConnectionStatus.DISCONNECTED) {
-                    PhoneDataStatus.DISCONNECTED
-                } else {
-                    PhoneDataStatus.UNAVAILABLE
-                }
-            )
-            return
-        }
-
-        if (snapshot.address == null) {
-            lastQueriedAddress = null
-            _probeSummary.value = PhoneProbeSummary(
-                phoneConnected = true,
-                connectionStatus = BluetoothConnectionStatus.CONNECTED,
-                phoneAddressAvailable = false,
-                batteryLevel = snapshot.battery,
-                signalLevel = snapshot.signal,
-                contactsStatus = PhoneDataStatus.UNAVAILABLE,
-                callLogStatus = PhoneDataStatus.UNAVAILABLE
+                contactsStatus = PhoneDataStatus.DISCONNECTED,
+                callLogStatus = PhoneDataStatus.DISCONNECTED
             )
             return
         }
@@ -208,8 +167,6 @@ class PhoneIntegrationRepository(
         val current = _probeSummary.value
         _probeSummary.value = current.copy(
             phoneConnected = true,
-            connectionStatus = BluetoothConnectionStatus.CONNECTED,
-            phoneAddressAvailable = true,
             batteryLevel = snapshot.battery,
             signalLevel = snapshot.signal
         )
@@ -232,39 +189,21 @@ class PhoneIntegrationRepository(
         // A connection/address can change while a provider query is running. Never publish
         // records from the previous handset after that happens.
         val verifiedSnapshot = withContext(ioDispatcher) { readDeviceSnapshot() }
-        if (verifiedSnapshot.connectionStatus != BluetoothConnectionStatus.CONNECTED ||
-            verifiedSnapshot.address != address
-        ) {
+        if (!verifiedSnapshot.connected || verifiedSnapshot.address != address) {
             lastQueriedAddress = null
-            if (verifiedSnapshot.connectionStatus == BluetoothConnectionStatus.CONNECTED &&
-                verifiedSnapshot.address != null
-            ) {
+            if (!verifiedSnapshot.connected || verifiedSnapshot.address == null) {
+                _probeSummary.value = PhoneProbeSummary(
+                    phoneConnected = false,
+                    batteryLevel = verifiedSnapshot.battery,
+                    signalLevel = verifiedSnapshot.signal
+                )
+            } else {
                 _probeSummary.value = PhoneProbeSummary(
                     phoneConnected = true,
-                    connectionStatus = BluetoothConnectionStatus.CONNECTED,
-                    phoneAddressAvailable = true,
                     batteryLevel = verifiedSnapshot.battery,
                     signalLevel = verifiedSnapshot.signal
                 )
                 scheduleRefresh(forceQuery = true)
-            } else {
-                _probeSummary.value = PhoneProbeSummary(
-                    phoneConnected = verifiedSnapshot.connectionStatus == BluetoothConnectionStatus.CONNECTED,
-                    connectionStatus = verifiedSnapshot.connectionStatus,
-                    phoneAddressAvailable = false,
-                    batteryLevel = verifiedSnapshot.battery,
-                    signalLevel = verifiedSnapshot.signal,
-                    contactsStatus = if (verifiedSnapshot.connectionStatus == BluetoothConnectionStatus.DISCONNECTED) {
-                        PhoneDataStatus.DISCONNECTED
-                    } else {
-                        PhoneDataStatus.UNAVAILABLE
-                    },
-                    callLogStatus = if (verifiedSnapshot.connectionStatus == BluetoothConnectionStatus.DISCONNECTED) {
-                        PhoneDataStatus.DISCONNECTED
-                    } else {
-                        PhoneDataStatus.UNAVAILABLE
-                    }
-                )
             }
             return
         }
@@ -272,8 +211,6 @@ class PhoneIntegrationRepository(
         val (contacts, logs) = contactsAndLogs
         _probeSummary.value = PhoneProbeSummary(
             phoneConnected = true,
-            connectionStatus = BluetoothConnectionStatus.CONNECTED,
-            phoneAddressAvailable = true,
             batteryLevel = verifiedSnapshot.battery,
             signalLevel = verifiedSnapshot.signal,
             contactsStatus = contacts.status,
@@ -288,15 +225,21 @@ class PhoneIntegrationRepository(
             Settings.System.getString(context.contentResolver, key)
         }.getOrNull()
 
-        val connectionStatus = systemStateRepository.state.value.btConnectionStatus
+        val rawConnected = setting("bt_connected")?.trim()?.lowercase(Locale.US)
+        val bluetoothState = setting("key_bluetooth_state")?.toIntOrNull()
         val address = PhoneNumberPolicy.extractBluetoothAddress(setting("remote_phone_info"))
-            .takeIf { connectionStatus == BluetoothConnectionStatus.CONNECTED }
+        val connectedFlag = when (rawConnected) {
+            "false", "0" -> false
+            "true", "1" -> true
+            else -> bluetoothState == 2
+        }
         val battery = setting("key_battery_state")?.toIntOrNull()?.takeIf { it in 0..5 }
         val signal = setting("key_signal_state")?.toIntOrNull()?.takeIf { it in 0..5 }
+        val connected = connectedFlag && address != null
 
         return DeviceSnapshot(
-            connectionStatus = connectionStatus,
-            address = address,
+            connected = connected,
+            address = address.takeIf { connected },
             battery = battery,
             signal = signal
         )

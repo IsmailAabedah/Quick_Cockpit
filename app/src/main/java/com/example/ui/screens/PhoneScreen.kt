@@ -72,6 +72,7 @@ import com.example.media.DiscoveredContact
 import com.example.media.PhoneDataStatus
 import com.example.media.PhoneFavorite
 import com.example.media.PhoneProbeSummary
+import com.example.model.BluetoothConnectionStatus
 import com.example.media.PhoneSerialCommand
 import com.example.model.AppLanguage
 import com.example.model.BtCallPhase
@@ -102,8 +103,12 @@ fun PhoneScreen(
 ) {
     val arabic = settings.language == AppLanguage.AR
     val persian = settings.language == AppLanguage.FA
-    val canControl = probeSummary.phoneConnected && directControlProbeComplete && directControlAvailable
-    val confirmedCallActive = mediaState.btCallPhase == BtCallPhase.OUTGOING_OR_ACTIVE && probeSummary.phoneConnected
+    val phoneConnected = probeSummary.connectionStatus == BluetoothConnectionStatus.CONNECTED
+    val phoneDisconnected = probeSummary.connectionStatus == BluetoothConnectionStatus.DISCONNECTED
+    val phoneConnectionUnknown = probeSummary.connectionStatus == BluetoothConnectionStatus.UNKNOWN
+    val canControl = phoneConnected && probeSummary.phoneAddressAvailable &&
+        directControlProbeComplete && directControlAvailable
+    val confirmedCallActive = mediaState.btCallPhase == BtCallPhase.OUTGOING_OR_ACTIVE && phoneConnected
     val callDurationMs by produceState(initialValue = 0L, confirmedCallActive, callStartedAtElapsedMs) {
         if (confirmedCallActive && callStartedAtElapsedMs != null) {
             while (true) {
@@ -168,30 +173,54 @@ fun PhoneScreen(
             ) {
                 Box(
                     Modifier.size(34.dp).clip(CircleShape).background(
-                        if (probeSummary.phoneConnected) MaterialTheme.colorScheme.primary.copy(alpha = 0.16f)
-                        else MaterialTheme.colorScheme.error.copy(alpha = 0.12f)
+                        when {
+                            phoneConnected -> MaterialTheme.colorScheme.primary.copy(alpha = 0.16f)
+                            phoneDisconnected -> MaterialTheme.colorScheme.error.copy(alpha = 0.12f)
+                            else -> MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.12f)
+                        }
                     ),
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
                         Icons.Filled.Bluetooth, null,
-                        tint = if (probeSummary.phoneConnected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error
+                        tint = when {
+                            phoneConnected -> MaterialTheme.colorScheme.primary
+                            phoneDisconnected -> MaterialTheme.colorScheme.error
+                            else -> MaterialTheme.colorScheme.onSurfaceVariant
+                        }
                     )
                 }
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
                     Text(
-                        if (probeSummary.phoneConnected) tr("الهاتف متصل", "Phone connected", "تلفن متصل است")
-                        else tr("الهاتف غير متصل", "Phone disconnected", "تلفن متصل نیست"),
+                        when {
+                            phoneConnected -> tr("الهاتف متصل", "Phone connected", "تلفن متصل است")
+                            phoneDisconnected -> tr("الهاتف غير متصل", "Phone disconnected", "تلفن متصل نیست")
+                            else -> tr("جارٍ التحقق من الاتصال", "Checking connection", "در حال بررسی اتصال")
+                        },
                         style = MaterialTheme.typography.titleSmall,
                         fontWeight = FontWeight.Bold,
-                        color = if (probeSummary.phoneConnected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error,
+                        color = when {
+                            phoneConnected -> MaterialTheme.colorScheme.primary
+                            phoneDisconnected -> MaterialTheme.colorScheme.error
+                            else -> MaterialTheme.colorScheme.onSurfaceVariant
+                        },
                         maxLines = 1
                     )
                     val detail = when {
-                        !probeSummary.phoneConnected -> tr(
+                        phoneConnectionUnknown -> tr(
+                            "لم تتأكد حالة الاتصال بعد؛ لن نعرض الهاتف على أنه غير متصل دون دليل كافٍ",
+                            "Connection is not confirmed yet; the phone will not be marked disconnected without sufficient evidence",
+                            "وضعیت اتصال هنوز تأیید نشده است"
+                        )
+                        !phoneConnected -> tr(
                             "وصّل الهاتف عبر البلوتوث لاستخدام وظائف الاتصال",
                             "Connect a phone over Bluetooth to enable phone controls",
                             "برای فعال شدن کنترل‌ها تلفن را با بلوتوث متصل کنید"
+                        )
+                        !probeSummary.phoneAddressAvailable -> tr(
+                            "الهاتف متصل؛ جارٍ التحقق من معلومات الجهاز",
+                            "Phone connected; checking device information",
+                            "تلفن متصل است؛ در حال بررسی اطلاعات دستگاه"
                         )
                         !directControlProbeComplete -> tr("جارٍ التحقق من واجهة التحكم…", "Checking direct control…", "در حال بررسی کنترل مستقیم…")
                         !directControlAvailable -> "التحكم المباشر غير متاح"
@@ -199,7 +228,7 @@ fun PhoneScreen(
                     }
                     Text(detail, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
-                if (probeSummary.phoneConnected) {
+                if (phoneConnected) {
                     probeSummary.signalLevel?.let {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Icon(Icons.Filled.SignalCellularAlt, null, Modifier.size(17.dp))
@@ -219,12 +248,12 @@ fun PhoneScreen(
                 }
                 IconButton(
                     onClick = onOpenFactoryBtDialer,
-                    enabled = probeSummary.phoneConnected,
+                    enabled = canControl,
                     modifier = Modifier.size(38.dp).testTag("open_factory_dialer_btn")
                 ) {
                     Icon(Icons.Filled.PhoneAndroid, tr("لوحة المصنع", "Factory phone", "شماره‌گیر کارخانه"))
                 }
-                IconButton(onClick = onLaunchPhoneLink, enabled = probeSummary.phoneConnected, modifier = Modifier.size(38.dp)) {
+                IconButton(onClick = onLaunchPhoneLink, enabled = phoneConnected && probeSummary.phoneAddressAvailable, modifier = Modifier.size(38.dp)) {
                     Icon(Icons.Filled.SwapHoriz, "Phone Link")
                 }
             }
@@ -525,7 +554,7 @@ fun PhoneScreen(
                                             IconButton(onClick = { dial(fav.number) }, enabled = canControl, modifier = Modifier.size(34.dp)) {
                                                 Icon(Icons.Filled.Call, null, tint = MaterialTheme.colorScheme.primary)
                                             }
-                                            IconButton(onClick = { onDeleteFavorite(fav.id) }, enabled = probeSummary.phoneConnected, modifier = Modifier.size(34.dp)) {
+                                            IconButton(onClick = { onDeleteFavorite(fav.id) }, enabled = phoneConnected, modifier = Modifier.size(34.dp)) {
                                                 Icon(Icons.Filled.Delete, null, tint = MaterialTheme.colorScheme.error)
                                             }
                                         }
@@ -540,7 +569,13 @@ fun PhoneScreen(
                                 overflow = TextOverflow.Ellipsis
                             )
                         }
-                        !probeSummary.phoneConnected -> PhoneEmptyState(tr("الهاتف غير متصل. أعد الاتصال لعرض البيانات.", "Phone disconnected. Reconnect to view data.", "تلفن متصل نیست."))
+                        !phoneConnected -> PhoneEmptyState(
+                            if (phoneConnectionUnknown) {
+                                tr("جارٍ التحقق من اتصال الهاتف…", "Checking phone connection…", "در حال بررسی اتصال تلفن…")
+                            } else {
+                                tr("الهاتف غير متصل. أعد الاتصال لعرض البيانات.", "Phone disconnected. Reconnect to view data.", "تلفن متصل نیست.")
+                            }
+                        )
                         tab == PhoneLibraryTab.CONTACTS -> PhoneProviderState(
                             probeSummary.contactsStatus, contacts.size,
                             tr("جارٍ تحميل دفتر الهاتف…", "Loading contacts…", "در حال بارگذاری…"),

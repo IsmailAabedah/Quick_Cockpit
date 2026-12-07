@@ -636,6 +636,8 @@ fun PhoneScreen(
                                                     contact = contact,
                                                     enabled = canControl,
                                                     favoriteNumbers = favoriteNumbers,
+                                                    favoriteAddedDescription = tr("موجود في المفضلة", "Already a favorite", "از قبل در برگزیده‌هاست"),
+                                                    addFavoriteDescription = tr("إضافة إلى المفضلة", "Add to favorites", "افزودن به برگزیده‌ها"),
                                                     onAddFavorite = { number ->
                                                         onAddFavorite(contact.name.ifBlank { number }, number)
                                                     }
@@ -905,6 +907,8 @@ private fun PhoneContactRow(
     contact: DiscoveredContact,
     enabled: Boolean,
     favoriteNumbers: Set<String> = emptySet(),
+    favoriteAddedDescription: String = "Already a favorite",
+    addFavoriteDescription: String = "Add to favorites",
     onAddFavorite: ((String) -> Unit)? = null,
     onDial: (String) -> Unit
 ) {
@@ -941,11 +945,7 @@ private fun PhoneContactRow(
                     ) {
                         Icon(
                             if (isFavorite) Icons.Filled.Star else Icons.Filled.StarBorder,
-                            contentDescription = if (isFavorite) {
-                                tr("موجود في المفضلة", "Already a favorite", "از قبل در برگزیده‌هاست")
-                            } else {
-                                tr("إضافة إلى المفضلة", "Add to favorites", "افزودن به برگزیده‌ها")
-                            },
+                            contentDescription = if (isFavorite) favoriteAddedDescription else addFavoriteDescription,
                             tint = if (isFavorite) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.size(16.dp)
                         )

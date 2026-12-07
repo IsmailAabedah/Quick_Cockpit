@@ -323,13 +323,11 @@ class UsbMediaRepository(
         }
 
         val currentIndex = findMatchingTrackIndex(tracks, _state.value.title, _state.value.artist)
-        val currentPosition = currentIndex?.let(validIndexes::indexOf) ?: -1
-        val targetPosition = when {
-            currentPosition < 0 -> if (forward) 0 else validIndexes.lastIndex
-            forward -> (currentPosition + 1) % validIndexes.size
-            else -> (currentPosition - 1 + validIndexes.size) % validIndexes.size
-        }
-        val targetIndex = validIndexes[targetPosition]
+        val targetIndex = resolveUsbNavigationTargetIndex(
+            originalTrackIndexes = validIndexes,
+            currentTrackIndex = currentIndex,
+            forward = forward
+        ) ?: return
         val targetTrack = tracks.getOrNull(targetIndex) ?: return
 
         selectTrackAtIndex(
@@ -635,4 +633,22 @@ class UsbMediaRepository(
             reply.recycle()
         }
     }
+}
+
+
+internal fun resolveUsbNavigationTargetIndex(
+    originalTrackIndexes: List<Int>,
+    currentTrackIndex: Int?,
+    forward: Boolean
+): Int? {
+    val indexes = originalTrackIndexes.distinct()
+    if (indexes.isEmpty()) return null
+
+    val currentPosition = currentTrackIndex?.let(indexes::indexOf) ?: -1
+    val targetPosition = when {
+        currentPosition < 0 -> if (forward) 0 else indexes.lastIndex
+        forward -> (currentPosition + 1) % indexes.size
+        else -> (currentPosition - 1 + indexes.size) % indexes.size
+    }
+    return indexes[targetPosition]
 }

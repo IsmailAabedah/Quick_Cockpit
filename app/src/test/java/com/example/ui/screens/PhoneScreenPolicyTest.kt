@@ -53,6 +53,24 @@ class PhoneScreenPolicyTest {
     }
 
     @Test
+    fun unnamedContactDoesNotUseItsNumberAsASecondHeading() {
+        val unnamed = DiscoveredContact("raw-1", "", listOf("09123456789"))
+        val named = DiscoveredContact("named-1", "Ali", listOf("09123456789"))
+
+        assertEquals(null, phoneContactDisplayName(unnamed))
+        assertEquals("Ali", phoneContactDisplayName(named))
+    }
+
+    @Test
+    fun signalIndicatorUsesZeroToFiveBarsAndClampsUnknownValues() {
+        assertEquals(0, resolvePhoneSignalSegments(0))
+        assertEquals(2, resolvePhoneSignalSegments(2))
+        assertEquals(5, resolvePhoneSignalSegments(5))
+        assertEquals(0, resolvePhoneSignalSegments(-1))
+        assertEquals(5, resolvePhoneSignalSegments(8))
+    }
+
+    @Test
     fun batteryIndicatorShowsProgressAndDescendingColorBands() {
         val levels = (0..5).map(::resolvePhoneBatteryVisual)
         assertEquals(0f, levels[0].fraction, 0.0001f)

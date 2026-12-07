@@ -42,7 +42,6 @@ import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.StarBorder
 import androidx.compose.material.icons.filled.Search
-import androidx.compose.material.icons.filled.SignalCellularAlt
 import androidx.compose.material.icons.filled.SmartToy
 import androidx.compose.material.icons.filled.SwapHoriz
 import androidx.compose.material3.AlertDialog
@@ -243,43 +242,27 @@ fun PhoneScreen(
                         },
                         maxLines = 1
                     )
-                    val detail = when {
-                        phoneConnectionUnknown -> tr(
-                            "لم تتأكد حالة الاتصال بعد؛ لن نعرض الهاتف على أنه غير متصل دون دليل كافٍ",
-                            "Connection is not confirmed yet; the phone will not be marked disconnected without sufficient evidence",
-                            "وضعیت اتصال هنوز تأیید نشده است"
-                        )
-                        !phoneConnected -> tr(
-                            "وصّل الهاتف عبر البلوتوث لاستخدام وظائف الاتصال",
-                            "Connect a phone over Bluetooth to enable phone controls",
-                            "برای فعال شدن کنترل‌ها تلفن را با بلوتوث متصل کنید"
-                        )
-                        !probeSummary.phoneAddressAvailable -> tr(
-                            "الهاتف متصل؛ جارٍ التحقق من معلومات الجهاز",
-                            "Phone connected; checking device information",
-                            "تلفن متصل است؛ در حال بررسی اطلاعات دستگاه"
-                        )
-                        !directControlProbeComplete -> tr("جارٍ التحقق من واجهة التحكم…", "Checking direct control…", "در حال بررسی کنترل مستقیم…")
-                        !directControlAvailable -> "التحكم المباشر غير متاح"
-                        else -> tr("جاهز للاتصال ومزامنة البيانات", "Ready for calls and synchronized data", "آماده تماس و همگام‌سازی داده‌ها")
-                    }
-                    Text(detail, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
                 if (phoneConnected) {
-                    probeSummary.signalLevel?.let {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(Icons.Filled.SignalCellularAlt, null, Modifier.size(17.dp))
-                            Text("$it/5", style = MaterialTheme.typography.labelSmall)
-                        }
+                    probeSummary.signalLevel?.let { level ->
+                        PhoneSignalIndicator(
+                            level = level,
+                            description = tr(
+                                "قوة إشارة الهاتف: $level من 5",
+                                "Phone signal strength: $level of 5",
+                                "قدرت آنتن تلفن: $level از ۵"
+                            )
+                        )
                     }
                     probeSummary.batteryLevel?.let { level ->
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
-                            PhoneBatteryIndicator(
-                                level = level,
-                                description = tr("مستوى بطارية الهاتف: $level من 5", "Phone battery level: $level of 5", "سطح باتری تلفن: $level از ۵")
+                        PhoneBatteryIndicator(
+                            level = level,
+                            description = tr(
+                                "مستوى بطارية الهاتف: $level من 5",
+                                "Phone battery level: $level of 5",
+                                "سطح باتری تلفن: $level از ۵"
                             )
-                            Text("$level/5", style = MaterialTheme.typography.labelSmall)
-                        }
+                        )
                     }
                 }
                 // This recovery shortcut remains enabled so a disconnected phone can be reconnected.
@@ -333,19 +316,17 @@ fun PhoneScreen(
 
         Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
             Surface(
-                Modifier.weight(0.88f).fillMaxHeight(),
+                Modifier.weight(1.02f).fillMaxHeight(),
                 shape = RoundedCornerShape(16.dp),
                 color = MaterialTheme.colorScheme.surface.copy(alpha = 0.95f),
                 tonalElevation = 1.dp
             ) {
-                Column(Modifier.fillMaxSize().padding(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                        Text(
-                            tr("لوحة الاتصال", "Dial pad", "صفحه شماره‌گیری"),
-                            modifier = Modifier.weight(1f),
-                            style = MaterialTheme.typography.titleSmall,
-                            fontWeight = FontWeight.Bold
-                        )
+                Column(Modifier.fillMaxSize().padding(8.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                    Row(
+                        Modifier.fillMaxWidth().height(26.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Spacer(Modifier.weight(1f))
                         Box {
                             IconButton(
                                 onClick = { dialOptionsExpanded = true },
@@ -437,7 +418,7 @@ fun PhoneScreen(
                         }
                     }
                     Row(
-                        Modifier.fillMaxWidth().height(40.dp)
+                        Modifier.fillMaxWidth().height(42.dp)
                             .clip(RoundedCornerShape(9.dp))
                             .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.58f))
                             .padding(start = 9.dp, end = 3.dp),
@@ -476,9 +457,9 @@ fun PhoneScreen(
                         }
                     }
                     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
-                        Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                        Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
                             PHONE_DIAL_PAD_ROWS.forEachIndexed { rowIndex, row ->
-                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                                     row.forEachIndexed { columnIndex, key ->
                                         OutlinedButton(
                                             onClick = {
@@ -486,7 +467,7 @@ fun PhoneScreen(
                                                 else if (dialNumber.length < 24 && (key != "+" || dialNumber.isEmpty())) dialNumber += key
                                             },
                                             enabled = canControl,
-                                            modifier = Modifier.weight(1f).height(27.dp).testTag("phone_key_${rowIndex}_${columnIndex}"),
+                                            modifier = Modifier.weight(1f).height(32.dp).testTag("phone_key_${rowIndex}_${columnIndex}"),
                                             contentPadding = PaddingValues(0.dp),
                                             shape = RoundedCornerShape(9.dp)
                                         ) { Text(key, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold) }
@@ -495,11 +476,11 @@ fun PhoneScreen(
                             }
                         }
                     }
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Button(
                             onClick = { dial(dialNumber) },
                             enabled = canControl && dialNumber.isNotBlank(),
-                            modifier = Modifier.weight(1.35f).height(32.dp).testTag("phone_dial_button"),
+                            modifier = Modifier.weight(1.35f).height(36.dp).testTag("phone_dial_button"),
                             contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp)
                         ) {
                             Icon(Icons.Filled.Call, null, Modifier.size(16.dp)); Spacer(Modifier.width(3.dp))
@@ -508,30 +489,30 @@ fun PhoneScreen(
                         OutlinedButton(
                             onClick = { pendingConfirmedCommand = PhoneSerialCommand.REDIAL_LAST },
                             enabled = canControl,
-                            modifier = Modifier.weight(1f).height(32.dp),
-                            contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp)
+                            modifier = Modifier.weight(1f).height(36.dp),
+                            contentPadding = PaddingValues(horizontal = 6.dp, vertical = 0.dp)
                         ) {
                             Icon(Icons.Filled.CallMade, null, Modifier.size(15.dp)); Text(tr("إعادة", "Redial", "مجدد"))
                         }
                     }
                     if (mediaState.btCallPhase != BtCallPhase.OUTGOING_OR_ACTIVE) {
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             OutlinedButton(
                                 onClick = { onCallCommand(PhoneSerialCommand.START_VOICE_ASSISTANT) },
                                 enabled = canControl,
-                                modifier = Modifier.weight(1f).height(27.dp),
-                                contentPadding = PaddingValues(horizontal = 2.dp, vertical = 0.dp)
+                                modifier = Modifier.weight(1f).height(32.dp),
+                                contentPadding = PaddingValues(horizontal = 5.dp, vertical = 0.dp)
                             ) {
                                 Icon(Icons.Filled.SmartToy, null, Modifier.size(14.dp)); Text(tr("المساعد", "Assistant", "دستیار"))
                             }
                             OutlinedButton(
                                 onClick = { onCallCommand(PhoneSerialCommand.CANCEL_VOICE_ASSISTANT) },
                                 enabled = canControl,
-                                modifier = Modifier.weight(1f).height(27.dp),
-                                contentPadding = PaddingValues(horizontal = 2.dp, vertical = 0.dp)
+                                modifier = Modifier.weight(1f).height(32.dp),
+                                contentPadding = PaddingValues(horizontal = 5.dp, vertical = 0.dp)
                             ) {
                                 Icon(Icons.Filled.Cancel, null, Modifier.size(13.dp))
-                                Text(tr("إلغاء المساعد", "Cancel assistant", "لغو دستیار"), maxLines = 1)
+                                Text(tr("إلغاء", "Cancel", "لغو"), maxLines = 1)
                             }
     
                     }
@@ -540,7 +521,7 @@ fun PhoneScreen(
             }
 
             Surface(
-                Modifier.weight(1.35f).fillMaxHeight(),
+                Modifier.weight(1.28f).fillMaxHeight(),
                 shape = RoundedCornerShape(16.dp),
                 color = MaterialTheme.colorScheme.surface.copy(alpha = 0.95f),
                 tonalElevation = 1.dp
@@ -607,27 +588,17 @@ fun PhoneScreen(
                             }
                         }
                     } else {
-                        Text(
-                            tr(
-                                "تُقرأ الأسماء والسجلات من مزامنة تطبيق المصنع عند فتح الصفحة أو تغيّر الهاتف؛ ويمكن إعادة قراءتها يدوياً.",
-                                "Phone data is read from the factory app's mirror on page entry or handset change; you can also refresh it manually.",
-                                "مخاطبین و تماس‌ها هنگام ورود به صفحه یا تغییر تلفن از داده‌های برنامه کارخانه خوانده می‌شوند؛ به‌روزرسانی دستی هم ممکن است."
-                            ),
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
                         val activeQuery = if (tab == PhoneLibraryTab.CONTACTS) contactsQuery else historyQuery
                         OutlinedTextField(
                             activeQuery,
                             { value ->
                                 if (tab == PhoneLibraryTab.CONTACTS) contactsQuery = value else historyQuery = value
                             },
-                            modifier = Modifier.fillMaxWidth().height(48.dp).testTag(
+                            modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp).testTag(
                                 if (tab == PhoneLibraryTab.CONTACTS) "phone_contacts_search" else "phone_history_search"
                             ),
                             singleLine = true,
+                            textStyle = MaterialTheme.typography.bodySmall,
                             leadingIcon = { Icon(Icons.Filled.Search, null, Modifier.size(17.dp)) },
                             placeholder = {
                                 Text(
@@ -635,7 +606,9 @@ fun PhoneScreen(
                                         tr("بحث في دفتر الأسماء بالاسم أو الرقم", "Search contacts by name or number", "جست‌وجوی مخاطبین با نام یا شماره")
                                     } else {
                                         tr("بحث في سجل المكالمات بالاسم أو الرقم", "Search call history by name or number", "جست‌وجو در سابقه تماس با نام یا شماره")
-                                    }
+                                    },
+                                    style = MaterialTheme.typography.labelSmall,
+                                    maxLines = 1
                                 )
                             }
                         )
@@ -1068,6 +1041,34 @@ fun PhoneScreen(
 }
 
 @Composable
+private fun PhoneSignalIndicator(level: Int, description: String) {
+    val activeBars = resolvePhoneSignalSegments(level)
+    val activeColor = MaterialTheme.colorScheme.primary
+    val inactiveColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.24f)
+
+    Canvas(
+        modifier = Modifier
+            .size(width = 23.dp, height = 16.dp)
+            .semantics { contentDescription = description }
+    ) {
+        val heights = listOf(4.dp, 6.5.dp, 9.dp, 11.5.dp, 14.dp).map { it.toPx() }
+        val gap = 1.6.dp.toPx()
+        val barWidth = ((size.width - gap * 4f) / 5f).coerceAtLeast(1f)
+        heights.forEachIndexed { index, barHeight ->
+            drawRoundRect(
+                color = if (index < activeBars) activeColor else inactiveColor,
+                topLeft = Offset(
+                    x = index * (barWidth + gap),
+                    y = size.height - barHeight
+                ),
+                size = Size(barWidth, barHeight),
+                cornerRadius = CornerRadius(barWidth * 0.35f)
+            )
+        }
+    }
+}
+
+@Composable
 private fun PhoneBatteryIndicator(level: Int, description: String) {
     val visual = resolvePhoneBatteryVisual(level)
     val tint = when (visual.band) {
@@ -1080,7 +1081,7 @@ private fun PhoneBatteryIndicator(level: Int, description: String) {
 
     Canvas(
         modifier = Modifier
-            .size(width = 24.dp, height = 14.dp)
+            .size(width = 27.dp, height = 16.dp)
             .semantics { contentDescription = description }
     ) {
         val inset = 1.dp.toPx()
@@ -1161,12 +1162,14 @@ private fun PhoneContactRow(
             .padding(horizontal = 8.dp, vertical = 4.dp),
         verticalArrangement = Arrangement.spacedBy(1.dp)
     ) {
-        Text(
-            contact.name.ifBlank { contact.numbers.firstOrNull().orEmpty() },
-            fontWeight = FontWeight.SemiBold,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis
-        )
+        phoneContactDisplayName(contact)?.let { displayName ->
+            Text(
+                displayName,
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
         contact.numbers.forEach { number ->
             val normalizedNumber = PhoneNumberPolicy.normalize(number)
             val isFavorite = normalizedNumber != null && normalizedNumber in favoriteNumbers

@@ -807,7 +807,8 @@ class CockpitViewModel(application: Application) : AndroidViewModel(application)
     }
 
     fun dialPhoneNumber(number: String, replaceLeadingPlusWith00: Boolean = false) {
-        if (!app.phoneIntegrationRepository.probeSummary.value.phoneConnected) return
+        val phoneStatus = app.phoneIntegrationRepository.probeSummary.value
+        if (!phoneStatus.phoneConnected || !phoneStatus.phoneAddressAvailable) return
         if (!mediaState.value.btControlProbeComplete || !mediaState.value.btControlAvailable) {
             _toastMessage.tryEmit("التحكم المباشر غير متاح")
             return
@@ -820,7 +821,8 @@ class CockpitViewModel(application: Application) : AndroidViewModel(application)
     }
 
     fun sendPhoneCommand(command: PhoneSerialCommand) {
-        if (!app.phoneIntegrationRepository.probeSummary.value.phoneConnected) return
+        val phoneStatus = app.phoneIntegrationRepository.probeSummary.value
+        if (!phoneStatus.phoneConnected || !phoneStatus.phoneAddressAvailable) return
         if (!mediaState.value.btControlProbeComplete || !mediaState.value.btControlAvailable) {
             _toastMessage.tryEmit("التحكم المباشر غير متاح")
             return

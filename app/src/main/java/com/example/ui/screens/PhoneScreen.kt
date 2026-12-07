@@ -700,9 +700,9 @@ fun PhoneScreen(
                                 Column(Modifier.fillMaxSize()) {
                                     Text(
                                         tr(
-                                            "دفتر الهاتف غير متاح حالياً؛ هذه مفضلاتك المحفوظة محلياً.",
-                                            "The phonebook is unavailable; these are your locally saved favorites.",
-                                            "دفتر تلفن در دسترس نیست؛ این‌ها مخاطبین برگزیده ذخیره‌شده محلی شما هستند."
+                                            "بيانات دفتر الهاتف غير متاحة حالياً؛ نعرض مفضلاتك المحفوظة محلياً.",
+                                            "Phonebook entries are not currently available; showing your locally saved favorites.",
+                                            "اطلاعات دفتر تلفن اکنون در دسترس نیست؛ مخاطبین برگزیده ذخیره‌شده محلی نمایش داده می‌شوند."
                                         ),
                                         style = MaterialTheme.typography.labelSmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant

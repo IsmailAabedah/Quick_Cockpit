@@ -829,6 +829,56 @@ fun PhoneScreen(
 }
 
 @Composable
+private fun PhoneBatteryIndicator(level: Int, description: String) {
+    val visual = resolvePhoneBatteryVisual(level)
+    val tint = when (visual.band) {
+        PhoneBatteryBand.GREEN -> Color(0xFF20B66A)
+        PhoneBatteryBand.LIME -> Color(0xFF82B84A)
+        PhoneBatteryBand.YELLOW -> Color(0xFFD2B83C)
+        PhoneBatteryBand.ORANGE -> Color(0xFFE39835)
+        PhoneBatteryBand.RED -> Color(0xFFD9534F)
+    }
+
+    Canvas(
+        modifier = Modifier
+            .size(width = 24.dp, height = 14.dp)
+            .semantics { contentDescription = description }
+    ) {
+        val inset = 1.dp.toPx()
+        val terminalWidth = 2.5.dp.toPx()
+        val bodyWidth = size.width - terminalWidth - inset
+        val bodyHeight = size.height - inset * 2f
+        val borderWidth = 1.dp.toPx()
+        drawRoundRect(
+            color = tint,
+            topLeft = Offset(inset, inset),
+            size = Size(bodyWidth, bodyHeight),
+            cornerRadius = CornerRadius(2.dp.toPx()),
+            style = Stroke(width = borderWidth)
+        )
+
+        val innerLeft = inset + borderWidth + 1.dp.toPx()
+        val innerTop = inset + borderWidth + 0.5.dp.toPx()
+        val innerWidth = (bodyWidth - innerLeft - 1.dp.toPx()).coerceAtLeast(0f)
+        val innerHeight = (bodyHeight - borderWidth * 2f - 1.dp.toPx()).coerceAtLeast(0f)
+        if (visual.fraction > 0f && innerWidth > 0f) {
+            drawRoundRect(
+                color = tint,
+                topLeft = Offset(innerLeft, innerTop),
+                size = Size(innerWidth * visual.fraction, innerHeight),
+                cornerRadius = CornerRadius(1.dp.toPx())
+            )
+        }
+        drawRoundRect(
+            color = tint,
+            topLeft = Offset(bodyWidth + inset, size.height * 0.34f),
+            size = Size(terminalWidth * 0.75f, size.height * 0.32f),
+            cornerRadius = CornerRadius(1.dp.toPx())
+        )
+    }
+}
+
+@Composable
 private fun PhoneEmptyState(message: String) {
     Box(Modifier.fillMaxSize().padding(10.dp), contentAlignment = Alignment.Center) {
         Text(message, textAlign = TextAlign.Center, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
@@ -856,7 +906,13 @@ private fun PhoneProviderState(
 }
 
 @Composable
-private fun PhoneContactRow(contact: DiscoveredContact, enabled: Boolean, onDial: (String) -> Unit) {
+private fun PhoneContactRow(
+    contact: DiscoveredContact,
+    enabled: Boolean,
+    favoriteNumbers: Set<String> = emptySet(),
+    onAddFavorite: ((String) -> Unit)? = null,
+    onDial: (String) -> Unit
+) {
     Column(
         Modifier.fillMaxWidth().clip(RoundedCornerShape(9.dp))
             .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f))
@@ -864,10 +920,38 @@ private fun PhoneContactRow(contact: DiscoveredContact, enabled: Boolean, onDial
             .padding(horizontal = 8.dp, vertical = 4.dp),
         verticalArrangement = Arrangement.spacedBy(1.dp)
     ) {
-        Text(contact.name.ifBlank { contact.numbers.firstOrNull().orEmpty() }, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(
+            contact.name.ifBlank { contact.numbers.firstOrNull().orEmpty() },
+            fontWeight = FontWeight.SemiBold,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
         contact.numbers.forEach { number ->
+            val normalizedNumber = PhoneNumberPolicy.normalize(number)
+            val isFavorite = normalizedNumber != null && normalizedNumber in favoriteNumbers
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Text(number, Modifier.weight(1f), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(
+                    number,
+                    Modifier.weight(1f),
+                    style = MaterialTheme.typography.labelSmall.copy(textDirection = TextDirection.Ltr),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                if (onAddFavorite != null) {
+                    IconButton(
+                        onClick = { onAddFavorite(number) },
+                        enabled = !isFavorite,
+                        modifier = Modifier.size(29.dp)
+                    ) {
+                        Icon(
+                            if (isFavorite) Icons.Filled.Star else Icons.Filled.StarBorder,
+                            contentDescription = if (isFavorite) "Already a favorite" else "Add to favorites",
+                            tint = if (isFavorite) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(16.dp)
+                        )
+                    }
+                }
                 IconButton(onClick = { onDial(number) }, enabled = enabled, modifier = Modifier.size(29.dp)) {
                     Icon(Icons.Filled.Call, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(16.dp))
                 }
@@ -883,7 +967,8 @@ private fun PhoneCallRow(
     onDial: () -> Unit,
     incoming: String,
     outgoing: String,
-    missed: String
+    missed: String,
+    unknownName: String
 ) {
     val label = when (entry.type) { 5 -> missed; 6 -> incoming; 7 -> outgoing; else -> "" }
     val icon = when (entry.type) {
@@ -898,9 +983,18 @@ private fun PhoneCallRow(
         verticalAlignment = Alignment.CenterVertically
     ) {
         Icon(icon, null, Modifier.size(17.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
-        Column(Modifier.weight(1f).padding(start = 7.dp)) {
-            Text(entry.name.ifBlank { entry.number }, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text("${entry.number} · $label", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Column(Modifier.weight(1f).padding(start = 7.dp), verticalArrangement = Arrangement.spacedBy(1.dp)) {
+            Text(entry.name.ifBlank { unknownName }, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                Text(
+                    entry.number,
+                    style = MaterialTheme.typography.labelSmall.copy(textDirection = TextDirection.Ltr),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Text(label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+            }
         }
         IconButton(onClick = onDial, enabled = enabled, modifier = Modifier.size(33.dp)) {
             Icon(Icons.Filled.Call, null, tint = MaterialTheme.colorScheme.primary)

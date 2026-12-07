@@ -65,3 +65,9 @@ internal fun resolvePhoneBatteryVisual(level: Int): PhoneBatteryVisual {
         band = band
     )
 }
+
+
+internal fun phoneContactDisplayName(contact: DiscoveredContact): String? =
+    contact.name.takeIf { it.isNotBlank() }
+
+internal fun resolvePhoneSignalSegments(level: Int): Int = level.coerceIn(0, 5)

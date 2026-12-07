@@ -1,5 +1,6 @@
 package com.example.ui.screens
 
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -22,17 +23,20 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Backspace
-import androidx.compose.material.icons.filled.BatteryStd
 import androidx.compose.material.icons.filled.Bluetooth
 import androidx.compose.material.icons.filled.Call
 import androidx.compose.material.icons.filled.CallEnd
 import androidx.compose.material.icons.filled.CallMade
 import androidx.compose.material.icons.filled.CallReceived
+import androidx.compose.material.icons.filled.Cancel
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.MicOff
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.PhoneAndroid
+import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.filled.StarBorder
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.SignalCellularAlt
 import androidx.compose.material.icons.filled.SmartToy
@@ -51,18 +55,29 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import android.os.SystemClock
 import kotlinx.coroutines.delay
@@ -74,10 +89,16 @@ import com.example.media.PhoneFavorite
 import com.example.media.PhoneProbeSummary
 import com.example.model.BluetoothConnectionStatus
 import com.example.media.PhoneSerialCommand
+import com.example.media.PhoneNumberPolicy
 import com.example.model.AppLanguage
 import com.example.model.BtCallPhase
 import com.example.model.LauncherSettings
 import com.example.model.MediaState
+import com.example.ui.screens.PHONE_DIAL_PAD_ROWS
+import com.example.ui.screens.filterPhoneCallLogs
+import com.example.ui.screens.filterPhoneContacts
+import com.example.ui.screens.resolvePhoneBatteryVisual
+import com.example.ui.screens.PhoneBatteryBand
 
 private enum class PhoneLibraryTab { CONTACTS, HISTORY, FAVORITES }
 
@@ -99,6 +120,7 @@ fun PhoneScreen(
     onCallCommand: (PhoneSerialCommand) -> Unit,
     onAddFavorite: (String, String) -> Unit,
     onDeleteFavorite: (Long) -> Unit,
+    onRefreshPhoneData: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val arabic = settings.language == AppLanguage.AR
@@ -127,7 +149,9 @@ fun PhoneScreen(
         totalCallSeconds % 60L
     )
     var dialNumber by remember { mutableStateOf("") }
-    var query by remember { mutableStateOf("") }
+    var contactsQuery by remember { mutableStateOf("") }
+    var historyQuery by remember { mutableStateOf("") }
+    var favoriteQuery by remember { mutableStateOf("") }
     var favoriteName by remember { mutableStateOf("") }
     var dialOptionsExpanded by remember { mutableStateOf(false) }
     var pendingDialNumber by remember { mutableStateOf<String?>(null) }
@@ -146,17 +170,17 @@ fun PhoneScreen(
         if (canControl && number.isNotBlank()) pendingDialNumber = number
     }
 
-    val contacts = remember(probeSummary.contacts, query) {
-        val q = query.trim()
-        if (q.isEmpty()) probeSummary.contacts else probeSummary.contacts.filter {
-            it.name.contains(q, true) || it.numbers.any { n -> n.contains(q, true) }
-        }
+    val contacts = remember(probeSummary.contacts, contactsQuery) {
+        filterPhoneContacts(probeSummary.contacts, contactsQuery)
     }
-    val callLogs = remember(probeSummary.callLogs, query) {
-        val q = query.trim()
-        if (q.isEmpty()) probeSummary.callLogs else probeSummary.callLogs.filter {
-            it.name.contains(q, true) || it.number.contains(q, true)
-        }
+    val callLogs = remember(probeSummary.callLogs, historyQuery) {
+        filterPhoneCallLogs(probeSummary.callLogs, historyQuery)
+    }
+    val favoriteMatches = remember(probeSummary.contacts, favoriteQuery) {
+        filterPhoneContacts(probeSummary.contacts, favoriteQuery)
+    }
+    val favoriteNumbers = remember(favorites) {
+        favorites.mapNotNull { PhoneNumberPolicy.normalize(it.number) }.toSet()
     }
 
     Column(modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -235,10 +259,13 @@ fun PhoneScreen(
                             Text("$it/5", style = MaterialTheme.typography.labelSmall)
                         }
                     }
-                    probeSummary.batteryLevel?.let {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(Icons.Filled.BatteryStd, null, Modifier.size(17.dp))
-                            Text("$it/5", style = MaterialTheme.typography.labelSmall)
+                    probeSummary.batteryLevel?.let { level ->
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                            PhoneBatteryIndicator(
+                                level = level,
+                                description = tr("مستوى بطارية الهاتف: $level من 5", "Phone battery level: $level of 5", "سطح باتری تلفن: $level از ۵")
+                            )
+                            Text("$level/5", style = MaterialTheme.typography.labelSmall)
                         }
                     }
                 }
@@ -410,7 +437,8 @@ fun PhoneScreen(
                             singleLine = true,
                             textStyle = MaterialTheme.typography.titleMedium.copy(
                                 color = MaterialTheme.colorScheme.onSurface,
-                                textAlign = TextAlign.Center
+                                textAlign = TextAlign.Center,
+                                textDirection = TextDirection.Ltr
                             ),
                             modifier = Modifier.weight(1f).testTag("phone_number_display"),
                             decorationBox = { inner ->
@@ -434,20 +462,23 @@ fun PhoneScreen(
                             Icon(Icons.Filled.Backspace, contentDescription = tr("حذف", "Delete", "حذف"), modifier = Modifier.size(17.dp))
                         }
                     }
-                    val keys = listOf(listOf("1", "2", "3"), listOf("4", "5", "6"), listOf("7", "8", "9"), listOf("+", "0", "⌫"))
-                    keys.forEachIndexed { rowIndex, row ->
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                            row.forEachIndexed { columnIndex, key ->
-                                OutlinedButton(
-                                    onClick = {
-                                        if (key == "⌫") dialNumber = dialNumber.dropLast(1)
-                                        else if (dialNumber.length < 24 && (key != "+" || dialNumber.isEmpty())) dialNumber += key
-                                    },
-                                    enabled = canControl,
-                                    modifier = Modifier.weight(1f).height(27.dp).testTag("phone_key_${rowIndex}_${columnIndex}"),
-                                    contentPadding = PaddingValues(0.dp),
-                                    shape = RoundedCornerShape(9.dp)
-                                ) { Text(key, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold) }
+                    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+                        Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                            PHONE_DIAL_PAD_ROWS.forEachIndexed { rowIndex, row ->
+                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                                    row.forEachIndexed { columnIndex, key ->
+                                        OutlinedButton(
+                                            onClick = {
+                                                if (key == "⌫") dialNumber = dialNumber.dropLast(1)
+                                                else if (dialNumber.length < 24 && (key != "+" || dialNumber.isEmpty())) dialNumber += key
+                                            },
+                                            enabled = canControl,
+                                            modifier = Modifier.weight(1f).height(27.dp).testTag("phone_key_${rowIndex}_${columnIndex}"),
+                                            contentPadding = PaddingValues(0.dp),
+                                            shape = RoundedCornerShape(9.dp)
+                                        ) { Text(key, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold) }
+                                    }
+                                }
                             }
                         }
                     }
@@ -485,7 +516,10 @@ fun PhoneScreen(
                                 enabled = canControl,
                                 modifier = Modifier.weight(1f).height(27.dp),
                                 contentPadding = PaddingValues(horizontal = 2.dp, vertical = 0.dp)
-                            ) { Text(tr("إيقاف", "Cancel", "لغو")) }
+                            ) {
+                                Icon(Icons.Filled.Cancel, null, Modifier.size(13.dp))
+                                Text(tr("إلغاء المساعد", "Cancel assistant", "لغو دستیار"), maxLines = 1)
+                            }
     
                     }
                     }

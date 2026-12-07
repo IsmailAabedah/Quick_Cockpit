@@ -57,6 +57,8 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.LayoutDirection
@@ -395,9 +397,9 @@ fun MediaTransportDeck(
     tagPrefix: String = "media",
     modifier: Modifier = Modifier,
     controlsEnabled: Boolean = true,
-    neutralPlayPause: Boolean = false,
     onMuteToggle: (() -> Unit)? = null,
-    isMuted: Boolean? = null
+    isMuted: Boolean? = null,
+    neutralPlayPause: Boolean = false
 ) {
     val buttonSize = if (compact) 40.dp else 48.dp
     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
@@ -432,7 +434,7 @@ fun MediaTransportDeck(
                     PlayPauseButtonVisual.NEUTRAL -> Icons.Filled.PlayArrow
                 },
                 neutralGlyph = if (playPauseVisual == PlayPauseButtonVisual.NEUTRAL) "⏯" else null,
-                contentDescription = if (playPauseVisual == PlayPauseButtonVisual.NEUTRAL) strings.mediaBt else strings.liveBadge,
+                contentDescription = if (playPauseVisual == PlayPauseButtonVisual.NEUTRAL) strings.mediaPlayPause else strings.liveBadge,
                 size = buttonSize,
                 isPrimary = true,
                 enabled = controlsEnabled,
@@ -594,7 +596,10 @@ private fun MediaTransportButton(
                 fontSize = 23.sp,
                 fontWeight = FontWeight.Medium,
                 color = if (isPrimary && enabled) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1
+                maxLines = 1,
+                modifier = Modifier.semantics {
+                    this.contentDescription = contentDescription
+                }
             )
         } else {
             Icon(

@@ -806,6 +806,11 @@ class CockpitViewModel(application: Application) : AndroidViewModel(application)
         _phonePlusAs00.value = enabled
     }
 
+    /** Reload the read-only factory phonebook and call-log mirror for the active handset. */
+    fun refreshPhoneData() {
+        viewModelScope.launch { app.phoneIntegrationRepository.probeProviders() }
+    }
+
     fun dialPhoneNumber(number: String, replaceLeadingPlusWith00: Boolean = false) {
         val phoneStatus = app.phoneIntegrationRepository.probeSummary.value
         if (!phoneStatus.phoneConnected || !phoneStatus.phoneAddressAvailable) return

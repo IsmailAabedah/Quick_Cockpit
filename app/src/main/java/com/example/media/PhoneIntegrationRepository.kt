@@ -86,7 +86,8 @@ class PhoneIntegrationRepository(
         private val OBSERVED_KEYS = listOf(
             "key_battery_state",
             "key_signal_state",
-            "remote_phone_info"
+            "remote_phone_info",
+            "bt_connected"
         )
     }
 
@@ -108,18 +109,29 @@ class PhoneIntegrationRepository(
     private val repositoryScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private val refreshMutex = Mutex()
     private val observerHandler = Handler(Looper.getMainLooper())
-    private var observersRegistered = false
+    private var settingsObserversRegistered = false
+    private var providerObserversRegistered = false
     private var connectionStateJob: kotlinx.coroutines.Job? = null
     private var lastQueriedAddress: String? = null
 
     private val settingsObserver = object : ContentObserver(observerHandler) {
         override fun onChange(selfChange: Boolean, uri: Uri?) {
-            scheduleRefresh(forceQuery = false)
+            val changedKey = uri?.lastPathSegment
+            val identityOrConnectionChanged = changedKey == "remote_phone_info" || changedKey == "bt_connected"
+            scheduleRefresh(forceQuery = identityOrConnectionChanged)
+        }
+    }
+
+    private val providerObserver = object : ContentObserver(observerHandler) {
+        override fun onChange(selfChange: Boolean, uri: Uri?) {
+            // Some provider revisions notify observers after PBAP/contact or call-log updates.
+            // Always re-query through the current phone address; never write to the provider.
+            scheduleRefresh(forceQuery = true)
         }
     }
 
     fun start() {
-        if (!observersRegistered) {
+        if (!settingsObserversRegistered) {
             OBSERVED_KEYS.forEach { key ->
                 runCatching {
                     context.contentResolver.registerContentObserver(
@@ -129,7 +141,19 @@ class PhoneIntegrationRepository(
                     )
                 }
             }
-            observersRegistered = true
+            settingsObserversRegistered = true
+        }
+        if (!providerObserversRegistered) {
+            listOf(CONTACTS_URI, CALL_LOG_URI).forEach { providerUri ->
+                runCatching {
+                    context.contentResolver.registerContentObserver(
+                        Uri.parse(providerUri),
+                        true,
+                        providerObserver
+                    )
+                }
+            }
+            providerObserversRegistered = true
         }
         connectionStateJob?.cancel()
         connectionStateJob = repositoryScope.launch {
@@ -146,9 +170,13 @@ class PhoneIntegrationRepository(
     fun stop() {
         connectionStateJob?.cancel()
         connectionStateJob = null
-        if (observersRegistered) {
+        if (settingsObserversRegistered) {
             runCatching { context.contentResolver.unregisterContentObserver(settingsObserver) }
-            observersRegistered = false
+            settingsObserversRegistered = false
+        }
+        if (providerObserversRegistered) {
+            runCatching { context.contentResolver.unregisterContentObserver(providerObserver) }
+            providerObserversRegistered = false
         }
         lastQueriedAddress = null
         _probeSummary.value = PhoneProbeSummary()

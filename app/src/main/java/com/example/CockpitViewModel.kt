@@ -108,6 +108,9 @@ class CockpitViewModel(application: Application) : AndroidViewModel(application)
     private val _currentRoute = MutableStateFlow(CockpitRoute.DASHBOARD)
     val currentRoute: StateFlow<CockpitRoute> = _currentRoute.asStateFlow()
 
+    private val _forceUsbMediaTab = MutableStateFlow(false)
+    val forceUsbMediaTab: StateFlow<Boolean> = _forceUsbMediaTab.asStateFlow()
+
     private val _previewLayout = MutableStateFlow<DashboardLayoutType?>(null)
     val previewLayout: StateFlow<DashboardLayoutType?> = _previewLayout.asStateFlow()
 
@@ -355,10 +358,17 @@ class CockpitViewModel(application: Application) : AndroidViewModel(application)
 
     fun navigateTo(route: CockpitRoute) {
         _screensaverVisible.value = false
+        if (route != CockpitRoute.MEDIA) _forceUsbMediaTab.value = false
         _currentRoute.value = route
         if (route == CockpitRoute.PHONE) {
             viewModelScope.launch { app.phoneIntegrationRepository.probeProviders() }
         }
+    }
+
+    fun openUsbMediaAfterInsertion() {
+        _screensaverVisible.value = false
+        _forceUsbMediaTab.value = true
+        _currentRoute.value = CockpitRoute.MEDIA
     }
 
     fun navigateBack() {
@@ -367,6 +377,7 @@ class CockpitViewModel(application: Application) : AndroidViewModel(application)
             return
         }
         if (_currentRoute.value != CockpitRoute.DASHBOARD) {
+            _forceUsbMediaTab.value = false
             _currentRoute.value = CockpitRoute.DASHBOARD
         }
     }

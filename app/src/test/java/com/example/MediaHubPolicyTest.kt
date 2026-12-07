@@ -61,6 +61,19 @@ class MediaHubPolicyTest {
     }
 
     @Test
+    fun usbInsertionOverridesSavedPreferenceAndCurrentSourceForTheVisibleTab() {
+        assertEquals(
+            MediaSourceType.USB_MUSIC,
+            resolveMediaHubEntrySource(
+                autoDetectMediaSource = true,
+                preferredMediaSource = MediaSourceType.RADIO,
+                activeSource = MediaSourceType.BLUETOOTH_MUSIC,
+                forceUsbMediaTab = true
+            )
+        )
+    }
+
+    @Test
     fun autoDetectionFollowsCurrentSupportedSource() {
         assertEquals(
             MediaSourceType.BLUETOOTH_MUSIC,

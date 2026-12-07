@@ -44,6 +44,35 @@ object VehicleFrameLayout {
 }
 
 /**
+ * Draws an affine-projected ground light pool without restricting it to the vehicle sprite.
+ *
+ * The View/parent canvas supplies the outer viewport clip. The vehicle frame rectangle is
+ * deliberately not applied here because projected light must remain visible beyond the sprite.
+ */
+internal object GroundPoolCanvasRenderer {
+    fun draw(
+        canvas: Canvas,
+        bitmap: Bitmap,
+        transform: Matrix,
+        alpha: Int,
+        paint: Paint
+    ) {
+        if (bitmap.isRecycled || alpha <= 0) return
+
+        val saveCount = canvas.save()
+        val previousAlpha = paint.alpha
+        try {
+            paint.alpha = alpha.coerceIn(0, 255)
+            canvas.concat(transform)
+            canvas.drawBitmap(bitmap, 0f, 0f, paint)
+        } finally {
+            paint.alpha = previousAlpha
+            canvas.restoreToCount(saveCount)
+        }
+    }
+}
+
+/**
  * Pure Canvas 2D View for rendering the Quick Pack 3 (v2) pre-rendered WebP sprite stack.
  * Implements `compose_reference.py` draw order:
  *   0) Exact affine ground-plane chassis AO & 4-wheel tire contact shadows (ground.matrices[k])
@@ -452,12 +481,15 @@ class VehicleSpriteCanvasView(
                 val poolCmd = pools[i]
                 val poolBmp = cache.getOverlayOrRequest(poolCmd.assetPath, invalidateCallback) ?: continue
                 if (poolBmp.isRecycled) continue
-                overlayPaint.alpha = (poolCmd.alpha * 255f).roundToInt().coerceIn(0, 255)
-                val clipSave = canvas.save()
-                canvas.clipRect(dstFrameRect)
-                canvas.concat(groundMatrix)
-                canvas.drawBitmap(poolBmp, 0f, 0f, overlayPaint)
-                canvas.restoreToCount(clipSave)
+                // Let the projected light extend beyond the vehicle sprite; the View canvas
+                // still clips it to the actual viewport, preventing spill into other UI regions.
+                GroundPoolCanvasRenderer.draw(
+                    canvas = canvas,
+                    bitmap = poolBmp,
+                    transform = groundMatrix,
+                    alpha = (poolCmd.alpha * 255f).roundToInt().coerceIn(0, 255),
+                    paint = overlayPaint
+                )
             }
         }
 

@@ -61,8 +61,8 @@ data class PhoneProbeSummary(
     val phoneAddressAvailable: Boolean = false,
     val batteryLevel: Int? = null,
     val signalLevel: Int? = null,
-    val contactsStatus: PhoneDataStatus = PhoneDataStatus.DISCONNECTED,
-    val callLogStatus: PhoneDataStatus = PhoneDataStatus.DISCONNECTED,
+    val contactsStatus: PhoneDataStatus = PhoneDataStatus.UNAVAILABLE,
+    val callLogStatus: PhoneDataStatus = PhoneDataStatus.UNAVAILABLE,
     val contacts: List<DiscoveredContact> = emptyList(),
     val callLogs: List<DiscoveredCallLogEntry> = emptyList()
 )

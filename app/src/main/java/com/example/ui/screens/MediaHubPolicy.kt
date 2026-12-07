@@ -38,3 +38,40 @@ internal fun canOpenMediaVideo(vehicleState: VehicleState): Boolean {
         vehicleState.gear.isLive &&
         vehicleState.gear.value == GearPosition.P
 }
+
+
+internal data class IndexedUsbTrack(
+    val index: Int,
+    val track: com.example.model.UsbTrackItem
+)
+
+internal fun resolveUsbTrackFolderPath(track: com.example.model.UsbTrackItem): String {
+    val providerFolder = track.parentPath.trim().replace('\\', '/').trimEnd('/')
+    if (providerFolder.isNotBlank()) return providerFolder
+
+    val filePath = track.path.trim().replace('\\', '/').trimEnd('/')
+    val separator = filePath.lastIndexOf('/')
+    return if (separator > 0) filePath.substring(0, separator) else ""
+}
+
+internal fun buildUsbFolderOptions(
+    tracks: List<com.example.model.UsbTrackItem>
+): List<String> {
+    return tracks
+        .map(::resolveUsbTrackFolderPath)
+        .distinct()
+        .sortedBy { it.lowercase() }
+}
+
+internal fun filterUsbTracksByFolder(
+    tracks: List<com.example.model.UsbTrackItem>,
+    selectedFolderPath: String?
+): List<IndexedUsbTrack> {
+    return tracks.mapIndexedNotNull { index, track ->
+        if (selectedFolderPath == null || resolveUsbTrackFolderPath(track) == selectedFolderPath) {
+            IndexedUsbTrack(index, track)
+        } else {
+            null
+        }
+    }
+}

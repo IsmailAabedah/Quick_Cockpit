@@ -13,16 +13,20 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Backspace
+import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Bluetooth
 import androidx.compose.material.icons.filled.Call
 import androidx.compose.material.icons.filled.CallEnd
@@ -79,6 +83,8 @@ import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import android.os.SystemClock
 import kotlinx.coroutines.delay
 import java.util.Locale
@@ -148,6 +154,7 @@ fun PhoneScreen(
     var historyQuery by remember { mutableStateOf("") }
     var favoriteName by remember { mutableStateOf("") }
     var favoriteNumber by remember { mutableStateOf("") }
+    var showFavoriteDialog by remember { mutableStateOf(false) }
     var dialOptionsExpanded by remember { mutableStateOf(false) }
     var pendingDialNumber by remember { mutableStateOf<String?>(null) }
     var pendingConfirmedCommand by remember { mutableStateOf<PhoneSerialCommand?>(null) }
@@ -163,6 +170,12 @@ fun PhoneScreen(
 
     fun dial(number: String) {
         if (canControl && number.isNotBlank()) pendingDialNumber = number
+    }
+
+    fun dismissFavoriteDialog() {
+        showFavoriteDialog = false
+        favoriteName = ""
+        favoriteNumber = ""
     }
 
     val contacts = remember(probeSummary.contacts, contactsQuery) {
@@ -551,74 +564,60 @@ fun PhoneScreen(
                             )
                         }
                     }
-                    Text(
-                        tr(
-                            "تُقرأ الأسماء والسجلات من مزامنة تطبيق المصنع عند فتح الصفحة أو تغيّر الهاتف؛ ويمكن إعادة قراءتها يدوياً.",
-                            "Phone data is read from the factory app's mirror on page entry or handset change; you can also refresh it manually.",
-                            "مخاطبین و تماس‌ها هنگام ورود به صفحه یا تغییر تلفن از داده‌های برنامه کارخانه خوانده می‌شوند؛ به‌روزرسانی دستی هم ممکن است."
-                        ),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
                     if (tab == PhoneLibraryTab.FAVORITES) {
-                        Column(
+                        Row(
                             Modifier.fillMaxWidth(),
-                            verticalArrangement = Arrangement.spacedBy(4.dp)
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
-                            OutlinedTextField(
-                                value = favoriteName,
-                                onValueChange = { favoriteName = it.take(64) },
-                                modifier = Modifier.fillMaxWidth().height(46.dp).testTag("phone_favorite_name"),
-                                singleLine = true,
-                                textStyle = MaterialTheme.typography.bodySmall,
-                                placeholder = {
-                                    Text(
-                                        tr("اسم المفضلة", "Favorite name", "نام مخاطب"),
-                                        maxLines = 1,
-                                        style = MaterialTheme.typography.bodySmall
-                                    )
-                                }
-                            )
-                            Row(
-                                Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(5.dp),
-                                verticalAlignment = Alignment.CenterVertically
+                            Column(
+                                Modifier.weight(1f),
+                                verticalArrangement = Arrangement.spacedBy(1.dp)
                             ) {
-                                OutlinedTextField(
-                                    value = favoriteNumber,
-                                    onValueChange = { favoriteNumber = it.take(32) },
-                                    modifier = Modifier.weight(1f).height(46.dp).testTag("phone_favorite_number"),
-                                    singleLine = true,
-                                    textStyle = MaterialTheme.typography.bodySmall.copy(textDirection = TextDirection.Ltr),
-                                    placeholder = {
-                                        Text(
-                                            tr("رقم الهاتف", "Phone number", "شماره تلفن"),
-                                            maxLines = 1,
-                                            style = MaterialTheme.typography.bodySmall
-                                        )
-                                    }
+                                Text(
+                                    tr("جهات الاتصال المفضلة", "Favorite contacts", "مخاطبین برگزیده"),
+                                    style = MaterialTheme.typography.titleSmall,
+                                    fontWeight = FontWeight.SemiBold,
+                                    maxLines = 1
                                 )
-                                Button(
-                                    onClick = {
-                                        normalizedFavoriteNumber?.let { number ->
-                                            onAddFavorite(favoriteName.trim(), number)
-                                            favoriteName = ""
-                                            favoriteNumber = ""
-                                        }
-                                    },
-                                    enabled = favoriteName.isNotBlank() &&
-                                        normalizedFavoriteNumber != null &&
-                                        !favoriteAlreadySaved,
-                                    modifier = Modifier.height(44.dp).testTag("phone_favorite_add"),
-                                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp)
-                                ) {
-                                    Text(tr("إضافة", "Add", "افزودن"))
-                                }
+                                Text(
+                                    tr(
+                                        "${favorites.size} جهة محفوظة على الجهاز",
+                                        "${favorites.size} saved on this device",
+                                        "${favorites.size} مخاطب ذخیره‌شده در دستگاه"
+                                    ),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 1
+                                )
+                            }
+                            Button(
+                                onClick = {
+                                    favoriteName = ""
+                                    favoriteNumber = ""
+                                    showFavoriteDialog = true
+                                },
+                                modifier = Modifier.height(38.dp).testTag("phone_favorite_open_add"),
+                                contentPadding = PaddingValues(horizontal = 13.dp, vertical = 0.dp),
+                                shape = RoundedCornerShape(11.dp)
+                            ) {
+                                Icon(Icons.Filled.Add, null, Modifier.size(17.dp))
+                                Spacer(Modifier.width(4.dp))
+                                Text(tr("إضافة", "Add", "افزودن"))
                             }
                         }
                     } else {
+                        Text(
+                            tr(
+                                "تُقرأ الأسماء والسجلات من مزامنة تطبيق المصنع عند فتح الصفحة أو تغيّر الهاتف؛ ويمكن إعادة قراءتها يدوياً.",
+                                "Phone data is read from the factory app's mirror on page entry or handset change; you can also refresh it manually.",
+                                "مخاطبین و تماس‌ها هنگام ورود به صفحه یا تغییر تلفن از داده‌های برنامه کارخانه خوانده می‌شوند؛ به‌روزرسانی دستی هم ممکن است."
+                            ),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
                         val activeQuery = if (tab == PhoneLibraryTab.CONTACTS) contactsQuery else historyQuery
                         OutlinedTextField(
                             activeQuery,
@@ -653,9 +652,9 @@ fun PhoneScreen(
                                         ) {
                                             Text(
                                                 tr(
-                                                    "أدخل اسماً ورقم هاتف لإضافتهما إلى المفضلة، أو أضف الأسماء من دفتر الهاتف.",
-                                                    "Enter a name and number to add a favorite, or add contacts from the phonebook.",
-                                                    "برای افزودن مخاطب، نام و شماره را وارد کنید یا از دفتر تلفن بیفزایید."
+                                                    "لا توجد جهات مفضلة بعد. استخدم زر «إضافة» لإدخال الاسم والرقم، أو أضف جهة من دفتر الأسماء.",
+                                                    "No favorites yet. Use Add to enter a name and number, or add someone from Contacts.",
+                                                    "هنوز مخاطب برگزیده‌ای ندارید. از «افزودن» استفاده کنید یا مخاطبی را از دفتر تلفن بیفزایید."
                                                 ),
                                                 textAlign = TextAlign.Center,
                                                 color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -806,6 +805,177 @@ fun PhoneScreen(
                                     }
                                 }
                             }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+
+    if (showFavoriteDialog) {
+        Dialog(
+            onDismissRequest = { dismissFavoriteDialog() },
+            properties = DialogProperties(usePlatformDefaultWidth = false)
+        ) {
+            Surface(
+                modifier = Modifier
+                    .fillMaxWidth(0.82f)
+                    .widthIn(max = 430.dp)
+                    .border(
+                        1.dp,
+                        MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f),
+                        RoundedCornerShape(22.dp)
+                    ),
+                shape = RoundedCornerShape(22.dp),
+                color = MaterialTheme.colorScheme.surface,
+                tonalElevation = 10.dp
+            ) {
+                Column(
+                    Modifier.padding(horizontal = 18.dp, vertical = 16.dp),
+                    verticalArrangement = Arrangement.spacedBy(11.dp)
+                ) {
+                    Row(
+                        Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Surface(
+                            shape = RoundedCornerShape(13.dp),
+                            color = MaterialTheme.colorScheme.primaryContainer
+                        ) {
+                            Box(
+                                Modifier.size(42.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    Icons.Filled.Star,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.size(22.dp)
+                                )
+                            }
+                        }
+                        Column(
+                            Modifier.weight(1f),
+                            verticalArrangement = Arrangement.spacedBy(2.dp)
+                        ) {
+                            Text(
+                                tr("إضافة إلى المفضلة", "Add to favorites", "افزودن به برگزیده‌ها"),
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.Bold
+                            )
+                            Text(
+                                tr(
+                                    "احفظ الاسم والرقم للوصول السريع لاحقاً",
+                                    "Save a name and number for quick access",
+                                    "نام و شماره را برای دسترسی سریع ذخیره کنید"
+                                ),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        IconButton(
+                            onClick = { dismissFavoriteDialog() },
+                            modifier = Modifier.size(32.dp)
+                        ) {
+                            Icon(
+                                Icons.Filled.Cancel,
+                                contentDescription = tr("إغلاق", "Close", "بستن"),
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(19.dp)
+                            )
+                        }
+                    }
+
+                    OutlinedTextField(
+                        value = favoriteName,
+                        onValueChange = { favoriteName = it.take(64) },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 56.dp)
+                            .testTag("phone_favorite_name"),
+                        singleLine = true,
+                        shape = RoundedCornerShape(12.dp),
+                        textStyle = MaterialTheme.typography.bodyMedium,
+                        leadingIcon = {
+                            Icon(
+                                Icons.Filled.Person,
+                                contentDescription = null,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        },
+                        placeholder = {
+                            Text(tr("اسم جهة الاتصال", "Contact name", "نام مخاطب"))
+                        }
+                    )
+
+                    OutlinedTextField(
+                        value = favoriteNumber,
+                        onValueChange = { favoriteNumber = it.take(32) },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 56.dp)
+                            .testTag("phone_favorite_number"),
+                        singleLine = true,
+                        shape = RoundedCornerShape(12.dp),
+                        textStyle = MaterialTheme.typography.bodyMedium.copy(textDirection = TextDirection.Ltr),
+                        leadingIcon = {
+                            Icon(
+                                Icons.Filled.Call,
+                                contentDescription = null,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        },
+                        isError = favoriteAlreadySaved,
+                        supportingText = if (favoriteAlreadySaved) {
+                            {
+                                Text(
+                                    tr(
+                                        "هذا الرقم موجود بالفعل في المفضلة",
+                                        "This number is already in favorites",
+                                        "این شماره از قبل در برگزیده‌ها ثبت شده است"
+                                    ),
+                                    style = MaterialTheme.typography.labelSmall
+                                )
+                            }
+                        } else {
+                            null
+                        },
+                        placeholder = {
+                            Text(tr("رقم الهاتف", "Phone number", "شماره تلفن"))
+                        }
+                    )
+
+                    Row(
+                        Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(9.dp)
+                    ) {
+                        OutlinedButton(
+                            onClick = { dismissFavoriteDialog() },
+                            modifier = Modifier.weight(1f).height(42.dp),
+                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
+                            shape = RoundedCornerShape(11.dp)
+                        ) {
+                            Text(tr("إلغاء", "Cancel", "لغو"))
+                        }
+                        Button(
+                            onClick = {
+                                normalizedFavoriteNumber?.let { number ->
+                                    onAddFavorite(favoriteName.trim(), number)
+                                    dismissFavoriteDialog()
+                                }
+                            },
+                            enabled = favoriteName.isNotBlank() &&
+                                normalizedFavoriteNumber != null &&
+                                !favoriteAlreadySaved,
+                            modifier = Modifier.weight(1f).height(42.dp).testTag("phone_favorite_add"),
+                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
+                            shape = RoundedCornerShape(11.dp)
+                        ) {
+                            Icon(Icons.Filled.Add, null, Modifier.size(16.dp))
+                            Spacer(Modifier.width(4.dp))
+                            Text(tr("إضافة", "Add", "افزودن"))
                         }
                     }
                 }

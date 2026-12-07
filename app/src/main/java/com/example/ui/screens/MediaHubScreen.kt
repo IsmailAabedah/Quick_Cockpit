@@ -313,7 +313,6 @@ fun MediaHubScreen(
                         mediaState = mediaState,
                         lang = lang,
                         strings = strings,
-                        onActivate = { onSelectSource(MediaSourceType.USB_MUSIC) },
                         onPlayPause = onPlayPause,
                         onNext = onNext,
                         onPrev = onPrev,

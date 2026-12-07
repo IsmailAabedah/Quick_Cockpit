@@ -94,11 +94,6 @@ import com.example.model.AppLanguage
 import com.example.model.BtCallPhase
 import com.example.model.LauncherSettings
 import com.example.model.MediaState
-import com.example.ui.screens.PHONE_DIAL_PAD_ROWS
-import com.example.ui.screens.filterPhoneCallLogs
-import com.example.ui.screens.filterPhoneContacts
-import com.example.ui.screens.resolvePhoneBatteryVisual
-import com.example.ui.screens.PhoneBatteryBand
 
 private enum class PhoneLibraryTab { CONTACTS, HISTORY, FAVORITES }
 
@@ -946,7 +941,11 @@ private fun PhoneContactRow(
                     ) {
                         Icon(
                             if (isFavorite) Icons.Filled.Star else Icons.Filled.StarBorder,
-                            contentDescription = if (isFavorite) "Already a favorite" else "Add to favorites",
+                            contentDescription = if (isFavorite) {
+                                tr("موجود في المفضلة", "Already a favorite", "از قبل در برگزیده‌هاست")
+                            } else {
+                                tr("إضافة إلى المفضلة", "Add to favorites", "افزودن به برگزیده‌ها")
+                            },
                             tint = if (isFavorite) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.size(16.dp)
                         )

@@ -6,6 +6,7 @@ import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -51,9 +52,13 @@ class MaintenanceScreenLayoutTest {
         composeTestRule.onNodeWithTag("maintenance_backup_folder").assertIsDisplayed()
         composeTestRule.onNodeWithTag("maintenance_backup_sync").assertIsDisplayed()
         composeTestRule.onNodeWithTag("maintenance_backup_restore").assertIsDisplayed()
-        composeTestRule.onNodeWithTag("maintenance_factory_reminders").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("maintenance_factory_reminders")
+            .performScrollTo()
+            .assertIsDisplayed()
 
-        composeTestRule.onNodeWithTag("maintenance_add_button").performClick()
+        composeTestRule.onNodeWithTag("maintenance_add_button")
+            .performScrollTo()
+            .performClick()
         composeTestRule.waitForIdle()
         composeTestRule.onNodeWithTag("maintenance_form_dialog").assertIsDisplayed()
 

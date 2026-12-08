@@ -64,12 +64,10 @@ import com.example.alerts.ArabicTtsStatus
 import com.example.model.AlertVoicePersona
 import com.example.model.AnimationIntensity
 import com.example.model.AppLanguage
-import com.example.model.AudioEqPreset
 import com.example.model.DashboardLayoutType
 import com.example.model.DayNightMode
 import com.example.model.GaugeStyle
 import com.example.model.LauncherSettings
-import com.example.model.McuAudioSettings
 import com.example.model.MediaSourceType
 import com.example.model.ThemePalette
 import com.example.model.ScreensaverStyle
@@ -1252,29 +1250,3 @@ private fun mediaSourceLabel(s: MediaSourceType, lang: AppLanguage): String = wh
     }
 }
 
-private fun eqPresetLabel(p: AudioEqPreset, lang: AppLanguage): String = when (lang) {
-    AppLanguage.AR -> when (p) {
-        AudioEqPreset.STANDARD -> "متوازن"
-        AudioEqPreset.BASS_BOOST -> "جهير عميق"
-        AudioEqPreset.VOCAL_CLEAR -> "وضوح الصوت"
-        AudioEqPreset.CRYSTAL_HIFI -> "نقاء فائق"
-        AudioEqPreset.DYNAMIC_DRIVE -> "ديناميكي"
-        AudioEqPreset.CUSTOM -> "مخصّص"
-    }
-    AppLanguage.EN -> when (p) {
-        AudioEqPreset.STANDARD -> "Standard"
-        AudioEqPreset.BASS_BOOST -> "Bass Boost"
-        AudioEqPreset.VOCAL_CLEAR -> "Vocal Clear"
-        AudioEqPreset.CRYSTAL_HIFI -> "Crystal Hi-Fi"
-        AudioEqPreset.DYNAMIC_DRIVE -> "Dynamic"
-        AudioEqPreset.CUSTOM -> "Custom"
-    }
-    AppLanguage.FA -> when (p) {
-        AudioEqPreset.STANDARD -> "استاندارد"
-        AudioEqPreset.BASS_BOOST -> "تقویت بیس"
-        AudioEqPreset.VOCAL_CLEAR -> "شفافیت صدا"
-        AudioEqPreset.CRYSTAL_HIFI -> "کریستالی"
-        AudioEqPreset.DYNAMIC_DRIVE -> "پویا"
-        AudioEqPreset.CUSTOM -> "سفارشی"
-    }
-}

@@ -227,13 +227,6 @@ internal fun AudioControlScreen(
                         overflow = TextOverflow.Ellipsis
                     )
                 }
-                Text(
-                    text = "${masterVolume.toInt()} / ${AudioControlPolicy.MASTER_VOLUME_MAX}",
-                    style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.ExtraBold,
-                    color = primary,
-                    modifier = Modifier.testTag("audio_master_volume_value")
-                )
             }
             CockpitModernSlider(
                 label = when (lang) {
@@ -257,14 +250,15 @@ internal fun AudioControlScreen(
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
                 Text(
-                    text = if (lang == AppLanguage.AR) "صامت" else if (lang == AppLanguage.EN) "MIN" else "کم",
+                    text = if (lang == AppLanguage.AR) "أقل" else if (lang == AppLanguage.EN) "MIN" else "کم",
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 Text(
                     text = if (lang == AppLanguage.AR) "أعلى مستوى: 30" else if (lang == AppLanguage.EN) "MAXIMUM: 30" else "حداکثر: ۳۰",
                     style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.testTag("audio_master_volume_max_label")
                 )
             }
         }

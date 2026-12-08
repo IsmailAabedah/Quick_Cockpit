@@ -1208,28 +1208,47 @@ private fun PhoneContactRow(
         contact.numbers.forEachIndexed { index, number ->
             val normalizedNumber = PhoneNumberPolicy.normalize(number)
             val isFavorite = normalizedNumber != null && normalizedNumber in favoriteNumbers
+            val canDialNumber = enabled && normalizedNumber != null
             Row(
-                Modifier.fillMaxWidth()
-                    .heightIn(min = 42.dp)
-                    .clip(RoundedCornerShape(8.dp))
-                    .clickable(enabled = enabled, role = Role.Button) { onDial(number) }
-                    .testTag("phone_contact_number_${contact.id}_$index")
-                    .padding(horizontal = 4.dp, vertical = 2.dp),
+                Modifier.fillMaxWidth().heightIn(min = 42.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text(
-                    number,
-                    Modifier.weight(1f),
-                    style = MaterialTheme.typography.bodySmall.copy(textDirection = TextDirection.Ltr),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
+                // The number and call affordance share the dial hit area; the star is a
+                // separate sibling so adding a favorite can never accidentally place a call.
+                Row(
+                    Modifier.weight(1f).heightIn(min = 42.dp)
+                        .clip(RoundedCornerShape(8.dp))
+                        .clickable(enabled = canDialNumber, role = Role.Button) { onDial(number) }
+                        .testTag("phone_contact_number_${contact.id}_$index")
+                        .padding(horizontal = 5.dp, vertical = 2.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        number,
+                        Modifier.weight(1f),
+                        style = MaterialTheme.typography.bodySmall.copy(textDirection = TextDirection.Ltr),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Box(
+                        Modifier.size(34.dp).clip(CircleShape)
+                            .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            Icons.Filled.Call,
+                            contentDescription = null,
+                            tint = if (canDialNumber) MaterialTheme.colorScheme.primary
+                                else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.45f),
+                            modifier = Modifier.size(19.dp)
+                        )
+                    }
+                }
                 if (onAddFavorite != null) {
                     IconButton(
-                        // Consume the star's tap independently from the row's dial action.
-                        // It deliberately remains clickable when already saved, but performs no mutation.
-                        onClick = { if (!isFavorite) onAddFavorite(number) },
+                        onClick = { onAddFavorite(number) },
+                        enabled = !isFavorite,
                         modifier = Modifier.size(38.dp).testTag("phone_contact_favorite_${contact.id}_$index")
                     ) {
                         Icon(
@@ -1239,18 +1258,6 @@ private fun PhoneContactRow(
                             modifier = Modifier.size(20.dp)
                         )
                     }
-                }
-                Box(
-                    Modifier.size(34.dp).clip(CircleShape)
-                        .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(
-                        Icons.Filled.Call,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(19.dp)
-                    )
                 }
             }
         }
@@ -1321,6 +1328,7 @@ private fun PhoneCallRow(
     unknownName: String
 ) {
     val isMissed = entry.type == 5
+    val canDialEntry = enabled && PhoneNumberPolicy.normalize(entry.number) != null
     val label = when (entry.type) { 5 -> missed; 6 -> incoming; 7 -> outgoing; else -> "" }
     val icon = when (entry.type) {
         6 -> Icons.Filled.CallReceived
@@ -1330,7 +1338,7 @@ private fun PhoneCallRow(
     Row(
         Modifier.fillMaxWidth().heightIn(min = 50.dp).clip(RoundedCornerShape(9.dp))
             .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f))
-            .clickable(enabled = enabled, role = Role.Button, onClick = onDial)
+            .clickable(enabled = canDialEntry, role = Role.Button, onClick = onDial)
             .testTag("phone_call_log_row_${entry.id}")
             .padding(horizontal = 7.dp, vertical = 5.dp),
         verticalAlignment = Alignment.CenterVertically
@@ -1372,7 +1380,8 @@ private fun PhoneCallRow(
             Icon(
                 Icons.Filled.Call,
                 contentDescription = null,
-                tint = MaterialTheme.colorScheme.primary,
+                tint = if (canDialEntry) MaterialTheme.colorScheme.primary
+                    else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.45f),
                 modifier = Modifier.size(19.dp)
             )
         }

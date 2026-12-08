@@ -197,11 +197,11 @@ fun CockpitModernSlider(
     modifier: Modifier = Modifier,
     sliderTestTag: String? = null,
     subtitle: String? = null,
-    enabled: Boolean = true,
     steps: Int = 0,
     accentColor: Color = MaterialTheme.colorScheme.primary,
     secondaryAccent: Color = MaterialTheme.colorScheme.secondary,
-    onValueChangeFinished: (() -> Unit)? = null
+    onValueChangeFinished: (() -> Unit)? = null,
+    enabled: Boolean = true
 ) {
     val isDark = MaterialTheme.colorScheme.surface.luminance() < 0.35f
     val trackBg = if (isDark) Color(0xFF1F2D42) else Color(0xFFD6E0EC)

@@ -150,7 +150,6 @@ class MediaSourceCoordinator(
                     streamMusicVolume = bt.streamMusicVolume,
                     streamMusicMaxVolume = bt.streamMusicMaxVolume,
                     btCallPhase = broker.btCallPhase,
-                    btExperimentalAcquireActive = bt.experimentalAcquireActive,
                     easyConnMirrorActive = bt.easyConnMirrorActive,
                     easyConnLinkActive = bt.easyConnLinkActive,
                     radio = rad,
@@ -305,7 +304,6 @@ class MediaSourceCoordinator(
 
     fun selectSource(
         target: MediaSourceType,
-        experimentalBtAcquireEnabled: Boolean = false,
         triggerBtAcquire: Boolean = true
     ) {
         val prev = _mediaState.value.activeSource
@@ -352,9 +350,6 @@ class MediaSourceCoordinator(
                 usbMediaRepository.play()
             }
             MediaSourceType.BLUETOOTH_MUSIC -> {
-                if (experimentalBtAcquireEnabled) {
-                    bluetoothRepository.acquireExperimentalA2dp(true)
-                }
                 if (triggerBtAcquire) {
                     bluetoothRepository.acquireA2dpSource(retryFailedAttempt = true)
                 }
@@ -454,36 +449,36 @@ class MediaSourceCoordinator(
     fun prevCurrent() {
         when (_mediaState.value.activeSource) {
             MediaSourceType.USB_MUSIC -> usbMediaRepository.prev(::ensureUsbLogicSource)
-            MediaSourceType.RADIO -> radioRepository.seekPrevExperimental()
+            MediaSourceType.RADIO -> radioRepository.seekPrev()
             MediaSourceType.BLUETOOTH_MUSIC -> bluetoothRepository.previous()
             else -> bluetoothRepository.previousLegacy()
         }
     }
 
-    fun btPlayPause(experimentalBtAcquireEnabled: Boolean = false) {
+    fun btPlayPause() {
         if (_mediaState.value.activeSource != MediaSourceType.BLUETOOTH_MUSIC) {
-            selectSource(MediaSourceType.BLUETOOTH_MUSIC, experimentalBtAcquireEnabled, triggerBtAcquire = false)
+            selectSource(MediaSourceType.BLUETOOTH_MUSIC, triggerBtAcquire = false)
         }
         bluetoothRepository.playPause()
     }
 
-    fun btStop(experimentalBtAcquireEnabled: Boolean = false) {
+    fun btStop() {
         if (_mediaState.value.activeSource != MediaSourceType.BLUETOOTH_MUSIC) {
-            selectSource(MediaSourceType.BLUETOOTH_MUSIC, experimentalBtAcquireEnabled, triggerBtAcquire = false)
+            selectSource(MediaSourceType.BLUETOOTH_MUSIC, triggerBtAcquire = false)
         }
         bluetoothRepository.stopPlayback()
     }
 
-    fun btNext(experimentalBtAcquireEnabled: Boolean = false) {
+    fun btNext() {
         if (_mediaState.value.activeSource != MediaSourceType.BLUETOOTH_MUSIC) {
-            selectSource(MediaSourceType.BLUETOOTH_MUSIC, experimentalBtAcquireEnabled, triggerBtAcquire = false)
+            selectSource(MediaSourceType.BLUETOOTH_MUSIC, triggerBtAcquire = false)
         }
         bluetoothRepository.next()
     }
 
-    fun btPrev(experimentalBtAcquireEnabled: Boolean = false) {
+    fun btPrev() {
         if (_mediaState.value.activeSource != MediaSourceType.BLUETOOTH_MUSIC) {
-            selectSource(MediaSourceType.BLUETOOTH_MUSIC, experimentalBtAcquireEnabled, triggerBtAcquire = false)
+            selectSource(MediaSourceType.BLUETOOTH_MUSIC, triggerBtAcquire = false)
         }
         bluetoothRepository.previous()
     }

@@ -357,7 +357,7 @@ class CockpitUiRedesignTest {
         composeTestRule.onNodeWithTag("fuel_history_tab").assertIsDisplayed()
         composeTestRule.onNodeWithTag("fuel_analytics_tab").assertIsDisplayed()
         composeTestRule.onNodeWithTag("open_fuel_entry_form").assertIsDisplayed()
-        composeTestRule.onNodeWithTag("fuel_history_list").assertExists()
+        composeTestRule.onNodeWithTag("fuel_history_empty_state").assertIsDisplayed()
 
         composeTestRule.onNodeWithTag("open_fuel_entry_form").performClick()
         composeTestRule.waitForIdle()

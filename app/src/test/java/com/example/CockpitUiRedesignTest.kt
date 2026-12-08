@@ -351,7 +351,26 @@ class CockpitUiRedesignTest {
         composeTestRule.onNodeWithTag("tab_tpms").assertIsDisplayed()
         composeTestRule.onNodeWithTag("tab_fuel").performClick()
         composeTestRule.waitForIdle()
+
+        // The redesigned fuel workspace opens on the refill history.
+        // Entry controls are deliberately kept in a separate, uncluttered form.
+        composeTestRule.onNodeWithTag("fuel_history_tab").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("fuel_analytics_tab").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("open_fuel_entry_form").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("fuel_history_list").assertExists()
+
+        composeTestRule.onNodeWithTag("open_fuel_entry_form").performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("fuel_entry_back_btn").assertIsDisplayed()
         composeTestRule.onNodeWithTag("save_fuel_log_btn").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("fuel_history_list").assertDoesNotExist()
+
+        composeTestRule.onNodeWithTag("fuel_entry_back_btn").performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("fuel_history_tab").assertIsDisplayed()
+
+        composeTestRule.onNodeWithTag("fuel_analytics_tab").performClick()
+        composeTestRule.waitForIdle()
         composeTestRule.onNodeWithTag("fuel_analytics_total_cost").assertIsDisplayed()
         composeTestRule.onNodeWithTag("fuel_analytics_total_liters").assertIsDisplayed()
         composeTestRule.onNodeWithTag("fuel_analytics_avg_consumption").assertIsDisplayed()

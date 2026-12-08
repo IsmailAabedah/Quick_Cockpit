@@ -17,8 +17,6 @@ import com.example.MainActivity
 import com.example.R
 import com.example.model.AppLanguage
 import com.example.model.FactoryMaintenanceReminder
-import com.example.model.MaintenanceHistoryEntity
-import com.example.model.MaintenanceEntity
 import com.example.ui.strings.LocalizedStrings
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope

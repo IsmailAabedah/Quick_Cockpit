@@ -665,223 +665,61 @@ private data class TopBarToggleSpec(
 )
 
 @Composable
-internal fun AudioMediaSection(
+internal fun MediaPreferencesSection(
     settings: LauncherSettings,
-    mcuAudio: McuAudioSettings,
-    strings: CockpitStrings,
-    onUpdateSettings: ((LauncherSettings) -> LauncherSettings) -> Unit,
-    onSetMcuSoundKey: (String, Int) -> Unit,
-    onApplyEqPreset: (AudioEqPreset) -> Unit,
-    onRestoreMcuAudio: () -> Unit,
-    onTriggerBeep: () -> Unit,
-    onOpenFactorySound: () -> Unit,
-    onOpenFactoryEq: () -> Unit,
+    onUpdateSettings: ((LauncherSettings) -> LauncherSettings) -> Unit
 ) {
     val lang = settings.language
-    var volSlider by remember(mcuAudio.volume) { mutableFloatStateOf(mcuAudio.volume.toFloat().coerceIn(0f, 40f)) }
-    var bassSlider by remember(mcuAudio.bass) { mutableFloatStateOf(mcuAudio.bass.toFloat().coerceIn(0f, 14f)) }
-    var midSlider by remember(mcuAudio.mid) { mutableFloatStateOf(mcuAudio.mid.toFloat().coerceIn(0f, 14f)) }
-    var trebSlider by remember(mcuAudio.treble) { mutableFloatStateOf(mcuAudio.treble.toFloat().coerceIn(0f, 14f)) }
-    var balSlider by remember(mcuAudio.balance) { mutableFloatStateOf(mcuAudio.balance.toFloat().coerceIn(0f, 14f)) }
-    var fadeSlider by remember(mcuAudio.fade) { mutableFloatStateOf(mcuAudio.fade.toFloat().coerceIn(0f, 14f)) }
 
-    val fmtSigned: (Int) -> String = { v -> if (v > 0) "+$v" else "$v" }
-
-    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        // 1. Media Source Preferences
-        SettingsSectionBlock(
-            title = when (lang) {
-                AppLanguage.AR -> "مصدر الوسائط الافتراضي"
-                AppLanguage.EN -> "Default Media Source"
-                AppLanguage.FA -> "منبع پیش‌فرض رسانه"
+    SettingsSectionBlock(
+        title = when (lang) {
+            AppLanguage.AR -> "مصدر الوسائط الافتراضي"
+            AppLanguage.EN -> "DEFAULT MEDIA SOURCE"
+            AppLanguage.FA -> "منبع پیش‌فرض رسانه"
+        },
+        subtitle = when (lang) {
+            AppLanguage.AR -> "حدد المصدر الذي تفضّل فتحه تلقائيًا"
+            AppLanguage.EN -> "Choose which media source opens by default"
+            AppLanguage.FA -> "منبع پیش‌فرض برای باز شدن را انتخاب کنید"
+        },
+        badge = mediaSourceLabel(settings.preferredMediaSource, lang),
+        icon = Icons.Filled.MusicNote,
+        modifier = Modifier.testTag("settings_media_preferences_section")
+    ) {
+        CockpitSwitchRow(
+            label = when (lang) {
+                AppLanguage.AR -> "اكتشاف المصدر النشط تلقائيًا"
+                AppLanguage.EN -> "Automatically detect the active source"
+                AppLanguage.FA -> "تشخیص خودکار منبع فعال"
             },
-            badge = mediaSourceLabel(settings.preferredMediaSource, lang),
-            icon = Icons.Filled.MusicNote
-        ) {
-            CockpitSwitchRow(
-                label = when (lang) {
-                    AppLanguage.AR -> "اكتشاف المصدر النشط عند فتح صفحة الوسائط"
-                    AppLanguage.EN -> "Detect active source when opening media"
-                    AppLanguage.FA -> "تشخیص منبع فعال هنگام ورود به رسانه"
-                },
-                checked = settings.autoDetectMediaSource,
-                onCheckedChange = { v -> onUpdateSettings { it.copy(autoDetectMediaSource = v) } }
-            )
-            SettingsItemDivider()
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                listOf(
-                    MediaSourceType.RADIO,
-                    MediaSourceType.USB_MUSIC,
-                    MediaSourceType.BLUETOOTH_MUSIC,
-                    MediaSourceType.AUX
-                ).forEach { src ->
-                    CockpitModeTile(
-                        title = mediaSourceLabel(src, lang),
-                        selected = settings.preferredMediaSource == src,
-                        onClick = { onUpdateSettings { it.copy(preferredMediaSource = src) } },
-                        modifier = Modifier.weight(1f)
-                    )
-                }
-            }
-        }
-
-        // 2. System Volume & Equalizer Sliders
-        SettingsSectionBlock(
-            title = when (lang) {
-                AppLanguage.AR -> "المعادل ومستويات الصوت"
-                AppLanguage.EN -> "Equalizer & Master Volume"
-                AppLanguage.FA -> "اکولایزر و سطح صدا"
+            subtitle = when (lang) {
+                AppLanguage.AR -> "يفتح صفحة الوسائط على المصدر المستخدم حاليًا"
+                AppLanguage.EN -> "Opens the media hub on the source currently in use"
+                AppLanguage.FA -> "صفحه رسانه را روی منبع در حال استفاده باز می‌کند"
             },
-            badge = if (mcuAudio.isMcuReachable) strings.liveBadge else strings.unavailable,
-            icon = Icons.Filled.Equalizer
-        ) {
-            CockpitModernSlider(
-                label = when (lang) {
-                    AppLanguage.AR -> "مستوى الصوت العام"
-                    AppLanguage.EN -> "Master Volume"
-                    AppLanguage.FA -> "ولوم اصلی"
-                },
-                valueText = "${volSlider.toInt()} / 40",
-                value = volSlider,
-                onValueChange = { volSlider = it },
-                onValueChangeFinished = { onSetMcuSoundKey("SYS_VOL", volSlider.toInt()) },
-                valueRange = 0f..40f
-            )
-
-            SettingsItemDivider()
-            Text(
-                text = strings.eqPresetSectionTitle,
-                style = MaterialTheme.typography.bodyMedium,
-                fontWeight = FontWeight.SemiBold
-            )
-            Row(
-                modifier = Modifier.horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                AudioEqPreset.entries.forEach { preset ->
-                    CockpitModeTile(
-                        title = eqPresetLabel(preset, lang),
-                        selected = settings.audioEqPreset == preset,
-                        onClick = { onApplyEqPreset(preset) }
-                    )
-                }
-            }
-
-            SettingsItemDivider()
-            CockpitModernSlider(
-                label = when (lang) {
-                    AppLanguage.AR -> "الجهير العميق (Bass)"
-                    AppLanguage.EN -> "Bass"
-                    AppLanguage.FA -> "باس (Bass)"
-                },
-                valueText = fmtSigned(bassSlider.toInt() - 7),
-                value = bassSlider,
-                steps = 13,
-                onValueChange = { bassSlider = it },
-                onValueChangeFinished = { onSetMcuSoundKey("bass", bassSlider.toInt()) },
-                valueRange = 0f..14f
-            )
-            CockpitModernSlider(
-                label = when (lang) {
-                    AppLanguage.AR -> "الترددات المتوسطة (Mid)"
-                    AppLanguage.EN -> "Midrange"
-                    AppLanguage.FA -> "میانی (Mid)"
-                },
-                valueText = fmtSigned(midSlider.toInt() - 7),
-                value = midSlider,
-                steps = 13,
-                onValueChange = { midSlider = it },
-                onValueChangeFinished = { onSetMcuSoundKey("SYS_MID", midSlider.toInt()) },
-                valueRange = 0f..14f
-            )
-            CockpitModernSlider(
-                label = when (lang) {
-                    AppLanguage.AR -> "الترددات الحادة (Treble)"
-                    AppLanguage.EN -> "Treble"
-                    AppLanguage.FA -> "زیر (Treble)"
-                },
-                valueText = fmtSigned(trebSlider.toInt() - 7),
-                value = trebSlider,
-                steps = 13,
-                onValueChange = { trebSlider = it },
-                onValueChangeFinished = { onSetMcuSoundKey("treb", trebSlider.toInt()) },
-                valueRange = 0f..14f
-            )
-            SettingsItemDivider()
-            CockpitModernSlider(
-                label = strings.audioBalanceLabel,
-                valueText = fmtSigned(balSlider.toInt() - 7),
-                value = balSlider,
-                steps = 13,
-                onValueChange = { balSlider = it },
-                onValueChangeFinished = { onSetMcuSoundKey("audiobal", balSlider.toInt()) },
-                valueRange = 0f..14f
-            )
-            CockpitModernSlider(
-                label = strings.audioFadeLabel,
-                valueText = fmtSigned(fadeSlider.toInt() - 7),
-                value = fadeSlider,
-                steps = 13,
-                onValueChange = { fadeSlider = it },
-                onValueChangeFinished = { onSetMcuSoundKey("audiofade", fadeSlider.toInt()) },
-                valueRange = 0f..14f
-            )
-        }
-
-        // 3. Hardware Audio Flags & Factory Links
-        SettingsSectionBlock(
-            title = when (lang) {
-                AppLanguage.AR -> "خيارات معالج الصوت وأدوات المصنع"
-                AppLanguage.EN -> "Hardware Audio & Factory DSP"
-                AppLanguage.FA -> "تنظیمات سخت‌افزاری صدا و کارخانه"
+            checked = settings.autoDetectMediaSource,
+            onCheckedChange = { enabled ->
+                onUpdateSettings { it.copy(autoDetectMediaSource = enabled) }
             },
-            icon = Icons.Filled.GraphicEq
+            switchTestTag = "settings_auto_detect_media"
+        )
+        SettingsItemDivider()
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            CockpitSwitchRow(
-                label = when (lang) {
-                    AppLanguage.AR -> "كتم الصوت بالكامل"
-                    AppLanguage.EN -> "Mute Audio"
-                    AppLanguage.FA -> "بی‌صدا کامل"
-                },
-                checked = mcuAudio.isMuted,
-                onCheckedChange = { onSetMcuSoundKey("SYS_MUTE", if (it) 1 else 0) }
-            )
-            CockpitSwitchRow(
-                label = when (lang) {
-                    AppLanguage.AR -> "تعزيز الجهير والعمق الصوتي (Loudness)"
-                    AppLanguage.EN -> "Loudness Boost"
-                    AppLanguage.FA -> "تقویت بلندی و عمق صدا"
-                },
-                checked = mcuAudio.isLoudness,
-                onCheckedChange = { onSetMcuSoundKey("SYS_LOUD", if (it) 1 else 0) }
-            )
-            CockpitSwitchRow(
-                label = when (lang) {
-                    AppLanguage.AR -> "نغمة لمس الأزرار"
-                    AppLanguage.EN -> "Touch Beep"
-                    AppLanguage.FA -> "صدای لمس کلیدها"
-                },
-                checked = mcuAudio.isBeepEnabled,
-                onCheckedChange = { onSetMcuSoundKey("SYS_BEEP", if (it) 1 else 0) }
-            )
-            SettingsItemDivider()
-            Row(
-                modifier = Modifier.horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                Button(onClick = onRestoreMcuAudio, shape = RoundedCornerShape(10.dp)) {
-                    Text(strings.restoreAudio, fontWeight = FontWeight.SemiBold)
-                }
-                CockpitContrastOutlinedButton(
-                    text = when (lang) {
-                        AppLanguage.AR -> "نغمة اختبار"
-                        AppLanguage.EN -> "Test Beep"
-                        AppLanguage.FA -> "تست بوق"
-                    },
-                    onClick = onTriggerBeep
+            listOf(
+                MediaSourceType.RADIO,
+                MediaSourceType.USB_MUSIC,
+                MediaSourceType.BLUETOOTH_MUSIC,
+                MediaSourceType.AUX
+            ).forEach { source ->
+                CockpitModeTile(
+                    title = mediaSourceLabel(source, lang),
+                    selected = settings.preferredMediaSource == source,
+                    onClick = { onUpdateSettings { it.copy(preferredMediaSource = source) } },
+                    modifier = Modifier.weight(1f).testTag("settings_media_source_${source.name}")
                 )
-                CockpitContrastOutlinedButton(text = strings.soundSettingsLabel, onClick = onOpenFactorySound)
-                CockpitContrastOutlinedButton(text = strings.equalizerLabel, onClick = onOpenFactoryEq)
             }
         }
     }

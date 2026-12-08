@@ -42,7 +42,6 @@ import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.StarBorder
 import androidx.compose.material.icons.filled.Search
-import androidx.compose.material.icons.filled.SmartToy
 import androidx.compose.material.icons.filled.SwapHoriz
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -494,28 +493,6 @@ fun PhoneScreen(
                         ) {
                             Icon(Icons.Filled.CallMade, null, Modifier.size(15.dp)); Text(tr("إعادة", "Redial", "مجدد"))
                         }
-                    }
-                    if (mediaState.btCallPhase != BtCallPhase.OUTGOING_OR_ACTIVE) {
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            OutlinedButton(
-                                onClick = { onCallCommand(PhoneSerialCommand.START_VOICE_ASSISTANT) },
-                                enabled = canControl,
-                                modifier = Modifier.weight(1f).height(32.dp),
-                                contentPadding = PaddingValues(horizontal = 5.dp, vertical = 0.dp)
-                            ) {
-                                Icon(Icons.Filled.SmartToy, null, Modifier.size(14.dp)); Text(tr("المساعد", "Assistant", "دستیار"))
-                            }
-                            OutlinedButton(
-                                onClick = { onCallCommand(PhoneSerialCommand.CANCEL_VOICE_ASSISTANT) },
-                                enabled = canControl,
-                                modifier = Modifier.weight(1f).height(32.dp),
-                                contentPadding = PaddingValues(horizontal = 5.dp, vertical = 0.dp)
-                            ) {
-                                Icon(Icons.Filled.Cancel, null, Modifier.size(13.dp))
-                                Text(tr("إلغاء", "Cancel", "لغو"), maxLines = 1)
-                            }
-    
-                    }
                     }
                 }
             }

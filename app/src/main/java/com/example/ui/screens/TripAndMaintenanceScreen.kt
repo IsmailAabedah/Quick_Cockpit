@@ -987,25 +987,25 @@ private fun MaintenanceTab(
     val editLabel = when (lang) { AppLanguage.AR -> "تعديل"; AppLanguage.EN -> "Edit"; AppLanguage.FA -> "ویرایش" }
     val saveLabel = when (lang) { AppLanguage.AR -> "حفظ"; AppLanguage.EN -> "Save"; AppLanguage.FA -> "ذخیره" }
     val backupLabel = when (lang) {
-        AppLanguage.AR -> if (backupStatus.isConfigured) "تغيير ملف النسخة" else "حفظ نسخة خارجية"
-        AppLanguage.EN -> if (backupStatus.isConfigured) "Change backup file" else "Save external backup"
-        AppLanguage.FA -> if (backupStatus.isConfigured) "تغییر فایل پشتیبان" else "ذخیره نسخه پشتیبان"
+        AppLanguage.AR -> if (backupStatus.isConfigured) "تغيير مجلد النسخ" else "اختيار مجلد خارجي"
+        AppLanguage.EN -> if (backupStatus.isConfigured) "Change backup folder" else "Choose backup folder"
+        AppLanguage.FA -> if (backupStatus.isConfigured) "تغییر پوشه پشتیبان" else "انتخاب پوشه پشتیبان"
     }
     val backupStateText = when {
         backupStatus.errorMessage != null -> when (lang) {
-            AppLanguage.AR -> "تعذر تحديث النسخة الخارجية؛ تحقق من اتصال USB أو صلاحية الملف"
-            AppLanguage.EN -> "External backup could not be updated. Check the USB drive or file permission."
-            AppLanguage.FA -> "به‌روزرسانی نسخه پشتیبان ناموفق بود؛ USB یا مجوز فایل را بررسی کنید."
+            AppLanguage.AR -> "تعذر حفظ نسخة جديدة؛ تحقق من اتصال USB وصلاحية المجلد"
+            AppLanguage.EN -> "Could not save a new backup snapshot. Check the USB drive and folder permission."
+            AppLanguage.FA -> "ذخیره نسخه جدید ناموفق بود؛ USB و مجوز پوشه را بررسی کنید."
         }
         backupStatus.isConfigured -> when (lang) {
-            AppLanguage.AR -> "النسخة الخارجية مفعّلة • تُحدّث تلقائيًا بعد كل تعديل"
-            AppLanguage.EN -> "External backup enabled • updated automatically after changes"
-            AppLanguage.FA -> "نسخه پشتیبان فعال است • پس از هر تغییر خودکار به‌روزرسانی می‌شود"
+            AppLanguage.AR -> "النسخ الخارجية مفعّلة • يحتفظ النظام بآخر 5 نسخ مؤرخة"
+            AppLanguage.EN -> "External backups enabled • the latest 5 dated snapshots are retained"
+            AppLanguage.FA -> "نسخه پشتیبان فعال است • 5 نسخه زمان‌دار اخیر نگهداری می‌شود"
         }
         else -> when (lang) {
-            AppLanguage.AR -> "اختر ملفًا على USB أو في المستندات لحفظ السجلات خارج التطبيق"
-            AppLanguage.EN -> "Choose a file on USB or Documents to keep records outside the app."
-            AppLanguage.FA -> "فایلی در USB یا اسناد انتخاب کنید تا سوابق خارج از برنامه نگهداری شود."
+            AppLanguage.AR -> "اختر مجلدًا على USB أو في المستندات لحفظ نسخ مؤرخة خارج التطبيق"
+            AppLanguage.EN -> "Choose a folder on USB or Documents for dated backups outside the app."
+            AppLanguage.FA -> "پوشه‌ای در USB یا اسناد برای نگهداری نسخه‌های زمان‌دار انتخاب کنید."
         }
     }
 

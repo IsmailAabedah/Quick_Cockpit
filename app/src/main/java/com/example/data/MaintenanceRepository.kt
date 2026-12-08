@@ -10,6 +10,7 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Build
 import android.provider.Settings
+import android.provider.DocumentsContract
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import androidx.room.withTransaction
@@ -30,6 +31,9 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import org.json.JSONArray
 import org.json.JSONObject
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
 data class MaintenanceBackupStatus(
     val isConfigured: Boolean = false,
@@ -39,7 +43,9 @@ data class MaintenanceBackupStatus(
 
 /**
  * Local maintenance ledger, notification scheduler, and portable off-device backup.
- * The selected backup URI is a user-chosen SAF document (for example on USB or Documents).
+ * The selected backup URI is a user-chosen SAF tree (for example on USB or Documents).
+ * Each successful write creates a dated snapshot; the latest five are retained so a failed
+ * write cannot destroy the most recent good backup.
  */
 class MaintenanceRepository(
     private val context: Context,
@@ -60,7 +66,7 @@ class MaintenanceRepository(
     private val reminderMutex = Mutex()
     private val _backupStatus = MutableStateFlow(
         MaintenanceBackupStatus(
-            isConfigured = !backupPreferences.getString(KEY_BACKUP_URI, null).isNullOrBlank(),
+            isConfigured = !backupPreferences.getString(KEY_BACKUP_TREE_URI, null).isNullOrBlank(),
             lastSavedAtMs = backupPreferences.getLong(KEY_BACKUP_LAST_SAVED, 0L).takeIf { it > 0L }
         )
     )
@@ -68,8 +74,11 @@ class MaintenanceRepository(
 
     companion object {
         private const val BACKUP_PREFS = "maintenance_external_backup"
-        private const val KEY_BACKUP_URI = "destination_uri"
+        private const val KEY_BACKUP_TREE_URI = "destination_tree_uri"
         private const val KEY_BACKUP_LAST_SAVED = "last_saved_at_ms"
+        private const val BACKUP_FILE_PREFIX = "QuickCockpit-Maintenance-Backup-"
+        private const val BACKUP_MIME_TYPE = "application/json"
+        private const val MAX_BACKUP_SNAPSHOTS = 5
         private const val BACKUP_FORMAT = "quick-cockpit-maintenance"
         private const val BACKUP_VERSION = 1
         private const val MAX_BACKUP_CHARS = 5_000_000
@@ -397,12 +406,16 @@ class MaintenanceRepository(
     }
 
     suspend fun configureAutoBackup(uri: Uri) {
-        require(uri.scheme == "content") { "Choose a document from the system file picker" }
+        require(uri.scheme == "content" && DocumentsContract.isTreeUri(uri)) {
+            "Choose a folder using the system folder picker"
+        }
+        val treeDocumentId = DocumentsContract.getTreeDocumentId(uri)
+        require(treeDocumentId.isNotBlank()) { "Invalid backup folder" }
         context.contentResolver.takePersistableUriPermission(
             uri,
             Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
         )
-        backupPreferences.edit().putString(KEY_BACKUP_URI, uri.toString()).apply()
+        backupPreferences.edit().putString(KEY_BACKUP_TREE_URI, uri.toString()).apply()
         _backupStatus.value = MaintenanceBackupStatus(isConfigured = true)
         writeAutoBackupIfConfigured()
         if (_backupStatus.value.errorMessage != null) {
@@ -571,33 +584,88 @@ class MaintenanceRepository(
 
     private suspend fun writeAutoBackupIfConfigured() {
         backupMutex.withLock {
-            val uriString = backupPreferences.getString(KEY_BACKUP_URI, null)
-            if (uriString.isNullOrBlank()) {
+            val treeUriString = backupPreferences.getString(KEY_BACKUP_TREE_URI, null)
+            if (treeUriString.isNullOrBlank()) {
                 _backupStatus.value = MaintenanceBackupStatus(isConfigured = false)
                 return
             }
             try {
-                val json = exportBackupJson()
-                val uri = Uri.parse(uriString)
-                val output = context.contentResolver.openOutputStream(uri, "wt")
-                    ?: throw IllegalStateException("Backup file is not writable")
-                output.bufferedWriter(Charsets.UTF_8).use { it.write(json) }
+                val treeUri = Uri.parse(treeUriString)
+                val treeDocumentId = DocumentsContract.getTreeDocumentId(treeUri)
+                val parentUri = DocumentsContract.buildDocumentUriUsingTree(treeUri, treeDocumentId)
                 val now = System.currentTimeMillis()
+                val timeLabel = SimpleDateFormat("yyyyMMdd-HHmmss-SSS", Locale.US).format(Date(now))
+                val fileName = "$BACKUP_FILE_PREFIX$timeLabel.json"
+                val backupUri = DocumentsContract.createDocument(
+                    context.contentResolver,
+                    parentUri,
+                    BACKUP_MIME_TYPE,
+                    fileName
+                ) ?: throw IllegalStateException("Cannot create backup in selected folder")
+
+                try {
+                    val json = exportBackupJson()
+                    val output = context.contentResolver.openOutputStream(backupUri, "w")
+                        ?: throw IllegalStateException("Backup snapshot is not writable")
+                    output.bufferedWriter(Charsets.UTF_8).use { it.write(json) }
+                } catch (writeFailure: Throwable) {
+                    runCatching { DocumentsContract.deleteDocument(context.contentResolver, backupUri) }
+                    throw writeFailure
+                }
+
+                pruneOldBackupSnapshots(treeUri, treeDocumentId)
                 backupPreferences.edit().putLong(KEY_BACKUP_LAST_SAVED, now).apply()
                 _backupStatus.value = MaintenanceBackupStatus(isConfigured = true, lastSavedAtMs = now)
             } catch (t: Throwable) {
                 _backupStatus.value = MaintenanceBackupStatus(
                     isConfigured = true,
                     lastSavedAtMs = backupPreferences.getLong(KEY_BACKUP_LAST_SAVED, 0L).takeIf { it > 0L },
-                    errorMessage = t.message ?: "Backup write failed"
+                    errorMessage = t.message ?: "Backup snapshot failed"
                 )
             }
         }
     }
 
+    /**
+     * Keeps a small rolling set of complete, dated snapshots. Older copies are deleted only
+     * after the newly written snapshot has been closed successfully.
+     */
+    private fun pruneOldBackupSnapshots(treeUri: Uri, treeDocumentId: String) {
+        val childrenUri = DocumentsContract.buildChildDocumentsUriUsingTree(treeUri, treeDocumentId)
+        val snapshots = mutableListOf<Pair<String, String>>()
+        context.contentResolver.query(
+            childrenUri,
+            arrayOf(
+                DocumentsContract.Document.COLUMN_DOCUMENT_ID,
+                DocumentsContract.Document.COLUMN_DISPLAY_NAME
+            ),
+            null,
+            null,
+            null
+        )?.use { cursor ->
+            val idIndex = cursor.getColumnIndex(DocumentsContract.Document.COLUMN_DOCUMENT_ID)
+            val nameIndex = cursor.getColumnIndex(DocumentsContract.Document.COLUMN_DISPLAY_NAME)
+            if (idIndex >= 0 && nameIndex >= 0) {
+                while (cursor.moveToNext()) {
+                    val id = cursor.getString(idIndex) ?: continue
+                    val name = cursor.getString(nameIndex) ?: continue
+                    if (name.startsWith(BACKUP_FILE_PREFIX) && name.endsWith(".json")) {
+                        snapshots += name to id
+                    }
+                }
+            }
+        }
+        snapshots.sortedByDescending { it.first }
+            .drop(MAX_BACKUP_SNAPSHOTS)
+            .forEach { (_, documentId) ->
+                val staleUri = DocumentsContract.buildDocumentUriUsingTree(treeUri, documentId)
+                runCatching { DocumentsContract.deleteDocument(context.contentResolver, staleUri) }
+            }
+    }
+
     private fun refreshBackupStatusFromPreferences() {
         _backupStatus.value = MaintenanceBackupStatus(
-            isConfigured = !backupPreferences.getString(KEY_BACKUP_URI, null).isNullOrBlank(),
+            isConfigured = !backupPreferences.getString(KEY_BACKUP_TREE_URI, null).isNullOrBlank(),
             lastSavedAtMs = backupPreferences.getLong(KEY_BACKUP_LAST_SAVED, 0L).takeIf { it > 0L }
         )
     }

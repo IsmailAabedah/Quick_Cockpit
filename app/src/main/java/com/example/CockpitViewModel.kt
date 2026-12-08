@@ -980,15 +980,15 @@ class CockpitViewModel(application: Application) : AndroidViewModel(application)
     fun configureMaintenanceBackup(uri: Uri) {
         viewModelScope.launch(Dispatchers.IO) {
             runCatching { app.maintenanceRepository.configureAutoBackup(uri) }
-                .onSuccess { _toastMessage.tryEmit("تم حفظ النسخة الخارجية وتفعيل تحديثها تلقائيًا") }
-                .onFailure { _toastMessage.tryEmit("تعذر إنشاء النسخة الاحتياطية: ${it.message ?: "تعذر الوصول إلى الملف"}") }
+                .onSuccess { _toastMessage.tryEmit("تم إعداد مجلد النسخ الخارجية وتفعيل حفظ نسخ مؤرخة تلقائيًا") }
+                .onFailure { _toastMessage.tryEmit("تعذر إعداد النسخ الاحتياطي: ${it.message ?: "تعذر الوصول إلى المجلد"}") }
         }
     }
 
     fun syncMaintenanceBackup() {
         viewModelScope.launch(Dispatchers.IO) {
             runCatching { app.maintenanceRepository.syncAutoBackupNow() }
-                .onSuccess { _toastMessage.tryEmit("تم تحديث النسخة الخارجية") }
+                .onSuccess { _toastMessage.tryEmit("تم إنشاء نسخة احتياطية جديدة") }
                 .onFailure { _toastMessage.tryEmit("تعذر تحديث النسخة: ${it.message ?: "تعذر الوصول إلى الملف"}") }
         }
     }

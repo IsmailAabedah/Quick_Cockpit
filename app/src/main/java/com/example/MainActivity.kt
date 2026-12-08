@@ -328,7 +328,7 @@ fun CockpitRoot(viewModel: CockpitViewModel) {
         if (uri != null) viewModel.importSettingsBackup(uri)
     }
     val maintenanceBackupExportLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.CreateDocument("application/json")
+        contract = ActivityResultContracts.OpenDocumentTree()
     ) { uri ->
         if (uri != null) viewModel.configureMaintenanceBackup(uri)
     }
@@ -569,7 +569,7 @@ fun CockpitRoot(viewModel: CockpitViewModel) {
                                         viewModel.addCustomMaintenanceItem(title, km, days)
                                     },
                                     onCreateMaintenanceBackup = {
-                                        maintenanceBackupExportLauncher.launch("QuickCockpit-Maintenance-Backup.json")
+                                        maintenanceBackupExportLauncher.launch(null)
                                     },
                                     onSyncMaintenanceBackup = { viewModel.syncMaintenanceBackup() },
                                     onRestoreMaintenanceBackup = {

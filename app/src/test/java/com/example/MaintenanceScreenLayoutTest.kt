@@ -27,6 +27,10 @@ class MaintenanceScreenLayoutTest {
 
         composeTestRule.onNodeWithTag("nav_trip").performClick()
         composeTestRule.waitUntil(timeoutMillis = 10_000L) {
+            composeTestRule.onAllNodesWithTag("tab_maintenance").fetchSemanticsNodes().isNotEmpty()
+        }
+        composeTestRule.onNodeWithTag("tab_maintenance").performClick()
+        composeTestRule.waitUntil(timeoutMillis = 10_000L) {
             composeTestRule.onAllNodesWithTag("maintenance_add_button").fetchSemanticsNodes().isNotEmpty()
         }
         composeTestRule.waitForIdle()
@@ -45,7 +49,9 @@ class MaintenanceScreenLayoutTest {
 
         composeTestRule.onNodeWithTag("maintenance_backup_panel").assertIsDisplayed()
         composeTestRule.onNodeWithTag("maintenance_backup_folder").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("maintenance_backup_sync").assertIsDisplayed()
         composeTestRule.onNodeWithTag("maintenance_backup_restore").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("maintenance_factory_reminders").assertIsDisplayed()
 
         composeTestRule.onNodeWithTag("maintenance_add_button").performClick()
         composeTestRule.waitForIdle()

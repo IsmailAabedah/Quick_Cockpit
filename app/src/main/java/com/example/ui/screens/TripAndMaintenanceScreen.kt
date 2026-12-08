@@ -1582,7 +1582,8 @@ private fun MaintenanceTab(
                 ) {
                     CockpitStatusPill(
                         label = "$dueCount $dueLabel",
-                        color = if (dueCount > 0) CockpitColors.StatusWarning else CockpitColors.StatusGood
+                        color = if (dueCount > 0) CockpitColors.StatusWarning else CockpitColors.StatusGood,
+                        modifier = Modifier.testTag("maintenance_due_status")
                     )
                     Spacer(Modifier.weight(1f))
                     OutlinedButton(

@@ -1002,7 +1002,7 @@ private fun FuelLogTab(
 
                         if (sortedFuelLogs.isEmpty()) {
                             Box(
-                                modifier = Modifier.weight(1f).fillMaxWidth(),
+                                modifier = Modifier.weight(1f).fillMaxWidth().testTag("fuel_history_empty_state"),
                                 contentAlignment = Alignment.Center
                             ) {
                                 Column(

@@ -6,7 +6,6 @@ import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.hasTestTag
 import org.junit.Assert.assertTrue
@@ -22,12 +21,10 @@ class MaintenanceScreenLayoutTest {
     @get:Rule
     val composeTestRule = createAndroidComposeRule<MainActivity>()
 
-    @Test
-    fun maintenanceToolbarBackupAndAddDialogFitHeadUnitLayout() {
+    private fun openMaintenanceTab() {
         composeTestRule.waitUntil(timeoutMillis = 10_000L) {
             composeTestRule.onAllNodesWithTag("nav_trip").fetchSemanticsNodes().isNotEmpty()
         }
-
         composeTestRule.onNodeWithTag("nav_trip").performClick()
         composeTestRule.waitUntil(timeoutMillis = 10_000L) {
             composeTestRule.onAllNodesWithTag("tab_maintenance").fetchSemanticsNodes().isNotEmpty()
@@ -37,6 +34,11 @@ class MaintenanceScreenLayoutTest {
             composeTestRule.onAllNodesWithTag("maintenance_add_button").fetchSemanticsNodes().isNotEmpty()
         }
         composeTestRule.waitForIdle()
+    }
+
+    @Test
+    fun maintenanceToolbarBackupAndAddDialogFitHeadUnitLayout() {
+        openMaintenanceTab()
 
         composeTestRule.onNodeWithTag("maintenance_schedule_header").assertIsDisplayed()
         val dueBounds = composeTestRule.onNodeWithTag("maintenance_due_status")
@@ -54,13 +56,8 @@ class MaintenanceScreenLayoutTest {
         composeTestRule.onNodeWithTag("maintenance_backup_folder").assertIsDisplayed()
         composeTestRule.onNodeWithTag("maintenance_backup_sync").assertIsDisplayed()
         composeTestRule.onNodeWithTag("maintenance_backup_restore").assertIsDisplayed()
-        composeTestRule.onNodeWithTag("maintenance_content_list")
-            .performScrollToNode(hasTestTag("maintenance_factory_reminders"))
-        composeTestRule.onNodeWithTag("maintenance_factory_reminders").assertIsDisplayed()
 
-        composeTestRule.onNodeWithTag("maintenance_add_button")
-            .performScrollTo()
-            .performClick()
+        composeTestRule.onNodeWithTag("maintenance_add_button").performClick()
         composeTestRule.waitForIdle()
         composeTestRule.onNodeWithTag("maintenance_form_dialog").assertIsDisplayed()
 
@@ -79,5 +76,14 @@ class MaintenanceScreenLayoutTest {
             "Kilometer and day fields must not overlap",
             kmBounds.right <= daysBounds.left || daysBounds.right <= kmBounds.left
         )
+    }
+
+    @Test
+    fun factoryRemindersCanBeReachedByScrollingTheMaintenanceList() {
+        openMaintenanceTab()
+
+        composeTestRule.onNodeWithTag("maintenance_content_list")
+            .performScrollToNode(hasTestTag("maintenance_factory_reminders"))
+        composeTestRule.onNodeWithTag("maintenance_factory_reminders").assertIsDisplayed()
     }
 }

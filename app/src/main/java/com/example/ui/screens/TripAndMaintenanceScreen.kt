@@ -1015,33 +1015,35 @@ private fun MaintenanceTab(
         contentPadding = PaddingValues(bottom = 8.dp)
     ) {
         item {
-            CockpitGlassCard(contentPadding = metrics.cardPadding) {
-                CockpitSectionHeader(
-                    title = strings.factoryRemindersTitle,
-                    badge = "${factoryReminders.size}",
-                    badgeColor = CockpitColors.StatusInfo
-                )
-                Spacer(Modifier.height(4.dp))
-                if (factoryReminders.isEmpty()) {
-                    Text(noFactoryRemindersMsg, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                } else {
-                    factoryReminders.forEach { reminder ->
-                        val title = strings.maintNames[reminder.labelKey] ?: reminder.labelKey
-                        val remaining = reminder.remainingKm?.let {
-                            when (lang) {
-                                AppLanguage.AR -> if (it <= 0) "متأخر ${kotlin.math.abs(it)} كم" else "متبقي ${it} كم"
-                                AppLanguage.EN -> if (it <= 0) "Overdue ${kotlin.math.abs(it)} km" else "${it} km remaining"
-                                AppLanguage.FA -> if (it <= 0) "${kotlin.math.abs(it)} کیلومتر عقب‌افتاده" else "${it} کیلومتر مانده"
-                            }
-                        } ?: strings.unavailable
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween
-                        ) {
-                            Text(title, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            Text("${reminder.targetIntervalKm} km • ${remaining}", color = CockpitColors.StatusInfo)
-                        }
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    val dueLabel = when (lang) {
+                        AppLanguage.AR -> "قريب أو مستحق"
+                        AppLanguage.EN -> "due / soon"
+                        AppLanguage.FA -> "نزدیک / سررسید"
                     }
+                    CockpitSectionHeader(
+                        title = strings.maintenanceTitle,
+                        badge = "$dueCount $dueLabel",
+                        badgeColor = if (dueCount > 0) CockpitColors.StatusWarning else CockpitColors.StatusGood,
+                        modifier = Modifier.testTag("maintenance_schedule_header")
+                    )
+                }
+                OutlinedButton(
+                    onClick = { showAddDialog = true },
+                    contentPadding = PaddingValues(horizontal = 9.dp, vertical = 3.dp)
+                ) {
+                    Icon(Icons.Filled.Add, null, Modifier.size(15.dp))
+                    Spacer(Modifier.width(3.dp))
+                    Text(when (lang) {
+                        AppLanguage.AR -> "إضافة بند"
+                        AppLanguage.EN -> "Add item"
+                        AppLanguage.FA -> "افزودن مورد"
+                    })
                 }
             }
         }
@@ -1138,35 +1140,33 @@ private fun MaintenanceTab(
         }
 
         item {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    val dueLabel = when (lang) {
-                        AppLanguage.AR -> "قريب أو مستحق"
-                        AppLanguage.EN -> "due / soon"
-                        AppLanguage.FA -> "نزدیک / سررسید"
+            CockpitGlassCard(contentPadding = metrics.cardPadding) {
+                CockpitSectionHeader(
+                    title = strings.factoryRemindersTitle,
+                    badge = "${factoryReminders.size}",
+                    badgeColor = CockpitColors.StatusInfo
+                )
+                Spacer(Modifier.height(4.dp))
+                if (factoryReminders.isEmpty()) {
+                    Text(noFactoryRemindersMsg, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                } else {
+                    factoryReminders.forEach { reminder ->
+                        val title = strings.maintNames[reminder.labelKey] ?: reminder.labelKey
+                        val remaining = reminder.remainingKm?.let {
+                            when (lang) {
+                                AppLanguage.AR -> if (it <= 0) "متأخر ${kotlin.math.abs(it)} كم" else "متبقي ${it} كم"
+                                AppLanguage.EN -> if (it <= 0) "Overdue ${kotlin.math.abs(it)} km" else "${it} km remaining"
+                                AppLanguage.FA -> if (it <= 0) "${kotlin.math.abs(it)} کیلومتر عقب‌افتاده" else "${it} کیلومتر مانده"
+                            }
+                        } ?: strings.unavailable
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Text(title, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text("${reminder.targetIntervalKm} km • ${remaining}", color = CockpitColors.StatusInfo)
+                        }
                     }
-                    CockpitSectionHeader(
-                        title = strings.maintenanceTitle,
-                        badge = "$dueCount $dueLabel",
-                        badgeColor = if (dueCount > 0) CockpitColors.StatusWarning else CockpitColors.StatusGood,
-                        modifier = Modifier.testTag("maintenance_schedule_header")
-                    )
-                }
-                OutlinedButton(
-                    onClick = { showAddDialog = true },
-                    contentPadding = PaddingValues(horizontal = 9.dp, vertical = 3.dp)
-                ) {
-                    Icon(Icons.Filled.Add, null, Modifier.size(15.dp))
-                    Spacer(Modifier.width(3.dp))
-                    Text(when (lang) {
-                        AppLanguage.AR -> "إضافة بند"
-                        AppLanguage.EN -> "Add item"
-                        AppLanguage.FA -> "افزودن مورد"
-                    })
                 }
             }
         }

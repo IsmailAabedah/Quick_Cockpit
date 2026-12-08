@@ -451,12 +451,16 @@ class CockpitViewModel(application: Application) : AndroidViewModel(application)
 
     fun applyEqPreset(preset: AudioEqPreset) {
         viewModelScope.launch(Dispatchers.IO) {
-            app.settingsRepository.update { it.copy(audioEqPreset = preset) }
-            if (preset != AudioEqPreset.CUSTOM) {
-                val ok = app.mcuRepository.applyEqPreset(preset)
-                if (!ok) {
-                    _toastMessage.tryEmit(currentStrings().toastAudioUnavailable)
-                }
+            if (preset == AudioEqPreset.CUSTOM) {
+                app.settingsRepository.update { it.copy(audioEqPreset = AudioEqPreset.CUSTOM) }
+                return@launch
+            }
+
+            val applied = app.mcuRepository.applyEqPreset(preset)
+            if (applied) {
+                app.settingsRepository.update { it.copy(audioEqPreset = preset) }
+            } else {
+                _toastMessage.tryEmit(currentStrings().toastAudioUnavailable)
             }
         }
     }

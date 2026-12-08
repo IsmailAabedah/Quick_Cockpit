@@ -1380,7 +1380,9 @@ private fun MaintenanceTab(
             SimpleDateFormat("yyyy-MM-dd", Locale.US).apply { isLenient = false }
                 .parse(serviceDateText.trim())?.time
         }.getOrNull()
-        val serviceDateValid = parsedServiceDateMs != null && parsedServiceDateMs > 0L
+        val serviceDateValid = parsedServiceDateMs != null &&
+            parsedServiceDateMs > 0L &&
+            parsedServiceDateMs <= System.currentTimeMillis()
         val odometerValid = serviceOdoText.isBlank() ||
             (serviceOdoText.toDoubleOrNull()?.let { it.isFinite() && it >= 0.0 } == true)
         val costValid = serviceCostText.isBlank() ||

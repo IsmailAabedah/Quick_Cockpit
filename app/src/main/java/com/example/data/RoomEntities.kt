@@ -1,5 +1,6 @@
 package com.example.data
 
+import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.Index
 import androidx.room.PrimaryKey
@@ -46,7 +47,7 @@ data class MaintenanceEntity(
     val intervalDays: Int?, // null = unconfigured
     val lastServiceOdoKm: Double?,
     val lastServiceDateMs: Long?,
-    val notificationsEnabled: Boolean = true,
+    @ColumnInfo(defaultValue = "1") val notificationsEnabled: Boolean = true,
     val lastNotificationCycleKey: String? = null,
     val notes: String = ""
 )

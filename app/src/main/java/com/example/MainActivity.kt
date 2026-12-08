@@ -78,6 +78,7 @@ class MainActivity : ComponentActivity() {
 
     companion object {
         const val EXTRA_OPEN_USB_MEDIA = "com.example.extra.OPEN_USB_MEDIA"
+        const val EXTRA_OPEN_MAINTENANCE = "com.example.extra.OPEN_MAINTENANCE"
     }
 
     private val viewModel: CockpitViewModel by viewModels()
@@ -85,6 +86,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         handleUsbMediaInsertionIntent(intent)
+        handleMaintenanceNotificationIntent(intent)
         enableEdgeToEdge()
         setContent {
             CockpitRoot(viewModel = viewModel)
@@ -149,6 +151,7 @@ class MainActivity : ComponentActivity() {
         super.onNewIntent(intent)
         setIntent(intent)
         handleUsbMediaInsertionIntent(intent)
+        handleMaintenanceNotificationIntent(intent)
         if (intent.action == Intent.ACTION_MAIN && intent.hasCategory(Intent.CATEGORY_HOME)) {
             viewModel.navigateTo(CockpitRoute.DASHBOARD)
         }
@@ -158,6 +161,13 @@ class MainActivity : ComponentActivity() {
         if (intent?.getBooleanExtra(EXTRA_OPEN_USB_MEDIA, false) == true) {
             intent.removeExtra(EXTRA_OPEN_USB_MEDIA)
             viewModel.openUsbMediaAfterInsertion()
+        }
+    }
+
+    private fun handleMaintenanceNotificationIntent(intent: Intent?) {
+        if (intent?.getBooleanExtra(EXTRA_OPEN_MAINTENANCE, false) == true) {
+            intent.removeExtra(EXTRA_OPEN_MAINTENANCE)
+            viewModel.navigateTo(CockpitRoute.TRIP_MAINTENANCE)
         }
     }
 }
@@ -171,6 +181,18 @@ fun CockpitRoot(viewModel: CockpitViewModel) {
             ContextCompat.checkSelfPermission(permissionContext, Manifest.permission.ACCESS_FINE_LOCATION) ==
                 PackageManager.PERMISSION_GRANTED
         )
+    }
+    var hasNotificationPermission by remember {
+        androidx.compose.runtime.mutableStateOf(
+            android.os.Build.VERSION.SDK_INT < 33 ||
+                ContextCompat.checkSelfPermission(permissionContext, Manifest.permission.POST_NOTIFICATIONS) ==
+                PackageManager.PERMISSION_GRANTED
+        )
+    }
+    val notificationPermissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        hasNotificationPermission = granted
     }
     val gpsPermissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission()
@@ -193,6 +215,8 @@ fun CockpitRoot(viewModel: CockpitViewModel) {
     val zeroToHundredMs by viewModel.zeroToHundredMs.collectAsStateWithLifecycle()
     val zeroToHundredState by viewModel.zeroToHundredState.collectAsStateWithLifecycle()
     val maintenanceItems by viewModel.maintenanceItems.collectAsStateWithLifecycle()
+    val maintenanceHistory by viewModel.maintenanceHistory.collectAsStateWithLifecycle()
+    val maintenanceBackupStatus by viewModel.maintenanceBackupStatus.collectAsStateWithLifecycle()
     val factoryReminders by viewModel.factoryReminders.collectAsStateWithLifecycle()
     val activeAlerts by viewModel.activeAlerts.collectAsStateWithLifecycle()
     val radioFavorites by viewModel.radioFavorites.collectAsStateWithLifecycle()
@@ -302,6 +326,16 @@ fun CockpitRoot(viewModel: CockpitViewModel) {
         contract = ActivityResultContracts.OpenDocument()
     ) { uri ->
         if (uri != null) viewModel.importSettingsBackup(uri)
+    }
+    val maintenanceBackupExportLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocumentTree()
+    ) { uri ->
+        if (uri != null) viewModel.configureMaintenanceBackup(uri)
+    }
+    val maintenanceBackupImportLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri != null) viewModel.restoreMaintenanceBackup(uri)
     }
 
     BackHandler(enabled = screensaverVisible || currentRoute != CockpitRoute.DASHBOARD) {
@@ -504,6 +538,14 @@ fun CockpitRoot(viewModel: CockpitViewModel) {
                                     tpmsHistory = tpmsHistory,
                                     fuelLogs = fuelLogs,
                                     maintenanceItems = maintenanceItems,
+                                    maintenanceHistory = maintenanceHistory,
+                                    maintenanceBackupStatus = maintenanceBackupStatus,
+                                    notificationsPermissionGranted = hasNotificationPermission,
+                                    onRequestNotificationPermission = {
+                                        if (android.os.Build.VERSION.SDK_INT >= 33) {
+                                            notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                                        }
+                                    },
                                     factoryReminders = factoryReminders,
                                     zeroToHundredMs = zeroToHundredMs,
                                     zeroToHundredState = zeroToHundredState,
@@ -519,7 +561,20 @@ fun CockpitRoot(viewModel: CockpitViewModel) {
                                     onUpdateFuelLogFullTank = { id, full -> viewModel.updateFuelLogFullTank(id, full) },
                                     onDeleteFuelLog = { viewModel.deleteFuelLog(it) },
                                     onUpdateMaintenance = { viewModel.updateMaintenanceItem(it) },
-                                    onMarkServiced = { viewModel.markMaintenanceServiced(it) }
+                                    onToggleMaintenanceNotifications = { viewModel.toggleMaintenanceNotifications(it) },
+                                    onRecordMaintenanceService = { item, date, odo, cost, workshop, notes ->
+                                        viewModel.recordMaintenanceService(item, date, odo, cost, workshop, notes)
+                                    },
+                                    onAddCustomMaintenance = { title, km, days ->
+                                        viewModel.addCustomMaintenanceItem(title, km, days)
+                                    },
+                                    onCreateMaintenanceBackup = {
+                                        maintenanceBackupExportLauncher.launch(null)
+                                    },
+                                    onSyncMaintenanceBackup = { viewModel.syncMaintenanceBackup() },
+                                    onRestoreMaintenanceBackup = {
+                                        maintenanceBackupImportLauncher.launch(arrayOf("application/json", "text/plain", "*/*"))
+                                    }
                                 )
 
                                 CockpitRoute.PHONE -> PhoneScreen(

@@ -52,14 +52,50 @@ interface MaintenanceDao {
     @Query("SELECT * FROM maintenance_items ORDER BY sortOrder ASC")
     fun observeAll(): Flow<List<MaintenanceEntity>>
 
+    @Query("SELECT * FROM maintenance_items ORDER BY sortOrder ASC")
+    suspend fun getAll(): List<MaintenanceEntity>
+
+    @Query("SELECT * FROM maintenance_items WHERE id = :id LIMIT 1")
+    suspend fun getById(id: Long): MaintenanceEntity?
+
     @Query("SELECT COUNT(*) FROM maintenance_items")
     suspend fun count(): Int
+
+    @Query("SELECT COALESCE(MAX(sortOrder), 0) + 1 FROM maintenance_items")
+    suspend fun nextSortOrder(): Int
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insert(item: MaintenanceEntity): Long
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertAll(items: List<MaintenanceEntity>)
 
     @Update
     suspend fun update(item: MaintenanceEntity)
+
+    @Query("DELETE FROM maintenance_items")
+    suspend fun deleteAll()
+}
+
+@Dao
+interface MaintenanceHistoryDao {
+    @Query("SELECT * FROM maintenance_history ORDER BY servicedAtMs DESC LIMIT 2000")
+    fun observeAll(): Flow<List<MaintenanceHistoryEntity>>
+
+    @Query("SELECT * FROM maintenance_history ORDER BY servicedAtMs DESC")
+    suspend fun getAll(): List<MaintenanceHistoryEntity>
+
+    @Query("SELECT * FROM maintenance_history WHERE maintenanceItemId = :itemId ORDER BY servicedAtMs DESC")
+    suspend fun getForItem(itemId: Long): List<MaintenanceHistoryEntity>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insert(entry: MaintenanceHistoryEntity): Long
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertAll(entries: List<MaintenanceHistoryEntity>)
+
+    @Query("DELETE FROM maintenance_history")
+    suspend fun deleteAll()
 }
 
 @Dao
@@ -170,6 +206,7 @@ interface AppPreferenceDao {
         TripEntity::class,
         FuelLogEntity::class,
         MaintenanceEntity::class,
+        MaintenanceHistoryEntity::class,
         AlertHistoryEntity::class,
         RadioFavoriteEntity::class,
         CustomStreamEntity::class,
@@ -178,13 +215,14 @@ interface AppPreferenceDao {
         AppPreferenceEntity::class,
         TpmsHistoryEntity::class
     ],
-    version = 3,
+    version = 4,
     exportSchema = false
 )
 abstract class AppDatabase : RoomDatabase() {
     abstract fun tripDao(): TripDao
     abstract fun fuelLogDao(): FuelLogDao
     abstract fun maintenanceDao(): MaintenanceDao
+    abstract fun maintenanceHistoryDao(): MaintenanceHistoryDao
     abstract fun alertHistoryDao(): AlertHistoryDao
     abstract fun radioFavoriteDao(): RadioFavoriteDao
     abstract fun customStreamDao(): CustomStreamDao
@@ -224,6 +262,44 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        val MIGRATION_3_4 = object : androidx.room.migration.Migration(3, 4) {
+            override fun migrate(db: androidx.sqlite.db.SupportSQLiteDatabase) {
+                db.execSQL(
+                    "ALTER TABLE maintenance_items ADD COLUMN notificationsEnabled INTEGER NOT NULL DEFAULT 1"
+                )
+                db.execSQL(
+                    "ALTER TABLE maintenance_items ADD COLUMN lastNotificationCycleKey TEXT"
+                )
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS maintenance_history (" +
+                        "id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+                        "maintenanceItemId INTEGER NOT NULL, " +
+                        "titleSnapshot TEXT NOT NULL, " +
+                        "servicedAtMs INTEGER NOT NULL, " +
+                        "odometerKm REAL, " +
+                        "cost REAL, " +
+                        "workshop TEXT NOT NULL, " +
+                        "notes TEXT NOT NULL)"
+                )
+                db.execSQL(
+                    "CREATE INDEX IF NOT EXISTS index_maintenance_history_maintenanceItemId " +
+                        "ON maintenance_history(maintenanceItemId)"
+                )
+                db.execSQL(
+                    "CREATE INDEX IF NOT EXISTS index_maintenance_history_servicedAtMs " +
+                        "ON maintenance_history(servicedAtMs)"
+                )
+                // Preserve the one known last-service record from pre-ledger database versions.
+                db.execSQL(
+                    "INSERT INTO maintenance_history " +
+                        "(maintenanceItemId, titleSnapshot, servicedAtMs, odometerKm, cost, workshop, notes) " +
+                        "SELECT id, CASE WHEN customTitle != '' THEN customTitle ELSE titleKey END, " +
+                        "lastServiceDateMs, lastServiceOdoKm, NULL, '', '' " +
+                        "FROM maintenance_items WHERE lastServiceDateMs IS NOT NULL AND lastServiceDateMs > 0"
+                )
+            }
+        }
+
         fun getInstance(context: Context): AppDatabase {
             return INSTANCE ?: synchronized(this) {
                 INSTANCE ?: Room.databaseBuilder(
@@ -231,7 +307,7 @@ abstract class AppDatabase : RoomDatabase() {
                     AppDatabase::class.java,
                     "quick_cockpit.db"
                 )
-                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
+                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
                     .fallbackToDestructiveMigration(false)
                     .build()
                     .also { INSTANCE = it }

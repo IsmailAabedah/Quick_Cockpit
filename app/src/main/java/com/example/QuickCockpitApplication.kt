@@ -111,7 +111,7 @@ class QuickCockpitApplication : Application() {
         TripRepository(database.tripDao(), database.fuelLogDao(), appScope)
     }
     val maintenanceRepository by lazy {
-        MaintenanceRepository(this, database.maintenanceDao(), appScope)
+        MaintenanceRepository(this, database, appScope)
     }
     val weatherRepository by lazy { WeatherRepository(this) }
 

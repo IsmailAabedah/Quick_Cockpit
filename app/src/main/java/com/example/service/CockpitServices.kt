@@ -616,7 +616,7 @@ class UsbEjectGuardService : Service() {
                     it.size >= CanSignalDecoder.FRAME_HEADER_BYTES + 8
                 }
                 val doorBytes = snapshot.frames[564]?.takeIf {
-                    it.size >= CanSignalDecoder.FRAME_HEADER_BYTES + 6
+                    it.size >= CanSignalDecoder.FRAME_HEADER_BYTES + 8
                 }
 
                 val powerFrame = powerBytes?.let {

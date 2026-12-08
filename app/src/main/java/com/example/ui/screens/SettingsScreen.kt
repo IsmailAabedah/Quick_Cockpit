@@ -25,6 +25,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.DirectionsCar
 import androidx.compose.material.icons.filled.Language
+import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.Navigation
 import androidx.compose.material.icons.filled.NotificationsActive
 import androidx.compose.material.icons.filled.Palette
@@ -55,6 +56,7 @@ import androidx.compose.ui.unit.dp
 import com.example.alerts.ArabicAudioClip
 import com.example.alerts.ArabicTtsStatus
 import com.example.model.AppInfo
+import com.example.model.AppLanguage
 import com.example.model.DashboardLayoutType
 import com.example.model.GaugeStyle
 import com.example.model.LauncherSettings

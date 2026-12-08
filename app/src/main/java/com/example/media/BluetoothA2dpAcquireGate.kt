@@ -21,6 +21,7 @@ internal class BluetoothA2dpAcquireGate {
     private var generation: Long = 0L
     private var inProgress: Boolean = false
     private var failedForCurrentSession: Boolean = false
+    private var lastObservedSourceId: Int? = null
 
     @Synchronized
     fun begin(currentSourceId: Int, retryFailedAttempt: Boolean): Decision {
@@ -54,8 +55,13 @@ internal class BluetoothA2dpAcquireGate {
     }
 
     @Synchronized
-    fun onSourceChanged(sourceId: Int) {
-        if (sourceId in SESSION_RESET_SOURCE_IDS) {
+    fun onSourceObserved(sourceId: Int) {
+        val previousSourceId = lastObservedSourceId
+        lastObservedSourceId = sourceId
+        if (previousSourceId != null &&
+            previousSourceId != sourceId &&
+            sourceId in SESSION_RESET_SOURCE_IDS
+        ) {
             resetLocked()
         }
     }
@@ -69,6 +75,7 @@ internal class BluetoothA2dpAcquireGate {
         generation += 1L
         inProgress = false
         failedForCurrentSession = false
+        lastObservedSourceId = null
     }
 
     private companion object {

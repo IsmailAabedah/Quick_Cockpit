@@ -27,6 +27,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.OpenInNew
 import androidx.compose.material.icons.filled.Bluetooth
+import androidx.compose.material.icons.filled.ArrowBack
+import androidx.compose.material.icons.filled.Equalizer
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.PhoneAndroid
@@ -68,9 +70,11 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.data.RadioFavoriteEntity
 import com.example.model.AppLanguage
+import com.example.model.AudioEqPreset
 import com.example.model.LauncherSettings
 import com.example.model.MediaSourceType
 import com.example.model.MediaState
+import com.example.model.McuAudioSettings
 import com.example.model.UsbTrackItem
 import com.example.model.VehicleState
 import com.example.ui.components.CockpitAnimatedContent
@@ -124,6 +128,13 @@ fun MediaHubScreen(
     onOpenFactoryPicture: () -> Unit,
     onOpenFactoryAux: () -> Unit,
     onLaunchEasyConnected: (Int) -> Unit,
+    mcuAudio: McuAudioSettings,
+    onSetMcuSoundKey: (String, Int) -> Unit,
+    onApplyEqPreset: (AudioEqPreset) -> Unit,
+    onRestoreMcuAudio: () -> Unit,
+    onTriggerBeep: () -> Unit,
+    onOpenFactorySound: () -> Unit,
+    onOpenFactoryEq: () -> Unit,
     modifier: Modifier = Modifier,
     forceUsbMediaTab: Boolean = false,
     onBtMuteToggle: () -> Unit = {},
@@ -142,6 +153,7 @@ fun MediaHubScreen(
     var entrySourceApplied by remember(forceUsbMediaTab) {
         mutableStateOf(forceUsbMediaTab)
     }
+    var audioPanelVisible by remember(forceUsbMediaTab) { mutableStateOf(false) }
     val lang = settings.language
     val metrics = LocalCockpitMetrics.current
     val linkActive = mediaState.easyConnLinkActive || mediaState.easyConnMirrorActive

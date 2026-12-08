@@ -18,7 +18,6 @@ import android.system.OsConstants
 import java.io.FileDescriptor
 import java.nio.charset.StandardCharsets
 import java.util.concurrent.Executors
-import java.util.concurrent.atomic.AtomicBoolean
 import android.view.KeyEvent
 import androidx.core.content.ContextCompat
 import com.example.model.AdapterHealth
@@ -163,7 +162,6 @@ class BluetoothRepository(
     private var configuredRoutes = BtButtonRoutes()
 
     private val a2dpAcquireGate = BluetoothA2dpAcquireGate()
-    private val a2dpAcquireSelectionPending = AtomicBoolean(false)
 
     private val receiver = object : BroadcastReceiver() {
         override fun onReceive(ctx: Context?, intent: Intent?) {
@@ -492,22 +490,10 @@ class BluetoothRepository(
     }
 
     fun acquireA2dpSource(retryFailedAttempt: Boolean = false) {
-        if (!a2dpAcquireSelectionPending.compareAndSet(false, true)) {
-            diagnostics.log("BluetoothRepository", "INFO", "Ignored duplicate A2DP source-selection request while another request is pending")
-            return
-        }
-
-        val job = scope.launch(ioDispatcher) {
-            try {
-                commandMutex.withLock {
-                    ensureBtSourceWithHandshake(retryFailedAttempt)
-                }
-            } finally {
-                a2dpAcquireSelectionPending.set(false)
+        scope.launch(ioDispatcher) {
+            commandMutex.withLock {
+                ensureBtSourceWithHandshake(retryFailedAttempt)
             }
-        }
-        job.invokeOnCompletion {
-            a2dpAcquireSelectionPending.set(false)
         }
     }
 

@@ -71,10 +71,11 @@ class PhoneScreenPolicyTest {
             PhoneFavorite(2L, "Mariam", "021445566")
         )
 
-        assertTrue(isPhoneFavoriteNumberDuplicate(favorites, "09121234567"))
-        assertFalse(isPhoneFavoriteNumberDuplicate(favorites, "+989121234567", editingFavoriteId = 1L))
+        assertTrue(isPhoneFavoriteNumberDuplicate(favorites, "+98 912-123-4567"))
+        assertFalse(isPhoneFavoriteNumberDuplicate(favorites, "+98 (912) 123-4567", editingFavoriteId = 1L))
         assertTrue(isPhoneFavoriteNumberDuplicate(favorites, "021 445 566", editingFavoriteId = 1L))
         assertFalse(isPhoneFavoriteNumberDuplicate(favorites, "09125550000", editingFavoriteId = 1L))
+        assertFalse(isPhoneFavoriteNumberDuplicate(favorites, "invalid", editingFavoriteId = 1L))
     }
 
     @Test

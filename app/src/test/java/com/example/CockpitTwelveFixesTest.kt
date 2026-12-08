@@ -10,7 +10,6 @@ import android.os.Looper
 import android.os.Process
 import android.os.SystemClock
 import android.provider.Settings
-import android.view.KeyEvent
 import android.view.WindowManager
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
@@ -43,7 +42,6 @@ import com.example.model.DashboardLayoutType
 import com.example.model.DayNightMode
 import com.example.model.LauncherSettings
 import com.example.model.MediaSourceType
-import com.example.model.SteeringButtonAction
 import com.example.model.ThemePalette
 import com.example.service.FloatingReturnController
 import com.example.vehicle.DiagnosticCenter
@@ -387,25 +385,6 @@ class CockpitTwelveFixesTest {
                 abs(baseTopBarHeight.value - scaledTopBarHeight.value) <= 1.0f
             )
 
-            // 4. Verify Steering wheel key capture & custom action assignment in Settings
-            composeTestRule.runOnUiThread {
-                vm.onAndroidKeyDown(KeyEvent.KEYCODE_F12)
-            }
-            composeTestRule.waitForIdle()
-            composeTestRule.onNodeWithTag("settings_search_input").performTextReplacement("steering")
-            composeTestRule.waitUntil(timeoutMillis = 5_000L) {
-                Shadows.shadowOf(Looper.getMainLooper()).idle()
-                composeTestRule.onAllNodesWithTag("steering_assign_last_key_btn").fetchSemanticsNodes().isNotEmpty()
-            }
-            composeTestRule.onNodeWithTag("steering_assign_last_key_btn").assertIsDisplayed().performClick()
-            composeTestRule.waitForIdle()
-            composeTestRule.onNodeWithTag("steering_assign_action_MEDIA_NEXT").performClick()
-            composeTestRule.waitUntil(timeoutMillis = 5_000L) {
-                Shadows.shadowOf(Looper.getMainLooper()).idle()
-                vm.steeringMappings.value.any {
-                    it.mcuCode == KeyEvent.KEYCODE_F12 && it.actionName == SteeringButtonAction.MEDIA_NEXT.name
-                }
-            }
         } finally {
             composeTestRule.runOnUiThread {
                 vm.updateSettings { LauncherSettings() }

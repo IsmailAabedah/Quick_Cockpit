@@ -400,6 +400,41 @@ class CockpitUiRedesignTest {
 
     }
     @Test
+    fun audioControlCenterFitsCompactHeadUnitAndUsesTheVehicleZeroToThirtyScale() {
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("nav_media").assertIsDisplayed().performClick()
+        composeTestRule.waitUntil(timeoutMillis = 5_000L) {
+            Shadows.shadowOf(Looper.getMainLooper()).idle()
+            composeTestRule.onAllNodesWithTag("media_audio_open_button").fetchSemanticsNodes().isNotEmpty()
+        }
+
+        composeTestRule.onNodeWithTag("media_audio_open_button").assertIsDisplayed().performClick()
+        composeTestRule.waitForIdle()
+
+        composeTestRule.onNodeWithTag("audio_control_screen").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("audio_master_volume_card").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("audio_master_volume_slider").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("audio_master_volume_max_label")
+            .assertIsDisplayed()
+            .assertTextContains("30")
+        composeTestRule.onNodeWithTag("audio_eq_presets_card").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("audio_eq_preset_STANDARD").assertIsDisplayed()
+
+        composeTestRule.onNodeWithTag("audio_equalizer_card").performScrollTo().assertIsDisplayed()
+        composeTestRule.onNodeWithTag("audio_eq_bass_slider").performScrollTo().assertIsDisplayed()
+        composeTestRule.onNodeWithTag("audio_eq_mid_slider").performScrollTo().assertIsDisplayed()
+        composeTestRule.onNodeWithTag("audio_eq_treble_slider").performScrollTo().assertIsDisplayed()
+        composeTestRule.onNodeWithTag("audio_balance_slider").performScrollTo().assertIsDisplayed()
+        composeTestRule.onNodeWithTag("audio_fade_slider").performScrollTo().assertIsDisplayed()
+
+        composeTestRule.onNodeWithTag("audio_advanced_toggle").performScrollTo().assertIsDisplayed()
+        composeTestRule.onNodeWithTag("media_audio_back_button").assertIsDisplayed().performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("media_tab_radio").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("audio_control_screen").assertDoesNotExist()
+    }
+
+    @Test
     fun radioTunerUsesVerticalSplitAndShowsRefinedControlsOnCompactHeadUnit() {
         composeTestRule.waitForIdle()
         composeTestRule.onNodeWithTag("nav_media").performClick()

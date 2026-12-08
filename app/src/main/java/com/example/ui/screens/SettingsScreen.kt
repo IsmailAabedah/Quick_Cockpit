@@ -24,7 +24,6 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.DirectionsCar
-import androidx.compose.material.icons.filled.Equalizer
 import androidx.compose.material.icons.filled.Language
 import androidx.compose.material.icons.filled.Navigation
 import androidx.compose.material.icons.filled.NotificationsActive
@@ -56,11 +55,9 @@ import androidx.compose.ui.unit.dp
 import com.example.alerts.ArabicAudioClip
 import com.example.alerts.ArabicTtsStatus
 import com.example.model.AppInfo
-import com.example.model.AudioEqPreset
 import com.example.model.DashboardLayoutType
 import com.example.model.GaugeStyle
 import com.example.model.LauncherSettings
-import com.example.model.McuAudioSettings
 import com.example.model.ThemePalette
 import com.example.ui.components.CockpitGlassCard
 import com.example.ui.components.LocalCockpitMetrics

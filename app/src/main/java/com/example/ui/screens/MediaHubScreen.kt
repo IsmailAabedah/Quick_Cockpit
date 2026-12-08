@@ -115,8 +115,7 @@ fun MediaHubScreen(
     onBtNext: () -> Unit = onNext,
     onBtPrev: () -> Unit = onPrev,
     onTuneFm: (Int) -> Unit,
-    onTuneAmExperimental: (Int) -> Unit,
-    onToggleRadioScan: (Boolean) -> Unit,
+    onTuneAm: (Int) -> Unit,
     onSaveRadioFavorite: (Int, Int, String) -> Unit,
     onDeleteRadioFavorite: (Long) -> Unit,
     onOpenFactoryRadio: () -> Unit,
@@ -371,7 +370,6 @@ fun MediaHubScreen(
                         onTuneAmExperimental = onTuneAmExperimental,
                         onSeekNext = onNext,
                         onSeekPrev = onPrev,
-                        onToggleScan = onToggleRadioScan,
                         onSaveFav = onSaveRadioFavorite,
                         onDeleteFav = onDeleteRadioFavorite,
                         onOpenFactory = onOpenFactoryRadio
@@ -431,7 +429,6 @@ private fun RadioTab(
     onTuneAmExperimental: (Int) -> Unit,
     onSeekNext: () -> Unit,
     onSeekPrev: () -> Unit,
-    onToggleScan: (Boolean) -> Unit,
     onSaveFav: (Int, Int, String) -> Unit,
     onDeleteFav: (Long) -> Unit,
     onOpenFactory: () -> Unit
@@ -753,14 +750,12 @@ private fun RadioTab(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(5.dp)
                 ) {
-                    if (settings.experimentalAmRdsEnabled) {
-                        OutlinedButton(
-                            onClick = onSeekPrev,
-                            modifier = Modifier.weight(1f).height(if (compact) 32.dp else 39.dp).testTag("radio_seek_previous_button"),
-                            contentPadding = PaddingValues(horizontal = 3.dp, vertical = 2.dp)
-                        ) {
-                            Text(prevLabel, style = MaterialTheme.typography.labelSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        }
+                    OutlinedButton(
+                        onClick = onSeekPrev,
+                        modifier = Modifier.weight(1f).height(if (compact) 32.dp else 39.dp).testTag("radio_seek_previous_button"),
+                        contentPadding = PaddingValues(horizontal = 3.dp, vertical = 2.dp)
+                    ) {
+                        Text(prevLabel, style = MaterialTheme.typography.labelSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                     if (active) {
                         OutlinedButton(

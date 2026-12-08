@@ -530,7 +530,6 @@ private fun TripMetricTile(
 }
 
 @Composable
-@Composable
 private fun FuelLogTab(
     currentOdoKm: Double?,
     fuelLogs: List<FuelLogEntity>,
@@ -1411,11 +1410,6 @@ private fun FuelLogHistoryCard(
 
 @Composable
 private fun FuelConsumptionTrendChart(
-    readings: List<FuelConsumptionReading>,
-    increaseDetected: Boolean,
-    modifier: Modifier = Modifier
-) {
-(
     readings: List<FuelConsumptionReading>,
     increaseDetected: Boolean,
     modifier: Modifier = Modifier

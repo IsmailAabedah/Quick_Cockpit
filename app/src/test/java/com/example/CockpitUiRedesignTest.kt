@@ -419,7 +419,7 @@ class CockpitUiRedesignTest {
         composeTestRule.onNodeWithTag("audio_master_mute_button").assertIsDisplayed()
         composeTestRule.onNodeWithTag("audio_master_volume_max_label")
             .assertIsDisplayed()
-            .assertTextContains("30")
+            .assertTextEquals("30")
         composeTestRule.onNodeWithTag("audio_eq_presets_card").performScrollTo().assertIsDisplayed()
         composeTestRule.onNodeWithTag("audio_eq_preset_STANDARD").assertIsDisplayed()
 

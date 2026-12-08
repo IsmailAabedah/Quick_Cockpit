@@ -1,6 +1,5 @@
 package com.example.vehicle
 
-import android.os.Binder
 import android.os.IBinder
 import android.os.Parcel
 import com.example.model.AdapterHealth
@@ -11,11 +10,8 @@ import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import org.json.JSONObject
@@ -35,18 +31,15 @@ class McuRepository(
     companion object {
         const val SERVICE_NAME = "zhonghong.mcu"
         const val INTERFACE_DESCRIPTOR = "android.zhonghong.IMcuService"
-        const val LISTENER_DESCRIPTOR = "android.zhonghong.IDataChangedListener"
 
         const val TX_GET_TEST = 2
         const val TX_OBTAIN_INFO = 3
         const val TX_SEND_INFO = 4
-        const val TX_REGIST_LISTENER = 5
-        const val TX_UNREGIST_LISTENER = 6
 
         const val DOMAIN_RADIO = 1
         const val DOMAIN_SOUND = 2
         const val DOMAIN_SYSTEM_STATE = 3
-        const val DOMAIN_HARD_KEY = 4
+        const val DOMAIN_HARD_KEY = 4 // Used by factory radio seek commands; not used for key-listener registration.
 
         val CONFIRMED_DOMAIN2_WRITE_KEYS = setOf(
             "SYS_VOL", "SYS_MUTE", "SYS_LOUD", "SYS_BEEP", "SYS_BEEPVOL",
@@ -54,8 +47,6 @@ class McuRepository(
             "SYS_GPSVOL", "SYS_TTSVOL", "SYS_BTVOL"
         )
     }
-
-    data class HardKeyEvent(val rawCode: Int, val timestampMs: Long)
 
     private val _audioSettings = MutableStateFlow(McuAudioSettings())
     val audioSettings: StateFlow<McuAudioSettings> = _audioSettings.asStateFlow()
@@ -65,9 +56,6 @@ class McuRepository(
 
     private val _mcuSourceId = MutableStateFlow<Int?>(null)
     val mcuSourceId: StateFlow<Int?> = _mcuSourceId.asStateFlow()
-
-    private val _hardKeyEvents = MutableSharedFlow<HardKeyEvent>(extraBufferCapacity = 16)
-    val hardKeyEvents: SharedFlow<HardKeyEvent> = _hardKeyEvents.asSharedFlow()
 
     private var savedInitialSoundSnapshot: Map<String, Int>? = null
 
@@ -130,42 +118,6 @@ class McuRepository(
     @Volatile
     private var mcuBinder: IBinder? = null
 
-    @Volatile
-    private var domain4Registered = false
-
-    private val dataChangedListener = object : Binder() {
-        init {
-            attachInterface(null, LISTENER_DESCRIPTOR)
-        }
-
-        override fun onTransact(code: Int, data: Parcel, reply: Parcel?, flags: Int): Boolean {
-            if (code == 2) {
-                data.enforceInterface(LISTENER_DESCRIPTOR)
-                val domain = data.readInt()
-                val cmd = data.readInt()
-                val arg = data.readInt()
-                if (domain == DOMAIN_HARD_KEY) {
-                    val remaining = mutableListOf<Int>()
-                    while (data.dataAvail() >= 4 && remaining.size < 8) {
-                        remaining.add(data.readInt())
-                    }
-                    val rawCode = when {
-                        cmd == 3 && arg == 4 && remaining.size >= 4 -> remaining[3] and 0xFF
-                        remaining.isNotEmpty() -> remaining.last() and 0xFF
-                        arg > 0 -> arg and 0xFF
-                        else -> 0
-                    }
-                    if (rawCode > 0) {
-                        _hardKeyEvents.tryEmit(HardKeyEvent(rawCode, System.currentTimeMillis()))
-                    }
-                }
-                reply?.writeNoException()
-                return true
-            }
-            return super.onTransact(code, data, reply, flags)
-        }
-    }
-
     fun start() {
         scope.launch(ioDispatcher) {
             connectAndReadInitial()
@@ -173,14 +125,7 @@ class McuRepository(
     }
 
     fun stop() {
-        val binder = mcuBinder
-        if (binder != null && domain4Registered) {
-            scope.launch(ioDispatcher) {
-                unregisterDomain4Listener(binder)
-            }
-        }
         mcuBinder = null
-        domain4Registered = false
     }
 
     fun refreshAll() {
@@ -205,7 +150,6 @@ class McuRepository(
             return
         }
         mcuBinder = binder
-        domain4Registered = registerDomain4Listener(binder)
         val soundOk = readDomain2Sound()
         readDomain1Radio()
         readDomain3System()
@@ -216,44 +160,8 @@ class McuRepository(
             activeRoute = SERVICE_NAME,
             confidence = CapabilityConfidence.FIELD_CONFIRMED,
             health = if (soundOk) AdapterHealth.ACTIVE else AdapterHealth.DEGRADED,
-            details = "Domain4 hard-key registered=$domain4Registered"
+            details = if (soundOk) "Sound settings read successfully" else "Sound settings read failed"
         )
-    }
-
-    private fun registerDomain4Listener(binder: IBinder): Boolean {
-        val data = Parcel.obtain()
-        val reply = Parcel.obtain()
-        return try {
-            data.writeInterfaceToken(INTERFACE_DESCRIPTOR)
-            data.writeInt(DOMAIN_HARD_KEY)
-            data.writeStrongBinder(dataChangedListener)
-            binder.transact(TX_REGIST_LISTENER, data, reply, 0)
-            if (reply.dataAvail() >= 4) {
-                val res = reply.readInt()
-                res == 1
-            } else true
-        } catch (t: Throwable) {
-            diagnostics.log("McuRepository", "WARN", "Domain4 register failed: ${t.message}")
-            false
-        } finally {
-            data.recycle()
-            reply.recycle()
-        }
-    }
-
-    private fun unregisterDomain4Listener(binder: IBinder) {
-        val data = Parcel.obtain()
-        val reply = Parcel.obtain()
-        try {
-            data.writeInterfaceToken(INTERFACE_DESCRIPTOR)
-            data.writeInt(DOMAIN_HARD_KEY)
-            data.writeStrongBinder(dataChangedListener)
-            binder.transact(TX_UNREGIST_LISTENER, data, reply, 0)
-        } catch (_: Throwable) {
-        } finally {
-            data.recycle()
-            reply.recycle()
-        }
     }
 
     suspend fun writeConfirmedSoundKey(key: String, newValue: Int): Boolean {

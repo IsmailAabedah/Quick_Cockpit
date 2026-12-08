@@ -220,7 +220,6 @@ fun CockpitRoot(viewModel: CockpitViewModel) {
     val factoryReminders by viewModel.factoryReminders.collectAsStateWithLifecycle()
     val activeAlerts by viewModel.activeAlerts.collectAsStateWithLifecycle()
     val radioFavorites by viewModel.radioFavorites.collectAsStateWithLifecycle()
-    val steeringMappings by viewModel.steeringMappings.collectAsStateWithLifecycle()
     val phoneFavorites by viewModel.phoneFavorites.collectAsStateWithLifecycle()
     val phonePlusAs00 by viewModel.phonePlusAs00.collectAsStateWithLifecycle()
     val phoneCallStartedAtElapsedMs by viewModel.phoneCallStartedAtElapsedMs.collectAsStateWithLifecycle()
@@ -241,7 +240,6 @@ fun CockpitRoot(viewModel: CockpitViewModel) {
             viewModel.dismissScreensaver()
         }
     }
-    val lastHardKeyCode by viewModel.lastHardKeyCode.collectAsStateWithLifecycle()
     val lockedBrightness by viewModel.lockedBrightnessOverride.collectAsStateWithLifecycle()
     val currentBrightness by viewModel.currentBrightness.collectAsStateWithLifecycle()
 
@@ -603,8 +601,6 @@ fun CockpitRoot(viewModel: CockpitViewModel) {
                                     settings = settings,
                                     mcuAudio = mcuAudio,
                                     navApps = navApps,
-                                    steeringMappings = steeringMappings,
-                                    lastHardKeyCode = lastHardKeyCode,
                                     currentBrightness = currentBrightness,
                                     hasWriteSettingsPermission = viewModel.hasWriteSettingsPermission(),
                                     hasOverlayPermission = viewModel.hasOverlayPermission(),
@@ -633,8 +629,6 @@ fun CockpitRoot(viewModel: CockpitViewModel) {
                                     onSetFloatingReturn = { viewModel.setFloatingReturnEnabled(it) },
                                     onRequestOverlayPermission = { viewModel.requestOverlayPermission() },
                                     onEmergencyExit = { viewModel.triggerEmergencyFactoryExit() },
-                                    onUpdateSteeringMapping = { code, name, act -> viewModel.updateSteeringMapping(code, name, act) },
-                                    onResetSteeringMappings = { viewModel.resetSteeringMappings() },
                                     onClearTrips = { viewModel.clearTrips() },
                                     onClearAlerts = { viewModel.clearAlertHistory() },
                                     onResetSettings = { viewModel.resetLauncherSettings() },

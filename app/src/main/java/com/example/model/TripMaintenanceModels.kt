@@ -82,29 +82,6 @@ fun sortActiveAlertsForDisplay(alerts: List<ActiveAlert>): List<ActiveAlert> =
             .thenBy { it.id }
     )
 
-enum class SteeringButtonAction {
-    NONE,
-    VOLUME_UP,
-    VOLUME_DOWN,
-    MUTE,
-    MEDIA_NEXT,
-    MEDIA_PREVIOUS,
-    MEDIA_PLAY_PAUSE,
-    HOME,
-    BACK,
-    OPEN_MUSIC,
-    OPEN_RADIO,
-    OPEN_NAVIGATION,
-    OPEN_APP_DRAWER,
-    SWITCH_LAYOUT
-}
-
-data class SteeringButtonConfig(
-    val mcuCode: Int,
-    val defaultName: String,
-    val assignedAction: SteeringButtonAction
-)
-
 data class LiveTripMetrics(
     val isActive: Boolean = false,
     val tripId: Long = 0L,

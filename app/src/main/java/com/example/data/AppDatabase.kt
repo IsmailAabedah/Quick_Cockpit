@@ -166,21 +166,6 @@ interface CustomStreamDao {
 }
 
 @Dao
-interface SteeringMappingDao {
-    @Query("SELECT * FROM steering_mappings ORDER BY mcuCode ASC")
-    fun observeAll(): Flow<List<SteeringMappingEntity>>
-
-    @Query("SELECT COUNT(*) FROM steering_mappings")
-    suspend fun count(): Int
-
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
-    suspend fun insertAll(list: List<SteeringMappingEntity>)
-
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
-    suspend fun upsert(mapping: SteeringMappingEntity)
-}
-
-@Dao
 interface ManualContactDao {
     @Query("SELECT * FROM manual_contacts ORDER BY name ASC")
     fun observeAll(): Flow<List<ManualContactEntity>>
@@ -210,12 +195,11 @@ interface AppPreferenceDao {
         AlertHistoryEntity::class,
         RadioFavoriteEntity::class,
         CustomStreamEntity::class,
-        SteeringMappingEntity::class,
         ManualContactEntity::class,
         AppPreferenceEntity::class,
         TpmsHistoryEntity::class
     ],
-    version = 4,
+    version = 5,
     exportSchema = false
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -226,7 +210,6 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun alertHistoryDao(): AlertHistoryDao
     abstract fun radioFavoriteDao(): RadioFavoriteDao
     abstract fun customStreamDao(): CustomStreamDao
-    abstract fun steeringMappingDao(): SteeringMappingDao
     abstract fun manualContactDao(): ManualContactDao
     abstract fun appPreferenceDao(): AppPreferenceDao
     abstract fun tpmsHistoryDao(): TpmsHistoryDao
@@ -300,6 +283,13 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        val MIGRATION_4_5 = object : androidx.room.migration.Migration(4, 5) {
+            override fun migrate(db: androidx.sqlite.db.SupportSQLiteDatabase) {
+                // Remove only retired steering assignments; preserve every other database table.
+                db.execSQL("DROP TABLE IF EXISTS steering_mappings")
+            }
+        }
+
         fun getInstance(context: Context): AppDatabase {
             return INSTANCE ?: synchronized(this) {
                 INSTANCE ?: Room.databaseBuilder(
@@ -307,7 +297,7 @@ abstract class AppDatabase : RoomDatabase() {
                     AppDatabase::class.java,
                     "quick_cockpit.db"
                 )
-                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
+                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
                     .fallbackToDestructiveMigration(false)
                     .build()
                     .also { INSTANCE = it }

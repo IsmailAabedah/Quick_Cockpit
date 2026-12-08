@@ -289,6 +289,14 @@ abstract class AppDatabase : RoomDatabase() {
                     "CREATE INDEX IF NOT EXISTS index_maintenance_history_servicedAtMs " +
                         "ON maintenance_history(servicedAtMs)"
                 )
+                // Preserve the one known last-service record from pre-ledger database versions.
+                db.execSQL(
+                    "INSERT INTO maintenance_history " +
+                        "(maintenanceItemId, titleSnapshot, servicedAtMs, odometerKm, cost, workshop, notes) " +
+                        "SELECT id, CASE WHEN customTitle != '' THEN customTitle ELSE titleKey END, " +
+                        "lastServiceDateMs, lastServiceOdoKm, NULL, '', '' " +
+                        "FROM maintenance_items WHERE lastServiceDateMs IS NOT NULL AND lastServiceDateMs > 0"
+                )
             }
         }
 

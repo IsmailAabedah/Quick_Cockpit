@@ -51,10 +51,11 @@ object MaintenanceSchedulePolicy {
         signal: com.example.model.SignalValue<Double>,
         nowMs: Long
     ): Boolean {
+        val value = signal.value ?: return false
         val age = nowMs - signal.updatedAtMs
         return signal.status == SignalStatus.LIVE &&
-            signal.value?.isFinite() == true &&
-            signal.value >= 0.0 &&
+            value.isFinite() &&
+            value >= 0.0 &&
             signal.updatedAtMs > 0L &&
             age >= 0L &&
             age <= ODOMETER_MAX_AGE_MS

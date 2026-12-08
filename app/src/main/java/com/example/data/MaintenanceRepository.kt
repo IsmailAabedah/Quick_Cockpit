@@ -388,6 +388,14 @@ class MaintenanceRepository(
         }
     }
 
+    suspend fun syncAutoBackupNow() {
+        require(!backupPreferences.getString(KEY_BACKUP_URI, null).isNullOrBlank()) {
+            "Choose an external backup file first"
+        }
+        writeAutoBackupIfConfigured()
+        _backupStatus.value.errorMessage?.let { throw IllegalStateException(it) }
+    }
+
     suspend fun configureAutoBackup(uri: Uri) {
         require(uri.scheme == "content") { "Choose a document from the system file picker" }
         context.contentResolver.takePersistableUriPermission(

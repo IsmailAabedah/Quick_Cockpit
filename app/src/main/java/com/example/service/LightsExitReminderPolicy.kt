@@ -82,9 +82,19 @@ internal class LightsExitReminderPolicy(
                         hasSeenActivePower = true
                     }
                     0 -> {
-                        if (hasSeenActivePower && !confirmedPowerOff && offCandidateSinceMs == null) {
-                            offCandidateSinceMs = input.nowMs
-                            offCandidateFrameAtMs = input.powerFrameUpdatedAtMs
+                        if (hasSeenActivePower && !confirmedPowerOff) {
+                            val candidateAt = offCandidateSinceMs
+                            if (candidateAt == null) {
+                                // First distinct, fresh OFF frame starts the shutdown window.
+                                offCandidateSinceMs = input.powerFrameUpdatedAtMs
+                                offCandidateFrameAtMs = input.powerFrameUpdatedAtMs
+                            } else if (
+                                input.powerFrameUpdatedAtMs > candidateAt &&
+                                input.powerFrameUpdatedAtMs - candidateAt >= shutdownDebounceMs
+                            ) {
+                                // Require a second distinct OFF frame after the full debounce.
+                                confirmedPowerOff = true
+                            }
                         }
                     }
                     else -> {
@@ -98,14 +108,6 @@ internal class LightsExitReminderPolicy(
 
             if (rawPower != 0 && rawPower in 1..3) {
                 hasSeenActivePower = true
-            }
-            if (rawPower == 0 && hasSeenActivePower && !confirmedPowerOff) {
-                val candidateAt = offCandidateSinceMs
-                if (candidateAt != null && input.nowMs >= candidateAt &&
-                    input.nowMs - candidateAt >= shutdownDebounceMs
-                ) {
-                    confirmedPowerOff = true
-                }
             }
         } else if (!confirmedPowerOff) {
             // A stale or missing power frame cannot finish a shutdown debounce.

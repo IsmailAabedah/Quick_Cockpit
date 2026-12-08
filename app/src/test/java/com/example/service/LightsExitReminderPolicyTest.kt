@@ -46,8 +46,25 @@ class LightsExitReminderPolicyTest {
         )
         assertEquals(
             LightsExitReminderLevel.HIDDEN,
-            policy.update(input(now = 3_900L, power = 0, powerAt = 2_000L, lightsOn = false, lightsAt = 2_000L)).level
+            policy.update(input(now = 3_900L, power = 0, powerAt = 4_000L, lightsOn = false, lightsAt = 4_000L)).level
         )
+    }
+
+    @Test
+    fun oneOffFrameCannotConfirmShutdownEvenAfterTwoSecondsWithoutASecondSample() {
+        val policy = LightsExitReminderPolicy()
+        startWithLightsOn(policy)
+
+        policy.update(input(now = 2_000L, power = 0, powerAt = 2_000L, lightsOn = true, lightsAt = 1_000L))
+        val unchanged = policy.update(
+            input(now = 4_000L, power = 0, powerAt = 2_000L, lightsOn = true, lightsAt = 1_000L)
+        )
+        assertEquals(LightsExitReminderLevel.HIDDEN, unchanged.level)
+
+        val secondDistinctFrame = policy.update(
+            input(now = 4_100L, power = 0, powerAt = 4_000L, lightsOn = true, lightsAt = 4_000L)
+        )
+        assertEquals(LightsExitReminderLevel.CONFIRMED, secondDistinctFrame.level)
     }
 
     @Test
@@ -57,7 +74,7 @@ class LightsExitReminderPolicyTest {
         policy.update(input(now = 2_000L, power = 0, lightsOn = true, lightsAt = 1_000L))
 
         val state = policy.update(
-            input(now = 4_000L, power = 0, powerAt = 2_000L, lightsOn = true, lightsAt = 1_000L)
+            input(now = 4_000L, power = 0, powerAt = 4_000L, lightsOn = true, lightsAt = 1_000L)
         )
 
         assertEquals(LightsExitReminderLevel.VERIFY, state.level)
@@ -71,7 +88,7 @@ class LightsExitReminderPolicyTest {
         policy.update(input(now = 2_000L, power = 0, lightsOn = true, lightsAt = 1_000L))
 
         val state = policy.update(
-            input(now = 4_000L, power = 0, powerAt = 2_000L, lightsOn = true, lightsAt = 4_000L)
+            input(now = 4_000L, power = 0, powerAt = 4_000L, lightsOn = true, lightsAt = 4_000L)
         )
 
         assertEquals(LightsExitReminderLevel.CONFIRMED, state.level)
@@ -84,7 +101,7 @@ class LightsExitReminderPolicyTest {
         policy.update(input(now = 20_000L, power = 0, powerAt = 20_000L, lightsOn = true, lightsAt = 1_000L))
 
         val state = policy.update(
-            input(now = 22_000L, power = 0, powerAt = 20_000L, lightsOn = true, lightsAt = 1_000L)
+            input(now = 22_000L, power = 0, powerAt = 22_000L, lightsOn = true, lightsAt = 1_000L)
         )
 
         assertEquals(LightsExitReminderLevel.HIDDEN, state.level)
@@ -97,15 +114,15 @@ class LightsExitReminderPolicyTest {
         policy.update(input(now = 2_000L, power = 0, lightsOn = true, lightsAt = 1_000L))
         assertEquals(
             LightsExitReminderLevel.CONFIRMED,
-            policy.update(input(now = 4_000L, power = 0, powerAt = 2_000L, lightsOn = true, lightsAt = 4_000L)).level
+            policy.update(input(now = 4_000L, power = 0, powerAt = 4_000L, lightsOn = true, lightsAt = 4_000L)).level
         )
 
         assertEquals(
             LightsExitReminderLevel.CONFIRMED,
-            policy.update(input(now = 6_000L, power = 0, powerAt = 4_000L, lightsOn = false, lightsAt = 6_000L)).level
+            policy.update(input(now = 6_000L, power = 0, powerAt = 6_000L, lightsOn = false, lightsAt = 6_000L)).level
         )
         val cleared = policy.update(
-            input(now = 8_000L, power = 0, powerAt = 6_000L, lightsOn = false, lightsAt = 8_000L)
+            input(now = 8_000L, power = 0, powerAt = 8_000L, lightsOn = false, lightsAt = 8_000L)
         )
         assertEquals(LightsExitReminderLevel.HIDDEN, cleared.level)
     }
@@ -115,12 +132,12 @@ class LightsExitReminderPolicyTest {
         val policy = LightsExitReminderPolicy()
         startWithLightsOn(policy)
         policy.update(input(now = 2_000L, power = 0, lightsOn = true, lightsAt = 1_000L))
-        policy.update(input(now = 4_000L, power = 0, powerAt = 2_000L, lightsOn = true, lightsAt = 4_000L))
+        policy.update(input(now = 4_000L, power = 0, powerAt = 4_000L, lightsOn = true, lightsAt = 4_000L))
 
-        policy.update(input(now = 6_000L, power = 0, powerAt = 4_000L, lightsOn = false, lightsAt = 6_000L))
+        policy.update(input(now = 6_000L, power = 0, powerAt = 6_000L, lightsOn = false, lightsAt = 6_000L))
         assertEquals(
             LightsExitReminderLevel.HIDDEN,
-            policy.update(input(now = 8_000L, power = 0, powerAt = 6_000L, lightsOn = false, lightsAt = 8_000L)).level
+            policy.update(input(now = 8_000L, power = 0, powerAt = 8_000L, lightsOn = false, lightsAt = 8_000L)).level
         )
 
         assertEquals(
@@ -134,7 +151,7 @@ class LightsExitReminderPolicyTest {
         val policy = LightsExitReminderPolicy()
         startWithLightsOn(policy)
         policy.update(input(now = 2_000L, power = 0, lightsOn = true, lightsAt = 1_000L))
-        policy.update(input(now = 4_000L, power = 0, powerAt = 2_000L, lightsOn = true, lightsAt = 4_000L))
+        policy.update(input(now = 4_000L, power = 0, powerAt = 4_000L, lightsOn = true, lightsAt = 4_000L))
 
         val afterDoorOpen = policy.update(
             input(now = 6_000L, power = 0, powerAt = 4_000L, lightsOn = true, lightsAt = 4_000L,
@@ -159,7 +176,7 @@ class LightsExitReminderPolicyTest {
         val policy = LightsExitReminderPolicy()
         startWithLightsOn(policy)
         policy.update(input(now = 2_000L, power = 0, lightsOn = true, lightsAt = 1_000L))
-        policy.update(input(now = 4_000L, power = 0, powerAt = 2_000L, lightsOn = true, lightsAt = 4_000L))
+        policy.update(input(now = 4_000L, power = 0, powerAt = 4_000L, lightsOn = true, lightsAt = 4_000L))
 
         policy.update(
             input(now = 6_000L, power = 0, powerAt = 4_000L, lightsOn = true, lightsAt = 4_000L,
@@ -177,7 +194,7 @@ class LightsExitReminderPolicyTest {
         val policy = LightsExitReminderPolicy()
         startWithLightsOn(policy)
         policy.update(input(now = 2_000L, power = 0, lightsOn = true, lightsAt = 1_000L))
-        policy.update(input(now = 4_000L, power = 0, powerAt = 2_000L, lightsOn = true, lightsAt = 4_000L))
+        policy.update(input(now = 4_000L, power = 0, powerAt = 4_000L, lightsOn = true, lightsAt = 4_000L))
 
         val cleared = policy.update(
             input(now = 6_000L, power = 1, powerAt = 6_000L, lightsOn = true, lightsAt = 6_000L)
@@ -198,7 +215,7 @@ class LightsExitReminderPolicyTest {
         )
         assertFalse(
             policy.update(
-                input(now = 4_000L, power = 0, powerAt = 2_000L, lightsOn = true, lightsAt = 4_000L,
+                input(now = 4_000L, power = 0, powerAt = 4_000L, lightsOn = true, lightsAt = 4_000L,
                     enabled = false)
             ).isVisible
         )

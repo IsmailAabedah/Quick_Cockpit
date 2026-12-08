@@ -19,17 +19,20 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Equalizer
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.GraphicEq
 import androidx.compose.material.icons.filled.MusicNote
+import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material.icons.filled.Restore
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material.icons.filled.VolumeOff
 import androidx.compose.material.icons.filled.VolumeUp
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -197,21 +200,6 @@ internal fun AudioControlScreen(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(9.dp)
             ) {
-                Box(
-                    modifier = Modifier
-                        .size(38.dp)
-                        .clip(RoundedCornerShape(11.dp))
-                        .background(primary.copy(alpha = 0.16f))
-                        .border(1.dp, primary.copy(alpha = 0.38f), RoundedCornerShape(11.dp)),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(
-                        imageVector = if (mcuAudio.isMuted) Icons.Filled.VolumeOff else Icons.Filled.VolumeUp,
-                        contentDescription = null,
-                        tint = primary,
-                        modifier = Modifier.size(22.dp)
-                    )
-                }
                 Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
                     Text(
                         text = masterLabel,
@@ -228,24 +216,92 @@ internal fun AudioControlScreen(
                         overflow = TextOverflow.Ellipsis
                     )
                 }
+                IconButton(
+                    onClick = { onSetMcuSoundKey("SYS_MUTE", if (mcuAudio.isMuted) 0 else 1) },
+                    enabled = connected,
+                    modifier = Modifier
+                        .size(36.dp)
+                        .clip(RoundedCornerShape(11.dp))
+                        .background(primary.copy(alpha = if (mcuAudio.isMuted) 0.24f else 0.12f))
+                        .border(1.dp, primary.copy(alpha = 0.42f), RoundedCornerShape(11.dp))
+                        .testTag("audio_master_mute_button")
+                ) {
+                    Icon(
+                        imageVector = if (mcuAudio.isMuted) Icons.Filled.VolumeUp else Icons.Filled.VolumeOff,
+                        contentDescription = when (lang) {
+                            AppLanguage.AR -> "تبديل كتم الصوت"
+                            AppLanguage.EN -> "Toggle mute"
+                            AppLanguage.FA -> "تغییر قطع صدا"
+                        },
+                        tint = primary,
+                        modifier = Modifier.size(20.dp)
+                    )
+                }
             }
-            CockpitModernSlider(
-                label = when (lang) {
-                    AppLanguage.AR -> "تحكم دقيق بمستوى الصوت"
-                    AppLanguage.EN -> "Precise volume control"
-                    AppLanguage.FA -> "تنظیم دقیق بلندی صدا"
-                },
-                valueText = "${masterVolume.toInt()} / 30",
-                value = masterVolume,
-                onValueChange = { masterVolume = it },
-                onValueChangeFinished = {
-                    if (connected) onSetMcuSoundKey("SYS_VOL", AudioControlPolicy.clampMasterVolume(masterVolume.toInt()))
-                },
-                valueRange = AudioControlPolicy.MASTER_VOLUME_MIN.toFloat()..AudioControlPolicy.MASTER_VOLUME_MAX.toFloat(),
-                steps = AudioControlPolicy.MASTER_VOLUME_MAX - 1,
-                enabled = connected,
-                sliderTestTag = "audio_master_volume_slider"
-            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(5.dp)
+            ) {
+                IconButton(
+                    onClick = {
+                        val next = AudioControlPolicy.clampMasterVolume(masterVolume.toInt() - 1)
+                        masterVolume = next.toFloat()
+                        onSetMcuSoundKey("SYS_VOL", next)
+                    },
+                    enabled = connected && masterVolume.toInt() > AudioControlPolicy.MASTER_VOLUME_MIN,
+                    modifier = Modifier
+                        .size(34.dp)
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f))
+                        .testTag("audio_master_volume_down")
+                ) {
+                    Icon(
+                        Icons.Filled.Remove,
+                        contentDescription = if (lang == AppLanguage.AR) "خفض الصوت" else "Volume down",
+                        tint = MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier.size(19.dp)
+                    )
+                }
+                CockpitModernSlider(
+                    label = when (lang) {
+                        AppLanguage.AR -> "تحكم دقيق بمستوى الصوت"
+                        AppLanguage.EN -> "Precise volume control"
+                        AppLanguage.FA -> "تنظیم دقیق بلندی صدا"
+                    },
+                    valueText = "${masterVolume.toInt()} / 30",
+                    value = masterVolume,
+                    onValueChange = { masterVolume = it },
+                    onValueChangeFinished = {
+                        if (connected) onSetMcuSoundKey("SYS_VOL", AudioControlPolicy.clampMasterVolume(masterVolume.toInt()))
+                    },
+                    valueRange = AudioControlPolicy.MASTER_VOLUME_MIN.toFloat()..AudioControlPolicy.MASTER_VOLUME_MAX.toFloat(),
+                    steps = AudioControlPolicy.MASTER_VOLUME_MAX - 1,
+                    enabled = connected,
+                    sliderTestTag = "audio_master_volume_slider",
+                    modifier = Modifier.weight(1f)
+                )
+                IconButton(
+                    onClick = {
+                        val next = AudioControlPolicy.clampMasterVolume(masterVolume.toInt() + 1)
+                        masterVolume = next.toFloat()
+                        onSetMcuSoundKey("SYS_VOL", next)
+                    },
+                    enabled = connected && masterVolume.toInt() < AudioControlPolicy.MASTER_VOLUME_MAX,
+                    modifier = Modifier
+                        .size(34.dp)
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f))
+                        .testTag("audio_master_volume_up")
+                ) {
+                    Icon(
+                        Icons.Filled.Add,
+                        contentDescription = if (lang == AppLanguage.AR) "رفع الصوت" else "Volume up",
+                        tint = MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier.size(19.dp)
+                    )
+                }
+            }
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween
@@ -429,23 +485,6 @@ internal fun AudioControlScreen(
                 Icon(Icons.Filled.VolumeUp, contentDescription = null, tint = MaterialTheme.colorScheme.tertiary, modifier = Modifier.size(19.dp))
                 Text(featuresTitle, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
             }
-            CockpitSwitchRow(
-                label = when (lang) {
-                    AppLanguage.AR -> "كتم الصوت"
-                    AppLanguage.EN -> "Mute audio"
-                    AppLanguage.FA -> "قطع صدا"
-                },
-                subtitle = when (lang) {
-                    AppLanguage.AR -> "إيقاف خرج الصوت مؤقتًا"
-                    AppLanguage.EN -> "Temporarily silence the audio output"
-                    AppLanguage.FA -> "قطع موقت خروجی صدا"
-                },
-                checked = mcuAudio.isMuted,
-                enabled = connected,
-                switchTestTag = "audio_mute_switch",
-                onCheckedChange = { onSetMcuSoundKey("SYS_MUTE", if (it) 1 else 0) }
-            )
-            SettingsItemDivider()
             CockpitSwitchRow(
                 label = when (lang) {
                     AppLanguage.AR -> "تعزيز Loudness"

@@ -367,7 +367,7 @@ fun MediaHubScreen(
                         onActivate = { onSelectSource(MediaSourceType.RADIO) },
                         onPlayPause = onPlayPause,
                         onTuneFm = onTuneFm,
-                        onTuneAmExperimental = onTuneAmExperimental,
+                        onTuneAm = onTuneAm,
                         onSeekNext = onNext,
                         onSeekPrev = onPrev,
                         onSaveFav = onSaveRadioFavorite,
@@ -426,7 +426,7 @@ private fun RadioTab(
     onActivate: () -> Unit,
     onPlayPause: () -> Unit,
     onTuneFm: (Int) -> Unit,
-    onTuneAmExperimental: (Int) -> Unit,
+    onTuneAm: (Int) -> Unit,
     onSeekNext: () -> Unit,
     onSeekPrev: () -> Unit,
     onSaveFav: (Int, Int, String) -> Unit,
@@ -876,7 +876,7 @@ private fun RadioTab(
                                     )
                                     .clickable {
                                         if (favorite.band == 0) onTuneFm(favorite.frequencyRaw)
-                                        else onTuneAmExperimental(favorite.frequencyRaw)
+                                        else onTuneAm(favorite.frequencyRaw)
                                     }
                                     .padding(start = 9.dp, end = 3.dp, top = 5.dp, bottom = 5.dp),
                                 verticalAlignment = Alignment.CenterVertically,

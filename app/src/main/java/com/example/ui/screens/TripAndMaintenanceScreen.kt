@@ -1550,11 +1550,6 @@ private fun MaintenanceTab(
         AppLanguage.FA -> "ویرایش"
     }
     val saveLabel = when (lang) { AppLanguage.AR -> "حفظ"; AppLanguage.EN -> "Save"; AppLanguage.FA -> "ذخیره" }
-    val backupLabel = when (lang) {
-        AppLanguage.AR -> if (backupStatus.isConfigured) "تغيير مجلد النسخ" else "اختيار مجلد خارجي"
-        AppLanguage.EN -> if (backupStatus.isConfigured) "Change backup folder" else "Choose backup folder"
-        AppLanguage.FA -> if (backupStatus.isConfigured) "تغییر پوشه پشتیبان" else "انتخاب پوشه پشتیبان"
-    }
     val backupStateText = when {
         backupStatus.errorMessage != null -> when (lang) {
             AppLanguage.AR -> "تعذر حفظ نسخة جديدة؛ تحقق من اتصال USB وصلاحية المجلد"

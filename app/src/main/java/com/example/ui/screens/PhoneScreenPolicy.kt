@@ -2,6 +2,8 @@ package com.example.ui.screens
 
 import com.example.media.DiscoveredCallLogEntry
 import com.example.media.DiscoveredContact
+import com.example.media.PhoneFavorite
+import com.example.media.PhoneNumberPolicy
 
 /**
  * The phone dial pad is intentionally laid out left-to-right even when the
@@ -23,6 +25,17 @@ internal fun filterPhoneContacts(
     return contacts.filter { contact ->
         contact.name.contains(term, ignoreCase = true) ||
             contact.numbers.any { number -> number.contains(term, ignoreCase = true) }
+    }
+}
+
+internal fun isPhoneFavoriteNumberDuplicate(
+    favorites: List<PhoneFavorite>,
+    number: String,
+    editingFavoriteId: Long? = null
+): Boolean {
+    val normalized = PhoneNumberPolicy.normalize(number) ?: return false
+    return favorites.any { favorite ->
+        favorite.id != editingFavoriteId && PhoneNumberPolicy.normalize(favorite.number) == normalized
     }
 }
 

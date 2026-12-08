@@ -105,7 +105,7 @@ class RadioRepository(
         }
     }
 
-    fun tuneAmExperimental(freqKhz: Int) {
+    fun tuneAm(freqKhz: Int) {
         val clamped = freqKhz.coerceIn(AM_MIN, AM_MAX)
         scope.launch(ioDispatcher) {
             val encoded = encodeAmFrequency(clamped)
@@ -127,7 +127,7 @@ class RadioRepository(
         }
     }
 
-    fun seekPrevExperimental() {
+    fun seekPrev() {
         scope.launch(ioDispatcher) {
             val ok = mcuRepository.sendRadioCommand(McuRepository.DOMAIN_HARD_KEY, JSONObject().put("RADIO_SREACH_L", 0))
             if (ok) {
@@ -149,12 +149,4 @@ class RadioRepository(
         }
     }
 
-    fun toggleScanExperimental(start: Boolean) {
-        scope.launch(ioDispatcher) {
-            val key = if (start) "scan" else "stop_scan"
-            mcuRepository.sendRadioCommand(McuRepository.DOMAIN_RADIO, JSONObject().put(key, 0))
-            delay(500L)
-            mcuRepository.readDomain1Radio()
-        }
-    }
 }

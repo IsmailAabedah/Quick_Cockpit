@@ -277,6 +277,7 @@ internal fun NavigationAppsSection(
 ) {
     val lang = settings.language
     val primary = MaterialTheme.colorScheme.primary
+    var showFactoryExitConfirm by remember { mutableStateOf(false) }
 
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         // 1. Preferred Navigation App
@@ -356,55 +357,34 @@ internal fun NavigationAppsSection(
             }
         }
 
-        // 3. Experimental Integrations & Factory UI Exit
+        // 3. Remote-Key Reminder & Factory UI Exit
         SettingsSectionBlock(
             title = when (lang) {
-                AppLanguage.AR -> "تكاملات تجريبية وواجهة المصنع"
-                AppLanguage.EN -> "Experimental Hooks & Factory UI"
-                AppLanguage.FA -> "قابلیت‌های آزمایشی و رابط کارخانه"
+                AppLanguage.AR -> "تنبيه الريموت وواجهة المصنع"
+                AppLanguage.EN -> "Remote-Key Alert & Factory UI"
+                AppLanguage.FA -> "هشدار ریموت و رابط کارخانه"
             },
-            icon = Icons.Filled.Build
+            icon = Icons.Filled.Security
         ) {
             CockpitSwitchRow(
                 label = when (lang) {
-                    AppLanguage.AR -> "التحكم في صوت A2DP (تجريبي)"
-                    AppLanguage.EN -> "Experimental BT A2DP Acquire"
-                    AppLanguage.FA -> "اتصال آزمایشی A2DP"
+                    AppLanguage.AR -> "تنبيه نسيان الريموت أثناء تشغيل المحرك"
+                    AppLanguage.EN -> "Remote-key reminder while the engine is running"
+                    AppLanguage.FA -> "هشدار جا ماندن ریموت هنگام روشن بودن موتور"
                 },
-                checked = settings.experimentalBtAcquireEnabled,
-                onCheckedChange = { v -> onUpdateSettings { it.copy(experimentalBtAcquireEnabled = v) } }
-            )
-            CockpitSwitchRow(
-                label = when (lang) {
-                    AppLanguage.AR -> "موجة AM وبحث التردد (تجريبي)"
-                    AppLanguage.EN -> "Experimental AM / Radio Scan"
-                    AppLanguage.FA -> "رادیو AM و اسکن آزمایشی"
-                },
-                checked = settings.experimentalAmRdsEnabled,
-                onCheckedChange = { v -> onUpdateSettings { it.copy(experimentalAmRdsEnabled = v) } }
-            )
-            CockpitSwitchRow(
-                label = when (lang) {
-                    AppLanguage.AR -> "الرد والإنهاء التجريبي للمكالمات"
-                    AppLanguage.EN -> "Experimental BT Call Hook"
-                    AppLanguage.FA -> "پاسخ تماس آزمایشی"
-                },
-                checked = settings.experimentalCallControlEnabled,
-                onCheckedChange = { v -> onUpdateSettings { it.copy(experimentalCallControlEnabled = v) } }
-            )
-            CockpitSwitchRow(
-                label = when (lang) {
-                    AppLanguage.AR -> "تنبيه نسيان الريموت (تجريبي)"
-                    AppLanguage.EN -> "Experimental Remote-Key Alert"
-                    AppLanguage.FA -> "هشدار جا ماندن ریموت (آزمایشی)"
+                subtitle = when (lang) {
+                    AppLanguage.AR -> "تنبيه احترازي يعتمد على إشارات السيارة المتاحة."
+                    AppLanguage.EN -> "A precautionary heuristic based on available vehicle signals."
+                    AppLanguage.FA -> "هشدار احتیاطی بر پایه سیگنال‌های موجود خودرو."
                 },
                 checked = settings.experimentalRemoteKeyAlertEnabled,
-                onCheckedChange = { v -> onUpdateSettings { it.copy(experimentalRemoteKeyAlertEnabled = v) } }
+                onCheckedChange = { v -> onUpdateSettings { it.copy(experimentalRemoteKeyAlertEnabled = v) } },
+                switchTestTag = "settings_remote_key_alert_switch"
             )
 
             SettingsItemDivider()
             Button(
-                onClick = onEmergencyExit,
+                onClick = { showFactoryExitConfirm = true },
                 colors = ButtonDefaults.buttonColors(
                     containerColor = CockpitColors.StatusWarning,
                     contentColor = Color(0xFF1F1600)
@@ -424,6 +404,26 @@ internal fun NavigationAppsSection(
                 )
             }
         }
+    }
+    if (showFactoryExitConfirm) {
+        AlertDialog(
+            onDismissRequest = { showFactoryExitConfirm = false },
+            title = { Text(strings.emergencyExitTitle, fontWeight = FontWeight.Bold) },
+            text = { Text(strings.factoryExitConfirmBody) },
+            confirmButton = {
+                Button(onClick = {
+                    showFactoryExitConfirm = false
+                    onEmergencyExit()
+                }) {
+                    Text(strings.factoryExitConfirmOk)
+                }
+            },
+            dismissButton = {
+                Button(onClick = { showFactoryExitConfirm = false }) {
+                    Text(strings.cancel)
+                }
+            }
+        )
     }
 }
 

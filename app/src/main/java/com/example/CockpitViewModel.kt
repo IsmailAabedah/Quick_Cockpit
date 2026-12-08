@@ -366,7 +366,7 @@ class CockpitViewModel(application: Application) : AndroidViewModel(application)
 
     // Media & Radio controls
     fun selectMediaSource(source: MediaSourceType) {
-        app.mediaCoordinator.selectSource(source, settings.value.experimentalBtAcquireEnabled)
+        app.mediaCoordinator.selectSource(source)
     }
 
     fun selectUsbTrack(index: Int, track: UsbTrackItem) {
@@ -381,10 +381,10 @@ class CockpitViewModel(application: Application) : AndroidViewModel(application)
     fun mediaStop() = app.mediaCoordinator.stopCurrent()
     fun mediaNext() = app.mediaCoordinator.nextCurrent()
     fun mediaPrev() = app.mediaCoordinator.prevCurrent()
-    fun btPlayPause() = app.mediaCoordinator.btPlayPause(settings.value.experimentalBtAcquireEnabled)
-    fun btStop() = app.mediaCoordinator.btStop(settings.value.experimentalBtAcquireEnabled)
-    fun btNext() = app.mediaCoordinator.btNext(settings.value.experimentalBtAcquireEnabled)
-    fun btPrev() = app.mediaCoordinator.btPrev(settings.value.experimentalBtAcquireEnabled)
+    fun btPlayPause() = app.mediaCoordinator.btPlayPause()
+    fun btStop() = app.mediaCoordinator.btStop()
+    fun btNext() = app.mediaCoordinator.btNext()
+    fun btPrev() = app.mediaCoordinator.btPrev()
     fun toggleBtMute() = app.bluetoothRepository.toggleMute()
     fun sendBtMusicCommand(command: BluetoothMusicCommand) = app.bluetoothRepository.sendMusicCommand(command)
     fun setStreamMusicVolume(level: Int) = app.bluetoothRepository.setStreamMusicVolume(level)
@@ -418,8 +418,7 @@ class CockpitViewModel(application: Application) : AndroidViewModel(application)
     }
 
     fun tuneFm(freq10Khz: Int) = app.radioRepository.tuneFm(freq10Khz)
-    fun tuneAmExperimental(freqKhz: Int) = app.radioRepository.tuneAmExperimental(freqKhz)
-    fun toggleRadioScanExperimental(start: Boolean) = app.radioRepository.toggleScanExperimental(start)
+    fun tuneAm(freqKhz: Int) = app.radioRepository.tuneAm(freqKhz)
 
     fun saveRadioFavorite(band: Int, freqRaw: Int, label: String) {
         viewModelScope.launch(Dispatchers.IO) {

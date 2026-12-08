@@ -102,7 +102,6 @@ data class MediaState(
     val btConnected: Boolean = false,
     val btDeviceName: String = "",
     val btCallPhase: BtCallPhase = BtCallPhase.UNKNOWN,
-    val btExperimentalAcquireActive: Boolean = false,
     val easyConnMirrorActive: Boolean = false,
     val easyConnLinkActive: Boolean = false,
     val radio: RadioState = RadioState(),

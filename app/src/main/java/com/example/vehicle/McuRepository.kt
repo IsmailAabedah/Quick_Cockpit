@@ -3,6 +3,7 @@ package com.example.vehicle
 import android.os.IBinder
 import android.os.Parcel
 import com.example.model.AdapterHealth
+import com.example.model.AudioControlPolicy
 import com.example.model.AudioEqPreset
 import com.example.model.CapabilityConfidence
 import com.example.model.McuAudioSettings
@@ -14,6 +15,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import org.json.JSONObject
 import java.nio.charset.StandardCharsets
 
@@ -50,6 +53,11 @@ class McuRepository(
 
     private val _audioSettings = MutableStateFlow(McuAudioSettings())
     val audioSettings: StateFlow<McuAudioSettings> = _audioSettings.asStateFlow()
+
+    // MCU Domain 2 is shared by volume, EQ, spatial balance, mute and restore commands.
+    // Serialize read/write/read-back transactions so rapid slider changes cannot overlap
+    // a preset's rollback or a full audio restore.
+    private val audioCommandMutex = Mutex()
 
     private val _radioJson = MutableStateFlow<JSONObject?>(null)
     val radioJson: StateFlow<JSONObject?> = _radioJson.asStateFlow()
@@ -164,61 +172,162 @@ class McuRepository(
         )
     }
 
-    suspend fun writeConfirmedSoundKey(key: String, newValue: Int): Boolean {
+    suspend fun writeConfirmedSoundKey(key: String, newValue: Int): Boolean =
+        audioCommandMutex.withLock {
+            writeConfirmedSoundKeyLocked(key, newValue)
+        }
+
+    /**
+     * Caller must hold audioCommandMutex. Keep this as the single verified write transaction:
+     * read current value, send one allow-listed key, wait for the MCU, read it back, and restore
+     * the previous value if confirmation does not match.
+     */
+    private suspend fun writeConfirmedSoundKeyLocked(key: String, newValue: Int): Boolean {
         if (key !in CONFIRMED_DOMAIN2_WRITE_KEYS) {
             diagnostics.log("McuRepository", "WARN", "Blocked non-allowlisted MCU write: $key")
             return false
         }
+
+        val safeValue = when (key) {
+            "SYS_VOL" -> AudioControlPolicy.clampMasterVolume(newValue)
+            "bass", "SYS_MID", "treb", "audiobal", "audiofade" ->
+                AudioControlPolicy.clampCenteredValue(newValue)
+            else -> newValue
+        }
+
         val prevJson = obtainAllJson(DOMAIN_SOUND)
-        val prevVal = prevJson?.opt(key)?.let {
-            when (it) {
-                is Boolean -> if (it) 1 else 0
-                is Number -> it.toInt()
+        val prevVal = prevJson?.opt(key)?.let { raw ->
+            val value = when (raw) {
+                is Boolean -> if (raw) 1 else 0
+                is Number -> raw.toInt()
                 else -> null
             }
+            if (key == "SYS_VOL" && value != null) {
+                AudioControlPolicy.clampMasterVolume(value)
+            } else if (key in setOf("bass", "SYS_MID", "treb", "audiobal", "audiofade") && value != null) {
+                AudioControlPolicy.clampCenteredValue(value)
+            } else {
+                value
+            }
         }
-        val json = JSONObject().put(key, newValue).toString()
+
+        val json = JSONObject().put(key, safeValue).toString()
         val accepted = sendInfoRaw(DOMAIN_SOUND, json)
         if (!accepted) return false
 
         delay(450L)
         val afterJson = obtainAllJson(DOMAIN_SOUND)
-        val afterVal = afterJson?.opt(key)?.let {
-            when (it) {
-                is Boolean -> if (it) 1 else 0
-                is Number -> it.toInt()
+        val afterVal = afterJson?.opt(key)?.let { raw ->
+            when (raw) {
+                is Boolean -> if (raw) 1 else 0
+                is Number -> raw.toInt()
                 else -> null
             }
         }
-        if (afterVal != newValue) {
-            diagnostics.log("McuRepository", "WARN", "Read-back mismatch for $key: expected=$newValue got=$afterVal; restoring")
+        if (afterVal != safeValue) {
+            diagnostics.log(
+                "McuRepository",
+                "WARN",
+                "Read-back mismatch for $key: expected=$safeValue got=$afterVal; restoring"
+            )
             if (prevVal != null) {
                 sendInfoRaw(DOMAIN_SOUND, JSONObject().put(key, prevVal).toString())
+                delay(150L)
+                readDomain2Sound()
             }
             return false
         }
+
         readDomain2Sound()
         return true
     }
 
-    suspend fun applyEqPreset(preset: AudioEqPreset): Boolean {
-        val bassOk = writeConfirmedSoundKey("bass", preset.bass)
-        val midOk = writeConfirmedSoundKey("SYS_MID", preset.mid)
-        val trebOk = writeConfirmedSoundKey("treb", preset.treble)
-        return bassOk || midOk || trebOk
+    /**
+     * Applies all three EQ bands as one logical operation. A preset is only considered
+     * successful when every band is confirmed by MCU read-back. If a later band fails,
+     * already-applied bands are rolled back to the values captured before the operation.
+     */
+    suspend fun applyEqPreset(preset: AudioEqPreset): Boolean = audioCommandMutex.withLock {
+        // Take a fresh, confirmed MCU snapshot before touching any EQ band.
+        if (!readDomain2Sound()) return@withLock false
+
+        val before = _audioSettings.value
+        val previousValues = mapOf(
+            "bass" to before.bass,
+            "SYS_MID" to before.mid,
+            "treb" to before.treble
+        )
+        val targetValues = listOf(
+            "bass" to preset.bass,
+            "SYS_MID" to preset.mid,
+            "treb" to preset.treble
+        )
+        val appliedKeys = mutableListOf<String>()
+
+        for ((key, targetValue) in targetValues) {
+            if (writeConfirmedSoundKeyLocked(key, targetValue)) {
+                appliedKeys += key
+                continue
+            }
+
+            var rollbackSucceeded = true
+            // Include the failing key: its attempted write may have reached the MCU even
+            // though read-back failed, so explicitly restore every band touched by this attempt.
+            for (rollbackKey in (appliedKeys + key).asReversed()) {
+                val previousValue = previousValues[rollbackKey] ?: continue
+                if (!writeConfirmedSoundKeyLocked(rollbackKey, previousValue)) {
+                    rollbackSucceeded = false
+                }
+            }
+            diagnostics.log(
+                "McuRepository",
+                if (rollbackSucceeded) "WARN" else "ERROR",
+                "EQ preset $preset was not fully applied; rollback=${if (rollbackSucceeded) "confirmed" else "incomplete"}"
+            )
+            return@withLock false
+        }
+
+        true
     }
 
-    suspend fun restoreInitialAudioSettings(): Boolean {
-        val initial = savedInitialSoundSnapshot ?: return false
-        var allOk = true
-        initial.forEach { (k, v) ->
-            if (!sendInfoRaw(DOMAIN_SOUND, JSONObject().put(k, v).toString())) {
-                allOk = false
+    suspend fun restoreInitialAudioSettings(): Boolean = audioCommandMutex.withLock {
+        val initial = savedInitialSoundSnapshot ?: return@withLock false
+        var allAccepted = true
+        initial.forEach { (key, value) ->
+            if (!sendInfoRaw(DOMAIN_SOUND, JSONObject().put(key, value).toString())) {
+                allAccepted = false
             }
         }
+
         delay(450L)
+        val afterRestore = obtainAllJson(DOMAIN_SOUND)
+        fun readBackInt(key: String): Int? = afterRestore?.opt(key)?.let { raw ->
+            when (raw) {
+                is Boolean -> if (raw) 1 else 0
+                is Number -> raw.toInt()
+                else -> null
+            }
+        }
+        val allVerified = afterRestore != null &&
+            initial.all { (key, expected) ->
+                val actual = readBackInt(key)
+                when (key) {
+                    "SYS_VOL" -> actual != null && AudioControlPolicy.clampMasterVolume(actual) == expected
+                    "bass", "SYS_MID", "treb", "audiobal", "audiofade" ->
+                        actual != null && AudioControlPolicy.clampCenteredValue(actual) == expected
+                    else -> actual == expected
+                }
+            }
+
+        if (!allAccepted || !allVerified) {
+            diagnostics.log(
+                "McuRepository",
+                "WARN",
+                "Audio restore was not fully confirmed; accepted=$allAccepted verified=$allVerified"
+            )
+        }
         readDomain2Sound()
-        return allOk
+        allAccepted && allVerified
     }
 
     /**
@@ -248,21 +357,34 @@ class McuRepository(
     fun readDomain2Sound(): Boolean {
         val inner = obtainAllJson(DOMAIN_SOUND) ?: return false
         val current = McuAudioSettings(
-            volume = inner.optInt("SYS_VOL", _audioSettings.value.volume),
+            volume = AudioControlPolicy.clampMasterVolume(
+                inner.optInt("SYS_VOL", _audioSettings.value.volume)
+            ),
             isMuted = inner.optBoolean("SYS_MUTE", inner.optInt("SYS_MUTE", 0) == 1),
             isLoudness = inner.optBoolean("SYS_LOUD", inner.optInt("SYS_LOUD", 0) == 1),
             isBeepEnabled = inner.optBoolean("SYS_BEEP", inner.optInt("SYS_BEEP", 1) == 1),
             beepVolume = inner.optInt("SYS_BEEPVOL", _audioSettings.value.beepVolume),
-            bass = inner.optInt("bass", _audioSettings.value.bass),
-            mid = inner.optInt("SYS_MID", _audioSettings.value.mid),
-            treble = inner.optInt("treb", _audioSettings.value.treble),
-            balance = inner.optInt("audiobal", _audioSettings.value.balance),
-            fade = inner.optInt("audiofade", _audioSettings.value.fade),
+            bass = AudioControlPolicy.clampCenteredValue(
+                inner.optInt("bass", _audioSettings.value.bass)
+            ),
+            mid = AudioControlPolicy.clampCenteredValue(
+                inner.optInt("SYS_MID", _audioSettings.value.mid)
+            ),
+            treble = AudioControlPolicy.clampCenteredValue(
+                inner.optInt("treb", _audioSettings.value.treble)
+            ),
+            balance = AudioControlPolicy.clampCenteredValue(
+                inner.optInt("audiobal", _audioSettings.value.balance)
+            ),
+            fade = AudioControlPolicy.clampCenteredValue(
+                inner.optInt("audiofade", _audioSettings.value.fade)
+            ),
             gpsVolume = inner.optInt("SYS_GPSVOL", _audioSettings.value.gpsVolume),
             ttsVolume = inner.optInt("SYS_TTSVOL", _audioSettings.value.ttsVolume),
             btVolume = inner.optInt("SYS_BTVOL", _audioSettings.value.btVolume),
             screenBrightness = _audioSettings.value.screenBrightness,
-            isMcuReachable = true
+            isMcuReachable = true,
+            stateRevision = _audioSettings.value.stateRevision + 1L
         )
         if (savedInitialSoundSnapshot == null) {
             savedInitialSoundSnapshot = mapOf(

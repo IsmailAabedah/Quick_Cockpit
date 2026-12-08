@@ -132,5 +132,7 @@ data class McuAudioSettings(
     val ttsVolume: Int = 8,
     val btVolume: Int = 12,
     val screenBrightness: Int = 190,
-    val isMcuReachable: Boolean = false
+    val isMcuReachable: Boolean = false,
+    /** Increments on each confirmed Domain 2 read so controls can discard rejected optimistic values. */
+    val stateRevision: Long = 0L
 )

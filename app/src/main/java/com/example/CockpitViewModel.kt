@@ -436,6 +436,8 @@ class CockpitViewModel(application: Application) : AndroidViewModel(application)
         viewModelScope.launch(Dispatchers.IO) {
             val ok = app.mcuRepository.writeConfirmedSoundKey(key, value)
             if (!ok) {
+                // A rejected or rolled-back write must not leave the slider showing an optimistic value.
+                app.mcuRepository.refreshAll()
                 _toastMessage.tryEmit("${currentStrings().toastMcuUnconfirmed} ($key)")
             } else if (key == "bass" || key == "SYS_MID" || key == "treb") {
                 val cur = app.mcuRepository.audioSettings.value
@@ -451,12 +453,17 @@ class CockpitViewModel(application: Application) : AndroidViewModel(application)
 
     fun applyEqPreset(preset: AudioEqPreset) {
         viewModelScope.launch(Dispatchers.IO) {
-            app.settingsRepository.update { it.copy(audioEqPreset = preset) }
-            if (preset != AudioEqPreset.CUSTOM) {
-                val ok = app.mcuRepository.applyEqPreset(preset)
-                if (!ok) {
-                    _toastMessage.tryEmit(currentStrings().toastAudioUnavailable)
-                }
+            if (preset == AudioEqPreset.CUSTOM) {
+                app.settingsRepository.update { it.copy(audioEqPreset = AudioEqPreset.CUSTOM) }
+                return@launch
+            }
+
+            val applied = app.mcuRepository.applyEqPreset(preset)
+            if (applied) {
+                app.settingsRepository.update { it.copy(audioEqPreset = preset) }
+            } else {
+                app.mcuRepository.refreshAll()
+                _toastMessage.tryEmit(currentStrings().toastAudioUnavailable)
             }
         }
     }
@@ -465,7 +472,16 @@ class CockpitViewModel(application: Application) : AndroidViewModel(application)
         viewModelScope.launch(Dispatchers.IO) {
             val ok = app.mcuRepository.restoreInitialAudioSettings()
             if (ok) {
-                app.settingsRepository.update { it.copy(audioEqPreset = AudioEqPreset.STANDARD) }
+                val restored = app.mcuRepository.audioSettings.value
+                val restoredPreset = AudioEqPreset.entries.firstOrNull { preset ->
+                    preset != AudioEqPreset.CUSTOM &&
+                        restored.bass == preset.bass &&
+                        restored.mid == preset.mid &&
+                        restored.treble == preset.treble
+                } ?: AudioEqPreset.CUSTOM
+                app.settingsRepository.update { it.copy(audioEqPreset = restoredPreset) }
+            } else {
+                app.mcuRepository.refreshAll()
             }
             val s = currentStrings()
             _toastMessage.tryEmit(if (ok) s.toastAudioRestored else s.toastAudioUnavailable)

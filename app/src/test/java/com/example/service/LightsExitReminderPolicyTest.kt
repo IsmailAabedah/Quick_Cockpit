@@ -64,7 +64,7 @@ class LightsExitReminderPolicyTest {
         val freshFirstOffSample = policy.update(
             input(now = 10_000L, power = 0, powerAt = 10_000L, lightsOn = true, lightsAt = 1_000L)
         )
-        assertEquals(LightsExitReminderLevel.VERIFY, freshFirstOffSample.level)
+        assertEquals(LightsExitReminderLevel.HIDDEN, freshFirstOffSample.level)
 
         val freshSecondOffSample = policy.update(
             input(now = 12_000L, power = 0, powerAt = 12_000L, lightsOn = true, lightsAt = 1_000L)

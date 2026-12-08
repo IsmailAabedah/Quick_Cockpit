@@ -18,6 +18,7 @@ import android.system.OsConstants
 import java.io.FileDescriptor
 import java.nio.charset.StandardCharsets
 import java.util.concurrent.Executors
+import java.util.concurrent.atomic.AtomicBoolean
 import android.view.KeyEvent
 import androidx.core.content.ContextCompat
 import com.example.model.AdapterHealth
@@ -161,8 +162,8 @@ class BluetoothRepository(
     @Volatile
     private var configuredRoutes = BtButtonRoutes()
 
-    @Volatile
-    private var acquireSentForCurrentSession: Boolean = false
+    private val a2dpAcquireGate = BluetoothA2dpAcquireGate()
+    private val a2dpAcquireSelectionPending = AtomicBoolean(false)
 
     private val receiver = object : BroadcastReceiver() {
         override fun onReceive(ctx: Context?, intent: Intent?) {
@@ -183,7 +184,7 @@ class BluetoothRepository(
                     }
                 }
                 "net.easyconn.bt.closed" -> {
-                    acquireSentForCurrentSession = false
+                    a2dpAcquireGate.reset()
                     _state.value = _state.value.copy(
                         isPlaying = false,
                         playbackStateKnown = false,
@@ -311,10 +312,7 @@ class BluetoothRepository(
         logicObserverJob?.cancel()
         logicObserverJob = scope.launch {
             logicRepository.state.collect { st ->
-                val sid = st.sourceId
-                if (sid == 3 || sid == 0 || sid == 1 || sid == 2 || sid == 11 || sid == 12) {
-                    acquireSentForCurrentSession = false
-                }
+                a2dpAcquireGate.onSourceChanged(st.sourceId)
             }
         }
         refreshCoarseState()
@@ -332,7 +330,7 @@ class BluetoothRepository(
     fun stop() {
         logicObserverJob?.cancel()
         logicObserverJob = null
-        acquireSentForCurrentSession = false
+        a2dpAcquireGate.reset()
         if (_state.value.experimentalAcquireActive) {
             releaseExperimentalA2dp()
         }
@@ -375,7 +373,7 @@ class BluetoothRepository(
         if (connectionStatus == BluetoothConnectionStatus.DISCONNECTED &&
             previous != BluetoothConnectionStatus.DISCONNECTED
         ) {
-            acquireSentForCurrentSession = false
+            a2dpAcquireGate.reset()
             _state.value = _state.value.copy(
                 isPlaying = false,
                 playbackStateKnown = false,
@@ -430,49 +428,86 @@ class BluetoothRepository(
 
     /**
      * Logic source 3 = BT with focus, 4099 = BT without focus.
-     * If current source != 3, sends `net.easyconn.a2dp.acquire` ONCE only (never repeated on each tap)
-     * and polls getSourceId() every 200ms for up to 3,000ms waiting for 3.
+     * A normal attempt keeps the existing one-broadcast handshake and 3-second poll.
+     * Only an explicit Bluetooth source re-selection may retry after a failed handshake
+     * in the same source session; media-button commands retain the existing one-shot guard.
      */
-    private suspend fun ensureBtSourceWithHandshake(): Int? = withContext(ioDispatcher) {
+    private suspend fun ensureBtSourceWithHandshake(
+        retryFailedAttempt: Boolean = false
+    ): Int? = withContext(ioDispatcher) {
         val current = logicRepository.querySourceIdSync() ?: logicRepository.state.value.sourceId
-        if (current == 3) {
-            acquireSentForCurrentSession = false
-            return@withContext 3
-        }
-        if (acquireSentForCurrentSession) {
-            return@withContext current
-        }
-
-        acquireSentForCurrentSession = true
-        try {
-            val intent = Intent("net.easyconn.a2dp.acquire").apply {
-                setPackage(ZHONGHONG_BT_PACKAGE)
-            }
-            context.sendBroadcast(intent)
-            diagnostics.log("BluetoothRepository", "INFO", "Sent one-shot net.easyconn.a2dp.acquire (prevSource=$current)")
-        } catch (t: Throwable) {
-            diagnostics.log("BluetoothRepository", "WARN", "Failed sending net.easyconn.a2dp.acquire: ${t.message}")
-        }
-
-        repeat(HANDSHAKE_MAX_POLLS) { step ->
-            delay(HANDSHAKE_POLL_INTERVAL_MS)
-            val polled = logicRepository.querySourceIdSync() ?: logicRepository.state.value.sourceId
-            if (polled == 3) {
-                acquireSentForCurrentSession = false
-                diagnostics.log("BluetoothRepository", "INFO", "Logic source became 3 after ${(step + 1) * HANDSHAKE_POLL_INTERVAL_MS}ms")
+        when (val decision = a2dpAcquireGate.begin(current, retryFailedAttempt)) {
+            BluetoothA2dpAcquireGate.Decision.AlreadyAcquired -> {
                 return@withContext 3
             }
+            BluetoothA2dpAcquireGate.Decision.InProgress -> {
+                diagnostics.log("BluetoothRepository", "INFO", "Skipped duplicate A2DP acquire while handshake is in progress (source=$current)")
+                return@withContext current
+            }
+            BluetoothA2dpAcquireGate.Decision.PreviousFailure -> {
+                diagnostics.log("BluetoothRepository", "INFO", "Skipped background A2DP acquire after a failed attempt; waiting for explicit source re-selection (source=$current)")
+                return@withContext current
+            }
+            is BluetoothA2dpAcquireGate.Decision.Started -> {
+                if (decision.retryingAfterFailure) {
+                    diagnostics.log("BluetoothRepository", "INFO", "Retrying A2DP acquire after explicit Bluetooth source re-selection (source=$current)")
+                }
+
+                var confirmed = false
+                try {
+                    try {
+                        val intent = Intent("net.easyconn.a2dp.acquire").apply {
+                            setPackage(ZHONGHONG_BT_PACKAGE)
+                        }
+                        context.sendBroadcast(intent)
+                        diagnostics.log("BluetoothRepository", "INFO", "Sent one-shot net.easyconn.a2dp.acquire (prevSource=$current)")
+                    } catch (t: Throwable) {
+                        diagnostics.log("BluetoothRepository", "WARN", "Failed sending net.easyconn.a2dp.acquire: ${t.message}")
+                    }
+
+                    repeat(HANDSHAKE_MAX_POLLS) { step ->
+                        delay(HANDSHAKE_POLL_INTERVAL_MS)
+                        val polled = logicRepository.querySourceIdSync() ?: logicRepository.state.value.sourceId
+                        if (polled == 3) {
+                            confirmed = true
+                            diagnostics.log("BluetoothRepository", "INFO", "Logic source became 3 after ${(step + 1) * HANDSHAKE_POLL_INTERVAL_MS}ms")
+                            return@withContext 3
+                        }
+                    }
+
+                    val finalSrc = logicRepository.querySourceIdSync() ?: logicRepository.state.value.sourceId
+                    confirmed = finalSrc == 3
+                    if (confirmed) {
+                        diagnostics.log("BluetoothRepository", "INFO", "Logic source became 3 at the end of the A2DP handshake")
+                        3
+                    } else {
+                        diagnostics.log("BluetoothRepository", "WARN", "Timeout waiting source=3 after 3000ms (source=$finalSrc); a later explicit source selection may retry")
+                        finalSrc
+                    }
+                } finally {
+                    a2dpAcquireGate.complete(decision.token, confirmed)
+                }
+            }
         }
-        val finalSrc = logicRepository.querySourceIdSync() ?: logicRepository.state.value.sourceId
-        diagnostics.log("BluetoothRepository", "WARN", "Timeout waiting source=3 after 3000ms (source=$finalSrc)")
-        finalSrc
     }
 
-    fun acquireA2dpSource() {
-        scope.launch(ioDispatcher) {
-            commandMutex.withLock {
-                ensureBtSourceWithHandshake()
+    fun acquireA2dpSource(retryFailedAttempt: Boolean = false) {
+        if (!a2dpAcquireSelectionPending.compareAndSet(false, true)) {
+            diagnostics.log("BluetoothRepository", "INFO", "Ignored duplicate A2DP source-selection request while another request is pending")
+            return
+        }
+
+        val job = scope.launch(ioDispatcher) {
+            try {
+                commandMutex.withLock {
+                    ensureBtSourceWithHandshake(retryFailedAttempt)
+                }
+            } finally {
+                a2dpAcquireSelectionPending.set(false)
             }
+        }
+        job.invokeOnCompletion {
+            a2dpAcquireSelectionPending.set(false)
         }
     }
 

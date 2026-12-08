@@ -1649,10 +1649,15 @@ private fun MaintenanceTab(
                         }
                         backupStatus.lastSavedAtMs?.let { savedAt ->
                             Text(
-                                NumeralFormatter.formatDate(savedAt, settings.calendarType, lang, settings.numeralStyle),
+                                when (lang) {
+                                    AppLanguage.AR -> "آخر نسخة: ${NumeralFormatter.formatDate(savedAt, settings.calendarType, lang, settings.numeralStyle)}"
+                                    AppLanguage.EN -> "Saved: ${NumeralFormatter.formatDate(savedAt, settings.calendarType, lang, settings.numeralStyle)}"
+                                    AppLanguage.FA -> "آخرین ذخیره: ${NumeralFormatter.formatDate(savedAt, settings.calendarType, lang, settings.numeralStyle)}"
+                                },
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                maxLines = 1
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
                             )
                         }
                     }
@@ -1670,9 +1675,9 @@ private fun MaintenanceTab(
                             Spacer(Modifier.width(4.dp))
                             Text(
                                 when (lang) {
-                                    AppLanguage.AR -> if (backupStatus.isConfigured) "المجلد" else "اختيار مجلد"
-                                    AppLanguage.EN -> if (backupStatus.isConfigured) "Folder" else "Choose folder"
-                                    AppLanguage.FA -> if (backupStatus.isConfigured) "پوشه" else "انتخاب پوشه"
+                                    AppLanguage.AR -> if (backupStatus.isConfigured) "تغيير المجلد" else "اختيار مجلد"
+                                    AppLanguage.EN -> if (backupStatus.isConfigured) "Change folder" else "Choose folder"
+                                    AppLanguage.FA -> if (backupStatus.isConfigured) "تغییر پوشه" else "انتخاب پوشه"
                                 },
                                 style = MaterialTheme.typography.labelSmall,
                                 maxLines = 1,

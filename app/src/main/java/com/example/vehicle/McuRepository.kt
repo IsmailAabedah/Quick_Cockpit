@@ -201,11 +201,47 @@ class McuRepository(
         return true
     }
 
+    /**
+     * Applies all three EQ bands as one logical operation. A preset is only considered
+     * successful when every band is confirmed by MCU read-back. If a later band fails,
+     * already-applied bands are rolled back to the values captured before the operation.
+     */
     suspend fun applyEqPreset(preset: AudioEqPreset): Boolean {
-        val bassOk = writeConfirmedSoundKey("bass", preset.bass)
-        val midOk = writeConfirmedSoundKey("SYS_MID", preset.mid)
-        val trebOk = writeConfirmedSoundKey("treb", preset.treble)
-        return bassOk || midOk || trebOk
+        val before = _audioSettings.value
+        val previousValues = mapOf(
+            "bass" to before.bass,
+            "SYS_MID" to before.mid,
+            "treb" to before.treble
+        )
+        val targetValues = listOf(
+            "bass" to preset.bass,
+            "SYS_MID" to preset.mid,
+            "treb" to preset.treble
+        )
+        val appliedKeys = mutableListOf<String>()
+
+        for ((key, targetValue) in targetValues) {
+            if (writeConfirmedSoundKey(key, targetValue)) {
+                appliedKeys += key
+                continue
+            }
+
+            var rollbackSucceeded = true
+            for (appliedKey in appliedKeys.asReversed()) {
+                val previousValue = previousValues[appliedKey] ?: continue
+                if (!writeConfirmedSoundKey(appliedKey, previousValue)) {
+                    rollbackSucceeded = false
+                }
+            }
+            diagnostics.log(
+                "McuRepository",
+                if (rollbackSucceeded) "WARN" else "ERROR",
+                "EQ preset $preset was not fully applied; rollback=${if (rollbackSucceeded) "confirmed" else "incomplete"}"
+            )
+            return false
+        }
+
+        return true
     }
 
     suspend fun restoreInitialAudioSettings(): Boolean {

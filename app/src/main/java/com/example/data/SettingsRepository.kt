@@ -90,9 +90,6 @@ class SettingsRepository(
         val BT_NEXT_ROUTE = stringPreferencesKey("bt_next_route")
         val BT_PREV_ROUTE = stringPreferencesKey("bt_prev_route")
         val PREVENT_AUTO_DIM = booleanPreferencesKey("prevent_auto_dim")
-        val EXP_BT_ACQUIRE = booleanPreferencesKey("exp_bt_acquire")
-        val EXP_AM_RDS = booleanPreferencesKey("exp_am_rds")
-        val EXP_CALL_CTRL = booleanPreferencesKey("exp_call_ctrl")
         val EXP_REMOTE_KEY = booleanPreferencesKey("exp_remote_key")
         val EXP_REMOTE_KEY_SEC = intPreferencesKey("exp_remote_key_sec")
         val VOICE_ALERTS = booleanPreferencesKey("voice_alerts")
@@ -216,9 +213,6 @@ class SettingsRepository(
         topBarShowDiagnostics = p[Keys.TOP_BAR_DIAG] ?: true,
         topBarShowSettings = p[Keys.TOP_BAR_SETTINGS] ?: true,
         topBarShowFactoryExit = p[Keys.TOP_BAR_FACTORY] ?: true,
-        experimentalBtAcquireEnabled = p[Keys.EXP_BT_ACQUIRE] ?: false,
-        experimentalAmRdsEnabled = p[Keys.EXP_AM_RDS] ?: false,
-        experimentalCallControlEnabled = p[Keys.EXP_CALL_CTRL] ?: false,
         experimentalRemoteKeyAlertEnabled = p[Keys.EXP_REMOTE_KEY] ?: false,
         experimentalRemoteKeySensitivitySec = p[Keys.EXP_REMOTE_KEY_SEC] ?: 8,
         voiceAlertsEnabled = p[Keys.VOICE_ALERTS] ?: true,
@@ -285,12 +279,19 @@ class SettingsRepository(
                 prefs.remove(stringPreferencesKey("drive_mode_layout"))
                 prefs.remove(booleanPreferencesKey("startup_welcome"))
                 prefs.remove(intPreferencesKey("startup_welcome_duration"))
+                // Retire only the three unused experimental switches; keep the remote-key alert preference.
+                prefs.remove(booleanPreferencesKey("exp_bt_acquire"))
+                prefs.remove(booleanPreferencesKey("exp_am_rds"))
+                prefs.remove(booleanPreferencesKey("exp_call_ctrl"))
             }
             fastCache.edit()
                 .remove("auto_drive_mode")
                 .remove("drive_mode_layout")
                 .remove("startup_welcome")
                 .remove("startup_welcome_duration")
+                .remove("exp_bt_acquire")
+                .remove("exp_am_rds")
+                .remove("exp_call_ctrl")
                 .commit()
             settings.collect { }
         }
@@ -348,9 +349,6 @@ class SettingsRepository(
             prefs[Keys.TOP_BAR_DIAG] = next.topBarShowDiagnostics
             prefs[Keys.TOP_BAR_SETTINGS] = next.topBarShowSettings
             prefs[Keys.TOP_BAR_FACTORY] = next.topBarShowFactoryExit
-            prefs[Keys.EXP_BT_ACQUIRE] = next.experimentalBtAcquireEnabled
-            prefs[Keys.EXP_AM_RDS] = next.experimentalAmRdsEnabled
-            prefs[Keys.EXP_CALL_CTRL] = next.experimentalCallControlEnabled
             prefs[Keys.EXP_REMOTE_KEY] = next.experimentalRemoteKeyAlertEnabled
             prefs[Keys.EXP_REMOTE_KEY_SEC] = next.experimentalRemoteKeySensitivitySec
             prefs[Keys.VOICE_ALERTS] = next.voiceAlertsEnabled

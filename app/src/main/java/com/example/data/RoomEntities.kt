@@ -46,6 +46,26 @@ data class MaintenanceEntity(
     val intervalDays: Int?, // null = unconfigured
     val lastServiceOdoKm: Double?,
     val lastServiceDateMs: Long?,
+    val notificationsEnabled: Boolean = true,
+    val lastNotificationCycleKey: String? = null,
+    val notes: String = ""
+)
+
+@Entity(
+    tableName = "maintenance_history",
+    indices = [
+        Index(value = ["maintenanceItemId"]),
+        Index(value = ["servicedAtMs"])
+    ]
+)
+data class MaintenanceHistoryEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val maintenanceItemId: Long,
+    val titleSnapshot: String,
+    val servicedAtMs: Long,
+    val odometerKm: Double?,
+    val cost: Double?,
+    val workshop: String = "",
     val notes: String = ""
 )
 

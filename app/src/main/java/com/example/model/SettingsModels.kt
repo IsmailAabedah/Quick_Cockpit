@@ -176,7 +176,6 @@ data class LauncherSettings(
     val preferredNavPackage: String = "",
     val saveGpsTripLocations: Boolean = false,
     val odometerPreference: OdometerPreference = OdometerPreference.AUTO_ICM_FIRST,
-    val emergencyExitHoldMs: Long = 2000L,
     val floatingReturnEnabled: Boolean = true,
     val screensaverIdleSeconds: Int = 120,
     val screensaverEnabled: Boolean = false,

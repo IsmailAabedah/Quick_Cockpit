@@ -76,7 +76,6 @@ private data class SettingsCategoryTab(
 @Composable
 fun SettingsScreen(
     settings: LauncherSettings,
-    mcuAudio: McuAudioSettings,
     navApps: List<AppInfo>,
     currentBrightness: Int,
     hasWriteSettingsPermission: Boolean,
@@ -88,16 +87,10 @@ fun SettingsScreen(
     onApplyLayout: (DashboardLayoutType) -> Unit,
     onLaunchScreensaver: () -> Unit,
     onRefreshWeather: () -> Unit,
-    onSetMcuSoundKey: (String, Int) -> Unit,
-    onApplyEqPreset: (AudioEqPreset) -> Unit = {},
-    onRestoreMcuAudio: () -> Unit,
     onSetBrightness: (Int) -> Unit,
     onRequestWriteSettingsPermission: (Int?) -> Unit,
     onRestoreBrightness: () -> Unit,
-    onTriggerBeep: () -> Unit,
     onScreenOff: () -> Unit,
-    onOpenFactorySound: () -> Unit,
-    onOpenFactoryEq: () -> Unit,
     onTestArabicClip: (ArabicAudioClip) -> Unit,
     onTestArabicToneOnly: (ArabicAudioClip) -> Unit,
     onSetFloatingReturn: (Boolean) -> Unit,
@@ -130,9 +123,13 @@ fun SettingsScreen(
                 keywords = "سمة ثيم لون تخطيط عداد نهاري ليلي سكون توقف شاشة سطوع شريط علوي خط ترحيب قيادة وضع القيادة welcome startup drive driving mode theme layout palette day night auto gauge screensaver brightness dim topbar font"
             ),
             SettingsCategoryTab(
-                title = sStrings.settingsAudioMedia,
-                icon = Icons.Filled.Equalizer,
-                keywords = "صوت باس توازن توزيع معادل راديو وسائط بلوتوث اختبار أزرار موسيقى البلوتوث مسار كتم audio eq bass treble balance fade media volume mute loudness beep bluetooth button test a2dp"
+                title = when (settings.language) {
+                    AppLanguage.AR -> "إعدادات الوسائط"
+                    AppLanguage.EN -> "MEDIA PREFERENCES"
+                    AppLanguage.FA -> "تنظیمات رسانه"
+                },
+                icon = Icons.Filled.MusicNote,
+                keywords = "مصدر الوسائط الافتراضي راديو USB بلوتوث AUX اكتشاف تلقائي preferred source radio bluetooth usb aux media"
             ),
             SettingsCategoryTab(
                 title = strings.settingsAlertsVoice,
@@ -332,17 +329,9 @@ fun SettingsScreen(
                                 onScreenOff = onScreenOff
                             )
                         }
-                        1 -> AudioMediaSection(
+                        1 -> MediaPreferencesSection(
                             settings = settings,
-                            mcuAudio = mcuAudio,
-                            strings = strings,
-                            onUpdateSettings = onUpdateSettings,
-                            onSetMcuSoundKey = onSetMcuSoundKey,
-                            onApplyEqPreset = onApplyEqPreset,
-                            onRestoreMcuAudio = onRestoreMcuAudio,
-                            onTriggerBeep = onTriggerBeep,
-                            onOpenFactorySound = onOpenFactorySound,
-                            onOpenFactoryEq = onOpenFactoryEq,
+                            onUpdateSettings = onUpdateSettings
                         )
                         2 -> AlertsVoiceSection(
                             settings = settings,

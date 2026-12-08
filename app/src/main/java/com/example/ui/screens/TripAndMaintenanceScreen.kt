@@ -1544,6 +1544,11 @@ private fun MaintenanceTab(
         AppLanguage.EN -> "No factory reminders are currently stored in system settings."
         AppLanguage.FA -> "یادآور کارخانه‌ای در تنظیمات سیستم ثبت نشده است."
     }
+    val editLabel = when (lang) {
+        AppLanguage.AR -> "تعديل"
+        AppLanguage.EN -> "Edit"
+        AppLanguage.FA -> "ویرایش"
+    }
     val saveLabel = when (lang) { AppLanguage.AR -> "حفظ"; AppLanguage.EN -> "Save"; AppLanguage.FA -> "ذخیره" }
     val backupLabel = when (lang) {
         AppLanguage.AR -> if (backupStatus.isConfigured) "تغيير مجلد النسخ" else "اختيار مجلد خارجي"

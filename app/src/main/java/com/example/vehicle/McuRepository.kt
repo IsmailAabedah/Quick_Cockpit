@@ -39,6 +39,7 @@ class McuRepository(
         const val DOMAIN_RADIO = 1
         const val DOMAIN_SOUND = 2
         const val DOMAIN_SYSTEM_STATE = 3
+        const val DOMAIN_HARD_KEY = 4 // Used by factory radio seek commands; not used for key-listener registration.
 
         val CONFIRMED_DOMAIN2_WRITE_KEYS = setOf(
             "SYS_VOL", "SYS_MUTE", "SYS_LOUD", "SYS_BEEP", "SYS_BEEPVOL",

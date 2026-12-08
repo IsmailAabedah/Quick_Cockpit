@@ -1,0 +1,22 @@
+package com.example.ui.screens
+
+/**
+ * Display and input constraints for the head-unit audio controls.
+ * The factory master-volume scale is 0..30 (not Android STREAM_MUSIC).
+ */
+internal object AudioControlPolicy {
+    const val MASTER_VOLUME_MIN = 0
+    const val MASTER_VOLUME_MAX = 30
+    const val EQUALIZER_MIN = 0
+    const val EQUALIZER_MAX = 14
+    const val EQUALIZER_CENTER = 7
+
+    fun clampMasterVolume(value: Int): Int =
+        value.coerceIn(MASTER_VOLUME_MIN, MASTER_VOLUME_MAX)
+
+    fun centeredOffset(value: Int): Int =
+        value.coerceIn(EQUALIZER_MIN, EQUALIZER_MAX) - EQUALIZER_CENTER
+
+    fun clampCenteredValue(value: Int): Int =
+        value.coerceIn(EQUALIZER_MIN, EQUALIZER_MAX)
+}

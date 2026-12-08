@@ -1300,6 +1300,21 @@ private fun FuelLogHistoryCard(
     val costValue = log.cost?.let {
         NumeralFormatter.formatDigits(String.format(Locale.US, "%.0f", it), settings.numeralStyle)
     }
+    val odometerLabel = when (settings.language) {
+        AppLanguage.AR -> "العداد"
+        AppLanguage.EN -> "ODO"
+        AppLanguage.FA -> "کیلومترشمار"
+    }
+    val costLabel = when (settings.language) {
+        AppLanguage.AR -> "التكلفة"
+        AppLanguage.EN -> "Cost"
+        AppLanguage.FA -> "هزینه"
+    }
+    val missingCostLabel = when (settings.language) {
+        AppLanguage.AR -> "غير مسجلة"
+        AppLanguage.EN -> "Not entered"
+        AppLanguage.FA -> "ثبت نشده"
+    }
     val noteText = log.note.trim()
 
     Row(
@@ -1346,17 +1361,12 @@ private fun FuelLogHistoryCard(
             )
             Text(
                 text = buildString {
-                    append("ODO ")
+                    append(odometerLabel)
+                    append(" ")
                     append(odometerValue)
                     append(" km")
                     append("  •  ")
-                    append(
-                        costValue?.let { "التكلفة $it" } ?: when (settings.language) {
-                            AppLanguage.AR -> "التكلفة غير مسجلة"
-                            AppLanguage.EN -> "Cost not entered"
-                            AppLanguage.FA -> "هزینه ثبت نشده"
-                        }
-                    )
+                    append(costValue?.let { "$costLabel $it" } ?: "$costLabel: $missingCostLabel")
                     if (noteText.isNotEmpty()) {
                         append("  •  ")
                         append(noteText)

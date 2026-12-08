@@ -2,7 +2,10 @@ package com.example.ui.screens
 
 import com.example.media.DiscoveredCallLogEntry
 import com.example.media.DiscoveredContact
+import com.example.media.PhoneFavorite
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class PhoneScreenPolicyTest {
@@ -59,6 +62,20 @@ class PhoneScreenPolicyTest {
 
         assertEquals(null, phoneContactDisplayName(unnamed))
         assertEquals("Ali", phoneContactDisplayName(named))
+    }
+
+    @Test
+    fun favoriteDuplicateCheckAllowsKeepingOwnNumberWhenEditing() {
+        val favorites = listOf(
+            PhoneFavorite(1L, "Ali", "+989121234567"),
+            PhoneFavorite(2L, "Mariam", "021445566")
+        )
+
+        assertTrue(isPhoneFavoriteNumberDuplicate(favorites, "+98 912-123-4567"))
+        assertFalse(isPhoneFavoriteNumberDuplicate(favorites, "+98 (912) 123-4567", editingFavoriteId = 1L))
+        assertTrue(isPhoneFavoriteNumberDuplicate(favorites, "021 445 566", editingFavoriteId = 1L))
+        assertFalse(isPhoneFavoriteNumberDuplicate(favorites, "09125550000", editingFavoriteId = 1L))
+        assertFalse(isPhoneFavoriteNumberDuplicate(favorites, "invalid", editingFavoriteId = 1L))
     }
 
     @Test

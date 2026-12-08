@@ -593,6 +593,7 @@ fun CockpitRoot(viewModel: CockpitViewModel) {
                                     onDialNumber = { number, plusAs00 -> viewModel.dialPhoneNumber(number, plusAs00) },
                                     onCallCommand = { viewModel.sendPhoneCommand(it) },
                                     onAddFavorite = { n, p -> viewModel.addPhoneFavorite(n, p) },
+                                    onUpdateFavorite = { id, n, p -> viewModel.updatePhoneFavorite(id, n, p) },
                                     onDeleteFavorite = { viewModel.deletePhoneFavorite(it) },
                                     onRefreshPhoneData = { viewModel.refreshPhoneData() },
                                     modifier = Modifier.imePadding()

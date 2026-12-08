@@ -2,6 +2,7 @@ package com.example.ui.screens
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -31,6 +32,8 @@ import androidx.compose.material.icons.filled.Bluetooth
 import androidx.compose.material.icons.filled.Call
 import androidx.compose.material.icons.filled.CallEnd
 import androidx.compose.material.icons.filled.CallMade
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.CallReceived
 import androidx.compose.material.icons.filled.Cancel
 import androidx.compose.material.icons.filled.Delete
@@ -73,6 +76,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -118,6 +122,7 @@ fun PhoneScreen(
     onDialNumber: (String, Boolean) -> Unit,
     onCallCommand: (PhoneSerialCommand) -> Unit,
     onAddFavorite: (String, String) -> Unit,
+    onUpdateFavorite: (Long, String, String) -> Unit,
     onDeleteFavorite: (Long) -> Unit,
     onRefreshPhoneData: () -> Unit,
     modifier: Modifier = Modifier
@@ -152,6 +157,7 @@ fun PhoneScreen(
     var historyQuery by remember { mutableStateOf("") }
     var favoriteName by remember { mutableStateOf("") }
     var favoriteNumber by remember { mutableStateOf("") }
+    var editingFavoriteId by remember { mutableStateOf<Long?>(null) }
     var showFavoriteDialog by remember { mutableStateOf(false) }
     var dialOptionsExpanded by remember { mutableStateOf(false) }
     var pendingDialNumber by remember { mutableStateOf<String?>(null) }
@@ -174,6 +180,7 @@ fun PhoneScreen(
         showFavoriteDialog = false
         favoriteName = ""
         favoriteNumber = ""
+        editingFavoriteId = null
     }
 
     val contacts = remember(probeSummary.contacts, contactsQuery) {
@@ -186,7 +193,7 @@ fun PhoneScreen(
         favorites.mapNotNull { PhoneNumberPolicy.normalize(it.number) }.toSet()
     }
     val normalizedFavoriteNumber = PhoneNumberPolicy.normalize(favoriteNumber)
-    val favoriteAlreadySaved = normalizedFavoriteNumber != null && normalizedFavoriteNumber in favoriteNumbers
+    val favoriteAlreadySaved = isPhoneFavoriteNumberDuplicate(favorites, favoriteNumber, editingFavoriteId)
     val fallbackFavorites = remember(favorites, contactsQuery) {
         val term = contactsQuery.trim()
         if (term.isEmpty()) favorites else favorites.filter {
@@ -551,6 +558,7 @@ fun PhoneScreen(
                             }
                             Button(
                                 onClick = {
+                                    editingFavoriteId = null
                                     favoriteName = ""
                                     favoriteNumber = ""
                                     showFavoriteDialog = true
@@ -620,7 +628,18 @@ fun PhoneScreen(
                                                     favorite = favorite,
                                                     canControl = canControl,
                                                     onDial = { dial(favorite.number) },
+                                                    onEdit = {
+                                                        editingFavoriteId = favorite.id
+                                                        favoriteName = favorite.name
+                                                        favoriteNumber = favorite.number
+                                                        showFavoriteDialog = true
+                                                    },
                                                     onDelete = { onDeleteFavorite(favorite.id) },
+                                                    editDescription = tr(
+                                                        "تعديل جهة الاتصال المفضلة",
+                                                        "Edit favorite",
+                                                        "ویرایش مخاطب برگزیده"
+                                                    ),
                                                     removeDescription = tr(
                                                         "حذف من المفضلة",
                                                         "Remove favorite",
@@ -677,7 +696,18 @@ fun PhoneScreen(
                                                     favorite = favorite,
                                                     canControl = canControl,
                                                     onDial = { dial(favorite.number) },
+                                                    onEdit = {
+                                                        editingFavoriteId = favorite.id
+                                                        favoriteName = favorite.name
+                                                        favoriteNumber = favorite.number
+                                                        showFavoriteDialog = true
+                                                    },
                                                     onDelete = { onDeleteFavorite(favorite.id) },
+                                                    editDescription = tr(
+                                                        "تعديل جهة الاتصال المفضلة",
+                                                        "Edit favorite",
+                                                        "ویرایش مخاطب برگزیده"
+                                                    ),
                                                     removeDescription = tr(
                                                         "حذف من المفضلة",
                                                         "Remove favorite",
@@ -799,7 +829,7 @@ fun PhoneScreen(
                                 contentAlignment = Alignment.Center
                             ) {
                                 Icon(
-                                    Icons.Filled.Star,
+                                    if (editingFavoriteId == null) Icons.Filled.Star else Icons.Filled.Edit,
                                     contentDescription = null,
                                     tint = MaterialTheme.colorScheme.primary,
                                     modifier = Modifier.size(22.dp)
@@ -811,16 +841,28 @@ fun PhoneScreen(
                             verticalArrangement = Arrangement.spacedBy(2.dp)
                         ) {
                             Text(
-                                tr("إضافة إلى المفضلة", "Add to favorites", "افزودن به برگزیده‌ها"),
+                                if (editingFavoriteId == null) {
+                                    tr("إضافة إلى المفضلة", "Add to favorites", "افزودن به برگزیده‌ها")
+                                } else {
+                                    tr("تعديل المفضلة", "Edit favorite", "ویرایش مخاطب برگزیده")
+                                },
                                 style = MaterialTheme.typography.titleMedium,
                                 fontWeight = FontWeight.Bold
                             )
                             Text(
-                                tr(
-                                    "احفظ الاسم والرقم للوصول السريع لاحقاً",
-                                    "Save a name and number for quick access",
-                                    "نام و شماره را برای دسترسی سریع ذخیره کنید"
-                                ),
+                                if (editingFavoriteId == null) {
+                                    tr(
+                                        "احفظ الاسم والرقم للوصول السريع لاحقاً",
+                                        "Save a name and number for quick access",
+                                        "نام و شماره را برای دسترسی سریع ذخیره کنید"
+                                    )
+                                } else {
+                                    tr(
+                                        "حدّث الاسم أو الرقم المحفوظ في المفضلة",
+                                        "Update the saved favorite name or number",
+                                        "نام یا شماره مخاطب برگزیده را به‌روزرسانی کنید"
+                                    )
+                                },
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -912,7 +954,12 @@ fun PhoneScreen(
                         Button(
                             onClick = {
                                 normalizedFavoriteNumber?.let { number ->
-                                    onAddFavorite(favoriteName.trim(), number)
+                                    val editingId = editingFavoriteId
+                                    if (editingId == null) {
+                                        onAddFavorite(favoriteName.trim(), number)
+                                    } else {
+                                        onUpdateFavorite(editingId, favoriteName.trim(), number)
+                                    }
                                     dismissFavoriteDialog()
                                 }
                             },
@@ -923,9 +970,19 @@ fun PhoneScreen(
                             contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
                             shape = RoundedCornerShape(11.dp)
                         ) {
-                            Icon(Icons.Filled.Add, null, Modifier.size(16.dp))
+                            Icon(
+                                if (editingFavoriteId == null) Icons.Filled.Add else Icons.Filled.Check,
+                                null,
+                                Modifier.size(16.dp)
+                            )
                             Spacer(Modifier.width(4.dp))
-                            Text(tr("إضافة", "Add", "افزودن"))
+                            Text(
+                                if (editingFavoriteId == null) {
+                                    tr("إضافة", "Add", "افزودن")
+                                } else {
+                                    tr("حفظ", "Save", "ذخیره")
+                                }
+                            )
                         }
                     }
                 }
@@ -1133,48 +1190,74 @@ private fun PhoneContactRow(
     onDial: (String) -> Unit
 ) {
     Column(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(9.dp))
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp))
             .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f))
-            .border(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.25f), RoundedCornerShape(9.dp))
-            .padding(horizontal = 8.dp, vertical = 4.dp),
-        verticalArrangement = Arrangement.spacedBy(1.dp)
+            .border(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.28f), RoundedCornerShape(10.dp))
+            .padding(horizontal = 8.dp, vertical = 5.dp),
+        verticalArrangement = Arrangement.spacedBy(3.dp)
     ) {
         phoneContactDisplayName(contact)?.let { displayName ->
             Text(
                 displayName,
+                Modifier.padding(bottom = 1.dp),
                 fontWeight = FontWeight.SemiBold,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
         }
-        contact.numbers.forEach { number ->
+        contact.numbers.forEachIndexed { index, number ->
             val normalizedNumber = PhoneNumberPolicy.normalize(number)
             val isFavorite = normalizedNumber != null && normalizedNumber in favoriteNumbers
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    number,
-                    Modifier.weight(1f),
-                    style = MaterialTheme.typography.labelSmall.copy(textDirection = TextDirection.Ltr),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
+            val canDialNumber = enabled && normalizedNumber != null
+            Row(
+                Modifier.fillMaxWidth().heightIn(min = 42.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                // The number and call affordance share the dial hit area; the star is a
+                // separate sibling so adding a favorite can never accidentally place a call.
+                Row(
+                    Modifier.weight(1f).heightIn(min = 48.dp)
+                        .clip(RoundedCornerShape(8.dp))
+                        .clickable(enabled = canDialNumber, role = Role.Button) { onDial(number) }
+                        .testTag("phone_contact_number_${contact.id}_$index")
+                        .padding(horizontal = 5.dp, vertical = 2.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        number,
+                        Modifier.weight(1f),
+                        style = MaterialTheme.typography.bodySmall.copy(textDirection = TextDirection.Ltr),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Box(
+                        Modifier.size(34.dp).clip(CircleShape)
+                            .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            Icons.Filled.Call,
+                            contentDescription = null,
+                            tint = if (canDialNumber) MaterialTheme.colorScheme.primary
+                                else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.45f),
+                            modifier = Modifier.size(19.dp)
+                        )
+                    }
+                }
                 if (onAddFavorite != null) {
                     IconButton(
                         onClick = { onAddFavorite(number) },
                         enabled = !isFavorite,
-                        modifier = Modifier.size(29.dp)
+                        modifier = Modifier.size(38.dp).testTag("phone_contact_favorite_${contact.id}_$index")
                     ) {
                         Icon(
                             if (isFavorite) Icons.Filled.Star else Icons.Filled.StarBorder,
                             contentDescription = if (isFavorite) favoriteAddedDescription else addFavoriteDescription,
                             tint = if (isFavorite) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.size(16.dp)
+                            modifier = Modifier.size(20.dp)
                         )
                     }
-                }
-                IconButton(onClick = { onDial(number) }, enabled = enabled, modifier = Modifier.size(29.dp)) {
-                    Icon(Icons.Filled.Call, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(16.dp))
                 }
             }
         }
@@ -1186,16 +1269,20 @@ private fun PhoneFavoriteRow(
     favorite: PhoneFavorite,
     canControl: Boolean,
     onDial: () -> Unit,
+    onEdit: () -> Unit,
     onDelete: () -> Unit,
+    editDescription: String,
     removeDescription: String
 ) {
     Row(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(9.dp))
+        Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(RoundedCornerShape(9.dp))
             .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f))
-            .padding(horizontal = 7.dp, vertical = 3.dp),
+            .clickable(enabled = canControl, role = Role.Button, onClick = onDial)
+            .testTag("phone_favorite_row_${favorite.id}")
+            .padding(horizontal = 7.dp, vertical = 5.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Column(Modifier.weight(1f)) {
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
             Text(
                 favorite.name,
                 fontWeight = FontWeight.SemiBold,
@@ -1205,14 +1292,27 @@ private fun PhoneFavoriteRow(
             Text(
                 favorite.number,
                 style = MaterialTheme.typography.labelSmall.copy(textDirection = TextDirection.Ltr),
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1
             )
         }
-        IconButton(onClick = onDial, enabled = canControl, modifier = Modifier.size(34.dp)) {
-            Icon(Icons.Filled.Call, null, tint = MaterialTheme.colorScheme.primary)
+        Box(
+            Modifier.size(34.dp).clip(CircleShape)
+                .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(
+                Icons.Filled.Call,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.size(19.dp)
+            )
         }
-        IconButton(onClick = onDelete, modifier = Modifier.size(34.dp)) {
-            Icon(Icons.Filled.Delete, removeDescription, tint = MaterialTheme.colorScheme.error)
+        IconButton(onClick = onEdit, modifier = Modifier.size(36.dp).testTag("phone_favorite_edit_${favorite.id}")) {
+            Icon(Icons.Filled.Edit, editDescription, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(18.dp))
+        }
+        IconButton(onClick = onDelete, modifier = Modifier.size(36.dp).testTag("phone_favorite_delete_${favorite.id}")) {
+            Icon(Icons.Filled.Delete, removeDescription, tint = MaterialTheme.colorScheme.error, modifier = Modifier.size(18.dp))
         }
     }
 }
@@ -1227,6 +1327,8 @@ private fun PhoneCallRow(
     missed: String,
     unknownName: String
 ) {
+    val isMissed = entry.type == 5
+    val canDialEntry = enabled && PhoneNumberPolicy.normalize(entry.number) != null
     val label = when (entry.type) { 5 -> missed; 6 -> incoming; 7 -> outgoing; else -> "" }
     val icon = when (entry.type) {
         6 -> Icons.Filled.CallReceived
@@ -1234,14 +1336,26 @@ private fun PhoneCallRow(
         else -> Icons.Filled.CallEnd
     }
     Row(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(9.dp))
+        Modifier.fillMaxWidth().heightIn(min = 50.dp).clip(RoundedCornerShape(9.dp))
             .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f))
-            .padding(horizontal = 7.dp, vertical = 3.dp),
+            .clickable(enabled = canDialEntry, role = Role.Button, onClick = onDial)
+            .testTag("phone_call_log_row_${entry.id}")
+            .padding(horizontal = 7.dp, vertical = 5.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Icon(icon, null, Modifier.size(17.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+        Icon(
+            icon,
+            null,
+            Modifier.size(19.dp),
+            tint = if (isMissed) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant
+        )
         Column(Modifier.weight(1f).padding(start = 7.dp), verticalArrangement = Arrangement.spacedBy(1.dp)) {
-            Text(entry.name.ifBlank { unknownName }, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(
+                entry.name.ifBlank { unknownName },
+                fontWeight = FontWeight.Medium,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                 Text(
                     entry.number,
@@ -1250,11 +1364,26 @@ private fun PhoneCallRow(
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
-                Text(label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+                Text(
+                    label,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = if (isMissed) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1
+                )
             }
         }
-        IconButton(onClick = onDial, enabled = enabled, modifier = Modifier.size(33.dp)) {
-            Icon(Icons.Filled.Call, null, tint = MaterialTheme.colorScheme.primary)
+        Box(
+            Modifier.size(34.dp).clip(CircleShape)
+                .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(
+                Icons.Filled.Call,
+                contentDescription = null,
+                tint = if (canDialEntry) MaterialTheme.colorScheme.primary
+                    else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.45f),
+                modifier = Modifier.size(19.dp)
+            )
         }
     }
 }

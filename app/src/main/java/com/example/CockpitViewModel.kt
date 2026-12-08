@@ -872,6 +872,20 @@ class CockpitViewModel(application: Application) : AndroidViewModel(application)
         app.phoneFavoritesStore.save(_phoneFavorites.value)
     }
 
+    fun updatePhoneFavorite(id: Long, name: String, phone: String) {
+        val cleanName = name.trim().take(64)
+        val normalized = PhoneNumberPolicy.normalize(phone) ?: return
+        if (cleanName.isBlank()) return
+        val existingIndex = _phoneFavorites.value.indexOfFirst { it.id == id }
+        if (existingIndex < 0) return
+        if (_phoneFavorites.value.any { it.id != id && PhoneNumberPolicy.normalize(it.number) == normalized }) return
+
+        val updated = _phoneFavorites.value.toMutableList()
+        updated[existingIndex] = updated[existingIndex].copy(name = cleanName, number = normalized)
+        _phoneFavorites.value = updated
+        app.phoneFavoritesStore.save(updated)
+    }
+
     fun deletePhoneFavorite(id: Long) {
         _phoneFavorites.value = _phoneFavorites.value.filterNot { it.id == id }
         app.phoneFavoritesStore.save(_phoneFavorites.value)

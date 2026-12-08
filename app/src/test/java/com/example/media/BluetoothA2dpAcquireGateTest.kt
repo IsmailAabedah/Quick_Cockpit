@@ -64,6 +64,34 @@ class BluetoothA2dpAcquireGateTest {
     }
 
     @Test
+    fun repeatedSameSourceObservationsDoNotClearPreviousFailure() {
+        val gate = BluetoothA2dpAcquireGate()
+        gate.onSourceObserved(0)
+
+        val attempt = gate.begin(0, retryFailedAttempt = false) as BluetoothA2dpAcquireGate.Decision.Started
+        gate.complete(attempt.token, succeeded = false)
+        gate.onSourceObserved(0)
+
+        assertEquals(
+            BluetoothA2dpAcquireGate.Decision.PreviousFailure,
+            gate.begin(0, retryFailedAttempt = false)
+        )
+    }
+
+    @Test
+    fun actualTransitionToAnotherSourceClearsFailure() {
+        val gate = BluetoothA2dpAcquireGate()
+        gate.onSourceObserved(4096)
+        gate.onSourceObserved(0)
+
+        val attempt = gate.begin(0, retryFailedAttempt = false) as BluetoothA2dpAcquireGate.Decision.Started
+        gate.complete(attempt.token, succeeded = false)
+
+        gate.onSourceObserved(1)
+        assertTrue(gate.begin(1, retryFailedAttempt = false) is BluetoothA2dpAcquireGate.Decision.Started)
+    }
+
+    @Test
     fun resetClearsFailureAfterDisconnectOrRepositoryStop() {
         val gate = BluetoothA2dpAcquireGate()
         val attempt = gate.begin(0, retryFailedAttempt = false) as BluetoothA2dpAcquireGate.Decision.Started

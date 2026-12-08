@@ -55,14 +55,12 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.alerts.ArabicAudioClip
 import com.example.alerts.ArabicTtsStatus
-import com.example.data.SteeringMappingEntity
 import com.example.model.AppInfo
 import com.example.model.AudioEqPreset
 import com.example.model.DashboardLayoutType
 import com.example.model.GaugeStyle
 import com.example.model.LauncherSettings
 import com.example.model.McuAudioSettings
-import com.example.model.SteeringButtonAction
 import com.example.model.ThemePalette
 import com.example.ui.components.CockpitGlassCard
 import com.example.ui.components.LocalCockpitMetrics
@@ -80,8 +78,6 @@ fun SettingsScreen(
     settings: LauncherSettings,
     mcuAudio: McuAudioSettings,
     navApps: List<AppInfo>,
-    steeringMappings: List<SteeringMappingEntity>,
-    lastHardKeyCode: Int?,
     currentBrightness: Int,
     hasWriteSettingsPermission: Boolean,
     hasOverlayPermission: Boolean,
@@ -107,8 +103,6 @@ fun SettingsScreen(
     onSetFloatingReturn: (Boolean) -> Unit,
     onRequestOverlayPermission: () -> Unit,
     onEmergencyExit: () -> Unit,
-    onUpdateSteeringMapping: (Int, String, SteeringButtonAction) -> Unit,
-    onResetSteeringMappings: () -> Unit,
     onClearTrips: () -> Unit,
     onClearAlerts: () -> Unit,
     onResetSettings: () -> Unit,
@@ -151,9 +145,9 @@ fun SettingsScreen(
                 keywords = "لغة أرقام تقويم سرعة ضغط طقس ميل هجري فهرنهايت مدينة language numeral calendar unit weather speed pressure city"
             ),
             SettingsCategoryTab(
-                title = sStrings.settingsNavSteering,
+                title = sStrings.settingsNavigationApps,
                 icon = Icons.Filled.Navigation,
-                keywords = "ملاحة خريطة زر عائم طوارئ مصنع تطبيقات مقود عجلة أزرار تحكم تجريبي navigation floating return exit steering wheel key mode"
+                keywords = "ملاحة خريطة زر عائم طوارئ مصنع تطبيقات تجريبي navigation floating return exit factory apps"
             ),
             SettingsCategoryTab(
                 title = sStrings.settingsVehicleSystem,
@@ -364,19 +358,15 @@ fun SettingsScreen(
                             onUpdateSettings = onUpdateSettings,
                             onRefreshWeather = onRefreshWeather
                         )
-                        4 -> NavAppsSteeringSection(
+                        4 -> NavigationAppsSection(
                             settings = settings,
                             navApps = navApps,
-                            steeringMappings = steeringMappings,
-                            lastHardKeyCode = lastHardKeyCode,
                             hasOverlayPermission = hasOverlayPermission,
                             strings = strings,
                             onUpdateSettings = onUpdateSettings,
                             onSetFloatingReturn = onSetFloatingReturn,
                             onRequestOverlayPermission = onRequestOverlayPermission,
-                            onEmergencyExit = onEmergencyExit,
-                            onUpdateSteeringMapping = onUpdateSteeringMapping,
-                            onResetSteeringMappings = onResetSteeringMappings
+                            onEmergencyExit = onEmergencyExit
                         )
                         else -> VehicleSystemSection(
                             settings = settings,

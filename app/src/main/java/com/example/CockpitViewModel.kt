@@ -4,7 +4,6 @@ import android.app.Application
 import android.os.SystemClock
 import android.content.Intent
 import android.graphics.Bitmap
-import android.media.AudioManager
 import android.net.Uri
 import android.os.Build
 import android.provider.Settings
@@ -14,7 +13,6 @@ import androidx.lifecycle.viewModelScope
 import com.example.alerts.ArabicAudioClip
 import com.example.data.MaintenanceEntity
 import com.example.data.RadioFavoriteEntity
-import com.example.data.SteeringMappingEntity
 import com.example.media.BluetoothMusicCommand
 import com.example.media.PhoneFavorite
 import com.example.media.PhoneNumberPolicy
@@ -27,7 +25,6 @@ import com.example.model.DashboardLayoutType
 import com.example.model.GearPosition
 import com.example.model.LauncherSettings
 import com.example.model.MediaSourceType
-import com.example.model.SteeringButtonAction
 import com.example.model.UsbTrackItem
 import com.example.service.CockpitAccessibilityService
 import com.example.service.FloatingReturnController
@@ -88,7 +85,6 @@ class CockpitViewModel(application: Application) : AndroidViewModel(application)
     val activeAlerts = app.alertEngine.activeAlerts
     val alertHistory = db.alertHistoryDao().observeRecent().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
     val radioFavorites = db.radioFavoriteDao().observeAll().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
-    val steeringMappings = db.steeringMappingDao().observeAll().stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
     private val _phoneFavorites = MutableStateFlow(app.phoneFavoritesStore.load())
     val phoneFavorites: StateFlow<List<PhoneFavorite>> = _phoneFavorites.asStateFlow()
     private val _phonePlusAs00 = MutableStateFlow(false)
@@ -121,9 +117,6 @@ class CockpitViewModel(application: Application) : AndroidViewModel(application)
 
     private val _toastMessage = MutableSharedFlow<String>(extraBufferCapacity = 8)
     val toastMessage = _toastMessage.asSharedFlow()
-
-    private val _lastHardKeyCode = MutableStateFlow<Int?>(null)
-    val lastHardKeyCode: StateFlow<Int?> = _lastHardKeyCode.asStateFlow()
 
     private val _isLauncherForeground = MutableStateFlow(true)
     private val _isWindowFocused = MutableStateFlow(true)
@@ -160,7 +153,6 @@ class CockpitViewModel(application: Application) : AndroidViewModel(application)
         }
 
         viewModelScope.launch(Dispatchers.IO) {
-            seedSteeringDefaults()
             val curBrightness = app.connectivityRepository.readScreenBrightness()
             app.settingsRepository.saveInitialBrightness(curBrightness)
             app.maintenanceRepository.seedAndRefresh(vehicleState.value.odometerIcmKm.value)
@@ -207,67 +199,15 @@ class CockpitViewModel(application: Application) : AndroidViewModel(application)
             }.collect {}
         }
 
-        // Listen to MCU Domain 4 steering hard keys
-        viewModelScope.launch {
-            app.mcuRepository.hardKeyEvents.collect { evt ->
-                _lastHardKeyCode.value = evt.rawCode
-                dispatchSteeringKey(evt.rawCode)
-            }
-        }
-
-        // Listen to ZhongHong Logic Domain 2 media button callbacks (AVRCP / panel keys)
+        // Preserve the existing ZhongHong Logic Domain 2 media-button handling.
         viewModelScope.launch {
             app.logicRepository.mediaButtons.collect { evt ->
-                _lastHardKeyCode.value = evt.keyCode
-                val customAction = resolvedSteeringAction(evt.keyCode)
-                if (customAction != SteeringButtonAction.NONE) {
-                    dispatchSteeringAction(customAction)
-                } else {
-                    app.mediaCoordinator.onLogicMediaButton(evt)
-                }
+                app.mediaCoordinator.onLogicMediaButton(evt)
             }
-        }
-    }
-
-    private suspend fun seedSteeringDefaults() {
-        if (db.steeringMappingDao().count() == 0) {
-            db.steeringMappingDao().insertAll(
-                listOf(
-                    SteeringMappingEntity(23, "رفع الصوت (23)", SteeringButtonAction.NONE.name),
-                    SteeringMappingEntity(24, "خفض الصوت (24)", SteeringButtonAction.NONE.name),
-                    SteeringMappingEntity(13, "MODE (13)", SteeringButtonAction.SWITCH_LAYOUT.name),
-                    SteeringMappingEntity(15, "كتم الصوت (15)", SteeringButtonAction.MUTE.name),
-                    SteeringMappingEntity(93, "رد الهاتف (93)", SteeringButtonAction.NONE.name),
-                    SteeringMappingEntity(92, "إنهاء الهاتف (92)", SteeringButtonAction.NONE.name),
-                    SteeringMappingEntity(100, "المقطع التالي (100)", SteeringButtonAction.MEDIA_NEXT.name),
-                    SteeringMappingEntity(99, "المقطع السابق (99)", SteeringButtonAction.MEDIA_PREVIOUS.name)
-                )
-            )
-        }
-    }
-
-    private fun resolvedSteeringAction(rawCode: Int): SteeringButtonAction {
-        val map = steeringMappings.value.firstOrNull { it.mcuCode == rawCode } ?: return SteeringButtonAction.NONE
-        return try {
-            SteeringButtonAction.valueOf(map.actionName)
-        } catch (_: Throwable) {
-            SteeringButtonAction.NONE
         }
     }
 
     fun onAndroidKeyDown(keyCode: Int): Boolean {
-        if (keyCode != android.view.KeyEvent.KEYCODE_UNKNOWN &&
-            keyCode != android.view.KeyEvent.KEYCODE_HOME &&
-            keyCode != android.view.KeyEvent.KEYCODE_POWER &&
-            keyCode != android.view.KeyEvent.KEYCODE_APP_SWITCH
-        ) {
-            _lastHardKeyCode.value = keyCode
-        }
-        val mapped = resolvedSteeringAction(keyCode)
-        if (mapped != SteeringButtonAction.NONE) {
-            dispatchSteeringAction(mapped)
-            return true
-        }
         return when (keyCode) {
             android.view.KeyEvent.KEYCODE_MEDIA_NEXT -> {
                 mediaNext()
@@ -288,73 +228,6 @@ class CockpitViewModel(application: Application) : AndroidViewModel(application)
                 true
             }
             else -> false
-        }
-    }
-
-    private fun dispatchSteeringKey(rawCode: Int) {
-        val action = resolvedSteeringAction(rawCode)
-        dispatchSteeringAction(action)
-    }
-
-    private fun dispatchSteeringAction(action: SteeringButtonAction) {
-        when (action) {
-            SteeringButtonAction.NONE -> {}
-            SteeringButtonAction.VOLUME_UP -> {
-                if (mcuAudio.value.isMcuReachable) {
-                    setMcuSoundKey("SYS_VOL", (mcuAudio.value.volume + 1).coerceIn(0, 40))
-                } else {
-                    adjustAndroidVolume(AudioManager.ADJUST_RAISE)
-                }
-            }
-            SteeringButtonAction.VOLUME_DOWN -> {
-                if (mcuAudio.value.isMcuReachable) {
-                    setMcuSoundKey("SYS_VOL", (mcuAudio.value.volume - 1).coerceIn(0, 40))
-                } else {
-                    adjustAndroidVolume(AudioManager.ADJUST_LOWER)
-                }
-            }
-            SteeringButtonAction.MUTE -> setMcuSoundKey("SYS_MUTE", if (mcuAudio.value.isMuted) 0 else 1)
-            SteeringButtonAction.MEDIA_NEXT -> app.mediaCoordinator.nextCurrent()
-            SteeringButtonAction.MEDIA_PREVIOUS -> app.mediaCoordinator.prevCurrent()
-            SteeringButtonAction.MEDIA_PLAY_PAUSE -> app.mediaCoordinator.playPauseCurrent()
-            SteeringButtonAction.HOME -> navigateTo(CockpitRoute.DASHBOARD)
-            SteeringButtonAction.BACK -> navigateBack()
-            SteeringButtonAction.OPEN_MUSIC -> openActiveFactoryMedia()
-            SteeringButtonAction.OPEN_RADIO -> openFactoryRadio()
-            SteeringButtonAction.OPEN_NAVIGATION -> launchPreferredNavigation()
-            SteeringButtonAction.OPEN_APP_DRAWER -> navigateTo(CockpitRoute.APP_DRAWER)
-            SteeringButtonAction.SWITCH_LAYOUT -> cycleDashboardLayout()
-        }
-    }
-
-    private fun adjustAndroidVolume(dir: Int) {
-        try {
-            val am = app.getSystemService(android.content.Context.AUDIO_SERVICE) as AudioManager
-            am.adjustStreamVolume(AudioManager.STREAM_MUSIC, dir, 0)
-        } catch (_: Throwable) {
-        }
-    }
-
-    fun updateSteeringMapping(mcuCode: Int, defaultName: String, action: SteeringButtonAction) {
-        viewModelScope.launch(Dispatchers.IO) {
-            db.steeringMappingDao().upsert(SteeringMappingEntity(mcuCode, defaultName, action.name))
-        }
-    }
-
-    fun resetSteeringMappings() {
-        viewModelScope.launch(Dispatchers.IO) {
-            db.steeringMappingDao().insertAll(
-                listOf(
-                    SteeringMappingEntity(23, "رفع الصوت (23)", SteeringButtonAction.NONE.name),
-                    SteeringMappingEntity(24, "خفض الصوت (24)", SteeringButtonAction.NONE.name),
-                    SteeringMappingEntity(13, "MODE (13)", SteeringButtonAction.SWITCH_LAYOUT.name),
-                    SteeringMappingEntity(15, "كتم الصوت (15)", SteeringButtonAction.MUTE.name),
-                    SteeringMappingEntity(93, "رد الهاتف (93)", SteeringButtonAction.NONE.name),
-                    SteeringMappingEntity(92, "إنهاء الهاتف (92)", SteeringButtonAction.NONE.name),
-                    SteeringMappingEntity(100, "المقطع التالي (100)", SteeringButtonAction.MEDIA_NEXT.name),
-                    SteeringMappingEntity(99, "المقطع السابق (99)", SteeringButtonAction.MEDIA_PREVIOUS.name)
-                )
-            )
         }
     }
 

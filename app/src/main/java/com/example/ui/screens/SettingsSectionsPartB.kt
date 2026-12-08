@@ -34,8 +34,6 @@ import androidx.compose.material.icons.filled.Straighten
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -53,7 +51,6 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.example.data.SteeringMappingEntity
 import com.example.model.AppInfo
 import com.example.model.AppLanguage
 import com.example.model.CalendarType
@@ -62,7 +59,6 @@ import com.example.model.NumeralStyle
 import com.example.model.OdometerPreference
 import com.example.model.PressureUnit
 import com.example.model.SpeedUnit
-import com.example.model.SteeringButtonAction
 import com.example.ui.components.CockpitContrastOutlinedButton
 import com.example.ui.components.CockpitModeTile
 import com.example.ui.components.CockpitSwitchRow
@@ -269,152 +265,21 @@ internal fun LanguageWeatherSection(
 }
 
 @Composable
-internal fun NavAppsSteeringSection(
+internal fun NavigationAppsSection(
     settings: LauncherSettings,
     navApps: List<AppInfo>,
-    steeringMappings: List<SteeringMappingEntity>,
-    lastHardKeyCode: Int?,
     hasOverlayPermission: Boolean,
     strings: CockpitStrings,
     onUpdateSettings: ((LauncherSettings) -> LauncherSettings) -> Unit,
     onSetFloatingReturn: (Boolean) -> Unit,
     onRequestOverlayPermission: () -> Unit,
-    onEmergencyExit: () -> Unit,
-    onUpdateSteeringMapping: (Int, String, SteeringButtonAction) -> Unit,
-    onResetSteeringMappings: () -> Unit
+    onEmergencyExit: () -> Unit
 ) {
     val lang = settings.language
     val primary = MaterialTheme.colorScheme.primary
 
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        // 1. Steering Wheel Key Capture & Mapping (top for instant pressed-key visibility)
-        SettingsSectionBlock(
-            title = strings.settingsSteering,
-            badge = lastHardKeyCode?.let { "#$it" },
-            icon = Icons.Filled.DirectionsCar,
-            headerTrailing = {
-                CockpitContrastOutlinedButton(
-                    text = when (lang) {
-                        AppLanguage.AR -> "استعادة الافتراضي"
-                        AppLanguage.EN -> "Reset Defaults"
-                        AppLanguage.FA -> "پیش‌فرض"
-                    },
-                    onClick = onResetSteeringMappings
-                )
-            }
-        ) {
-            Text(
-                text = when (lang) {
-                    AppLanguage.AR -> "آخر زر مضغوط من المقود: ${lastHardKeyCode?.toString() ?: "بانتظار الضغط"}"
-                    AppLanguage.EN -> "Last Steering Button Code: ${lastHardKeyCode?.toString() ?: "Waiting press"}"
-                    AppLanguage.FA -> "آخرین کد کلید فرمان: ${lastHardKeyCode?.toString() ?: "در انتظار لمس"}"
-                },
-                style = MaterialTheme.typography.bodyMedium,
-                fontWeight = FontWeight.SemiBold,
-                color = primary
-            )
-
-            if (lastHardKeyCode != null) {
-                val existing = steeringMappings.firstOrNull { it.mcuCode == lastHardKeyCode }
-                val currentLastAction = remember(existing?.actionName) {
-                    existing?.let { runCatching { SteeringButtonAction.valueOf(it.actionName) }.getOrNull() }
-                        ?: SteeringButtonAction.NONE
-                }
-                val labelName = existing?.defaultName ?: when (lang) {
-                    AppLanguage.AR -> "زر مقود مخصص ($lastHardKeyCode)"
-                    AppLanguage.EN -> "Custom Key ($lastHardKeyCode)"
-                    AppLanguage.FA -> "کلید سفارشی ($lastHardKeyCode)"
-                }
-                var assignExpanded by remember(lastHardKeyCode) { mutableStateOf(false) }
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(12.dp))
-                        .background(primary.copy(alpha = 0.16f))
-                        .border(1.5.dp, primary.copy(alpha = 0.65f), RoundedCornerShape(12.dp))
-                        .padding(horizontal = 10.dp, vertical = 8.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        text = when (lang) {
-                            AppLanguage.AR -> "تخصيص الزر المضغوط (#$lastHardKeyCode)"
-                            AppLanguage.EN -> "Assign Pressed Key (#$lastHardKeyCode)"
-                            AppLanguage.FA -> "تخصیص کلید فشرده‌شده (#$lastHardKeyCode)"
-                        },
-                        fontWeight = FontWeight.Bold,
-                        color = primary,
-                        modifier = Modifier.weight(1f)
-                    )
-                    Spacer(Modifier.width(8.dp))
-                    Box {
-                        Button(
-                            onClick = { assignExpanded = true },
-                            shape = RoundedCornerShape(10.dp),
-                            modifier = Modifier.testTag("steering_assign_last_key_btn")
-                        ) {
-                            Text(steeringActionLabel(currentLastAction, lang))
-                        }
-                        DropdownMenu(expanded = assignExpanded, onDismissRequest = { assignExpanded = false }) {
-                            SteeringButtonAction.entries.forEach { action ->
-                                DropdownMenuItem(
-                                    modifier = Modifier.testTag("steering_assign_action_${action.name}"),
-                                    text = { Text(steeringActionLabel(action, lang)) },
-                                    onClick = {
-                                        onUpdateSteeringMapping(lastHardKeyCode, labelName, action)
-                                        assignExpanded = false
-                                    }
-                                )
-                            }
-                        }
-                    }
-                }
-            }
-
-            steeringMappings.forEach { m ->
-                var expanded by remember(m.mcuCode) { mutableStateOf(false) }
-                val currentAction = remember(m.actionName) {
-                    runCatching { SteeringButtonAction.valueOf(m.actionName) }.getOrDefault(SteeringButtonAction.NONE)
-                }
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(11.dp))
-                        .background(MaterialTheme.colorScheme.surfaceContainerHigh)
-                        .border(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.45f), RoundedCornerShape(11.dp))
-                        .padding(horizontal = 10.dp, vertical = 7.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        text = m.defaultName,
-                        fontWeight = FontWeight.Medium,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f)
-                    )
-                    Spacer(Modifier.width(8.dp))
-                    Box {
-                        CockpitContrastOutlinedButton(
-                            text = steeringActionLabel(currentAction, lang),
-                            onClick = { expanded = true }
-                        )
-                        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
-                            SteeringButtonAction.entries.forEach { action ->
-                                DropdownMenuItem(
-                                    text = { Text(steeringActionLabel(action, lang)) },
-                                    onClick = {
-                                        onUpdateSteeringMapping(m.mcuCode, m.defaultName, action)
-                                        expanded = false
-                                    }
-                                )
-                            }
-                        }
-                    }
-                }
-            }
-        }
-
+        // 1. Preferred Navigation App
         // 2. Preferred Navigation App
         SettingsSectionBlock(
             title = when (lang) {
@@ -452,7 +317,7 @@ internal fun NavAppsSteeringSection(
             }
         }
 
-        // 3. Smart Floating Return & Overlay Permission
+        // 2. Smart Floating Return & Overlay Permission
         SettingsSectionBlock(
             title = strings.floatingReturnLabel,
             badge = if (hasOverlayPermission) strings.permissionGranted else strings.permissionMissing,
@@ -492,7 +357,7 @@ internal fun NavAppsSteeringSection(
             }
         }
 
-        // 4. Experimental Integrations & Factory UI Exit
+        // 3. Experimental Integrations & Factory UI Exit
         SettingsSectionBlock(
             title = when (lang) {
                 AppLanguage.AR -> "تكاملات تجريبية وواجهة المصنع"
@@ -830,42 +695,6 @@ private fun pressureUnitLabel(p: PressureUnit, lang: AppLanguage): String = when
     AppLanguage.AR -> if (p == PressureUnit.BAR) "بار" else "رطل (PSI)"
     AppLanguage.EN -> if (p == PressureUnit.BAR) "Bar" else "PSI"
     AppLanguage.FA -> if (p == PressureUnit.BAR) "بار" else "PSI"
-}
-
-private fun steeringActionLabel(a: SteeringButtonAction, lang: AppLanguage): String = when (lang) {
-    AppLanguage.AR -> when (a) {
-        SteeringButtonAction.NONE -> "دون إجراء"
-        SteeringButtonAction.VOLUME_UP -> "رفع الصوت"
-        SteeringButtonAction.VOLUME_DOWN -> "خفض الصوت"
-        SteeringButtonAction.MUTE -> "كتم الصوت"
-        SteeringButtonAction.MEDIA_NEXT -> "المقطع التالي"
-        SteeringButtonAction.MEDIA_PREVIOUS -> "المقطع السابق"
-        SteeringButtonAction.MEDIA_PLAY_PAUSE -> "تشغيل / إيقاف مؤقت"
-        SteeringButtonAction.HOME -> "العودة للرئيسية"
-        SteeringButtonAction.BACK -> "رجوع"
-        SteeringButtonAction.OPEN_MUSIC -> "فتح الموسيقى"
-        SteeringButtonAction.OPEN_RADIO -> "فتح الراديو"
-        SteeringButtonAction.OPEN_NAVIGATION -> "فتح الملاحة"
-        SteeringButtonAction.OPEN_APP_DRAWER -> "قائمة التطبيقات"
-        SteeringButtonAction.SWITCH_LAYOUT -> "تبديل تخطيط الشاشة"
-    }
-    AppLanguage.EN -> a.name.replace('_', ' ').lowercase().replaceFirstChar { it.uppercase() }
-    AppLanguage.FA -> when (a) {
-        SteeringButtonAction.NONE -> "بدون عملکرد"
-        SteeringButtonAction.VOLUME_UP -> "افزایش صدا"
-        SteeringButtonAction.VOLUME_DOWN -> "کاهش صدا"
-        SteeringButtonAction.MUTE -> "بی‌صدا"
-        SteeringButtonAction.MEDIA_NEXT -> "آهنگ بعدی"
-        SteeringButtonAction.MEDIA_PREVIOUS -> "آهنگ قبلی"
-        SteeringButtonAction.MEDIA_PLAY_PAUSE -> "پخش / توقف"
-        SteeringButtonAction.HOME -> "صفحه اصلی"
-        SteeringButtonAction.BACK -> "بازگشت"
-        SteeringButtonAction.OPEN_MUSIC -> "باز کردن موزیک"
-        SteeringButtonAction.OPEN_RADIO -> "باز کردن رادیو"
-        SteeringButtonAction.OPEN_NAVIGATION -> "باز کردن مسیریابی"
-        SteeringButtonAction.OPEN_APP_DRAWER -> "لیست برنامه‌ها"
-        SteeringButtonAction.SWITCH_LAYOUT -> "تغییر چیدمان"
-    }
 }
 
 private fun odometerPrefLabel(p: OdometerPreference, lang: AppLanguage): String = when (lang) {

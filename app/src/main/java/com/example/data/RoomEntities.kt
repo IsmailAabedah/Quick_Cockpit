@@ -99,13 +99,6 @@ data class CustomStreamEntity(
     val lastPlayedMs: Long = 0L
 )
 
-@Entity(tableName = "steering_mappings")
-data class SteeringMappingEntity(
-    @PrimaryKey val mcuCode: Int,
-    val defaultName: String,
-    val actionName: String
-)
-
 @Entity(tableName = "manual_contacts")
 data class ManualContactEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,

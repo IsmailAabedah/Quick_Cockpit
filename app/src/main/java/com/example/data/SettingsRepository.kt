@@ -121,7 +121,6 @@ class SettingsRepository(
         val PREFERRED_NAV = stringPreferencesKey("preferred_nav")
         val SAVE_GPS_TRIPS = booleanPreferencesKey("save_gps_trips")
         val ODO_PREF = stringPreferencesKey("odo_pref")
-        val EMERGENCY_HOLD_MS = longPreferencesKey("emergency_hold_ms")
         val FLOATING_RETURN = booleanPreferencesKey("floating_return")
         val MIGRATED_FLOATING_RETURN_DEFAULT_V1 = booleanPreferencesKey("migrated_floating_return_default_v1")
         val SCREENSAVER_SEC = intPreferencesKey("screensaver_sec")
@@ -247,7 +246,6 @@ class SettingsRepository(
         preferredNavPackage = p[Keys.PREFERRED_NAV] ?: "",
         saveGpsTripLocations = p[Keys.SAVE_GPS_TRIPS] ?: false,
         odometerPreference = enumOrDefault(p[Keys.ODO_PREF], OdometerPreference.AUTO_ICM_FIRST),
-        emergencyExitHoldMs = p[Keys.EMERGENCY_HOLD_MS] ?: 2000L,
         floatingReturnEnabled = p[Keys.FLOATING_RETURN] ?: true,
         screensaverIdleSeconds = p[Keys.SCREENSAVER_SEC] ?: 120,
         screensaverEnabled = p[Keys.SCREENSAVER_ENABLED] ?: false,
@@ -283,6 +281,7 @@ class SettingsRepository(
                 prefs.remove(booleanPreferencesKey("exp_bt_acquire"))
                 prefs.remove(booleanPreferencesKey("exp_am_rds"))
                 prefs.remove(booleanPreferencesKey("exp_call_ctrl"))
+                prefs.remove(longPreferencesKey("emergency_hold_ms"))
             }
             fastCache.edit()
                 .remove("auto_drive_mode")
@@ -292,6 +291,7 @@ class SettingsRepository(
                 .remove("exp_bt_acquire")
                 .remove("exp_am_rds")
                 .remove("exp_call_ctrl")
+                .remove("emergency_hold_ms")
                 .commit()
             settings.collect { }
         }
@@ -380,7 +380,6 @@ class SettingsRepository(
             prefs[Keys.PREFERRED_NAV] = next.preferredNavPackage
             prefs[Keys.SAVE_GPS_TRIPS] = next.saveGpsTripLocations
             prefs[Keys.ODO_PREF] = next.odometerPreference.name
-            prefs[Keys.EMERGENCY_HOLD_MS] = next.emergencyExitHoldMs
             prefs[Keys.FLOATING_RETURN] = next.floatingReturnEnabled
             prefs[Keys.SCREENSAVER_SEC] = next.screensaverIdleSeconds
             prefs[Keys.SCREENSAVER_ENABLED] = next.screensaverEnabled

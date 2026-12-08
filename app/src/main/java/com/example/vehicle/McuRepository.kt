@@ -227,9 +227,12 @@ class McuRepository(
             }
 
             var rollbackSucceeded = true
-            for (appliedKey in appliedKeys.asReversed()) {
-                val previousValue = previousValues[appliedKey] ?: continue
-                if (!writeConfirmedSoundKey(appliedKey, previousValue)) {
+            // Include the failing key as its own write may have reached the MCU even when
+            // its read-back did not match; writeConfirmedSoundKey already attempted one restore,
+            // and this verified second pass closes that uncertain edge case.
+            for (rollbackKey in (appliedKeys + key).asReversed()) {
+                val previousValue = previousValues[rollbackKey] ?: continue
+                if (!writeConfirmedSoundKey(rollbackKey, previousValue)) {
                     rollbackSucceeded = false
                 }
             }
@@ -246,15 +249,30 @@ class McuRepository(
 
     suspend fun restoreInitialAudioSettings(): Boolean {
         val initial = savedInitialSoundSnapshot ?: return false
-        var allOk = true
-        initial.forEach { (k, v) ->
-            if (!sendInfoRaw(DOMAIN_SOUND, JSONObject().put(k, v).toString())) {
-                allOk = false
+        var allAccepted = true
+        initial.forEach { (key, value) ->
+            if (!sendInfoRaw(DOMAIN_SOUND, JSONObject().put(key, value).toString())) {
+                allAccepted = false
             }
         }
+
         delay(450L)
+        val afterRestore = obtainAllJson(DOMAIN_SOUND)
+        fun readBackInt(key: String): Int? = afterRestore?.opt(key)?.let { raw ->
+            when (raw) {
+                is Boolean -> if (raw) 1 else 0
+                is Number -> raw.toInt()
+                else -> null
+            }
+        }
+        val allVerified = afterRestore != null &&
+            initial.all { (key, expected) -> readBackInt(key) == expected }
+
+        if (!allVerified) {
+            diagnostics.log("McuRepository", "WARN", "Audio restore read-back did not match the saved startup snapshot")
+        }
         readDomain2Sound()
-        return allOk
+        return allAccepted && allVerified
     }
 
     /**

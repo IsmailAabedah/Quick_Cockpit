@@ -1,0 +1,70 @@
+package com.example
+
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.getBoundsInRoot
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performClick
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [36], qualifiers = "land-hdpi-952x600")
+class MaintenanceScreenLayoutTest {
+    @get:Rule
+    val composeTestRule = createAndroidComposeRule<MainActivity>()
+
+    @Test
+    fun maintenanceToolbarBackupAndAddDialogFitHeadUnitLayout() {
+        composeTestRule.waitUntil(timeoutMillis = 10_000L) {
+            composeTestRule.onAllNodesWithTag("nav_trip").fetchSemanticsNodes().isNotEmpty()
+        }
+
+        composeTestRule.onNodeWithTag("nav_trip").performClick()
+        composeTestRule.waitUntil(timeoutMillis = 10_000L) {
+            composeTestRule.onAllNodesWithTag("maintenance_add_button").fetchSemanticsNodes().isNotEmpty()
+        }
+        composeTestRule.waitForIdle()
+
+        composeTestRule.onNodeWithTag("maintenance_schedule_header").assertIsDisplayed()
+        val dueBounds = composeTestRule.onNodeWithTag("maintenance_due_status")
+            .assertIsDisplayed()
+            .getBoundsInRoot()
+        val addBounds = composeTestRule.onNodeWithTag("maintenance_add_button")
+            .assertIsDisplayed()
+            .getBoundsInRoot()
+        assertTrue(
+            "Maintenance due status and Add button must have separate horizontal space",
+            dueBounds.right <= addBounds.left || addBounds.right <= dueBounds.left
+        )
+
+        composeTestRule.onNodeWithTag("maintenance_backup_panel").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("maintenance_backup_folder").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("maintenance_backup_restore").assertIsDisplayed()
+
+        composeTestRule.onNodeWithTag("maintenance_add_button").performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("maintenance_form_dialog").assertIsDisplayed()
+
+        val titleBounds = composeTestRule.onNodeWithTag("maintenance_add_title")
+            .assertIsDisplayed()
+            .getBoundsInRoot()
+        val kmBounds = composeTestRule.onNodeWithTag("maintenance_add_interval_km")
+            .assertIsDisplayed()
+            .getBoundsInRoot()
+        val daysBounds = composeTestRule.onNodeWithTag("maintenance_add_interval_days")
+            .assertIsDisplayed()
+            .getBoundsInRoot()
+
+        assertTrue("The title field must be above the interval fields", titleBounds.bottom <= kmBounds.top)
+        assertTrue(
+            "Kilometer and day fields must not overlap",
+            kmBounds.right <= daysBounds.left || daysBounds.right <= kmBounds.left
+        )
+    }
+}

@@ -1216,7 +1216,7 @@ private fun PhoneContactRow(
                 // The number and call affordance share the dial hit area; the star is a
                 // separate sibling so adding a favorite can never accidentally place a call.
                 Row(
-                    Modifier.weight(1f).heightIn(min = 42.dp)
+                    Modifier.weight(1f).heightIn(min = 48.dp)
                         .clip(RoundedCornerShape(8.dp))
                         .clickable(enabled = canDialNumber, role = Role.Button) { onDial(number) }
                         .testTag("phone_contact_number_${contact.id}_$index")

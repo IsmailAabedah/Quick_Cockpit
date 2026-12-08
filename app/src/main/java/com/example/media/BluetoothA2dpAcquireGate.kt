@@ -76,7 +76,6 @@ internal class BluetoothA2dpAcquireGate {
         generation += 1L
         inProgress = false
         failedForCurrentSession = false
-        lastObservedSourceId = null
     }
 
     private companion object {

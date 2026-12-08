@@ -1743,7 +1743,7 @@ private fun MaintenanceTab(
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     CockpitSectionHeader(
                         title = strings.factoryRemindersTitle,
-                        badge = "\${factoryReminders.size}",
+                        badge = "${factoryReminders.size}",
                         badgeColor = CockpitColors.StatusInfo
                     )
                     if (factoryReminders.isEmpty()) {
@@ -1762,9 +1762,9 @@ private fun MaintenanceTab(
                             }
                             val remaining = reminder.remainingKm?.let {
                                 when (lang) {
-                                    AppLanguage.AR -> if (it <= 0) "متأخر \${kotlin.math.abs(it)} كم" else "متبقي $it كم"
-                                    AppLanguage.EN -> if (it <= 0) "Overdue \${kotlin.math.abs(it)} km" else "$it km left"
-                                    AppLanguage.FA -> if (it <= 0) "\${kotlin.math.abs(it)} کیلومتر عقب‌افتاده" else "$it کیلومتر مانده"
+                                    AppLanguage.AR -> if (it <= 0) "متأخر ${kotlin.math.abs(it)} كم" else "متبقي $it كم"
+                                    AppLanguage.EN -> if (it <= 0) "Overdue ${kotlin.math.abs(it)} km" else "$it km left"
+                                    AppLanguage.FA -> if (it <= 0) "${kotlin.math.abs(it)} کیلومتر عقب‌افتاده" else "$it کیلومتر مانده"
                                 }
                             } ?: strings.unavailable
                             Row(
@@ -1782,9 +1782,9 @@ private fun MaintenanceTab(
                                     )
                                     Text(
                                         when (lang) {
-                                            AppLanguage.AR -> "الفاصل \${reminder.targetIntervalKm} كم · آخر خدمة \${reminder.previousServiceOdoKm} كم"
-                                            AppLanguage.EN -> "Interval \${reminder.targetIntervalKm} km · previous \${reminder.previousServiceOdoKm} km"
-                                            AppLanguage.FA -> "بازه \${reminder.targetIntervalKm} کیلومتر · قبلی \${reminder.previousServiceOdoKm} کیلومتر"
+                                            AppLanguage.AR -> "الفاصل ${reminder.targetIntervalKm} كم · آخر خدمة ${reminder.previousServiceOdoKm} كم"
+                                            AppLanguage.EN -> "Interval ${reminder.targetIntervalKm} km · previous ${reminder.previousServiceOdoKm} km"
+                                            AppLanguage.FA -> "بازه ${reminder.targetIntervalKm} کیلومتر · قبلی ${reminder.previousServiceOdoKm} کیلومتر"
                                         },
                                         style = MaterialTheme.typography.labelSmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -1845,38 +1845,38 @@ private fun MaintenanceTab(
             }
             val subtitle = when (lang) {
                 AppLanguage.AR -> buildList {
-                    if (item.intervalKm != null) add("كل \${item.intervalKm} كم")
-                    if (item.intervalDays != null) add("كل \${item.intervalDays} يوم")
+                    if (item.intervalKm != null) add("كل ${item.intervalKm} كم")
+                    if (item.intervalDays != null) add("كل ${item.intervalDays} يوم")
                     if (item.intervalKm == null && item.intervalDays == null) add("اضبط جدول الصيانة")
-                    item.lastServiceOdoKm?.let { add("آخر عداد \${it.toInt()} كم") }
+                    item.lastServiceOdoKm?.let { add("آخر عداد ${it.toInt()} كم") }
                     lastServiceDate?.let { add("آخر صيانة $it") }
-                    kmRemaining?.let { add(if (it <= 0) "متأخر \${kotlin.math.abs(it)} كم" else "متبقي $it كم") }
-                    daysRemaining?.let { add(if (it <= 0) "متأخر \${kotlin.math.abs(it)} يوم" else "متبقي $it يوم") }
+                    kmRemaining?.let { add(if (it <= 0) "متأخر ${kotlin.math.abs(it)} كم" else "متبقي $it كم") }
+                    daysRemaining?.let { add(if (it <= 0) "متأخر ${kotlin.math.abs(it)} يوم" else "متبقي $it يوم") }
                     item.notes.takeIf { it.isNotBlank() }?.let { add("ملاحظة: $it") }
                 }.joinToString(" • ")
                 AppLanguage.EN -> buildList {
-                    if (item.intervalKm != null) add("Every \${item.intervalKm} km")
-                    if (item.intervalDays != null) add("Every \${item.intervalDays} days")
+                    if (item.intervalKm != null) add("Every ${item.intervalKm} km")
+                    if (item.intervalDays != null) add("Every ${item.intervalDays} days")
                     if (item.intervalKm == null && item.intervalDays == null) add("Configure schedule")
-                    item.lastServiceOdoKm?.let { add("Last ODO \${it.toInt()} km") }
+                    item.lastServiceOdoKm?.let { add("Last ODO ${it.toInt()} km") }
                     lastServiceDate?.let { add("Last service $it") }
-                    kmRemaining?.let { add(if (it <= 0) "Overdue \${kotlin.math.abs(it)} km" else "$it km left") }
-                    daysRemaining?.let { add(if (it <= 0) "Overdue \${kotlin.math.abs(it)} days" else "$it days left") }
+                    kmRemaining?.let { add(if (it <= 0) "Overdue ${kotlin.math.abs(it)} km" else "$it km left") }
+                    daysRemaining?.let { add(if (it <= 0) "Overdue ${kotlin.math.abs(it)} days" else "$it days left") }
                     item.notes.takeIf { it.isNotBlank() }?.let { add("Note: $it") }
                 }.joinToString(" • ")
                 AppLanguage.FA -> buildList {
-                    if (item.intervalKm != null) add("هر \${item.intervalKm} کیلومتر")
-                    if (item.intervalDays != null) add("هر \${item.intervalDays} روز")
+                    if (item.intervalKm != null) add("هر ${item.intervalKm} کیلومتر")
+                    if (item.intervalDays != null) add("هر ${item.intervalDays} روز")
                     if (item.intervalKm == null && item.intervalDays == null) add("برنامه سرویس را تنظیم کنید")
-                    item.lastServiceOdoKm?.let { add("آخرین کیلومتر \${it.toInt()}") }
+                    item.lastServiceOdoKm?.let { add("آخرین کیلومتر ${it.toInt()}") }
                     lastServiceDate?.let { add("آخرین سرویس $it") }
-                    kmRemaining?.let { add(if (it <= 0) "\${kotlin.math.abs(it)} کیلومتر عقب‌افتاده" else "$it کیلومتر مانده") }
-                    daysRemaining?.let { add(if (it <= 0) "\${kotlin.math.abs(it)} روز عقب‌افتاده" else "$it روز مانده") }
+                    kmRemaining?.let { add(if (it <= 0) "${kotlin.math.abs(it)} کیلومتر عقب‌افتاده" else "$it کیلومتر مانده") }
+                    daysRemaining?.let { add(if (it <= 0) "${kotlin.math.abs(it)} روز عقب‌افتاده" else "$it روز مانده") }
                     item.notes.takeIf { it.isNotBlank() }?.let { add("یادداشت: $it") }
                 }.joinToString(" • ")
             }
             CockpitGlassCard(
-                modifier = Modifier.fillMaxWidth().testTag("maintenance_item_\${item.id}"),
+                modifier = Modifier.fillMaxWidth().testTag("maintenance_item_${item.id}"),
                 accentColor = if (schedule.isDueSoon) statusColor else null,
                 contentPadding = 7.dp
             ) {
@@ -1892,7 +1892,7 @@ private fun MaintenanceTab(
                             horizontalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
                             Text(
-                                "\${item.sortOrder}. $title",
+                                "${item.sortOrder}. $title",
                                 modifier = Modifier.weight(1f),
                                 fontWeight = FontWeight.Bold,
                                 style = MaterialTheme.typography.bodyMedium,
@@ -1916,7 +1916,7 @@ private fun MaintenanceTab(
                     ) {
                         IconButton(
                             onClick = { onToggleNotifications(item) },
-                            modifier = Modifier.size(32.dp).testTag("maintenance_notification_\${item.id}")
+                            modifier = Modifier.size(32.dp).testTag("maintenance_notification_${item.id}")
                         ) {
                             Icon(
                                 if (item.notificationsEnabled) Icons.Filled.Notifications else Icons.Filled.NotificationsOff,
@@ -1931,14 +1931,14 @@ private fun MaintenanceTab(
                         }
                         IconButton(
                             onClick = { historyItem = item },
-                            modifier = Modifier.size(32.dp).testTag("maintenance_history_\${item.id}")
+                            modifier = Modifier.size(32.dp).testTag("maintenance_history_${item.id}")
                         ) {
                             Icon(
                                 Icons.Filled.History,
                                 contentDescription = when (lang) {
-                                    AppLanguage.AR -> "سجل الصيانة (\${recentCount})"
-                                    AppLanguage.EN -> "Service history (\${recentCount})"
-                                    AppLanguage.FA -> "سوابق سرویس (\${recentCount})"
+                                    AppLanguage.AR -> "سجل الصيانة (${recentCount})"
+                                    AppLanguage.EN -> "Service history (${recentCount})"
+                                    AppLanguage.FA -> "سوابق سرویس (${recentCount})"
                                 },
                                 tint = MaterialTheme.colorScheme.primary,
                                 modifier = Modifier.size(17.dp)
@@ -1946,7 +1946,7 @@ private fun MaintenanceTab(
                         }
                         IconButton(
                             onClick = { editingItem = item },
-                            modifier = Modifier.size(32.dp).testTag("maintenance_edit_\${item.id}")
+                            modifier = Modifier.size(32.dp).testTag("maintenance_edit_${item.id}")
                         ) {
                             Icon(Icons.Filled.Edit, contentDescription = editLabel, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(17.dp))
                         }
@@ -1960,7 +1960,7 @@ private fun MaintenanceTab(
                                 serviceNotesText = ""
                             },
                             contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp),
-                            modifier = Modifier.testTag("maintenance_record_\${item.id}")
+                            modifier = Modifier.testTag("maintenance_record_${item.id}")
                         ) {
                             Icon(Icons.Filled.CheckCircle, null, Modifier.size(14.dp))
                             Spacer(Modifier.width(3.dp))

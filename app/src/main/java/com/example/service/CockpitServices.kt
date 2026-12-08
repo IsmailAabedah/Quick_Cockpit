@@ -651,15 +651,17 @@ class UsbEjectGuardService : Service() {
                     )
                 )
 
-                if (nextState != previousState || (nextState.isVisible && !overlay.isAttached)) {
+                val wasOverlayAttached = overlay.isAttached
+                if (nextState != previousState || (nextState.isVisible && !wasOverlayAttached)) {
                     overlay.render(nextState)
-                    if (nextState.isVisible) {
+
+                    if (nextState.isVisible && !wasOverlayAttached && overlay.isAttached) {
                         app.diagnostics.log(
                             "LightsExitReminder",
                             "INFO",
-                            "Passive exit reminder shown at level " + nextState.level.name
+                            "Passive exit reminder attached at level " + nextState.level.name
                         )
-                    } else if (previousState.isVisible) {
+                    } else if (!nextState.isVisible && previousState.isVisible) {
                         app.diagnostics.log(
                             "LightsExitReminder",
                             "INFO",

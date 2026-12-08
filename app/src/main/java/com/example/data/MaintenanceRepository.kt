@@ -398,7 +398,7 @@ class MaintenanceRepository(
     }
 
     suspend fun syncAutoBackupNow() {
-        require(!backupPreferences.getString(KEY_BACKUP_URI, null).isNullOrBlank()) {
+        require(!backupPreferences.getString(KEY_BACKUP_TREE_URI, null).isNullOrBlank()) {
             "Choose an external backup file first"
         }
         writeAutoBackupIfConfigured()

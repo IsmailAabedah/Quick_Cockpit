@@ -280,7 +280,6 @@ internal fun NavigationAppsSection(
 
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         // 1. Preferred Navigation App
-        // 2. Preferred Navigation App
         SettingsSectionBlock(
             title = when (lang) {
                 AppLanguage.AR -> "تطبيق الملاحة المعتمد"

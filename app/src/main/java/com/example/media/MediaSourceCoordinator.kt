@@ -356,7 +356,7 @@ class MediaSourceCoordinator(
                     bluetoothRepository.acquireExperimentalA2dp(true)
                 }
                 if (triggerBtAcquire) {
-                    bluetoothRepository.acquireA2dpSource()
+                    bluetoothRepository.acquireA2dpSource(retryFailedAttempt = true)
                 }
             }
             MediaSourceType.AUX -> logicRepository.setSourceId(11)

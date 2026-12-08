@@ -125,22 +125,22 @@ internal fun AudioControlScreen(
         AppLanguage.FA -> "تنظیمات پیشرفته و کارخانه"
     }
 
-    var masterVolume by remember(mcuAudio.volume) {
+    var masterVolume by remember(mcuAudio.volume, mcuAudio.stateRevision) {
         mutableFloatStateOf(AudioControlPolicy.clampMasterVolume(mcuAudio.volume).toFloat())
     }
-    var bass by remember(mcuAudio.bass) {
+    var bass by remember(mcuAudio.bass, mcuAudio.stateRevision) {
         mutableFloatStateOf(mcuAudio.bass.coerceIn(0, 14).toFloat())
     }
-    var mid by remember(mcuAudio.mid) {
+    var mid by remember(mcuAudio.mid, mcuAudio.stateRevision) {
         mutableFloatStateOf(mcuAudio.mid.coerceIn(0, 14).toFloat())
     }
-    var treble by remember(mcuAudio.treble) {
+    var treble by remember(mcuAudio.treble, mcuAudio.stateRevision) {
         mutableFloatStateOf(mcuAudio.treble.coerceIn(0, 14).toFloat())
     }
-    var balance by remember(mcuAudio.balance) {
+    var balance by remember(mcuAudio.balance, mcuAudio.stateRevision) {
         mutableFloatStateOf(mcuAudio.balance.coerceIn(0, 14).toFloat())
     }
-    var fade by remember(mcuAudio.fade) {
+    var fade by remember(mcuAudio.fade, mcuAudio.stateRevision) {
         mutableFloatStateOf(mcuAudio.fade.coerceIn(0, 14).toFloat())
     }
     var advancedExpanded by remember { mutableStateOf(false) }

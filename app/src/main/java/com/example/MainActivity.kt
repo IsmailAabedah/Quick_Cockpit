@@ -182,6 +182,18 @@ fun CockpitRoot(viewModel: CockpitViewModel) {
                 PackageManager.PERMISSION_GRANTED
         )
     }
+    var hasNotificationPermission by remember {
+        androidx.compose.runtime.mutableStateOf(
+            android.os.Build.VERSION.SDK_INT < 33 ||
+                ContextCompat.checkSelfPermission(permissionContext, Manifest.permission.POST_NOTIFICATIONS) ==
+                PackageManager.PERMISSION_GRANTED
+        )
+    }
+    val notificationPermissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        hasNotificationPermission = granted
+    }
     val gpsPermissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission()
     ) { granted ->
@@ -528,6 +540,12 @@ fun CockpitRoot(viewModel: CockpitViewModel) {
                                     maintenanceItems = maintenanceItems,
                                     maintenanceHistory = maintenanceHistory,
                                     maintenanceBackupStatus = maintenanceBackupStatus,
+                                    notificationsPermissionGranted = hasNotificationPermission,
+                                    onRequestNotificationPermission = {
+                                        if (android.os.Build.VERSION.SDK_INT >= 33) {
+                                            notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                                        }
+                                    },
                                     factoryReminders = factoryReminders,
                                     zeroToHundredMs = zeroToHundredMs,
                                     zeroToHundredState = zeroToHundredState,

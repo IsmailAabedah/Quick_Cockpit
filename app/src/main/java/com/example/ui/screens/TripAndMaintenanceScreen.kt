@@ -108,6 +108,8 @@ fun TripAndMaintenanceScreen(
     maintenanceItems: List<MaintenanceEntity>,
     maintenanceHistory: List<MaintenanceHistoryEntity>,
     maintenanceBackupStatus: MaintenanceBackupStatus,
+    notificationsPermissionGranted: Boolean,
+    onRequestNotificationPermission: () -> Unit,
     factoryReminders: List<FactoryMaintenanceReminder>,
     zeroToHundredMs: Long?,
     zeroToHundredState: ZeroToHundredState,
@@ -124,7 +126,7 @@ fun TripAndMaintenanceScreen(
     onDeleteFuelLog: (Long) -> Unit,
     onUpdateMaintenance: (MaintenanceEntity) -> Unit,
     onToggleMaintenanceNotifications: (MaintenanceEntity) -> Unit,
-    onRecordMaintenanceService: (MaintenanceEntity, Double?, Double?, String, String) -> Unit,
+    onRecordMaintenanceService: (MaintenanceEntity, Long, Double?, Double?, String, String) -> Unit,
     onAddCustomMaintenance: (String, Int?, Int?) -> Unit,
     onCreateMaintenanceBackup: () -> Unit,
     onSyncMaintenanceBackup: () -> Unit,
@@ -206,6 +208,8 @@ fun TripAndMaintenanceScreen(
                     factoryReminders = factoryReminders,
                     history = maintenanceHistory,
                     backupStatus = maintenanceBackupStatus,
+                    notificationsPermissionGranted = notificationsPermissionGranted,
+                    onRequestNotificationPermission = onRequestNotificationPermission,
                     settings = settings,
                     strings = strings,
                     onUpdateItem = onUpdateMaintenance,
@@ -933,11 +937,13 @@ private fun MaintenanceTab(
     factoryReminders: List<FactoryMaintenanceReminder>,
     history: List<MaintenanceHistoryEntity>,
     backupStatus: MaintenanceBackupStatus,
+    notificationsPermissionGranted: Boolean,
+    onRequestNotificationPermission: () -> Unit,
     settings: LauncherSettings,
     strings: CockpitStrings,
     onUpdateItem: (MaintenanceEntity) -> Unit,
     onToggleNotifications: (MaintenanceEntity) -> Unit,
-    onRecordService: (MaintenanceEntity, Double?, Double?, String, String) -> Unit,
+    onRecordService: (MaintenanceEntity, Long, Double?, Double?, String, String) -> Unit,
     onAddCustomItem: (String, Int?, Int?) -> Unit,
     onCreateBackup: () -> Unit,
     onSyncBackup: () -> Unit,
@@ -1085,6 +1091,20 @@ private fun MaintenanceTab(
                             Icon(Icons.Filled.Backup, null, Modifier.size(15.dp))
                             Spacer(Modifier.width(4.dp))
                             Text(backupLabel, maxLines = 1)
+                        }
+                        if (!notificationsPermissionGranted) {
+                            TextButton(
+                                onClick = onRequestNotificationPermission,
+                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp)
+                            ) {
+                                Icon(Icons.Filled.Notifications, null, Modifier.size(14.dp))
+                                Spacer(Modifier.width(3.dp))
+                                Text(when (lang) {
+                                    AppLanguage.AR -> "تفعيل الإشعارات"
+                                    AppLanguage.EN -> "Enable notifications"
+                                    AppLanguage.FA -> "فعال‌سازی اعلان‌ها"
+                                })
+                            }
                         }
                         if (backupStatus.isConfigured) {
                             TextButton(

@@ -2,6 +2,11 @@ package com.example
 
 import com.example.data.MaintenanceEntity
 import com.example.data.MaintenanceSchedulePolicy
+import com.example.model.LauncherSettings
+import com.example.model.OdometerPreference
+import com.example.model.SignalStatus
+import com.example.model.SignalValue
+import com.example.model.VehicleState
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -83,4 +88,58 @@ class MaintenanceSchedulePolicyTest {
         assertFalse(status.isDueSoon)
         assertFalse(status.isOverdue)
     }
+    @Test
+    fun selectedOdometerPreferenceIsRespected() {
+        val now = 50_000L
+        val vehicle = VehicleState(
+            odometerBcmKm = SignalValue(value = 42_100.0, status = SignalStatus.LIVE, updatedAtMs = now),
+            odometerIcmKm = SignalValue(value = 42_250.0, status = SignalStatus.LIVE, updatedAtMs = now)
+        )
+
+        assertEquals(
+            42_100.0,
+            MaintenanceSchedulePolicy.resolveCurrentOdometerKm(
+                vehicle, LauncherSettings(odometerPreference = OdometerPreference.BCM_ONLY), now
+            )!!,
+            0.0
+        )
+        assertEquals(
+            42_250.0,
+            MaintenanceSchedulePolicy.resolveCurrentOdometerKm(
+                vehicle, LauncherSettings(odometerPreference = OdometerPreference.ICM_ONLY), now
+            )!!,
+            0.0
+        )
+        assertEquals(
+            42_250.0,
+            MaintenanceSchedulePolicy.resolveCurrentOdometerKm(
+                vehicle, LauncherSettings(odometerPreference = OdometerPreference.AUTO_ICM_FIRST), now
+            )!!,
+            0.0
+        )
+    }
+
+    @Test
+    fun automaticOdometerFallsBackToBcmWhenIcmIsStale() {
+        val now = 50_000L
+        val vehicle = VehicleState(
+            odometerBcmKm = SignalValue(value = 42_100.0, status = SignalStatus.LIVE, updatedAtMs = now),
+            odometerIcmKm = SignalValue(value = 42_250.0, status = SignalStatus.LIVE, updatedAtMs = now - 10_000L)
+        )
+
+        assertEquals(
+            42_100.0,
+            MaintenanceSchedulePolicy.resolveCurrentOdometerKm(
+                vehicle, LauncherSettings(odometerPreference = OdometerPreference.AUTO_ICM_FIRST), now
+            )!!,
+            0.0
+        )
+        assertEquals(
+            null,
+            MaintenanceSchedulePolicy.resolveCurrentOdometerKm(
+                vehicle, LauncherSettings(odometerPreference = OdometerPreference.ICM_ONLY), now
+            )
+        )
+    }
+
 }

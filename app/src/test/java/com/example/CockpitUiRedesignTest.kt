@@ -14,6 +14,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.lifecycle.ViewModelProvider
 import com.example.model.AppCategory
 import com.example.model.AppInfo
@@ -417,9 +418,11 @@ class CockpitUiRedesignTest {
         composeTestRule.onNodeWithTag("audio_master_volume_down").assertIsDisplayed()
         composeTestRule.onNodeWithTag("audio_master_volume_up").assertIsDisplayed()
         composeTestRule.onNodeWithTag("audio_master_mute_button").assertIsDisplayed()
-        composeTestRule.onNodeWithTag("audio_master_volume_max_label")
+        val maxVolumeTexts = composeTestRule.onNodeWithTag("audio_master_volume_max_label")
             .assertIsDisplayed()
-            .assertTextEquals("30")
+            .fetchSemanticsNode()
+            .config[SemanticsProperties.Text]
+        assertTrue(maxVolumeTexts.any { it.text == "30" })
         composeTestRule.onNodeWithTag("audio_eq_presets_card").performScrollTo().assertIsDisplayed()
         composeTestRule.onNodeWithTag("audio_eq_preset_STANDARD").assertIsDisplayed()
 

@@ -33,6 +33,7 @@ import com.example.QuickCockpitApplication
 import com.example.R
 import com.example.media.UsbMediaRepository
 import com.example.data.MaintenanceSchedulePolicy
+import com.example.vehicle.CanSignalDecoder
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -423,6 +424,8 @@ class UsbEjectGuardService : Service() {
     private var usbInsertionRecoveryJob: Job? = null
     private var mediaReceiverRegistered = false
     private var usbReceiverRegistered = false
+    private var lightsExitReminderJob: Job? = null
+    private var lightsExitReminderOverlay: LightsExitReminderOverlay? = null
 
     private val ejectReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
@@ -445,6 +448,7 @@ class UsbEjectGuardService : Service() {
         registerDynamicReceivers()
         observeLogicRadioFallback()
         observeVehicleAlerts()
+        observeLightsExitReminder()
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -585,6 +589,88 @@ class UsbEjectGuardService : Service() {
         }
     }
 
+
+    /**
+     * Passive lights-left-on reminder that remains independent of MainActivity and the floating
+     * return button. It consumes only timestamped Frame 577/963/564 snapshots.
+     */
+    private fun observeLightsExitReminder() {
+        val app = application as? QuickCockpitApplication ?: return
+        val overlay = LightsExitReminderOverlay(this)
+        lightsExitReminderOverlay = overlay
+
+        lightsExitReminderJob = serviceScope.launch {
+            val policy = LightsExitReminderPolicy()
+            var previousState = LightsExitReminderState()
+
+            while (true) {
+                val nowMs = System.currentTimeMillis()
+                val snapshot = app.canRepository.snapshot.value
+                val vehicle = app.vehicleCoordinator.vehicleState.value
+                val settings = app.settingsRepository.settingsState.value
+
+                val powerBytes = snapshot.frames[577]?.takeIf {
+                    it.size >= CanSignalDecoder.FRAME_HEADER_BYTES + 8
+                }
+                val lightsBytes = snapshot.frames[963]?.takeIf {
+                    it.size >= CanSignalDecoder.FRAME_HEADER_BYTES + 8
+                }
+                val doorBytes = snapshot.frames[564]?.takeIf {
+                    it.size >= CanSignalDecoder.FRAME_HEADER_BYTES + 6
+                }
+
+                val powerFrame = powerBytes?.let {
+                    runCatching { CanSignalDecoder.decodeFrame577(it) }.getOrNull()
+                }
+                val lightsFrame = lightsBytes?.let {
+                    runCatching { CanSignalDecoder.decodeFrame963(it) }.getOrNull()
+                }
+                val doorFrame = doorBytes?.let {
+                    runCatching { CanSignalDecoder.decodeFrame564(it) }.getOrNull()
+                }
+
+                val nextState = policy.update(
+                    LightsExitReminderInput(
+                        nowMs = nowMs,
+                        enabled = settings.alertLightsLeftOnEnabled,
+                        realVehicle = vehicle.providerMode == com.example.model.DataProviderMode.REAL,
+                        powerDistributionStatus = powerFrame?.powerDistributionStatus,
+                        powerFrameUpdatedAtMs = snapshot.frameTimestampsMs[577] ?: 0L,
+                        exteriorLightsOn = lightsFrame?.let {
+                            it.positionLamp || it.lowBeam || it.highBeam || it.frontFog || it.rearFog
+                        },
+                        lightsFrameUpdatedAtMs = snapshot.frameTimestampsMs[963] ?: 0L,
+                        driverDoorOpen = doorFrame?.let {
+                            it.doorFl == com.example.model.DoorOpenState.OPEN
+                        },
+                        actuatorLocked = doorFrame?.flhActuatorLocked,
+                        doorsFrameUpdatedAtMs = snapshot.frameTimestampsMs[564] ?: 0L
+                    )
+                )
+
+                if (nextState != previousState) {
+                    overlay.render(nextState)
+                    if (nextState.isVisible) {
+                        app.diagnostics.log(
+                            "LightsExitReminder",
+                            "INFO",
+                            "Passive exit reminder shown at level " + nextState.level.name
+                        )
+                    } else if (previousState.isVisible) {
+                        app.diagnostics.log(
+                            "LightsExitReminder",
+                            "INFO",
+                            "Passive exit reminder cleared"
+                        )
+                    }
+                    previousState = nextState
+                }
+
+                delay(500L)
+            }
+        }
+    }
+
     private fun observeLogicRadioFallback() {
         val app = application as? QuickCockpitApplication ?: return
         serviceScope.launch {
@@ -669,6 +755,9 @@ class UsbEjectGuardService : Service() {
     override fun onDestroy() {
         recoveryJob?.cancel()
         usbInsertionRecoveryJob?.cancel()
+        lightsExitReminderJob?.cancel()
+        lightsExitReminderOverlay?.hide()
+        lightsExitReminderOverlay = null
         if (mediaReceiverRegistered || usbReceiverRegistered) {
             try {
                 unregisterReceiver(ejectReceiver)

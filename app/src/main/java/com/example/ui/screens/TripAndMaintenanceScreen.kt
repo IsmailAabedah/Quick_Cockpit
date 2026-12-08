@@ -1982,6 +1982,7 @@ private fun MaintenanceTab(
                 }
             }
         }
+    }
 
     editingItem?.let { target ->
         var intervalKmText by remember(target.id) { mutableStateOf(target.intervalKm?.toString() ?: "") }

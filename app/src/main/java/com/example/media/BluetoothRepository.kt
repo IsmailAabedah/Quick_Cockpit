@@ -123,8 +123,6 @@ class BluetoothRepository(
         val btTrackTitle: String = "",
         val btTrackArtist: String = "",
         val btTrackAlbum: String = "",
-        val experimentalAcquireActive: Boolean = false,
-        val previousLogicSourceBeforeAcquire: Int? = null,
         val easyConnMirrorActive: Boolean = false,
         val easyConnLinkActive: Boolean = false,
         val easyConnTrackTitle: String = "",
@@ -330,9 +328,6 @@ class BluetoothRepository(
         logicObserverJob?.cancel()
         logicObserverJob = null
         a2dpAcquireGate.reset()
-        if (_state.value.experimentalAcquireActive) {
-            releaseExperimentalA2dp()
-        }
         systemStateObserverJob?.cancel()
         systemStateObserverJob = null
         try {
@@ -988,50 +983,6 @@ class BluetoothRepository(
             }
         }
         return true
-    }
-
-    /**
-     * Opt-in experimental factory A2DP acquire with previous-source capture for rollback.
-     * Avoids repeated broadcasts if already acquired or if Logic source 3 is active.
-     */
-    fun acquireExperimentalA2dp(enabledByOwner: Boolean): Boolean {
-        if (!enabledByOwner) return false
-        val currentLogic = logicRepository.state.value
-        if (_state.value.experimentalAcquireActive || currentLogic.sourceId == 3) {
-            return true
-        }
-        return try {
-            val prev = currentLogic.sourceId
-            val intent = Intent("net.easyconn.a2dp.acquire").apply {
-                setPackage(ZHONGHONG_BT_PACKAGE)
-            }
-            context.sendBroadcast(intent)
-            _state.value = _state.value.copy(
-                experimentalAcquireActive = true,
-                previousLogicSourceBeforeAcquire = prev
-            )
-            diagnostics.log("BluetoothRepository", "INFO", "Experimental net.easyconn.a2dp.acquire sent (prev=$prev)")
-            true
-        } catch (t: Throwable) {
-            diagnostics.log("BluetoothRepository", "WARN", "Experimental acquire failed: ${t.message}")
-            false
-        }
-    }
-
-    fun releaseExperimentalA2dp() {
-        val prev = _state.value.previousLogicSourceBeforeAcquire
-        _state.value = _state.value.copy(
-            experimentalAcquireActive = false,
-            previousLogicSourceBeforeAcquire = null
-        )
-        try {
-            logicRepository.releaseSourceId(3)
-            if (prev != null && prev != 4096 && prev != 3 && prev != 4099) {
-                logicRepository.setSourceId(prev)
-            }
-            diagnostics.log("BluetoothRepository", "INFO", "Experimental A2DP released; restored prev=$prev")
-        } catch (_: Throwable) {
-        }
     }
 
     fun queryEasyConnectedStatus() {

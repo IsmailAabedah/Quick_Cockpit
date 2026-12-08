@@ -201,6 +201,16 @@ fun MediaHubScreen(
         AppLanguage.EN -> "Phone link"
         AppLanguage.FA -> "اتصال تلفن"
     }
+    val audioPageTitle = when (lang) {
+        AppLanguage.AR -> "ضبط الصوت"
+        AppLanguage.EN -> "AUDIO CONTROLS"
+        AppLanguage.FA -> "تنظیم صدا"
+    }
+    val audioPageSubtitle = when (lang) {
+        AppLanguage.AR -> "تحكم متكامل بصوت السيارة"
+        AppLanguage.EN -> "Vehicle sound and equalizer"
+        AppLanguage.FA -> "کنترل کامل صدای خودرو"
+    }
     val radioTabLabel = strings.mediaRadio
     val usbTabLabel = strings.mediaUsb
     val bluetoothTabLabel = strings.mediaBt
@@ -222,37 +232,75 @@ fun MediaHubScreen(
         ) {
             Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
                 Text(
-                    text = hubTitle,
+                    text = if (audioPanelVisible) audioPageTitle else hubTitle,
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold,
                     letterSpacing = 0.3.sp,
                     maxLines = 1
                 )
                 Text(
-                    text = hubSubtitle,
+                    text = if (audioPanelVisible) audioPageSubtitle else hubSubtitle,
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1
                 )
             }
-            OutlinedButton(
-                onClick = { onLaunchEasyConnected(7) },
-                modifier = Modifier.height(36.dp).testTag("media_phone_link_button"),
-                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 3.dp)
-            ) {
-                Icon(Icons.Filled.PhoneAndroid, contentDescription = null, modifier = Modifier.size(16.dp))
-                Spacer(Modifier.width(5.dp))
-                Text(phoneLinkLabel, maxLines = 1)
-                Spacer(Modifier.width(5.dp))
-                Box(
+            if (audioPanelVisible) {
+                IconButton(
+                    onClick = { audioPanelVisible = false },
                     modifier = Modifier
-                        .size(7.dp)
-                        .clip(CircleShape)
-                        .background(if (linkActive) CockpitColors.StatusGood else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f))
-                )
+                        .size(36.dp)
+                        .clip(RoundedCornerShape(11.dp))
+                        .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.16f))
+                        .border(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.45f), RoundedCornerShape(11.dp))
+                        .testTag("media_audio_back_button")
+                ) {
+                    Icon(Icons.Filled.ArrowBack, contentDescription = if (lang == AppLanguage.AR) "العودة إلى الوسائط" else "Back to media", tint = MaterialTheme.colorScheme.primary)
+                }
+            } else {
+                IconButton(
+                    onClick = { audioPanelVisible = true },
+                    modifier = Modifier
+                        .size(36.dp)
+                        .clip(RoundedCornerShape(11.dp))
+                        .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.18f))
+                        .border(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.48f), RoundedCornerShape(11.dp))
+                        .testTag("media_audio_open_button")
+                ) {
+                    Icon(Icons.Filled.Equalizer, contentDescription = if (lang == AppLanguage.AR) "ضبط الصوت" else "Audio controls", tint = MaterialTheme.colorScheme.primary)
+                }
+                OutlinedButton(
+                    onClick = { onLaunchEasyConnected(7) },
+                    modifier = Modifier.height(36.dp).testTag("media_phone_link_button"),
+                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 3.dp)
+                ) {
+                    Icon(Icons.Filled.PhoneAndroid, contentDescription = null, modifier = Modifier.size(16.dp))
+                    Spacer(Modifier.width(5.dp))
+                    Text(phoneLinkLabel, maxLines = 1)
+                    Spacer(Modifier.width(5.dp))
+                    Box(
+                        modifier = Modifier
+                            .size(7.dp)
+                            .clip(CircleShape)
+                            .background(if (linkActive) CockpitColors.StatusGood else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f))
+                    )
+                }
             }
         }
 
+        if (audioPanelVisible) {
+            AudioControlScreen(
+                settings = settings,
+                mcuAudio = mcuAudio,
+                onSetMcuSoundKey = onSetMcuSoundKey,
+                onApplyEqPreset = onApplyEqPreset,
+                onRestoreMcuAudio = onRestoreMcuAudio,
+                onTriggerBeep = onTriggerBeep,
+                onOpenFactorySound = onOpenFactorySound,
+                onOpenFactoryEq = onOpenFactoryEq,
+                modifier = Modifier.weight(1f).fillMaxWidth()
+            )
+        } else {
         Row(
             modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
             horizontalArrangement = Arrangement.spacedBy(6.dp)
@@ -366,6 +414,7 @@ fun MediaHubScreen(
                     )
                 }
             }
+        }
         }
     }
 }

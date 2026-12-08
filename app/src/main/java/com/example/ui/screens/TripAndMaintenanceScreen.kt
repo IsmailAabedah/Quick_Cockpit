@@ -1762,7 +1762,8 @@ private fun MaintenanceTab(
                             val remainingColor = when {
                                 reminder.remainingKm == null -> CockpitColors.StatusMuted
                                 reminder.remainingKm <= 0 -> CockpitColors.StatusCritical
-                                else -> CockpitColors.StatusInfo
+                                reminder.remainingKm <= MaintenanceSchedulePolicy.DUE_SOON_KM -> CockpitColors.StatusWarning
+                                else -> CockpitColors.StatusGood
                             }
                             val remaining = reminder.remainingKm?.let {
                                 when (lang) {

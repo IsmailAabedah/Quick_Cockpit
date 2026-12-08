@@ -383,7 +383,8 @@ class McuRepository(
             ttsVolume = inner.optInt("SYS_TTSVOL", _audioSettings.value.ttsVolume),
             btVolume = inner.optInt("SYS_BTVOL", _audioSettings.value.btVolume),
             screenBrightness = _audioSettings.value.screenBrightness,
-            isMcuReachable = true
+            isMcuReachable = true,
+            stateRevision = _audioSettings.value.stateRevision + 1L
         )
         if (savedInitialSoundSnapshot == null) {
             savedInitialSoundSnapshot = mapOf(

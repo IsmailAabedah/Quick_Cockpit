@@ -311,12 +311,27 @@ internal fun AudioControlScreen(
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
-                Text(
-                    text = if (lang == AppLanguage.AR) "أعلى مستوى: 30" else if (lang == AppLanguage.EN) "MAXIMUM: 30" else "حداکثر: ۳۰",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.testTag("audio_master_volume_max_label")
-                )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(5.dp)
+                ) {
+                    Text(
+                        text = when (lang) {
+                            AppLanguage.AR -> "أعلى مستوى"
+                            AppLanguage.EN -> "MAXIMUM"
+                            AppLanguage.FA -> "حداکثر"
+                        },
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Text(
+                        text = "30",
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = primary,
+                        modifier = Modifier.testTag("audio_master_volume_max_label")
+                    )
+                }
             }
         }
 

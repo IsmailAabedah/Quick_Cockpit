@@ -87,7 +87,8 @@ enum class BluetoothMusicCommand(val wireCommand: String, val button: BluetoothM
  * Bluetooth audio, AVRCP/A2DP state, call status, and EasyConnected integration repository.
  * Bluetooth music commands are sent only through the head-unit's allow-listed serial protocol.
  * Legacy Android media-key routing remains isolated for non-Bluetooth/third-party media sources.
- * Source selection and its one-shot A2DP handshake remain unchanged.
+ * The factory A2DP broadcast and normal handshake remain unchanged; a failed handshake can be
+ * retried only by a deliberate source re-selection, without changing Bluetooth serial commands.
  */
 class BluetoothRepository(
     private val context: Context,

@@ -82,6 +82,8 @@ class CockpitViewModel(application: Application) : AndroidViewModel(application)
     val zeroToHundredMs = app.tripRepository.zeroToHundredMs
     val zeroToHundredState = app.tripRepository.zeroToHundredState
     val maintenanceItems = app.maintenanceRepository.items.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+    val maintenanceHistory = app.maintenanceRepository.history.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+    val maintenanceBackupStatus = app.maintenanceRepository.backupStatus
     val factoryReminders = app.maintenanceRepository.factoryReminders
     val activeAlerts = app.alertEngine.activeAlerts
     val alertHistory = db.alertHistoryDao().observeRecent().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
@@ -939,12 +941,61 @@ class CockpitViewModel(application: Application) : AndroidViewModel(application)
     }
 
     fun updateMaintenanceItem(item: MaintenanceEntity) {
-        viewModelScope.launch(Dispatchers.IO) { app.maintenanceRepository.updateItem(item) }
+        viewModelScope.launch(Dispatchers.IO) {
+            runCatching { app.maintenanceRepository.updateItem(item) }
+                .onFailure { _toastMessage.tryEmit("تعذر حفظ إعدادات الصيانة: ${it.message ?: "خطأ غير معروف"}") }
+        }
     }
 
-    fun markMaintenanceServiced(item: MaintenanceEntity) {
+    fun toggleMaintenanceNotifications(item: MaintenanceEntity) {
+        updateMaintenanceItem(item.copy(notificationsEnabled = !item.notificationsEnabled))
+    }
+
+    fun addCustomMaintenanceItem(title: String, intervalKm: Int?, intervalDays: Int?) {
         viewModelScope.launch(Dispatchers.IO) {
-            app.maintenanceRepository.markServicedNow(item, vehicleState.value.odometerIcmKm.value)
+            runCatching { app.maintenanceRepository.addCustomItem(title, intervalKm, intervalDays) }
+                .onFailure { _toastMessage.tryEmit("تعذرت إضافة بند الصيانة: ${it.message ?: "بيانات غير صالحة"}") }
+        }
+    }
+
+    fun recordMaintenanceService(
+        item: MaintenanceEntity,
+        odometerKm: Double?,
+        cost: Double?,
+        workshop: String,
+        notes: String
+    ) {
+        viewModelScope.launch(Dispatchers.IO) {
+            runCatching {
+                app.maintenanceRepository.recordService(item, odometerKm, cost, workshop, notes)
+            }.onSuccess {
+                _toastMessage.tryEmit("تم تسجيل الصيانة وحفظها في الأرشيف")
+            }.onFailure {
+                _toastMessage.tryEmit("تعذر تسجيل الصيانة: ${it.message ?: "خطأ غير معروف"}")
+            }
+        }
+    }
+
+    fun configureMaintenanceBackup(uri: Uri) {
+        viewModelScope.launch(Dispatchers.IO) {
+            runCatching { app.maintenanceRepository.configureAutoBackup(uri) }
+                .onSuccess { _toastMessage.tryEmit("تم حفظ النسخة الخارجية وتفعيل تحديثها تلقائيًا") }
+                .onFailure { _toastMessage.tryEmit("تعذر إنشاء النسخة الاحتياطية: ${it.message ?: "تعذر الوصول إلى الملف"}") }
+        }
+    }
+
+    fun restoreMaintenanceBackup(uri: Uri) {
+        viewModelScope.launch(Dispatchers.IO) {
+            try {
+                val raw = app.contentResolver.openInputStream(uri)
+                    ?.bufferedReader(Charsets.UTF_8)
+                    ?.use { it.readText() }
+                    ?: throw IllegalStateException("تعذر قراءة ملف النسخة الاحتياطية")
+                app.maintenanceRepository.restoreBackupJson(raw)
+                _toastMessage.tryEmit("تمت استعادة دفتر الصيانة والأرشيف بنجاح")
+            } catch (t: Throwable) {
+                _toastMessage.tryEmit("فشلت استعادة النسخة: ${t.message ?: "ملف غير صالح"}")
+            }
         }
     }
 

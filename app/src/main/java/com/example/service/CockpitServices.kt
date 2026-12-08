@@ -32,6 +32,7 @@ import com.example.MainActivity
 import com.example.QuickCockpitApplication
 import com.example.R
 import com.example.media.UsbMediaRepository
+import com.example.data.MaintenanceSchedulePolicy
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -561,6 +562,25 @@ class UsbEjectGuardService : Service() {
                         app.mediaCoordinator.mediaState.value.btCallPhase
                     )
                 }
+            }
+        }
+
+        // Maintenance reminders run independently of the maintenance screen and Activity lifetime.
+        serviceScope.launch {
+            suspend fun evaluateMaintenanceReminders() {
+                val vehicle = app.vehicleCoordinator.vehicleState.value
+                val settings = app.settingsRepository.settingsState.value
+                val odometer = MaintenanceSchedulePolicy.resolveCurrentOdometerKm(
+                    vehicle = vehicle,
+                    settings = settings,
+                    nowMs = System.currentTimeMillis()
+                )
+                app.maintenanceRepository.evaluateReminders(odometer, settings.language)
+            }
+            evaluateMaintenanceReminders()
+            while (true) {
+                delay(60_000L)
+                evaluateMaintenanceReminders()
             }
         }
     }

@@ -1,7 +1,6 @@
 package com.example.media
 
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -38,9 +37,10 @@ class BluetoothA2dpAcquireGateTest {
     @Test
     fun sourceTransitionClearsFailureAndInvalidatesOlderAttempt() {
         val gate = BluetoothA2dpAcquireGate()
+        gate.onSourceObserved(0)
         val first = gate.begin(0, retryFailedAttempt = false) as BluetoothA2dpAcquireGate.Decision.Started
 
-        gate.onSourceChanged(1)
+        gate.onSourceObserved(1)
         gate.complete(first.token, succeeded = false)
 
         val next = gate.begin(1, retryFailedAttempt = false)
@@ -109,10 +109,12 @@ class BluetoothA2dpAcquireGateTest {
         gate.complete(first.token, succeeded = false)
 
         val retry = gate.begin(4099, retryFailedAttempt = true) as BluetoothA2dpAcquireGate.Decision.Started
+        gate.onSourceObserved(3)
         gate.complete(retry.token, succeeded = true)
 
-        assertFalse(
-            gate.begin(4099, retryFailedAttempt = false) is BluetoothA2dpAcquireGate.Decision.PreviousFailure
+        assertEquals(
+            BluetoothA2dpAcquireGate.Decision.AlreadyAcquired,
+            gate.begin(3, retryFailedAttempt = false)
         )
     }
 }

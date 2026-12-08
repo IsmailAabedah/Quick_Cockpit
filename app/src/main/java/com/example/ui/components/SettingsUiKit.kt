@@ -34,6 +34,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -210,7 +211,7 @@ fun CockpitModernSlider(
     val fraction = ((value - valueRange.start) / span).coerceIn(0f, 1f)
 
     Column(
-        modifier = modifier.fillMaxWidth(),
+        modifier = modifier.fillMaxWidth().alpha(if (enabled) 1f else 0.56f),
         verticalArrangement = Arrangement.spacedBy(2.dp)
     ) {
         Row(
@@ -358,6 +359,7 @@ fun CockpitSwitchRow(
     Row(
         modifier = modifier
             .fillMaxWidth()
+            .alpha(if (enabled) 1f else 0.56f)
             .clip(RoundedCornerShape(10.dp))
             .clickable(enabled = enabled) { onCheckedChange(!checked) }
             .padding(horizontal = 4.dp, vertical = 4.dp),
@@ -482,6 +484,7 @@ fun CockpitModeTile(
             .clip(RoundedCornerShape(12.dp))
             .background(bg)
             .border(if (selected) 1.5.dp else 1.dp, border, RoundedCornerShape(12.dp))
+            .alpha(if (enabled) 1f else 0.56f)
             .clickable(enabled = enabled, onClick = onClick)
             .padding(horizontal = 10.dp, vertical = 8.dp),
         horizontalAlignment = Alignment.CenterHorizontally,

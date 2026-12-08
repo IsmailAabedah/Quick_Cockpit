@@ -11,6 +11,7 @@ import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.lifecycle.ViewModelProvider
@@ -371,10 +372,10 @@ class CockpitUiRedesignTest {
 
         composeTestRule.onNodeWithTag("fuel_analytics_tab").performClick()
         composeTestRule.waitForIdle()
-        composeTestRule.onNodeWithTag("fuel_analytics_total_cost").assertIsDisplayed()
-        composeTestRule.onNodeWithTag("fuel_analytics_total_liters").assertIsDisplayed()
-        composeTestRule.onNodeWithTag("fuel_analytics_avg_consumption").assertIsDisplayed()
-        composeTestRule.onNodeWithTag("fuel_analytics_cost_per_km").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("fuel_analytics_total_cost").performScrollTo().assertIsDisplayed()
+        composeTestRule.onNodeWithTag("fuel_analytics_total_liters").performScrollTo().assertIsDisplayed()
+        composeTestRule.onNodeWithTag("fuel_analytics_avg_consumption").performScrollTo().assertIsDisplayed()
+        composeTestRule.onNodeWithTag("fuel_analytics_cost_per_km").performScrollTo().assertIsDisplayed()
         composeTestRule.onNodeWithTag("tab_maintenance").performClick()
         composeTestRule.waitForIdle()
         composeTestRule.onNodeWithTag("maintenance_schedule_header").assertIsDisplayed()

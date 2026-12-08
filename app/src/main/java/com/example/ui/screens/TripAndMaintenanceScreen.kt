@@ -1506,7 +1506,6 @@ private fun MaintenanceTab(
     onRestoreBackup: () -> Unit
 ) {
     val lang = settings.language
-    val metrics = LocalCockpitMetrics.current
     var editingItem by remember { mutableStateOf<MaintenanceEntity?>(null) }
     var historyItem by remember { mutableStateOf<MaintenanceEntity?>(null) }
     var serviceItem by remember { mutableStateOf<MaintenanceEntity?>(null) }
@@ -1535,12 +1534,16 @@ private fun MaintenanceTab(
         }
     }
     val dueCount = scheduleStatuses.values.count { it.isDueSoon }
+    val dueLabel = when (lang) {
+        AppLanguage.AR -> "قريب أو مستحق"
+        AppLanguage.EN -> "due / soon"
+        AppLanguage.FA -> "نزدیک / سررسید"
+    }
     val noFactoryRemindersMsg = when (lang) {
         AppLanguage.AR -> "لا توجد تذكيرات مصنعية مسجلة في إعدادات النظام"
         AppLanguage.EN -> "No factory reminders are currently stored in system settings."
         AppLanguage.FA -> "یادآور کارخانه‌ای در تنظیمات سیستم ثبت نشده است."
     }
-    val editLabel = when (lang) { AppLanguage.AR -> "تعديل"; AppLanguage.EN -> "Edit"; AppLanguage.FA -> "ویرایش" }
     val saveLabel = when (lang) { AppLanguage.AR -> "حفظ"; AppLanguage.EN -> "Save"; AppLanguage.FA -> "ذخیره" }
     val backupLabel = when (lang) {
         AppLanguage.AR -> if (backupStatus.isConfigured) "تغيير مجلد النسخ" else "اختيار مجلد خارجي"

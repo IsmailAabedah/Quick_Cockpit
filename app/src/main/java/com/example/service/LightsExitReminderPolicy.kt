@@ -183,7 +183,7 @@ internal class LightsExitReminderPolicy(
         if (offLightsSampleCount >= 2 &&
             timestampMs - offLightsFirstAtMs >= confirmationSamplesMs
         ) {
-            dismissForThisShutdown()
+            clearBecauseLampsAreOff()
         }
     }
 
@@ -204,6 +204,13 @@ internal class LightsExitReminderPolicy(
         ) {
             dismissForThisShutdown()
         }
+    }
+
+    private fun clearBecauseLampsAreOff() {
+        reminderLevel = LightsExitReminderLevel.HIDDEN
+        driverDoorOpened = false
+        resetOffLightsSamples()
+        resetLockSamples()
     }
 
     private fun dismissForThisShutdown() {

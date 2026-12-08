@@ -643,12 +643,15 @@ class UsbEjectGuardService : Service() {
                         driverDoorOpen = doorFrame?.let {
                             it.doorFl == com.example.model.DoorOpenState.OPEN
                         },
-                        actuatorLocked = doorFrame?.flhActuatorLocked,
+                        // Field report confirms FLH_Actuator_Switch_Status: raw 1=locked.
+                        // The existing decoder's legacy boolean is raw==0, so invert locally here
+                        // without changing the shared CAN parser.
+                        actuatorLocked = doorFrame?.flhActuatorLocked?.let { !it },
                         doorsFrameUpdatedAtMs = snapshot.frameTimestampsMs[564] ?: 0L
                     )
                 )
 
-                if (nextState != previousState) {
+                if (nextState != previousState || (nextState.isVisible && !overlay.isAttached)) {
                     overlay.render(nextState)
                     if (nextState.isVisible) {
                         app.diagnostics.log(

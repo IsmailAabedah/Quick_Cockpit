@@ -111,6 +111,25 @@ class LightsExitReminderPolicyTest {
     }
 
     @Test
+    fun lampsTurningOffAndThenOnAgainCanRaiseReminderDuringSameShutdown() {
+        val policy = LightsExitReminderPolicy()
+        startWithLightsOn(policy)
+        policy.update(input(now = 2_000L, power = 0, lightsOn = true, lightsAt = 1_000L))
+        policy.update(input(now = 4_000L, power = 0, powerAt = 2_000L, lightsOn = true, lightsAt = 4_000L))
+
+        policy.update(input(now = 6_000L, power = 0, powerAt = 4_000L, lightsOn = false, lightsAt = 6_000L))
+        assertEquals(
+            LightsExitReminderLevel.HIDDEN,
+            policy.update(input(now = 8_000L, power = 0, powerAt = 6_000L, lightsOn = false, lightsAt = 8_000L)).level
+        )
+
+        assertEquals(
+            LightsExitReminderLevel.CONFIRMED,
+            policy.update(input(now = 10_000L, power = 0, powerAt = 8_000L, lightsOn = true, lightsAt = 10_000L)).level
+        )
+    }
+
+    @Test
     fun doorLockClearsReminderOnlyAfterDriverDoorWasOpened() {
         val policy = LightsExitReminderPolicy()
         startWithLightsOn(policy)

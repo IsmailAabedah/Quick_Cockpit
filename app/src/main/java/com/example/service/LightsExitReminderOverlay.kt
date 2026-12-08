@@ -28,6 +28,10 @@ internal class LightsExitReminderOverlay(
 
     private var card: TextView? = null
     private var attached = false
+    private var lastAttachAttemptAtMs = 0L
+
+    val isAttached: Boolean
+        get() = attached && card != null
 
     fun render(state: LightsExitReminderState) {
         if (!state.isVisible) {
@@ -55,11 +59,22 @@ internal class LightsExitReminderOverlay(
 
         val existing = card
         if (attached && existing != null) {
-            existing.text = text
-            existing.contentDescription = text.replace("\n", " ")
+            if (existing.text != text) {
+                existing.text = text
+                existing.contentDescription = text.replace("\n", " ")
+            }
             return
         }
 
+        val nowMs = android.os.SystemClock.elapsedRealtime()
+        if (lastAttachAttemptAtMs > 0L && nowMs - lastAttachAttemptAtMs < 3_000L) return
+        lastAttachAttemptAtMs = nowMs
+
+        val wm = windowManager
+        if (wm == null) {
+            Log.w(TAG, "WindowManager unavailable; exit reminder remains inactive")
+            return
+        }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && !Settings.canDrawOverlays(context)) {
             Log.w(TAG, "Overlay permission is not granted; exit reminder remains inactive")
             return
@@ -90,14 +105,15 @@ internal class LightsExitReminderOverlay(
         }
 
         val screenWidth = context.resources.displayMetrics.widthPixels
-        val width = (screenWidth * 0.88f).toInt()
-            .coerceAtMost(screenWidth - dp(24f))
-            .coerceAtLeast(dp(260f))
+        val maxWidth = (screenWidth - dp(24f)).coerceAtLeast(dp(220f))
+        val width = (screenWidth * 0.70f).toInt()
+            .coerceIn(dp(220f).coerceAtMost(maxWidth), maxWidth)
         val windowType = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
         } else {
+            // TYPE_PHONE is the overlay type verified on the target Android 7 head unit.
             @Suppress("DEPRECATION")
-            WindowManager.LayoutParams.TYPE_SYSTEM_ALERT
+            WindowManager.LayoutParams.TYPE_PHONE
         }
 
         val params = WindowManager.LayoutParams(
@@ -116,24 +132,11 @@ internal class LightsExitReminderOverlay(
         }
 
         try {
-            windowManager?.addView(view, params)
+            wm.addView(view, params)
             card = view
             attached = true
-        } catch (first: Throwable) {
-            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) {
-                try {
-                    @Suppress("DEPRECATION")
-                    params.type = WindowManager.LayoutParams.TYPE_PHONE
-                    windowManager?.addView(view, params)
-                    card = view
-                    attached = true
-                    return
-                } catch (fallback: Throwable) {
-                    Log.w(TAG, "Could not attach system-alert or phone overlay", fallback)
-                }
-            } else {
-                Log.w(TAG, "Could not attach application overlay", first)
-            }
+        } catch (failure: Throwable) {
+            Log.w(TAG, "Could not attach exit reminder overlay", failure)
         }
     }
 
@@ -147,5 +150,6 @@ internal class LightsExitReminderOverlay(
         }
         card = null
         attached = false
+        lastAttachAttemptAtMs = 0L
     }
 }

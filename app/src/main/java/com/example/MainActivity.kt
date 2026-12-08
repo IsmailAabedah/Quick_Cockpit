@@ -544,8 +544,8 @@ fun CockpitRoot(viewModel: CockpitViewModel) {
                                     onDeleteFuelLog = { viewModel.deleteFuelLog(it) },
                                     onUpdateMaintenance = { viewModel.updateMaintenanceItem(it) },
                                     onToggleMaintenanceNotifications = { viewModel.toggleMaintenanceNotifications(it) },
-                                    onRecordMaintenanceService = { item, odo, cost, workshop, notes ->
-                                        viewModel.recordMaintenanceService(item, odo, cost, workshop, notes)
+                                    onRecordMaintenanceService = { item, date, odo, cost, workshop, notes ->
+                                        viewModel.recordMaintenanceService(item, date, odo, cost, workshop, notes)
                                     },
                                     onAddCustomMaintenance = { title, km, days ->
                                         viewModel.addCustomMaintenanceItem(title, km, days)
@@ -553,6 +553,7 @@ fun CockpitRoot(viewModel: CockpitViewModel) {
                                     onCreateMaintenanceBackup = {
                                         maintenanceBackupExportLauncher.launch("QuickCockpit-Maintenance-Backup.json")
                                     },
+                                    onSyncMaintenanceBackup = { viewModel.syncMaintenanceBackup() },
                                     onRestoreMaintenanceBackup = {
                                         maintenanceBackupImportLauncher.launch(arrayOf("application/json", "text/plain", "*/*"))
                                     }

@@ -211,16 +211,18 @@ class MaintenanceRepository(
 
     suspend fun recordService(
         item: MaintenanceEntity,
+        servicedAtMs: Long,
         odometerKm: Double?,
         cost: Double?,
         workshop: String,
         notes: String
     ) {
+        require(servicedAtMs > 0L) { "Invalid service date" }
         require(odometerKm == null || (odometerKm.isFinite() && odometerKm >= 0.0)) {
             "Invalid service odometer"
         }
         require(cost == null || (cost.isFinite() && cost >= 0.0)) { "Invalid service cost" }
-        val servicedAt = System.currentTimeMillis()
+        val servicedAt = servicedAtMs
         val title = item.customTitle.ifBlank {
             LocalizedStrings.get(AppLanguage.AR).maintNames[item.titleKey] ?: item.titleKey
         }

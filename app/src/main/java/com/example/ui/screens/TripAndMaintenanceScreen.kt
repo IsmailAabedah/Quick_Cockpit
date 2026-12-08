@@ -94,6 +94,8 @@ import com.example.ui.theme.CockpitColors
 import com.example.ui.theme.DigitalSpeedFontFamily
 import com.example.ui.theme.NumeralFormatter
 import java.util.Locale
+import java.text.SimpleDateFormat
+import java.util.Date
 import kotlinx.coroutines.delay
 
 @Composable
@@ -125,6 +127,7 @@ fun TripAndMaintenanceScreen(
     onRecordMaintenanceService: (MaintenanceEntity, Double?, Double?, String, String) -> Unit,
     onAddCustomMaintenance: (String, Int?, Int?) -> Unit,
     onCreateMaintenanceBackup: () -> Unit,
+    onSyncMaintenanceBackup: () -> Unit,
     onRestoreMaintenanceBackup: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -210,6 +213,7 @@ fun TripAndMaintenanceScreen(
                     onRecordService = onRecordMaintenanceService,
                     onAddCustomItem = onAddCustomMaintenance,
                     onCreateBackup = onCreateMaintenanceBackup,
+                    onSyncBackup = onSyncMaintenanceBackup,
                     onRestoreBackup = onRestoreMaintenanceBackup
                 )
                 else -> TpmsHistoryTab(
@@ -936,6 +940,7 @@ private fun MaintenanceTab(
     onRecordService: (MaintenanceEntity, Double?, Double?, String, String) -> Unit,
     onAddCustomItem: (String, Int?, Int?) -> Unit,
     onCreateBackup: () -> Unit,
+    onSyncBackup: () -> Unit,
     onRestoreBackup: () -> Unit
 ) {
     val lang = settings.language
@@ -946,6 +951,7 @@ private fun MaintenanceTab(
     var showAddDialog by remember { mutableStateOf(false) }
     var showRestoreConfirmation by remember { mutableStateOf(false) }
     var nowMs by remember { mutableStateOf(System.currentTimeMillis()) }
+    var serviceDateText by remember { mutableStateOf("") }
     var serviceOdoText by remember { mutableStateOf("") }
     var serviceCostText by remember { mutableStateOf("") }
     var serviceWorkshopText by remember { mutableStateOf("") }
@@ -1079,6 +1085,20 @@ private fun MaintenanceTab(
                             Icon(Icons.Filled.Backup, null, Modifier.size(15.dp))
                             Spacer(Modifier.width(4.dp))
                             Text(backupLabel, maxLines = 1)
+                        }
+                        if (backupStatus.isConfigured) {
+                            TextButton(
+                                onClick = onSyncBackup,
+                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp)
+                            ) {
+                                Icon(Icons.Filled.Backup, null, Modifier.size(14.dp))
+                                Spacer(Modifier.width(3.dp))
+                                Text(when (lang) {
+                                    AppLanguage.AR -> "تحديث الآن"
+                                    AppLanguage.EN -> "Sync now"
+                                    AppLanguage.FA -> "همگام‌سازی"
+                                })
+                            }
                         }
                         TextButton(
                             onClick = { showRestoreConfirmation = true },
@@ -1253,6 +1273,7 @@ private fun MaintenanceTab(
                         Button(
                             onClick = {
                                 serviceItem = item
+                                serviceDateText = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())
                                 serviceOdoText = currentOdoKm?.toLong()?.toString() ?: ""
                                 serviceCostText = ""
                                 serviceWorkshopText = ""
@@ -1335,6 +1356,11 @@ private fun MaintenanceTab(
 
     serviceItem?.let { target ->
         val title = target.customTitle.ifBlank { strings.maintNames[target.titleKey] ?: target.titleKey }
+        val parsedServiceDateMs = runCatching {
+            SimpleDateFormat("yyyy-MM-dd", Locale.US).apply { isLenient = false }
+                .parse(serviceDateText.trim())?.time
+        }.getOrNull()
+        val serviceDateValid = parsedServiceDateMs != null && parsedServiceDateMs > 0L
         val odometerValid = serviceOdoText.isBlank() ||
             (serviceOdoText.toDoubleOrNull()?.let { it.isFinite() && it >= 0.0 } == true)
         val costValid = serviceCostText.isBlank() ||
@@ -1348,6 +1374,17 @@ private fun MaintenanceTab(
             }) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                    OutlinedTextField(
+                        value = serviceDateText,
+                        onValueChange = { serviceDateText = it.filter { ch -> ch.isDigit() || ch == '-' }.take(10) },
+                        label = { Text(when (lang) {
+                            AppLanguage.AR -> "تاريخ الصيانة (YYYY-MM-DD)"
+                            AppLanguage.EN -> "Service date (YYYY-MM-DD)"
+                            AppLanguage.FA -> "تاریخ سرویس (YYYY-MM-DD)"
+                        }) },
+                        singleLine = true,
+                        isError = !serviceDateValid
+                    )
                     OutlinedTextField(
                         value = serviceOdoText,
                         onValueChange = { serviceOdoText = it.filter { ch -> ch.isDigit() || ch == '.' } },
@@ -1394,10 +1431,11 @@ private fun MaintenanceTab(
             },
             confirmButton = {
                 TextButton(
-                    enabled = odometerValid && costValid && (target.intervalKm == null || serviceOdoText.isNotBlank()),
+                    enabled = serviceDateValid && odometerValid && costValid && (target.intervalKm == null || serviceOdoText.isNotBlank()),
                     onClick = {
                         onRecordService(
                             target,
+                            parsedServiceDateMs ?: System.currentTimeMillis(),
                             serviceOdoText.toDoubleOrNull(),
                             serviceCostText.toDoubleOrNull(),
                             serviceWorkshopText,

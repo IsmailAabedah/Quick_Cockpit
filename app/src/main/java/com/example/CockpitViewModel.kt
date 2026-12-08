@@ -960,6 +960,7 @@ class CockpitViewModel(application: Application) : AndroidViewModel(application)
 
     fun recordMaintenanceService(
         item: MaintenanceEntity,
+        servicedAtMs: Long,
         odometerKm: Double?,
         cost: Double?,
         workshop: String,
@@ -967,7 +968,7 @@ class CockpitViewModel(application: Application) : AndroidViewModel(application)
     ) {
         viewModelScope.launch(Dispatchers.IO) {
             runCatching {
-                app.maintenanceRepository.recordService(item, odometerKm, cost, workshop, notes)
+                app.maintenanceRepository.recordService(item, servicedAtMs, odometerKm, cost, workshop, notes)
             }.onSuccess {
                 _toastMessage.tryEmit("تم تسجيل الصيانة وحفظها في الأرشيف")
             }.onFailure {
@@ -981,6 +982,14 @@ class CockpitViewModel(application: Application) : AndroidViewModel(application)
             runCatching { app.maintenanceRepository.configureAutoBackup(uri) }
                 .onSuccess { _toastMessage.tryEmit("تم حفظ النسخة الخارجية وتفعيل تحديثها تلقائيًا") }
                 .onFailure { _toastMessage.tryEmit("تعذر إنشاء النسخة الاحتياطية: ${it.message ?: "تعذر الوصول إلى الملف"}") }
+        }
+    }
+
+    fun syncMaintenanceBackup() {
+        viewModelScope.launch(Dispatchers.IO) {
+            runCatching { app.maintenanceRepository.syncAutoBackupNow() }
+                .onSuccess { _toastMessage.tryEmit("تم تحديث النسخة الخارجية") }
+                .onFailure { _toastMessage.tryEmit("تعذر تحديث النسخة: ${it.message ?: "تعذر الوصول إلى الملف"}") }
         }
     }
 

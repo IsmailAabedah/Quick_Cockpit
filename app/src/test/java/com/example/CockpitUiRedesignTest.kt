@@ -11,6 +11,7 @@ import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.lifecycle.ViewModelProvider
@@ -351,11 +352,30 @@ class CockpitUiRedesignTest {
         composeTestRule.onNodeWithTag("tab_tpms").assertIsDisplayed()
         composeTestRule.onNodeWithTag("tab_fuel").performClick()
         composeTestRule.waitForIdle()
+
+        // The redesigned fuel workspace opens on the refill history.
+        // Entry controls are deliberately kept in a separate, uncluttered form.
+        composeTestRule.onNodeWithTag("fuel_history_tab").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("fuel_analytics_tab").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("open_fuel_entry_form").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("fuel_history_empty_state").assertIsDisplayed()
+
+        composeTestRule.onNodeWithTag("open_fuel_entry_form").performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("fuel_entry_back_btn").assertIsDisplayed()
         composeTestRule.onNodeWithTag("save_fuel_log_btn").assertIsDisplayed()
-        composeTestRule.onNodeWithTag("fuel_analytics_total_cost").assertIsDisplayed()
-        composeTestRule.onNodeWithTag("fuel_analytics_total_liters").assertIsDisplayed()
-        composeTestRule.onNodeWithTag("fuel_analytics_avg_consumption").assertIsDisplayed()
-        composeTestRule.onNodeWithTag("fuel_analytics_cost_per_km").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("fuel_history_list").assertDoesNotExist()
+
+        composeTestRule.onNodeWithTag("fuel_entry_back_btn").performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("fuel_history_tab").assertIsDisplayed()
+
+        composeTestRule.onNodeWithTag("fuel_analytics_tab").performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("fuel_analytics_total_cost").performScrollTo().assertIsDisplayed()
+        composeTestRule.onNodeWithTag("fuel_analytics_total_liters").performScrollTo().assertIsDisplayed()
+        composeTestRule.onNodeWithTag("fuel_analytics_avg_consumption").performScrollTo().assertIsDisplayed()
+        composeTestRule.onNodeWithTag("fuel_analytics_cost_per_km").performScrollTo().assertIsDisplayed()
         composeTestRule.onNodeWithTag("tab_maintenance").performClick()
         composeTestRule.waitForIdle()
         composeTestRule.onNodeWithTag("maintenance_schedule_header").assertIsDisplayed()

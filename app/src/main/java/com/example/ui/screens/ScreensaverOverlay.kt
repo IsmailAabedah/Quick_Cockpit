@@ -99,6 +99,9 @@ fun ScreensaverOverlay(
     BoxWithConstraints(
         modifier = modifier
             .fillMaxSize()
+            // The glow's center is intentionally translucent; paint an opaque base first
+            // so the launcher underneath can never bleed through the screensaver.
+            .background(Color(0xFF02060C))
             .background(
                 Brush.radialGradient(
                     colors = listOf(

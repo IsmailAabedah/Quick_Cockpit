@@ -5,7 +5,8 @@ package com.example.media
  *
  * A failed attempt blocks background/media-command retries for the same source session,
  * preserving the former one-shot behavior. An explicit Bluetooth source re-selection may
- * retry once. A real Logic source transition or Bluetooth disconnect clears the guard.
+ * start a fresh handshake on each deliberate re-selection. A real Logic source transition
+ * or Bluetooth disconnect clears the guard.
  */
 internal class BluetoothA2dpAcquireGate {
     sealed class Decision {

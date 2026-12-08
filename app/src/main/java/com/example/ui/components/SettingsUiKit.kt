@@ -197,6 +197,7 @@ fun CockpitModernSlider(
     modifier: Modifier = Modifier,
     sliderTestTag: String? = null,
     subtitle: String? = null,
+    enabled: Boolean = true,
     steps: Int = 0,
     accentColor: Color = MaterialTheme.colorScheme.primary,
     secondaryAccent: Color = MaterialTheme.colorScheme.secondary,
@@ -258,6 +259,7 @@ fun CockpitModernSlider(
             value = value.coerceIn(valueRange.start, valueRange.endInclusive),
             onValueChange = onValueChange,
             onValueChangeFinished = onValueChangeFinished,
+            enabled = enabled,
             valueRange = valueRange,
             steps = steps,
             modifier = sliderModifier,
@@ -340,7 +342,8 @@ fun CockpitSwitchRow(
     subtitle: String? = null,
     icon: ImageVector? = null,
     switchTestTag: String? = null,
-    accentColor: Color = MaterialTheme.colorScheme.primary
+    accentColor: Color = MaterialTheme.colorScheme.primary,
+    enabled: Boolean = true
 ) {
     val isDark = MaterialTheme.colorScheme.surface.luminance() < 0.35f
     val switchColors = SwitchDefaults.colors(
@@ -356,7 +359,7 @@ fun CockpitSwitchRow(
         modifier = modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(10.dp))
-            .clickable { onCheckedChange(!checked) }
+            .clickable(enabled = enabled) { onCheckedChange(!checked) }
             .padding(horizontal = 4.dp, vertical = 4.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically
@@ -396,6 +399,7 @@ fun CockpitSwitchRow(
             checked = checked,
             onCheckedChange = onCheckedChange,
             colors = switchColors,
+            enabled = enabled,
             modifier = swMod
         )
     }
@@ -458,7 +462,8 @@ fun CockpitModeTile(
     modifier: Modifier = Modifier,
     icon: ImageVector? = null,
     subtitle: String? = null,
-    accentColor: Color = MaterialTheme.colorScheme.primary
+    accentColor: Color = MaterialTheme.colorScheme.primary,
+    enabled: Boolean = true
 ) {
     val isDark = MaterialTheme.colorScheme.surface.luminance() < 0.35f
     val unselectedBg = if (isDark) Color(0xFF192436) else Color(0xFFEAF0F7)
@@ -477,7 +482,7 @@ fun CockpitModeTile(
             .clip(RoundedCornerShape(12.dp))
             .background(bg)
             .border(if (selected) 1.5.dp else 1.dp, border, RoundedCornerShape(12.dp))
-            .clickable(onClick = onClick)
+            .clickable(enabled = enabled, onClick = onClick)
             .padding(horizontal = 10.dp, vertical = 8.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(3.dp)

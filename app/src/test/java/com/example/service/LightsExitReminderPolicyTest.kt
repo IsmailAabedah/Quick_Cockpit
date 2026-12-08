@@ -36,7 +36,7 @@ class LightsExitReminderPolicyTest {
     }
 
     @Test
-    fun shutdownNeedsTwoSecondsOfFreshOffState() {
+    fun sameOffPowerFrameDoesNotCompleteShutdownDebounce() {
         val policy = LightsExitReminderPolicy()
         startWithLightsOn(policy)
 
@@ -46,8 +46,30 @@ class LightsExitReminderPolicyTest {
         )
         assertEquals(
             LightsExitReminderLevel.HIDDEN,
-            policy.update(input(now = 3_900L, power = 0, powerAt = 4_000L, lightsOn = false, lightsAt = 4_000L)).level
+            policy.update(input(now = 3_900L, power = 0, powerAt = 2_000L, lightsOn = false, lightsAt = 2_000L)).level
         )
+    }
+
+    @Test
+    fun stalePowerFrameCannotCompleteShutdownDebounce() {
+        val policy = LightsExitReminderPolicy()
+        startWithLightsOn(policy)
+
+        policy.update(input(now = 2_000L, power = 0, powerAt = 2_000L, lightsOn = true, lightsAt = 1_000L))
+        val afterStaleGap = policy.update(
+            input(now = 8_000L, power = 0, powerAt = 2_000L, lightsOn = true, lightsAt = 1_000L)
+        )
+        assertEquals(LightsExitReminderLevel.HIDDEN, afterStaleGap.level)
+
+        val freshFirstOffSample = policy.update(
+            input(now = 10_000L, power = 0, powerAt = 10_000L, lightsOn = true, lightsAt = 1_000L)
+        )
+        assertEquals(LightsExitReminderLevel.VERIFY, freshFirstOffSample.level)
+
+        val freshSecondOffSample = policy.update(
+            input(now = 12_000L, power = 0, powerAt = 12_000L, lightsOn = true, lightsAt = 1_000L)
+        )
+        assertEquals(LightsExitReminderLevel.VERIFY, freshSecondOffSample.level)
     }
 
     @Test

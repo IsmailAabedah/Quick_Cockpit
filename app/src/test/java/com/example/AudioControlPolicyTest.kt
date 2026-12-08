@@ -1,6 +1,6 @@
 package com.example
 
-import com.example.ui.screens.AudioControlPolicy
+import com.example.model.AudioControlPolicy
 import org.junit.Assert.assertEquals
 import org.junit.Test
 

@@ -522,6 +522,10 @@ fun CockpitRoot(viewModel: CockpitViewModel) {
                                     onOpenFactoryAux = { viewModel.openFactoryAux() },
                                     onLaunchEasyConnected = { viewModel.launchEasyConnected(it) },
                                     onSetMcuSoundKey = { key, value -> viewModel.setMcuSoundKey(key, value) },
+                                    onApplyEqPreset = { viewModel.applyEqPreset(it) },
+                                    onRestoreMcuAudio = { viewModel.restoreMcuAudio() },
+                                    onTriggerBeep = { viewModel.triggerBeep() },
+                                    onOpenFactorySound = { viewModel.openFactorySoundSettings() },
                                     onOpenFactoryEq = { viewModel.openFactoryEq() }
                                 )
 
@@ -616,14 +620,10 @@ fun CockpitRoot(viewModel: CockpitViewModel) {
                                     onApplyLayout = { viewModel.applyDashboardLayout(it) },
                                     onLaunchScreensaver = { viewModel.showScreensaver() },
                                     onRefreshWeather = { viewModel.refreshWeather() },
-                                    onApplyEqPreset = { viewModel.applyEqPreset(it) },
-                                    onRestoreMcuAudio = { viewModel.restoreMcuAudio() },
                                     onSetBrightness = { viewModel.setBrightness(it) },
                                     onRequestWriteSettingsPermission = { viewModel.requestWriteSettingsPermission(it) },
                                     onRestoreBrightness = { viewModel.restoreInitialBrightness() },
-                                    onTriggerBeep = { viewModel.triggerBeep() },
                                     onScreenOff = { viewModel.triggerScreenOff() },
-                                    onOpenFactorySound = { viewModel.openFactorySoundSettings() },
                                     onTestArabicClip = { viewModel.testArabicClip(it) },
                                     onTestArabicToneOnly = { viewModel.testArabicToneOnly(it) },
                                     onSetFloatingReturn = { viewModel.setFloatingReturnEnabled(it) },

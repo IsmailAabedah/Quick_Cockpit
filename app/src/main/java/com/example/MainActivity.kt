@@ -493,6 +493,7 @@ fun CockpitRoot(viewModel: CockpitViewModel) {
                                     vehicleState = vehicleState,
                                     forceUsbMediaTab = forceUsbMediaTab,
                                     settings = settings,
+                                    mcuAudio = mcuAudio,
                                     radioFavorites = radioFavorites,
                                     strings = strings,
                                     onSelectSource = { viewModel.selectMediaSource(it) },
@@ -520,6 +521,8 @@ fun CockpitRoot(viewModel: CockpitViewModel) {
                                     onOpenFactoryPicture = { viewModel.openFactoryPicture() },
                                     onOpenFactoryAux = { viewModel.openFactoryAux() },
                                     onLaunchEasyConnected = { viewModel.launchEasyConnected(it) },
+                                    onSetMcuSoundKey = { key, value -> viewModel.setMcuSoundKey(key, value) },
+                                    onOpenFactoryEq = { viewModel.openFactoryEq() }
                                 )
 
                                 CockpitRoute.VEHICLE_DETAILS -> VehicleDetailsScreen(
@@ -599,7 +602,6 @@ fun CockpitRoot(viewModel: CockpitViewModel) {
 
                                 CockpitRoute.SETTINGS -> SettingsScreen(
                                     settings = settings,
-                                    mcuAudio = mcuAudio,
                                     navApps = navApps,
                                     currentBrightness = currentBrightness,
                                     hasWriteSettingsPermission = viewModel.hasWriteSettingsPermission(),
@@ -614,7 +616,6 @@ fun CockpitRoot(viewModel: CockpitViewModel) {
                                     onApplyLayout = { viewModel.applyDashboardLayout(it) },
                                     onLaunchScreensaver = { viewModel.showScreensaver() },
                                     onRefreshWeather = { viewModel.refreshWeather() },
-                                    onSetMcuSoundKey = { k, v -> viewModel.setMcuSoundKey(k, v) },
                                     onApplyEqPreset = { viewModel.applyEqPreset(it) },
                                     onRestoreMcuAudio = { viewModel.restoreMcuAudio() },
                                     onSetBrightness = { viewModel.setBrightness(it) },
@@ -623,7 +624,6 @@ fun CockpitRoot(viewModel: CockpitViewModel) {
                                     onTriggerBeep = { viewModel.triggerBeep() },
                                     onScreenOff = { viewModel.triggerScreenOff() },
                                     onOpenFactorySound = { viewModel.openFactorySoundSettings() },
-                                    onOpenFactoryEq = { viewModel.openFactoryEq() },
                                     onTestArabicClip = { viewModel.testArabicClip(it) },
                                     onTestArabicToneOnly = { viewModel.testArabicToneOnly(it) },
                                     onSetFloatingReturn = { viewModel.setFloatingReturnEnabled(it) },

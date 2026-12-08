@@ -6,7 +6,9 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -15,9 +17,11 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
@@ -48,6 +52,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -65,6 +70,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import com.example.data.FuelLogEntity
 import com.example.data.FuelAnalyticsCalculator
 import com.example.data.FuelConsumptionReading
@@ -1499,7 +1506,6 @@ private fun MaintenanceTab(
     onRestoreBackup: () -> Unit
 ) {
     val lang = settings.language
-    val metrics = LocalCockpitMetrics.current
     var editingItem by remember { mutableStateOf<MaintenanceEntity?>(null) }
     var historyItem by remember { mutableStateOf<MaintenanceEntity?>(null) }
     var serviceItem by remember { mutableStateOf<MaintenanceEntity?>(null) }
@@ -1528,18 +1534,22 @@ private fun MaintenanceTab(
         }
     }
     val dueCount = scheduleStatuses.values.count { it.isDueSoon }
+    val dueLabel = when (lang) {
+        AppLanguage.AR -> "قريب أو مستحق"
+        AppLanguage.EN -> "due / soon"
+        AppLanguage.FA -> "نزدیک / سررسید"
+    }
     val noFactoryRemindersMsg = when (lang) {
         AppLanguage.AR -> "لا توجد تذكيرات مصنعية مسجلة في إعدادات النظام"
         AppLanguage.EN -> "No factory reminders are currently stored in system settings."
         AppLanguage.FA -> "یادآور کارخانه‌ای در تنظیمات سیستم ثبت نشده است."
     }
-    val editLabel = when (lang) { AppLanguage.AR -> "تعديل"; AppLanguage.EN -> "Edit"; AppLanguage.FA -> "ویرایش" }
-    val saveLabel = when (lang) { AppLanguage.AR -> "حفظ"; AppLanguage.EN -> "Save"; AppLanguage.FA -> "ذخیره" }
-    val backupLabel = when (lang) {
-        AppLanguage.AR -> if (backupStatus.isConfigured) "تغيير مجلد النسخ" else "اختيار مجلد خارجي"
-        AppLanguage.EN -> if (backupStatus.isConfigured) "Change backup folder" else "Choose backup folder"
-        AppLanguage.FA -> if (backupStatus.isConfigured) "تغییر پوشه پشتیبان" else "انتخاب پوشه پشتیبان"
+    val editLabel = when (lang) {
+        AppLanguage.AR -> "تعديل"
+        AppLanguage.EN -> "Edit"
+        AppLanguage.FA -> "ویرایش"
     }
+    val saveLabel = when (lang) { AppLanguage.AR -> "حفظ"; AppLanguage.EN -> "Save"; AppLanguage.FA -> "ذخیره" }
     val backupStateText = when {
         backupStatus.errorMessage != null -> when (lang) {
             AppLanguage.AR -> "تعذر حفظ نسخة جديدة؛ تحقق من اتصال USB وصلاحية المجلد"
@@ -1559,129 +1569,175 @@ private fun MaintenanceTab(
     }
 
     LazyColumn(
-        modifier = Modifier.fillMaxSize(),
+        modifier = Modifier.fillMaxSize().testTag("maintenance_content_list"),
         verticalArrangement = Arrangement.spacedBy(8.dp),
         contentPadding = PaddingValues(bottom = 8.dp)
     ) {
         item {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    val dueLabel = when (lang) {
-                        AppLanguage.AR -> "قريب أو مستحق"
-                        AppLanguage.EN -> "due / soon"
-                        AppLanguage.FA -> "نزدیک / سررسید"
-                    }
-                    CockpitSectionHeader(
-                        title = strings.maintenanceTitle,
-                        badge = "$dueCount $dueLabel",
-                        badgeColor = if (dueCount > 0) CockpitColors.StatusWarning else CockpitColors.StatusGood,
-                        modifier = Modifier.testTag("maintenance_schedule_header")
-                    )
-                }
-                OutlinedButton(
-                    onClick = { showAddDialog = true },
-                    contentPadding = PaddingValues(horizontal = 9.dp, vertical = 3.dp)
+            Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                CockpitSectionHeader(
+                    title = strings.maintenanceTitle,
+                    modifier = Modifier.testTag("maintenance_schedule_header")
+                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Icon(Icons.Filled.Add, null, Modifier.size(15.dp))
-                    Spacer(Modifier.width(3.dp))
-                    Text(when (lang) {
-                        AppLanguage.AR -> "إضافة بند"
-                        AppLanguage.EN -> "Add item"
-                        AppLanguage.FA -> "افزودن مورد"
-                    })
+                    CockpitStatusPill(
+                        label = "$dueCount $dueLabel",
+                        color = if (dueCount > 0) CockpitColors.StatusWarning else CockpitColors.StatusGood,
+                        modifier = Modifier.testTag("maintenance_due_status")
+                    )
+                    Spacer(Modifier.weight(1f))
+                    OutlinedButton(
+                        onClick = { showAddDialog = true },
+                        contentPadding = PaddingValues(horizontal = 11.dp, vertical = 3.dp),
+                        modifier = Modifier.testTag("maintenance_add_button")
+                    ) {
+                        Icon(Icons.Filled.Add, null, Modifier.size(15.dp))
+                        Spacer(Modifier.width(5.dp))
+                        Text(
+                            when (lang) {
+                                AppLanguage.AR -> "إضافة بند"
+                                AppLanguage.EN -> "Add item"
+                                AppLanguage.FA -> "افزودن مورد"
+                            },
+                            style = MaterialTheme.typography.labelMedium,
+                            maxLines = 1
+                        )
+                    }
                 }
             }
         }
 
         item {
-            CockpitGlassCard(contentPadding = metrics.cardPadding) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            when (lang) {
-                                AppLanguage.AR -> "النسخ الاحتياطي والأرشيف"
-                                AppLanguage.EN -> "Backup & archive"
-                                AppLanguage.FA -> "پشتیبان‌گیری و بایگانی"
-                            },
-                            fontWeight = FontWeight.Bold,
-                            style = MaterialTheme.typography.titleSmall
+            CockpitGlassCard(
+                contentPadding = 8.dp,
+                modifier = Modifier.testTag("maintenance_backup_panel")
+            ) {
+                Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Icon(
+                            Icons.Filled.Backup,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(19.dp)
                         )
-                        Text(
-                            backupStateText,
-                            style = MaterialTheme.typography.labelSmall,
-                            color = if (backupStatus.errorMessage != null) CockpitColors.StatusCritical else MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 2,
-                            overflow = TextOverflow.Ellipsis
-                        )
+                        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text(
+                                when (lang) {
+                                    AppLanguage.AR -> "النسخ الاحتياطي"
+                                    AppLanguage.EN -> "Maintenance backup"
+                                    AppLanguage.FA -> "پشتیبان‌گیری سرویس"
+                                },
+                                fontWeight = FontWeight.Bold,
+                                style = MaterialTheme.typography.titleSmall,
+                                maxLines = 1
+                            )
+                            Text(
+                                backupStateText,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = if (backupStatus.errorMessage != null) CockpitColors.StatusCritical
+                                    else MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
                         backupStatus.lastSavedAtMs?.let { savedAt ->
                             Text(
                                 when (lang) {
-                                    AppLanguage.AR -> "آخر تحديث: ${NumeralFormatter.formatDate(savedAt, settings.calendarType, lang, settings.numeralStyle)}"
-                                    AppLanguage.EN -> "Last saved: ${NumeralFormatter.formatDate(savedAt, settings.calendarType, lang, settings.numeralStyle)}"
+                                    AppLanguage.AR -> "آخر نسخة: ${NumeralFormatter.formatDate(savedAt, settings.calendarType, lang, settings.numeralStyle)}"
+                                    AppLanguage.EN -> "Saved: ${NumeralFormatter.formatDate(savedAt, settings.calendarType, lang, settings.numeralStyle)}"
                                     AppLanguage.FA -> "آخرین ذخیره: ${NumeralFormatter.formatDate(savedAt, settings.calendarType, lang, settings.numeralStyle)}"
                                 },
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                maxLines = 1
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
                             )
                         }
                     }
-                    Column(horizontalAlignment = Alignment.End) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
                         OutlinedButton(
                             onClick = onCreateBackup,
-                            contentPadding = PaddingValues(horizontal = 9.dp, vertical = 3.dp)
+                            modifier = Modifier.weight(1f).testTag("maintenance_backup_folder"),
+                            contentPadding = PaddingValues(horizontal = 5.dp, vertical = 3.dp)
                         ) {
-                            Icon(Icons.Filled.Backup, null, Modifier.size(15.dp))
+                            Icon(Icons.Filled.Backup, null, Modifier.size(14.dp))
                             Spacer(Modifier.width(4.dp))
-                            Text(backupLabel, maxLines = 1)
+                            Text(
+                                when (lang) {
+                                    AppLanguage.AR -> if (backupStatus.isConfigured) "تغيير المجلد" else "اختيار مجلد"
+                                    AppLanguage.EN -> if (backupStatus.isConfigured) "Change folder" else "Choose folder"
+                                    AppLanguage.FA -> if (backupStatus.isConfigured) "تغییر پوشه" else "انتخاب پوشه"
+                                },
+                                style = MaterialTheme.typography.labelSmall,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
                         }
-                        if (!notificationsPermissionGranted) {
-                            TextButton(
-                                onClick = onRequestNotificationPermission,
-                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp)
-                            ) {
-                                Icon(Icons.Filled.Notifications, null, Modifier.size(14.dp))
-                                Spacer(Modifier.width(3.dp))
-                                Text(when (lang) {
-                                    AppLanguage.AR -> "تفعيل الإشعارات"
-                                    AppLanguage.EN -> "Enable notifications"
-                                    AppLanguage.FA -> "فعال‌سازی اعلان‌ها"
-                                })
-                            }
-                        }
-                        if (backupStatus.isConfigured) {
-                            TextButton(
-                                onClick = onSyncBackup,
-                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp)
-                            ) {
-                                Icon(Icons.Filled.Backup, null, Modifier.size(14.dp))
-                                Spacer(Modifier.width(3.dp))
-                                Text(when (lang) {
-                                    AppLanguage.AR -> "تحديث الآن"
-                                    AppLanguage.EN -> "Sync now"
-                                    AppLanguage.FA -> "همگام‌سازی"
-                                })
-                            }
-                        }
-                        TextButton(
-                            onClick = { showRestoreConfirmation = true },
-                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp)
+                        OutlinedButton(
+                            onClick = onSyncBackup,
+                            enabled = backupStatus.isConfigured,
+                            modifier = Modifier.weight(1f).testTag("maintenance_backup_sync"),
+                            contentPadding = PaddingValues(horizontal = 5.dp, vertical = 3.dp)
                         ) {
-                            Icon(Icons.Filled.Restore, null, Modifier.size(15.dp))
-                            Spacer(Modifier.width(3.dp))
-                            Text(when (lang) {
-                                AppLanguage.AR -> "استعادة"
-                                AppLanguage.EN -> "Restore"
-                                AppLanguage.FA -> "بازیابی"
-                            })
+                            Icon(Icons.Filled.Backup, null, Modifier.size(14.dp))
+                            Spacer(Modifier.width(4.dp))
+                            Text(
+                                when (lang) {
+                                    AppLanguage.AR -> "تحديث"
+                                    AppLanguage.EN -> "Sync"
+                                    AppLanguage.FA -> "به‌روزرسانی"
+                                },
+                                style = MaterialTheme.typography.labelSmall,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                        OutlinedButton(
+                            onClick = { showRestoreConfirmation = true },
+                            modifier = Modifier.weight(1f).testTag("maintenance_backup_restore"),
+                            contentPadding = PaddingValues(horizontal = 5.dp, vertical = 3.dp)
+                        ) {
+                            Icon(Icons.Filled.Restore, null, Modifier.size(14.dp))
+                            Spacer(Modifier.width(4.dp))
+                            Text(
+                                when (lang) {
+                                    AppLanguage.AR -> "استعادة"
+                                    AppLanguage.EN -> "Restore"
+                                    AppLanguage.FA -> "بازیابی"
+                                },
+                                style = MaterialTheme.typography.labelSmall,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                    }
+                    if (!notificationsPermissionGranted) {
+                        TextButton(
+                            onClick = onRequestNotificationPermission,
+                            contentPadding = PaddingValues(horizontal = 5.dp, vertical = 0.dp),
+                            modifier = Modifier.align(Alignment.End)
+                        ) {
+                            Icon(Icons.Filled.Notifications, null, Modifier.size(14.dp))
+                            Spacer(Modifier.width(4.dp))
+                            Text(
+                                when (lang) {
+                                    AppLanguage.AR -> "تفعيل إشعارات الصيانة"
+                                    AppLanguage.EN -> "Enable maintenance notifications"
+                                    AppLanguage.FA -> "فعال‌سازی اعلان سرویس"
+                                },
+                                style = MaterialTheme.typography.labelSmall
+                            )
                         }
                     }
                 }
@@ -1689,31 +1745,71 @@ private fun MaintenanceTab(
         }
 
         item {
-            CockpitGlassCard(contentPadding = metrics.cardPadding) {
-                CockpitSectionHeader(
-                    title = strings.factoryRemindersTitle,
-                    badge = "${factoryReminders.size}",
-                    badgeColor = CockpitColors.StatusInfo
-                )
-                Spacer(Modifier.height(4.dp))
-                if (factoryReminders.isEmpty()) {
-                    Text(noFactoryRemindersMsg, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                } else {
-                    factoryReminders.forEach { reminder ->
-                        val title = strings.maintNames[reminder.labelKey] ?: reminder.labelKey
-                        val remaining = reminder.remainingKm?.let {
-                            when (lang) {
-                                AppLanguage.AR -> if (it <= 0) "متأخر ${kotlin.math.abs(it)} كم" else "متبقي ${it} كم"
-                                AppLanguage.EN -> if (it <= 0) "Overdue ${kotlin.math.abs(it)} km" else "${it} km remaining"
-                                AppLanguage.FA -> if (it <= 0) "${kotlin.math.abs(it)} کیلومتر عقب‌افتاده" else "${it} کیلومتر مانده"
+            CockpitGlassCard(
+                contentPadding = 8.dp,
+                modifier = Modifier.testTag("maintenance_factory_reminders")
+            ) {
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    CockpitSectionHeader(
+                        title = strings.factoryRemindersTitle,
+                        badge = "${factoryReminders.size}",
+                        badgeColor = CockpitColors.StatusInfo
+                    )
+                    if (factoryReminders.isEmpty()) {
+                        Text(
+                            noFactoryRemindersMsg,
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    } else {
+                        factoryReminders.forEachIndexed { index, reminder ->
+                            val title = strings.maintNames[reminder.labelKey] ?: reminder.labelKey
+                            val remainingColor = when {
+                                reminder.remainingKm == null -> CockpitColors.StatusMuted
+                                reminder.remainingKm <= 0 -> CockpitColors.StatusCritical
+                                reminder.remainingKm <= MaintenanceSchedulePolicy.DUE_SOON_KM -> CockpitColors.StatusWarning
+                                else -> CockpitColors.StatusGood
                             }
-                        } ?: strings.unavailable
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween
-                        ) {
-                            Text(title, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            Text("${reminder.targetIntervalKm} km • ${remaining}", color = CockpitColors.StatusInfo)
+                            val remaining = reminder.remainingKm?.let {
+                                when (lang) {
+                                    AppLanguage.AR -> if (it <= 0) "متأخر ${kotlin.math.abs(it)} كم" else "متبقي $it كم"
+                                    AppLanguage.EN -> if (it <= 0) "Overdue ${kotlin.math.abs(it)} km" else "$it km left"
+                                    AppLanguage.FA -> if (it <= 0) "${kotlin.math.abs(it)} کیلومتر عقب‌افتاده" else "$it کیلومتر مانده"
+                                }
+                            } ?: strings.unavailable
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                                    Text(
+                                        title,
+                                        fontWeight = FontWeight.SemiBold,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                    Text(
+                                        when (lang) {
+                                            AppLanguage.AR -> "الفاصل ${reminder.targetIntervalKm} كم · آخر خدمة ${reminder.previousServiceOdoKm} كم"
+                                            AppLanguage.EN -> "Interval ${reminder.targetIntervalKm} km · previous ${reminder.previousServiceOdoKm} km"
+                                            AppLanguage.FA -> "بازه ${reminder.targetIntervalKm} کیلومتر · قبلی ${reminder.previousServiceOdoKm} کیلومتر"
+                                        },
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                                CockpitStatusPill(label = remaining, color = remainingColor)
+                            }
+                            if (index < factoryReminders.lastIndex) {
+                                androidx.compose.material3.HorizontalDivider(
+                                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.32f),
+                                    thickness = 0.7.dp
+                                )
+                            }
                         }
                     }
                 }
@@ -1731,83 +1827,106 @@ private fun MaintenanceTab(
                 schedule.hasKnownSchedule -> CockpitColors.StatusGood
                 else -> CockpitColors.StatusMuted
             }
+            val statusLabel = when {
+                schedule.isOverdue -> when (lang) {
+                    AppLanguage.AR -> "متأخر"
+                    AppLanguage.EN -> "Overdue"
+                    AppLanguage.FA -> "عقب‌افتاده"
+                }
+                schedule.isDueSoon -> when (lang) {
+                    AppLanguage.AR -> "قريب"
+                    AppLanguage.EN -> "Due soon"
+                    AppLanguage.FA -> "نزدیک"
+                }
+                schedule.hasKnownSchedule -> when (lang) {
+                    AppLanguage.AR -> "مجدول"
+                    AppLanguage.EN -> "Scheduled"
+                    AppLanguage.FA -> "برنامه‌ریزی‌شده"
+                }
+                else -> when (lang) {
+                    AppLanguage.AR -> "غير مضبوط"
+                    AppLanguage.EN -> "Not set"
+                    AppLanguage.FA -> "تنظیم‌نشده"
+                }
+            }
             val recentCount = history.count { it.maintenanceItemId == item.id }
+            val lastServiceDate = item.lastServiceDateMs?.let {
+                NumeralFormatter.formatDate(it, settings.calendarType, lang, settings.numeralStyle)
+            }
+            val subtitle = when (lang) {
+                AppLanguage.AR -> buildList {
+                    if (item.intervalKm != null) add("كل ${item.intervalKm} كم")
+                    if (item.intervalDays != null) add("كل ${item.intervalDays} يوم")
+                    if (item.intervalKm == null && item.intervalDays == null) add("اضبط جدول الصيانة")
+                    item.lastServiceOdoKm?.let { add("آخر عداد ${it.toInt()} كم") }
+                    lastServiceDate?.let { add("آخر صيانة $it") }
+                    kmRemaining?.let { add(if (it <= 0) "متأخر ${kotlin.math.abs(it)} كم" else "متبقي $it كم") }
+                    daysRemaining?.let { add(if (it <= 0) "متأخر ${kotlin.math.abs(it)} يوم" else "متبقي $it يوم") }
+                    item.notes.takeIf { it.isNotBlank() }?.let { add("ملاحظة: $it") }
+                }.joinToString(" • ")
+                AppLanguage.EN -> buildList {
+                    if (item.intervalKm != null) add("Every ${item.intervalKm} km")
+                    if (item.intervalDays != null) add("Every ${item.intervalDays} days")
+                    if (item.intervalKm == null && item.intervalDays == null) add("Configure schedule")
+                    item.lastServiceOdoKm?.let { add("Last ODO ${it.toInt()} km") }
+                    lastServiceDate?.let { add("Last service $it") }
+                    kmRemaining?.let { add(if (it <= 0) "Overdue ${kotlin.math.abs(it)} km" else "$it km left") }
+                    daysRemaining?.let { add(if (it <= 0) "Overdue ${kotlin.math.abs(it)} days" else "$it days left") }
+                    item.notes.takeIf { it.isNotBlank() }?.let { add("Note: $it") }
+                }.joinToString(" • ")
+                AppLanguage.FA -> buildList {
+                    if (item.intervalKm != null) add("هر ${item.intervalKm} کیلومتر")
+                    if (item.intervalDays != null) add("هر ${item.intervalDays} روز")
+                    if (item.intervalKm == null && item.intervalDays == null) add("برنامه سرویس را تنظیم کنید")
+                    item.lastServiceOdoKm?.let { add("آخرین کیلومتر ${it.toInt()}") }
+                    lastServiceDate?.let { add("آخرین سرویس $it") }
+                    kmRemaining?.let { add(if (it <= 0) "${kotlin.math.abs(it)} کیلومتر عقب‌افتاده" else "$it کیلومتر مانده") }
+                    daysRemaining?.let { add(if (it <= 0) "${kotlin.math.abs(it)} روز عقب‌افتاده" else "$it روز مانده") }
+                    item.notes.takeIf { it.isNotBlank() }?.let { add("یادداشت: $it") }
+                }.joinToString(" • ")
+            }
             CockpitGlassCard(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier.fillMaxWidth().testTag("maintenance_item_${item.id}"),
                 accentColor = if (schedule.isDueSoon) statusColor else null,
-                contentPadding = 9.dp
+                contentPadding = 7.dp
             ) {
-                Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Text(
+                                "${item.sortOrder}. $title",
+                                modifier = Modifier.weight(1f),
+                                fontWeight = FontWeight.Bold,
+                                style = MaterialTheme.typography.bodyMedium,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            CockpitStatusPill(label = statusLabel, color = statusColor)
+                        }
                         Text(
-                            "${item.sortOrder}. $title",
-                            modifier = Modifier.weight(1f),
-                            fontWeight = FontWeight.Bold,
-                            maxLines = 1,
+                            subtitle,
+                            modifier = Modifier.fillMaxWidth(),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 2,
                             overflow = TextOverflow.Ellipsis
                         )
-                        if (!item.notificationsEnabled) {
-                            Text(
-                                when (lang) {
-                                    AppLanguage.AR -> "التنبيه متوقف"
-                                    AppLanguage.EN -> "Muted"
-                                    AppLanguage.FA -> "هشدار خاموش"
-                                },
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
                     }
-                    val lastServiceDate = item.lastServiceDateMs?.let {
-                        NumeralFormatter.formatDate(it, settings.calendarType, lang, settings.numeralStyle)
-                    }
-                    val subtitle = when (lang) {
-                        AppLanguage.AR -> buildList {
-                            if (item.intervalKm != null) add("كل ${item.intervalKm} كم")
-                            if (item.intervalDays != null) add("كل ${item.intervalDays} يوم")
-                            if (item.intervalKm == null && item.intervalDays == null) add("انقر لضبط جدول الصيانة")
-                            item.lastServiceOdoKm?.let { add("آخر عداد: ${it.toInt()} كم") }
-                            lastServiceDate?.let { add("آخر صيانة: $it") }
-                            kmRemaining?.let { add(if (it <= 0) "متأخر: ${kotlin.math.abs(it)} كم" else "متبقي: $it كم") }
-                            daysRemaining?.let { add(if (it <= 0) "متأخر: ${kotlin.math.abs(it)} يوم" else "متبقي: $it يوم") }
-                        }.joinToString(" • ")
-                        AppLanguage.EN -> buildList {
-                            if (item.intervalKm != null) add("Every ${item.intervalKm} km")
-                            if (item.intervalDays != null) add("Every ${item.intervalDays} days")
-                            if (item.intervalKm == null && item.intervalDays == null) add("Tap to configure schedule")
-                            item.lastServiceOdoKm?.let { add("Last ODO: ${it.toInt()} km") }
-                            lastServiceDate?.let { add("Last service: $it") }
-                            kmRemaining?.let { add(if (it <= 0) "Overdue: ${kotlin.math.abs(it)} km" else "$it km left") }
-                            daysRemaining?.let { add(if (it <= 0) "Overdue: ${kotlin.math.abs(it)} days" else "$it days left") }
-                        }.joinToString(" • ")
-                        AppLanguage.FA -> buildList {
-                            if (item.intervalKm != null) add("هر ${item.intervalKm} کیلومتر")
-                            if (item.intervalDays != null) add("هر ${item.intervalDays} روز")
-                            if (item.intervalKm == null && item.intervalDays == null) add("برای تنظیم برنامه ضربه بزنید")
-                            item.lastServiceOdoKm?.let { add("آخرین کیلومتر: ${it.toInt()}") }
-                            lastServiceDate?.let { add("آخرین سرویس: $it") }
-                            kmRemaining?.let { add(if (it <= 0) "${kotlin.math.abs(it)} کیلومتر عقب‌افتاده" else "${it} کیلومتر مانده") }
-                            daysRemaining?.let { add(if (it <= 0) "${kotlin.math.abs(it)} روز عقب‌افتاده" else "${it} روز مانده") }
-                        }.joinToString(" • ")
-                    }
-                    Text(
-                        subtitle,
-                        style = MaterialTheme.typography.labelMedium,
-                        color = statusColor,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis
-                    )
                     Row(
-                        modifier = Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.End
+                        horizontalArrangement = Arrangement.spacedBy(0.dp)
                     ) {
                         IconButton(
                             onClick = { onToggleNotifications(item) },
-                            modifier = Modifier.size(34.dp)
+                            modifier = Modifier.size(32.dp).testTag("maintenance_notification_${item.id}")
                         ) {
                             Icon(
                                 if (item.notificationsEnabled) Icons.Filled.Notifications else Icons.Filled.NotificationsOff,
@@ -1816,12 +1935,13 @@ private fun MaintenanceTab(
                                     AppLanguage.EN -> if (item.notificationsEnabled) "Mute this maintenance item" else "Enable this maintenance reminder"
                                     AppLanguage.FA -> if (item.notificationsEnabled) "خاموش کردن هشدار این مورد" else "فعال کردن هشدار این مورد"
                                 },
-                                tint = if (item.notificationsEnabled) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+                                tint = if (item.notificationsEnabled) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(17.dp)
                             )
                         }
                         IconButton(
                             onClick = { historyItem = item },
-                            modifier = Modifier.size(34.dp)
+                            modifier = Modifier.size(32.dp).testTag("maintenance_history_${item.id}")
                         ) {
                             Icon(
                                 Icons.Filled.History,
@@ -1830,14 +1950,15 @@ private fun MaintenanceTab(
                                     AppLanguage.EN -> "Service history (${recentCount})"
                                     AppLanguage.FA -> "سوابق سرویس (${recentCount})"
                                 },
-                                tint = MaterialTheme.colorScheme.primary
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(17.dp)
                             )
                         }
                         IconButton(
                             onClick = { editingItem = item },
-                            modifier = Modifier.size(34.dp)
+                            modifier = Modifier.size(32.dp).testTag("maintenance_edit_${item.id}")
                         ) {
-                            Icon(Icons.Filled.Edit, contentDescription = editLabel, tint = MaterialTheme.colorScheme.primary)
+                            Icon(Icons.Filled.Edit, contentDescription = editLabel, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(17.dp))
                         }
                         Button(
                             onClick = {
@@ -1848,7 +1969,8 @@ private fun MaintenanceTab(
                                 serviceWorkshopText = ""
                                 serviceNotesText = ""
                             },
-                            contentPadding = PaddingValues(horizontal = 9.dp, vertical = 4.dp)
+                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp),
+                            modifier = Modifier.testTag("maintenance_record_${item.id}")
                         ) {
                             Icon(Icons.Filled.CheckCircle, null, Modifier.size(14.dp))
                             Spacer(Modifier.width(3.dp))
@@ -1858,6 +1980,7 @@ private fun MaintenanceTab(
                                     AppLanguage.EN -> "Record"
                                     AppLanguage.FA -> "ثبت"
                                 },
+                                style = MaterialTheme.typography.labelSmall,
                                 maxLines = 1
                             )
                         }
@@ -1873,54 +1996,63 @@ private fun MaintenanceTab(
         var lastOdoText by remember(target.id) { mutableStateOf(target.lastServiceOdoKm?.toInt()?.toString() ?: "") }
         var notesText by remember(target.id) { mutableStateOf(target.notes) }
         val title = target.customTitle.ifBlank { strings.maintNames[target.titleKey] ?: target.titleKey }
-        AlertDialog(
-            onDismissRequest = { editingItem = null },
-            title = { Text(title) },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
-                    OutlinedTextField(
-                        value = intervalKmText,
-                        onValueChange = { intervalKmText = it.filter(Char::isDigit) },
-                        label = { Text(when (lang) { AppLanguage.AR -> "الفاصل (كم)"; AppLanguage.EN -> "Interval (km)"; AppLanguage.FA -> "بازه (کیلومتر)" }) },
-                        singleLine = true
-                    )
-                    OutlinedTextField(
-                        value = intervalDaysText,
-                        onValueChange = { intervalDaysText = it.filter(Char::isDigit) },
-                        label = { Text(when (lang) { AppLanguage.AR -> "الفاصل (أيام)"; AppLanguage.EN -> "Interval (days)"; AppLanguage.FA -> "بازه (روز)" }) },
-                        singleLine = true
-                    )
-                    OutlinedTextField(
-                        value = lastOdoText,
-                        onValueChange = { lastOdoText = it.filter { ch -> ch.isDigit() || ch == '.' } },
-                        label = { Text(when (lang) { AppLanguage.AR -> "عداد آخر صيانة (كم)"; AppLanguage.EN -> "Last Service ODO (km)"; AppLanguage.FA -> "کیلومتر آخرین سرویس" }) },
-                        singleLine = true
-                    )
-                    OutlinedTextField(
-                        value = notesText,
-                        onValueChange = { notesText = it.take(300) },
-                        label = { Text(when (lang) { AppLanguage.AR -> "ملاحظات / رقم القطعة"; AppLanguage.EN -> "Notes / Part Number"; AppLanguage.FA -> "یادداشت / کد قطعه" }) },
-                        singleLine = true
-                    )
-                }
+        MaintenanceFormDialog(
+            title = when (lang) {
+                AppLanguage.AR -> "تعديل: $title"
+                AppLanguage.EN -> "Edit: $title"
+                AppLanguage.FA -> "ویرایش: $title"
             },
-            confirmButton = {
-                TextButton(onClick = {
-                    onUpdateItem(
-                        target.copy(
-                            intervalKm = intervalKmText.toIntOrNull()?.takeIf { it > 0 },
-                            intervalDays = intervalDaysText.toIntOrNull()?.takeIf { it > 0 },
-                            lastServiceOdoKm = lastOdoText.toDoubleOrNull()?.takeIf { it.isFinite() && it >= 0.0 },
-                            notes = notesText.trim()
-                        )
+            onDismiss = { editingItem = null },
+            confirmLabel = saveLabel,
+            dismissLabel = strings.cancelPreview,
+            onConfirm = {
+                onUpdateItem(
+                    target.copy(
+                        intervalKm = intervalKmText.toIntOrNull()?.takeIf { it > 0 },
+                        intervalDays = intervalDaysText.toIntOrNull()?.takeIf { it > 0 },
+                        lastServiceOdoKm = lastOdoText.toDoubleOrNull()?.takeIf { it.isFinite() && it >= 0.0 },
+                        notes = notesText.trim()
                     )
-                    editingItem = null
-                }) { Text(saveLabel) }
-            },
-            dismissButton = {
-                TextButton(onClick = { editingItem = null }) { Text(strings.cancelPreview) }
+                )
+                editingItem = null
             }
-        )
+        ) {
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedTextField(
+                    value = intervalKmText,
+                    onValueChange = { intervalKmText = it.filter(Char::isDigit) },
+                    modifier = Modifier.weight(1f).testTag("maintenance_edit_interval_km"),
+                    label = { Text(when (lang) { AppLanguage.AR -> "الفاصل (كم)"; AppLanguage.EN -> "Interval (km)"; AppLanguage.FA -> "بازه (کیلومتر)" }, maxLines = 1) },
+                    singleLine = true,
+                    textStyle = MaterialTheme.typography.bodySmall
+                )
+                OutlinedTextField(
+                    value = intervalDaysText,
+                    onValueChange = { intervalDaysText = it.filter(Char::isDigit) },
+                    modifier = Modifier.weight(1f).testTag("maintenance_edit_interval_days"),
+                    label = { Text(when (lang) { AppLanguage.AR -> "الفاصل (أيام)"; AppLanguage.EN -> "Interval (days)"; AppLanguage.FA -> "بازه (روز)" }, maxLines = 1) },
+                    singleLine = true,
+                    textStyle = MaterialTheme.typography.bodySmall
+                )
+                OutlinedTextField(
+                    value = lastOdoText,
+                    onValueChange = { lastOdoText = it.filter { ch -> ch.isDigit() || ch == '.' } },
+                    modifier = Modifier.weight(1f).testTag("maintenance_edit_last_odo"),
+                    label = { Text(when (lang) { AppLanguage.AR -> "آخر عداد"; AppLanguage.EN -> "Last ODO"; AppLanguage.FA -> "کیلومتر قبلی" }, maxLines = 1) },
+                    singleLine = true,
+                    textStyle = MaterialTheme.typography.bodySmall
+                )
+            }
+            OutlinedTextField(
+                value = notesText,
+                onValueChange = { notesText = it.take(300) },
+                modifier = Modifier.fillMaxWidth().testTag("maintenance_edit_notes"),
+                label = { Text(when (lang) { AppLanguage.AR -> "ملاحظات / رقم القطعة"; AppLanguage.EN -> "Notes / Part number"; AppLanguage.FA -> "یادداشت / کد قطعه" }) },
+                minLines = 1,
+                maxLines = 2,
+                textStyle = MaterialTheme.typography.bodySmall
+            )
+        }
     }
 
     serviceItem?.let { target ->
@@ -1936,90 +2068,102 @@ private fun MaintenanceTab(
             (serviceOdoText.toDoubleOrNull()?.let { it.isFinite() && it >= 0.0 } == true)
         val costValid = serviceCostText.isBlank() ||
             (serviceCostText.toDoubleOrNull()?.let { it.isFinite() && it >= 0.0 } == true)
-        AlertDialog(
-            onDismissRequest = { serviceItem = null },
-            title = { Text(when (lang) {
+        MaintenanceFormDialog(
+            title = when (lang) {
                 AppLanguage.AR -> "تسجيل صيانة: $title"
                 AppLanguage.EN -> "Record service: $title"
                 AppLanguage.FA -> "ثبت سرویس: $title"
-            }) },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
-                    OutlinedTextField(
-                        value = serviceDateText,
-                        onValueChange = { serviceDateText = it.filter { ch -> ch.isDigit() || ch == '-' }.take(10) },
-                        label = { Text(when (lang) {
-                            AppLanguage.AR -> "تاريخ الصيانة (YYYY-MM-DD)"
-                            AppLanguage.EN -> "Service date (YYYY-MM-DD)"
-                            AppLanguage.FA -> "تاریخ سرویس (YYYY-MM-DD)"
-                        }) },
-                        singleLine = true,
-                        isError = !serviceDateValid
-                    )
-                    OutlinedTextField(
-                        value = serviceOdoText,
-                        onValueChange = { serviceOdoText = it.filter { ch -> ch.isDigit() || ch == '.' } },
-                        label = { Text(when (lang) {
-                            AppLanguage.AR -> "العداد عند الصيانة (كم)"
-                            AppLanguage.EN -> "Odometer at service (km)"
-                            AppLanguage.FA -> "کیلومتر هنگام سرویس"
-                        }) },
-                        singleLine = true,
-                        isError = !odometerValid
-                    )
-                    OutlinedTextField(
-                        value = serviceCostText,
-                        onValueChange = { serviceCostText = it.filter { ch -> ch.isDigit() || ch == '.' } },
-                        label = { Text(when (lang) {
-                            AppLanguage.AR -> "التكلفة (اختياري)"
-                            AppLanguage.EN -> "Cost (optional)"
-                            AppLanguage.FA -> "هزینه (اختیاری)"
-                        }) },
-                        singleLine = true,
-                        isError = !costValid
-                    )
-                    OutlinedTextField(
-                        value = serviceWorkshopText,
-                        onValueChange = { serviceWorkshopText = it.take(120) },
-                        label = { Text(when (lang) {
-                            AppLanguage.AR -> "مركز الصيانة (اختياري)"
-                            AppLanguage.EN -> "Workshop (optional)"
-                            AppLanguage.FA -> "تعمیرگاه (اختیاری)"
-                        }) },
-                        singleLine = true
-                    )
-                    OutlinedTextField(
-                        value = serviceNotesText,
-                        onValueChange = { serviceNotesText = it.take(300) },
-                        label = { Text(when (lang) {
-                            AppLanguage.AR -> "ملاحظات (اختياري)"
-                            AppLanguage.EN -> "Notes (optional)"
-                            AppLanguage.FA -> "یادداشت (اختیاری)"
-                        }) },
-                        singleLine = true
-                    )
-                }
             },
-            confirmButton = {
-                TextButton(
-                    enabled = serviceDateValid && odometerValid && costValid && (target.intervalKm == null || serviceOdoText.isNotBlank()),
-                    onClick = {
-                        onRecordService(
-                            target,
-                            parsedServiceDateMs ?: System.currentTimeMillis(),
-                            serviceOdoText.toDoubleOrNull(),
-                            serviceCostText.toDoubleOrNull(),
-                            serviceWorkshopText,
-                            serviceNotesText
-                        )
-                        serviceItem = null
-                    }
-                ) { Text(when (lang) { AppLanguage.AR -> "حفظ السجل"; AppLanguage.EN -> "Save record"; AppLanguage.FA -> "ذخیره" }) }
+            onDismiss = { serviceItem = null },
+            confirmLabel = when (lang) {
+                AppLanguage.AR -> "حفظ السجل"
+                AppLanguage.EN -> "Save record"
+                AppLanguage.FA -> "ذخیره"
             },
-            dismissButton = {
-                TextButton(onClick = { serviceItem = null }) { Text(strings.cancelPreview) }
+            dismissLabel = strings.cancelPreview,
+            confirmEnabled = serviceDateValid && odometerValid && costValid &&
+                (target.intervalKm == null || serviceOdoText.isNotBlank()),
+            onConfirm = {
+                onRecordService(
+                    target,
+                    parsedServiceDateMs ?: System.currentTimeMillis(),
+                    serviceOdoText.toDoubleOrNull(),
+                    serviceCostText.toDoubleOrNull(),
+                    serviceWorkshopText,
+                    serviceNotesText
+                )
+                serviceItem = null
             }
-        )
+        ) {
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedTextField(
+                    value = serviceDateText,
+                    onValueChange = { serviceDateText = it.filter { ch -> ch.isDigit() || ch == '-' }.take(10) },
+                    modifier = Modifier.weight(1.25f).testTag("maintenance_service_date"),
+                    label = { Text(when (lang) {
+                        AppLanguage.AR -> "التاريخ YYYY-MM-DD"
+                        AppLanguage.EN -> "Date YYYY-MM-DD"
+                        AppLanguage.FA -> "تاریخ YYYY-MM-DD"
+                    }, maxLines = 1) },
+                    singleLine = true,
+                    isError = !serviceDateValid,
+                    textStyle = MaterialTheme.typography.bodySmall
+                )
+                OutlinedTextField(
+                    value = serviceOdoText,
+                    onValueChange = { serviceOdoText = it.filter { ch -> ch.isDigit() || ch == '.' } },
+                    modifier = Modifier.weight(1f).testTag("maintenance_service_odo"),
+                    label = { Text(when (lang) {
+                        AppLanguage.AR -> "العداد كم"
+                        AppLanguage.EN -> "Odometer"
+                        AppLanguage.FA -> "کیلومتر"
+                    }, maxLines = 1) },
+                    singleLine = true,
+                    isError = !odometerValid,
+                    textStyle = MaterialTheme.typography.bodySmall
+                )
+                OutlinedTextField(
+                    value = serviceCostText,
+                    onValueChange = { serviceCostText = it.filter { ch -> ch.isDigit() || ch == '.' } },
+                    modifier = Modifier.weight(0.85f).testTag("maintenance_service_cost"),
+                    label = { Text(when (lang) {
+                        AppLanguage.AR -> "التكلفة"
+                        AppLanguage.EN -> "Cost"
+                        AppLanguage.FA -> "هزینه"
+                    }, maxLines = 1) },
+                    singleLine = true,
+                    isError = !costValid,
+                    textStyle = MaterialTheme.typography.bodySmall
+                )
+            }
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedTextField(
+                    value = serviceWorkshopText,
+                    onValueChange = { serviceWorkshopText = it.take(120) },
+                    modifier = Modifier.weight(1f).testTag("maintenance_service_workshop"),
+                    label = { Text(when (lang) {
+                        AppLanguage.AR -> "مركز الصيانة (اختياري)"
+                        AppLanguage.EN -> "Workshop (optional)"
+                        AppLanguage.FA -> "تعمیرگاه (اختیاری)"
+                    }, maxLines = 1) },
+                    singleLine = true,
+                    textStyle = MaterialTheme.typography.bodySmall
+                )
+                OutlinedTextField(
+                    value = serviceNotesText,
+                    onValueChange = { serviceNotesText = it.take(300) },
+                    modifier = Modifier.weight(1f).testTag("maintenance_service_notes"),
+                    label = { Text(when (lang) {
+                        AppLanguage.AR -> "ملاحظات (اختياري)"
+                        AppLanguage.EN -> "Notes (optional)"
+                        AppLanguage.FA -> "یادداشت (اختیاری)"
+                    }, maxLines = 1) },
+                    minLines = 1,
+                    maxLines = 2,
+                    textStyle = MaterialTheme.typography.bodySmall
+                )
+            }
+        }
     }
 
     historyItem?.let { target ->
@@ -2074,53 +2218,57 @@ private fun MaintenanceTab(
     }
 
     if (showAddDialog) {
-        AlertDialog(
-            onDismissRequest = { showAddDialog = false },
-            title = { Text(when (lang) { AppLanguage.AR -> "إضافة بند صيانة"; AppLanguage.EN -> "Add maintenance item"; AppLanguage.FA -> "افزودن مورد سرویس" }) },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
-                    OutlinedTextField(
-                        value = customTitleText,
-                        onValueChange = { customTitleText = it.take(80) },
-                        label = { Text(when (lang) { AppLanguage.AR -> "اسم البند"; AppLanguage.EN -> "Item name"; AppLanguage.FA -> "نام مورد" }) },
-                        singleLine = true
-                    )
-                    OutlinedTextField(
-                        value = customIntervalKmText,
-                        onValueChange = { customIntervalKmText = it.filter(Char::isDigit) },
-                        label = { Text(when (lang) { AppLanguage.AR -> "الفاصل بالكيلومترات (اختياري)"; AppLanguage.EN -> "Interval km (optional)"; AppLanguage.FA -> "بازه کیلومتر (اختیاری)" }) },
-                        singleLine = true
-                    )
-                    OutlinedTextField(
-                        value = customIntervalDaysText,
-                        onValueChange = { customIntervalDaysText = it.filter(Char::isDigit) },
-                        label = { Text(when (lang) { AppLanguage.AR -> "الفاصل بالأيام (اختياري)"; AppLanguage.EN -> "Interval days (optional)"; AppLanguage.FA -> "بازه روز (اختیاری)" }) },
-                        singleLine = true
-                    )
-                }
+        MaintenanceFormDialog(
+            title = when (lang) {
+                AppLanguage.AR -> "إضافة بند صيانة"
+                AppLanguage.EN -> "Add maintenance item"
+                AppLanguage.FA -> "افزودن مورد سرویس"
             },
-            confirmButton = {
-                TextButton(
-                    enabled = customTitleText.isNotBlank() &&
-                        (customIntervalKmText.isBlank() || (customIntervalKmText.toIntOrNull() ?: 0) > 0) &&
-                        (customIntervalDaysText.isBlank() || (customIntervalDaysText.toIntOrNull() ?: 0) > 0),
-                    onClick = {
-                        onAddCustomItem(
-                            customTitleText.trim(),
-                            customIntervalKmText.toIntOrNull(),
-                            customIntervalDaysText.toIntOrNull()
-                        )
-                        customTitleText = ""
-                        customIntervalKmText = ""
-                        customIntervalDaysText = ""
-                        showAddDialog = false
-                    }
-                ) { Text(saveLabel) }
-            },
-            dismissButton = {
-                TextButton(onClick = { showAddDialog = false }) { Text(strings.cancelPreview) }
+            onDismiss = { showAddDialog = false },
+            confirmLabel = saveLabel,
+            dismissLabel = strings.cancelPreview,
+            confirmEnabled = customTitleText.isNotBlank() &&
+                (customIntervalKmText.isBlank() || (customIntervalKmText.toIntOrNull() ?: 0) > 0) &&
+                (customIntervalDaysText.isBlank() || (customIntervalDaysText.toIntOrNull() ?: 0) > 0),
+            onConfirm = {
+                onAddCustomItem(
+                    customTitleText.trim(),
+                    customIntervalKmText.toIntOrNull(),
+                    customIntervalDaysText.toIntOrNull()
+                )
+                customTitleText = ""
+                customIntervalKmText = ""
+                customIntervalDaysText = ""
+                showAddDialog = false
             }
-        )
+        ) {
+            OutlinedTextField(
+                value = customTitleText,
+                onValueChange = { customTitleText = it.take(80) },
+                modifier = Modifier.fillMaxWidth().testTag("maintenance_add_title"),
+                label = { Text(when (lang) { AppLanguage.AR -> "اسم البند"; AppLanguage.EN -> "Item name"; AppLanguage.FA -> "نام مورد" }) },
+                singleLine = true,
+                textStyle = MaterialTheme.typography.bodySmall
+            )
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedTextField(
+                    value = customIntervalKmText,
+                    onValueChange = { customIntervalKmText = it.filter(Char::isDigit) },
+                    modifier = Modifier.weight(1f).testTag("maintenance_add_interval_km"),
+                    label = { Text(when (lang) { AppLanguage.AR -> "الفاصل كم (اختياري)"; AppLanguage.EN -> "Interval km (optional)"; AppLanguage.FA -> "بازه کیلومتر (اختیاری)" }, maxLines = 1) },
+                    singleLine = true,
+                    textStyle = MaterialTheme.typography.bodySmall
+                )
+                OutlinedTextField(
+                    value = customIntervalDaysText,
+                    onValueChange = { customIntervalDaysText = it.filter(Char::isDigit) },
+                    modifier = Modifier.weight(1f).testTag("maintenance_add_interval_days"),
+                    label = { Text(when (lang) { AppLanguage.AR -> "الفاصل أيام (اختياري)"; AppLanguage.EN -> "Interval days (optional)"; AppLanguage.FA -> "بازه روز (اختیاری)" }, maxLines = 1) },
+                    singleLine = true,
+                    textStyle = MaterialTheme.typography.bodySmall
+                )
+            }
+        }
     }
 
     if (showRestoreConfirmation) {
@@ -2144,6 +2292,80 @@ private fun MaintenanceTab(
                 TextButton(onClick = { showRestoreConfirmation = false }) { Text(strings.cancelPreview) }
             }
         )
+    }
+}
+
+@Composable
+private fun MaintenanceFormDialog(
+    title: String,
+    onDismiss: () -> Unit,
+    confirmLabel: String,
+    dismissLabel: String,
+    confirmEnabled: Boolean = true,
+    onConfirm: () -> Unit,
+    content: @Composable ColumnScope.() -> Unit
+) {
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(usePlatformDefaultWidth = false)
+    ) {
+        BoxWithConstraints(
+            modifier = Modifier.fillMaxWidth().imePadding(),
+            contentAlignment = Alignment.Center
+        ) {
+            val dialogMaxHeight = (maxHeight - 24.dp).coerceAtLeast(220.dp)
+            Surface(
+                modifier = Modifier
+                    .fillMaxWidth(0.94f)
+                    .widthIn(max = 560.dp)
+                    .heightIn(max = dialogMaxHeight)
+                    .testTag("maintenance_form_dialog"),
+                shape = RoundedCornerShape(18.dp),
+                color = MaterialTheme.colorScheme.surface,
+                tonalElevation = 8.dp,
+                shadowElevation = 16.dp
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(max = dialogMaxHeight)
+                        .padding(14.dp),
+                    verticalArrangement = Arrangement.spacedBy(9.dp)
+                ) {
+                    Text(
+                        title,
+                        style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .weight(1f, fill = false)
+                            .verticalScroll(rememberScrollState()),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                        content = content
+                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.End,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        TextButton(
+                            onClick = onDismiss,
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 5.dp)
+                        ) { Text(dismissLabel) }
+                        Button(
+                            onClick = onConfirm,
+                            enabled = confirmEnabled,
+                            contentPadding = PaddingValues(horizontal = 15.dp, vertical = 5.dp)
+                        ) { Text(confirmLabel, maxLines = 1) }
+                    }
+                }
+            }
+        }
     }
 }
 

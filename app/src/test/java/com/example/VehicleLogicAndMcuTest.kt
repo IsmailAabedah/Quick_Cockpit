@@ -665,16 +665,28 @@ class VehicleLogicAndMcuTest {
     }
 
     @Test
-    fun `ExperimentalRemoteKeyDetector stays disabled by default and triggers only after door cycle and sensitivity`() {
+    fun `ExperimentalRemoteKeyDetector stays disabled by default and triggers only after a fresh door cycle and full sensitivity`() {
         val det = ExperimentalRemoteKeyDetector()
-        val doorsOpen = DoorsState(frontLeft = DoorOpenState.OPEN)
-        val doorsClosed = DoorsState(frontLeft = DoorOpenState.CLOSED)
-        val anomaly = PepsCandidateSnapshot(pepsIcmAlarm = 2, pepsIcmInd = 1)
 
-        assertFalse(det.evaluate(false, 5, EngineRunningState.RUNNING, doorsOpen, anomaly, 1000L) {})
-        assertFalse(det.evaluate(true, 5, EngineRunningState.RUNNING, doorsOpen, anomaly, 2000L) {})
-        assertFalse(det.evaluate(true, 5, EngineRunningState.RUNNING, doorsClosed, anomaly, 4000L) {})
-        assertTrue(det.evaluate(true, 5, EngineRunningState.RUNNING, doorsClosed, anomaly, 7500L) {})
+        fun liveDoors(timestamp: Long, frontLeft: DoorOpenState) = DoorsState(
+            frontLeft = frontLeft,
+            frontRight = DoorOpenState.CLOSED,
+            rearLeft = DoorOpenState.CLOSED,
+            rearRight = DoorOpenState.CLOSED,
+            updatedAtMs = timestamp,
+            status = SignalStatus.LIVE
+        )
+        fun freshAnomaly(timestamp: Long) = PepsCandidateSnapshot(
+            pepsIcmAlarm = 2,
+            pepsIcmInd = 1,
+            updatedAtMs = timestamp
+        )
+
+        assertFalse(det.evaluate(false, 5, EngineRunningState.RUNNING, liveDoors(1000L, DoorOpenState.OPEN), freshAnomaly(1000L), 1000L) {})
+        assertFalse(det.evaluate(true, 5, EngineRunningState.RUNNING, liveDoors(2000L, DoorOpenState.OPEN), freshAnomaly(2000L), 2000L) {})
+        assertFalse(det.evaluate(true, 5, EngineRunningState.RUNNING, liveDoors(4000L, DoorOpenState.CLOSED), freshAnomaly(4000L), 4000L) {})
+        assertFalse(det.evaluate(true, 5, EngineRunningState.RUNNING, liveDoors(7500L, DoorOpenState.CLOSED), freshAnomaly(7500L), 7500L) {})
+        assertTrue(det.evaluate(true, 5, EngineRunningState.RUNNING, liveDoors(9000L, DoorOpenState.CLOSED), freshAnomaly(9000L), 9000L) {})
     }
 
     @Test

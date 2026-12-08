@@ -311,7 +311,7 @@ class BluetoothRepository(
         logicObserverJob?.cancel()
         logicObserverJob = scope.launch {
             logicRepository.state.collect { st ->
-                a2dpAcquireGate.onSourceChanged(st.sourceId)
+                a2dpAcquireGate.onSourceObserved(st.sourceId)
             }
         }
         refreshCoarseState()

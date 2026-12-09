@@ -183,13 +183,8 @@ class SettingsRedesignTest {
         val vm = ViewModelProvider(composeTestRule.activity)[CockpitViewModel::class.java]
         try {
             val completionFailure = java.util.concurrent.atomic.AtomicReference<Throwable?>(null)
-            val updateJobRef = java.util.concurrent.atomic.AtomicReference<kotlinx.coroutines.Job?>(null)
-            composeTestRule.runOnUiThread {
-                val job = vm.updateSettings { it.copy(dayNightMode = DayNightMode.DAY) }
-                job.invokeOnCompletion { cause -> completionFailure.set(cause) }
-                updateJobRef.set(job)
-            }
-            val updateJob = requireNotNull(updateJobRef.get()) { "Settings update job was not created on Main" }
+            val updateJob = vm.updateSettings { it.copy(dayNightMode = DayNightMode.DAY) }
+            updateJob.invokeOnCompletion { cause -> completionFailure.set(cause) }
             composeTestRule.waitUntil(timeoutMillis = 5_000L) {
                 Shadows.shadowOf(Looper.getMainLooper()).idle()
                 updateJob.isCompleted

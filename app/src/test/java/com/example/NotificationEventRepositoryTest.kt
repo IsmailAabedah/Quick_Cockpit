@@ -141,6 +141,15 @@ class NotificationEventRepositoryTest {
             nowMs = 1_999L
         )
 
+        // An out-of-order full snapshot must not close the independent event.
+        repository.syncVehicleAlerts(
+            alerts = emptyList(),
+            resolvableTypes = setOf(com.example.model.AlertType.LIGHTS_LEFT_ON),
+            cancelledTypes = emptySet(),
+            vehicle = VehicleState(),
+            nowMs = 1_998L
+        )
+
         val rows = database.notificationEventDao().observeAll().first()
         assertEquals(1, rows.size)
         assertEquals("vehicle:LIGHTS_LEFT_ON", rows.single().eventKey)

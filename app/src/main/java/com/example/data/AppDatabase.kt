@@ -100,7 +100,20 @@ interface MaintenanceHistoryDao {
 
 @Dao
 interface NotificationEventDao {
-    @Query("SELECT * FROM notification_events ORDER BY timestampMs DESC")
+    @Query(
+        """
+        SELECT * FROM notification_events
+        WHERE status = 'ACTIVE'
+           OR isRead = 0
+           OR id IN (
+               SELECT id FROM notification_events
+               WHERE status <> 'ACTIVE' AND isRead = 1
+               ORDER BY COALESCE(resolvedAtMs, lastUpdatedAtMs, timestampMs) DESC, id DESC
+               LIMIT 500
+           )
+        ORDER BY timestampMs DESC, id DESC
+        """
+    )
     fun observeAll(): Flow<List<NotificationEventEntity>>
 
     @Query("SELECT * FROM notification_events WHERE eventKey = :eventKey AND status = 'ACTIVE' ORDER BY timestampMs DESC LIMIT 1")
@@ -126,6 +139,21 @@ interface NotificationEventDao {
 
     @Query("DELETE FROM notification_events WHERE status <> 'ACTIVE'")
     suspend fun clearHistory()
+
+    @Query(
+        """
+        DELETE FROM notification_events
+        WHERE status <> 'ACTIVE'
+          AND isRead = 1
+          AND id NOT IN (
+              SELECT id FROM notification_events
+              WHERE status <> 'ACTIVE' AND isRead = 1
+              ORDER BY COALESCE(resolvedAtMs, lastUpdatedAtMs, timestampMs) DESC, id DESC
+              LIMIT :maxReadHistory
+          )
+        """
+    )
+    suspend fun pruneReadHistory(maxReadHistory: Int)
 
     @Query("DELETE FROM notification_events")
     suspend fun clearAll()
@@ -342,6 +370,10 @@ abstract class AppDatabase : RoomDatabase() {
                             "WHEN alertType LIKE 'TPMS_%' THEN 'tpms' " +
                             "WHEN alertType = 'LIGHTS_LEFT_ON' THEN 'lighting' " +
                             "WHEN alertType = 'MAINTENANCE_DUE' THEN 'maintenance' " +
+                            "WHEN alertType = 'TRANSMISSION_WARNING' THEN 'transmission' " +
+                            "WHEN alertType = 'HANDBRAKE_WHILE_MOVING' THEN 'handbrake' " +
+                            "WHEN alertType = 'OVERSPEED' THEN 'speed' " +
+                            "WHEN alertType = 'REMOTE_KEY_LEFT_EXPERIMENTAL' THEN 'remote_key' " +
                             "ELSE alertType END, " +
                         "targetSubId = CASE alertType " +
                             "WHEN 'DOOR_FL_OPEN' THEN 'door_fl' WHEN 'DOOR_FR_OPEN' THEN 'door_fr' " +

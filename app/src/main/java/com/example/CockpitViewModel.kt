@@ -12,6 +12,7 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.alerts.ArabicAudioClip
 import com.example.data.MaintenanceEntity
+import com.example.data.MaintenanceSchedulePolicy
 import com.example.data.NotificationEventEntity
 import com.example.data.RadioFavoriteEntity
 import com.example.media.BluetoothMusicCommand
@@ -992,6 +993,16 @@ class CockpitViewModel(application: Application) : AndroidViewModel(application)
                     ?.use { it.readText() }
                     ?: throw IllegalStateException("تعذر قراءة ملف النسخة الاحتياطية")
                 app.maintenanceRepository.restoreBackupJson(raw)
+                val restoredSettings = app.settingsRepository.settingsState.value
+                val restoredOdometerKm = MaintenanceSchedulePolicy.resolveCurrentOdometerKm(
+                    vehicle = app.vehicleCoordinator.vehicleState.value,
+                    settings = restoredSettings,
+                    nowMs = System.currentTimeMillis()
+                )
+                app.maintenanceRepository.evaluateReminders(
+                    restoredOdometerKm,
+                    restoredSettings.language
+                )
                 _toastMessage.tryEmit("تمت استعادة دفتر الصيانة والأرشيف بنجاح")
             } catch (t: Throwable) {
                 _toastMessage.tryEmit("فشلت استعادة النسخة: ${t.message ?: "ملف غير صالح"}")

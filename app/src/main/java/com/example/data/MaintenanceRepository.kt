@@ -722,12 +722,16 @@ class MaintenanceRepository(
             }
 
             val eventTargets = restoredItems.associate { maintenanceEventKey(it) to it.id.toString() }
+            val eventTitles = restoredItems.associate { item ->
+                maintenanceEventKey(item) to item.customTitle.ifBlank { item.titleKey }
+            }
             val mutedEventKeys = restoredItems
                 .filterNot { it.notificationsEnabled }
                 .mapTo(mutableSetOf(), ::maintenanceEventKey)
             notificationEvents.reconcileMaintenanceEvents(
                 validEventTargets = eventTargets,
                 mutedEventKeys = mutedEventKeys,
+                validEventTitles = eventTitles,
                 nowMs = System.currentTimeMillis()
             )
             // A restored ID can refer to a different row now. Remove stale OS notifications for

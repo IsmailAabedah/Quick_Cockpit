@@ -155,6 +155,9 @@ class QuickCockpitApplication : Application() {
         appCatalogRepository.start()
         connectivityRepository.start()
         tripRepository.start()
+        appScope.launch(Dispatchers.IO) {
+            runCatching { notificationEventRepository.pruneHistory() }
+        }
         startUsbEjectGuardService()
     }
 

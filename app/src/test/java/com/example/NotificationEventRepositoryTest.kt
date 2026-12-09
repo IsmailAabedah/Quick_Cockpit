@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import com.example.data.AppDatabase
+import com.example.data.NotificationEventEntity
 import com.example.data.NotificationEventRepository
 import com.example.model.ActiveAlert
 import com.example.model.AlertSeverity
@@ -335,11 +336,16 @@ class NotificationEventRepositoryTest {
 
     @Test
     fun restoreReconciliationCancelsOrphanedReassignedAndMutedLedgerEventsOnly() = runBlocking {
-        suspend fun add(key: String, target: String, subId: String = "maintenance_item") {
+        suspend fun add(
+            key: String,
+            target: String,
+            subId: String = "maintenance_item",
+            title: String = key
+        ) {
             repository.upsertMaintenanceReminder(
                 eventKey = key,
                 eventType = "MAINTENANCE_LEDGER_DUE",
-                title = key,
+                title = title,
                 message = "Due",
                 source = "MAINTENANCE_LEDGER",
                 targetEntityId = target,
@@ -351,15 +357,21 @@ class NotificationEventRepositoryTest {
         add("maintenance:20", "20")
         add("maintenance:30", "30")
         add("maintenance:40", "40")
+        add("maintenance:50", "50", title = "Old restored item title")
         add("maintenance-catalog:retired_item", "77")
         add("maintenance-catalog:factory_item", "CAR_ENGINE_OIL_CHANGE_REMAIN_TYPE", "factory_reminder")
 
         repository.reconcileMaintenanceEvents(
             validEventTargets = mapOf(
                 "maintenance:20" to "21", // same key, but now points at a different restored row
-                "maintenance:40" to "40"
+                "maintenance:40" to "40",
+                "maintenance:50" to "50"
             ),
             mutedEventKeys = setOf("maintenance:30"),
+            validEventTitles = mapOf(
+                "maintenance:40" to "maintenance:40",
+                "maintenance:50" to "New restored item title"
+            ),
             nowMs = 9_000L
         )
 
@@ -367,6 +379,7 @@ class NotificationEventRepositoryTest {
         assertEquals("CANCELLED", rows.getValue("maintenance:10").status)
         assertEquals("CANCELLED", rows.getValue("maintenance:20").status)
         assertEquals("CANCELLED", rows.getValue("maintenance:30").status)
+        assertEquals("CANCELLED", rows.getValue("maintenance:50").status)
         assertEquals("CANCELLED", rows.getValue("maintenance-catalog:retired_item").status)
         assertEquals("ACTIVE", rows.getValue("maintenance:40").status)
         assertEquals("ACTIVE", rows.getValue("maintenance-catalog:factory_item").status)
@@ -395,6 +408,70 @@ class NotificationEventRepositoryTest {
         event = database.notificationEventDao().observeAll().first().single()
         assertEquals("Due in 200 km", event.message)
         assertEquals(3_000L, event.lastUpdatedAtMs)
+    }
+
+    @Test
+    fun historyRetentionKeepsAllActiveAndUnreadRowsAndNewestFiveHundredReadRows() = runBlocking {
+        val dao = database.notificationEventDao()
+        repeat(505) { index ->
+            dao.insert(
+                NotificationEventEntity(
+                    eventKey = "legacy:$index",
+                    category = "VEHICLE",
+                    eventType = "LEGACY",
+                    title = "Legacy event",
+                    severity = "INFO",
+                    message = "Historical event $index",
+                    source = "TEST",
+                    createdAtMs = index + 1L,
+                    lastUpdatedAtMs = index + 1L,
+                    status = "RESOLVED",
+                    isRead = true
+                )
+            )
+        }
+        dao.insert(
+            NotificationEventEntity(
+                eventKey = "legacy:unread",
+                category = "VEHICLE",
+                eventType = "LEGACY",
+                title = "Unread event",
+                severity = "INFO",
+                message = "Keep unread history",
+                source = "TEST",
+                createdAtMs = 1L,
+                lastUpdatedAtMs = 1L,
+                status = "RESOLVED",
+                isRead = false
+            )
+        )
+        dao.insert(
+            NotificationEventEntity(
+                eventKey = "vehicle:active",
+                category = "VEHICLE",
+                eventType = "DOOR_FL_OPEN",
+                title = "Door open",
+                severity = "WARNING",
+                message = "Active door alert",
+                source = "CAN564",
+                createdAtMs = 10_000L,
+                lastUpdatedAtMs = 10_000L,
+                status = "ACTIVE",
+                isRead = true
+            )
+        )
+
+        repository.pruneHistory()
+
+        val rows = dao.observeAll().first()
+        assertEquals(502, rows.size)
+        assertEquals(1, rows.count { it.status == "ACTIVE" })
+        assertEquals(1, rows.count { it.status != "ACTIVE" && !it.isRead })
+        assertEquals(500, rows.count { it.status != "ACTIVE" && it.isRead })
+        assertFalse(rows.any { it.eventKey == "legacy:0" })
+        assertTrue(rows.any { it.eventKey == "legacy:504" })
+        assertTrue(rows.any { it.eventKey == "legacy:unread" })
+        assertTrue(rows.any { it.eventKey == "vehicle:active" })
     }
 
     @Test

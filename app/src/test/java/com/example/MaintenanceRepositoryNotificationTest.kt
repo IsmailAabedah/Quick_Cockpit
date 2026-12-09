@@ -104,8 +104,8 @@ class MaintenanceRepositoryNotificationTest {
         }
 
         add("maintenance:1", "1") // Removed by restore.
-        add("maintenance:3", "3") // Restored with notifications muted.
-        add("maintenance:4", "4") // Valid and enabled after restore.
+        add("maintenance:3", "3", title = "Restored muted item") // Restored muted.
+        add("maintenance:4", "4", title = "Restored enabled item") // Valid and enabled after restore.
         add("maintenance-catalog:retired_catalogue_row", "90")
         add(
             "maintenance-catalog:factory_oil",

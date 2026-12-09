@@ -50,7 +50,12 @@ class NotificationEventMigrationTest {
                     "VALUES " +
                     "(1234, 'DOOR_FL_OPEN', 'WARNING', 'Front-left door open', 'CAN564'), " +
                     "(2345, 'LIGHTS_LEFT_ON', 'WARNING', 'Exterior lights remain on', 'CAN963'), " +
-                    "(3456, 'OVERSPEED', 'WARNING', 'Speed limit exceeded', 'GPS')"
+                    "(3456, 'OVERSPEED', 'WARNING', 'Speed limit exceeded', 'GPS'), " +
+                    "(4567, 'TRANSMISSION_WARNING', 'WARNING', 'Transmission warning', 'CAN1218'), " +
+                    "(5678, 'HANDBRAKE_WHILE_MOVING', 'WARNING', 'Handbrake engaged', 'CAN564'), " +
+                    "(6789, 'REMOTE_KEY_LEFT_EXPERIMENTAL', 'WARNING', 'Check key', 'EXPERIMENTAL'), " +
+                    "(7890, 'DRIVER_SEATBELT_UNBUCKLED', 'WARNING', 'Fasten seatbelt', 'CAN564'), " +
+                    "(8901, 'TPMS_LOW_PRESSURE', 'WARNING', 'Low tyre pressure', 'CAN1042+1043')"
             )
             legacy.version = 5
         } finally {
@@ -64,9 +69,18 @@ class NotificationEventMigrationTest {
 
         try {
             val events = migrated.notificationEventDao().observeAll().first()
-            assertEquals(3, events.size)
+            assertEquals(8, events.size)
             assertEquals(
-                listOf("OVERSPEED", "LIGHTS_LEFT_ON", "DOOR_FL_OPEN"),
+                listOf(
+                    "TPMS_LOW_PRESSURE",
+                    "DRIVER_SEATBELT_UNBUCKLED",
+                    "REMOTE_KEY_LEFT_EXPERIMENTAL",
+                    "HANDBRAKE_WHILE_MOVING",
+                    "TRANSMISSION_WARNING",
+                    "OVERSPEED",
+                    "LIGHTS_LEFT_ON",
+                    "DOOR_FL_OPEN"
+                ),
                 events.map { it.eventType }
             )
 
@@ -91,6 +105,21 @@ class NotificationEventMigrationTest {
             assertEquals("DASHBOARD", overspeedEvent.targetRoute)
             assertEquals("speed", overspeedEvent.targetEntityId)
             assertEquals(3456L, overspeedEvent.createdAtMs)
+
+            val transmissionEvent = events.single { it.eventType == "TRANSMISSION_WARNING" }
+            assertEquals("transmission", transmissionEvent.targetEntityId)
+
+            val handbrakeEvent = events.single { it.eventType == "HANDBRAKE_WHILE_MOVING" }
+            assertEquals("handbrake", handbrakeEvent.targetEntityId)
+
+            val remoteKeyEvent = events.single { it.eventType == "REMOTE_KEY_LEFT_EXPERIMENTAL" }
+            assertEquals("remote_key", remoteKeyEvent.targetEntityId)
+
+            val seatbeltEvent = events.single { it.eventType == "DRIVER_SEATBELT_UNBUCKLED" }
+            assertEquals("seatbelt", seatbeltEvent.targetEntityId)
+
+            val tpmsEvent = events.single { it.eventType == "TPMS_LOW_PRESSURE" }
+            assertEquals("tpms", tpmsEvent.targetEntityId)
         } finally {
             migrated.close()
             context.deleteDatabase(databaseName)

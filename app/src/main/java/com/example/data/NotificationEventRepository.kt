@@ -19,8 +19,30 @@ class NotificationEventRepository(
     private val dao = database.notificationEventDao()
     private val eventMutationMutex = Mutex()
     private var lastAcceptedVehicleSyncAtMs = 0L
+    private var lastHistoryPruneAtMs = 0L
 
     val events = dao.observeAll()
+
+    /**
+     * Retains every active and unread event, plus the newest bounded set of read history rows.
+     * Called once at startup and then throttled from normal event mutations.
+     */
+    suspend fun pruneHistory() = eventMutationMutex.withLock {
+        database.withTransaction {
+            dao.pruneReadHistory(MAX_RETAINED_READ_HISTORY)
+            lastHistoryPruneAtMs = System.currentTimeMillis()
+        }
+    }
+
+    private suspend fun pruneHistoryIfDue(nowMs: Long) {
+        val isFirstPrune = lastHistoryPruneAtMs == 0L
+        val intervalElapsed = nowMs >= lastHistoryPruneAtMs &&
+            nowMs - lastHistoryPruneAtMs >= HISTORY_PRUNE_INTERVAL_MS
+        if (isFirstPrune || intervalElapsed) {
+            dao.pruneReadHistory(MAX_RETAINED_READ_HISTORY)
+            lastHistoryPruneAtMs = nowMs
+        }
+    }
 
     suspend fun markRead(id: Long) = eventMutationMutex.withLock {
         dao.markRead(id)
@@ -42,6 +64,7 @@ class NotificationEventRepository(
     suspend fun reconcileMaintenanceEvents(
         validEventTargets: Map<String, String>,
         mutedEventKeys: Set<String>,
+        validEventTitles: Map<String, String> = emptyMap(),
         nowMs: Long = System.currentTimeMillis()
     ) = eventMutationMutex.withLock {
         database.withTransaction {
@@ -56,7 +79,12 @@ class NotificationEventRepository(
                 val removedOrReassigned = expectedTargetId == null ||
                     existing.targetEntityId != expectedTargetId
                 val muted = existing.eventKey in mutedEventKeys
-                if ((removedOrReassigned || muted) && nowMs >= existing.lastUpdatedAtMs) {
+                val identityChanged = validEventTitles[existing.eventKey]
+                    ?.let { expectedTitle -> existing.title != expectedTitle }
+                    ?: false
+                if ((removedOrReassigned || muted || identityChanged) &&
+                    nowMs >= existing.lastUpdatedAtMs
+                ) {
                     dao.update(
                         existing.copy(
                             status = "CANCELLED",
@@ -67,6 +95,7 @@ class NotificationEventRepository(
                 }
             }
         }
+        pruneHistoryIfDue(nowMs)
     }
 
     suspend fun syncVehicleAlerts(
@@ -171,6 +200,7 @@ class NotificationEventRepository(
                 }
             }
         }
+        pruneHistoryIfDue(nowMs)
     }
 
     suspend fun upsertVehicleReminder(
@@ -230,6 +260,7 @@ class NotificationEventRepository(
                 if (next != existing) dao.update(next)
             }
         }
+        pruneHistoryIfDue(nowMs)
     }
 
     suspend fun upsertMaintenanceReminder(
@@ -297,6 +328,7 @@ class NotificationEventRepository(
                 if (next != existing) dao.update(next)
             }
         }
+        pruneHistoryIfDue(nowMs)
     }
 
     suspend fun upsertSystemEvent(
@@ -356,6 +388,7 @@ class NotificationEventRepository(
                 )
             }
         }
+        pruneHistoryIfDue(nowMs)
     }
 
     suspend fun finishEvent(
@@ -376,6 +409,7 @@ class NotificationEventRepository(
                 }
             }
         }
+        pruneHistoryIfDue(nowMs)
     }
 
     private fun targetFor(alert: ActiveAlert, vehicle: VehicleState): Triple<String, String, String?> {
@@ -466,5 +500,7 @@ class NotificationEventRepository(
 
     private companion object {
         const val UPDATE_THROTTLE_MS = 15_000L
+        const val MAX_RETAINED_READ_HISTORY = 500
+        const val HISTORY_PRUNE_INTERVAL_MS = 6 * 60 * 60 * 1_000L
     }
 }

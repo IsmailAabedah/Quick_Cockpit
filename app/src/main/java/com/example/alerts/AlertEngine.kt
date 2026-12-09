@@ -41,6 +41,7 @@ class AlertEngine(
     private val firstSeenConditionAtMs = mutableMapOf<AlertType, Long>()
     private var greetingPlayedThisIgnition = false
     private var lastNotificationSyncAtMs = 0L
+    private val notificationSyncIntervalMs = 5_000L
     private var wasPowerOffOrUnknown = true
     private val audioQueue = AlertAudioQueue(audioManager, scope)
 
@@ -488,7 +489,7 @@ class AlertEngine(
 
         val removedTypes = previousTypes - currentTypes
         val shouldSyncEvents = lastNotificationSyncAtMs == 0L ||
-            nowMs - lastNotificationSyncAtMs >= NOTIFICATION_SYNC_INTERVAL_MS ||
+            nowMs - lastNotificationSyncAtMs >= notificationSyncIntervalMs ||
             newlyTriggered.isNotEmpty() ||
             removedTypes.any { it in resolvableTypes || it in cancelledTypes }
 

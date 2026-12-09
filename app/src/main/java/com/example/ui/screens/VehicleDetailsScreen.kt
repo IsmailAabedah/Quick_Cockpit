@@ -88,12 +88,14 @@ fun VehicleDetailsScreen(
     var hoodPreviewOpen by remember { mutableStateOf(false) }
     var resetCameraToken by remember { mutableIntStateOf(0) }
     val notificationListState = rememberLazyListState()
-    val notificationFocusKey = notificationTarget?.entityId
-    val notificationWheelCodes = remember(notificationTarget?.subId) {
-        notificationTarget?.subId.orEmpty().split(",").filter { it.isNotBlank() }.toSet()
+    var focusedNotificationTarget by remember { mutableStateOf<NotificationNavigationTarget?>(null) }
+    val notificationFocusKey = focusedNotificationTarget?.entityId
+    val notificationWheelCodes = remember(focusedNotificationTarget?.subId) {
+        focusedNotificationTarget?.subId.orEmpty().split(",").filter { it.isNotBlank() }.toSet()
     }
     LaunchedEffect(notificationTarget?.requestId) {
         val target = notificationTarget ?: return@LaunchedEffect
+        focusedNotificationTarget = target
         val sectionIndex = when (target.entityId) {
             "tpms" -> 1
             "lighting" -> 2

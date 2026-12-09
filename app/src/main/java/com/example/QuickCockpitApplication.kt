@@ -42,7 +42,8 @@ class QuickCockpitApplication : Application() {
 
     val database by lazy { AppDatabase.getInstance(this) }
     val diagnostics by lazy { DiagnosticCenter() }
-    val settingsRepository by lazy { SettingsRepository(this, appScope) }
+    // DataStore migration and snapshot collection belong on the repository's IO scope, not the UI scope.
+    val settingsRepository by lazy { SettingsRepository(this) }
     val phoneFavoritesStore by lazy { PhoneFavoritesStore(this) }
     val navigationRepository by lazy { NavigationRepository(this) }
     val tpmsCacheStore by lazy { TpmsCacheStore(this) }

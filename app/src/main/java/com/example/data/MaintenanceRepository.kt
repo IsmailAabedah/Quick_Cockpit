@@ -350,7 +350,9 @@ class MaintenanceRepository(
                 allItems.forEach { item ->
                     val status = MaintenanceSchedulePolicy.evaluate(item, currentOdoKm, nowMs)
                     if (!status.hasKnownSchedule) {
-                        if (item.intervalKm == null && item.intervalDays == null) {
+                        val factoryStillDue = item.customTitle.isBlank() &&
+                            isFactoryReminderDueForCenter(item.titleKey)
+                        if (!factoryStillDue && item.intervalKm == null && item.intervalDays == null) {
                             notificationEvents.finishEvent(maintenanceEventKey(item), "CANCELLED", nowMs)
                         }
                         cancelReminderNotification(item.id)

@@ -17,21 +17,20 @@ class NotificationEventRepository(
     private val database: AppDatabase
 ) {
     private val dao = database.notificationEventDao()
-    private val vehicleSyncMutex = Mutex()
-    private val maintenanceEventMutex = Mutex()
+    private val eventMutationMutex = Mutex()
     private var lastAcceptedVehicleSyncAtMs = 0L
 
     val events = dao.observeAll()
 
-    suspend fun markRead(id: Long) {
+    suspend fun markRead(id: Long) = eventMutationMutex.withLock {
         dao.markRead(id)
     }
 
-    suspend fun markReadByKey(eventKey: String) {
+    suspend fun markReadByKey(eventKey: String) = eventMutationMutex.withLock {
         if (eventKey.isNotBlank()) dao.markReadByKey(eventKey)
     }
 
-    suspend fun clearHistory() {
+    suspend fun clearHistory() = eventMutationMutex.withLock {
         dao.clearHistory()
     }
 
@@ -41,7 +40,7 @@ class NotificationEventRepository(
         cancelledTypes: Set<AlertType>,
         vehicle: VehicleState,
         nowMs: Long
-    ) = vehicleSyncMutex.withLock {
+    ) = eventMutationMutex.withLock {
         if (nowMs < lastAcceptedVehicleSyncAtMs) return@withLock
         lastAcceptedVehicleSyncAtMs = nowMs
         val incomingTypes = alerts.mapTo(mutableSetOf()) { it.type }
@@ -134,7 +133,7 @@ class NotificationEventRepository(
         targetEntityId: String,
         targetSubId: String? = null,
         nowMs: Long = System.currentTimeMillis()
-    ) = vehicleSyncMutex.withLock {
+    ) = eventMutationMutex.withLock {
         if (nowMs < lastAcceptedVehicleSyncAtMs) return@withLock
         lastAcceptedVehicleSyncAtMs = nowMs
         database.withTransaction {
@@ -189,7 +188,7 @@ class NotificationEventRepository(
         targetEntityId: String,
         targetSubId: String? = null,
         nowMs: Long = System.currentTimeMillis()
-    ) = maintenanceEventMutex.withLock {
+    ) = eventMutationMutex.withLock {
         database.withTransaction {
             val latest = dao.findLatestByKey(eventKey)
             val existing = latest?.takeIf { it.status == "ACTIVE" }
@@ -243,7 +242,7 @@ class NotificationEventRepository(
         targetEntityId: String? = null,
         targetSubId: String? = null,
         nowMs: Long = System.currentTimeMillis()
-    ) = maintenanceEventMutex.withLock {
+    ) = eventMutationMutex.withLock {
         database.withTransaction {
             val latest = dao.findLatestByKey(eventKey)
             val existing = latest?.takeIf { it.status == "ACTIVE" }
@@ -294,10 +293,8 @@ class NotificationEventRepository(
         nowMs: Long = System.currentTimeMillis()
     ) {
         require(status == "RESOLVED" || status == "CANCELLED") { "Unsupported terminal event status" }
-        val isVehicleEvent = eventKey.startsWith("vehicle:")
-        val eventMutex = if (isVehicleEvent) vehicleSyncMutex else maintenanceEventMutex
-        eventMutex.withLock {
-            if (isVehicleEvent) {
+        eventMutationMutex.withLock {
+            if (eventKey.startsWith("vehicle:")) {
                 lastAcceptedVehicleSyncAtMs = maxOf(lastAcceptedVehicleSyncAtMs, nowMs)
             }
             database.withTransaction {

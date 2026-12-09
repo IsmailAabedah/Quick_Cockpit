@@ -75,6 +75,18 @@ class MaintenanceRepository(
     val backupStatus: StateFlow<MaintenanceBackupStatus> = _backupStatus.asStateFlow()
 
     companion object {
+        /**
+         * SAF tree URI validation kept API-23 compatible. DocumentsContract.isTreeUri()
+         * is API 24+, while the app still supports API 23 devices.
+         */
+        internal fun isTreeFolderUri(uri: Uri): Boolean {
+            if (uri.scheme != "content") return false
+            val segments = uri.pathSegments
+            return segments.size >= 2 &&
+                segments[0] == "tree" &&
+                segments[1].isNotBlank()
+        }
+
         private const val BACKUP_PREFS = "maintenance_external_backup"
         private const val FACTORY_ACK_PREFS = "factory_maintenance_notification_ack"
         private const val KEY_BACKUP_TREE_URI = "destination_tree_uri"
@@ -578,7 +590,7 @@ class MaintenanceRepository(
     }
 
     suspend fun configureAutoBackup(uri: Uri) {
-        require(uri.scheme == "content" && DocumentsContract.isTreeUri(uri)) {
+        require(isTreeFolderUri(uri)) {
             "Choose a folder using the system folder picker"
         }
         val treeDocumentId = DocumentsContract.getTreeDocumentId(uri)

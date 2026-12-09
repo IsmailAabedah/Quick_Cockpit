@@ -1,6 +1,7 @@
 package com.example
 
 import android.content.Context
+import android.net.Uri
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import com.example.data.AppDatabase
@@ -49,6 +50,30 @@ class MaintenanceRepositoryNotificationTest {
     fun tearDown() {
         scope.cancel()
         database.close()
+    }
+
+    @Test
+    fun backupFolderUriValidationSupportsApi23TreeUriShape() {
+        assertTrue(
+            MaintenanceRepository.isTreeFolderUri(
+                Uri.parse("content://com.android.externalstorage.documents/tree/primary%3ADocuments")
+            )
+        )
+        assertFalse(
+            MaintenanceRepository.isTreeFolderUri(
+                Uri.parse("content://com.android.externalstorage.documents/document/primary%3ADocuments")
+            )
+        )
+        assertFalse(
+            MaintenanceRepository.isTreeFolderUri(
+                Uri.parse("content://com.android.externalstorage.documents/tree/")
+            )
+        )
+        assertFalse(
+            MaintenanceRepository.isTreeFolderUri(
+                Uri.parse("file:///storage/emulated/0/Documents")
+            )
+        )
     }
 
     @Test

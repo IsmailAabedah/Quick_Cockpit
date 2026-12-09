@@ -1,0 +1,254 @@
+package com.example.data
+
+import androidx.room.withTransaction
+import com.example.model.ActiveAlert
+import com.example.model.AlertType
+import com.example.model.VehicleState
+
+/**
+ * Durable inbox for important launcher events.
+ *
+ * This repository is deliberately downstream from AlertEngine: it stores event history but never
+ * controls live alert visibility, audio playback, or the vehicle alert dialog.
+ */
+class NotificationEventRepository(
+    private val database: AppDatabase
+) {
+    private val dao = database.notificationEventDao()
+
+    val events = dao.observeAll()
+
+    suspend fun markRead(id: Long) {
+        dao.markRead(id)
+    }
+
+    suspend fun clearHistory() {
+        dao.clearHistory()
+    }
+
+    suspend fun syncVehicleAlerts(
+        alerts: List<ActiveAlert>,
+        resolvableTypes: Set<AlertType>,
+        cancelledTypes: Set<AlertType>,
+        vehicle: VehicleState,
+        nowMs: Long
+    ) {
+        val activeTypes = alerts.mapTo(mutableSetOf()) { it.type }
+        database.withTransaction {
+            alerts.forEach { alert ->
+                val key = "vehicle:" + alert.type.name
+                val target = targetFor(alert, vehicle)
+                val existing = dao.findActiveByKey(key)
+                if (existing == null) {
+                    dao.insert(
+                        NotificationEventEntity(
+                            eventKey = key,
+                            category = "VEHICLE",
+                            eventType = alert.type.name,
+                            title = alert.titleKey,
+                            severity = if (alert.isExperimental) "WARNING" else alert.severity.name,
+                            message = alert.message,
+                            source = sourceFor(alert, vehicle),
+                            createdAtMs = nowMs,
+                            lastUpdatedAtMs = nowMs,
+                            status = "ACTIVE",
+                            isRead = false,
+                            targetRoute = target.first,
+                            targetEntityId = target.second,
+                            targetSubId = target.third,
+                            details = if (alert.isExperimental) {
+                                "EXPERIMENTAL: This is a heuristic reminder and is not definitive proof that the key is outside the vehicle."
+                            } else ""
+                        )
+                    )
+                } else {
+                    val next = existing.copy(
+                        severity = if (alert.isExperimental) "WARNING" else alert.severity.name,
+                        title = alert.titleKey,
+                        message = alert.message,
+                        source = sourceFor(alert, vehicle),
+                        lastUpdatedAtMs = if (
+                            existing.severity != alert.severity.name ||
+                            existing.message != alert.message ||
+                            existing.targetSubId != target.third ||
+                            nowMs - existing.lastUpdatedAtMs >= UPDATE_THROTTLE_MS
+                        ) nowMs else existing.lastUpdatedAtMs,
+                        targetRoute = target.first,
+                        targetEntityId = target.second,
+                        targetSubId = target.third,
+                        details = if (alert.isExperimental) {
+                            "EXPERIMENTAL: This is a heuristic reminder and is not definitive proof that the key is outside the vehicle."
+                        } else ""
+                    )
+                    if (next != existing) dao.update(next)
+                }
+            }
+
+            (resolvableTypes - activeTypes).forEach { type ->
+                val key = "vehicle:" + type.name
+                dao.findActiveByKey(key)?.let { existing ->
+                    dao.update(existing.copy(status = "RESOLVED", resolvedAtMs = nowMs, lastUpdatedAtMs = nowMs))
+                }
+            }
+
+            (cancelledTypes - activeTypes).forEach { type ->
+                val key = "vehicle:" + type.name
+                dao.findActiveByKey(key)?.let { existing ->
+                    dao.update(existing.copy(status = "CANCELLED", resolvedAtMs = nowMs, lastUpdatedAtMs = nowMs))
+                }
+            }
+        }
+    }
+
+    suspend fun upsertMaintenanceReminder(
+        eventKey: String,
+        eventType: String,
+        title: String,
+        message: String,
+        source: String,
+        targetEntityId: String,
+        targetSubId: String? = null,
+        nowMs: Long = System.currentTimeMillis()
+    ) {
+        database.withTransaction {
+            val existing = dao.findActiveByKey(eventKey)
+            if (existing == null) {
+                dao.insert(
+                    NotificationEventEntity(
+                        eventKey = eventKey,
+                        category = "MAINTENANCE",
+                        eventType = eventType,
+                        title = title,
+                        severity = "INFO",
+                        message = message,
+                        source = source,
+                        createdAtMs = nowMs,
+                        lastUpdatedAtMs = nowMs,
+                        status = "ACTIVE",
+                        isRead = false,
+                        targetRoute = "TRIP_MAINTENANCE",
+                        targetEntityId = targetEntityId,
+                        targetSubId = targetSubId
+                    )
+                )
+            } else {
+                val next = existing.copy(
+                    title = title,
+                    message = message,
+                    source = source,
+                    lastUpdatedAtMs = if (
+                        existing.title != title ||
+                        existing.message != message ||
+                        nowMs - existing.lastUpdatedAtMs >= UPDATE_THROTTLE_MS
+                    ) nowMs else existing.lastUpdatedAtMs,
+                    targetEntityId = targetEntityId,
+                    targetSubId = targetSubId
+                )
+                if (next != existing) dao.update(next)
+            }
+        }
+    }
+
+    suspend fun finishEvent(
+        eventKey: String,
+        status: String = "RESOLVED",
+        nowMs: Long = System.currentTimeMillis()
+    ) {
+        require(status == "RESOLVED" || status == "CANCELLED") { "Unsupported terminal event status" }
+        database.withTransaction {
+            dao.findActiveByKey(eventKey)?.let { existing ->
+                dao.update(existing.copy(status = status, resolvedAtMs = nowMs, lastUpdatedAtMs = nowMs))
+            }
+        }
+    }
+
+    private fun targetFor(alert: ActiveAlert, vehicle: VehicleState): Triple<String, String, String?> {
+        val type = alert.type
+        val route = when (type) {
+            AlertType.OVERSPEED -> "DASHBOARD"
+            AlertType.MAINTENANCE_DUE -> "TRIP_MAINTENANCE"
+            else -> "VEHICLE_DETAILS"
+        }
+        val entity = when (type) {
+            AlertType.DOOR_FL_OPEN,
+            AlertType.DOOR_FR_OPEN,
+            AlertType.DOOR_RL_OPEN,
+            AlertType.DOOR_RR_OPEN,
+            AlertType.TRUNK_OPEN,
+            AlertType.DANGEROUS_DOOR_WHILE_MOVING,
+            AlertType.DANGEROUS_TRUNK_WHILE_MOVING,
+            AlertType.ENGINE_RUNNING_DOOR_OPEN -> "doors"
+            AlertType.DRIVER_SEATBELT_UNBUCKLED,
+            AlertType.DANGEROUS_SEATBELT_WHILE_MOVING -> "seatbelt"
+            AlertType.TPMS_LOW_PRESSURE,
+            AlertType.TPMS_HIGH_PRESSURE,
+            AlertType.TPMS_HIGH_TEMP,
+            AlertType.TPMS_SENSOR_ERROR,
+            AlertType.TPMS_LEAK,
+            AlertType.TPMS_LOW_BATTERY -> "tpms"
+            AlertType.TRANSMISSION_WARNING -> "transmission"
+            AlertType.HANDBRAKE_WHILE_MOVING -> "handbrake"
+            AlertType.LIGHTS_LEFT_ON -> "lighting"
+            AlertType.OVERSPEED -> "speed"
+            AlertType.REMOTE_KEY_LEFT_EXPERIMENTAL -> "remote_key"
+            AlertType.MAINTENANCE_DUE -> "maintenance"
+        }
+        val subId = when (type) {
+            AlertType.DOOR_FL_OPEN -> "door_fl"
+            AlertType.DOOR_FR_OPEN -> "door_fr"
+            AlertType.DOOR_RL_OPEN -> "door_rl"
+            AlertType.DOOR_RR_OPEN -> "door_rr"
+            AlertType.TRUNK_OPEN -> "trunk"
+            AlertType.TPMS_LOW_PRESSURE -> vehicle.tpms.wheels
+                .filter { !it.isCached && it.isReady && it.pressureStatus in 1..2 }
+                .joinToString(",") { it.position.name }
+            AlertType.TPMS_HIGH_PRESSURE -> vehicle.tpms.wheels
+                .filter { !it.isCached && it.isReady && it.pressureStatus in 3..4 }
+                .joinToString(",") { it.position.name }
+            AlertType.TPMS_HIGH_TEMP -> vehicle.tpms.wheels
+                .filter { !it.isCached && it.isReady && it.tempStatus >= 3 }
+                .joinToString(",") { it.position.name }
+            AlertType.TPMS_LEAK -> vehicle.tpms.wheels
+                .filter { !it.isCached && it.airLeakError }
+                .joinToString(",") { it.position.name }
+            AlertType.TPMS_SENSOR_ERROR -> vehicle.tpms.wheels
+                .filter { !it.isCached && it.sensorError }
+                .joinToString(",") { it.position.name }
+            AlertType.TPMS_LOW_BATTERY -> vehicle.tpms.wheels
+                .filter { !it.isCached && !it.sensorError && it.lowBattery }
+                .joinToString(",") { it.position.name }
+            else -> null
+        }.takeIf { !it.isNullOrBlank() }
+        return Triple(route, entity, subId)
+    }
+
+    private fun sourceFor(alert: ActiveAlert, vehicle: VehicleState): String =
+        if (alert.isExperimental) "EXPERIMENTAL" else when (alert.type) {
+            AlertType.OVERSPEED -> vehicle.speedKmh.source.ifBlank { "UNKNOWN" }
+            AlertType.DOOR_FL_OPEN,
+            AlertType.DOOR_FR_OPEN,
+            AlertType.DOOR_RL_OPEN,
+            AlertType.DOOR_RR_OPEN,
+            AlertType.TRUNK_OPEN,
+            AlertType.DANGEROUS_DOOR_WHILE_MOVING,
+            AlertType.DANGEROUS_TRUNK_WHILE_MOVING,
+            AlertType.ENGINE_RUNNING_DOOR_OPEN -> "CAN564"
+            AlertType.TPMS_LOW_PRESSURE,
+            AlertType.TPMS_HIGH_PRESSURE,
+            AlertType.TPMS_HIGH_TEMP,
+            AlertType.TPMS_LEAK,
+            AlertType.TPMS_SENSOR_ERROR,
+            AlertType.TPMS_LOW_BATTERY -> "CAN1042+1043"
+            AlertType.TRANSMISSION_WARNING -> "CAN1218"
+            AlertType.HANDBRAKE_WHILE_MOVING -> "CAN564+" + vehicle.speedKmh.source
+            AlertType.DRIVER_SEATBELT_UNBUCKLED,
+            AlertType.DANGEROUS_SEATBELT_WHILE_MOVING -> "CAN564+" + vehicle.speedKmh.source
+            AlertType.LIGHTS_LEFT_ON -> "CAN963+577"
+            AlertType.REMOTE_KEY_LEFT_EXPERIMENTAL -> "EXPERIMENTAL"
+            AlertType.MAINTENANCE_DUE -> "LOCAL"
+        }
+
+    private companion object {
+        const val UPDATE_THROTTLE_MS = 15_000L
+    }
+}

@@ -84,6 +84,8 @@ class MainActivity : ComponentActivity() {
     companion object {
         const val EXTRA_OPEN_USB_MEDIA = "com.example.extra.OPEN_USB_MEDIA"
         const val EXTRA_OPEN_MAINTENANCE = "com.example.extra.OPEN_MAINTENANCE"
+        const val EXTRA_MAINTENANCE_ITEM_ID = "com.example.extra.MAINTENANCE_ITEM_ID"
+        const val EXTRA_NOTIFICATION_EVENT_KEY = "com.example.extra.NOTIFICATION_EVENT_KEY"
     }
 
     private val viewModel: CockpitViewModel by viewModels()
@@ -172,7 +174,20 @@ class MainActivity : ComponentActivity() {
     private fun handleMaintenanceNotificationIntent(intent: Intent?) {
         if (intent?.getBooleanExtra(EXTRA_OPEN_MAINTENANCE, false) == true) {
             intent.removeExtra(EXTRA_OPEN_MAINTENANCE)
-            viewModel.navigateTo(CockpitRoute.TRIP_MAINTENANCE)
+            val itemId = intent.getLongExtra(EXTRA_MAINTENANCE_ITEM_ID, -1L)
+            val eventKey = intent.getStringExtra(EXTRA_NOTIFICATION_EVENT_KEY)
+            intent.removeExtra(EXTRA_MAINTENANCE_ITEM_ID)
+            intent.removeExtra(EXTRA_NOTIFICATION_EVENT_KEY)
+            if (itemId > 0L) {
+                viewModel.openExternalNotificationTarget(
+                    route = CockpitRoute.TRIP_MAINTENANCE,
+                    entityId = itemId.toString(),
+                    subId = "maintenance_item",
+                    eventKey = eventKey
+                )
+            } else {
+                viewModel.navigateTo(CockpitRoute.TRIP_MAINTENANCE)
+            }
         }
     }
 }

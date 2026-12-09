@@ -5,8 +5,9 @@ on:
     branches: [ main, master ]
     paths:
       - "app/src/main/java/com/example/data/SettingsRepository.kt"
-      - "app/src/main/java/com/example/data/SettingsRevisionPolicy.kt"
-      - "app/src/test/java/com/example/data/SettingsRevisionPolicyTest.kt"
+      - "app/src/main/java/com/example/QuickCockpitApplication.kt"
+      - "app/src/main/java/com/example/CockpitViewModel.kt"
+      - "app/src/test/java/com/example/SettingsRedesignTest.kt"
       - ".github/workflows/diagnose-settings-revision-test.yml"
 
 concurrency:
@@ -49,22 +50,22 @@ jobs:
               -dname "CN=Android Debug,O=Android,C=US"
           fi
 
-      - name: Run only the settings revision regression test
-        timeout-minutes: 5
+      - name: Run the ViewModel settings persistence regression test
+        timeout-minutes: 7
         env:
           JAVA_TOOL_OPTIONS: -Djava.awt.headless=true
         run: |
           set -euo pipefail
-          echo "SETTINGS_REVISION_ISOLATED_TEST_BEGIN"
+          echo "VIEWMODEL_SETTINGS_PERSISTENCE_TEST_BEGIN"
           date -u
           if [ -f ./gradlew ]; then
             chmod +x ./gradlew
             ./gradlew :app:testDebugUnitTest \
-              --tests 'com.example.data.SettingsRevisionPolicyTest' \
+              --tests 'com.example.SettingsRedesignTest.viewModelSettingsUpdatePublishesDayNightChange' \
               --stacktrace --console=plain --info
           else
             gradle :app:testDebugUnitTest \
               --tests 'com.example.data.SettingsRevisionPolicyTest' \
               --stacktrace --console=plain --info
           fi
-          echo "SETTINGS_REVISION_ISOLATED_TEST_COMPLETE"
+          echo "VIEWMODEL_SETTINGS_PERSISTENCE_TEST_COMPLETE"

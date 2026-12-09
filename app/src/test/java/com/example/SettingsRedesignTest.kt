@@ -2,6 +2,7 @@ package com.example
 
 import android.os.Looper
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
@@ -9,6 +10,8 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.click
 import androidx.lifecycle.ViewModelProvider
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
@@ -108,7 +111,11 @@ class SettingsRedesignTest {
             }
 
             // Switch Day/Night independently from Palette
-            composeTestRule.onNodeWithTag("day_night_DAY").performScrollTo().assertIsDisplayed().performClick()
+            composeTestRule.onNodeWithTag("day_night_DAY")
+                .performScrollTo()
+                .assertIsDisplayed()
+                .assertHasClickAction()
+                .performTouchInput { click() }
             val dayModeUpdated = runCatching {
                 composeTestRule.waitUntil(timeoutMillis = 15_000L) {
                     Shadows.shadowOf(Looper.getMainLooper()).idle()
@@ -128,7 +135,11 @@ class SettingsRedesignTest {
             assertEquals(ThemePalette.MIDNIGHT_LUXURY, vm.settings.value.palette)
 
             // Switch Gauge Style independently to DIGITAL
-            composeTestRule.onNodeWithTag("gauge_style_DIGITAL").performScrollTo().assertIsDisplayed().performClick()
+            composeTestRule.onNodeWithTag("gauge_style_DIGITAL")
+                .performScrollTo()
+                .assertIsDisplayed()
+                .assertHasClickAction()
+                .performTouchInput { click() }
             composeTestRule.waitUntil(timeoutMillis = 15_000L) {
                 Shadows.shadowOf(Looper.getMainLooper()).idle()
                 vm.settings.value.gaugeStyle == GaugeStyle.DIGITAL

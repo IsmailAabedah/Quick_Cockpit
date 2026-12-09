@@ -224,6 +224,10 @@ private fun NotificationEventRow(
             append(" · ")
             append(wheelNames(event.targetSubId, language))
         }
+        if (event.source == "EXPERIMENTAL") {
+            append(" · ")
+            append(label(language, "تنبيه احتمالي غير مؤكد", "Heuristic reminder; not definitive", "یادآور احتمالی و غیرقطعی"))
+        }
     }.ifBlank { event.details }
     val severityColor = when {
         event.source == "EXPERIMENTAL" -> MaterialTheme.colorScheme.tertiary

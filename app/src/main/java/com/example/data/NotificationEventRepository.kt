@@ -134,8 +134,8 @@ class NotificationEventRepository(
         targetSubId: String? = null,
         nowMs: Long = System.currentTimeMillis()
     ) = eventMutationMutex.withLock {
-        if (nowMs < lastAcceptedVehicleSyncAtMs) return@withLock
-        lastAcceptedVehicleSyncAtMs = nowMs
+        // This producer is independent from AlertEngine's complete vehicle snapshot. Its own
+        // event timestamps provide ordering; a concurrent snapshot must not suppress it.
         database.withTransaction {
             val latest = dao.findLatestByKey(eventKey)
             val existing = latest?.takeIf { it.status == "ACTIVE" }

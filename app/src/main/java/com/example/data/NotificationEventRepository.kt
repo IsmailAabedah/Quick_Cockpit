@@ -135,9 +135,15 @@ class NotificationEventRepository(
         targetSubId: String? = null,
         nowMs: Long = System.currentTimeMillis()
     ) = vehicleSyncMutex.withLock {
+        if (nowMs < lastAcceptedVehicleSyncAtMs) return@withLock
+        lastAcceptedVehicleSyncAtMs = nowMs
         database.withTransaction {
-            val existing = dao.findActiveByKey(eventKey)
-            if (existing == null) {
+            val latest = dao.findLatestByKey(eventKey)
+            val existing = latest?.takeIf { it.status == "ACTIVE" }
+            val latestIsTerminal = latest != null && latest.status != "ACTIVE"
+            val isNewCycle = latest == null ||
+                (latestIsTerminal && nowMs > (latest?.resolvedAtMs ?: latest?.lastUpdatedAtMs ?: 0L))
+            if (isNewCycle) {
                 dao.insert(
                     NotificationEventEntity(
                         eventKey = eventKey,
@@ -156,7 +162,7 @@ class NotificationEventRepository(
                         targetSubId = targetSubId
                     )
                 )
-            } else if (nowMs >= existing.lastUpdatedAtMs) {
+            } else if (existing != null && nowMs >= existing.lastUpdatedAtMs) {
                 val next = existing.copy(
                     category = "VEHICLE",
                     eventType = eventType,
@@ -288,8 +294,12 @@ class NotificationEventRepository(
         nowMs: Long = System.currentTimeMillis()
     ) {
         require(status == "RESOLVED" || status == "CANCELLED") { "Unsupported terminal event status" }
-        val eventMutex = if (eventKey.startsWith("vehicle:")) vehicleSyncMutex else maintenanceEventMutex
+        val isVehicleEvent = eventKey.startsWith("vehicle:")
+        val eventMutex = if (isVehicleEvent) vehicleSyncMutex else maintenanceEventMutex
         eventMutex.withLock {
+            if (isVehicleEvent) {
+                lastAcceptedVehicleSyncAtMs = maxOf(lastAcceptedVehicleSyncAtMs, nowMs)
+            }
             database.withTransaction {
                 dao.findActiveByKey(eventKey)?.let { existing ->
                     if (nowMs >= existing.lastUpdatedAtMs) {

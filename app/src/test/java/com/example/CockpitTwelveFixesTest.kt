@@ -338,30 +338,41 @@ class CockpitTwelveFixesTest {
             // Source, weather, GPS and launcher-map shortcuts are intentionally absent from the top bar.
             composeTestRule.onNodeWithTag("top_media_pill").assertDoesNotExist()
             composeTestRule.onNodeWithTag("top_weather_chip").assertDoesNotExist()
+            composeTestRule.onNodeWithTag("top_ambient_temp").assertIsDisplayed()
             composeTestRule.onNodeWithTag("top_gps_button").assertDoesNotExist()
             composeTestRule.onNodeWithTag("nav_launch_maps").assertDoesNotExist()
 
-            // Arabic/Persian layout is RTL; compare physical X positions from left to right.
-            val leftToRightOrder = listOf(
-                "emergency_exit_rail_button",
-                "nav_notification_center",
-                "nav_settings",
-                "nav_diagnostics",
-                "top_bt_button",
-                "top_wifi_button",
+            // Clock/date anchor the physical left edge; factory return anchors the physical right edge.
+            composeTestRule.onNodeWithTag("top_clock_group").assertIsDisplayed()
+            composeTestRule.onNodeWithTag("top_ambient_temp").assertIsDisplayed()
+            val physicalLeftToRightOrder = mutableListOf(
+                "top_clock_group",
                 "top_ambient_temp"
             )
-            val leftPositions = leftToRightOrder.map { tag ->
+            if (composeTestRule.onAllNodesWithTag("top_usb_icon").fetchSemanticsNodes().isNotEmpty()) {
+                physicalLeftToRightOrder += "top_usb_icon"
+            }
+            physicalLeftToRightOrder += listOf(
+                "top_wifi_button",
+                "top_bt_button",
+                "nav_diagnostics",
+                "nav_settings",
+                "nav_notification_center",
+                "emergency_exit_rail_button"
+            )
+            val leftEdges = physicalLeftToRightOrder.map { tag ->
                 composeTestRule.onNodeWithTag(tag).assertIsDisplayed().getBoundsInRoot().left
             }
             assertTrue(
-                "Top bar controls must follow the requested physical left-to-right order in RTL",
-                leftPositions.zipWithNext().all { (left, right) -> left < right }
+                "Clock/date must remain on the left and factory return must be the rightmost top-bar control",
+                leftEdges.zipWithNext().all { (left, right) -> left < right }
             )
             val exitBounds = composeTestRule.onNodeWithTag("emergency_exit_rail_button").getBoundsInRoot()
+            val exitWidth = (exitBounds.right - exitBounds.left).value
+            val exitHeight = (exitBounds.bottom - exitBounds.top).value
             assertTrue(
                 "Factory exit should be a compact icon-only square",
-                abs(exitBounds.width - exitBounds.height) <= 1f
+                abs(exitWidth - exitHeight) <= 1f
             )
 
             composeTestRule.onNodeWithTag("nav_media").performClick()

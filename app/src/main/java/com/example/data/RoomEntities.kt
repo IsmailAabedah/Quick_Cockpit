@@ -70,14 +70,32 @@ data class MaintenanceHistoryEntity(
     val notes: String = ""
 )
 
-@Entity(tableName = "alert_history")
-data class AlertHistoryEntity(
+@Entity(
+    tableName = "notification_events",
+    indices = [
+        Index(value = ["eventKey"]),
+        Index(value = ["status", "timestampMs"]),
+        Index(value = ["category", "status"])
+    ]
+)
+data class NotificationEventEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
-    val timestampMs: Long,
-    val alertType: String,
+    @ColumnInfo(defaultValue = "''") val eventKey: String = "",
+    @ColumnInfo(defaultValue = "'VEHICLE'") val category: String = "VEHICLE",
+    @ColumnInfo(name = "alertType") val eventType: String,
+    @ColumnInfo(defaultValue = "''") val title: String = "",
     val severity: String,
     val message: String,
-    val sourceSignal: String
+    @ColumnInfo(name = "sourceSignal") val source: String = "",
+    @ColumnInfo(name = "timestampMs") val createdAtMs: Long,
+    @ColumnInfo(defaultValue = "0") val lastUpdatedAtMs: Long = 0L,
+    val resolvedAtMs: Long? = null,
+    @ColumnInfo(defaultValue = "'HISTORICAL'") val status: String = "HISTORICAL",
+    @ColumnInfo(defaultValue = "1") val isRead: Boolean = false,
+    val targetRoute: String? = null,
+    val targetEntityId: String? = null,
+    val targetSubId: String? = null,
+    @ColumnInfo(defaultValue = "''") val details: String = ""
 )
 
 @Entity(tableName = "radio_favorites")

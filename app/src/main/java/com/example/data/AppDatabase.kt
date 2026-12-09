@@ -99,14 +99,35 @@ interface MaintenanceHistoryDao {
 }
 
 @Dao
-interface AlertHistoryDao {
-    @Query("SELECT * FROM alert_history ORDER BY timestampMs DESC LIMIT 100")
-    fun observeRecent(): Flow<List<AlertHistoryEntity>>
+interface NotificationEventDao {
+    @Query("SELECT * FROM notification_events ORDER BY timestampMs DESC")
+    fun observeAll(): Flow<List<NotificationEventEntity>>
+
+    @Query("SELECT * FROM notification_events WHERE eventKey = :eventKey AND status = 'ACTIVE' ORDER BY timestampMs DESC LIMIT 1")
+    suspend fun findActiveByKey(eventKey: String): NotificationEventEntity?
+
+    @Query("SELECT * FROM notification_events WHERE eventKey = :eventKey ORDER BY timestampMs DESC LIMIT 1")
+    suspend fun findLatestByKey(eventKey: String): NotificationEventEntity?
+
+    @Query("SELECT * FROM notification_events WHERE status = 'ACTIVE' AND category = :category")
+    suspend fun getActiveByCategory(category: String): List<NotificationEventEntity>
 
     @Insert
-    suspend fun insert(entry: AlertHistoryEntity)
+    suspend fun insert(entry: NotificationEventEntity): Long
 
-    @Query("DELETE FROM alert_history")
+    @Update
+    suspend fun update(entry: NotificationEventEntity)
+
+    @Query("UPDATE notification_events SET isRead = 1 WHERE id = :id")
+    suspend fun markRead(id: Long)
+
+    @Query("UPDATE notification_events SET isRead = 1 WHERE id = (SELECT id FROM notification_events WHERE eventKey = :eventKey ORDER BY timestampMs DESC LIMIT 1)")
+    suspend fun markReadByKey(eventKey: String)
+
+    @Query("DELETE FROM notification_events WHERE status <> 'ACTIVE'")
+    suspend fun clearHistory()
+
+    @Query("DELETE FROM notification_events")
     suspend fun clearAll()
 }
 
@@ -192,14 +213,14 @@ interface AppPreferenceDao {
         FuelLogEntity::class,
         MaintenanceEntity::class,
         MaintenanceHistoryEntity::class,
-        AlertHistoryEntity::class,
+        NotificationEventEntity::class,
         RadioFavoriteEntity::class,
         CustomStreamEntity::class,
         ManualContactEntity::class,
         AppPreferenceEntity::class,
         TpmsHistoryEntity::class
     ],
-    version = 5,
+    version = 6,
     exportSchema = false
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -207,7 +228,7 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun fuelLogDao(): FuelLogDao
     abstract fun maintenanceDao(): MaintenanceDao
     abstract fun maintenanceHistoryDao(): MaintenanceHistoryDao
-    abstract fun alertHistoryDao(): AlertHistoryDao
+    abstract fun notificationEventDao(): NotificationEventDao
     abstract fun radioFavoriteDao(): RadioFavoriteDao
     abstract fun customStreamDao(): CustomStreamDao
     abstract fun manualContactDao(): ManualContactDao
@@ -290,6 +311,50 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        val MIGRATION_5_6 = object : androidx.room.migration.Migration(5, 6) {
+            override fun migrate(db: androidx.sqlite.db.SupportSQLiteDatabase) {
+                // Reuse the existing history table as the single notification/event store.
+                db.execSQL("ALTER TABLE alert_history RENAME TO notification_events")
+                db.execSQL("ALTER TABLE notification_events ADD COLUMN eventKey TEXT NOT NULL DEFAULT ''")
+                db.execSQL("ALTER TABLE notification_events ADD COLUMN category TEXT NOT NULL DEFAULT 'VEHICLE'")
+                db.execSQL("ALTER TABLE notification_events ADD COLUMN title TEXT NOT NULL DEFAULT ''")
+                db.execSQL("ALTER TABLE notification_events ADD COLUMN lastUpdatedAtMs INTEGER NOT NULL DEFAULT 0")
+                db.execSQL("ALTER TABLE notification_events ADD COLUMN resolvedAtMs INTEGER")
+                db.execSQL("ALTER TABLE notification_events ADD COLUMN status TEXT NOT NULL DEFAULT 'HISTORICAL'")
+                db.execSQL("ALTER TABLE notification_events ADD COLUMN isRead INTEGER NOT NULL DEFAULT 1")
+                db.execSQL("ALTER TABLE notification_events ADD COLUMN targetRoute TEXT")
+                db.execSQL("ALTER TABLE notification_events ADD COLUMN targetEntityId TEXT")
+                db.execSQL("ALTER TABLE notification_events ADD COLUMN targetSubId TEXT")
+                db.execSQL("ALTER TABLE notification_events ADD COLUMN details TEXT NOT NULL DEFAULT ''")
+                db.execSQL(
+                    "UPDATE notification_events SET " +
+                        "eventKey = 'legacy:' || id, " +
+                        "title = alertType, " +
+                        "lastUpdatedAtMs = timestampMs, " +
+                        "status = 'HISTORICAL', " +
+                        "isRead = 1, " +
+                        "targetRoute = CASE WHEN alertType = 'OVERSPEED' THEN 'DASHBOARD' " +
+                            "WHEN alertType = 'MAINTENANCE_DUE' THEN 'TRIP_MAINTENANCE' " +
+                            "ELSE 'VEHICLE_DETAILS' END, " +
+                        "targetEntityId = CASE " +
+                            "WHEN alertType IN ('DOOR_FL_OPEN','DOOR_FR_OPEN','DOOR_RL_OPEN','DOOR_RR_OPEN','TRUNK_OPEN','DANGEROUS_DOOR_WHILE_MOVING','DANGEROUS_TRUNK_WHILE_MOVING','ENGINE_RUNNING_DOOR_OPEN') THEN 'doors' " +
+                            "WHEN alertType IN ('DRIVER_SEATBELT_UNBUCKLED','DANGEROUS_SEATBELT_WHILE_MOVING') THEN 'seatbelt' " +
+                            "WHEN alertType LIKE 'TPMS_%' THEN 'tpms' " +
+                            "WHEN alertType = 'LIGHTS_LEFT_ON' THEN 'lighting' " +
+                            "WHEN alertType = 'MAINTENANCE_DUE' THEN 'maintenance' " +
+                            "ELSE alertType END, " +
+                        "targetSubId = CASE alertType " +
+                            "WHEN 'DOOR_FL_OPEN' THEN 'door_fl' WHEN 'DOOR_FR_OPEN' THEN 'door_fr' " +
+                            "WHEN 'DOOR_RL_OPEN' THEN 'door_rl' WHEN 'DOOR_RR_OPEN' THEN 'door_rr' " +
+                            "WHEN 'TRUNK_OPEN' THEN 'trunk' ELSE NULL END, " +
+                        "details = 'Imported from legacy alert history; previous lifecycle state was not recorded.'"
+                )
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_notification_events_eventKey ON notification_events(eventKey)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_notification_events_status_timestampMs ON notification_events(status, timestampMs)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_notification_events_category_status ON notification_events(category, status)")
+            }
+        }
+
         fun getInstance(context: Context): AppDatabase {
             return INSTANCE ?: synchronized(this) {
                 INSTANCE ?: Room.databaseBuilder(
@@ -297,7 +362,7 @@ abstract class AppDatabase : RoomDatabase() {
                     AppDatabase::class.java,
                     "quick_cockpit.db"
                 )
-                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
+                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6)
                     .fallbackToDestructiveMigration(false)
                     .build()
                     .also { INSTANCE = it }

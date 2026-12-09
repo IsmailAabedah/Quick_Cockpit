@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Refresh
@@ -26,6 +27,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -43,6 +45,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.QuickCockpitApplication
+import com.example.NotificationNavigationTarget
 import com.example.model.AppLanguage
 import com.example.model.DoorOpenState
 import com.example.model.EngineRunningState
@@ -71,6 +74,8 @@ fun VehicleDetailsScreen(
     settings: LauncherSettings,
     strings: CockpitStrings,
     onOpenFactoryCarSettings: () -> Unit,
+    notificationTarget: NotificationNavigationTarget? = null,
+    onNotificationTargetConsumed: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val lang = settings.language
@@ -82,6 +87,23 @@ fun VehicleDetailsScreen(
     }
     var hoodPreviewOpen by remember { mutableStateOf(false) }
     var resetCameraToken by remember { mutableIntStateOf(0) }
+    val notificationListState = rememberLazyListState()
+    var focusedNotificationTarget by remember { mutableStateOf<NotificationNavigationTarget?>(null) }
+    val notificationFocusKey = focusedNotificationTarget?.entityId
+    val notificationWheelCodes = remember(focusedNotificationTarget?.subId) {
+        focusedNotificationTarget?.subId.orEmpty().split(",").filter { it.isNotBlank() }.toSet()
+    }
+    LaunchedEffect(notificationTarget?.requestId) {
+        val target = notificationTarget ?: return@LaunchedEffect
+        focusedNotificationTarget = target
+        val sectionIndex = when (target.entityId) {
+            "tpms" -> 1
+            "lighting" -> 2
+            else -> 0
+        }
+        notificationListState.animateScrollToItem(sectionIndex)
+        onNotificationTargetConsumed()
+    }
 
     val onLabel = when (lang) {
         AppLanguage.AR -> "مفعّل"
@@ -165,7 +187,15 @@ fun VehicleDetailsScreen(
                     CockpitStatusPill(
                         label = doorSummary,
                         color = doorColor,
-                        modifier = Modifier.weight(1f).semantics(mergeDescendants = true) {}.testTag("vehicle_doors_summary")
+                        modifier = Modifier.weight(1f)
+                            .then(
+                                if (notificationFocusKey == "doors") {
+                                    Modifier.border(2.dp, MaterialTheme.colorScheme.primary, RoundedCornerShape(14.dp))
+                                        .padding(2.dp)
+                                } else Modifier
+                            )
+                            .semantics(mergeDescendants = true) {}
+                            .testTag("vehicle_doors_summary")
                     )
                     val beltValue = vehicleState.driverSeatbelt.value
                     val beltStatus = vehicleState.driverSeatbelt.status
@@ -189,7 +219,15 @@ fun VehicleDetailsScreen(
                     CockpitStatusPill(
                         label = beltShort,
                         color = beltColor,
-                        modifier = Modifier.weight(1f).semantics(mergeDescendants = true) {}.testTag("vehicle_seatbelt_summary")
+                        modifier = Modifier.weight(1f)
+                            .then(
+                                if (notificationFocusKey == "seatbelt") {
+                                    Modifier.border(2.dp, MaterialTheme.colorScheme.primary, RoundedCornerShape(14.dp))
+                                        .padding(2.dp)
+                                } else Modifier
+                            )
+                            .semantics(mergeDescendants = true) {}
+                            .testTag("vehicle_seatbelt_summary")
                     )
                 }
 
@@ -252,11 +290,18 @@ fun VehicleDetailsScreen(
                 .weight(1.28f)
                 .fillMaxHeight()
                 .testTag("vehicle_information_list"),
+            state = notificationListState,
             verticalArrangement = Arrangement.spacedBy(metrics.sectionGap)
         ) {
             item {
                 CockpitGlassCard(
-                    modifier = Modifier.fillMaxWidth().testTag("vehicle_status_card"),
+                    modifier = Modifier.fillMaxWidth()
+                        .testTag("vehicle_status_card")
+                        .then(
+                            if (notificationFocusKey in setOf("doors", "seatbelt", "transmission", "handbrake", "remote_key", "speed")) {
+                                Modifier.border(2.dp, MaterialTheme.colorScheme.primary, RoundedCornerShape(12.dp))
+                            } else Modifier
+                        ),
                     contentPadding = metrics.cardPadding
                 ) {
                     CockpitSectionHeader(
@@ -485,7 +530,13 @@ fun VehicleDetailsScreen(
                     else -> CockpitColors.StatusMuted
                 }
                 CockpitGlassCard(
-                    modifier = Modifier.fillMaxWidth().testTag("vehicle_tpms_card"),
+                    modifier = Modifier.fillMaxWidth()
+                        .testTag("vehicle_tpms_card")
+                        .then(
+                            if (notificationFocusKey == "tpms") {
+                                Modifier.border(2.dp, MaterialTheme.colorScheme.primary, RoundedCornerShape(12.dp))
+                            } else Modifier
+                        ),
                     contentPadding = metrics.cardPadding
                 ) {
                     CockpitSectionHeader(title = strings.tpmsTitle, badge = tpmsBadge, badgeColor = tpmsBadgeColor)
@@ -522,12 +573,12 @@ fun VehicleDetailsScreen(
                         val rr = vehicleState.tpms.wheels.firstOrNull { it.position == WheelPosition.RR }
                         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                fl?.let { TpmsDetailCard(it, settings, strings, Modifier.weight(1f)) }
-                                fr?.let { TpmsDetailCard(it, settings, strings, Modifier.weight(1f)) }
+                                fl?.let { TpmsDetailCard(it, settings, strings, Modifier.weight(1f), highlighted = it.position.name in notificationWheelCodes) }
+                                fr?.let { TpmsDetailCard(it, settings, strings, Modifier.weight(1f), highlighted = it.position.name in notificationWheelCodes) }
                             }
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                rl?.let { TpmsDetailCard(it, settings, strings, Modifier.weight(1f)) }
-                                rr?.let { TpmsDetailCard(it, settings, strings, Modifier.weight(1f)) }
+                                rl?.let { TpmsDetailCard(it, settings, strings, Modifier.weight(1f), highlighted = it.position.name in notificationWheelCodes) }
+                                rr?.let { TpmsDetailCard(it, settings, strings, Modifier.weight(1f), highlighted = it.position.name in notificationWheelCodes) }
                             }
                         }
                     }
@@ -537,7 +588,13 @@ fun VehicleDetailsScreen(
 
             item {
                 CockpitGlassCard(
-                    modifier = Modifier.fillMaxWidth().testTag("vehicle_lighting_card"),
+                    modifier = Modifier.fillMaxWidth()
+                        .testTag("vehicle_lighting_card")
+                        .then(
+                            if (notificationFocusKey == "lighting") {
+                                Modifier.border(2.dp, MaterialTheme.colorScheme.primary, RoundedCornerShape(12.dp))
+                            } else Modifier
+                        ),
                     contentPadding = metrics.cardPadding
                 ) {
                     val l = vehicleState.lights
@@ -729,7 +786,8 @@ private fun TpmsDetailCard(
     wheel: TpmsWheelState,
     settings: LauncherSettings,
     strings: CockpitStrings,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    highlighted: Boolean = false
 ) {
     val lang = settings.language
     val wheelLabel = when (lang) {
@@ -773,7 +831,11 @@ private fun TpmsDetailCard(
         modifier = modifier
             .clip(RoundedCornerShape(11.dp))
             .background(col.copy(alpha = 0.10f))
-            .border(1.dp, col.copy(alpha = 0.45f), RoundedCornerShape(11.dp))
+            .border(
+                if (highlighted) 2.dp else 1.dp,
+                if (highlighted) MaterialTheme.colorScheme.primary else col.copy(alpha = 0.45f),
+                RoundedCornerShape(11.dp)
+            )
             .padding(horizontal = 9.dp, vertical = 7.dp),
         verticalArrangement = Arrangement.spacedBy(2.dp)
     ) {

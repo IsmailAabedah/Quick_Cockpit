@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -72,6 +73,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import com.example.NotificationNavigationTarget
 import com.example.data.FuelLogEntity
 import com.example.data.FuelAnalyticsCalculator
 import com.example.data.FuelConsumptionReading
@@ -138,9 +140,14 @@ fun TripAndMaintenanceScreen(
     onCreateMaintenanceBackup: () -> Unit,
     onSyncMaintenanceBackup: () -> Unit,
     onRestoreMaintenanceBackup: () -> Unit,
+    notificationTarget: NotificationNavigationTarget? = null,
+    onNotificationTargetConsumed: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     var selectedTab by remember { mutableIntStateOf(0) } // 0=Trips, 1=Fuel, 2=Maintenance, 3=TPMS history
+    LaunchedEffect(notificationTarget?.requestId) {
+        if (notificationTarget != null) selectedTab = 2
+    }
     val metrics = LocalCockpitMetrics.current
 
     val currentOdoKm = MaintenanceSchedulePolicy.resolveCurrentOdometerKm(
@@ -225,7 +232,9 @@ fun TripAndMaintenanceScreen(
                     onAddCustomItem = onAddCustomMaintenance,
                     onCreateBackup = onCreateMaintenanceBackup,
                     onSyncBackup = onSyncMaintenanceBackup,
-                    onRestoreBackup = onRestoreMaintenanceBackup
+                    onRestoreBackup = onRestoreMaintenanceBackup,
+                    notificationTarget = notificationTarget,
+                    onNotificationTargetConsumed = onNotificationTargetConsumed
                 )
                 else -> TpmsHistoryTab(
                     history = tpmsHistory,
@@ -1503,7 +1512,9 @@ private fun MaintenanceTab(
     onAddCustomItem: (String, Int?, Int?) -> Unit,
     onCreateBackup: () -> Unit,
     onSyncBackup: () -> Unit,
-    onRestoreBackup: () -> Unit
+    onRestoreBackup: () -> Unit,
+    notificationTarget: NotificationNavigationTarget? = null,
+    onNotificationTargetConsumed: () -> Unit = {}
 ) {
     val lang = settings.language
     var editingItem by remember { mutableStateOf<MaintenanceEntity?>(null) }
@@ -1520,6 +1531,26 @@ private fun MaintenanceTab(
     var customTitleText by remember { mutableStateOf("") }
     var customIntervalKmText by remember { mutableStateOf("") }
     var customIntervalDaysText by remember { mutableStateOf("") }
+    val maintenanceListState = rememberLazyListState()
+    var focusedNotificationTarget by remember { mutableStateOf<NotificationNavigationTarget?>(null) }
+
+    LaunchedEffect(notificationTarget?.requestId, items, factoryReminders) {
+        val target = notificationTarget ?: return@LaunchedEffect
+        focusedNotificationTarget = target
+        when (target.subId) {
+            "factory_reminder" -> maintenanceListState.animateScrollToItem(2)
+            "maintenance_backup" -> maintenanceListState.animateScrollToItem(1)
+            "maintenance_item" -> {
+                // Room StateFlow starts with an empty list. Do not consume the deep link until
+                // the persisted maintenance items have been delivered.
+                if (items.isEmpty()) return@LaunchedEffect
+                val itemIndex = items.indexOfFirst { it.id.toString() == target.entityId }
+                maintenanceListState.animateScrollToItem(if (itemIndex >= 0) 3 + itemIndex else 0)
+            }
+            else -> maintenanceListState.animateScrollToItem(0)
+        }
+        onNotificationTargetConsumed()
+    }
 
     LaunchedEffect(Unit) {
         while (true) {
@@ -1570,6 +1601,7 @@ private fun MaintenanceTab(
 
     LazyColumn(
         modifier = Modifier.fillMaxSize().testTag("maintenance_content_list"),
+        state = maintenanceListState,
         verticalArrangement = Arrangement.spacedBy(8.dp),
         contentPadding = PaddingValues(bottom = 8.dp)
     ) {
@@ -1613,7 +1645,11 @@ private fun MaintenanceTab(
         item {
             CockpitGlassCard(
                 contentPadding = 8.dp,
-                modifier = Modifier.testTag("maintenance_backup_panel")
+                modifier = Modifier.testTag("maintenance_backup_panel").then(
+                    if (focusedNotificationTarget?.subId == "maintenance_backup") {
+                        Modifier.border(2.dp, MaterialTheme.colorScheme.primary, RoundedCornerShape(12.dp))
+                    } else Modifier
+                )
             ) {
                 Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
                     Row(
@@ -1778,7 +1814,12 @@ private fun MaintenanceTab(
                                 }
                             } ?: strings.unavailable
                             Row(
-                                modifier = Modifier.fillMaxWidth(),
+                                modifier = Modifier.fillMaxWidth().then(
+                                    if (focusedNotificationTarget?.let {
+                                        it.subId == "factory_reminder" && it.entityId == reminder.key
+                                    } == true) Modifier.border(1.5.dp, MaterialTheme.colorScheme.primary, RoundedCornerShape(9.dp)).padding(4.dp)
+                                    else Modifier
+                                ),
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
@@ -1886,7 +1927,14 @@ private fun MaintenanceTab(
                 }.joinToString(" • ")
             }
             CockpitGlassCard(
-                modifier = Modifier.fillMaxWidth().testTag("maintenance_item_${item.id}"),
+                modifier = Modifier.fillMaxWidth()
+                    .testTag("maintenance_item_${item.id}")
+                    .then(
+                        if (focusedNotificationTarget?.let {
+                            it.subId == "maintenance_item" && it.entityId == item.id.toString()
+                        } == true) Modifier.border(2.dp, MaterialTheme.colorScheme.primary, RoundedCornerShape(12.dp))
+                        else Modifier
+                    ),
                 accentColor = if (schedule.isDueSoon) statusColor else null,
                 contentPadding = 7.dp
             ) {

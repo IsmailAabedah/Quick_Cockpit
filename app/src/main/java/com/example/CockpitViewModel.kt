@@ -12,6 +12,7 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.alerts.ArabicAudioClip
 import com.example.data.MaintenanceEntity
+import com.example.data.NotificationEventEntity
 import com.example.data.RadioFavoriteEntity
 import com.example.media.BluetoothMusicCommand
 import com.example.media.PhoneFavorite
@@ -54,8 +55,16 @@ enum class CockpitRoute {
     TRIP_MAINTENANCE,
     PHONE,
     SETTINGS,
-    DIAGNOSTICS
+    DIAGNOSTICS,
+    NOTIFICATION_CENTER
 }
+
+data class NotificationNavigationTarget(
+    val requestId: Long,
+    val route: CockpitRoute,
+    val entityId: String?,
+    val subId: String?
+)
 
 class CockpitViewModel(application: Application) : AndroidViewModel(application) {
     private val app = application as QuickCockpitApplication
@@ -83,7 +92,7 @@ class CockpitViewModel(application: Application) : AndroidViewModel(application)
     val maintenanceBackupStatus = app.maintenanceRepository.backupStatus
     val factoryReminders = app.maintenanceRepository.factoryReminders
     val activeAlerts = app.alertEngine.activeAlerts
-    val alertHistory = db.alertHistoryDao().observeRecent().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+    val notificationEvents = app.notificationEventRepository.events.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
     val radioFavorites = db.radioFavoriteDao().observeAll().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
     private val _phoneFavorites = MutableStateFlow(app.phoneFavoritesStore.load())
     val phoneFavorites: StateFlow<List<PhoneFavorite>> = _phoneFavorites.asStateFlow()
@@ -105,6 +114,10 @@ class CockpitViewModel(application: Application) : AndroidViewModel(application)
 
     private val _currentRoute = MutableStateFlow(CockpitRoute.DASHBOARD)
     val currentRoute: StateFlow<CockpitRoute> = _currentRoute.asStateFlow()
+
+    private val _notificationTarget = MutableStateFlow<NotificationNavigationTarget?>(null)
+    val notificationTarget: StateFlow<NotificationNavigationTarget?> = _notificationTarget.asStateFlow()
+    private var nextNotificationTargetRequestId = 1L
 
     private val _forceUsbMediaTab = MutableStateFlow(false)
     val forceUsbMediaTab: StateFlow<Boolean> = _forceUsbMediaTab.asStateFlow()
@@ -233,10 +246,82 @@ class CockpitViewModel(application: Application) : AndroidViewModel(application)
 
     fun navigateTo(route: CockpitRoute) {
         _screensaverVisible.value = false
+        _notificationTarget.value = null
         if (route != CockpitRoute.MEDIA) _forceUsbMediaTab.value = false
         _currentRoute.value = route
         if (route == CockpitRoute.PHONE) {
             viewModelScope.launch { app.phoneIntegrationRepository.probeProviders() }
+        }
+    }
+
+    /**
+     * The top-bar bell is intentionally the only in-app return path from notification details.
+     * The notification list/filter/scroll state lives above route content and remains untouched.
+     */
+    fun handleNotificationBellClick() {
+        _screensaverVisible.value = false
+        _notificationTarget.value = null
+        _forceUsbMediaTab.value = false
+        _currentRoute.value = CockpitRoute.NOTIFICATION_CENTER
+    }
+
+    fun openNotificationTarget(event: NotificationEventEntity) {
+        viewModelScope.launch(Dispatchers.IO) {
+            runCatching { app.notificationEventRepository.markRead(event.id) }
+        }
+        val targetRoute = when (event.targetRoute) {
+            "DASHBOARD" -> CockpitRoute.DASHBOARD
+            "TRIP_MAINTENANCE" -> CockpitRoute.TRIP_MAINTENANCE
+            "DIAGNOSTICS" -> CockpitRoute.DIAGNOSTICS
+            else -> CockpitRoute.VEHICLE_DETAILS
+        }
+        _screensaverVisible.value = false
+        _forceUsbMediaTab.value = false
+        _notificationTarget.value = if (
+            targetRoute == CockpitRoute.VEHICLE_DETAILS || targetRoute == CockpitRoute.TRIP_MAINTENANCE
+        ) {
+            NotificationNavigationTarget(
+                requestId = nextNotificationTargetRequestId++,
+                route = targetRoute,
+                entityId = event.targetEntityId,
+                subId = event.targetSubId
+            )
+        } else null
+        _currentRoute.value = targetRoute
+        if (targetRoute == CockpitRoute.PHONE) {
+            viewModelScope.launch { app.phoneIntegrationRepository.probeProviders() }
+        }
+    }
+
+    fun openExternalNotificationTarget(
+        route: CockpitRoute,
+        entityId: String?,
+        subId: String?,
+        eventKey: String?
+    ) {
+        if (!eventKey.isNullOrBlank()) {
+            viewModelScope.launch(Dispatchers.IO) {
+                runCatching { app.notificationEventRepository.markReadByKey(eventKey) }
+            }
+        }
+        _screensaverVisible.value = false
+        _forceUsbMediaTab.value = false
+        _notificationTarget.value = if (
+            route == CockpitRoute.VEHICLE_DETAILS || route == CockpitRoute.TRIP_MAINTENANCE
+        ) {
+            NotificationNavigationTarget(
+                requestId = nextNotificationTargetRequestId++,
+                route = route,
+                entityId = entityId,
+                subId = subId
+            )
+        } else null
+        _currentRoute.value = route
+    }
+
+    fun consumeNotificationTarget(requestId: Long) {
+        if (_notificationTarget.value?.requestId == requestId) {
+            _notificationTarget.value = null
         }
     }
 
@@ -557,7 +642,10 @@ class CockpitViewModel(application: Application) : AndroidViewModel(application)
     }
 
     fun clearAlertHistory() {
-        viewModelScope.launch(Dispatchers.IO) { db.alertHistoryDao().clearAll() }
+        // Keep active notifications intact; this legacy settings action clears only the archive.
+        viewModelScope.launch(Dispatchers.IO) {
+            runCatching { app.notificationEventRepository.clearHistory() }
+        }
     }
 
     // Connectivity quick actions

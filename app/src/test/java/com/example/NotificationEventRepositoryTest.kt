@@ -235,7 +235,12 @@ class NotificationEventRepositoryTest {
             vehicle = VehicleState(),
             nowMs = 1_000L
         )
-        repository.finishEvent("vehicle:DOOR_FL_OPEN", "RESOLVED", 5_000L)
+        // Simulate a newer terminal state written by the independent persistence path,
+        // without advancing this repository instance's AlertEngine snapshot watermark.
+        val stored = database.notificationEventDao().observeAll().first().single()
+        database.notificationEventDao().update(
+            stored.copy(status = "RESOLVED", resolvedAtMs = 5_000L, lastUpdatedAtMs = 5_000L)
+        )
 
         repository.syncVehicleAlerts(
             alerts = listOf(alert.copy(message = "Stale door-open snapshot", triggeredAtMs = 4_000L)),

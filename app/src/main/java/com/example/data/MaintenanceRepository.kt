@@ -220,6 +220,7 @@ class MaintenanceRepository(
                             title = title,
                             message = buildReminderBody(status, AppLanguage.AR),
                             source = if (dueFactory) "FACTORY_SETTINGS+MAINTENANCE_LEDGER" else "MAINTENANCE_LEDGER",
+                            severity = if (status.isOverdue) "WARNING" else "INFO",
                             targetEntityId = dueOwner.id.toString(),
                             targetSubId = "maintenance_item",
                             nowMs = nowMs
@@ -238,6 +239,7 @@ class MaintenanceRepository(
                             title = labelKey,
                             message = body,
                             source = "FACTORY_SETTINGS",
+                            severity = if (remaining <= 0) "WARNING" else "INFO",
                             targetEntityId = systemKey,
                             targetSubId = "factory_reminder",
                             nowMs = nowMs
@@ -374,6 +376,7 @@ class MaintenanceRepository(
                         title = title,
                         message = buildReminderBody(status, language),
                         source = "MAINTENANCE_LEDGER",
+                        severity = if (status.isOverdue) "WARNING" else "INFO",
                         targetEntityId = item.id.toString(),
                         targetSubId = "maintenance_item",
                         nowMs = nowMs

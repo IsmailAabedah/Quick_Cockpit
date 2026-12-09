@@ -1532,14 +1532,18 @@ private fun MaintenanceTab(
     var customIntervalKmText by remember { mutableStateOf("") }
     var customIntervalDaysText by remember { mutableStateOf("") }
     val maintenanceListState = rememberLazyListState()
+    var focusedNotificationTarget by remember { mutableStateOf<NotificationNavigationTarget?>(null) }
 
     LaunchedEffect(notificationTarget?.requestId, items, factoryReminders) {
         val target = notificationTarget ?: return@LaunchedEffect
-        if (target.subId == "factory_reminder") {
-            maintenanceListState.animateScrollToItem(2)
-        } else {
-            val itemIndex = items.indexOfFirst { it.id.toString() == target.entityId }
-            maintenanceListState.animateScrollToItem(if (itemIndex >= 0) 3 + itemIndex else 0)
+        focusedNotificationTarget = target
+        when (target.subId) {
+            "factory_reminder" -> maintenanceListState.animateScrollToItem(2)
+            "maintenance_backup" -> maintenanceListState.animateScrollToItem(1)
+            else -> {
+                val itemIndex = items.indexOfFirst { it.id.toString() == target.entityId }
+                maintenanceListState.animateScrollToItem(if (itemIndex >= 0) 3 + itemIndex else 0)
+            }
         }
         onNotificationTargetConsumed()
     }
@@ -1637,7 +1641,11 @@ private fun MaintenanceTab(
         item {
             CockpitGlassCard(
                 contentPadding = 8.dp,
-                modifier = Modifier.testTag("maintenance_backup_panel")
+                modifier = Modifier.testTag("maintenance_backup_panel").then(
+                    if (focusedNotificationTarget?.subId == "maintenance_backup") {
+                        Modifier.border(2.dp, MaterialTheme.colorScheme.primary, RoundedCornerShape(12.dp))
+                    } else Modifier
+                )
             ) {
                 Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
                     Row(
@@ -1803,8 +1811,8 @@ private fun MaintenanceTab(
                             } ?: strings.unavailable
                             Row(
                                 modifier = Modifier.fillMaxWidth().then(
-                                    if (notificationTarget?.subId == "factory_reminder" &&
-                                        notificationTarget.entityId == reminder.key
+                                    if (focusedNotificationTarget?.subId == "factory_reminder" &&
+                                        focusedNotificationTarget.entityId == reminder.key
                                     ) Modifier.border(1.5.dp, MaterialTheme.colorScheme.primary, RoundedCornerShape(9.dp)).padding(4.dp)
                                     else Modifier
                                 ),
@@ -1918,8 +1926,8 @@ private fun MaintenanceTab(
                 modifier = Modifier.fillMaxWidth()
                     .testTag("maintenance_item_${item.id}")
                     .then(
-                        if (notificationTarget?.subId == "maintenance_item" &&
-                            notificationTarget.entityId == item.id.toString()
+                        if (focusedNotificationTarget?.subId == "maintenance_item" &&
+                            focusedNotificationTarget.entityId == item.id.toString()
                         ) Modifier.border(2.dp, MaterialTheme.colorScheme.primary, RoundedCornerShape(12.dp))
                         else Modifier
                     ),

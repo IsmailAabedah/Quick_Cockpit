@@ -336,7 +336,17 @@ abstract class AppDatabase : RoomDatabase() {
                         "targetRoute = CASE WHEN alertType = 'OVERSPEED' THEN 'DASHBOARD' " +
                             "WHEN alertType = 'MAINTENANCE_DUE' THEN 'TRIP_MAINTENANCE' " +
                             "ELSE 'VEHICLE_DETAILS' END, " +
-                        "targetEntityId = alertType, " +
+                        "targetEntityId = CASE " +
+                            "WHEN alertType IN ('DOOR_FL_OPEN','DOOR_FR_OPEN','DOOR_RL_OPEN','DOOR_RR_OPEN','TRUNK_OPEN','DANGEROUS_DOOR_WHILE_MOVING','DANGEROUS_TRUNK_WHILE_MOVING','ENGINE_RUNNING_DOOR_OPEN') THEN 'doors' " +
+                            "WHEN alertType IN ('DRIVER_SEATBELT_UNBUCKLED','DANGEROUS_SEATBELT_WHILE_MOVING') THEN 'seatbelt' " +
+                            "WHEN alertType LIKE 'TPMS_%' THEN 'tpms' " +
+                            "WHEN alertType = 'LIGHTS_LEFT_ON' THEN 'lighting' " +
+                            "WHEN alertType = 'MAINTENANCE_DUE' THEN 'maintenance' " +
+                            "ELSE alertType END, " +
+                        "targetSubId = CASE alertType " +
+                            "WHEN 'DOOR_FL_OPEN' THEN 'door_fl' WHEN 'DOOR_FR_OPEN' THEN 'door_fr' " +
+                            "WHEN 'DOOR_RL_OPEN' THEN 'door_rl' WHEN 'DOOR_RR_OPEN' THEN 'door_rr' " +
+                            "WHEN 'TRUNK_OPEN' THEN 'trunk' ELSE NULL END, " +
                         "details = 'Imported from legacy alert history; previous lifecycle state was not recorded.'"
                 )
                 db.execSQL("CREATE INDEX IF NOT EXISTS index_notification_events_eventKey ON notification_events(eventKey)")

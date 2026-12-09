@@ -91,7 +91,7 @@ data class NotificationEventEntity(
     @ColumnInfo(defaultValue = "0") val lastUpdatedAtMs: Long = 0L,
     val resolvedAtMs: Long? = null,
     @ColumnInfo(defaultValue = "'HISTORICAL'") val status: String = "HISTORICAL",
-    @ColumnInfo(defaultValue = "1") val isRead: Boolean = false,
+    @ColumnInfo(defaultValue = "0") val isRead: Boolean = false,
     val targetRoute: String? = null,
     val targetEntityId: String? = null,
     val targetSubId: String? = null,

@@ -50,6 +50,7 @@ data class MaintenanceBackupStatus(
 class MaintenanceRepository(
     private val context: Context,
     private val database: AppDatabase,
+    private val notificationEvents: NotificationEventRepository,
     private val scope: CoroutineScope,
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO
 ) {
@@ -62,6 +63,7 @@ class MaintenanceRepository(
     val factoryReminders: StateFlow<List<FactoryMaintenanceReminder>> = _factoryReminders.asStateFlow()
 
     private val backupPreferences = context.getSharedPreferences(BACKUP_PREFS, Context.MODE_PRIVATE)
+    private val factoryReminderAckPreferences = context.getSharedPreferences(FACTORY_ACK_PREFS, Context.MODE_PRIVATE)
     private val backupMutex = Mutex()
     private val reminderMutex = Mutex()
     private val _backupStatus = MutableStateFlow(
@@ -73,7 +75,20 @@ class MaintenanceRepository(
     val backupStatus: StateFlow<MaintenanceBackupStatus> = _backupStatus.asStateFlow()
 
     companion object {
+        /**
+         * SAF tree URI validation kept API-23 compatible. DocumentsContract.isTreeUri()
+         * is API 24+, while the app still supports API 23 devices.
+         */
+        internal fun isTreeFolderUri(uri: Uri): Boolean {
+            if (uri.scheme != "content") return false
+            val segments = uri.pathSegments
+            return segments.size >= 2 &&
+                segments[0] == "tree" &&
+                segments[1].isNotBlank()
+        }
+
         private const val BACKUP_PREFS = "maintenance_external_backup"
+        private const val FACTORY_ACK_PREFS = "factory_maintenance_notification_ack"
         private const val KEY_BACKUP_TREE_URI = "destination_tree_uri"
         private const val KEY_BACKUP_LAST_SAVED = "last_saved_at_ms"
         private const val BACKUP_FILE_PREFIX = "QuickCockpit-Maintenance-Backup-"
@@ -171,29 +186,134 @@ class MaintenanceRepository(
         }
     }
 
-    fun refreshFactoryReminders(currentOdoKm: Double?) {
-        val list = FACTORY_KEYS.mapNotNull { (sysKey, labelKey) ->
-            val raw = try {
-                Settings.System.getString(context.contentResolver, sysKey)
+    fun refreshFactoryReminders(currentOdoKm: Double?, language: AppLanguage = AppLanguage.AR) {
+        val rawValues = FACTORY_KEYS.associate { (systemKey, _) ->
+            systemKey to try {
+                Settings.System.getString(context.contentResolver, systemKey)
             } catch (_: Throwable) {
                 null
             }
-            parseFactoryMaintenanceValue(sysKey, labelKey, raw, currentOdoKm)
+        }
+        val list = FACTORY_KEYS.mapNotNull { (systemKey, labelKey) ->
+            parseFactoryMaintenanceValue(systemKey, labelKey, rawValues[systemKey], currentOdoKm)
         }
         _factoryReminders.value = list
+
+        scope.launch(ioDispatcher) {
+            reminderMutex.withLock {
+                val nowMs = System.currentTimeMillis()
+                val ownerItems = maintenanceDao.getAll()
+            FACTORY_KEYS.forEach { (systemKey, labelKey) ->
+                val rawValue = rawValues[systemKey]
+                val reminder = list.firstOrNull { it.key == systemKey }
+                val acknowledgedValue = factoryReminderAckPreferences.getString(systemKey, null)
+                if (rawValue.isNullOrBlank() || reminder == null ||
+                    (acknowledgedValue != null && acknowledgedValue != rawValue)
+                ) {
+                    factoryReminderAckPreferences.edit().remove(systemKey).apply()
+                }
+                val isAcknowledged = !rawValue.isNullOrBlank() && acknowledgedValue == rawValue
+
+                val dueFactory = !isAcknowledged &&
+                    reminder?.remainingKm?.let { it <= MaintenanceSchedulePolicy.DUE_SOON_KM } == true
+                val matchingOwner = ownerItems.firstOrNull { item ->
+                    item.customTitle.isBlank() && item.titleKey == labelKey
+                }
+                val dueOwner = matchingOwner?.takeIf { item ->
+                    MaintenanceSchedulePolicy.evaluate(item, currentOdoKm, nowMs).let {
+                        it.hasKnownSchedule && it.isDueSoon
+                    }
+                }
+
+                when {
+                    matchingOwner != null && !matchingOwner.notificationsEnabled -> {
+                        // Per-item mute applies to all reminder channels mapped to this ledger row.
+                        notificationEvents.finishEvent(
+                            "maintenance-catalog:" + labelKey,
+                            "CANCELLED",
+                            nowMs
+                        )
+                        cancelReminderNotification(matchingOwner.id)
+                    }
+                    dueOwner != null -> {
+                        val status = MaintenanceSchedulePolicy.evaluate(dueOwner, currentOdoKm, nowMs)
+                        notificationEvents.upsertMaintenanceReminder(
+                            eventKey = "maintenance-catalog:" + labelKey,
+                            eventType = "MAINTENANCE_LEDGER_DUE",
+                            title = labelKey,
+                            message = buildReminderBody(status, language),
+                            source = if (dueFactory) "FACTORY_SETTINGS+MAINTENANCE_LEDGER" else "MAINTENANCE_LEDGER",
+                            targetEntityId = dueOwner.id.toString(),
+                            targetSubId = "maintenance_item",
+                            nowMs = nowMs
+                        )
+                    }
+                    dueFactory -> {
+                        val remaining = reminder?.remainingKm ?: return@forEach
+                        val body = when (language) {
+                            AppLanguage.AR -> if (remaining <= 0) {
+                                "متأخرة " + kotlin.math.abs(remaining) + " كم"
+                            } else {
+                                "متبقي " + remaining + " كم على موعد الصيانة"
+                            }
+                            AppLanguage.EN -> if (remaining <= 0) {
+                                "Overdue by " + kotlin.math.abs(remaining) + " km"
+                            } else {
+                                remaining.toString() + " km remaining until service"
+                            }
+                            AppLanguage.FA -> if (remaining <= 0) {
+                                kotlin.math.abs(remaining).toString() + " کیلومتر از موعد سرویس گذشته است"
+                            } else {
+                                remaining.toString() + " کیلومتر تا سرویس باقی مانده است"
+                            }
+                        }
+                        notificationEvents.upsertMaintenanceReminder(
+                            eventKey = "maintenance-catalog:" + labelKey,
+                            eventType = "FACTORY_MAINTENANCE_DUE",
+                            title = labelKey,
+                            message = body,
+                            source = "FACTORY_SETTINGS",
+                            targetEntityId = systemKey,
+                            targetSubId = "factory_reminder",
+                            nowMs = nowMs
+                        )
+                    }
+                    reminder == null || (reminder.remainingKm != null && reminder.remainingKm > MaintenanceSchedulePolicy.DUE_SOON_KM) || isAcknowledged -> {
+                        notificationEvents.finishEvent(
+                            "maintenance-catalog:" + labelKey,
+                            if (reminder == null) "CANCELLED" else "RESOLVED",
+                            nowMs
+                        )
+                    }
+                    // A reminder exists but its odometer value is unavailable. Keep its current event state.
+                }
+            }
+            }
+        }
     }
 
     suspend fun updateItem(item: MaintenanceEntity) {
-        val previous = maintenanceDao.getById(item.id)
-        val scheduleChanged = previous != null && (
-            previous.intervalKm != item.intervalKm ||
-                previous.intervalDays != item.intervalDays ||
-                previous.lastServiceOdoKm != item.lastServiceOdoKm ||
-                previous.lastServiceDateMs != item.lastServiceDateMs
-            )
-        val updated = if (scheduleChanged) item.copy(lastNotificationCycleKey = null) else item
-        maintenanceDao.update(updated)
-        if (!updated.notificationsEnabled) cancelReminderNotification(updated.id)
+        reminderMutex.withLock {
+            val previous = maintenanceDao.getById(item.id)
+            val scheduleChanged = previous != null && (
+                previous.intervalKm != item.intervalKm ||
+                    previous.intervalDays != item.intervalDays ||
+                    previous.lastServiceOdoKm != item.lastServiceOdoKm ||
+                    previous.lastServiceDateMs != item.lastServiceDateMs
+                )
+            val updated = if (scheduleChanged) item.copy(lastNotificationCycleKey = null) else item
+            maintenanceDao.update(updated)
+
+            val previousEventKey = previous?.let(::maintenanceEventKey)
+            val updatedEventKey = maintenanceEventKey(updated)
+            if (previousEventKey != null && previousEventKey != updatedEventKey) {
+                notificationEvents.finishEvent(previousEventKey, "CANCELLED")
+            }
+            if (!updated.notificationsEnabled) {
+                cancelReminderNotification(updated.id)
+                notificationEvents.finishEvent(updatedEventKey, "CANCELLED")
+            }
+        }
         scheduleAutoBackup()
     }
 
@@ -233,41 +353,85 @@ class MaintenanceRepository(
         val title = item.customTitle.ifBlank {
             LocalizedStrings.get(AppLanguage.AR).maintNames[item.titleKey] ?: item.titleKey
         }
-        database.withTransaction {
-            maintenanceDao.update(
-                item.copy(
-                    lastServiceOdoKm = odometerKm ?: item.lastServiceOdoKm,
-                    lastServiceDateMs = servicedAt,
-                    lastNotificationCycleKey = null
+        reminderMutex.withLock {
+            database.withTransaction {
+                maintenanceDao.update(
+                    item.copy(
+                        lastServiceOdoKm = odometerKm ?: item.lastServiceOdoKm,
+                        lastServiceDateMs = servicedAt,
+                        lastNotificationCycleKey = null
+                    )
                 )
-            )
-            historyDao.insert(
-                MaintenanceHistoryEntity(
-                    maintenanceItemId = item.id,
-                    titleSnapshot = title,
-                    servicedAtMs = servicedAt,
-                    odometerKm = odometerKm,
-                    cost = cost,
-                    workshop = workshop.trim().take(120),
-                    notes = notes.trim().take(1000)
+                historyDao.insert(
+                    MaintenanceHistoryEntity(
+                        maintenanceItemId = item.id,
+                        titleSnapshot = title,
+                        servicedAtMs = servicedAt,
+                        odometerKm = odometerKm,
+                        cost = cost,
+                        workshop = workshop.trim().take(120),
+                        notes = notes.trim().take(1000)
+                    )
                 )
-            )
+            }
+            cancelReminderNotification(item.id)
+            if (item.customTitle.isBlank()) {
+                FACTORY_KEYS.filter { it.second == item.titleKey }.forEach { (systemKey, _) ->
+                    val currentFactoryValue = runCatching {
+                        Settings.System.getString(context.contentResolver, systemKey)
+                    }.getOrNull()
+                    if (!currentFactoryValue.isNullOrBlank()) {
+                        factoryReminderAckPreferences.edit().putString(systemKey, currentFactoryValue).apply()
+                    }
+                }
+            }
+            notificationEvents.finishEvent(maintenanceEventKey(item), "RESOLVED")
         }
-        cancelReminderNotification(item.id)
         scheduleAutoBackup()
     }
 
     fun evaluateReminders(currentOdoKm: Double?, language: AppLanguage) {
+        refreshFactoryReminders(currentOdoKm, language)
         scope.launch(ioDispatcher) {
             reminderMutex.withLock {
                 val nowMs = System.currentTimeMillis()
                 val allItems = maintenanceDao.getAll()
                 allItems.forEach { item ->
-                    val status = MaintenanceSchedulePolicy.evaluate(item, currentOdoKm, nowMs)
-                    if (!item.notificationsEnabled || !status.hasKnownSchedule || !status.isDueSoon) {
+                    if (!item.notificationsEnabled) {
+                        notificationEvents.finishEvent(maintenanceEventKey(item), "CANCELLED", nowMs)
                         cancelReminderNotification(item.id)
                         return@forEach
                     }
+                    val status = MaintenanceSchedulePolicy.evaluate(item, currentOdoKm, nowMs)
+                    if (!status.hasKnownSchedule) {
+                        val factoryStillDue = item.customTitle.isBlank() &&
+                            isFactoryReminderDueForCenter(item.titleKey)
+                        if (!factoryStillDue && item.intervalKm == null && item.intervalDays == null) {
+                            notificationEvents.finishEvent(maintenanceEventKey(item), "CANCELLED", nowMs)
+                        }
+                        cancelReminderNotification(item.id)
+                        return@forEach
+                    }
+                    if (!status.isDueSoon) {
+                        val factoryStillDue = item.customTitle.isBlank() &&
+                            isFactoryReminderDueForCenter(item.titleKey)
+                        if (!factoryStillDue) {
+                            notificationEvents.finishEvent(maintenanceEventKey(item), "RESOLVED", nowMs)
+                        }
+                        cancelReminderNotification(item.id)
+                        return@forEach
+                    }
+                    val title = item.customTitle.ifBlank { item.titleKey }
+                    notificationEvents.upsertMaintenanceReminder(
+                        eventKey = maintenanceEventKey(item),
+                        eventType = "MAINTENANCE_LEDGER_DUE",
+                        title = title,
+                        message = buildReminderBody(status, language),
+                        source = "MAINTENANCE_LEDGER",
+                        targetEntityId = item.id.toString(),
+                        targetSubId = "maintenance_item",
+                        nowMs = nowMs
+                    )
                     val cycleKey = buildString {
                         append(item.lastServiceDateMs ?: 0L)
                         append('|')
@@ -324,6 +488,8 @@ class MaintenanceRepository(
         val launchIntent = Intent(context, MainActivity::class.java).apply {
             flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
             putExtra(MainActivity.EXTRA_OPEN_MAINTENANCE, true)
+            putExtra(MainActivity.EXTRA_MAINTENANCE_ITEM_ID, item.id)
+            putExtra(MainActivity.EXTRA_NOTIFICATION_EVENT_KEY, maintenanceEventKey(item))
         }
         val pendingFlags = PendingIntent.FLAG_UPDATE_CURRENT or
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) PendingIntent.FLAG_IMMUTABLE else 0
@@ -387,6 +553,24 @@ class MaintenanceRepository(
         }
     }
 
+    private fun isFactoryReminderDueForCenter(labelKey: String): Boolean {
+        val source = FACTORY_KEYS.firstOrNull { it.second == labelKey } ?: return false
+        val (systemKey, _) = source
+        val reminder = _factoryReminders.value.firstOrNull { it.key == systemKey } ?: return false
+        val remaining = reminder.remainingKm ?: return false
+        val currentRaw = runCatching {
+            Settings.System.getString(context.contentResolver, systemKey)
+        }.getOrNull()
+        val acknowledgedRaw = factoryReminderAckPreferences.getString(systemKey, null)
+        return remaining <= MaintenanceSchedulePolicy.DUE_SOON_KM &&
+            !currentRaw.isNullOrBlank() &&
+            currentRaw != acknowledgedRaw
+    }
+
+    private fun maintenanceEventKey(item: MaintenanceEntity): String =
+        if (item.customTitle.isBlank()) "maintenance-catalog:" + item.titleKey
+        else "maintenance:" + item.id
+
     private fun notificationId(itemId: Long): Int =
         (NOTIFICATION_ID_BASE.toLong() + itemId.coerceAtLeast(0L)).coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
 
@@ -406,7 +590,7 @@ class MaintenanceRepository(
     }
 
     suspend fun configureAutoBackup(uri: Uri) {
-        require(uri.scheme == "content" && DocumentsContract.isTreeUri(uri)) {
+        require(isTreeFolderUri(uri)) {
             "Choose a folder using the system folder picker"
         }
         val treeDocumentId = DocumentsContract.getTreeDocumentId(uri)
@@ -509,6 +693,10 @@ class MaintenanceRepository(
             )
         }
         require(restoredItems.map { it.id }.distinct().size == restoredItems.size) { "Duplicate maintenance item IDs" }
+        val restoredEventKeys = restoredItems.map(::maintenanceEventKey)
+        require(restoredEventKeys.distinct().size == restoredEventKeys.size) {
+            "Duplicate maintenance reminder keys"
+        }
 
         val itemIds = restoredItems.map { it.id }.toSet()
         val restoredHistory = mutableListOf<MaintenanceHistoryEntity>()
@@ -536,12 +724,33 @@ class MaintenanceRepository(
         }
         require(restoredHistory.map { it.id }.distinct().size == restoredHistory.size) { "Duplicate history IDs" }
 
-        database.withTransaction {
-            maintenanceDao.deleteAll()
-            historyDao.deleteAll()
-            maintenanceDao.insertAll(restoredItems)
-            historyDao.insertAll(restoredHistory)
+        reminderMutex.withLock {
+            val previousItems = maintenanceDao.getAll()
+            database.withTransaction {
+                maintenanceDao.deleteAll()
+                historyDao.deleteAll()
+                maintenanceDao.insertAll(restoredItems)
+                historyDao.insertAll(restoredHistory)
+            }
+
+            val eventTargets = restoredItems.associate { maintenanceEventKey(it) to it.id.toString() }
+            val eventTitles = restoredItems.associate { item ->
+                maintenanceEventKey(item) to item.customTitle.ifBlank { item.titleKey }
+            }
+            val mutedEventKeys = restoredItems
+                .filterNot { it.notificationsEnabled }
+                .mapTo(mutableSetOf(), ::maintenanceEventKey)
+            notificationEvents.reconcileMaintenanceEvents(
+                validEventTargets = eventTargets,
+                mutedEventKeys = mutedEventKeys,
+                validEventTitles = eventTitles,
+                nowMs = System.currentTimeMillis()
+            )
+            // A restored ID can refer to a different row now. Remove stale OS notifications for
+            // both the replaced and restored IDs; normal evaluation reposts only valid reminders.
+            (previousItems + restoredItems).map { it.id }.distinct().forEach(::cancelReminderNotification)
         }
+
         refreshBackupStatusFromPreferences()
         scheduleAutoBackup()
     }
@@ -616,12 +825,28 @@ class MaintenanceRepository(
                 pruneOldBackupSnapshots(treeUri, treeDocumentId)
                 backupPreferences.edit().putLong(KEY_BACKUP_LAST_SAVED, now).apply()
                 _backupStatus.value = MaintenanceBackupStatus(isConfigured = true, lastSavedAtMs = now)
+                runCatching {
+                    notificationEvents.finishEvent("system:maintenance-backup", "RESOLVED", now)
+                }
             } catch (t: Throwable) {
                 _backupStatus.value = MaintenanceBackupStatus(
                     isConfigured = true,
                     lastSavedAtMs = backupPreferences.getLong(KEY_BACKUP_LAST_SAVED, 0L).takeIf { it > 0L },
                     errorMessage = t.message ?: "Backup snapshot failed"
                 )
+                runCatching {
+                    notificationEvents.upsertSystemEvent(
+                        eventKey = "system:maintenance-backup",
+                        eventType = "MAINTENANCE_BACKUP_FAILED",
+                        title = "maintenance_backup_failed",
+                        message = "تعذر إنشاء النسخة الاحتياطية. تحقق من وسيط التخزين وصلاحية المجلد ثم أعد المحاولة.",
+                        severity = "WARNING",
+                        source = "MAINTENANCE_BACKUP",
+                        targetRoute = "TRIP_MAINTENANCE",
+                        targetEntityId = "maintenance_backup",
+                        targetSubId = "maintenance_backup"
+                    )
+                }
             }
         }
     }

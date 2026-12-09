@@ -9,6 +9,7 @@ import com.example.data.AppCatalogRepository
 import com.example.data.AppDatabase
 import com.example.data.ConnectivityRepository
 import com.example.data.MaintenanceRepository
+import com.example.data.NotificationEventRepository
 import com.example.data.NavigationRepository
 import com.example.data.PhoneFavoritesStore
 import com.example.data.SettingsRepository
@@ -41,7 +42,8 @@ class QuickCockpitApplication : Application() {
 
     val database by lazy { AppDatabase.getInstance(this) }
     val diagnostics by lazy { DiagnosticCenter() }
-    val settingsRepository by lazy { SettingsRepository(this, appScope) }
+    // DataStore migration and snapshot collection belong on the repository's IO scope, not the UI scope.
+    val settingsRepository by lazy { SettingsRepository(this) }
     val phoneFavoritesStore by lazy { PhoneFavoritesStore(this) }
     val navigationRepository by lazy { NavigationRepository(this) }
     val tpmsCacheStore by lazy { TpmsCacheStore(this) }
@@ -110,13 +112,16 @@ class QuickCockpitApplication : Application() {
     val tripRepository by lazy {
         TripRepository(database.tripDao(), database.fuelLogDao(), appScope)
     }
+    val notificationEventRepository by lazy {
+        NotificationEventRepository(database)
+    }
     val maintenanceRepository by lazy {
-        MaintenanceRepository(this, database, appScope)
+        MaintenanceRepository(this, database, notificationEventRepository, appScope)
     }
     val weatherRepository by lazy { WeatherRepository(this) }
 
     val arabicAudioManager by lazy { ArabicAudioManager(this, appScope, diagnostics = diagnostics) }
-    val alertEngine by lazy { AlertEngine(arabicAudioManager, database.alertHistoryDao(), appScope) }
+    val alertEngine by lazy { AlertEngine(arabicAudioManager, notificationEventRepository, appScope) }
 
     override fun onCreate() {
         super.onCreate()
@@ -150,6 +155,9 @@ class QuickCockpitApplication : Application() {
         appCatalogRepository.start()
         connectivityRepository.start()
         tripRepository.start()
+        appScope.launch(Dispatchers.IO) {
+            runCatching { notificationEventRepository.pruneHistory() }
+        }
         startUsbEjectGuardService()
     }
 

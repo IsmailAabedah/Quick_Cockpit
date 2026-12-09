@@ -49,7 +49,9 @@ class VehicleSpriteCache(
     private var lastPinnedPathSignature: Int = 0
     private val inFlight = Collections.newSetFromMap(ConcurrentHashMap<String, Boolean>())
     private val decodeIdleMonitor = Object()
-    private val listeners = ConcurrentHashMap<String, MutableList<() -> Unit>>()
+    // Access is guarded by decodeIdleMonitor together with inFlight to keep API-23 compatibility
+    // and make listener registration/completion atomic for each asset path.
+    private val listeners = mutableMapOf<String, MutableList<() -> Unit>>()
     private val decoderExecutor: ExecutorService = Executors.newFixedThreadPool(4) { runnable ->
         Thread(runnable, "QuickSpriteDecode").apply { isDaemon = true }
     }
@@ -313,16 +315,16 @@ class VehicleSpriteCache(
         if (pinTarget != null) {
             pendingPins[assetPath] = pinTarget
         }
-        if (onDecoded != null) {
-            listeners.compute(assetPath) { _, existing ->
-                (existing ?: mutableListOf()).apply {
-                    if (size < 4) add(onDecoded)
+        val shouldStartDecode = synchronized(decodeIdleMonitor) {
+            if (onDecoded != null) {
+                val callbacks = listeners.getOrPut(assetPath) { mutableListOf() }
+                if (callbacks.size < MAX_LISTENERS_PER_ASSET) {
+                    callbacks.add(onDecoded)
                 }
             }
+            inFlight.add(assetPath)
         }
-        synchronized(decodeIdleMonitor) {
-            if (!inFlight.add(assetPath)) return
-        }
+        if (!shouldStartDecode) return
 
         try {
             decoderExecutor.execute {
@@ -342,26 +344,38 @@ class VehicleSpriteCache(
                 } catch (_: Throwable) {
                     pendingPins.remove(assetPath)
                 } finally {
-                    val callbacks = listeners.remove(assetPath)
-                    callbacks?.forEach { cb ->
-                        try {
-                            cb()
-                        } catch (_: Throwable) {
-                        }
-                    }
-                    synchronized(decodeIdleMonitor) {
-                        inFlight.remove(assetPath)
-                        if (inFlight.isEmpty()) decodeIdleMonitor.notifyAll()
-                    }
+                    finishDecodeRequest(assetPath)
                 }
             }
         } catch (_: RejectedExecutionException) {
             pendingPins.remove(assetPath)
-            val callbacks = listeners.remove(assetPath)
-            callbacks?.forEach { cb -> runCatching { cb() } }
-            synchronized(decodeIdleMonitor) {
-                inFlight.remove(assetPath)
-                if (inFlight.isEmpty()) decodeIdleMonitor.notifyAll()
+            finishDecodeRequest(assetPath)
+        }
+    }
+
+    /**
+     * Drains callbacks while the request remains marked in-flight. A callback may enqueue another
+     * listener for the same asset; the loop captures it before atomically closing the request.
+     * This prevents a callback from being stranded between listener removal and inFlight removal.
+     */
+    private fun finishDecodeRequest(assetPath: String) {
+        var nextCallbackIndex = 0
+        while (true) {
+            val nextCallback = synchronized(decodeIdleMonitor) {
+                val callbacks = listeners[assetPath]
+                if (callbacks == null || nextCallbackIndex >= callbacks.size) {
+                    listeners.remove(assetPath)
+                    inFlight.remove(assetPath)
+                    if (inFlight.isEmpty()) decodeIdleMonitor.notifyAll()
+                    null
+                } else {
+                    callbacks[nextCallbackIndex++]
+                }
+            } ?: return
+
+            try {
+                nextCallback()
+            } catch (_: Throwable) {
             }
         }
     }
@@ -427,6 +441,7 @@ class VehicleSpriteCache(
         const val DEFAULT_ORBIT_LRU_SIZE = 32
         const val DEFAULT_OVERLAY_LRU_SIZE = 96
         private const val MAX_REUSABLE_POOL = 8
+        private const val MAX_LISTENERS_PER_ASSET = 4
 
         @Volatile
         private var sharedInstance: VehicleSpriteCache? = null

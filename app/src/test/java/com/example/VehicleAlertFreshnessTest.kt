@@ -6,6 +6,7 @@ import androidx.test.core.app.ApplicationProvider
 import com.example.alerts.AlertEngine
 import com.example.alerts.ArabicAudioManager
 import com.example.data.AppDatabase
+import com.example.data.NotificationEventRepository
 import com.example.model.AlertType
 import com.example.model.BtCallPhase
 import com.example.model.DataProviderMode
@@ -51,7 +52,7 @@ class VehicleAlertFreshnessTest {
             .allowMainThreadQueries()
             .build()
         val audio = ArabicAudioManager(context, scope, DiagnosticCenter())
-        return Harness(AlertEngine(audio, database.alertHistoryDao(), scope), scope, database)
+        return Harness(AlertEngine(audio, NotificationEventRepository(database), scope), scope, database)
     }
 
     private fun close(harness: Harness) {

@@ -26,6 +26,7 @@ import androidx.compose.material.icons.filled.GpsFixed
 import androidx.compose.material.icons.filled.GpsOff
 import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.Navigation
+import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Thermostat
 import androidx.compose.material.icons.filled.Usb
@@ -33,6 +34,7 @@ import androidx.compose.material.icons.filled.WbSunny
 import androidx.compose.material.icons.filled.Wifi
 import androidx.compose.material.icons.filled.WifiOff
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Badge
 import androidx.compose.material3.Button
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -96,6 +98,8 @@ fun TopStatusStrip(
     onLaunchNav: () -> Unit,
     onNavigate: (CockpitRoute) -> Unit,
     onEmergencyExitLongPress: () -> Unit,
+    onOpenNotifications: () -> Unit = {},
+    unreadNotificationCount: Int = 0,
     modifier: Modifier = Modifier
 ) {
     var nowMs by remember { mutableLongStateOf(System.currentTimeMillis()) }
@@ -489,6 +493,42 @@ fun TopStatusStrip(
                         maxLines = 1,
                         softWrap = false
                     )
+                }
+            }
+
+            // The notification center is a route, not an overlay; all existing top-bar controls remain intact.
+            Box(
+                modifier = Modifier.size(iconBtnSize),
+                contentAlignment = Alignment.TopEnd
+            ) {
+                IconButton(
+                    onClick = onOpenNotifications,
+                    modifier = Modifier.size(iconBtnSize).testTag("nav_notification_center")
+                ) {
+                    Icon(
+                        Icons.Filled.Notifications,
+                        contentDescription = when (settings.language) {
+                            com.example.model.AppLanguage.AR -> "مركز الإشعارات"
+                            com.example.model.AppLanguage.EN -> "Notification center"
+                            com.example.model.AppLanguage.FA -> "مرکز اعلان‌ها"
+                        },
+                        tint = if (currentRoute == CockpitRoute.NOTIFICATION_CENTER) MaterialTheme.colorScheme.primary
+                        else MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(iconSize)
+                    )
+                }
+                if (unreadNotificationCount > 0) {
+                    Badge(
+                        modifier = Modifier.align(Alignment.TopEnd),
+                        containerColor = MaterialTheme.colorScheme.error
+                    ) {
+                        Text(
+                            text = if (unreadNotificationCount > 99) "99+" else unreadNotificationCount.toString(),
+                            fontSize = 8.sp,
+                            lineHeight = 8.sp,
+                            maxLines = 1
+                        )
+                    }
                 }
             }
         }

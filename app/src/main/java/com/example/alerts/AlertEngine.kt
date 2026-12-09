@@ -1,7 +1,6 @@
 package com.example.alerts
 
-import com.example.data.AlertHistoryDao
-import com.example.data.AlertHistoryEntity
+import com.example.data.NotificationEventRepository
 import com.example.model.ActiveAlert
 import com.example.model.AlertSeverity
 import com.example.model.AlertType
@@ -32,7 +31,7 @@ import java.util.Calendar
  */
 class AlertEngine(
     private val audioManager: AlertAudioOutput,
-    private val alertHistoryDao: AlertHistoryDao,
+    private val notificationEvents: NotificationEventRepository,
     private val scope: CoroutineScope
 ) {
     private val _activeAlerts = MutableStateFlow<List<ActiveAlert>>(emptyList())
@@ -41,6 +40,8 @@ class AlertEngine(
     private val activeConditionTypes = mutableSetOf<AlertType>()
     private val firstSeenConditionAtMs = mutableMapOf<AlertType, Long>()
     private var greetingPlayedThisIgnition = false
+    private var lastNotificationSyncAtMs = 0L
+    private val notificationSyncIntervalMs = 5_000L
     private var wasPowerOffOrUnknown = true
     private val audioQueue = AlertAudioQueue(audioManager, scope)
 
@@ -345,52 +346,168 @@ class AlertEngine(
         val sorted = sortActiveAlertsForDisplay(alerts)
         _activeAlerts.value = sorted
 
-        // Deduplicate: trigger DB history only for newly entered alert types
+        // Persist inbox events separately from the live alert/audio pipeline.
         val currentTypes = sorted.map { it.type }.toSet()
-        val newlyTriggered = sorted.filter { it.type !in activeConditionTypes }
+        val previousTypes = activeConditionTypes.toSet()
+        val newlyTriggered = sorted.filter { it.type !in previousTypes }
         activeConditionTypes.clear()
         activeConditionTypes.addAll(currentTypes)
 
-        if (newlyTriggered.isNotEmpty()) {
+        val resolvableTypes = mutableSetOf<AlertType>()
+        val cancelledTypes = mutableSetOf<AlertType>()
+
+        val doorTypes = setOf(
+            AlertType.DOOR_FL_OPEN, AlertType.DOOR_FR_OPEN,
+            AlertType.DOOR_RL_OPEN, AlertType.DOOR_RR_OPEN
+        )
+        val sideDoorStatesKnown = doorsFresh &&
+            vehicle.doors.frontLeft != DoorOpenState.UNKNOWN &&
+            vehicle.doors.frontRight != DoorOpenState.UNKNOWN &&
+            vehicle.doors.rearLeft != DoorOpenState.UNKNOWN &&
+            vehicle.doors.rearRight != DoorOpenState.UNKNOWN
+
+        if (!settings.alertDoorEnabled) {
+            cancelledTypes.addAll(doorTypes)
+            cancelledTypes.add(AlertType.ENGINE_RUNNING_DOOR_OPEN)
+        } else if (doorsFresh) {
+            if (vehicle.doors.frontLeft != DoorOpenState.UNKNOWN) resolvableTypes.add(AlertType.DOOR_FL_OPEN)
+            if (vehicle.doors.frontRight != DoorOpenState.UNKNOWN) resolvableTypes.add(AlertType.DOOR_FR_OPEN)
+            if (vehicle.doors.rearLeft != DoorOpenState.UNKNOWN) resolvableTypes.add(AlertType.DOOR_RL_OPEN)
+            if (vehicle.doors.rearRight != DoorOpenState.UNKNOWN) resolvableTypes.add(AlertType.DOOR_RR_OPEN)
+            if (sideDoorStatesKnown && engineFresh && speedFresh) {
+                resolvableTypes.add(AlertType.ENGINE_RUNNING_DOOR_OPEN)
+            }
+        }
+
+        if (!settings.alertTrunkEnabled) {
+            cancelledTypes.add(AlertType.TRUNK_OPEN)
+        } else if (doorsFresh && vehicle.doors.trunk != DoorOpenState.UNKNOWN) {
+            resolvableTypes.add(AlertType.TRUNK_OPEN)
+        }
+
+        val dangerousDoorTypes = setOf(
+            AlertType.DANGEROUS_DOOR_WHILE_MOVING,
+            AlertType.DANGEROUS_TRUNK_WHILE_MOVING
+        )
+        if (!settings.dangerAlertsEnabled || !settings.dangerDoorWhileMovingEnabled) {
+            cancelledTypes.addAll(dangerousDoorTypes)
+        } else if (doorsFresh && speedFresh) {
+            val movementRiskCanBeExcluded = speed <= 1 ||
+                (speed <= 4 && gearFresh && !inDriveGear)
+            if (sideDoorStatesKnown && (!vehicle.doors.anySideDoorOpen || movementRiskCanBeExcluded)) {
+                resolvableTypes.add(AlertType.DANGEROUS_DOOR_WHILE_MOVING)
+            }
+            if (vehicle.doors.trunk != DoorOpenState.UNKNOWN &&
+                (vehicle.doors.trunk != DoorOpenState.OPEN || movementRiskCanBeExcluded)
+            ) {
+                resolvableTypes.add(AlertType.DANGEROUS_TRUNK_WHILE_MOVING)
+            }
+        }
+
+        if (!settings.alertHandbrakeEnabled &&
+            (!settings.dangerAlertsEnabled || !settings.dangerHandbrakeWhileMovingEnabled)
+        ) {
+            cancelledTypes.add(AlertType.HANDBRAKE_WHILE_MOVING)
+        } else if (handbrakeFresh && speedFresh &&
+            (vehicle.handbrakeEngaged.value == false || speed <= 5)
+        ) {
+            resolvableTypes.add(AlertType.HANDBRAKE_WHILE_MOVING)
+        }
+
+        if (!settings.alertSeatbeltEnabled) {
+            cancelledTypes.add(AlertType.DRIVER_SEATBELT_UNBUCKLED)
+        }
+        if (!settings.dangerAlertsEnabled || !settings.dangerSeatbeltWhileMovingEnabled) {
+            cancelledTypes.add(AlertType.DANGEROUS_SEATBELT_WHILE_MOVING)
+        } else if (seatbeltFresh && speedFresh &&
+            (vehicle.driverSeatbelt.value == SeatbeltState.BUCKLED || speed <= 5)
+        ) {
+            resolvableTypes.add(AlertType.DANGEROUS_SEATBELT_WHILE_MOVING)
+        }
+        if (settings.alertSeatbeltEnabled && seatbeltFresh &&
+            (vehicle.driverSeatbelt.value == SeatbeltState.BUCKLED ||
+                (speedFresh && speed <= 0 && gearFresh && !inDriveGear))
+        ) {
+            resolvableTypes.add(AlertType.DRIVER_SEATBELT_UNBUCKLED)
+        }
+
+        val tpmsPressureTypes = setOf(
+            AlertType.TPMS_LOW_PRESSURE,
+            AlertType.TPMS_HIGH_PRESSURE,
+            AlertType.TPMS_HIGH_TEMP
+        )
+        val tpmsSensorTypes = setOf(
+            AlertType.TPMS_SENSOR_ERROR,
+            AlertType.TPMS_LEAK,
+            AlertType.TPMS_LOW_BATTERY
+        )
+        if (!settings.alertTpmsEnabled) {
+            cancelledTypes.addAll(tpmsPressureTypes + tpmsSensorTypes)
+        } else if (
+            vehicle.tpms.systemConfigured &&
+            isFresh(vehicle.tpms.status, vehicle.tpms.updatedAtMs, nowMs) &&
+            vehicle.tpms.wheels.size == 4
+        ) {
+            val allWheelSignalsFresh = vehicle.tpms.wheels.all {
+                !it.isCached && isFresh(it.status, it.updatedAtMs, nowMs)
+            }
+            if (allWheelSignalsFresh) {
+                // Sensor faults, leaks, and battery warnings can be cleared from fresh sensor
+                // state even when the pressure measurement is not yet ready.
+                resolvableTypes.addAll(tpmsSensorTypes)
+                if (vehicle.tpms.wheels.all { it.isReady }) {
+                    resolvableTypes.addAll(tpmsPressureTypes)
+                }
+            }
+        }
+
+        if (transmissionFresh && vehicle.transmissionWarning.value == false) {
+            resolvableTypes.add(AlertType.TRANSMISSION_WARNING)
+        }
+
+        if (!settings.alertOverspeedEnabled) {
+            cancelledTypes.add(AlertType.OVERSPEED)
+        } else if (speedFresh && speed < settings.overspeedThresholdKmh &&
+            AlertType.OVERSPEED !in rawTriggered
+        ) {
+            resolvableTypes.add(AlertType.OVERSPEED)
+        }
+
+        if (!settings.alertLightsLeftOnEnabled) {
+            cancelledTypes.add(AlertType.LIGHTS_LEFT_ON)
+        } else if (powerFresh && lightsFresh && engineFresh &&
+            AlertType.LIGHTS_LEFT_ON !in rawTriggered
+        ) {
+            resolvableTypes.add(AlertType.LIGHTS_LEFT_ON)
+        }
+
+        if (!settings.experimentalRemoteKeyAlertEnabled) {
+            cancelledTypes.add(AlertType.REMOTE_KEY_LEFT_EXPERIMENTAL)
+        } else if (engineFresh && pepsFresh && !vehicle.remoteKeyLeftWarningActive) {
+            resolvableTypes.add(AlertType.REMOTE_KEY_LEFT_EXPERIMENTAL)
+        }
+
+        val removedTypes = previousTypes - currentTypes
+        val shouldSyncEvents = lastNotificationSyncAtMs == 0L ||
+            nowMs - lastNotificationSyncAtMs >= notificationSyncIntervalMs ||
+            newlyTriggered.isNotEmpty() ||
+            removedTypes.any { it in resolvableTypes || it in cancelledTypes }
+
+        if (shouldSyncEvents) {
+            lastNotificationSyncAtMs = nowMs
             scope.launch(Dispatchers.IO) {
                 try {
-                    newlyTriggered.forEach { a ->
-                        alertHistoryDao.insert(
-                            AlertHistoryEntity(
-                                timestampMs = nowMs,
-                                alertType = a.type.name,
-                                severity = a.severity.name,
-                                message = a.message,
-                                sourceSignal = if (a.isExperimental) "EXPERIMENTAL" else when (a.type) {
-                                    AlertType.OVERSPEED -> vehicle.speedKmh.source.ifBlank { "UNKNOWN" }
-                                    AlertType.DOOR_FL_OPEN,
-                                    AlertType.DOOR_FR_OPEN,
-                                    AlertType.DOOR_RL_OPEN,
-                                    AlertType.DOOR_RR_OPEN,
-                                    AlertType.TRUNK_OPEN,
-                                    AlertType.DANGEROUS_DOOR_WHILE_MOVING,
-                                    AlertType.DANGEROUS_TRUNK_WHILE_MOVING,
-                                    AlertType.ENGINE_RUNNING_DOOR_OPEN -> "CAN564"
-                                    AlertType.TPMS_LOW_PRESSURE,
-                                    AlertType.TPMS_HIGH_PRESSURE,
-                                    AlertType.TPMS_HIGH_TEMP,
-                                    AlertType.TPMS_LEAK,
-                                    AlertType.TPMS_SENSOR_ERROR,
-                                    AlertType.TPMS_LOW_BATTERY -> "CAN1042+1043"
-                                    AlertType.TRANSMISSION_WARNING -> "CAN1218"
-                                    AlertType.HANDBRAKE_WHILE_MOVING -> "CAN564+${vehicle.speedKmh.source}"
-                                    AlertType.DRIVER_SEATBELT_UNBUCKLED,
-                                    AlertType.DANGEROUS_SEATBELT_WHILE_MOVING -> "CAN564+${vehicle.speedKmh.source}"
-                                    AlertType.LIGHTS_LEFT_ON -> "CAN963+577"
-                                    AlertType.REMOTE_KEY_LEFT_EXPERIMENTAL -> "EXPERIMENTAL"
-                                    AlertType.MAINTENANCE_DUE -> "LOCAL"
-                                }
-                            )
-                        )
-                    }
+                    notificationEvents.syncVehicleAlerts(
+                        alerts = sorted,
+                        resolvableTypes = resolvableTypes,
+                        cancelledTypes = cancelledTypes,
+                        vehicle = vehicle,
+                        nowMs = nowMs
+                    )
                 } catch (e: CancellationException) {
                     throw e
                 } catch (_: Throwable) {
+                    // Notification persistence must never interfere with live alert/audio delivery.
                 }
             }
         }

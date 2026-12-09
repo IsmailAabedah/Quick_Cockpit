@@ -17,6 +17,7 @@ import com.example.alerts.ArabicAudioClip
 import com.example.alerts.AlertAudioOutput
 import com.example.model.AlertVoicePersona
 import com.example.data.AppDatabase
+import com.example.data.NotificationEventRepository
 import com.example.data.MaintenanceRepository
 import com.example.media.BluetoothRepository
 import com.example.media.MediaSourceCoordinator
@@ -198,7 +199,7 @@ class VehicleLogicAndMcuTest {
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
         val db = Room.inMemoryDatabaseBuilder(ctx, AppDatabase::class.java).allowMainThreadQueries().build()
         val audio = RecordingAlertAudioOutput()
-        val engine = AlertEngine(audio, db.alertHistoryDao(), scope)
+        val engine = AlertEngine(audio, NotificationEventRepository(db), scope)
 
         val movingOpenState = VehicleState(
             providerMode = DataProviderMode.REAL,
@@ -246,7 +247,7 @@ class VehicleLogicAndMcuTest {
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
         val db = Room.inMemoryDatabaseBuilder(ctx, AppDatabase::class.java).allowMainThreadQueries().build()
         val audio = RecordingAlertAudioOutput()
-        val engine = AlertEngine(audio, db.alertHistoryDao(), scope)
+        val engine = AlertEngine(audio, NotificationEventRepository(db), scope)
         val settings = LauncherSettings(
             voiceAlertsEnabled = true,
             startupGreetingEnabled = false,
@@ -322,7 +323,7 @@ class VehicleLogicAndMcuTest {
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
         val db = Room.inMemoryDatabaseBuilder(ctx, AppDatabase::class.java).allowMainThreadQueries().build()
         val audio = RecordingAlertAudioOutput()
-        val engine = AlertEngine(audio, db.alertHistoryDao(), scope)
+        val engine = AlertEngine(audio, NotificationEventRepository(db), scope)
         val settings = LauncherSettings(
             voiceAlertsEnabled = true,
             startupGreetingEnabled = false,
@@ -736,7 +737,7 @@ class VehicleLogicAndMcuTest {
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
         val db = Room.inMemoryDatabaseBuilder(ctx, AppDatabase::class.java).allowMainThreadQueries().build()
         val audio = RecordingAlertAudioOutput()
-        val engine = AlertEngine(audio, db.alertHistoryDao(), scope)
+        val engine = AlertEngine(audio, NotificationEventRepository(db), scope)
         val settings = LauncherSettings(
             voiceAlertsEnabled = true,
             startupGreetingEnabled = false,
@@ -795,7 +796,7 @@ class VehicleLogicAndMcuTest {
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
         val db = Room.inMemoryDatabaseBuilder(ctx, AppDatabase::class.java).allowMainThreadQueries().build()
         val audio = RecordingAlertAudioOutput()
-        val engine = AlertEngine(audio, db.alertHistoryDao(), scope)
+        val engine = AlertEngine(audio, NotificationEventRepository(db), scope)
         val settings = LauncherSettings(
             voiceAlertsEnabled = false,
             startupGreetingEnabled = false,

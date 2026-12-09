@@ -49,7 +49,7 @@ jobs:
               -dname "CN=Android Debug,O=Android,C=US"
           fi
 
-      - name: Run unit tests and build Debug APK
+      - name: Run unit tests, Android Lint and build Debug APK
         timeout-minutes: 17
         env:
           JAVA_TOOL_OPTIONS: -Djava.awt.headless=true
@@ -59,9 +59,9 @@ jobs:
           date -u
           if [ -f ./gradlew ]; then
             chmod +x ./gradlew
-            ./gradlew :app:testDebugUnitTest :app:assembleDebug --stacktrace --console=plain --info
+            ./gradlew :app:testDebugUnitTest :app:lintDebug :app:assembleDebug --stacktrace --console=plain --info
           else
-            gradle :app:testDebugUnitTest :app:assembleDebug --stacktrace --console=plain --info
+            gradle :app:testDebugUnitTest :app:lintDebug :app:assembleDebug --stacktrace --console=plain --info
           fi
           echo "UNIT_TESTS_AND_APK_BUILD_COMPLETE"
 

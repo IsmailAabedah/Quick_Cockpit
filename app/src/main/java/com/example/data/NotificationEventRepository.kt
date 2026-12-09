@@ -191,6 +191,7 @@ class NotificationEventRepository(
         title: String,
         message: String,
         source: String,
+        severity: String = "INFO",
         targetEntityId: String,
         targetSubId: String? = null,
         nowMs: Long = System.currentTimeMillis()
@@ -208,7 +209,7 @@ class NotificationEventRepository(
                         category = "MAINTENANCE",
                         eventType = eventType,
                         title = title,
-                        severity = "INFO",
+                        severity = severity,
                         message = message,
                         source = source,
                         createdAtMs = nowMs,
@@ -224,7 +225,7 @@ class NotificationEventRepository(
                 val next = existing.copy(
                     category = "MAINTENANCE",
                     eventType = eventType,
-                    severity = "INFO",
+                    severity = severity,
                     title = title,
                     message = message,
                     source = source,

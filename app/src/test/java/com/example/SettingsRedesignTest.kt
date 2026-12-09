@@ -104,6 +104,18 @@ class SettingsRedesignTest {
         val stringsAr = LocalizedStrings.get(AppLanguage.AR)
 
         try {
+            // First verify the ViewModel/DataStore path independently of touch dispatch.
+            vm.updateSettings { it.copy(dayNightMode = DayNightMode.DAY) }
+            composeTestRule.waitUntil(timeoutMillis = 15_000L) {
+                Shadows.shadowOf(Looper.getMainLooper()).idle()
+                vm.settings.value.dayNightMode == DayNightMode.DAY
+            }
+            vm.updateSettings { it.copy(dayNightMode = DayNightMode.AUTO) }
+            composeTestRule.waitUntil(timeoutMillis = 15_000L) {
+                Shadows.shadowOf(Looper.getMainLooper()).idle()
+                vm.settings.value.dayNightMode == DayNightMode.AUTO
+            }
+
             composeTestRule.onNodeWithTag("nav_settings").performClick()
             composeTestRule.waitUntil(timeoutMillis = 15_000L) {
                 Shadows.shadowOf(Looper.getMainLooper()).idle()

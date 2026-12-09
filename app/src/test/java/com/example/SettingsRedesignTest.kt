@@ -106,9 +106,27 @@ class SettingsRedesignTest {
         try {
             // First verify the ViewModel/DataStore path independently of touch dispatch.
             vm.updateSettings { it.copy(dayNightMode = DayNightMode.DAY) }
-            composeTestRule.waitUntil(timeoutMillis = 15_000L) {
-                Shadows.shadowOf(Looper.getMainLooper()).idle()
-                vm.settings.value.dayNightMode == DayNightMode.DAY
+            val programmaticDayModeUpdated = runCatching {
+                composeTestRule.waitUntil(timeoutMillis = 15_000L) {
+                    Shadows.shadowOf(Looper.getMainLooper()).idle()
+                    vm.settings.value.dayNightMode == DayNightMode.DAY
+                }
+            }.isSuccess
+            if (!programmaticDayModeUpdated) {
+                val repository = (composeTestRule.activity.application as QuickCockpitApplication).settingsRepository
+                val persisted = runBlocking(Dispatchers.IO) { repository.settings.first() }
+                val fastCache = composeTestRule.activity.getSharedPreferences(
+                    "quick_cockpit_settings_fast_cache",
+                    android.content.Context.MODE_PRIVATE
+                )
+                throw AssertionError(
+                    "Programmatic Day/Night update did not publish. " +
+                        "ViewModel=" + vm.settings.value.dayNightMode +
+                        ", repositoryState=" + repository.settingsState.value.dayNightMode +
+                        ", DataStore=" + persisted.dayNightMode +
+                        ", fastCache=" + fastCache.getString("day_night", "<missing>") +
+                        ", fastCacheRevision=" + fastCache.getLong("write_seq", -1L)
+                )
             }
             vm.updateSettings { it.copy(dayNightMode = DayNightMode.AUTO) }
             composeTestRule.waitUntil(timeoutMillis = 15_000L) {

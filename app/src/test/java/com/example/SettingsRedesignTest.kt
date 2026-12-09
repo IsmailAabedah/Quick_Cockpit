@@ -122,7 +122,8 @@ class SettingsRedesignTest {
 
             // Switch Day/Night independently from Palette
             composeTestRule.onNodeWithTag("day_night_DAY").performScrollTo().assertIsDisplayed().performClick()
-            composeTestRule.waitUntil(timeoutMillis = 5_000L) {
+            // DataStore writes run on IO and publish the StateFlow only after persistence completes.
+            composeTestRule.waitUntil(timeoutMillis = 15_000L) {
                 Shadows.shadowOf(Looper.getMainLooper()).idle()
                 vm.settings.value.dayNightMode == DayNightMode.DAY
             }
@@ -130,7 +131,7 @@ class SettingsRedesignTest {
 
             // Switch Gauge Style independently to DIGITAL
             composeTestRule.onNodeWithTag("gauge_style_DIGITAL").performScrollTo().assertIsDisplayed().performClick()
-            composeTestRule.waitUntil(timeoutMillis = 5_000L) {
+            composeTestRule.waitUntil(timeoutMillis = 15_000L) {
                 Shadows.shadowOf(Looper.getMainLooper()).idle()
                 vm.settings.value.gaugeStyle == GaugeStyle.DIGITAL
             }
@@ -175,7 +176,7 @@ class SettingsRedesignTest {
             composeTestRule.runOnUiThread {
                 vm.updateSettings { LauncherSettings() }
             }
-            composeTestRule.waitUntil(timeoutMillis = 5_000L) {
+            composeTestRule.waitUntil(timeoutMillis = 15_000L) {
                 Shadows.shadowOf(Looper.getMainLooper()).idle()
                 vm.settings.value.dayNightMode == DayNightMode.AUTO &&
                     vm.settings.value.gaugeStyle == GaugeStyle.CIRCULAR

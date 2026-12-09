@@ -55,6 +55,7 @@ class NotificationEventMigrationTest {
         }
 
         val migrated = Room.databaseBuilder(context, AppDatabase::class.java, databaseName)
+            .addMigrations(AppDatabase.MIGRATION_5_6)
             .allowMainThreadQueries()
             .build()
 

@@ -108,6 +108,11 @@ class SettingsRedesignTest {
                 Shadows.shadowOf(Looper.getMainLooper()).idle()
                 composeTestRule.onAllNodesWithTag("day_night_DAY").fetchSemanticsNodes().isNotEmpty()
             }
+            // This integration test must exercise the Settings control, not the first
+            // touch used to dismiss an idle screensaver left by other UI test activity.
+            vm.dismissScreensaver()
+            composeTestRule.waitForIdle()
+
             // Wait until both the route transition and the Settings category content transition finish.
             composeTestRule.waitForIdle()
 
@@ -133,7 +138,8 @@ class SettingsRedesignTest {
                 )
                 throw AssertionError(
                     "Day/Night touch did not update settings. " +
-                        "ViewModel=" + vm.settings.value.dayNightMode +
+                        "ScreensaverVisible=" + vm.screensaverVisible.value +
+                        ", ViewModel=" + vm.settings.value.dayNightMode +
                         ", repositoryState=" + repository.settingsState.value.dayNightMode +
                         ", DataStore=" + persisted.dayNightMode +
                         ", fastCache=" + fastCache.getString("day_night", "<missing>") +

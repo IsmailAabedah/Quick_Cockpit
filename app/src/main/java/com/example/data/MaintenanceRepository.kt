@@ -50,6 +50,7 @@ data class MaintenanceBackupStatus(
 class MaintenanceRepository(
     private val context: Context,
     private val database: AppDatabase,
+    private val notificationEvents: NotificationEventRepository,
     private val scope: CoroutineScope,
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO
 ) {
@@ -181,6 +182,32 @@ class MaintenanceRepository(
             parseFactoryMaintenanceValue(sysKey, labelKey, raw, currentOdoKm)
         }
         _factoryReminders.value = list
+        list.forEach { reminder ->
+            val remaining = reminder.remainingKm
+            if (remaining != null && remaining <= MaintenanceSchedulePolicy.DUE_SOON_KM) {
+                val title = reminder.labelKey
+                val body = if (remaining <= 0) {
+                    "متأخرة " + kotlin.math.abs(remaining) + " كم"
+                } else {
+                    "متبقي " + remaining + " كم على موعد الصيانة"
+                }
+                scope.launch(ioDispatcher) {
+                    notificationEvents.upsertMaintenanceReminder(
+                        eventKey = "factory-maintenance:" + reminder.key,
+                        eventType = "FACTORY_MAINTENANCE_DUE",
+                        title = title,
+                        message = body,
+                        source = "FACTORY_SETTINGS",
+                        targetEntityId = reminder.key,
+                        targetSubId = "factory_reminder"
+                    )
+                }
+            } else if (remaining != null) {
+                scope.launch(ioDispatcher) {
+                    notificationEvents.finishEvent("factory-maintenance:" + reminder.key, "RESOLVED")
+                }
+            }
+        }
     }
 
     suspend fun updateItem(item: MaintenanceEntity) {
@@ -254,6 +281,7 @@ class MaintenanceRepository(
             )
         }
         cancelReminderNotification(item.id)
+        notificationEvents.finishEvent("maintenance:" + item.id, "RESOLVED")
         scheduleAutoBackup()
     }
 
@@ -264,7 +292,29 @@ class MaintenanceRepository(
                 val allItems = maintenanceDao.getAll()
                 allItems.forEach { item ->
                     val status = MaintenanceSchedulePolicy.evaluate(item, currentOdoKm, nowMs)
-                    if (!item.notificationsEnabled || !status.hasKnownSchedule || !status.isDueSoon) {
+                    if (!status.hasKnownSchedule) {
+                        cancelReminderNotification(item.id)
+                        return@forEach
+                    }
+                    if (!status.isDueSoon) {
+                        notificationEvents.finishEvent("maintenance:" + item.id, "RESOLVED", nowMs)
+                        cancelReminderNotification(item.id)
+                        return@forEach
+                    }
+                    val title = item.customTitle.ifBlank {
+                        LocalizedStrings.get(language).maintNames[item.titleKey] ?: item.titleKey
+                    }
+                    notificationEvents.upsertMaintenanceReminder(
+                        eventKey = "maintenance:" + item.id,
+                        eventType = "MAINTENANCE_LEDGER_DUE",
+                        title = title,
+                        message = buildReminderBody(status, language),
+                        source = "MAINTENANCE_LEDGER",
+                        targetEntityId = item.id.toString(),
+                        targetSubId = "maintenance_item",
+                        nowMs = nowMs
+                    )
+                    if (!item.notificationsEnabled) {
                         cancelReminderNotification(item.id)
                         return@forEach
                     }

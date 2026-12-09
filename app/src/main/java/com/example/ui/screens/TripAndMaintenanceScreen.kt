@@ -1540,10 +1540,14 @@ private fun MaintenanceTab(
         when (target.subId) {
             "factory_reminder" -> maintenanceListState.animateScrollToItem(2)
             "maintenance_backup" -> maintenanceListState.animateScrollToItem(1)
-            else -> {
+            "maintenance_item" -> {
+                // Room StateFlow starts with an empty list. Do not consume the deep link until
+                // the persisted maintenance items have been delivered.
+                if (items.isEmpty()) return@LaunchedEffect
                 val itemIndex = items.indexOfFirst { it.id.toString() == target.entityId }
                 maintenanceListState.animateScrollToItem(if (itemIndex >= 0) 3 + itemIndex else 0)
             }
+            else -> maintenanceListState.animateScrollToItem(0)
         }
         onNotificationTargetConsumed()
     }

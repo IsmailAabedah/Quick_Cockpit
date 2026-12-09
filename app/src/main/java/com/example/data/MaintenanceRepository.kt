@@ -174,7 +174,7 @@ class MaintenanceRepository(
         }
     }
 
-    fun refreshFactoryReminders(currentOdoKm: Double?) {
+    fun refreshFactoryReminders(currentOdoKm: Double?, language: AppLanguage = AppLanguage.AR) {
         val rawValues = FACTORY_KEYS.associate { (systemKey, _) ->
             systemKey to try {
                 Settings.System.getString(context.contentResolver, systemKey)
@@ -203,22 +203,32 @@ class MaintenanceRepository(
 
                 val dueFactory = !isAcknowledged &&
                     reminder?.remainingKm?.let { it <= MaintenanceSchedulePolicy.DUE_SOON_KM } == true
-                val dueOwner = ownerItems.firstOrNull { item ->
-                    item.customTitle.isBlank() && item.titleKey == labelKey &&
-                        MaintenanceSchedulePolicy.evaluate(item, currentOdoKm, nowMs).let {
-                            it.hasKnownSchedule && it.isDueSoon
-                        }
+                val matchingOwner = ownerItems.firstOrNull { item ->
+                    item.customTitle.isBlank() && item.titleKey == labelKey
+                }
+                val dueOwner = matchingOwner?.takeIf { item ->
+                    MaintenanceSchedulePolicy.evaluate(item, currentOdoKm, nowMs).let {
+                        it.hasKnownSchedule && it.isDueSoon
+                    }
                 }
 
                 when {
+                    matchingOwner != null && !matchingOwner.notificationsEnabled -> {
+                        // Per-item mute applies to all reminder channels mapped to this ledger row.
+                        notificationEvents.finishEvent(
+                            "maintenance-catalog:" + labelKey,
+                            "CANCELLED",
+                            nowMs
+                        )
+                        cancelReminderNotification(matchingOwner.id)
+                    }
                     dueOwner != null -> {
                         val status = MaintenanceSchedulePolicy.evaluate(dueOwner, currentOdoKm, nowMs)
-                        val title = labelKey
                         notificationEvents.upsertMaintenanceReminder(
                             eventKey = "maintenance-catalog:" + labelKey,
                             eventType = "MAINTENANCE_LEDGER_DUE",
-                            title = title,
-                            message = buildReminderBody(status, AppLanguage.AR),
+                            title = labelKey,
+                            message = buildReminderBody(status, language),
                             source = if (dueFactory) "FACTORY_SETTINGS+MAINTENANCE_LEDGER" else "MAINTENANCE_LEDGER",
                             targetEntityId = dueOwner.id.toString(),
                             targetSubId = "maintenance_item",
@@ -227,10 +237,22 @@ class MaintenanceRepository(
                     }
                     dueFactory -> {
                         val remaining = reminder?.remainingKm ?: return@forEach
-                        val body = if (remaining <= 0) {
-                            "متأخرة " + kotlin.math.abs(remaining) + " كم"
-                        } else {
-                            "متبقي " + remaining + " كم على موعد الصيانة"
+                        val body = when (language) {
+                            AppLanguage.AR -> if (remaining <= 0) {
+                                "متأخرة " + kotlin.math.abs(remaining) + " كم"
+                            } else {
+                                "متبقي " + remaining + " كم على موعد الصيانة"
+                            }
+                            AppLanguage.EN -> if (remaining <= 0) {
+                                "Overdue by " + kotlin.math.abs(remaining) + " km"
+                            } else {
+                                remaining.toString() + " km remaining until service"
+                            }
+                            AppLanguage.FA -> if (remaining <= 0) {
+                                kotlin.math.abs(remaining).toString() + " کیلومتر از موعد سرویس گذشته است"
+                            } else {
+                                remaining.toString() + " کیلومتر تا سرویس باقی مانده است"
+                            }
                         }
                         notificationEvents.upsertMaintenanceReminder(
                             eventKey = "maintenance-catalog:" + labelKey,
@@ -266,7 +288,16 @@ class MaintenanceRepository(
             )
         val updated = if (scheduleChanged) item.copy(lastNotificationCycleKey = null) else item
         maintenanceDao.update(updated)
-        if (!updated.notificationsEnabled) cancelReminderNotification(updated.id)
+        if (!updated.notificationsEnabled) {
+            cancelReminderNotification(updated.id)
+            notificationEvents.finishEvent(maintenanceEventKey(updated), "CANCELLED")
+            previous?.let { old ->
+                val previousEventKey = maintenanceEventKey(old)
+                if (previousEventKey != maintenanceEventKey(updated)) {
+                    notificationEvents.finishEvent(previousEventKey, "CANCELLED")
+                }
+            }
+        }
         scheduleAutoBackup()
     }
 
@@ -342,12 +373,17 @@ class MaintenanceRepository(
     }
 
     fun evaluateReminders(currentOdoKm: Double?, language: AppLanguage) {
-        refreshFactoryReminders(currentOdoKm)
+        refreshFactoryReminders(currentOdoKm, language)
         scope.launch(ioDispatcher) {
             reminderMutex.withLock {
                 val nowMs = System.currentTimeMillis()
                 val allItems = maintenanceDao.getAll()
                 allItems.forEach { item ->
+                    if (!item.notificationsEnabled) {
+                        notificationEvents.finishEvent(maintenanceEventKey(item), "CANCELLED", nowMs)
+                        cancelReminderNotification(item.id)
+                        return@forEach
+                    }
                     val status = MaintenanceSchedulePolicy.evaluate(item, currentOdoKm, nowMs)
                     if (!status.hasKnownSchedule) {
                         val factoryStillDue = item.customTitle.isBlank() &&
@@ -378,10 +414,6 @@ class MaintenanceRepository(
                         targetSubId = "maintenance_item",
                         nowMs = nowMs
                     )
-                    if (!item.notificationsEnabled) {
-                        cancelReminderNotification(item.id)
-                        return@forEach
-                    }
                     val cycleKey = buildString {
                         append(item.lastServiceDateMs ?: 0L)
                         append('|')
@@ -643,6 +675,10 @@ class MaintenanceRepository(
             )
         }
         require(restoredItems.map { it.id }.distinct().size == restoredItems.size) { "Duplicate maintenance item IDs" }
+        val restoredEventKeys = restoredItems.map(::maintenanceEventKey)
+        require(restoredEventKeys.distinct().size == restoredEventKeys.size) {
+            "Duplicate maintenance reminder keys"
+        }
 
         val itemIds = restoredItems.map { it.id }.toSet()
         val restoredHistory = mutableListOf<MaintenanceHistoryEntity>()
@@ -670,12 +706,27 @@ class MaintenanceRepository(
         }
         require(restoredHistory.map { it.id }.distinct().size == restoredHistory.size) { "Duplicate history IDs" }
 
+        val previousItems = maintenanceDao.getAll()
         database.withTransaction {
             maintenanceDao.deleteAll()
             historyDao.deleteAll()
             maintenanceDao.insertAll(restoredItems)
             historyDao.insertAll(restoredHistory)
         }
+
+        val eventTargets = restoredItems.associate { maintenanceEventKey(it) to it.id.toString() }
+        val mutedEventKeys = restoredItems
+            .filterNot { it.notificationsEnabled }
+            .mapTo(mutableSetOf(), ::maintenanceEventKey)
+        notificationEvents.reconcileMaintenanceEvents(
+            validEventTargets = eventTargets,
+            mutedEventKeys = mutedEventKeys,
+            nowMs = System.currentTimeMillis()
+        )
+        // A restored ID can refer to a different row now. Remove stale OS notifications for both
+        // the replaced and restored IDs; the next normal evaluation posts the correct reminder.
+        (previousItems + restoredItems).map { it.id }.distinct().forEach(::cancelReminderNotification)
+
         refreshBackupStatusFromPreferences()
         scheduleAutoBackup()
     }

@@ -34,6 +34,41 @@ class NotificationEventRepository(
         dao.clearHistory()
     }
 
+    /**
+     * Reconciles active ledger reminders after a maintenance restore.
+     * Factory-only reminders are left intact because they are sourced from system settings,
+     * not from a user-owned maintenance row.
+     */
+    suspend fun reconcileMaintenanceEvents(
+        validEventTargets: Map<String, String>,
+        mutedEventKeys: Set<String>,
+        nowMs: Long = System.currentTimeMillis()
+    ) = eventMutationMutex.withLock {
+        database.withTransaction {
+            dao.getActiveByCategory("MAINTENANCE").forEach { existing ->
+                val isLedgerReminderKey = existing.eventKey.startsWith("maintenance:") ||
+                    existing.eventKey.startsWith("maintenance-catalog:")
+                if (!isLedgerReminderKey || existing.targetSubId == "factory_reminder") {
+                    return@forEach
+                }
+
+                val expectedTargetId = validEventTargets[existing.eventKey]
+                val removedOrReassigned = expectedTargetId == null ||
+                    existing.targetEntityId != expectedTargetId
+                val muted = existing.eventKey in mutedEventKeys
+                if ((removedOrReassigned || muted) && nowMs >= existing.lastUpdatedAtMs) {
+                    dao.update(
+                        existing.copy(
+                            status = "CANCELLED",
+                            resolvedAtMs = nowMs,
+                            lastUpdatedAtMs = nowMs
+                        )
+                    )
+                }
+            }
+        }
+    }
+
     suspend fun syncVehicleAlerts(
         alerts: List<ActiveAlert>,
         resolvableTypes: Set<AlertType>,
@@ -113,14 +148,18 @@ class NotificationEventRepository(
             (resolvableTypes - activeTypes).forEach { type ->
                 val key = "vehicle:" + type.name
                 dao.findActiveByKey(key)?.let { existing ->
-                    dao.update(existing.copy(status = "RESOLVED", resolvedAtMs = nowMs, lastUpdatedAtMs = nowMs))
+                    if (nowMs >= existing.lastUpdatedAtMs) {
+                        dao.update(existing.copy(status = "RESOLVED", resolvedAtMs = nowMs, lastUpdatedAtMs = nowMs))
+                    }
                 }
             }
 
             (cancelledTypes - activeTypes).forEach { type ->
                 val key = "vehicle:" + type.name
                 dao.findActiveByKey(key)?.let { existing ->
-                    dao.update(existing.copy(status = "CANCELLED", resolvedAtMs = nowMs, lastUpdatedAtMs = nowMs))
+                    if (nowMs >= existing.lastUpdatedAtMs) {
+                        dao.update(existing.copy(status = "CANCELLED", resolvedAtMs = nowMs, lastUpdatedAtMs = nowMs))
+                    }
                 }
             }
         }
@@ -218,6 +257,17 @@ class NotificationEventRepository(
                     )
                 )
             } else if (existing != null && nowMs >= existing.lastUpdatedAtMs) {
+                val payloadChanged = existing.category != "MAINTENANCE" ||
+                    existing.eventType != eventType ||
+                    existing.severity != "INFO" ||
+                    existing.title != title ||
+                    existing.message != message ||
+                    existing.source != source ||
+                    existing.targetRoute != "TRIP_MAINTENANCE" ||
+                    existing.targetEntityId != targetEntityId ||
+                    existing.targetSubId != targetSubId
+                val shouldRefreshTimestamp = payloadChanged ||
+                    nowMs - existing.lastUpdatedAtMs >= UPDATE_THROTTLE_MS
                 val next = existing.copy(
                     category = "MAINTENANCE",
                     eventType = eventType,
@@ -225,7 +275,8 @@ class NotificationEventRepository(
                     title = title,
                     message = message,
                     source = source,
-                    lastUpdatedAtMs = nowMs,
+                    lastUpdatedAtMs = if (shouldRefreshTimestamp) nowMs else existing.lastUpdatedAtMs,
+                    targetRoute = "TRIP_MAINTENANCE",
                     targetEntityId = targetEntityId,
                     targetSubId = targetSubId
                 )

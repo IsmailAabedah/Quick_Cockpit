@@ -5,6 +5,9 @@ import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import com.example.data.AppDatabase
 import com.example.data.NotificationEventRepository
+import com.example.model.ActiveAlert
+import com.example.model.AlertSeverity
+import com.example.model.AlertType
 import com.example.model.VehicleState
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -145,6 +148,203 @@ class NotificationEventRepositoryTest {
         assertEquals(1, rows.size)
         assertEquals("vehicle:LIGHTS_LEFT_ON", rows.single().eventKey)
         assertEquals("ACTIVE", rows.single().status)
+    }
+
+
+    @Test
+    fun vehicleAlertLifecycleCreatesUpdatesResolvesAndReactivates() = runBlocking {
+        val firstAlert = ActiveAlert(
+            id = "door_fl",
+            type = AlertType.DOOR_FL_OPEN,
+            severity = AlertSeverity.WARNING,
+            titleKey = "door_fl",
+            message = "Front-left door open",
+            triggeredAtMs = 1_000L
+        )
+        repository.syncVehicleAlerts(
+            alerts = listOf(firstAlert),
+            resolvableTypes = emptySet(),
+            cancelledTypes = emptySet(),
+            vehicle = VehicleState(),
+            nowMs = 1_000L
+        )
+
+        var rows = database.notificationEventDao().observeAll().first()
+        assertEquals(1, rows.size)
+        val firstEvent = rows.single()
+        assertEquals("vehicle:DOOR_FL_OPEN", firstEvent.eventKey)
+        assertEquals("ACTIVE", firstEvent.status)
+        assertEquals("VEHICLE_DETAILS", firstEvent.targetRoute)
+        assertEquals("doors", firstEvent.targetEntityId)
+        repository.markRead(firstEvent.id)
+
+        repository.syncVehicleAlerts(
+            alerts = listOf(firstAlert.copy(message = "Front-left door remains open")),
+            resolvableTypes = emptySet(),
+            cancelledTypes = emptySet(),
+            vehicle = VehicleState(),
+            nowMs = 2_000L
+        )
+        rows = database.notificationEventDao().observeAll().first()
+        assertEquals(1, rows.size)
+        assertEquals("Front-left door remains open", rows.single().message)
+        assertTrue(rows.single().isRead)
+        assertEquals(1_000L, rows.single().createdAtMs)
+        assertEquals(2_000L, rows.single().lastUpdatedAtMs)
+
+        repository.syncVehicleAlerts(
+            alerts = emptyList(),
+            resolvableTypes = setOf(AlertType.DOOR_FL_OPEN),
+            cancelledTypes = emptySet(),
+            vehicle = VehicleState(),
+            nowMs = 3_000L
+        )
+        rows = database.notificationEventDao().observeAll().first()
+        assertEquals("RESOLVED", rows.single().status)
+        assertEquals(3_000L, rows.single().resolvedAtMs)
+
+        repository.syncVehicleAlerts(
+            alerts = listOf(firstAlert.copy(message = "Door opened again", triggeredAtMs = 4_000L)),
+            resolvableTypes = emptySet(),
+            cancelledTypes = emptySet(),
+            vehicle = VehicleState(),
+            nowMs = 4_000L
+        )
+        rows = database.notificationEventDao().observeAll().first()
+        assertEquals(2, rows.size)
+        val active = rows.single { it.status == "ACTIVE" }
+        assertEquals("Door opened again", active.message)
+        assertFalse(active.isRead)
+    }
+
+    @Test
+    fun cancelledVehicleAlertCanStartANewLifecycle() = runBlocking {
+        val alert = ActiveAlert(
+            id = "seatbelt",
+            type = AlertType.DRIVER_SEATBELT_UNBUCKLED,
+            severity = AlertSeverity.WARNING,
+            titleKey = "seatbelt",
+            message = "Fasten seatbelt",
+            triggeredAtMs = 1_000L
+        )
+        repository.syncVehicleAlerts(
+            alerts = listOf(alert),
+            resolvableTypes = emptySet(),
+            cancelledTypes = emptySet(),
+            vehicle = VehicleState(),
+            nowMs = 1_000L
+        )
+        repository.syncVehicleAlerts(
+            alerts = emptyList(),
+            resolvableTypes = emptySet(),
+            cancelledTypes = setOf(AlertType.DRIVER_SEATBELT_UNBUCKLED),
+            vehicle = VehicleState(),
+            nowMs = 2_000L
+        )
+        repository.syncVehicleAlerts(
+            alerts = listOf(alert.copy(triggeredAtMs = 3_000L)),
+            resolvableTypes = emptySet(),
+            cancelledTypes = emptySet(),
+            vehicle = VehicleState(),
+            nowMs = 3_000L
+        )
+
+        val rows = database.notificationEventDao().observeAll().first()
+        assertEquals(2, rows.size)
+        assertEquals(1, rows.count { it.status == "CANCELLED" })
+        assertEquals(1, rows.count { it.status == "ACTIVE" })
+    }
+
+    @Test
+    fun olderAlertEngineSnapshotCannotResolveNewerIndependentLightsReminder() = runBlocking {
+        repository.upsertVehicleReminder(
+            eventKey = "vehicle:LIGHTS_LEFT_ON",
+            eventType = "LIGHTS_LEFT_ON",
+            title = "lights_on",
+            message = "Exterior lights remain on",
+            severity = "WARNING",
+            source = "CAN577+963+564_FACTORY_EXIT",
+            targetEntityId = "lighting",
+            targetSubId = "lighting",
+            nowMs = 5_000L
+        )
+
+        repository.syncVehicleAlerts(
+            alerts = emptyList(),
+            resolvableTypes = setOf(AlertType.LIGHTS_LEFT_ON),
+            cancelledTypes = emptySet(),
+            vehicle = VehicleState(),
+            nowMs = 4_000L
+        )
+
+        val event = database.notificationEventDao().observeAll().first().single()
+        assertEquals("ACTIVE", event.status)
+        assertEquals(5_000L, event.lastUpdatedAtMs)
+        assertEquals("CAN577+963+564_FACTORY_EXIT", event.source)
+    }
+
+    @Test
+    fun restoreReconciliationCancelsOrphanedReassignedAndMutedLedgerEventsOnly() = runBlocking {
+        suspend fun add(key: String, target: String, subId: String = "maintenance_item") {
+            repository.upsertMaintenanceReminder(
+                eventKey = key,
+                eventType = "MAINTENANCE_LEDGER_DUE",
+                title = key,
+                message = "Due",
+                source = "MAINTENANCE_LEDGER",
+                targetEntityId = target,
+                targetSubId = subId,
+                nowMs = 1_000L
+            )
+        }
+        add("maintenance:10", "10")
+        add("maintenance:20", "20")
+        add("maintenance:30", "30")
+        add("maintenance:40", "40")
+        add("maintenance-catalog:retired_item", "77")
+        add("maintenance-catalog:factory_item", "CAR_ENGINE_OIL_CHANGE_REMAIN_TYPE", "factory_reminder")
+
+        repository.reconcileMaintenanceEvents(
+            validEventTargets = mapOf(
+                "maintenance:20" to "21", // same key, but now points at a different restored row
+                "maintenance:40" to "40"
+            ),
+            mutedEventKeys = setOf("maintenance:30"),
+            nowMs = 9_000L
+        )
+
+        val rows = database.notificationEventDao().observeAll().first().associateBy { it.eventKey }
+        assertEquals("CANCELLED", rows.getValue("maintenance:10").status)
+        assertEquals("CANCELLED", rows.getValue("maintenance:20").status)
+        assertEquals("CANCELLED", rows.getValue("maintenance:30").status)
+        assertEquals("CANCELLED", rows.getValue("maintenance-catalog:retired_item").status)
+        assertEquals("ACTIVE", rows.getValue("maintenance:40").status)
+        assertEquals("ACTIVE", rows.getValue("maintenance-catalog:factory_item").status)
+    }
+
+    @Test
+    fun unchangedMaintenanceReminderRefreshDoesNotWriteEveryEvaluation() = runBlocking {
+        suspend fun upsert(message: String, nowMs: Long) {
+            repository.upsertMaintenanceReminder(
+                eventKey = "maintenance:throttle",
+                eventType = "MAINTENANCE_LEDGER_DUE",
+                title = "oil",
+                message = message,
+                source = "MAINTENANCE_LEDGER",
+                targetEntityId = "11",
+                targetSubId = "maintenance_item",
+                nowMs = nowMs
+            )
+        }
+        upsert("Due soon", 1_000L)
+        upsert("Due soon", 2_000L)
+        var event = database.notificationEventDao().observeAll().first().single()
+        assertEquals(1_000L, event.lastUpdatedAtMs)
+
+        upsert("Due in 200 km", 3_000L)
+        event = database.notificationEventDao().observeAll().first().single()
+        assertEquals("Due in 200 km", event.message)
+        assertEquals(3_000L, event.lastUpdatedAtMs)
     }
 
     @Test

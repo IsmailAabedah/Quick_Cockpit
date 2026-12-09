@@ -211,7 +211,7 @@ class MaintenanceRepository(
                 when {
                     dueOwner != null -> {
                         val status = MaintenanceSchedulePolicy.evaluate(dueOwner, currentOdoKm, nowMs)
-                        val title = LocalizedStrings.get(AppLanguage.AR).maintNames[labelKey] ?: labelKey
+                        val title = labelKey
                         notificationEvents.upsertMaintenanceReminder(
                             eventKey = "maintenance-catalog:" + labelKey,
                             eventType = "MAINTENANCE_LEDGER_DUE",
@@ -363,9 +363,7 @@ class MaintenanceRepository(
                         cancelReminderNotification(item.id)
                         return@forEach
                     }
-                    val title = item.customTitle.ifBlank {
-                        LocalizedStrings.get(language).maintNames[item.titleKey] ?: item.titleKey
-                    }
+                    val title = item.customTitle.ifBlank { item.titleKey }
                     notificationEvents.upsertMaintenanceReminder(
                         eventKey = maintenanceEventKey(item),
                         eventType = "MAINTENANCE_LEDGER_DUE",

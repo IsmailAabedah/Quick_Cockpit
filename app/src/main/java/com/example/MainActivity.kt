@@ -255,6 +255,8 @@ fun CockpitRoot(viewModel: CockpitViewModel) {
     val currentRoute by viewModel.currentRoute.collectAsStateWithLifecycle()
     var notificationFilter by rememberSaveable { mutableStateOf(NotificationFilter.ALL) }
     var previousNotificationFilter by rememberSaveable { mutableStateOf(NotificationFilter.ALL) }
+    var notificationAnchorEventId by rememberSaveable { mutableStateOf<Long?>(null) }
+    var notificationAnchorScrollOffset by rememberSaveable { mutableIntStateOf(0) }
     val notificationListState = rememberLazyListState()
     LaunchedEffect(notificationFilter) {
         if (previousNotificationFilter != notificationFilter) {
@@ -456,8 +458,20 @@ fun CockpitRoot(viewModel: CockpitViewModel) {
                                         CockpitRoute.NOTIFICATION_CENTER -> NotificationCenterScreen(
                                             events = notificationEvents,
                                             filter = notificationFilter,
-                                            onFilterChange = { notificationFilter = it },
+                                            onFilterChange = {
+                                                if (notificationFilter != it) {
+                                                    notificationAnchorEventId = null
+                                                    notificationAnchorScrollOffset = 0
+                                                    notificationFilter = it
+                                                }
+                                            },
                                             listState = notificationListState,
+                                            anchorEventId = notificationAnchorEventId,
+                                            anchorScrollOffset = notificationAnchorScrollOffset,
+                                            onScrollAnchorChange = { eventId, offset ->
+                                                notificationAnchorEventId = eventId
+                                                notificationAnchorScrollOffset = offset
+                                            },
                                             settings = settings,
                                             strings = strings,
                                             onOpenEvent = { viewModel.openNotificationTarget(it) }

@@ -79,6 +79,7 @@ fun NotificationCenterScreen(
     val unreadCount = remember(events) { events.count { !it.isRead } }
     val activeCount = remember(activeEvents) { activeEvents.count { it.category != "MAINTENANCE" } }
     val maintenanceCount = remember(activeEvents) { activeEvents.count { it.category == "MAINTENANCE" } }
+    val historyCount = remember(events) { events.count { it.status != "ACTIVE" } }
 
     val visibleEvents = remember(events, filter) {
         val selected = when (filter) {
@@ -127,63 +128,7 @@ fun NotificationCenterScreen(
         modifier = modifier.fillMaxSize(),
         verticalArrangement = Arrangement.spacedBy(7.dp)
     ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween
-        ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(
-                    Icons.Filled.Notifications,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.size(20.dp)
-                )
-                Spacer(Modifier.width(7.dp))
-                Text(
-                    text = when (settings.language) {
-                        AppLanguage.AR -> "مركز الإشعارات"
-                        AppLanguage.EN -> "Notifications"
-                        AppLanguage.FA -> "مرکز اعلان‌ها"
-                    },
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold
-                )
-            }
-            Surface(
-                onClick = {
-                    onFilterChange(
-                        if (filter == NotificationFilter.HISTORY) NotificationFilter.ALL
-                        else NotificationFilter.HISTORY
-                    )
-                },
-                shape = RoundedCornerShape(9.dp),
-                color = if (filter == NotificationFilter.HISTORY) MaterialTheme.colorScheme.secondaryContainer
-                else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
-                border = androidx.compose.foundation.BorderStroke(
-                    1.dp,
-                    MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)
-                )
-            ) {
-                Row(
-                    modifier = Modifier.padding(horizontal = 9.dp, vertical = 6.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(5.dp)
-                ) {
-                    Icon(Icons.Filled.History, contentDescription = null, modifier = Modifier.size(15.dp))
-                    Text(
-                        text = when (settings.language) {
-                            AppLanguage.AR -> "السجل"
-                            AppLanguage.EN -> "History"
-                            AppLanguage.FA -> "سوابق"
-                        },
-                        style = MaterialTheme.typography.labelMedium,
-                        maxLines = 1
-                    )
-                }
-            }
-        }
-
+        // The filters are the page header: no separate title block wastes vertical room.
         Row(
             modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
             horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -208,6 +153,12 @@ fun NotificationCenterScreen(
                 selected = filter == NotificationFilter.MAINTENANCE,
                 onClick = { onFilterChange(NotificationFilter.MAINTENANCE) },
                 label = { Text(label(settings.language, "الصيانة", "Maintenance", "سرویس") + " " + maintenanceCount) }
+            )
+            FilterChip(
+                selected = filter == NotificationFilter.HISTORY,
+                onClick = { onFilterChange(NotificationFilter.HISTORY) },
+                leadingIcon = { Icon(Icons.Filled.History, contentDescription = null, modifier = Modifier.size(15.dp)) },
+                label = { Text(label(settings.language, "السجل", "History", "سوابق") + " " + historyCount) }
             )
         }
 
@@ -329,7 +280,8 @@ private fun NotificationEventRow(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        NumeralFormatter.formatTime(event.createdAtMs, settings.use24HourClock, settings.numeralStyle),
+                        NumeralFormatter.formatDate(event.createdAtMs, settings.calendarType, language, settings.numeralStyle) +
+                            " · " + NumeralFormatter.formatTime(event.createdAtMs, settings.use24HourClock, settings.numeralStyle),
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )

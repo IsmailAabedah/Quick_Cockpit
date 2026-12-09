@@ -124,6 +124,56 @@ class NotificationEventRepository(
         }
     }
 
+    suspend fun upsertVehicleReminder(
+        eventKey: String,
+        eventType: String,
+        title: String,
+        message: String,
+        severity: String,
+        source: String,
+        targetEntityId: String,
+        targetSubId: String? = null,
+        nowMs: Long = System.currentTimeMillis()
+    ) = vehicleSyncMutex.withLock {
+        database.withTransaction {
+            val existing = dao.findActiveByKey(eventKey)
+            if (existing == null) {
+                dao.insert(
+                    NotificationEventEntity(
+                        eventKey = eventKey,
+                        category = "VEHICLE",
+                        eventType = eventType,
+                        title = title,
+                        severity = severity,
+                        message = message,
+                        source = source,
+                        createdAtMs = nowMs,
+                        lastUpdatedAtMs = nowMs,
+                        status = "ACTIVE",
+                        isRead = false,
+                        targetRoute = "VEHICLE_DETAILS",
+                        targetEntityId = targetEntityId,
+                        targetSubId = targetSubId
+                    )
+                )
+            } else if (nowMs >= existing.lastUpdatedAtMs) {
+                val next = existing.copy(
+                    category = "VEHICLE",
+                    eventType = eventType,
+                    title = title,
+                    severity = severity,
+                    message = message,
+                    source = source,
+                    lastUpdatedAtMs = nowMs,
+                    targetRoute = "VEHICLE_DETAILS",
+                    targetEntityId = targetEntityId,
+                    targetSubId = targetSubId
+                )
+                if (next != existing) dao.update(next)
+            }
+        }
+    }
+
     suspend fun upsertMaintenanceReminder(
         eventKey: String,
         eventType: String,
@@ -238,7 +288,8 @@ class NotificationEventRepository(
         nowMs: Long = System.currentTimeMillis()
     ) {
         require(status == "RESOLVED" || status == "CANCELLED") { "Unsupported terminal event status" }
-        maintenanceEventMutex.withLock {
+        val eventMutex = if (eventKey.startsWith("vehicle:")) vehicleSyncMutex else maintenanceEventMutex
+        eventMutex.withLock {
             database.withTransaction {
                 dao.findActiveByKey(eventKey)?.let { existing ->
                     if (nowMs >= existing.lastUpdatedAtMs) {

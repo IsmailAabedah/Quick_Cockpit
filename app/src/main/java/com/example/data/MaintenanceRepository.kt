@@ -194,10 +194,12 @@ class MaintenanceRepository(
                 val rawValue = rawValues[systemKey]
                 val reminder = list.firstOrNull { it.key == systemKey }
                 val acknowledgedValue = factoryReminderAckPreferences.getString(systemKey, null)
-                val isAcknowledged = !rawValue.isNullOrBlank() && acknowledgedValue == rawValue
-                if (!rawValue.isNullOrBlank() && acknowledgedValue != null && acknowledgedValue != rawValue) {
+                if (rawValue.isNullOrBlank() || reminder == null ||
+                    (acknowledgedValue != null && acknowledgedValue != rawValue)
+                ) {
                     factoryReminderAckPreferences.edit().remove(systemKey).apply()
                 }
+                val isAcknowledged = !rawValue.isNullOrBlank() && acknowledgedValue == rawValue
 
                 val dueFactory = !isAcknowledged &&
                     reminder?.remainingKm?.let { it <= MaintenanceSchedulePolicy.DUE_SOON_KM } == true

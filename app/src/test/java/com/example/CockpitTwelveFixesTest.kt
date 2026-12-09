@@ -325,9 +325,10 @@ class CockpitTwelveFixesTest {
 
             // 2. Activate Bluetooth source and verify MediaHub auto-opens BT tab with Stop & LTR Prev/Next
             composeTestRule.runOnUiThread {
-                vm.updateSettings { it.copy(language = AppLanguage.AR, showWeatherCard = true) }
+                vm.updateSettings { LauncherSettings().copy(language = AppLanguage.AR, showWeatherCard = true) }
                 vm.selectMediaSource(MediaSourceType.BLUETOOTH_MUSIC)
             }
+            composeTestRule.waitForIdle()
             composeTestRule.waitUntil(timeoutMillis = 5_000L) {
                 Shadows.shadowOf(Looper.getMainLooper()).idle()
                 vm.mediaState.value.activeSource == MediaSourceType.BLUETOOTH_MUSIC &&

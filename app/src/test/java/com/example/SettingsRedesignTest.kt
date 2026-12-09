@@ -108,44 +108,55 @@ class SettingsRedesignTest {
                 Shadows.shadowOf(Looper.getMainLooper()).idle()
                 composeTestRule.onAllNodesWithTag("day_night_DAY").fetchSemanticsNodes().isNotEmpty()
             }
-            // This integration test must exercise the Settings control, not the first
-            // touch used to dismiss an idle screensaver left by other UI test activity.
-            vm.dismissScreensaver()
-            composeTestRule.waitForIdle()
-
-            // Wait until both the route transition and the Settings category content transition finish.
-            composeTestRule.waitForIdle()
-
-            // Switch Day/Night independently from Palette
-            composeTestRule.onNodeWithTag("day_night_DAY")
-                .performScrollTo()
-            composeTestRule.waitForIdle()
-            composeTestRule.onNodeWithTag("day_night_DAY")
-                .assertIsDisplayed()
-                .performClick()
-            val dayModeUpdated = runCatching {
-                composeTestRule.waitUntil(timeoutMillis = 15_000L) {
+            // First isolate the persistent update path without Compose input dispatch.
+            val repository = (composeTestRule.activity.application as QuickCockpitApplication).settingsRepository
+            runBlocking(Dispatchers.IO) {
+                repository.update { it.copy(dayNightMode = DayNightMode.DAY) }
+            }
+            val repositoryUpdatePublished = runCatching {
+                composeTestRule.waitUntil(timeoutMillis = 10_000L) {
                     Shadows.shadowOf(Looper.getMainLooper()).idle()
-                    vm.settings.value.dayNightMode == DayNightMode.DAY
+                    repository.settingsState.value.dayNightMode == DayNightMode.DAY &&
+                        vm.settings.value.dayNightMode == DayNightMode.DAY
                 }
             }.isSuccess
-            if (!dayModeUpdated) {
-                val repository = (composeTestRule.activity.application as QuickCockpitApplication).settingsRepository
+            if (!repositoryUpdatePublished) {
                 val persisted = runBlocking(Dispatchers.IO) { repository.settings.first() }
                 val fastCache = composeTestRule.activity.getSharedPreferences(
                     "quick_cockpit_settings_fast_cache",
                     android.content.Context.MODE_PRIVATE
                 )
                 throw AssertionError(
-                    "Day/Night touch did not update settings. " +
-                        "ScreensaverVisible=" + vm.screensaverVisible.value +
-                        ", ViewModel=" + vm.settings.value.dayNightMode +
+                    "Direct SettingsRepository update failed. " +
+                        "persisted=" + persisted.dayNightMode +
                         ", repositoryState=" + repository.settingsState.value.dayNightMode +
-                        ", DataStore=" + persisted.dayNightMode +
+                        ", ViewModel=" + vm.settings.value.dayNightMode +
                         ", fastCache=" + fastCache.getString("day_night", "<missing>") +
                         ", fastCacheRevision=" + fastCache.getLong("write_seq", -1L)
                 )
             }
+
+            // Now exercise the actual Day/Night UI control in the opposite direction.
+            composeTestRule.onNodeWithTag("day_night_NIGHT")
+                .performScrollTo()
+                .assertIsDisplayed()
+                .performClick()
+            val nightModeUpdated = runCatching {
+                composeTestRule.waitUntil(timeoutMillis = 10_000L) {
+                    Shadows.shadowOf(Looper.getMainLooper()).idle()
+                    vm.settings.value.dayNightMode == DayNightMode.NIGHT
+                }
+            }.isSuccess
+            if (!nightModeUpdated) {
+                val persisted = runBlocking(Dispatchers.IO) { repository.settings.first() }
+                throw AssertionError(
+                    "Day/Night UI click did not reach settings. " +
+                        "persisted=" + persisted.dayNightMode +
+                        ", repositoryState=" + repository.settingsState.value.dayNightMode +
+                        ", ViewModel=" + vm.settings.value.dayNightMode
+                )
+            }
+
             assertEquals(ThemePalette.MIDNIGHT_LUXURY, vm.settings.value.palette)
 
             // Switch Gauge Style independently to DIGITAL
@@ -190,7 +201,7 @@ class SettingsRedesignTest {
             assertEquals(GaugeStyle.DIGITAL, vm.settings.value.gaugeStyle)
             composeTestRule.onNodeWithText(stringsAr.cancel).performClick()
             composeTestRule.waitForIdle()
-            assertEquals(DayNightMode.DAY, vm.settings.value.dayNightMode)
+            assertEquals(DayNightMode.NIGHT, vm.settings.value.dayNightMode)
         } finally {
             composeTestRule.runOnUiThread {
                 vm.updateSettings { LauncherSettings() }

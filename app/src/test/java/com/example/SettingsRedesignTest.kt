@@ -10,6 +10,9 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.lifecycle.ViewModelProvider
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
 import com.example.model.AppLanguage
 import com.example.model.DayNightMode
 import com.example.model.GaugeStyle
@@ -106,9 +109,21 @@ class SettingsRedesignTest {
 
             // Switch Day/Night independently from Palette
             composeTestRule.onNodeWithTag("day_night_DAY").performScrollTo().assertIsDisplayed().performClick()
-            composeTestRule.waitUntil(timeoutMillis = 15_000L) {
-                Shadows.shadowOf(Looper.getMainLooper()).idle()
-                vm.settings.value.dayNightMode == DayNightMode.DAY
+            val dayModeUpdated = runCatching {
+                composeTestRule.waitUntil(timeoutMillis = 15_000L) {
+                    Shadows.shadowOf(Looper.getMainLooper()).idle()
+                    vm.settings.value.dayNightMode == DayNightMode.DAY
+                }
+            }.isSuccess
+            if (!dayModeUpdated) {
+                val repository = (composeTestRule.activity.application as QuickCockpitApplication).settingsRepository
+                val persisted = runBlocking(Dispatchers.IO) { repository.settings.first() }
+                throw AssertionError(
+                    "Day/Night update did not publish. " +
+                        "ViewModel=" + vm.settings.value.dayNightMode +
+                        ", repositoryState=" + repository.settingsState.value.dayNightMode +
+                        ", DataStore=" + persisted.dayNightMode
+                )
             }
             assertEquals(ThemePalette.MIDNIGHT_LUXURY, vm.settings.value.palette)
 

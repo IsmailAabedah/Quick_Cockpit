@@ -361,6 +361,9 @@ private fun notificationTitle(
     if (event.category == "MAINTENANCE") {
         return strings.maintNames[event.title] ?: event.title
     }
+    if (event.category == "SYSTEM" && event.eventType == "MAINTENANCE_BACKUP_FAILED") {
+        return label(language, "فشل النسخ الاحتياطي للصيانة", "Maintenance backup failed", "پشتیبان‌گیری سرویس ناموفق بود")
+    }
     return when (event.eventType) {
         "DOOR_FL_OPEN" -> label(language, "الباب الأمامي الأيسر مفتوح", "Front-left door open", "درِ جلو چپ باز است")
         "DOOR_FR_OPEN" -> label(language, "الباب الأمامي الأيمن مفتوح", "Front-right door open", "درِ جلو راست باز است")

@@ -95,29 +95,37 @@ class NotificationEventRepository(
             alertsForInbox.forEach { alert ->
                 val key = "vehicle:" + alert.type.name
                 val target = targetFor(alert, vehicle)
-                val existing = dao.findActiveByKey(key)
+                val latest = dao.findLatestByKey(key)
+                val existing = latest?.takeIf { it.status == "ACTIVE" }
                 if (existing == null) {
-                    dao.insert(
-                        NotificationEventEntity(
-                            eventKey = key,
-                            category = "VEHICLE",
-                            eventType = alert.type.name,
-                            title = alert.titleKey,
-                            severity = if (alert.isExperimental) "WARNING" else alert.severity.name,
-                            message = alert.message,
-                            source = sourceFor(alert, vehicle),
-                            createdAtMs = nowMs,
-                            lastUpdatedAtMs = nowMs,
-                            status = "ACTIVE",
-                            isRead = false,
-                            targetRoute = target.first,
-                            targetEntityId = target.second,
-                            targetSubId = target.third,
-                            details = if (alert.isExperimental) {
-                                "EXPERIMENTAL: This is a heuristic reminder and is not definitive proof that the key is outside the vehicle."
-                            } else ""
+                    // A terminal event is a lifecycle fence. A stale snapshot must not resurrect
+                    // an alert already resolved or cancelled by a newer producer/evaluation.
+                    val terminalAt = latest?.let {
+                        maxOf(it.lastUpdatedAtMs, it.resolvedAtMs ?: Long.MIN_VALUE)
+                    }
+                    if (latest == null || (latest.status != "ACTIVE" && nowMs > (terminalAt ?: Long.MIN_VALUE))) {
+                        dao.insert(
+                            NotificationEventEntity(
+                                eventKey = key,
+                                category = "VEHICLE",
+                                eventType = alert.type.name,
+                                title = alert.titleKey,
+                                severity = if (alert.isExperimental) "WARNING" else alert.severity.name,
+                                message = alert.message,
+                                source = sourceFor(alert, vehicle),
+                                createdAtMs = nowMs,
+                                lastUpdatedAtMs = nowMs,
+                                status = "ACTIVE",
+                                isRead = false,
+                                targetRoute = target.first,
+                                targetEntityId = target.second,
+                                targetSubId = target.third,
+                                details = if (alert.isExperimental) {
+                                    "EXPERIMENTAL: This is a heuristic reminder and is not definitive proof that the key is outside the vehicle."
+                                } else ""
+                            )
                         )
-                    )
+                    }
                 } else if (nowMs >= existing.lastUpdatedAtMs) {
                     // Another vehicle producer (currently the independent factory-exit lights
                     // monitor) can write the same semantic event. Never let an older AlertEngine
@@ -182,8 +190,11 @@ class NotificationEventRepository(
             val latest = dao.findLatestByKey(eventKey)
             val existing = latest?.takeIf { it.status == "ACTIVE" }
             val latestIsTerminal = latest != null && latest.status != "ACTIVE"
+            val terminalAt = latest?.let {
+                maxOf(it.lastUpdatedAtMs, it.resolvedAtMs ?: Long.MIN_VALUE)
+            }
             val isNewCycle = latest == null ||
-                (latestIsTerminal && nowMs > (latest?.resolvedAtMs ?: latest?.lastUpdatedAtMs ?: 0L))
+                (latestIsTerminal && nowMs > (terminalAt ?: Long.MIN_VALUE))
             if (isNewCycle) {
                 dao.insert(
                     NotificationEventEntity(
@@ -235,8 +246,11 @@ class NotificationEventRepository(
             val latest = dao.findLatestByKey(eventKey)
             val existing = latest?.takeIf { it.status == "ACTIVE" }
             val latestIsTerminal = latest != null && latest.status != "ACTIVE"
+            val terminalAt = latest?.let {
+                maxOf(it.lastUpdatedAtMs, it.resolvedAtMs ?: Long.MIN_VALUE)
+            }
             val isNewerThanTerminal = latestIsTerminal &&
-                nowMs > (latest?.resolvedAtMs ?: latest?.lastUpdatedAtMs ?: 0L)
+                nowMs > (terminalAt ?: Long.MIN_VALUE)
             if (latest == null || isNewerThanTerminal) {
                 dao.insert(
                     NotificationEventEntity(
@@ -301,8 +315,11 @@ class NotificationEventRepository(
             val latest = dao.findLatestByKey(eventKey)
             val existing = latest?.takeIf { it.status == "ACTIVE" }
             val latestIsTerminal = latest != null && latest.status != "ACTIVE"
+            val terminalAt = latest?.let {
+                maxOf(it.lastUpdatedAtMs, it.resolvedAtMs ?: Long.MIN_VALUE)
+            }
             val isNewerThanTerminal = latestIsTerminal &&
-                nowMs > (latest?.resolvedAtMs ?: latest?.lastUpdatedAtMs ?: 0L)
+                nowMs > (terminalAt ?: Long.MIN_VALUE)
             if (latest == null || isNewerThanTerminal) {
                 dao.insert(
                     NotificationEventEntity(

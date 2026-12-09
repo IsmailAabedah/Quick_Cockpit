@@ -217,6 +217,51 @@ class NotificationEventRepositoryTest {
         assertFalse(active.isRead)
     }
 
+
+    @Test
+    fun staleVehicleSnapshotCannotRecreateAnEventAfterNewerTerminalState() = runBlocking {
+        val alert = ActiveAlert(
+            id = "door_fl",
+            type = AlertType.DOOR_FL_OPEN,
+            severity = AlertSeverity.WARNING,
+            titleKey = "door_fl",
+            message = "Front-left door open",
+            triggeredAtMs = 1_000L
+        )
+        repository.syncVehicleAlerts(
+            alerts = listOf(alert),
+            resolvableTypes = emptySet(),
+            cancelledTypes = emptySet(),
+            vehicle = VehicleState(),
+            nowMs = 1_000L
+        )
+        repository.finishEvent("vehicle:DOOR_FL_OPEN", "RESOLVED", 5_000L)
+
+        repository.syncVehicleAlerts(
+            alerts = listOf(alert.copy(message = "Stale door-open snapshot", triggeredAtMs = 4_000L)),
+            resolvableTypes = emptySet(),
+            cancelledTypes = emptySet(),
+            vehicle = VehicleState(),
+            nowMs = 4_000L
+        )
+        var rows = database.notificationEventDao().observeAll().first()
+        assertEquals(1, rows.size)
+        assertEquals("RESOLVED", rows.single().status)
+        assertEquals(1_000L, rows.single().createdAtMs)
+
+        repository.syncVehicleAlerts(
+            alerts = listOf(alert.copy(message = "Door opened in a new cycle", triggeredAtMs = 6_000L)),
+            resolvableTypes = emptySet(),
+            cancelledTypes = emptySet(),
+            vehicle = VehicleState(),
+            nowMs = 6_000L
+        )
+        rows = database.notificationEventDao().observeAll().first()
+        assertEquals(2, rows.size)
+        assertEquals(1, rows.count { it.status == "RESOLVED" })
+        assertEquals("Door opened in a new cycle", rows.single { it.status == "ACTIVE" }.message)
+    }
+
     @Test
     fun cancelledVehicleAlertCanStartANewLifecycle() = runBlocking {
         val alert = ActiveAlert(

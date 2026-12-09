@@ -5,7 +5,10 @@ package com.example.data
  *
  * This policy is intentionally platform-independent so it can be covered by fast JVM tests.
  */
-internal fun nextSettingsWriteSequence(currentSequence: Long): Long = currentSequence + 1L
+internal fun nextSettingsWriteSequence(
+    currentSequence: Long,
+    cachedSequence: Long = 0L
+): Long = maxOf(currentSequence, cachedSequence) + 1L
 
 /**
  * Older asynchronous publications must never replace a snapshot with a newer cached revision.

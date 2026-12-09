@@ -4,6 +4,8 @@ import androidx.room.withTransaction
 import com.example.model.ActiveAlert
 import com.example.model.AlertType
 import com.example.model.VehicleState
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 /**
  * Durable inbox for important launcher events.
@@ -15,6 +17,8 @@ class NotificationEventRepository(
     private val database: AppDatabase
 ) {
     private val dao = database.notificationEventDao()
+    private val vehicleSyncMutex = Mutex()
+    private var lastAcceptedVehicleSyncAtMs = 0L
 
     val events = dao.observeAll()
 
@@ -36,7 +40,9 @@ class NotificationEventRepository(
         cancelledTypes: Set<AlertType>,
         vehicle: VehicleState,
         nowMs: Long
-    ) {
+    ) = vehicleSyncMutex.withLock {
+        if (nowMs < lastAcceptedVehicleSyncAtMs) return@withLock
+        lastAcceptedVehicleSyncAtMs = nowMs
         val activeTypes = alerts.mapTo(mutableSetOf()) { it.type }
         database.withTransaction {
             alerts.forEach { alert ->

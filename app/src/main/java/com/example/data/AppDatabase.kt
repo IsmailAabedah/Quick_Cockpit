@@ -115,6 +115,9 @@ interface NotificationEventDao {
     @Query("UPDATE notification_events SET isRead = 1 WHERE id = :id")
     suspend fun markRead(id: Long)
 
+    @Query("UPDATE notification_events SET isRead = 1 WHERE eventKey = :eventKey AND status = 'ACTIVE'")
+    suspend fun markReadByKey(eventKey: String)
+
     @Query("DELETE FROM notification_events WHERE status <> 'ACTIVE'")
     suspend fun clearHistory()
 

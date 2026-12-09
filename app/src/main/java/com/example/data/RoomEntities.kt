@@ -81,7 +81,7 @@ data class MaintenanceHistoryEntity(
 data class NotificationEventEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
     @ColumnInfo(defaultValue = "''") val eventKey: String = "",
-    @ColumnInfo(defaultValue = "''") val category: String = "VEHICLE",
+    @ColumnInfo(defaultValue = "'VEHICLE'") val category: String = "VEHICLE",
     @ColumnInfo(name = "alertType") val eventType: String,
     @ColumnInfo(defaultValue = "''") val title: String = "",
     val severity: String,

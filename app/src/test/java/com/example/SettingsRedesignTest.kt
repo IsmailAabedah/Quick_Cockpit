@@ -98,32 +98,21 @@ class SettingsRedesignTest {
         val stringsAr = LocalizedStrings.get(AppLanguage.AR)
 
         try {
-            // This full-screen overlay consumes the first tap by design. Disable it before
-            // testing controls underneath so the test is measuring Settings, not screen wake-up.
+            // Dismiss any active overlay directly so it cannot consume the Settings tap.
             vm.dismissScreensaver()
-            vm.updateSettings { it.copy(screensaverEnabled = false) }
-            composeTestRule.waitUntil(timeoutMillis = 8_000L) {
-                Shadows.shadowOf(Looper.getMainLooper()).idle()
-                !vm.settings.value.screensaverEnabled && !vm.screensaverVisible.value
-            }
             composeTestRule.waitForIdle()
+            assertFalse(vm.screensaverVisible.value)
 
             composeTestRule.onNodeWithTag("nav_settings").performClick()
-            composeTestRule.waitUntil(timeoutMillis = 8_000L) {
+            composeTestRule.waitUntil(timeoutMillis = 5_000L) {
                 Shadows.shadowOf(Looper.getMainLooper()).idle()
                 vm.currentRoute.value == CockpitRoute.SETTINGS &&
                     composeTestRule.onAllNodesWithTag("day_night_DAY").fetchSemanticsNodes().isNotEmpty()
             }
 
-            // Ensure the overlay has not returned and intercept the Settings control.
-            vm.dismissScreensaver()
-            composeTestRule.waitForIdle()
-            assertFalse(vm.screensaverVisible.value)
-
             // Switch Day/Night independently from Palette
             composeTestRule.onNodeWithTag("day_night_DAY").performScrollTo().assertIsDisplayed().performClick()
-            // DataStore writes run on IO and publish the StateFlow only after persistence completes.
-            composeTestRule.waitUntil(timeoutMillis = 15_000L) {
+            composeTestRule.waitUntil(timeoutMillis = 5_000L) {
                 Shadows.shadowOf(Looper.getMainLooper()).idle()
                 vm.settings.value.dayNightMode == DayNightMode.DAY
             }
@@ -131,7 +120,7 @@ class SettingsRedesignTest {
 
             // Switch Gauge Style independently to DIGITAL
             composeTestRule.onNodeWithTag("gauge_style_DIGITAL").performScrollTo().assertIsDisplayed().performClick()
-            composeTestRule.waitUntil(timeoutMillis = 15_000L) {
+            composeTestRule.waitUntil(timeoutMillis = 5_000L) {
                 Shadows.shadowOf(Looper.getMainLooper()).idle()
                 vm.settings.value.gaugeStyle == GaugeStyle.DIGITAL
             }
@@ -176,7 +165,7 @@ class SettingsRedesignTest {
             composeTestRule.runOnUiThread {
                 vm.updateSettings { LauncherSettings() }
             }
-            composeTestRule.waitUntil(timeoutMillis = 15_000L) {
+            composeTestRule.waitUntil(timeoutMillis = 5_000L) {
                 Shadows.shadowOf(Looper.getMainLooper()).idle()
                 vm.settings.value.dayNightMode == DayNightMode.AUTO &&
                     vm.settings.value.gaugeStyle == GaugeStyle.CIRCULAR

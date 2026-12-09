@@ -277,16 +277,46 @@ class CockpitViewModel(application: Application) : AndroidViewModel(application)
         }
         _screensaverVisible.value = false
         _forceUsbMediaTab.value = false
-        _notificationTarget.value = NotificationNavigationTarget(
-            requestId = nextNotificationTargetRequestId++,
-            route = targetRoute,
-            entityId = event.targetEntityId,
-            subId = event.targetSubId
-        )
+        _notificationTarget.value = if (
+            targetRoute == CockpitRoute.VEHICLE_DETAILS || targetRoute == CockpitRoute.TRIP_MAINTENANCE
+        ) {
+            NotificationNavigationTarget(
+                requestId = nextNotificationTargetRequestId++,
+                route = targetRoute,
+                entityId = event.targetEntityId,
+                subId = event.targetSubId
+            )
+        } else null
         _currentRoute.value = targetRoute
         if (targetRoute == CockpitRoute.PHONE) {
             viewModelScope.launch { app.phoneIntegrationRepository.probeProviders() }
         }
+    }
+
+    fun openExternalNotificationTarget(
+        route: CockpitRoute,
+        entityId: String?,
+        subId: String?,
+        eventKey: String?
+    ) {
+        if (!eventKey.isNullOrBlank()) {
+            viewModelScope.launch(Dispatchers.IO) {
+                runCatching { app.notificationEventRepository.markReadByKey(eventKey) }
+            }
+        }
+        _screensaverVisible.value = false
+        _forceUsbMediaTab.value = false
+        _notificationTarget.value = if (
+            route == CockpitRoute.VEHICLE_DETAILS || route == CockpitRoute.TRIP_MAINTENANCE
+        ) {
+            NotificationNavigationTarget(
+                requestId = nextNotificationTargetRequestId++,
+                route = route,
+                entityId = entityId,
+                subId = subId
+            )
+        } else null
+        _currentRoute.value = route
     }
 
     fun consumeNotificationTarget(requestId: Long) {

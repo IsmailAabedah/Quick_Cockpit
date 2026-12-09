@@ -28,6 +28,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows
 import org.robolectric.annotation.Config
+import kotlinx.coroutines.runBlocking
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [36], qualifiers = "land-hdpi-952x600")
@@ -197,6 +198,28 @@ class SettingsRedesignTest {
             composeTestRule.waitUntil(timeoutMillis = 5_000L) {
                 Shadows.shadowOf(Looper.getMainLooper()).idle()
                 vm.settings.value.dayNightMode == DayNightMode.AUTO
+            }
+        }
+    }
+
+    @Test
+    fun settingsRepositorySuspendUpdatePublishesDayNightChange() {
+        composeTestRule.waitForIdle()
+        val app = composeTestRule.activity.application as QuickCockpitApplication
+        val repository = app.settingsRepository
+
+        try {
+            runBlocking {
+                repository.update { it.copy(dayNightMode = DayNightMode.DAY) }
+            }
+            assertEquals(
+                "SettingsRepository.update must publish the committed DataStore value",
+                DayNightMode.DAY,
+                repository.settingsState.value.dayNightMode
+            )
+        } finally {
+            runBlocking {
+                repository.update { LauncherSettings() }
             }
         }
     }

@@ -83,7 +83,10 @@ class NotificationEventRepository(
                             } else ""
                         )
                     )
-                } else {
+                } else if (nowMs >= existing.lastUpdatedAtMs) {
+                    // Another vehicle producer (currently the independent factory-exit lights
+                    // monitor) can write the same semantic event. Never let an older AlertEngine
+                    // snapshot overwrite its message/source or move the event timestamp backwards.
                     val storedSeverity = if (alert.isExperimental) "WARNING" else alert.severity.name
                     val next = existing.copy(
                         severity = storedSeverity,

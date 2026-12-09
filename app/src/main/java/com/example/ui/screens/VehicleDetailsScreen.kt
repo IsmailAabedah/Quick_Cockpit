@@ -187,7 +187,15 @@ fun VehicleDetailsScreen(
                     CockpitStatusPill(
                         label = doorSummary,
                         color = doorColor,
-                        modifier = Modifier.weight(1f).semantics(mergeDescendants = true) {}.testTag("vehicle_doors_summary")
+                        modifier = Modifier.weight(1f)
+                            .then(
+                                if (notificationFocusKey == "doors") {
+                                    Modifier.border(2.dp, MaterialTheme.colorScheme.primary, RoundedCornerShape(14.dp))
+                                        .padding(2.dp)
+                                } else Modifier
+                            )
+                            .semantics(mergeDescendants = true) {}
+                            .testTag("vehicle_doors_summary")
                     )
                     val beltValue = vehicleState.driverSeatbelt.value
                     val beltStatus = vehicleState.driverSeatbelt.status
@@ -211,7 +219,15 @@ fun VehicleDetailsScreen(
                     CockpitStatusPill(
                         label = beltShort,
                         color = beltColor,
-                        modifier = Modifier.weight(1f).semantics(mergeDescendants = true) {}.testTag("vehicle_seatbelt_summary")
+                        modifier = Modifier.weight(1f)
+                            .then(
+                                if (notificationFocusKey == "seatbelt") {
+                                    Modifier.border(2.dp, MaterialTheme.colorScheme.primary, RoundedCornerShape(14.dp))
+                                        .padding(2.dp)
+                                } else Modifier
+                            )
+                            .semantics(mergeDescendants = true) {}
+                            .testTag("vehicle_seatbelt_summary")
                     )
                 }
 

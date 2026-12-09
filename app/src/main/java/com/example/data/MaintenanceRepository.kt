@@ -374,6 +374,8 @@ class MaintenanceRepository(
         val launchIntent = Intent(context, MainActivity::class.java).apply {
             flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
             putExtra(MainActivity.EXTRA_OPEN_MAINTENANCE, true)
+            putExtra(MainActivity.EXTRA_MAINTENANCE_ITEM_ID, item.id)
+            putExtra(MainActivity.EXTRA_NOTIFICATION_EVENT_KEY, "maintenance:" + item.id)
         }
         val pendingFlags = PendingIntent.FLAG_UPDATE_CURRENT or
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) PendingIntent.FLAG_IMMUTABLE else 0

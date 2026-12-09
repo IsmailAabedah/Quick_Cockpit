@@ -680,19 +680,23 @@ class UsbEjectGuardService : Service() {
                         }
                     }
                 } else if (wasConfirmed && nextState.level == LightsExitReminderLevel.HIDDEN) {
+                    // A hidden overlay is not proof that the lights are off. Keep the inbox event
+                    // active when the source data is stale or unknown.
                     val terminalStatus = when {
                         !settings.alertLightsLeftOnEnabled -> "CANCELLED"
                         freshAllLightsOff -> "RESOLVED"
                         freshNewIgnition -> "CANCELLED"
-                        else -> "CANCELLED"
+                        else -> null
                     }
-                    serviceScope.launch(kotlinx.coroutines.Dispatchers.IO) {
-                        runCatching {
-                            app.notificationEventRepository.finishEvent(
-                                "vehicle:LIGHTS_LEFT_ON",
-                                terminalStatus,
-                                nowMs
-                            )
+                    if (terminalStatus != null) {
+                        serviceScope.launch(kotlinx.coroutines.Dispatchers.IO) {
+                            runCatching {
+                                app.notificationEventRepository.finishEvent(
+                                    "vehicle:LIGHTS_LEFT_ON",
+                                    terminalStatus,
+                                    nowMs
+                                )
+                            }
                         }
                     }
                 }

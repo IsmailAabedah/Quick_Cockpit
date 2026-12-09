@@ -321,7 +321,7 @@ abstract class AppDatabase : RoomDatabase() {
                 db.execSQL("ALTER TABLE notification_events ADD COLUMN lastUpdatedAtMs INTEGER NOT NULL DEFAULT 0")
                 db.execSQL("ALTER TABLE notification_events ADD COLUMN resolvedAtMs INTEGER")
                 db.execSQL("ALTER TABLE notification_events ADD COLUMN status TEXT NOT NULL DEFAULT 'HISTORICAL'")
-                db.execSQL("ALTER TABLE notification_events ADD COLUMN isRead INTEGER NOT NULL DEFAULT 1")
+                db.execSQL("ALTER TABLE notification_events ADD COLUMN isRead INTEGER NOT NULL DEFAULT 0")
                 db.execSQL("ALTER TABLE notification_events ADD COLUMN targetRoute TEXT")
                 db.execSQL("ALTER TABLE notification_events ADD COLUMN targetEntityId TEXT")
                 db.execSQL("ALTER TABLE notification_events ADD COLUMN targetSubId TEXT")

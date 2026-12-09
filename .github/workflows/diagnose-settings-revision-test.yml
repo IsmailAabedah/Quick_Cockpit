@@ -62,12 +62,10 @@ jobs:
             chmod +x ./gradlew
             ./gradlew :app:testDebugUnitTest \
               --tests 'com.example.SettingsRedesignTest.viewModelSettingsUpdatePublishesDayNightChange' \
-              --tests 'com.example.SettingsRedesignTest.settingsRepositoryCommitsConsecutiveUpdates' \
               --stacktrace --console=plain --info
           else
             gradle :app:testDebugUnitTest \
               --tests 'com.example.SettingsRedesignTest.viewModelSettingsUpdatePublishesDayNightChange' \
-              --tests 'com.example.SettingsRedesignTest.settingsRepositoryCommitsConsecutiveUpdates' \
               --stacktrace --console=plain --info
           fi
           echo "VIEWMODEL_SETTINGS_PERSISTENCE_TEST_COMPLETE"

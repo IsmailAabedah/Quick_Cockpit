@@ -400,9 +400,9 @@ internal fun DisplayAppearanceSection(
             SettingsItemDivider()
             CockpitSwitchRow(
                 label = when (lang) {
-                    AppLanguage.AR -> "إظهار حرارة الطقس بالشريط العلوي"
-                    AppLanguage.EN -> "Show Weather Temp in Top Bar"
-                    AppLanguage.FA -> "نمایش دمای هوا در نوار بالا"
+                    AppLanguage.AR -> "تفعيل بيانات الطقس"
+                    AppLanguage.EN -> "Enable Weather Data"
+                    AppLanguage.FA -> "فعال‌سازی داده‌های آب‌وهوا"
                 },
                 checked = settings.showWeatherCard,
                 onCheckedChange = { v ->
@@ -603,26 +603,17 @@ internal fun DisplayAppearanceSection(
                 TopBarToggleSpec(strings.topBarClockLabel, settings.topBarShowClock, "topbar_toggle_clock") { v ->
                     onUpdateSettings { it.copy(topBarShowClock = v) }
                 },
-                TopBarToggleSpec(strings.topBarMediaLabel, settings.topBarShowMediaPill, "topbar_toggle_media") { v ->
-                    onUpdateSettings { it.copy(topBarShowMediaPill = v) }
-                },
                 TopBarToggleSpec(strings.topBarAmbientLabel, settings.topBarShowAmbientTemp, "topbar_toggle_ambient") { v ->
                     onUpdateSettings { it.copy(topBarShowAmbientTemp = v) }
                 },
                 TopBarToggleSpec(strings.topBarUsbLabel, settings.topBarShowUsb, "topbar_toggle_usb") { v ->
                     onUpdateSettings { it.copy(topBarShowUsb = v) }
                 },
-                TopBarToggleSpec(strings.topBarGpsLabel, settings.topBarShowGps, "topbar_toggle_gps") { v ->
-                    onUpdateSettings { it.copy(topBarShowGps = v) }
-                },
                 TopBarToggleSpec(strings.topBarWifiLabel, settings.topBarShowWifi, "topbar_toggle_wifi") { v ->
                     onUpdateSettings { it.copy(topBarShowWifi = v) }
                 },
                 TopBarToggleSpec(strings.topBarBtLabel, settings.topBarShowBluetooth, "topbar_toggle_bt") { v ->
                     onUpdateSettings { it.copy(topBarShowBluetooth = v) }
-                },
-                TopBarToggleSpec(strings.topBarNavLabel, settings.topBarShowNav, "topbar_toggle_nav") { v ->
-                    onUpdateSettings { it.copy(topBarShowNav = v) }
                 },
                 TopBarToggleSpec(strings.topBarDiagLabel, settings.topBarShowDiagnostics, "topbar_toggle_diag") { v ->
                     onUpdateSettings { it.copy(topBarShowDiagnostics = v) }

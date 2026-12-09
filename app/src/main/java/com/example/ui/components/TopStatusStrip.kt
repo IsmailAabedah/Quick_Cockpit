@@ -2,17 +2,14 @@ package com.example.ui.components
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -22,15 +19,10 @@ import androidx.compose.material.icons.filled.Bluetooth
 import androidx.compose.material.icons.filled.BluetoothConnected
 import androidx.compose.material.icons.filled.BluetoothDisabled
 import androidx.compose.material.icons.filled.Build
-import androidx.compose.material.icons.filled.GpsFixed
-import androidx.compose.material.icons.filled.GpsOff
-import androidx.compose.material.icons.filled.MusicNote
-import androidx.compose.material.icons.filled.Navigation
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Thermostat
 import androidx.compose.material.icons.filled.Usb
-import androidx.compose.material.icons.filled.WbSunny
 import androidx.compose.material.icons.filled.Wifi
 import androidx.compose.material.icons.filled.WifiOff
 import androidx.compose.material3.AlertDialog
@@ -69,11 +61,9 @@ import com.example.model.AppLanguage
 import com.example.model.ConnectivityState
 import com.example.model.DataProviderMode
 import com.example.model.LauncherSettings
-import com.example.model.MediaSourceType
 import com.example.model.MediaState
 import com.example.model.PowerMode
 import com.example.model.VehicleState
-import com.example.model.WeatherState
 import com.example.ui.strings.CockpitStrings
 import com.example.ui.theme.CockpitColors
 import com.example.ui.theme.DigitalSpeedFontFamily
@@ -86,16 +76,12 @@ fun TopStatusStrip(
     vehicleState: VehicleState,
     connectivity: ConnectivityState,
     mediaState: MediaState,
-    weather: WeatherState,
     settings: LauncherSettings,
     strings: CockpitStrings,
     onToggleWifi: () -> Unit,
     onOpenWifiSettings: () -> Unit = onToggleWifi,
     onToggleBt: () -> Unit,
     onOpenBtSettings: () -> Unit = onToggleBt,
-    onOpenGpsSettings: () -> Unit,
-    onOpenMedia: () -> Unit,
-    onLaunchNav: () -> Unit,
     onNavigate: (CockpitRoute) -> Unit,
     onEmergencyExitLongPress: () -> Unit,
     onOpenNotifications: () -> Unit = {},
@@ -152,7 +138,7 @@ fun TopStatusStrip(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(if (compact) 4.dp else 8.dp)
     ) {
-        // Start + Center: ACC Status LED, Enlarged Clock, Date, Demo badge, Active Media
+        // Start + Center: ACC Status LED, Enlarged Clock, Date, Demo badge
         Row(
             modifier = Modifier.weight(1f),
             verticalAlignment = Alignment.CenterVertically,
@@ -233,41 +219,9 @@ fun TopStatusStrip(
                 }
             }
 
-            if (settings.topBarShowMediaPill) {
-                val srcLabel = when (mediaState.activeSource) {
-                    MediaSourceType.RADIO -> strings.mediaRadio
-                    MediaSourceType.USB_MUSIC -> strings.mediaUsb
-                    MediaSourceType.BLUETOOTH_MUSIC -> strings.mediaBt
-                    MediaSourceType.PHONE_LINK -> strings.mediaPhoneLink
-                    MediaSourceType.AUX -> strings.mediaAux
-                    else -> strings.mediaNoSource
-                }
-                Row(
-                    modifier = Modifier
-                        .widthIn(max = if (compact) 110.dp else 160.dp)
-                        .clip(RoundedCornerShape(9.dp))
-                        .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f))
-                        .border(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f), RoundedCornerShape(9.dp))
-                        .clickable(onClick = onOpenMedia)
-                        .testTag("top_media_pill")
-                        .padding(horizontal = 7.dp, vertical = 3.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(4.dp)
-                ) {
-                    Icon(Icons.Filled.MusicNote, contentDescription = srcLabel, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(smallIconSize))
-                    Text(
-                        text = srcLabel,
-                        style = MaterialTheme.typography.labelMedium,
-                        fontSize = ((if (compact) 10f else 11f) * elScale).coerceIn(8.5f, 13f).sp,
-                        color = MaterialTheme.colorScheme.onSurface,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
-            }
         }
 
-        // Fixed End: Temps + Connectivity + Nav + Diagnostics + Settings + Labeled Factory Exit
+        // RTL row order is declared right-to-left; the final control is the physical leftmost item.
         Row(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(if (compact) 2.dp else 4.dp)
@@ -289,29 +243,6 @@ fun TopStatusStrip(
                 }
             }
 
-            if (settings.showWeatherCard) {
-                val weatherTempStr = if (weather.temperatureC != null) {
-                    NumeralFormatter.formatTemp(weather.temperatureC, settings.useFahrenheit, settings.numeralStyle)
-                } else {
-                    "--°"
-                }
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier.padding(end = 2.dp).testTag("top_weather_chip")
-                ) {
-                    Icon(Icons.Filled.WbSunny, contentDescription = strings.weatherTemp, tint = CockpitColors.StatusWarning, modifier = Modifier.size(smallIconSize))
-                    Spacer(Modifier.width(1.dp))
-                    Text(
-                        text = weatherTempStr,
-                        style = MaterialTheme.typography.labelMedium,
-                        fontSize = ((if (compact) 10f else 11f) * elScale).coerceIn(8.5f, 13f).sp,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
-                        softWrap = false
-                    )
-                }
-            }
-
             if (settings.topBarShowUsb && (connectivity.usbMounted || mediaState.usbMounted)) {
                 Icon(
                     Icons.Filled.Usb,
@@ -319,17 +250,6 @@ fun TopStatusStrip(
                     tint = CockpitColors.StatusGood,
                     modifier = Modifier.size(smallIconSize).testTag("top_usb_icon")
                 )
-            }
-
-            if (settings.topBarShowGps) {
-                IconButton(onClick = onOpenGpsSettings, modifier = Modifier.size(iconBtnSize).testTag("top_gps_button")) {
-                    Icon(
-                        if (connectivity.gpsEnabled) Icons.Filled.GpsFixed else Icons.Filled.GpsOff,
-                        contentDescription = "GPS",
-                        tint = if (connectivity.gpsHasFix) CockpitColors.StatusGood else if (connectivity.gpsEnabled) CockpitColors.StatusWarning else CockpitColors.StatusMuted,
-                        modifier = Modifier.size(iconSize)
-                    )
-                }
             }
 
             if (settings.topBarShowWifi) {
@@ -425,12 +345,6 @@ fun TopStatusStrip(
                 }
             }
 
-            if (settings.topBarShowNav) {
-                IconButton(onClick = onLaunchNav, modifier = Modifier.size(iconBtnSize).testTag("nav_launch_maps")) {
-                    Icon(Icons.Filled.Navigation, contentDescription = strings.navigateNow, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(iconSize))
-                }
-            }
-
             if (settings.topBarShowDiagnostics) {
                 IconButton(
                     onClick = { onNavigate(CockpitRoute.DIAGNOSTICS) },
@@ -455,43 +369,6 @@ fun TopStatusStrip(
                         contentDescription = strings.navSettings,
                         tint = if (currentRoute == CockpitRoute.SETTINGS) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.size(iconSize)
-                    )
-                }
-            }
-
-            // Clear Factory UI Exit Pill (tap = confirmation dialog, long-press = immediate)
-            if (settings.topBarShowFactoryExit) {
-                Row(
-                    modifier = Modifier
-                        .height(((if (compact) 28f else 32f) * elScale).coerceIn(24f, metrics.topBarHeight.value - 8f).dp)
-                        .clip(RoundedCornerShape(9.dp))
-                        .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.72f))
-                        .border(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f), RoundedCornerShape(9.dp))
-                        .testTag("emergency_exit_rail_button")
-                        .pointerInput(Unit) {
-                            detectTapGestures(
-                                onTap = { showFactoryExitConfirm = true },
-                                onLongPress = { onEmergencyExitLongPress() }
-                            )
-                        }
-                        .padding(horizontal = if (compact) 6.dp else 8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(3.dp)
-                ) {
-                    Icon(
-                        Icons.AutoMirrored.Filled.ExitToApp,
-                        contentDescription = strings.emergencyExitHold,
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.size(smallIconSize)
-                    )
-                    Text(
-                        text = strings.factoryModeBtn,
-                        style = MaterialTheme.typography.labelMedium,
-                        fontSize = ((if (compact) 10f else 11f) * elScale).coerceIn(8.5f, 13f).sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
-                        softWrap = false
                     )
                 }
             }
@@ -529,6 +406,31 @@ fun TopStatusStrip(
                             maxLines = 1
                         )
                     }
+                }
+            }
+            // Tap confirms the factory return; long-press keeps the immediate exit behavior.
+            if (settings.topBarShowFactoryExit) {
+                Box(
+                    modifier = Modifier
+                        .size(iconBtnSize)
+                        .clip(RoundedCornerShape(9.dp))
+                        .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.72f))
+                        .border(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f), RoundedCornerShape(9.dp))
+                        .testTag("emergency_exit_rail_button")
+                        .pointerInput(Unit) {
+                            detectTapGestures(
+                                onTap = { showFactoryExitConfirm = true },
+                                onLongPress = { onEmergencyExitLongPress() }
+                            )
+                        },
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        Icons.AutoMirrored.Filled.ExitToApp,
+                        contentDescription = strings.emergencyExitHold,
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(iconSize)
+                    )
                 }
             }
         }

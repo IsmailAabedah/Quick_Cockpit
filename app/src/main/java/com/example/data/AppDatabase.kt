@@ -106,6 +106,9 @@ interface NotificationEventDao {
     @Query("SELECT * FROM notification_events WHERE eventKey = :eventKey AND status = 'ACTIVE' ORDER BY timestampMs DESC LIMIT 1")
     suspend fun findActiveByKey(eventKey: String): NotificationEventEntity?
 
+    @Query("SELECT * FROM notification_events WHERE eventKey = :eventKey ORDER BY timestampMs DESC LIMIT 1")
+    suspend fun findLatestByKey(eventKey: String): NotificationEventEntity?
+
     @Query("SELECT * FROM notification_events WHERE status = 'ACTIVE' AND category = :category")
     suspend fun getActiveByCategory(category: String): List<NotificationEventEntity>
 

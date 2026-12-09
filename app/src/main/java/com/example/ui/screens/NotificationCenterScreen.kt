@@ -75,34 +75,9 @@ fun NotificationCenterScreen(
     onOpenEvent: (NotificationEventEntity) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val activeEvents = remember(events) { events.filter { it.status == "ACTIVE" } }
-    val unreadCount = remember(events) { events.count { !it.isRead } }
-    val activeCount = remember(activeEvents) { activeEvents.count { it.category != "MAINTENANCE" } }
-    val maintenanceCount = remember(activeEvents) { activeEvents.count { it.category == "MAINTENANCE" } }
-    val historyCount = remember(events) { events.count { it.status != "ACTIVE" } }
-
+    val counts = remember(events) { NotificationCenterPolicy.counts(events) }
     val visibleEvents = remember(events, filter) {
-        val selected = when (filter) {
-            NotificationFilter.ALL -> events.filter { it.status == "ACTIVE" }
-            NotificationFilter.ACTIVE -> events.filter { it.status == "ACTIVE" && it.category != "MAINTENANCE" }
-            NotificationFilter.UNREAD -> events.filter { !it.isRead }
-            NotificationFilter.MAINTENANCE -> events.filter { it.status == "ACTIVE" && it.category == "MAINTENANCE" }
-            NotificationFilter.HISTORY -> events.filter { it.status != "ACTIVE" }
-        }
-        selected.sortedWith(
-            compareBy<NotificationEventEntity> {
-                when (it.status) {
-                    "ACTIVE" -> 0
-                    else -> 1
-                }
-            }.thenBy {
-                when (it.severity) {
-                    "CRITICAL" -> 0
-                    "WARNING" -> 1
-                    else -> 2
-                }
-            }.thenByDescending { it.createdAtMs }
-        )
+        NotificationCenterPolicy.visibleEvents(events, filter)
     }
 
     val currentVisibleEvents = rememberUpdatedState(visibleEvents)
@@ -137,28 +112,28 @@ fun NotificationCenterScreen(
             FilterChip(
                 selected = filter == NotificationFilter.ALL,
                 onClick = { onFilterChange(NotificationFilter.ALL) },
-                label = { Text(label(settings.language, "الكل", "All", "همه") + " " + activeEvents.size) }
+                label = { Text(label(settings.language, "الكل", "All", "همه") + " " + counts.all) }
             )
             FilterChip(
                 selected = filter == NotificationFilter.ACTIVE,
                 onClick = { onFilterChange(NotificationFilter.ACTIVE) },
-                label = { Text(label(settings.language, "النشطة", "Active", "فعال") + " " + activeCount) }
+                label = { Text(label(settings.language, "النشطة", "Active", "فعال") + " " + counts.active) }
             )
             FilterChip(
                 selected = filter == NotificationFilter.UNREAD,
                 onClick = { onFilterChange(NotificationFilter.UNREAD) },
-                label = { Text(label(settings.language, "غير المقروءة", "Unread", "خوانده‌نشده") + " " + unreadCount) }
+                label = { Text(label(settings.language, "غير المقروءة", "Unread", "خوانده‌نشده") + " " + counts.unread) }
             )
             FilterChip(
                 selected = filter == NotificationFilter.MAINTENANCE,
                 onClick = { onFilterChange(NotificationFilter.MAINTENANCE) },
-                label = { Text(label(settings.language, "الصيانة", "Maintenance", "سرویس") + " " + maintenanceCount) }
+                label = { Text(label(settings.language, "الصيانة", "Maintenance", "سرویس") + " " + counts.maintenance) }
             )
             FilterChip(
                 selected = filter == NotificationFilter.HISTORY,
                 onClick = { onFilterChange(NotificationFilter.HISTORY) },
                 leadingIcon = { Icon(Icons.Filled.History, contentDescription = null, modifier = Modifier.size(15.dp)) },
-                label = { Text(label(settings.language, "السجل", "History", "سوابق") + " " + historyCount) }
+                label = { Text(label(settings.language, "السجل", "History", "سوابق") + " " + counts.history) }
             )
         }
 

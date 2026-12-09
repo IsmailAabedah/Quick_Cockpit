@@ -44,9 +44,21 @@ class NotificationEventRepository(
     ) = vehicleSyncMutex.withLock {
         if (nowMs < lastAcceptedVehicleSyncAtMs) return@withLock
         lastAcceptedVehicleSyncAtMs = nowMs
-        val activeTypes = alerts.mapTo(mutableSetOf()) { it.type }
+        val incomingTypes = alerts.mapTo(mutableSetOf()) { it.type }
+        val dangerousDoorEscalation = AlertType.DANGEROUS_DOOR_WHILE_MOVING in incomingTypes
+        val dangerousTrunkEscalation = AlertType.DANGEROUS_TRUNK_WHILE_MOVING in incomingTypes
+        val sideDoorTypes = setOf(
+            AlertType.DOOR_FL_OPEN, AlertType.DOOR_FR_OPEN,
+            AlertType.DOOR_RL_OPEN, AlertType.DOOR_RR_OPEN
+        )
+        val alertsForInbox = alerts.filterNot { alert ->
+            alert.type == AlertType.ENGINE_RUNNING_DOOR_OPEN ||
+                (dangerousDoorEscalation && alert.type in sideDoorTypes) ||
+                (dangerousTrunkEscalation && alert.type == AlertType.TRUNK_OPEN)
+        }
+        val activeTypes = alertsForInbox.mapTo(mutableSetOf()) { it.type }
         database.withTransaction {
-            alerts.forEach { alert ->
+            alertsForInbox.forEach { alert ->
                 val key = "vehicle:" + alert.type.name
                 val target = targetFor(alert, vehicle)
                 val existing = dao.findActiveByKey(key)

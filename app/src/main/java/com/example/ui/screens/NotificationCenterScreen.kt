@@ -35,6 +35,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -103,20 +104,21 @@ fun NotificationCenterScreen(
         )
     }
 
-    LaunchedEffect(filter, visibleEvents, anchorEventId, anchorScrollOffset) {
+    val currentVisibleEvents = rememberUpdatedState(visibleEvents)
+    LaunchedEffect(listState, filter) {
         val anchorIndex = anchorEventId?.let { id ->
             visibleEvents.indexOfFirst { it.id == id }
         } ?: -1
         if (anchorIndex >= 0) {
             listState.scrollToItem(anchorIndex, anchorScrollOffset)
         }
-    }
 
-    LaunchedEffect(listState, visibleEvents) {
+        // Observe actual user/list movement, not event-list mutations. New events may arrive
+        // while details are open; their insertion must not overwrite the saved stable anchor.
         snapshotFlow {
-            val index = listState.firstVisibleItemIndex
-            visibleEvents.getOrNull(index)?.id to listState.firstVisibleItemScrollOffset
-        }.distinctUntilChanged().collect { (eventId, offset) ->
+            listState.firstVisibleItemIndex to listState.firstVisibleItemScrollOffset
+        }.distinctUntilChanged().collect { (index, offset) ->
+            val eventId = currentVisibleEvents.value.getOrNull(index)?.id
             onScrollAnchorChange(eventId, offset)
         }
     }

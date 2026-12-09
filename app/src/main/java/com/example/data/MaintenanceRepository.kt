@@ -748,11 +748,23 @@ class MaintenanceRepository(
                 pruneOldBackupSnapshots(treeUri, treeDocumentId)
                 backupPreferences.edit().putLong(KEY_BACKUP_LAST_SAVED, now).apply()
                 _backupStatus.value = MaintenanceBackupStatus(isConfigured = true, lastSavedAtMs = now)
+                notificationEvents.finishEvent("system:maintenance-backup-failed", "RESOLVED", now)
             } catch (t: Throwable) {
                 _backupStatus.value = MaintenanceBackupStatus(
                     isConfigured = true,
                     lastSavedAtMs = backupPreferences.getLong(KEY_BACKUP_LAST_SAVED, 0L).takeIf { it > 0L },
                     errorMessage = t.message ?: "Backup snapshot failed"
+                )
+                notificationEvents.upsertSystemEvent(
+                    eventKey = "system:maintenance-backup-failed",
+                    eventType = "MAINTENANCE_BACKUP_FAILED",
+                    title = "maintenance_backup_failed",
+                    message = "تعذر حفظ النسخة الاحتياطية للصيانة. تحقق من اتصال USB وصلاحية المجلد.",
+                    source = "MAINTENANCE_BACKUP",
+                    targetRoute = "TRIP_MAINTENANCE",
+                    targetEntityId = "maintenance_backup",
+                    targetSubId = "maintenance_backup",
+                    nowMs = System.currentTimeMillis()
                 )
             }
         }

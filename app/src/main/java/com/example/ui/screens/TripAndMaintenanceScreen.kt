@@ -1815,9 +1815,9 @@ private fun MaintenanceTab(
                             } ?: strings.unavailable
                             Row(
                                 modifier = Modifier.fillMaxWidth().then(
-                                    if (focusedNotificationTarget?.subId == "factory_reminder" &&
-                                        focusedNotificationTarget.entityId == reminder.key
-                                    ) Modifier.border(1.5.dp, MaterialTheme.colorScheme.primary, RoundedCornerShape(9.dp)).padding(4.dp)
+                                    if (focusedNotificationTarget?.let {
+                                        it.subId == "factory_reminder" && it.entityId == reminder.key
+                                    } == true) Modifier.border(1.5.dp, MaterialTheme.colorScheme.primary, RoundedCornerShape(9.dp)).padding(4.dp)
                                     else Modifier
                                 ),
                                 verticalAlignment = Alignment.CenterVertically,
@@ -1930,9 +1930,9 @@ private fun MaintenanceTab(
                 modifier = Modifier.fillMaxWidth()
                     .testTag("maintenance_item_${item.id}")
                     .then(
-                        if (focusedNotificationTarget?.subId == "maintenance_item" &&
-                            focusedNotificationTarget.entityId == item.id.toString()
-                        ) Modifier.border(2.dp, MaterialTheme.colorScheme.primary, RoundedCornerShape(12.dp))
+                        if (focusedNotificationTarget?.let {
+                            it.subId == "maintenance_item" && it.entityId == item.id.toString()
+                        } == true) Modifier.border(2.dp, MaterialTheme.colorScheme.primary, RoundedCornerShape(12.dp))
                         else Modifier
                     ),
                 accentColor = if (schedule.isDueSoon) statusColor else null,

@@ -28,6 +28,9 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows
 import org.robolectric.annotation.Config
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [36], qualifiers = "land-hdpi-952x600")
@@ -183,8 +186,13 @@ class SettingsRedesignTest {
         val vm = ViewModelProvider(composeTestRule.activity)[CockpitViewModel::class.java]
         try {
             val completionFailure = java.util.concurrent.atomic.AtomicReference<Throwable?>(null)
-            val updateJob = vm.updateSettings { it.copy(dayNightMode = DayNightMode.DAY) }
-            updateJob.invokeOnCompletion { cause -> completionFailure.set(cause) }
+            val updateJobRef = java.util.concurrent.atomic.AtomicReference<kotlinx.coroutines.Job?>(null)
+            composeTestRule.runOnUiThread {
+                val job = vm.updateSettings { it.copy(dayNightMode = DayNightMode.DAY) }
+                job.invokeOnCompletion { cause -> completionFailure.set(cause) }
+                updateJobRef.set(job)
+            }
+            val updateJob = requireNotNull(updateJobRef.get()) { "Settings update job was not created on Main" }
             composeTestRule.waitUntil(timeoutMillis = 5_000L) {
                 Shadows.shadowOf(Looper.getMainLooper()).idle()
                 updateJob.isCompleted
@@ -206,5 +214,34 @@ class SettingsRedesignTest {
     }
 
 
+
+    
+    /**
+     * Reproduces the observed failure mode: the first DataStore write succeeded while the next
+     * sequential write stalled when the repository observer shared the Main dispatcher.
+     */
+    @Test
+    fun settingsRepositoryCommitsConsecutiveUpdates() {
+        composeTestRule.waitForIdle()
+        val repository = (composeTestRule.activity.application as QuickCockpitApplication).settingsRepository
+        val initialMode = repository.settingsState.value.dayNightMode
+
+        runBlocking(Dispatchers.IO) {
+            withTimeout(5_000L) {
+                repository.update { it.copy(dayNightMode = DayNightMode.DAY) }
+            }
+            assertEquals(DayNightMode.DAY, repository.settingsState.value.dayNightMode)
+
+            withTimeout(5_000L) {
+                repository.update { it.copy(dayNightMode = DayNightMode.NIGHT) }
+            }
+            assertEquals(DayNightMode.NIGHT, repository.settingsState.value.dayNightMode)
+
+            withTimeout(5_000L) {
+                repository.update { it.copy(dayNightMode = initialMode) }
+            }
+        }
+        assertEquals(initialMode, repository.settingsState.value.dayNightMode)
+    }
 
 }

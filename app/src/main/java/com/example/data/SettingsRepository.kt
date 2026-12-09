@@ -292,7 +292,7 @@ class SettingsRepository(
                 .remove("exp_am_rds")
                 .remove("exp_call_ctrl")
                 .remove("emergency_hold_ms")
-                .commit()
+                .apply()
             settings.collect { }
         }
     }
@@ -612,7 +612,7 @@ class SettingsRepository(
                 .putBoolean("screensaver_weather_info", s.screensaverShowWeatherInfo)
                 .remove("auto_drive_mode")
                 .remove("drive_mode_layout")
-                .commit()
+                .apply()
         } catch (_: Throwable) {
         }
     }

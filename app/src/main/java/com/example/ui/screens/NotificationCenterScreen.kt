@@ -33,6 +33,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -47,6 +48,9 @@ import com.example.model.AppLanguage
 import com.example.model.LauncherSettings
 import com.example.ui.strings.CockpitStrings
 import com.example.ui.theme.NumeralFormatter
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.collect
+import androidx.compose.runtime.snapshotFlow
 
 enum class NotificationFilter {
     ALL,
@@ -62,6 +66,9 @@ fun NotificationCenterScreen(
     filter: NotificationFilter,
     onFilterChange: (NotificationFilter) -> Unit,
     listState: LazyListState,
+    anchorEventId: Long?,
+    anchorScrollOffset: Int,
+    onScrollAnchorChange: (Long?, Int) -> Unit,
     settings: LauncherSettings,
     strings: CockpitStrings,
     onOpenEvent: (NotificationEventEntity) -> Unit,
@@ -94,6 +101,24 @@ fun NotificationCenterScreen(
                 }
             }.thenByDescending { it.createdAtMs }
         )
+    }
+
+    LaunchedEffect(filter, visibleEvents, anchorEventId, anchorScrollOffset) {
+        val anchorIndex = anchorEventId?.let { id ->
+            visibleEvents.indexOfFirst { it.id == id }
+        } ?: -1
+        if (anchorIndex >= 0) {
+            listState.scrollToItem(anchorIndex, anchorScrollOffset)
+        }
+    }
+
+    LaunchedEffect(listState, visibleEvents) {
+        snapshotFlow {
+            val index = listState.firstVisibleItemIndex
+            visibleEvents.getOrNull(index)?.id to listState.firstVisibleItemScrollOffset
+        }.distinctUntilChanged().collect { (eventId, offset) ->
+            onScrollAnchorChange(eventId, offset)
+        }
     }
 
     Column(

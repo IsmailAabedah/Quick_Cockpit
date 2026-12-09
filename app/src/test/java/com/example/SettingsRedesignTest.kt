@@ -172,4 +172,32 @@ class SettingsRedesignTest {
             }
         }
     }
+
+    /**
+     * Isolates the ViewModel/DataStore persistence path from Compose pointer/semantics dispatch.
+     * Kept as a regression guard so a tile-click failure cannot be misdiagnosed as a storage timeout.
+     */
+    @Test
+    fun viewModelSettingsUpdatePublishesDayNightChange() {
+        composeTestRule.waitForIdle()
+        val vm = ViewModelProvider(composeTestRule.activity)[CockpitViewModel::class.java]
+        try {
+            composeTestRule.runOnUiThread {
+                vm.updateSettings { it.copy(dayNightMode = DayNightMode.DAY) }
+            }
+            composeTestRule.waitUntil(timeoutMillis = 5_000L) {
+                Shadows.shadowOf(Looper.getMainLooper()).idle()
+                vm.settings.value.dayNightMode == DayNightMode.DAY
+            }
+            assertEquals(DayNightMode.DAY, vm.settings.value.dayNightMode)
+        } finally {
+            composeTestRule.runOnUiThread {
+                vm.updateSettings { LauncherSettings() }
+            }
+            composeTestRule.waitUntil(timeoutMillis = 5_000L) {
+                Shadows.shadowOf(Looper.getMainLooper()).idle()
+                vm.settings.value.dayNightMode == DayNightMode.AUTO
+            }
+        }
+    }
 }

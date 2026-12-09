@@ -22,6 +22,10 @@ class NotificationEventRepository(
         dao.markRead(id)
     }
 
+    suspend fun markReadByKey(eventKey: String) {
+        if (eventKey.isNotBlank()) dao.markReadByKey(eventKey)
+    }
+
     suspend fun clearHistory() {
         dao.clearHistory()
     }

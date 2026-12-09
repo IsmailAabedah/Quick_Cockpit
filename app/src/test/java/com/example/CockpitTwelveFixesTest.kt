@@ -342,29 +342,32 @@ class CockpitTwelveFixesTest {
             composeTestRule.onNodeWithTag("top_gps_button").assertDoesNotExist()
             composeTestRule.onNodeWithTag("nav_launch_maps").assertDoesNotExist()
 
-            // Clock/date anchor the physical left edge; factory return anchors the physical right edge.
+            // Physical order is anchored to the original clock/date position: time/date stay on the right.
             composeTestRule.onNodeWithTag("top_clock_group").assertIsDisplayed()
+            composeTestRule.onNodeWithTag("top_clock_time").assertIsDisplayed()
+            composeTestRule.onNodeWithTag("top_clock_date").assertIsDisplayed()
             composeTestRule.onNodeWithTag("top_ambient_temp").assertIsDisplayed()
             val physicalLeftToRightOrder = mutableListOf(
-                "top_clock_group",
-                "top_ambient_temp"
+                "emergency_exit_rail_button",
+                "nav_notification_center",
+                "nav_settings",
+                "nav_diagnostics",
+                "top_bt_button",
+                "top_wifi_button"
             )
             if (composeTestRule.onAllNodesWithTag("top_usb_icon").fetchSemanticsNodes().isNotEmpty()) {
                 physicalLeftToRightOrder += "top_usb_icon"
             }
             physicalLeftToRightOrder += listOf(
-                "top_wifi_button",
-                "top_bt_button",
-                "nav_diagnostics",
-                "nav_settings",
-                "nav_notification_center",
-                "emergency_exit_rail_button"
+                "top_ambient_temp",
+                "top_clock_date",
+                "top_clock_time"
             )
             val leftEdges = physicalLeftToRightOrder.map { tag ->
                 composeTestRule.onNodeWithTag(tag).assertIsDisplayed().getBoundsInRoot().left
             }
             assertTrue(
-                "Clock/date must remain on the left and factory return must be the rightmost top-bar control",
+                "Factory exit must be leftmost; clock/date must keep their original right-side position",
                 leftEdges.zipWithNext().all { (left, right) -> left < right }
             )
             val exitBounds = composeTestRule.onNodeWithTag("emergency_exit_rail_button").getBoundsInRoot()

@@ -37,7 +37,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
@@ -52,11 +51,9 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.CockpitRoute
@@ -111,10 +108,7 @@ fun TopStatusStrip(
         }
     }
 
-    // Keep physical control placement stable in Arabic and Persian.
-    // The clock/date group remains on the left; factory return stays on the right.
-    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
-        Row(
+    Row(
         modifier = modifier
             .fillMaxWidth()
             .height(metrics.topBarHeight)
@@ -175,7 +169,8 @@ fun TopStatusStrip(
                         fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.onSurface,
                         maxLines = 1,
-                        softWrap = false
+                        softWrap = false,
+                        modifier = Modifier.testTag("top_clock_time")
                     )
                     Text(
                         text = NumeralFormatter.formatDate(nowMs, settings.calendarType, settings.language, settings.numeralStyle),
@@ -185,7 +180,9 @@ fun TopStatusStrip(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.widthIn(max = 120.dp)
+                        modifier = Modifier
+                            .widthIn(max = 120.dp)
+                            .testTag("top_clock_date")
                     )
                 }
             } else {
@@ -439,8 +436,6 @@ fun TopStatusStrip(
                     )
                 }
             }
-        }
-        }
     }
 
     if (showFactoryExitConfirm) {

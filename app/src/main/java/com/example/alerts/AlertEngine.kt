@@ -357,14 +357,31 @@ class AlertEngine(
 
         val doorTypes = setOf(
             AlertType.DOOR_FL_OPEN, AlertType.DOOR_FR_OPEN,
-            AlertType.DOOR_RL_OPEN, AlertType.DOOR_RR_OPEN, AlertType.TRUNK_OPEN
+            AlertType.DOOR_RL_OPEN, AlertType.DOOR_RR_OPEN
         )
+        val sideDoorStatesKnown = doorsFresh &&
+            vehicle.doors.frontLeft != DoorOpenState.UNKNOWN &&
+            vehicle.doors.frontRight != DoorOpenState.UNKNOWN &&
+            vehicle.doors.rearLeft != DoorOpenState.UNKNOWN &&
+            vehicle.doors.rearRight != DoorOpenState.UNKNOWN
+
         if (!settings.alertDoorEnabled) {
             cancelledTypes.addAll(doorTypes)
             cancelledTypes.add(AlertType.ENGINE_RUNNING_DOOR_OPEN)
         } else if (doorsFresh) {
-            resolvableTypes.addAll(doorTypes)
-            if (engineFresh && speedFresh) resolvableTypes.add(AlertType.ENGINE_RUNNING_DOOR_OPEN)
+            if (vehicle.doors.frontLeft != DoorOpenState.UNKNOWN) resolvableTypes.add(AlertType.DOOR_FL_OPEN)
+            if (vehicle.doors.frontRight != DoorOpenState.UNKNOWN) resolvableTypes.add(AlertType.DOOR_FR_OPEN)
+            if (vehicle.doors.rearLeft != DoorOpenState.UNKNOWN) resolvableTypes.add(AlertType.DOOR_RL_OPEN)
+            if (vehicle.doors.rearRight != DoorOpenState.UNKNOWN) resolvableTypes.add(AlertType.DOOR_RR_OPEN)
+            if (sideDoorStatesKnown && engineFresh && speedFresh) {
+                resolvableTypes.add(AlertType.ENGINE_RUNNING_DOOR_OPEN)
+            }
+        }
+
+        if (!settings.alertTrunkEnabled) {
+            cancelledTypes.add(AlertType.TRUNK_OPEN)
+        } else if (doorsFresh && vehicle.doors.trunk != DoorOpenState.UNKNOWN) {
+            resolvableTypes.add(AlertType.TRUNK_OPEN)
         }
 
         val dangerousDoorTypes = setOf(
@@ -374,70 +391,83 @@ class AlertEngine(
         if (!settings.dangerAlertsEnabled || !settings.dangerDoorWhileMovingEnabled) {
             cancelledTypes.addAll(dangerousDoorTypes)
         } else if (doorsFresh && speedFresh) {
-            resolvableTypes.addAll(dangerousDoorTypes)
+            val movementRiskCanBeExcluded = speed <= 1 ||
+                (speed <= 4 && gearFresh && !inDriveGear)
+            if (sideDoorStatesKnown && (!vehicle.doors.anySideDoorOpen || movementRiskCanBeExcluded)) {
+                resolvableTypes.add(AlertType.DANGEROUS_DOOR_WHILE_MOVING)
+            }
+            if (vehicle.doors.trunk != DoorOpenState.UNKNOWN &&
+                (vehicle.doors.trunk != DoorOpenState.OPEN || movementRiskCanBeExcluded)
+            ) {
+                resolvableTypes.add(AlertType.DANGEROUS_TRUNK_WHILE_MOVING)
+            }
         }
 
         if (!settings.alertHandbrakeEnabled &&
             (!settings.dangerAlertsEnabled || !settings.dangerHandbrakeWhileMovingEnabled)
         ) {
             cancelledTypes.add(AlertType.HANDBRAKE_WHILE_MOVING)
-        } else if (handbrakeFresh && speedFresh) {
+        } else if (handbrakeFresh && speedFresh &&
+            (vehicle.handbrakeEngaged.value == false || speed <= 5)
+        ) {
             resolvableTypes.add(AlertType.HANDBRAKE_WHILE_MOVING)
         }
 
-        val seatbeltTypes = setOf(
-            AlertType.DRIVER_SEATBELT_UNBUCKLED,
-            AlertType.DANGEROUS_SEATBELT_WHILE_MOVING
-        )
-        if (!settings.alertSeatbeltEnabled &&
-            (!settings.dangerAlertsEnabled || !settings.dangerSeatbeltWhileMovingEnabled)
+        if (!settings.alertSeatbeltEnabled) {
+            cancelledTypes.add(AlertType.DRIVER_SEATBELT_UNBUCKLED)
+        }
+        if (!settings.dangerAlertsEnabled || !settings.dangerSeatbeltWhileMovingEnabled) {
+            cancelledTypes.add(AlertType.DANGEROUS_SEATBELT_WHILE_MOVING)
+        } else if (seatbeltFresh && speedFresh &&
+            (vehicle.driverSeatbelt.value == SeatbeltState.BUCKLED || speed <= 5)
         ) {
-            cancelledTypes.addAll(seatbeltTypes)
-        } else if (seatbeltFresh && speedFresh && gearFresh) {
-            resolvableTypes.addAll(seatbeltTypes)
+            resolvableTypes.add(AlertType.DANGEROUS_SEATBELT_WHILE_MOVING)
+        }
+        if (settings.alertSeatbeltEnabled && seatbeltFresh &&
+            (vehicle.driverSeatbelt.value == SeatbeltState.BUCKLED ||
+                (speedFresh && speed <= 0 && gearFresh && !inDriveGear))
+        ) {
+            resolvableTypes.add(AlertType.DRIVER_SEATBELT_UNBUCKLED)
         }
 
-        if (settings.alertTpmsEnabled) {
+        val tpmsEventTypes = setOf(
+            AlertType.TPMS_LOW_PRESSURE, AlertType.TPMS_HIGH_PRESSURE,
+            AlertType.TPMS_HIGH_TEMP, AlertType.TPMS_SENSOR_ERROR,
+            AlertType.TPMS_LEAK, AlertType.TPMS_LOW_BATTERY
+        )
+        if (!settings.alertTpmsEnabled) {
+            cancelledTypes.addAll(tpmsEventTypes)
+        } else {
             val allWheelsFresh = vehicle.tpms.systemConfigured &&
                 isFresh(vehicle.tpms.status, vehicle.tpms.updatedAtMs, nowMs) &&
                 vehicle.tpms.wheels.size == 4 &&
-                vehicle.tpms.wheels.all { !it.isCached && isFresh(it.status, it.updatedAtMs, nowMs) }
-            if (allWheelsFresh) {
-                resolvableTypes.addAll(
-                    setOf(
-                        AlertType.TPMS_LOW_PRESSURE, AlertType.TPMS_HIGH_PRESSURE,
-                        AlertType.TPMS_HIGH_TEMP, AlertType.TPMS_SENSOR_ERROR,
-                        AlertType.TPMS_LEAK, AlertType.TPMS_LOW_BATTERY
-                    )
-                )
-            }
-        } else {
-            cancelledTypes.addAll(
-                setOf(
-                    AlertType.TPMS_LOW_PRESSURE, AlertType.TPMS_HIGH_PRESSURE,
-                    AlertType.TPMS_HIGH_TEMP, AlertType.TPMS_SENSOR_ERROR,
-                    AlertType.TPMS_LEAK, AlertType.TPMS_LOW_BATTERY
-                )
-            )
+                vehicle.tpms.wheels.all { !it.isCached && it.isReady && isFresh(it.status, it.updatedAtMs, nowMs) }
+            if (allWheelsFresh) resolvableTypes.addAll(tpmsEventTypes)
         }
 
-        if (transmissionFresh) resolvableTypes.add(AlertType.TRANSMISSION_WARNING)
+        if (transmissionFresh && vehicle.transmissionWarning.value == false) {
+            resolvableTypes.add(AlertType.TRANSMISSION_WARNING)
+        }
 
         if (!settings.alertOverspeedEnabled) {
             cancelledTypes.add(AlertType.OVERSPEED)
-        } else if (speedFresh) {
+        } else if (speedFresh && speed < settings.overspeedThresholdKmh &&
+            AlertType.OVERSPEED !in rawTriggered
+        ) {
             resolvableTypes.add(AlertType.OVERSPEED)
         }
 
         if (!settings.alertLightsLeftOnEnabled) {
             cancelledTypes.add(AlertType.LIGHTS_LEFT_ON)
-        } else if (powerFresh && lightsFresh && engineFresh) {
+        } else if (powerFresh && lightsFresh && engineFresh &&
+            AlertType.LIGHTS_LEFT_ON !in rawTriggered
+        ) {
             resolvableTypes.add(AlertType.LIGHTS_LEFT_ON)
         }
 
         if (!settings.experimentalRemoteKeyAlertEnabled) {
             cancelledTypes.add(AlertType.REMOTE_KEY_LEFT_EXPERIMENTAL)
-        } else if (engineFresh && pepsFresh) {
+        } else if (engineFresh && pepsFresh && !vehicle.remoteKeyLeftWarningActive) {
             resolvableTypes.add(AlertType.REMOTE_KEY_LEFT_EXPERIMENTAL)
         }
 

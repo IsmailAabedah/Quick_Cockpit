@@ -123,8 +123,12 @@ class NotificationEventRepository(
         nowMs: Long = System.currentTimeMillis()
     ) = maintenanceEventMutex.withLock {
         database.withTransaction {
-            val existing = dao.findActiveByKey(eventKey)
-            if (existing == null) {
+            val latest = dao.findLatestByKey(eventKey)
+            val existing = latest?.takeIf { it.status == "ACTIVE" }
+            val latestIsTerminal = latest != null && latest.status != "ACTIVE"
+            val isNewerThanTerminal = latestIsTerminal &&
+                nowMs > (latest?.resolvedAtMs ?: latest?.lastUpdatedAtMs ?: 0L)
+            if (latest == null || isNewerThanTerminal) {
                 dao.insert(
                     NotificationEventEntity(
                         eventKey = eventKey,
@@ -143,7 +147,7 @@ class NotificationEventRepository(
                         targetSubId = targetSubId
                     )
                 )
-            } else if (nowMs >= existing.lastUpdatedAtMs) {
+            } else if (existing != null && nowMs >= existing.lastUpdatedAtMs) {
                 val next = existing.copy(
                     category = "MAINTENANCE",
                     eventType = eventType,
@@ -173,8 +177,12 @@ class NotificationEventRepository(
         nowMs: Long = System.currentTimeMillis()
     ) = maintenanceEventMutex.withLock {
         database.withTransaction {
-            val existing = dao.findActiveByKey(eventKey)
-            if (existing == null) {
+            val latest = dao.findLatestByKey(eventKey)
+            val existing = latest?.takeIf { it.status == "ACTIVE" }
+            val latestIsTerminal = latest != null && latest.status != "ACTIVE"
+            val isNewerThanTerminal = latestIsTerminal &&
+                nowMs > (latest?.resolvedAtMs ?: latest?.lastUpdatedAtMs ?: 0L)
+            if (latest == null || isNewerThanTerminal) {
                 dao.insert(
                     NotificationEventEntity(
                         eventKey = eventKey,
@@ -193,7 +201,7 @@ class NotificationEventRepository(
                         targetSubId = targetSubId
                     )
                 )
-            } else if (nowMs >= existing.lastUpdatedAtMs) {
+            } else if (existing != null && nowMs >= existing.lastUpdatedAtMs) {
                 dao.update(
                     existing.copy(
                         category = "SYSTEM",

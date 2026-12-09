@@ -662,7 +662,7 @@ class UsbEjectGuardService : Service() {
                     nowMs >= powerUpdatedAtMs && nowMs - powerUpdatedAtMs <= 5_000L
                 val freshAllLightsOff = lightsFrameFresh && exteriorLightsOn == false
                 val freshNewIgnition = powerFrameFresh &&
-                    powerFrame?.powerDistributionStatus in 1..3
+                    (powerFrame?.powerDistributionStatus?.let { it in 1..3 } == true)
 
                 if (!wasConfirmed && isConfirmed) {
                     serviceScope.launch(kotlinx.coroutines.Dispatchers.IO) {

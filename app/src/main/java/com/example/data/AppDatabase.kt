@@ -106,6 +106,9 @@ interface NotificationEventDao {
     @Query("SELECT * FROM notification_events WHERE eventKey = :eventKey AND status = 'ACTIVE' ORDER BY timestampMs DESC LIMIT 1")
     suspend fun findActiveByKey(eventKey: String): NotificationEventEntity?
 
+    @Query("SELECT * FROM notification_events WHERE status = 'ACTIVE' AND category = :category")
+    suspend fun getActiveByCategory(category: String): List<NotificationEventEntity>
+
     @Insert
     suspend fun insert(entry: NotificationEventEntity): Long
 
@@ -115,7 +118,7 @@ interface NotificationEventDao {
     @Query("UPDATE notification_events SET isRead = 1 WHERE id = :id")
     suspend fun markRead(id: Long)
 
-    @Query("UPDATE notification_events SET isRead = 1 WHERE eventKey = :eventKey AND status = 'ACTIVE'")
+    @Query("UPDATE notification_events SET isRead = 1 WHERE id = (SELECT id FROM notification_events WHERE eventKey = :eventKey ORDER BY timestampMs DESC LIMIT 1)")
     suspend fun markReadByKey(eventKey: String)
 
     @Query("DELETE FROM notification_events WHERE status <> 'ACTIVE'")

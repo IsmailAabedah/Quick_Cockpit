@@ -185,13 +185,16 @@ class SettingsRedesignTest {
         composeTestRule.waitForIdle()
         val vm = ViewModelProvider(composeTestRule.activity)[CockpitViewModel::class.java]
         try {
-            composeTestRule.runOnUiThread {
-                vm.updateSettings { it.copy(dayNightMode = DayNightMode.DAY) }
-            }
+            val updateJob = vm.updateSettings { it.copy(dayNightMode = DayNightMode.DAY) }
             composeTestRule.waitUntil(timeoutMillis = 5_000L) {
                 Shadows.shadowOf(Looper.getMainLooper()).idle()
-                vm.settings.value.dayNightMode == DayNightMode.DAY
+                updateJob.isCompleted
             }
+            assertFalse(
+                "Settings update coroutine was cancelled or failed: " +
+                    (if (updateJob.isCancelled) updateJob.getCancellationException().toString() else "unknown"),
+                updateJob.isCancelled
+            )
             assertEquals(DayNightMode.DAY, vm.settings.value.dayNightMode)
         } finally {
             composeTestRule.runOnUiThread {

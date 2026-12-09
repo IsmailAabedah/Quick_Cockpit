@@ -342,6 +342,7 @@ private fun notificationTitle(
         "TRANSMISSION_WARNING" -> label(language, "تحذير ناقل الحركة CVT", "CVT transmission warning", "هشدار گیربکس CVT")
         "OVERSPEED" -> label(language, "تجاوز السرعة المحددة", "Speed limit exceeded", "سرعت از حد مجاز بیشتر است")
         "LIGHTS_LEFT_ON" -> label(language, "الإنارة الخارجية ما زالت تعمل", "Exterior lights left on", "چراغ‌های بیرونی روشن مانده‌اند")
+        "MAINTENANCE_DUE" -> label(language, "موعد الصيانة مستحق", "Maintenance due", "موعد سرویس فرا رسیده است")
         "REMOTE_KEY_LEFT_EXPERIMENTAL" -> label(language, "تذكير المفتاح الذكي (تجريبي)", "Smart-key reminder (experimental)", "یادآور کلید هوشمند (آزمایشی)")
         else -> event.title.ifBlank { event.message }
     }

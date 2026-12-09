@@ -430,19 +430,34 @@ class AlertEngine(
             resolvableTypes.add(AlertType.DRIVER_SEATBELT_UNBUCKLED)
         }
 
-        val tpmsEventTypes = setOf(
-            AlertType.TPMS_LOW_PRESSURE, AlertType.TPMS_HIGH_PRESSURE,
-            AlertType.TPMS_HIGH_TEMP, AlertType.TPMS_SENSOR_ERROR,
-            AlertType.TPMS_LEAK, AlertType.TPMS_LOW_BATTERY
+        val tpmsPressureTypes = setOf(
+            AlertType.TPMS_LOW_PRESSURE,
+            AlertType.TPMS_HIGH_PRESSURE,
+            AlertType.TPMS_HIGH_TEMP
+        )
+        val tpmsSensorTypes = setOf(
+            AlertType.TPMS_SENSOR_ERROR,
+            AlertType.TPMS_LEAK,
+            AlertType.TPMS_LOW_BATTERY
         )
         if (!settings.alertTpmsEnabled) {
-            cancelledTypes.addAll(tpmsEventTypes)
-        } else {
-            val allWheelsFresh = vehicle.tpms.systemConfigured &&
-                isFresh(vehicle.tpms.status, vehicle.tpms.updatedAtMs, nowMs) &&
-                vehicle.tpms.wheels.size == 4 &&
-                vehicle.tpms.wheels.all { !it.isCached && it.isReady && isFresh(it.status, it.updatedAtMs, nowMs) }
-            if (allWheelsFresh) resolvableTypes.addAll(tpmsEventTypes)
+            cancelledTypes.addAll(tpmsPressureTypes + tpmsSensorTypes)
+        } else if (
+            vehicle.tpms.systemConfigured &&
+            isFresh(vehicle.tpms.status, vehicle.tpms.updatedAtMs, nowMs) &&
+            vehicle.tpms.wheels.size == 4
+        ) {
+            val allWheelSignalsFresh = vehicle.tpms.wheels.all {
+                !it.isCached && isFresh(it.status, it.updatedAtMs, nowMs)
+            }
+            if (allWheelSignalsFresh) {
+                // Sensor faults, leaks, and battery warnings can be cleared from fresh sensor
+                // state even when the pressure measurement is not yet ready.
+                resolvableTypes.addAll(tpmsSensorTypes)
+                if (vehicle.tpms.wheels.all { it.isReady }) {
+                    resolvableTypes.addAll(tpmsPressureTypes)
+                }
+            }
         }
 
         if (transmissionFresh && vehicle.transmissionWarning.value == false) {

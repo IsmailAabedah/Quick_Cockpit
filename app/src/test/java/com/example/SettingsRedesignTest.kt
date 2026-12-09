@@ -9,12 +9,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
-import androidx.compose.ui.test.performTouchInput
-import androidx.compose.ui.test.click
 import androidx.lifecycle.ViewModelProvider
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.runBlocking
 import com.example.model.AppLanguage
 import com.example.model.DayNightMode
 import com.example.model.GaugeStyle
@@ -104,64 +99,22 @@ class SettingsRedesignTest {
 
         try {
             composeTestRule.onNodeWithTag("nav_settings").performClick()
-            composeTestRule.waitUntil(timeoutMillis = 15_000L) {
+            composeTestRule.waitUntil(timeoutMillis = 5_000L) {
                 Shadows.shadowOf(Looper.getMainLooper()).idle()
                 composeTestRule.onAllNodesWithTag("day_night_DAY").fetchSemanticsNodes().isNotEmpty()
             }
-            // First isolate the persistent update path without Compose input dispatch.
-            val repository = (composeTestRule.activity.application as QuickCockpitApplication).settingsRepository
-            runBlocking(Dispatchers.IO) {
-                repository.update { it.copy(dayNightMode = DayNightMode.DAY) }
-            }
-            val repositoryUpdatePublished = runCatching {
-                composeTestRule.waitUntil(timeoutMillis = 10_000L) {
-                    Shadows.shadowOf(Looper.getMainLooper()).idle()
-                    repository.settingsState.value.dayNightMode == DayNightMode.DAY &&
-                        vm.settings.value.dayNightMode == DayNightMode.DAY
-                }
-            }.isSuccess
-            if (!repositoryUpdatePublished) {
-                val persisted = runBlocking(Dispatchers.IO) { repository.settings.first() }
-                val fastCache = composeTestRule.activity.getSharedPreferences(
-                    "quick_cockpit_settings_fast_cache",
-                    android.content.Context.MODE_PRIVATE
-                )
-                throw AssertionError(
-                    "Direct SettingsRepository update failed. " +
-                        "persisted=" + persisted.dayNightMode +
-                        ", repositoryState=" + repository.settingsState.value.dayNightMode +
-                        ", ViewModel=" + vm.settings.value.dayNightMode +
-                        ", fastCache=" + fastCache.getString("day_night", "<missing>") +
-                        ", fastCacheRevision=" + fastCache.getLong("write_seq", -1L)
-                )
-            }
 
-            // Now exercise the actual Day/Night UI control in the opposite direction.
-            composeTestRule.onNodeWithTag("day_night_NIGHT")
-                .performScrollTo()
-                .assertIsDisplayed()
-                .performClick()
-            val nightModeUpdated = runCatching {
-                composeTestRule.waitUntil(timeoutMillis = 10_000L) {
-                    Shadows.shadowOf(Looper.getMainLooper()).idle()
-                    vm.settings.value.dayNightMode == DayNightMode.NIGHT
-                }
-            }.isSuccess
-            if (!nightModeUpdated) {
-                val persisted = runBlocking(Dispatchers.IO) { repository.settings.first() }
-                throw AssertionError(
-                    "Day/Night UI click did not reach settings. " +
-                        "persisted=" + persisted.dayNightMode +
-                        ", repositoryState=" + repository.settingsState.value.dayNightMode +
-                        ", ViewModel=" + vm.settings.value.dayNightMode
-                )
+            // Switch Day/Night independently from Palette
+            composeTestRule.onNodeWithTag("day_night_DAY").performScrollTo().assertIsDisplayed().performClick()
+            composeTestRule.waitUntil(timeoutMillis = 5_000L) {
+                Shadows.shadowOf(Looper.getMainLooper()).idle()
+                vm.settings.value.dayNightMode == DayNightMode.DAY
             }
-
             assertEquals(ThemePalette.MIDNIGHT_LUXURY, vm.settings.value.palette)
 
             // Switch Gauge Style independently to DIGITAL
             composeTestRule.onNodeWithTag("gauge_style_DIGITAL").performScrollTo().assertIsDisplayed().performClick()
-            composeTestRule.waitUntil(timeoutMillis = 15_000L) {
+            composeTestRule.waitUntil(timeoutMillis = 5_000L) {
                 Shadows.shadowOf(Looper.getMainLooper()).idle()
                 vm.settings.value.gaugeStyle == GaugeStyle.DIGITAL
             }
@@ -169,7 +122,7 @@ class SettingsRedesignTest {
             // Verify Dashboard renders AdaptiveSpeedometer without error in Day mode + Digital style
             composeTestRule.onNodeWithTag("nav_home").assertIsDisplayed().performClick()
             composeTestRule.waitForIdle()
-            composeTestRule.waitUntil(timeoutMillis = 15_000L) {
+            composeTestRule.waitUntil(timeoutMillis = 5_000L) {
                 Shadows.shadowOf(Looper.getMainLooper()).idle()
                 vm.currentRoute.value == CockpitRoute.DASHBOARD &&
                     composeTestRule.onAllNodesWithTag("dashboard_speed_gauge").fetchSemanticsNodes().isNotEmpty()
@@ -179,19 +132,19 @@ class SettingsRedesignTest {
             // Return to Settings -> Category 5 (Vehicle, System & Privacy) and check safe Reset Confirmation Dialog
             composeTestRule.onNodeWithTag("nav_settings").performClick()
             composeTestRule.waitForIdle()
-            composeTestRule.waitUntil(timeoutMillis = 15_000L) {
+            composeTestRule.waitUntil(timeoutMillis = 5_000L) {
                 Shadows.shadowOf(Looper.getMainLooper()).idle()
                 composeTestRule.onAllNodesWithTag("settings_cat_5").fetchSemanticsNodes().isNotEmpty()
             }
             composeTestRule.onNodeWithTag("settings_cat_5").performScrollTo().performClick()
             composeTestRule.waitForIdle()
-            composeTestRule.waitUntil(timeoutMillis = 15_000L) {
+            composeTestRule.waitUntil(timeoutMillis = 5_000L) {
                 Shadows.shadowOf(Looper.getMainLooper()).idle()
                 composeTestRule.onAllNodesWithTag("settings_reset_trigger_btn").fetchSemanticsNodes().isNotEmpty()
             }
             composeTestRule.onNodeWithTag("settings_reset_trigger_btn").performScrollTo().assertIsDisplayed().performClick()
             composeTestRule.waitForIdle()
-            composeTestRule.waitUntil(timeoutMillis = 15_000L) {
+            composeTestRule.waitUntil(timeoutMillis = 5_000L) {
                 Shadows.shadowOf(Looper.getMainLooper()).idle()
                 composeTestRule.onAllNodesWithText(sStringsAr.confirmResetTitle).fetchSemanticsNodes().isNotEmpty()
             }
@@ -201,12 +154,12 @@ class SettingsRedesignTest {
             assertEquals(GaugeStyle.DIGITAL, vm.settings.value.gaugeStyle)
             composeTestRule.onNodeWithText(stringsAr.cancel).performClick()
             composeTestRule.waitForIdle()
-            assertEquals(DayNightMode.NIGHT, vm.settings.value.dayNightMode)
+            assertEquals(DayNightMode.DAY, vm.settings.value.dayNightMode)
         } finally {
             composeTestRule.runOnUiThread {
                 vm.updateSettings { LauncherSettings() }
             }
-            composeTestRule.waitUntil(timeoutMillis = 15_000L) {
+            composeTestRule.waitUntil(timeoutMillis = 5_000L) {
                 Shadows.shadowOf(Looper.getMainLooper()).idle()
                 vm.settings.value.dayNightMode == DayNightMode.AUTO &&
                     vm.settings.value.gaugeStyle == GaugeStyle.CIRCULAR

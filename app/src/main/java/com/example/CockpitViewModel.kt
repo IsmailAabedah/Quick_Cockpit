@@ -359,9 +359,9 @@ class CockpitViewModel(application: Application) : AndroidViewModel(application)
         updateSettings { it.copy(layout = next) }
     }
 
-    fun updateSettings(transform: (LauncherSettings) -> LauncherSettings) {
+    fun updateSettings(transform: (LauncherSettings) -> LauncherSettings): kotlinx.coroutines.Job {
         // DataStore.edit is main-safe and suspending; keep UI updates on the ViewModel context.
-        viewModelScope.launch {
+        return viewModelScope.launch {
             app.settingsRepository.update(transform)
         }
     }

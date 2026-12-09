@@ -57,7 +57,7 @@ class NotificationCenterPolicyTest {
         )
 
         assertEquals(
-            listOf(1L, 3L, 2L),
+            listOf(1L, 2L),
             NotificationCenterPolicy.visibleEvents(events, NotificationFilter.UNREAD).map { it.id }
         )
         assertEquals(

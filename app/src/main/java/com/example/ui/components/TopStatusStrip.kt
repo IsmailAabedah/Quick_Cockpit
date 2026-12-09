@@ -64,6 +64,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.zIndex
 import com.example.CockpitRoute
 import com.example.model.AppLanguage
 import com.example.model.ConnectivityState
@@ -448,7 +449,7 @@ fun TopStatusStrip(
             if (settings.topBarShowSettings) {
                 IconButton(
                     onClick = { onNavigate(CockpitRoute.SETTINGS) },
-                    modifier = Modifier.size(iconBtnSize).testTag("nav_settings")
+                    modifier = Modifier.size(iconBtnSize).zIndex(1f).testTag("nav_settings")
                 ) {
                     Icon(
                         Icons.Filled.Settings,

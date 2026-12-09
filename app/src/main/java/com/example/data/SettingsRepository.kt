@@ -304,10 +304,7 @@ class SettingsRepository(
             val cur = readFromPreferences(prefs)
             val next = transform(cur)
             nextSnapshot = next
-            nextSeq = nextSettingsWriteSequence(
-                currentSequence = prefs[Keys.WRITE_SEQ] ?: 0L,
-                cachedSequence = fastCache.getLong("write_seq", 0L)
-            )
+            nextSeq = nextSettingsWriteSequence(prefs[Keys.WRITE_SEQ] ?: 0L)
             prefs[Keys.WRITE_SEQ] = nextSeq
             prefs[Keys.LAYOUT] = next.layout.name
             prefs[Keys.PALETTE] = next.palette.name
@@ -473,10 +470,7 @@ class SettingsRepository(
 
         var newSequence = 0L
         context.cockpitDataStore.edit { prefs ->
-            newSequence = nextSettingsWriteSequence(
-                currentSequence = prefs[Keys.WRITE_SEQ] ?: 0L,
-                cachedSequence = fastCache.getLong("write_seq", 0L)
-            )
+            newSequence = nextSettingsWriteSequence(prefs[Keys.WRITE_SEQ] ?: 0L)
             prefs.clear()
             parsed.forEach { (name, typed) ->
                 val (type, value) = typed
@@ -512,10 +506,7 @@ class SettingsRepository(
     suspend fun resetDefaults() {
         var resetSequence = 0L
         context.cockpitDataStore.edit { prefs ->
-            resetSequence = nextSettingsWriteSequence(
-                currentSequence = prefs[Keys.WRITE_SEQ] ?: 0L,
-                cachedSequence = fastCache.getLong("write_seq", 0L)
-            )
+            resetSequence = nextSettingsWriteSequence(prefs[Keys.WRITE_SEQ] ?: 0L)
             prefs.clear()
             prefs[Keys.WRITE_SEQ] = resetSequence
             prefs[Keys.MIGRATED_FLOATING_RETURN_DEFAULT_V1] = true

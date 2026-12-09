@@ -629,17 +629,20 @@ class UsbEjectGuardService : Service() {
                     runCatching { CanSignalDecoder.decodeFrame564(it) }.getOrNull()
                 }
 
+                val lightsUpdatedAtMs = snapshot.frameTimestampsMs[963] ?: 0L
+                val powerUpdatedAtMs = snapshot.frameTimestampsMs[577] ?: 0L
+                val exteriorLightsOn = lightsFrame?.let {
+                    it.positionLamp || it.lowBeam || it.highBeam || it.frontFog || it.rearFog
+                }
                 val nextState = policy.update(
                     LightsExitReminderInput(
                         nowMs = nowMs,
                         enabled = settings.alertLightsLeftOnEnabled,
                         realVehicle = vehicle.providerMode == com.example.model.DataProviderMode.REAL,
                         powerDistributionStatus = powerFrame?.powerDistributionStatus,
-                        powerFrameUpdatedAtMs = snapshot.frameTimestampsMs[577] ?: 0L,
-                        exteriorLightsOn = lightsFrame?.let {
-                            it.positionLamp || it.lowBeam || it.highBeam || it.frontFog || it.rearFog
-                        },
-                        lightsFrameUpdatedAtMs = snapshot.frameTimestampsMs[963] ?: 0L,
+                        powerFrameUpdatedAtMs = powerUpdatedAtMs,
+                        exteriorLightsOn = exteriorLightsOn,
+                        lightsFrameUpdatedAtMs = lightsUpdatedAtMs,
                         driverDoorOpen = doorFrame?.let {
                             it.doorFl == com.example.model.DoorOpenState.OPEN
                         },
@@ -650,6 +653,49 @@ class UsbEjectGuardService : Service() {
                         doorsFrameUpdatedAtMs = snapshot.frameTimestampsMs[564] ?: 0L
                     )
                 )
+
+                val wasConfirmed = previousState.level == LightsExitReminderLevel.CONFIRMED
+                val isConfirmed = nextState.level == LightsExitReminderLevel.CONFIRMED
+                val lightsFrameFresh = lightsUpdatedAtMs > 0L &&
+                    nowMs >= lightsUpdatedAtMs && nowMs - lightsUpdatedAtMs <= 5_000L
+                val powerFrameFresh = powerUpdatedAtMs > 0L &&
+                    nowMs >= powerUpdatedAtMs && nowMs - powerUpdatedAtMs <= 5_000L
+                val freshAllLightsOff = lightsFrameFresh && exteriorLightsOn == false
+                val freshNewIgnition = powerFrameFresh &&
+                    powerFrame?.powerDistributionStatus in 1..3
+
+                if (!wasConfirmed && isConfirmed) {
+                    serviceScope.launch(kotlinx.coroutines.Dispatchers.IO) {
+                        runCatching {
+                            app.notificationEventRepository.upsertVehicleReminder(
+                                eventKey = "vehicle:LIGHTS_LEFT_ON",
+                                eventType = "LIGHTS_LEFT_ON",
+                                title = "lights_on",
+                                message = "تم تأكيد بقاء الإنارة الخارجية مضاءة بعد إطفاء السيارة.",
+                                severity = "WARNING",
+                                source = "CAN577+963+564_FACTORY_EXIT",
+                                targetEntityId = "lighting",
+                                nowMs = nowMs
+                            )
+                        }
+                    }
+                } else if (wasConfirmed && nextState.level == LightsExitReminderLevel.HIDDEN) {
+                    val terminalStatus = when {
+                        !settings.alertLightsLeftOnEnabled -> "CANCELLED"
+                        freshAllLightsOff -> "RESOLVED"
+                        freshNewIgnition -> "CANCELLED"
+                        else -> "CANCELLED"
+                    }
+                    serviceScope.launch(kotlinx.coroutines.Dispatchers.IO) {
+                        runCatching {
+                            app.notificationEventRepository.finishEvent(
+                                "vehicle:LIGHTS_LEFT_ON",
+                                terminalStatus,
+                                nowMs
+                            )
+                        }
+                    }
+                }
 
                 val wasOverlayAttached = overlay.isAttached
                 if (nextState != previousState || (nextState.isVisible && !wasOverlayAttached)) {

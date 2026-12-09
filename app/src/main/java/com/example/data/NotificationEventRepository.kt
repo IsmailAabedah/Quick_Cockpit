@@ -103,21 +103,25 @@ class NotificationEventRepository(
                             "EXPERIMENTAL: This is a heuristic reminder and is not definitive proof that the key is outside the vehicle."
                         } else ""
                     )
-                    if (next != existing) dao.update(next)
+                    if (nowMs >= existing.lastUpdatedAtMs && next != existing) dao.update(next)
                 }
             }
 
             (resolvableTypes - activeTypes).forEach { type ->
                 val key = "vehicle:" + type.name
                 dao.findActiveByKey(key)?.let { existing ->
-                    dao.update(existing.copy(status = "RESOLVED", resolvedAtMs = nowMs, lastUpdatedAtMs = nowMs))
+                    if (nowMs >= existing.lastUpdatedAtMs) {
+                        dao.update(existing.copy(status = "RESOLVED", resolvedAtMs = nowMs, lastUpdatedAtMs = nowMs))
+                    }
                 }
             }
 
             (cancelledTypes - activeTypes).forEach { type ->
                 val key = "vehicle:" + type.name
                 dao.findActiveByKey(key)?.let { existing ->
-                    dao.update(existing.copy(status = "CANCELLED", resolvedAtMs = nowMs, lastUpdatedAtMs = nowMs))
+                    if (nowMs >= existing.lastUpdatedAtMs) {
+                        dao.update(existing.copy(status = "CANCELLED", resolvedAtMs = nowMs, lastUpdatedAtMs = nowMs))
+                    }
                 }
             }
         }
@@ -134,8 +138,10 @@ class NotificationEventRepository(
         targetSubId: String? = null,
         nowMs: Long = System.currentTimeMillis()
     ) = eventMutationMutex.withLock {
-        // This producer is independent from AlertEngine's complete vehicle snapshot. Its own
-        // event timestamps provide ordering; a concurrent snapshot must not suppress it.
+        // This producer is independent from AlertEngine's complete vehicle snapshot. Accept
+        // its own event timestamp, then advance the shared snapshot watermark so older snapshots
+        // cannot overwrite or resolve this newer event.
+        lastAcceptedVehicleSyncAtMs = maxOf(lastAcceptedVehicleSyncAtMs, nowMs)
         database.withTransaction {
             val latest = dao.findLatestByKey(eventKey)
             val existing = latest?.takeIf { it.status == "ACTIVE" }

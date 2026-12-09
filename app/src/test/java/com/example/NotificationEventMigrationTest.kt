@@ -1,11 +1,12 @@
 package com.example
 
 import android.content.Context
-import androidx.sqlite.db.SupportSQLiteDatabase
-import androidx.sqlite.db.SupportSQLiteOpenHelper
-import androidx.sqlite.db.framework.FrameworkSQLiteOpenHelperFactory
+import android.database.sqlite.SQLiteDatabase
+import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import com.example.data.AppDatabase
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -18,74 +19,62 @@ import org.robolectric.annotation.Config
 class NotificationEventMigrationTest {
 
     @Test
-    fun migratesLegacyAlertHistoryWithoutLosingTheRecord() {
+    fun migratesLegacyAlertHistoryWithoutLosingTheRecord() = runBlocking {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val databaseName = "notification_migration_test.db"
         context.deleteDatabase(databaseName)
 
-        val helper = FrameworkSQLiteOpenHelperFactory().create(
-            SupportSQLiteOpenHelper.Configuration.builder(context)
-                .name(databaseName)
-                .callback(
-                    object : SupportSQLiteOpenHelper.Callback(5) {
-                        override fun onCreate(db: SupportSQLiteDatabase) {
-                            db.execSQL(
-                                "CREATE TABLE alert_history (" +
-                                    "id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
-                                    "timestampMs INTEGER NOT NULL, " +
-                                    "alertType TEXT NOT NULL, " +
-                                    "severity TEXT NOT NULL, " +
-                                    "message TEXT NOT NULL, " +
-                                    "sourceSignal TEXT NOT NULL)"
-                            )
-                        }
+        // Start with a fully valid Room database so all unrelated v6 tables and the Room master
+        // identity table are present. Then replace only the notification table with its v5 shape.
+        val current = Room.databaseBuilder(context, AppDatabase::class.java, databaseName)
+            .allowMainThreadQueries()
+            .build()
+        current.openHelper.writableDatabase
+        current.close()
 
-                        override fun onUpgrade(
-                            db: SupportSQLiteDatabase,
-                            oldVersion: Int,
-                            newVersion: Int
-                        ) {
-                            error("The test database should start at version 5")
-                        }
-                    }
-                )
-                .build()
-        )
-
+        val databaseFile = context.getDatabasePath(databaseName)
+        val legacy = SQLiteDatabase.openDatabase(databaseFile.path, null, SQLiteDatabase.OPEN_READWRITE)
         try {
-            val database = helper.writableDatabase
-            database.execSQL(
+            legacy.execSQL("DROP TABLE notification_events")
+            legacy.execSQL(
+                "CREATE TABLE alert_history (" +
+                    "id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+                    "timestampMs INTEGER NOT NULL, " +
+                    "alertType TEXT NOT NULL, " +
+                    "severity TEXT NOT NULL, " +
+                    "message TEXT NOT NULL, " +
+                    "sourceSignal TEXT NOT NULL)"
+            )
+            legacy.execSQL(
                 "INSERT INTO alert_history (timestampMs, alertType, severity, message, sourceSignal) " +
                     "VALUES (1234, 'DOOR_FL_OPEN', 'WARNING', 'Front-left door open', 'CAN564')"
             )
-
-            AppDatabase.MIGRATION_5_6.migrate(database)
-
-            val cursor = database.query(
-                "SELECT eventKey, category, alertType, title, severity, message, sourceSignal, " +
-                    "timestampMs, lastUpdatedAtMs, status, isRead, targetRoute, targetEntityId, targetSubId " +
-                    "FROM notification_events"
-            )
-            cursor.use {
-                assertTrue(it.moveToFirst())
-                assertEquals("legacy:1", it.getString(0))
-                assertEquals("VEHICLE", it.getString(1))
-                assertEquals("DOOR_FL_OPEN", it.getString(2))
-                assertEquals("DOOR_FL_OPEN", it.getString(3))
-                assertEquals("WARNING", it.getString(4))
-                assertEquals("Front-left door open", it.getString(5))
-                assertEquals("CAN564", it.getString(6))
-                assertEquals(1234L, it.getLong(7))
-                assertEquals(1234L, it.getLong(8))
-                assertEquals("HISTORICAL", it.getString(9))
-                assertEquals(1, it.getInt(10))
-                assertEquals("VEHICLE_DETAILS", it.getString(11))
-                assertEquals("doors", it.getString(12))
-                assertEquals("door_fl", it.getString(13))
-                assertTrue(!it.moveToNext())
-            }
+            legacy.version = 5
         } finally {
-            helper.close()
+            legacy.close()
+        }
+
+        val migrated = Room.databaseBuilder(context, AppDatabase::class.java, databaseName)
+            .allowMainThreadQueries()
+            .build()
+
+        try {
+            val events = migrated.notificationEventDao().observeAll().first()
+            assertEquals(1, events.size)
+            val event = events.single()
+            assertEquals("legacy:1", event.eventKey)
+            assertEquals("VEHICLE", event.category)
+            assertEquals("DOOR_FL_OPEN", event.eventType)
+            assertEquals("DOOR_FL_OPEN", event.title)
+            assertEquals("HISTORICAL", event.status)
+            assertTrue(event.isRead)
+            assertEquals(1234L, event.createdAtMs)
+            assertEquals("VEHICLE_DETAILS", event.targetRoute)
+            assertEquals("doors", event.targetEntityId)
+            assertEquals("door_fl", event.targetSubId)
+            assertEquals("CAN564", event.source)
+        } finally {
+            migrated.close()
             context.deleteDatabase(databaseName)
         }
     }

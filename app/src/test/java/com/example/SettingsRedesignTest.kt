@@ -108,12 +108,17 @@ class SettingsRedesignTest {
                 Shadows.shadowOf(Looper.getMainLooper()).idle()
                 composeTestRule.onAllNodesWithTag("day_night_DAY").fetchSemanticsNodes().isNotEmpty()
             }
+            // Wait until both the route transition and the Settings category content transition finish.
+            composeTestRule.waitForIdle()
 
             // Switch Day/Night independently from Palette
             composeTestRule.onNodeWithTag("day_night_DAY")
                 .performScrollTo()
+            composeTestRule.waitForIdle()
+            composeTestRule.onNodeWithTag("day_night_DAY")
                 .assertIsDisplayed()
-                .performTouchInput { click() }
+                .assertHasClickAction()
+                .performClick()
             val dayModeUpdated = runCatching {
                 composeTestRule.waitUntil(timeoutMillis = 15_000L) {
                     Shadows.shadowOf(Looper.getMainLooper()).idle()

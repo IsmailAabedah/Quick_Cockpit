@@ -21,6 +21,13 @@ class SettingsRevisionPolicyTest {
     }
 
     @Test
+    fun nextRevisionAdvancesPastHigherFastCacheSequence() {
+        assertEquals(13L, nextSettingsWriteSequence(currentSequence = 4L, cachedSequence = 12L))
+        assertEquals(13L, nextSettingsWriteSequence(currentSequence = 12L, cachedSequence = 4L))
+        assertEquals(1L, nextSettingsWriteSequence(currentSequence = 0L, cachedSequence = 0L))
+    }
+
+    @Test
     fun staleSnapshotCannotReplaceNewerCachedSnapshot() {
         assertFalse(shouldPublishSettingsSnapshot(incomingSequence = 8L, cachedSequence = 9L))
         assertTrue(shouldPublishSettingsSnapshot(incomingSequence = 9L, cachedSequence = 9L))

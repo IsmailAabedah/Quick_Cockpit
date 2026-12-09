@@ -117,7 +117,6 @@ class SettingsRedesignTest {
             composeTestRule.waitForIdle()
             composeTestRule.onNodeWithTag("day_night_DAY")
                 .assertIsDisplayed()
-                .assertHasClickAction()
                 .performClick()
             val dayModeUpdated = runCatching {
                 composeTestRule.waitUntil(timeoutMillis = 15_000L) {

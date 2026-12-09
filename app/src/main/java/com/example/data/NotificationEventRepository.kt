@@ -144,6 +144,9 @@ class NotificationEventRepository(
                 )
             } else {
                 val next = existing.copy(
+                    category = "MAINTENANCE",
+                    eventType = eventType,
+                    severity = "INFO",
                     title = title,
                     message = message,
                     source = source,

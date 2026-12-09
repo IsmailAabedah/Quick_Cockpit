@@ -753,7 +753,6 @@ class MaintenanceRepository(
                 runCatching {
                     notificationEvents.finishEvent("system:maintenance-backup", "RESOLVED", now)
                 }
-                notificationEvents.finishEvent("system:maintenance-backup-failed", "RESOLVED", now)
             } catch (t: Throwable) {
                 _backupStatus.value = MaintenanceBackupStatus(
                     isConfigured = true,
@@ -773,17 +772,6 @@ class MaintenanceRepository(
                         targetSubId = "maintenance_backup"
                     )
                 }
-                notificationEvents.upsertSystemEvent(
-                    eventKey = "system:maintenance-backup-failed",
-                    eventType = "MAINTENANCE_BACKUP_FAILED",
-                    title = "maintenance_backup_failed",
-                    message = "تعذر حفظ النسخة الاحتياطية للصيانة. تحقق من اتصال USB وصلاحية المجلد.",
-                    source = "MAINTENANCE_BACKUP",
-                    targetRoute = "TRIP_MAINTENANCE",
-                    targetEntityId = "maintenance_backup",
-                    targetSubId = "maintenance_backup",
-                    nowMs = System.currentTimeMillis()
-                )
             }
         }
     }

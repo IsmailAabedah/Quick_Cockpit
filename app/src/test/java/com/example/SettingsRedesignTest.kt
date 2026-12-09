@@ -99,6 +99,11 @@ class SettingsRedesignTest {
 
         try {
             composeTestRule.onNodeWithTag("nav_settings").performClick()
+            assertEquals(
+                "The top-bar settings control must navigate to Settings",
+                CockpitRoute.SETTINGS,
+                vm.currentRoute.value
+            )
             composeTestRule.waitUntil(timeoutMillis = 5_000L) {
                 Shadows.shadowOf(Looper.getMainLooper()).idle()
                 composeTestRule.onAllNodesWithTag("day_night_DAY").fetchSemanticsNodes().isNotEmpty()

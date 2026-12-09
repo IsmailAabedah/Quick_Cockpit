@@ -30,6 +30,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
@@ -40,7 +41,9 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -64,6 +67,8 @@ import com.example.ui.screens.DashboardScreen
 import com.example.ui.screens.DiagnosticsScreen
 import com.example.ui.screens.MediaHubScreen
 import com.example.ui.screens.NavigationScreen
+import com.example.ui.screens.NotificationCenterScreen
+import com.example.ui.screens.NotificationFilter
 import com.example.ui.screens.PhoneScreen
 import com.example.ui.screens.ScreensaverOverlay
 import com.example.ui.screens.SettingsScreen
@@ -219,6 +224,8 @@ fun CockpitRoot(viewModel: CockpitViewModel) {
     val maintenanceBackupStatus by viewModel.maintenanceBackupStatus.collectAsStateWithLifecycle()
     val factoryReminders by viewModel.factoryReminders.collectAsStateWithLifecycle()
     val activeAlerts by viewModel.activeAlerts.collectAsStateWithLifecycle()
+    val notificationEvents by viewModel.notificationEvents.collectAsStateWithLifecycle()
+    val notificationTarget by viewModel.notificationTarget.collectAsStateWithLifecycle()
     val radioFavorites by viewModel.radioFavorites.collectAsStateWithLifecycle()
     val phoneFavorites by viewModel.phoneFavorites.collectAsStateWithLifecycle()
     val phonePlusAs00 by viewModel.phonePlusAs00.collectAsStateWithLifecycle()
@@ -231,6 +238,15 @@ fun CockpitRoot(viewModel: CockpitViewModel) {
     val ttsStatus by viewModel.arabicTtsStatus.collectAsStateWithLifecycle()
 
     val currentRoute by viewModel.currentRoute.collectAsStateWithLifecycle()
+    var notificationFilter by rememberSaveable { mutableStateOf(NotificationFilter.ALL) }
+    var previousNotificationFilter by rememberSaveable { mutableStateOf(NotificationFilter.ALL) }
+    val notificationListState = rememberLazyListState()
+    LaunchedEffect(notificationFilter) {
+        if (previousNotificationFilter != notificationFilter) {
+            notificationListState.scrollToItem(0)
+            previousNotificationFilter = notificationFilter
+        }
+    }
     val forceUsbMediaTab by viewModel.forceUsbMediaTab.collectAsStateWithLifecycle()
     val previewLayout by viewModel.previewLayout.collectAsStateWithLifecycle()
     val screensaverVisible by viewModel.screensaverVisible.collectAsStateWithLifecycle()
@@ -386,7 +402,9 @@ fun CockpitRoot(viewModel: CockpitViewModel) {
                                 onOpenMedia = { viewModel.navigateTo(CockpitRoute.MEDIA) },
                                 onLaunchNav = { viewModel.launchPreferredNavigation() },
                                 onNavigate = { viewModel.navigateTo(it) },
-                                onEmergencyExitLongPress = { viewModel.triggerEmergencyFactoryExit() }
+                                onEmergencyExitLongPress = { viewModel.triggerEmergencyFactoryExit() },
+                                onOpenNotifications = { viewModel.handleNotificationBellClick() },
+                                unreadNotificationCount = notificationEvents.count { !it.isRead }
                             )
 
                             VehicleAlertCenterHost(
@@ -420,6 +438,16 @@ fun CockpitRoot(viewModel: CockpitViewModel) {
                                     modifier = Modifier.weight(1f).fillMaxHeight()
                                 ) { route ->
                                     when (route) {
+                                        CockpitRoute.NOTIFICATION_CENTER -> NotificationCenterScreen(
+                                            events = notificationEvents,
+                                            filter = notificationFilter,
+                                            onFilterChange = { notificationFilter = it },
+                                            listState = notificationListState,
+                                            settings = settings,
+                                            strings = strings,
+                                            onOpenEvent = { viewModel.openNotificationTarget(it) }
+                                        )
+
                                         CockpitRoute.DASHBOARD -> DashboardScreen(
                                             vehicleState = vehicleState,
                                             mediaState = mediaState,
@@ -533,6 +561,10 @@ fun CockpitRoot(viewModel: CockpitViewModel) {
                                     settings = settings,
                                     strings = strings,
                                     onOpenFactoryCarSettings = { viewModel.openFactoryCarSettings() },
+                                    notificationTarget = notificationTarget?.takeIf { it.route == CockpitRoute.VEHICLE_DETAILS },
+                                    onNotificationTargetConsumed = {
+                                        notificationTarget?.let { viewModel.consumeNotificationTarget(it.requestId) }
+                                    }
                                 )
 
                                 CockpitRoute.TRIP_MAINTENANCE -> TripAndMaintenanceScreen(
@@ -578,6 +610,10 @@ fun CockpitRoot(viewModel: CockpitViewModel) {
                                     onSyncMaintenanceBackup = { viewModel.syncMaintenanceBackup() },
                                     onRestoreMaintenanceBackup = {
                                         maintenanceBackupImportLauncher.launch(arrayOf("application/json", "text/plain", "*/*"))
+                                    },
+                                    notificationTarget = notificationTarget?.takeIf { it.route == CockpitRoute.TRIP_MAINTENANCE },
+                                    onNotificationTargetConsumed = {
+                                        notificationTarget?.let { viewModel.consumeNotificationTarget(it.requestId) }
                                     }
                                 )
 

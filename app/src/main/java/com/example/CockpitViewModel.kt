@@ -436,7 +436,7 @@ class CockpitViewModel(application: Application) : AndroidViewModel(application)
         app.mediaCoordinator.refreshOnResume()
         app.connectivityRepository.refreshState()
         app.appCatalogRepository.refreshInstalledApps()
-        app.maintenanceRepository.refreshFactoryReminders(vehicleState.value.odometerIcmKm.value)
+        app.maintenanceRepository.refreshFactoryReminders(vehicleState.value.odometerIcmKm.value, settings.value.language)
         syncBrightnessLock(settings.value)
 
         val pendingBright = pendingBrightnessValue

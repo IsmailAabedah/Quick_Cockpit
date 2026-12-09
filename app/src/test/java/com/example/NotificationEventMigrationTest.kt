@@ -47,7 +47,10 @@ class NotificationEventMigrationTest {
             )
             legacy.execSQL(
                 "INSERT INTO alert_history (timestampMs, alertType, severity, message, sourceSignal) " +
-                    "VALUES (1234, 'DOOR_FL_OPEN', 'WARNING', 'Front-left door open', 'CAN564')"
+                    "VALUES " +
+                    "(1234, 'DOOR_FL_OPEN', 'WARNING', 'Front-left door open', 'CAN564'), " +
+                    "(2345, 'LIGHTS_LEFT_ON', 'WARNING', 'Exterior lights remain on', 'CAN963'), " +
+                    "(3456, 'OVERSPEED', 'WARNING', 'Speed limit exceeded', 'GPS')"
             )
             legacy.version = 5
         } finally {
@@ -61,19 +64,33 @@ class NotificationEventMigrationTest {
 
         try {
             val events = migrated.notificationEventDao().observeAll().first()
-            assertEquals(1, events.size)
-            val event = events.single()
-            assertEquals("legacy:1", event.eventKey)
-            assertEquals("VEHICLE", event.category)
-            assertEquals("DOOR_FL_OPEN", event.eventType)
-            assertEquals("DOOR_FL_OPEN", event.title)
-            assertEquals("HISTORICAL", event.status)
-            assertTrue(event.isRead)
-            assertEquals(1234L, event.createdAtMs)
-            assertEquals("VEHICLE_DETAILS", event.targetRoute)
-            assertEquals("doors", event.targetEntityId)
-            assertEquals("door_fl", event.targetSubId)
-            assertEquals("CAN564", event.source)
+            assertEquals(3, events.size)
+            assertEquals(
+                listOf("OVERSPEED", "LIGHTS_LEFT_ON", "DOOR_FL_OPEN"),
+                events.map { it.eventType }
+            )
+
+            val doorEvent = events.single { it.eventType == "DOOR_FL_OPEN" }
+            assertEquals("legacy:1", doorEvent.eventKey)
+            assertEquals("VEHICLE", doorEvent.category)
+            assertEquals("DOOR_FL_OPEN", doorEvent.title)
+            assertEquals("HISTORICAL", doorEvent.status)
+            assertTrue(doorEvent.isRead)
+            assertEquals(1234L, doorEvent.createdAtMs)
+            assertEquals("VEHICLE_DETAILS", doorEvent.targetRoute)
+            assertEquals("doors", doorEvent.targetEntityId)
+            assertEquals("door_fl", doorEvent.targetSubId)
+            assertEquals("CAN564", doorEvent.source)
+
+            val lightsEvent = events.single { it.eventType == "LIGHTS_LEFT_ON" }
+            assertEquals("VEHICLE_DETAILS", lightsEvent.targetRoute)
+            assertEquals("lighting", lightsEvent.targetEntityId)
+            assertEquals(2345L, lightsEvent.createdAtMs)
+
+            val overspeedEvent = events.single { it.eventType == "OVERSPEED" }
+            assertEquals("DASHBOARD", overspeedEvent.targetRoute)
+            assertEquals("speed", overspeedEvent.targetEntityId)
+            assertEquals(3456L, overspeedEvent.createdAtMs)
         } finally {
             migrated.close()
             context.deleteDatabase(databaseName)

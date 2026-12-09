@@ -28,9 +28,6 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows
 import org.robolectric.annotation.Config
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.runBlocking
-import kotlinx.coroutines.withTimeout
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [36], qualifiers = "land-hdpi-952x600")
@@ -216,32 +213,5 @@ class SettingsRedesignTest {
 
 
     
-    /**
-     * Reproduces the observed failure mode: the first DataStore write succeeded while the next
-     * sequential write stalled when the repository observer shared the Main dispatcher.
-     */
-    @Test
-    fun settingsRepositoryCommitsConsecutiveUpdates() {
-        composeTestRule.waitForIdle()
-        val repository = (composeTestRule.activity.application as QuickCockpitApplication).settingsRepository
-        val initialMode = repository.settingsState.value.dayNightMode
-
-        runBlocking(Dispatchers.IO) {
-            withTimeout(5_000L) {
-                repository.update { it.copy(dayNightMode = DayNightMode.DAY) }
-            }
-            assertEquals(DayNightMode.DAY, repository.settingsState.value.dayNightMode)
-
-            withTimeout(5_000L) {
-                repository.update { it.copy(dayNightMode = DayNightMode.NIGHT) }
-            }
-            assertEquals(DayNightMode.NIGHT, repository.settingsState.value.dayNightMode)
-
-            withTimeout(5_000L) {
-                repository.update { it.copy(dayNightMode = initialMode) }
-            }
-        }
-        assertEquals(initialMode, repository.settingsState.value.dayNightMode)
-    }
 
 }

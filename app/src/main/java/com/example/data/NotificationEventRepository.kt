@@ -18,6 +18,7 @@ class NotificationEventRepository(
 ) {
     private val dao = database.notificationEventDao()
     private val vehicleSyncMutex = Mutex()
+    private val maintenanceEventMutex = Mutex()
     private var lastAcceptedVehicleSyncAtMs = 0L
 
     val events = dao.observeAll()
@@ -120,7 +121,7 @@ class NotificationEventRepository(
         targetEntityId: String,
         targetSubId: String? = null,
         nowMs: Long = System.currentTimeMillis()
-    ) {
+    ) = maintenanceEventMutex.withLock {
         database.withTransaction {
             val existing = dao.findActiveByKey(eventKey)
             if (existing == null) {
@@ -150,11 +151,7 @@ class NotificationEventRepository(
                     title = title,
                     message = message,
                     source = source,
-                    lastUpdatedAtMs = if (
-                        existing.title != title ||
-                        existing.message != message ||
-                        nowMs - existing.lastUpdatedAtMs >= UPDATE_THROTTLE_MS
-                    ) nowMs else existing.lastUpdatedAtMs,
+                    lastUpdatedAtMs = nowMs,
                     targetEntityId = targetEntityId,
                     targetSubId = targetSubId
                 )
@@ -169,9 +166,13 @@ class NotificationEventRepository(
         nowMs: Long = System.currentTimeMillis()
     ) {
         require(status == "RESOLVED" || status == "CANCELLED") { "Unsupported terminal event status" }
-        database.withTransaction {
-            dao.findActiveByKey(eventKey)?.let { existing ->
-                dao.update(existing.copy(status = status, resolvedAtMs = nowMs, lastUpdatedAtMs = nowMs))
+        maintenanceEventMutex.withLock {
+            database.withTransaction {
+                dao.findActiveByKey(eventKey)?.let { existing ->
+                    if (nowMs >= existing.lastUpdatedAtMs) {
+                        dao.update(existing.copy(status = status, resolvedAtMs = nowMs, lastUpdatedAtMs = nowMs))
+                    }
+                }
             }
         }
     }

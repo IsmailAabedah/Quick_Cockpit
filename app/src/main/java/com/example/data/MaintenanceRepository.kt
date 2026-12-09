@@ -188,8 +188,9 @@ class MaintenanceRepository(
         _factoryReminders.value = list
 
         scope.launch(ioDispatcher) {
-            val nowMs = System.currentTimeMillis()
-            val ownerItems = maintenanceDao.getAll()
+            reminderMutex.withLock {
+                val nowMs = System.currentTimeMillis()
+                val ownerItems = maintenanceDao.getAll()
             FACTORY_KEYS.forEach { (systemKey, labelKey) ->
                 val rawValue = rawValues[systemKey]
                 val reminder = list.firstOrNull { it.key == systemKey }
@@ -275,27 +276,30 @@ class MaintenanceRepository(
                     // A reminder exists but its odometer value is unavailable. Keep its current event state.
                 }
             }
+            }
         }
     }
 
     suspend fun updateItem(item: MaintenanceEntity) {
-        val previous = maintenanceDao.getById(item.id)
-        val scheduleChanged = previous != null && (
-            previous.intervalKm != item.intervalKm ||
-                previous.intervalDays != item.intervalDays ||
-                previous.lastServiceOdoKm != item.lastServiceOdoKm ||
-                previous.lastServiceDateMs != item.lastServiceDateMs
-            )
-        val updated = if (scheduleChanged) item.copy(lastNotificationCycleKey = null) else item
-        maintenanceDao.update(updated)
-        if (!updated.notificationsEnabled) {
-            cancelReminderNotification(updated.id)
-            notificationEvents.finishEvent(maintenanceEventKey(updated), "CANCELLED")
-            previous?.let { old ->
-                val previousEventKey = maintenanceEventKey(old)
-                if (previousEventKey != maintenanceEventKey(updated)) {
-                    notificationEvents.finishEvent(previousEventKey, "CANCELLED")
-                }
+        reminderMutex.withLock {
+            val previous = maintenanceDao.getById(item.id)
+            val scheduleChanged = previous != null && (
+                previous.intervalKm != item.intervalKm ||
+                    previous.intervalDays != item.intervalDays ||
+                    previous.lastServiceOdoKm != item.lastServiceOdoKm ||
+                    previous.lastServiceDateMs != item.lastServiceDateMs
+                )
+            val updated = if (scheduleChanged) item.copy(lastNotificationCycleKey = null) else item
+            maintenanceDao.update(updated)
+
+            val previousEventKey = previous?.let(::maintenanceEventKey)
+            val updatedEventKey = maintenanceEventKey(updated)
+            if (previousEventKey != null && previousEventKey != updatedEventKey) {
+                notificationEvents.finishEvent(previousEventKey, "CANCELLED")
+            }
+            if (!updated.notificationsEnabled) {
+                cancelReminderNotification(updated.id)
+                notificationEvents.finishEvent(updatedEventKey, "CANCELLED")
             }
         }
         scheduleAutoBackup()
@@ -337,38 +341,40 @@ class MaintenanceRepository(
         val title = item.customTitle.ifBlank {
             LocalizedStrings.get(AppLanguage.AR).maintNames[item.titleKey] ?: item.titleKey
         }
-        database.withTransaction {
-            maintenanceDao.update(
-                item.copy(
-                    lastServiceOdoKm = odometerKm ?: item.lastServiceOdoKm,
-                    lastServiceDateMs = servicedAt,
-                    lastNotificationCycleKey = null
+        reminderMutex.withLock {
+            database.withTransaction {
+                maintenanceDao.update(
+                    item.copy(
+                        lastServiceOdoKm = odometerKm ?: item.lastServiceOdoKm,
+                        lastServiceDateMs = servicedAt,
+                        lastNotificationCycleKey = null
+                    )
                 )
-            )
-            historyDao.insert(
-                MaintenanceHistoryEntity(
-                    maintenanceItemId = item.id,
-                    titleSnapshot = title,
-                    servicedAtMs = servicedAt,
-                    odometerKm = odometerKm,
-                    cost = cost,
-                    workshop = workshop.trim().take(120),
-                    notes = notes.trim().take(1000)
+                historyDao.insert(
+                    MaintenanceHistoryEntity(
+                        maintenanceItemId = item.id,
+                        titleSnapshot = title,
+                        servicedAtMs = servicedAt,
+                        odometerKm = odometerKm,
+                        cost = cost,
+                        workshop = workshop.trim().take(120),
+                        notes = notes.trim().take(1000)
+                    )
                 )
-            )
-        }
-        cancelReminderNotification(item.id)
-        if (item.customTitle.isBlank()) {
-            FACTORY_KEYS.filter { it.second == item.titleKey }.forEach { (systemKey, _) ->
-                val currentFactoryValue = runCatching {
-                    Settings.System.getString(context.contentResolver, systemKey)
-                }.getOrNull()
-                if (!currentFactoryValue.isNullOrBlank()) {
-                    factoryReminderAckPreferences.edit().putString(systemKey, currentFactoryValue).apply()
+            }
+            cancelReminderNotification(item.id)
+            if (item.customTitle.isBlank()) {
+                FACTORY_KEYS.filter { it.second == item.titleKey }.forEach { (systemKey, _) ->
+                    val currentFactoryValue = runCatching {
+                        Settings.System.getString(context.contentResolver, systemKey)
+                    }.getOrNull()
+                    if (!currentFactoryValue.isNullOrBlank()) {
+                        factoryReminderAckPreferences.edit().putString(systemKey, currentFactoryValue).apply()
+                    }
                 }
             }
+            notificationEvents.finishEvent(maintenanceEventKey(item), "RESOLVED")
         }
-        notificationEvents.finishEvent(maintenanceEventKey(item), "RESOLVED")
         scheduleAutoBackup()
     }
 
@@ -706,26 +712,28 @@ class MaintenanceRepository(
         }
         require(restoredHistory.map { it.id }.distinct().size == restoredHistory.size) { "Duplicate history IDs" }
 
-        val previousItems = maintenanceDao.getAll()
-        database.withTransaction {
-            maintenanceDao.deleteAll()
-            historyDao.deleteAll()
-            maintenanceDao.insertAll(restoredItems)
-            historyDao.insertAll(restoredHistory)
-        }
+        reminderMutex.withLock {
+            val previousItems = maintenanceDao.getAll()
+            database.withTransaction {
+                maintenanceDao.deleteAll()
+                historyDao.deleteAll()
+                maintenanceDao.insertAll(restoredItems)
+                historyDao.insertAll(restoredHistory)
+            }
 
-        val eventTargets = restoredItems.associate { maintenanceEventKey(it) to it.id.toString() }
-        val mutedEventKeys = restoredItems
-            .filterNot { it.notificationsEnabled }
-            .mapTo(mutableSetOf(), ::maintenanceEventKey)
-        notificationEvents.reconcileMaintenanceEvents(
-            validEventTargets = eventTargets,
-            mutedEventKeys = mutedEventKeys,
-            nowMs = System.currentTimeMillis()
-        )
-        // A restored ID can refer to a different row now. Remove stale OS notifications for both
-        // the replaced and restored IDs; the next normal evaluation posts the correct reminder.
-        (previousItems + restoredItems).map { it.id }.distinct().forEach(::cancelReminderNotification)
+            val eventTargets = restoredItems.associate { maintenanceEventKey(it) to it.id.toString() }
+            val mutedEventKeys = restoredItems
+                .filterNot { it.notificationsEnabled }
+                .mapTo(mutableSetOf(), ::maintenanceEventKey)
+            notificationEvents.reconcileMaintenanceEvents(
+                validEventTargets = eventTargets,
+                mutedEventKeys = mutedEventKeys,
+                nowMs = System.currentTimeMillis()
+            )
+            // A restored ID can refer to a different row now. Remove stale OS notifications for
+            // both the replaced and restored IDs; normal evaluation reposts only valid reminders.
+            (previousItems + restoredItems).map { it.id }.distinct().forEach(::cancelReminderNotification)
+        }
 
         refreshBackupStatusFromPreferences()
         scheduleAutoBackup()

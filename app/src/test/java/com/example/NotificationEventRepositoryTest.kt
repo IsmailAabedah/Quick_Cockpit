@@ -5,6 +5,7 @@ import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import com.example.data.AppDatabase
 import com.example.data.NotificationEventRepository
+import com.example.model.VehicleState
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.After
@@ -115,6 +116,35 @@ class NotificationEventRepositoryTest {
         assertEquals(2, rows.size)
         assertEquals("RESOLVED", rows.first { it.createdAtMs == 1_000L }.status)
         assertEquals("ACTIVE", rows.first { it.createdAtMs == 4_000L }.status)
+    }
+
+    @Test
+    fun independentVehicleReminderIsNotDroppedByANewerAlertEngineSnapshot() = runBlocking {
+        repository.syncVehicleAlerts(
+            alerts = emptyList(),
+            resolvableTypes = emptySet(),
+            cancelledTypes = emptySet(),
+            vehicle = VehicleState(),
+            nowMs = 2_000L
+        )
+
+        // The separate factory-exit monitor may report a transition sampled just before the
+        // most recent AlertEngine snapshot. Its event must still be accepted independently.
+        repository.upsertVehicleReminder(
+            eventKey = "vehicle:LIGHTS_LEFT_ON",
+            eventType = "LIGHTS_LEFT_ON",
+            title = "lights_on",
+            message = "Exterior lights remain on",
+            severity = "WARNING",
+            source = "CAN577+963+564_FACTORY_EXIT",
+            targetEntityId = "lighting",
+            nowMs = 1_999L
+        )
+
+        val rows = database.notificationEventDao().observeAll().first()
+        assertEquals(1, rows.size)
+        assertEquals("vehicle:LIGHTS_LEFT_ON", rows.single().eventKey)
+        assertEquals("ACTIVE", rows.single().status)
     }
 
     @Test

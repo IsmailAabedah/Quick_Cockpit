@@ -182,6 +182,12 @@ class MaintenanceRepository(
             parseFactoryMaintenanceValue(sysKey, labelKey, raw, currentOdoKm)
         }
         _factoryReminders.value = list
+        val presentFactoryKeys = list.mapTo(mutableSetOf()) { it.key }
+        FACTORY_KEYS.filter { (systemKey, _) -> systemKey !in presentFactoryKeys }.forEach { (_, labelKey) ->
+            scope.launch(ioDispatcher) {
+                notificationEvents.finishEvent("maintenance-catalog:" + labelKey, "CANCELLED")
+            }
+        }
         list.forEach { reminder ->
             val remaining = reminder.remainingKm
             if (remaining != null && remaining <= MaintenanceSchedulePolicy.DUE_SOON_KM) {
@@ -193,7 +199,7 @@ class MaintenanceRepository(
                 }
                 scope.launch(ioDispatcher) {
                     notificationEvents.upsertMaintenanceReminder(
-                        eventKey = "factory-maintenance:" + reminder.key,
+                        eventKey = "maintenance-catalog:" + reminder.labelKey,
                         eventType = "FACTORY_MAINTENANCE_DUE",
                         title = title,
                         message = body,
@@ -281,7 +287,7 @@ class MaintenanceRepository(
             )
         }
         cancelReminderNotification(item.id)
-        notificationEvents.finishEvent("maintenance:" + item.id, "RESOLVED")
+        notificationEvents.finishEvent(maintenanceEventKey(item), "RESOLVED")
         scheduleAutoBackup()
     }
 
@@ -293,6 +299,9 @@ class MaintenanceRepository(
                 allItems.forEach { item ->
                     val status = MaintenanceSchedulePolicy.evaluate(item, currentOdoKm, nowMs)
                     if (!status.hasKnownSchedule) {
+                        if (item.intervalKm == null && item.intervalDays == null) {
+                            notificationEvents.finishEvent(maintenanceEventKey(item), "CANCELLED", nowMs)
+                        }
                         cancelReminderNotification(item.id)
                         return@forEach
                     }
@@ -305,7 +314,7 @@ class MaintenanceRepository(
                         LocalizedStrings.get(language).maintNames[item.titleKey] ?: item.titleKey
                     }
                     notificationEvents.upsertMaintenanceReminder(
-                        eventKey = "maintenance:" + item.id,
+                        eventKey = maintenanceEventKey(item),
                         eventType = "MAINTENANCE_LEDGER_DUE",
                         title = title,
                         message = buildReminderBody(status, language),
@@ -375,7 +384,7 @@ class MaintenanceRepository(
             flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
             putExtra(MainActivity.EXTRA_OPEN_MAINTENANCE, true)
             putExtra(MainActivity.EXTRA_MAINTENANCE_ITEM_ID, item.id)
-            putExtra(MainActivity.EXTRA_NOTIFICATION_EVENT_KEY, "maintenance:" + item.id)
+            putExtra(MainActivity.EXTRA_NOTIFICATION_EVENT_KEY, maintenanceEventKey(item))
         }
         val pendingFlags = PendingIntent.FLAG_UPDATE_CURRENT or
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) PendingIntent.FLAG_IMMUTABLE else 0
@@ -438,6 +447,10 @@ class MaintenanceRepository(
             }
         }
     }
+
+    private fun maintenanceEventKey(item: MaintenanceEntity): String =
+        if (item.customTitle.isBlank()) "maintenance-catalog:" + item.titleKey
+        else "maintenance:" + item.id
 
     private fun notificationId(itemId: Long): Int =
         (NOTIFICATION_ID_BASE.toLong() + itemId.coerceAtLeast(0L)).coerceAtMost(Int.MAX_VALUE.toLong()).toInt()

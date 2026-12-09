@@ -143,7 +143,7 @@ class NotificationEventRepository(
                         targetSubId = targetSubId
                     )
                 )
-            } else {
+            } else if (nowMs >= existing.lastUpdatedAtMs) {
                 val next = existing.copy(
                     category = "MAINTENANCE",
                     eventType = eventType,
@@ -156,6 +156,58 @@ class NotificationEventRepository(
                     targetSubId = targetSubId
                 )
                 if (next != existing) dao.update(next)
+            }
+        }
+    }
+
+    suspend fun upsertSystemEvent(
+        eventKey: String,
+        eventType: String,
+        title: String,
+        message: String,
+        severity: String = "WARNING",
+        source: String,
+        targetRoute: String,
+        targetEntityId: String? = null,
+        targetSubId: String? = null,
+        nowMs: Long = System.currentTimeMillis()
+    ) = maintenanceEventMutex.withLock {
+        database.withTransaction {
+            val existing = dao.findActiveByKey(eventKey)
+            if (existing == null) {
+                dao.insert(
+                    NotificationEventEntity(
+                        eventKey = eventKey,
+                        category = "SYSTEM",
+                        eventType = eventType,
+                        title = title,
+                        severity = severity,
+                        message = message,
+                        source = source,
+                        createdAtMs = nowMs,
+                        lastUpdatedAtMs = nowMs,
+                        status = "ACTIVE",
+                        isRead = false,
+                        targetRoute = targetRoute,
+                        targetEntityId = targetEntityId,
+                        targetSubId = targetSubId
+                    )
+                )
+            } else if (nowMs >= existing.lastUpdatedAtMs) {
+                dao.update(
+                    existing.copy(
+                        category = "SYSTEM",
+                        eventType = eventType,
+                        title = title,
+                        severity = severity,
+                        message = message,
+                        source = source,
+                        lastUpdatedAtMs = nowMs,
+                        targetRoute = targetRoute,
+                        targetEntityId = targetEntityId,
+                        targetSubId = targetSubId
+                    )
+                )
             }
         }
     }

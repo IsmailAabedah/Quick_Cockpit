@@ -98,11 +98,27 @@ class SettingsRedesignTest {
         val stringsAr = LocalizedStrings.get(AppLanguage.AR)
 
         try {
-            composeTestRule.onNodeWithTag("nav_settings").performClick()
-            composeTestRule.waitUntil(timeoutMillis = 5_000L) {
+            // This full-screen overlay consumes the first tap by design. Disable it before
+            // testing controls underneath so the test is measuring Settings, not screen wake-up.
+            vm.dismissScreensaver()
+            vm.updateSettings { it.copy(screensaverEnabled = false) }
+            composeTestRule.waitUntil(timeoutMillis = 8_000L) {
                 Shadows.shadowOf(Looper.getMainLooper()).idle()
-                composeTestRule.onAllNodesWithTag("day_night_DAY").fetchSemanticsNodes().isNotEmpty()
+                !vm.settings.value.screensaverEnabled && !vm.screensaverVisible.value
             }
+            composeTestRule.waitForIdle()
+
+            composeTestRule.onNodeWithTag("nav_settings").performClick()
+            composeTestRule.waitUntil(timeoutMillis = 8_000L) {
+                Shadows.shadowOf(Looper.getMainLooper()).idle()
+                vm.currentRoute.value == CockpitRoute.SETTINGS &&
+                    composeTestRule.onAllNodesWithTag("day_night_DAY").fetchSemanticsNodes().isNotEmpty()
+            }
+
+            // Ensure the overlay has not returned and intercept the Settings control.
+            vm.dismissScreensaver()
+            composeTestRule.waitForIdle()
+            assertFalse(vm.screensaverVisible.value)
 
             // Switch Day/Night independently from Palette
             composeTestRule.onNodeWithTag("day_night_DAY").performScrollTo().assertIsDisplayed().performClick()

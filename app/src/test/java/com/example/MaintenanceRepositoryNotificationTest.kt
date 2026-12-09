@@ -89,12 +89,13 @@ class MaintenanceRepositoryNotificationTest {
             key: String,
             target: String,
             subId: String = "maintenance_item",
-            source: String = "MAINTENANCE_LEDGER"
+            source: String = "MAINTENANCE_LEDGER",
+            title: String = key
         ) {
             eventRepository.upsertMaintenanceReminder(
                 eventKey = key,
                 eventType = "MAINTENANCE_LEDGER_DUE",
-                title = key,
+                title = title,
                 message = "Due",
                 source = source,
                 targetEntityId = target,

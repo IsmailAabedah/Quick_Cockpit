@@ -360,8 +360,8 @@ class CockpitViewModel(application: Application) : AndroidViewModel(application)
     }
 
     fun updateSettings(transform: (LauncherSettings) -> LauncherSettings) {
-        // Settings persistence is IO-bound; keep the UI dispatcher free and deterministic.
-        viewModelScope.launch(Dispatchers.IO) {
+        // DataStore.edit is main-safe and suspending; keep UI updates on the ViewModel context.
+        viewModelScope.launch {
             app.settingsRepository.update(transform)
         }
     }

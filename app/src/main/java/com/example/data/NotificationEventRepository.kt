@@ -62,13 +62,14 @@ class NotificationEventRepository(
                         )
                     )
                 } else {
+                    val storedSeverity = if (alert.isExperimental) "WARNING" else alert.severity.name
                     val next = existing.copy(
-                        severity = if (alert.isExperimental) "WARNING" else alert.severity.name,
+                        severity = storedSeverity,
                         title = alert.titleKey,
                         message = alert.message,
                         source = sourceFor(alert, vehicle),
                         lastUpdatedAtMs = if (
-                            existing.severity != alert.severity.name ||
+                            existing.severity != storedSeverity ||
                             existing.message != alert.message ||
                             existing.targetSubId != target.third ||
                             nowMs - existing.lastUpdatedAtMs >= UPDATE_THROTTLE_MS

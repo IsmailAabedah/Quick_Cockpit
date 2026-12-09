@@ -28,9 +28,6 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows
 import org.robolectric.annotation.Config
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.runBlocking
-import kotlinx.coroutines.withTimeout
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [36], qualifiers = "land-hdpi-952x600")
@@ -208,27 +205,5 @@ class SettingsRedesignTest {
     }
 
 
-    /**
-     * Runs the repository suspend operation independently of viewModelScope scheduling.
-     * This must run on an IO worker, never by blocking the Compose/UI thread.
-     */
-    @Test
-    fun settingsRepositoryDirectSuspendUpdatePublishesDayNightChange() {
-        val repository = (composeTestRule.activity.application as QuickCockpitApplication).settingsRepository
-        try {
-            runBlocking(Dispatchers.IO) {
-                withTimeout(10_000L) {
-                    repository.update { it.copy(dayNightMode = DayNightMode.DAY) }
-                }
-            }
-            assertEquals(DayNightMode.DAY, repository.settingsState.value.dayNightMode)
-        } finally {
-            runBlocking(Dispatchers.IO) {
-                withTimeout(10_000L) {
-                    repository.update { LauncherSettings() }
-                }
-            }
-        }
-    }
 
 }

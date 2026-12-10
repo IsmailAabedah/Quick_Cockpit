@@ -43,7 +43,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -70,7 +70,9 @@ data class SettingsAccordionController(
     val onToggle: (String) -> Unit
 )
 
-val LocalSettingsAccordionController = staticCompositionLocalOf<SettingsAccordionController?> { null }
+// The active accordion key changes on every header tap. Use a tracked local so each
+// SettingsSectionBlock consumer recomposes as soon as the controller changes.
+val LocalSettingsAccordionController = compositionLocalOf<SettingsAccordionController?> { null }
 
 /**
  * Architectural sub-section block that clearly separates the elevated Header Strip

@@ -251,7 +251,7 @@ fun SettingsScreen(
                                     shape = RoundedCornerShape(11.dp)
                                 )
                                 .clickable { selectedCategory = idx }
-                                .padding(horizontal = 10.dp, vertical = if (compact) 7.dp else 9.dp)
+                                .padding(horizontal = 8.dp, vertical = if (compact) 6.dp else 7.dp)
                                 .testTag("settings_cat_$idx"),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -276,7 +276,8 @@ fun SettingsScreen(
                                 style = MaterialTheme.typography.bodyMedium,
                                 fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
                                 color = if (active) primary else MaterialTheme.colorScheme.onSurface,
-                                maxLines = 1,
+                                maxLines = 2,
+                                softWrap = true,
                                 overflow = TextOverflow.Ellipsis,
                                 modifier = Modifier.weight(1f)
                             )
@@ -423,11 +424,6 @@ private fun HomeCockpitCustomizationCard(
         com.example.model.AppLanguage.FA -> "ویرایشگر صفحه اصلی"
         com.example.model.AppLanguage.EN -> "Home screen editor"
     }
-    val description = when (lang) {
-        com.example.model.AppLanguage.AR -> "اختر عناصر الرئيسية ورتّبها بما يناسب مساحة الشاشة."
-        com.example.model.AppLanguage.FA -> "اجزای صفحه را انتخاب و مرتب کنید تا با نمایشگر سازگار شوند."
-        com.example.model.AppLanguage.EN -> "Choose and arrange home modules to fit the display."
-    }
     CockpitGlassCard(
         modifier = Modifier.fillMaxWidth(),
         accentColor = MaterialTheme.colorScheme.primary,
@@ -440,13 +436,6 @@ private fun HomeCockpitCustomizationCard(
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.onSurface
-            )
-            Text(
-                text = description,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
             )
             HomeCockpitOption(
                 label = when (lang) {
@@ -570,7 +559,8 @@ private fun HomeCockpitOption(
             text = label,
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurface,
-            maxLines = 1,
+            maxLines = 2,
+            softWrap = true,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f)
         )

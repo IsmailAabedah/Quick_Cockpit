@@ -325,7 +325,11 @@ internal fun NavigationAppsSection(
             accentColor = if (hasOverlayPermission) primary else CockpitColors.StatusWarning
         ) {
             CockpitSwitchRow(
-                label = strings.floatingReturnLabel,
+                label = when (lang) {
+                    AppLanguage.AR -> "تفعيل الزر"
+                    AppLanguage.EN -> "Enable button"
+                    AppLanguage.FA -> "فعال‌سازی دکمه"
+                },
                 subtitle = strings.floatingReturnHint,
                 checked = settings.floatingReturnEnabled,
                 onCheckedChange = onSetFloatingReturn
@@ -397,7 +401,7 @@ internal fun NavigationAppsSection(
                 Icon(Icons.AutoMirrored.Filled.ExitToApp, contentDescription = null, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.width(8.dp))
                 Text(
-                    text = "${strings.emergencyExitTitle} — ${strings.emergencyExitDesc}",
+                    text = strings.emergencyExitTitle,
                     fontWeight = FontWeight.Bold,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis

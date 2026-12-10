@@ -97,11 +97,6 @@ internal fun AudioControlScreen(
         AppLanguage.EN -> "SOUND PROFILE"
         AppLanguage.FA -> "حالت صدا"
     }
-    val eqSubtitle = when (lang) {
-        AppLanguage.AR -> "اختر النمط الصوتي المناسب"
-        AppLanguage.EN -> "Choose a sound profile"
-        AppLanguage.FA -> "یک حالت صدا انتخاب کنید"
-    }
     val eqSectionTitle = when (lang) {
         AppLanguage.AR -> "المعادل الصوتي"
         AppLanguage.EN -> "EQUALIZER"
@@ -265,9 +260,9 @@ internal fun AudioControlScreen(
                 }
                 CockpitModernSlider(
                     label = when (lang) {
-                        AppLanguage.AR -> "تحكم دقيق بمستوى الصوت"
-                        AppLanguage.EN -> "Precise volume control"
-                        AppLanguage.FA -> "تنظیم دقیق بلندی صدا"
+                        AppLanguage.AR -> "المستوى"
+                        AppLanguage.EN -> "Level"
+                        AppLanguage.FA -> "سطح"
                     },
                     valueText = "${masterVolume.toInt()} / 30",
                     value = masterVolume,
@@ -365,10 +360,12 @@ internal fun AudioControlScreen(
         ) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                 Icon(Icons.Filled.Equalizer, contentDescription = null, tint = MaterialTheme.colorScheme.secondary, modifier = Modifier.size(19.dp))
-                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
-                    Text(eqTitle, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
-                    Text(eqSubtitle, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                }
+                Text(
+                    eqTitle,
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.weight(1f)
+                )
             }
             Row(
                 modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),

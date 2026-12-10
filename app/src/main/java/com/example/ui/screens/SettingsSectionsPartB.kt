@@ -462,7 +462,9 @@ internal fun VehicleSystemSection(
                         AppLanguage.AR -> "ستُستبدل إعدادات اللانشر بمحتوى الملف. لن تُحذف سجلات الرحلات أو الوقود أو الصيانة."
                         AppLanguage.EN -> "Current settings will be replaced. Trip, fuel and maintenance records stay unchanged."
                         AppLanguage.FA -> "تنظیمات فعلی جایگزین می‌شود؛ سوابق سفر، سوخت و سرویس حفظ می‌شوند."
-                    }
+                    },
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
                 )
             },
             confirmButton = {
@@ -486,7 +488,13 @@ internal fun VehicleSystemSection(
         AlertDialog(
             onDismissRequest = { showResetConfirm = false },
             title = { Text(resetStrings.confirmResetTitle, fontWeight = FontWeight.Bold) },
-            text = { Text(resetStrings.confirmResetBody) },
+            text = {
+                Text(
+                    resetStrings.confirmResetBody,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
+                )
+            },
             confirmButton = {
                 Button(
                     onClick = {
@@ -596,7 +604,9 @@ internal fun VehicleSystemSection(
                     AppLanguage.FA -> "فایل JSON فقط شامل تنظیمات است؛ آن را روی USB یا تلفن ذخیره کنید."
                 },
                 style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis
             )
         }
 

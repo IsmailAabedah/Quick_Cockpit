@@ -1650,6 +1650,16 @@ private fun VideoTab(
         AppLanguage.EN -> "Safety locked"
         AppLanguage.FA -> "قفل ایمنی"
     }
+    val openVideoLabel = when (lang) {
+        AppLanguage.AR -> "فتح المشغّل"
+        AppLanguage.EN -> "Open player"
+        AppLanguage.FA -> "باز کردن پخش‌کننده"
+    }
+    val openPictureLabel = when (lang) {
+        AppLanguage.AR -> "فتح المعرض"
+        AppLanguage.EN -> "Open gallery"
+        AppLanguage.FA -> "باز کردن گالری"
+    }
 
     Column(
         modifier = Modifier.fillMaxSize(),
@@ -1695,7 +1705,7 @@ private fun VideoTab(
                 ) {
                     Icon(Icons.Filled.PlayArrow, null, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(6.dp))
-                    Text(strings.videoPlayerLabel, maxLines = 1)
+                    Text(openVideoLabel, maxLines = 1)
                 }
             }
         }
@@ -1716,7 +1726,7 @@ private fun VideoTab(
                     enabled = canPlay,
                     modifier = Modifier.fillMaxWidth().height(42.dp).testTag("picture_factory_button")
                 ) {
-                    Text(strings.pictureViewerLabel, maxLines = 1)
+                    Text(openPictureLabel, maxLines = 1)
                 }
             }
         }

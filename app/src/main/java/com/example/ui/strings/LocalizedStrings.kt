@@ -873,7 +873,7 @@ object LocalizedStrings {
         tpmsHistoryTitle = "تاریخچه فشار تایرها",
         tpmsHistoryEmpty = "تاریخچه با دریافت داده معتبر TPMS آغاز می‌شود.",
         tpmsHistoryNeedsReadings = "برای نمایش روند، دو داده لازم است.",
-        tpmsHistoryNote = "داده زنده هر ۱۵ دقیقه یا با تغییر محسوس ذخیره و تا ۹۰ روز نگهداری می‌شود. کاهش فشار به‌تنهایی نشتی را ثابت نمی‌کند.",
+        tpmsHistoryNote = "داده زنده هر ۱۵ دقیقه یا با تغییر محسوس ذخیره می‌شود و ۹۰ روز می‌ماند. افت فشار به‌تنهایی نشتی را ثابت نمی‌کند.",
         tpmsHistorySamples = "داده",
         tpmsRange24h = "۲۴ ساعت",
         tpmsRange7d = "۷ روز",

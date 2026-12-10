@@ -195,6 +195,7 @@ class MainActivity : ComponentActivity() {
 @Composable
 fun CockpitRoot(viewModel: CockpitViewModel) {
     val settings by viewModel.settings.collectAsStateWithLifecycle()
+    val accessibilityServiceEnabled by viewModel.accessibilityServiceEnabled.collectAsStateWithLifecycle()
     val permissionContext = LocalContext.current
     var hasGpsPermission by remember {
         androidx.compose.runtime.mutableStateOf(
@@ -670,6 +671,7 @@ fun CockpitRoot(viewModel: CockpitViewModel) {
                                     currentBrightness = currentBrightness,
                                     hasWriteSettingsPermission = viewModel.hasWriteSettingsPermission(),
                                     hasOverlayPermission = viewModel.hasOverlayPermission(),
+                                    hasAccessibilityServiceEnabled = accessibilityServiceEnabled,
                                     ttsStatus = ttsStatus,
                                     strings = strings,
                                     onUpdateSettings = { viewModel.updateSettings(it) },
@@ -690,6 +692,7 @@ fun CockpitRoot(viewModel: CockpitViewModel) {
                                     onTestArabicToneOnly = { viewModel.testArabicToneOnly(it) },
                                     onSetFloatingReturn = { viewModel.setFloatingReturnEnabled(it) },
                                     onRequestOverlayPermission = { viewModel.requestOverlayPermission() },
+                                    onOpenAccessibilitySettings = { viewModel.openAccessibilitySettings() },
                                     onEmergencyExit = { viewModel.triggerEmergencyFactoryExit() },
                                     onClearTrips = { viewModel.clearTrips() },
                                     onClearAlerts = { viewModel.clearAlertHistory() },

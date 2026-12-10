@@ -142,7 +142,8 @@ class SettingsRedesignTest {
                 Shadows.shadowOf(Looper.getMainLooper()).idle()
                 composeTestRule.onAllNodesWithTag("settings_cat_5").fetchSemanticsNodes().isNotEmpty()
             }
-            composeTestRule.onNodeWithTag("settings_cat_5").performScrollTo().performClick()
+            composeTestRule.onNodeWithTag("settings_cat_5").performScrollTo().assertIsDisplayed().performClick()
+            composeTestRule.onNodeWithText(sStringsAr.settingsVehicleSystem).assertIsDisplayed()
             composeTestRule.waitForIdle()
             composeTestRule.waitUntil(timeoutMillis = 5_000L) {
                 Shadows.shadowOf(Looper.getMainLooper()).idle()

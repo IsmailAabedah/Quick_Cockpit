@@ -368,14 +368,14 @@ internal fun NavigationAppsSection(
         ) {
             CockpitSwitchRow(
                 label = when (lang) {
-                    AppLanguage.AR -> "تنبيه نسيان الريموت أثناء تشغيل المحرك"
-                    AppLanguage.EN -> "Remote-key reminder while the engine is running"
-                    AppLanguage.FA -> "هشدار جا ماندن ریموت هنگام روشن بودن موتور"
+                    AppLanguage.AR -> "تذكير المفتاح أثناء تشغيل المحرك"
+                    AppLanguage.EN -> "Key reminder while engine runs"
+                    AppLanguage.FA -> "یادآوری ریموت هنگام روشن بودن"
                 },
                 subtitle = when (lang) {
-                    AppLanguage.AR -> "تنبيه احترازي يعتمد على إشارات السيارة المتاحة."
-                    AppLanguage.EN -> "A precautionary heuristic based on available vehicle signals."
-                    AppLanguage.FA -> "هشدار احتیاطی بر پایه سیگنال‌های موجود خودرو."
+                    AppLanguage.AR -> "تنبيه تجريبي يعتمد على إشارات السيارة."
+                    AppLanguage.EN -> "Experimental reminder based on vehicle signals."
+                    AppLanguage.FA -> "هشدار آزمایشی بر پایه سیگنال‌های خودرو."
                 },
                 checked = settings.experimentalRemoteKeyAlertEnabled,
                 onCheckedChange = { v -> onUpdateSettings { it.copy(experimentalRemoteKeyAlertEnabled = v) } },
@@ -459,10 +459,12 @@ internal fun VehicleSystemSection(
             text = {
                 Text(
                     when (lang) {
-                        AppLanguage.AR -> "سيتم استبدال إعدادات اللانشر الحالية بالإعدادات الموجودة في الملف. لن يتم حذف سجل الرحلات أو الوقود أو الصيانة."
-                        AppLanguage.EN -> "Current launcher settings will be replaced. Trips, fuel logs and maintenance records will not be changed."
-                        AppLanguage.FA -> "تنظیمات فعلی جایگزین می‌شود؛ سوابق سفر، سوخت و سرویس حذف نمی‌شوند."
-                    }
+                        AppLanguage.AR -> "ستُستبدل إعدادات اللانشر بمحتوى الملف. لن تُحذف سجلات الرحلات أو الوقود أو الصيانة."
+                        AppLanguage.EN -> "Current settings will be replaced. Trip, fuel and maintenance records stay unchanged."
+                        AppLanguage.FA -> "تنظیمات فعلی جایگزین می‌شود؛ سوابق سفر، سوخت و سرویس حفظ می‌شوند."
+                    },
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
                 )
             },
             confirmButton = {
@@ -486,7 +488,13 @@ internal fun VehicleSystemSection(
         AlertDialog(
             onDismissRequest = { showResetConfirm = false },
             title = { Text(resetStrings.confirmResetTitle, fontWeight = FontWeight.Bold) },
-            text = { Text(resetStrings.confirmResetBody) },
+            text = {
+                Text(
+                    resetStrings.confirmResetBody,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
+                )
+            },
             confirmButton = {
                 Button(
                     onClick = {
@@ -536,9 +544,9 @@ internal fun VehicleSystemSection(
         ) {
             CockpitSwitchRow(
                 label = when (lang) {
-                    AppLanguage.AR -> "حفظ إحداثيات GPS للرحلات محلياً"
-                    AppLanguage.EN -> "Save GPS Coordinates in Local Trips"
-                    AppLanguage.FA -> "ذخیره مختصات GPS در تاریخچه سفر"
+                    AppLanguage.AR -> "حفظ مواقع الرحلات (GPS)"
+                    AppLanguage.EN -> "Save trip GPS locations"
+                    AppLanguage.FA -> "ذخیره موقعیت GPS سفر"
                 },
                 checked = settings.saveGpsTripLocations,
                 onCheckedChange = { v -> onUpdateSettings { it.copy(saveGpsTripLocations = v) } }
@@ -558,9 +566,9 @@ internal fun VehicleSystemSection(
                 AppLanguage.FA -> "پشتیبان‌گیری تنظیمات"
             },
             subtitle = when (lang) {
-                AppLanguage.AR -> "تصدير إعدادات المظهر واللوحة والتنبيهات والوسائط واستعادتها لاحقاً."
-                AppLanguage.EN -> "Export and restore appearance, dashboard, alerts and media preferences."
-                AppLanguage.FA -> "ذخیره و بازیابی تنظیمات ظاهر، داشبورد، هشدارها و رسانه."
+                AppLanguage.AR -> "تصدير إعدادات المظهر واللوحة والتنبيهات والوسائط."
+                AppLanguage.EN -> "Export appearance, dashboard, alert and media settings."
+                AppLanguage.FA -> "ذخیره و بازیابی تنظیمات ظاهر، داشبورد و هشدارها."
             },
             icon = Icons.Filled.Cloud
         ) {
@@ -591,12 +599,14 @@ internal fun VehicleSystemSection(
             }
             Text(
                 text = when (lang) {
-                    AppLanguage.AR -> "يُحفظ الملف بصيغة JSON ويمكن وضعه على USB أو الهاتف. النسخة تشمل الإعدادات فقط، ولا تتضمن بيانات الرحلات أو الوقود أو الصيانة."
-                    AppLanguage.EN -> "A portable JSON file can be saved to USB or a phone. It contains settings only, not trip, fuel or maintenance records."
-                    AppLanguage.FA -> "فایل JSON قابل ذخیره روی USB یا تلفن است و فقط تنظیمات را شامل می‌شود."
+                    AppLanguage.AR -> "ملف JSON للإعدادات فقط. احفظه على USB أو الهاتف؛ لا يشمل بيانات الرحلات أو الوقود أو الصيانة."
+                    AppLanguage.EN -> "A JSON file for settings only. Save it to USB or a phone; it excludes trip, fuel and maintenance records."
+                    AppLanguage.FA -> "فایل JSON فقط شامل تنظیمات است؛ آن را روی USB یا تلفن ذخیره کنید."
                 },
                 style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis
             )
         }
 

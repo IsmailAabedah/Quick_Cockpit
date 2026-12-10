@@ -464,7 +464,11 @@ private fun TripsTab(
                                     overflow = TextOverflow.Ellipsis
                                 )
                                 Text(
-                                    text = "${strings.tripIgnitionTime}: ${NumeralFormatter.formatDuration(trip.ignitionDurationSec, settings.numeralStyle)} | ${strings.tripEngineTime}: ${NumeralFormatter.formatDuration(trip.engineRunningDurationSec, settings.numeralStyle)}",
+                                    text = when (settings.language) {
+                                        AppLanguage.AR -> "إشعال: ${NumeralFormatter.formatDuration(trip.ignitionDurationSec, settings.numeralStyle)} • محرك: ${NumeralFormatter.formatDuration(trip.engineRunningDurationSec, settings.numeralStyle)}"
+                                        AppLanguage.EN -> "Ign: ${NumeralFormatter.formatDuration(trip.ignitionDurationSec, settings.numeralStyle)} • Engine: ${NumeralFormatter.formatDuration(trip.engineRunningDurationSec, settings.numeralStyle)}"
+                                        AppLanguage.FA -> "سوئیچ: ${NumeralFormatter.formatDuration(trip.ignitionDurationSec, settings.numeralStyle)} • موتور: ${NumeralFormatter.formatDuration(trip.engineRunningDurationSec, settings.numeralStyle)}"
+                                    },
                                     style = MaterialTheme.typography.labelMedium,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     maxLines = 1,
@@ -667,9 +671,9 @@ private fun FuelLogTab(
         AppLanguage.FA -> "هنوز سوخت‌گیری ثبت نشده است"
     }
     val emptyHistoryDescription = when (lang) {
-        AppLanguage.AR -> "أضف أول تعبئة لتبدأ متابعة الوقود والاستهلاك."
-        AppLanguage.EN -> "Add your first refill to start tracking fuel and consumption."
-        AppLanguage.FA -> "اولین سوخت‌گیری را ثبت کنید تا پیگیری مصرف آغاز شود."
+        AppLanguage.AR -> "أضف تعبئة لبدء متابعة الاستهلاك."
+        AppLanguage.EN -> "Add a refill to start tracking consumption."
+        AppLanguage.FA -> "برای پیگیری مصرف، یک سوخت‌گیری ثبت کنید."
     }
     val historyTitle = when (lang) {
         AppLanguage.AR -> "سجل التعبئة"
@@ -717,19 +721,19 @@ private fun FuelLogTab(
         AppLanguage.FA -> "روند مصرف"
     }
     val trendIncreaseLabel = when (lang) {
-        AppLanguage.AR -> "ارتفاع ملحوظ عن متوسط القراءات السابقة؛ راقب القراءة التالية وقارن ظروف القيادة."
-        AppLanguage.EN -> "Noticeable rise versus previous readings. Confirm with the next reading and compare driving conditions."
-        AppLanguage.FA -> "افزایش محسوس نسبت به میانگین قبلی؛ در ثبت بعدی و شرایط رانندگی بررسی کنید."
+        AppLanguage.AR -> "الاستهلاك أعلى من المعتاد؛ راجع القراءة التالية."
+        AppLanguage.EN -> "Consumption is above average; check the next reading."
+        AppLanguage.FA -> "مصرف از حد معمول بیشتر است؛ داده بعدی را بررسی کنید."
     }
     val trendNeedsData = when (lang) {
-        AppLanguage.AR -> "يظهر الاتجاه بعد توفر قراءات استهلاك كافية."
-        AppLanguage.EN -> "The trend appears after enough consumption readings are available."
-        AppLanguage.FA -> "روند پس از ثبت اندازه‌گیری‌های کافی نمایش داده می‌شود."
+        AppLanguage.AR -> "يلزم مزيد من القراءات لعرض الاتجاه."
+        AppLanguage.EN -> "More readings are needed for a trend."
+        AppLanguage.FA -> "برای نمایش روند، داده بیشتری ثبت کنید."
     }
     val noAnalytics = when (lang) {
-        AppLanguage.AR -> "سجّل تعبئتين كاملتين على الأقل لقياس الاستهلاك بدقة."
-        AppLanguage.EN -> "Record at least two full refills to measure consumption accurately."
-        AppLanguage.FA -> "برای اندازه‌گیری دقیق، دست‌کم دو سوخت‌گیری کامل ثبت کنید."
+        AppLanguage.AR -> "سجّل تعبئتين كاملتين لقياس الاستهلاك."
+        AppLanguage.EN -> "Log at least two full refills to measure consumption."
+        AppLanguage.FA -> "برای سنجش مصرف، دو سوخت‌گیری کامل ثبت کنید."
     }
     val unavailableValue = "—"
 
@@ -766,9 +770,9 @@ private fun FuelLogTab(
                     Text(
                         text = when {
                             showAddForm -> when (lang) {
-                                AppLanguage.AR -> "أدخل بيانات التعبئة؛ التاريخ والوقت يسجلان تلقائياً"
-                                AppLanguage.EN -> "Enter refill details; date and time are recorded automatically"
-                                AppLanguage.FA -> "اطلاعات سوخت‌گیری را وارد کنید؛ تاریخ و زمان خودکار ثبت می‌شود"
+                                AppLanguage.AR -> "أدخل بيانات التعبئة؛ التاريخ والوقت تلقائيان."
+                                AppLanguage.EN -> "Enter refill details; date and time are automatic."
+                                AppLanguage.FA -> "اطلاعات سوخت‌گیری را وارد کنید؛ تاریخ و زمان خودکار است."
                             }
                             selectedPane == 0 -> newestFirstLabel
                             else -> when (lang) {
@@ -839,9 +843,9 @@ private fun FuelLogTab(
                     ) {
                         Text(
                             text = when (lang) {
-                                AppLanguage.AR -> "سيُحفظ تاريخ ووقت التعبئة تلقائياً عند الضغط على حفظ."
-                                AppLanguage.EN -> "The refill date and time are saved automatically when you save."
-                                AppLanguage.FA -> "تاریخ و زمان سوخت‌گیری هنگام ذخیره به‌صورت خودکار ثبت می‌شود."
+                                AppLanguage.AR -> "يُحفظ تاريخ ووقت التعبئة تلقائياً."
+                                AppLanguage.EN -> "Refill date and time are saved automatically."
+                                AppLanguage.FA -> "تاریخ و زمان سوخت‌گیری خودکار ذخیره می‌شود."
                             },
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -984,12 +988,14 @@ private fun FuelLogTab(
 
                         Text(
                             text = when (lang) {
-                                AppLanguage.AR -> "سجّل كل تعبئة، ولو كانت جزئية. فعّل «تعبئة كاملة» فقط عندما يصل الوقود إلى الامتلاء فعلاً؛ فالقياس الأدق للاستهلاك يكون بين تعبئتين كاملتين."
-                                AppLanguage.EN -> "Record every refill, including partial ones. Mark full only when the tank is actually full; the most accurate consumption reading is measured between two full refills."
-                                AppLanguage.FA -> "همه سوخت‌گیری‌ها، حتی جزئی، را ثبت کنید. فقط هنگام پر شدن واقعی باک، گزینه باک کامل را فعال کنید؛ دقیق‌ترین اندازه‌گیری بین دو سوخت‌گیری کامل است."
+                                AppLanguage.AR -> "سجّل كل تعبئة، حتى الجزئية. اختر «كاملة» عند امتلاء الخزان فقط؛ ويُقاس الاستهلاك بين تعبئتين كاملتين."
+                                AppLanguage.EN -> "Log every refill, including partial ones. Mark it full only when the tank is full; accurate consumption is measured between full refills."
+                                AppLanguage.FA -> "همه سوخت‌گیری‌ها، حتی جزئی، را ثبت کنید. گزینه «کامل» را فقط هنگام پر شدن باک فعال کنید؛ مصرف دقیق بین دو سوخت‌گیری کامل سنجیده می‌شود."
                             },
                             style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis
                         )
                     }
                 } else if (selectedPane == 0) {
@@ -1213,7 +1219,9 @@ private fun FuelLogTab(
                             Text(
                                 trendNeedsData,
                                 style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
                             )
                         }
 
@@ -1221,14 +1229,18 @@ private fun FuelLogTab(
                             Text(
                                 trendIncreaseLabel,
                                 style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.error
+                                color = MaterialTheme.colorScheme.error,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
                             )
                         }
                         if (analytics.entryCount == 0 || analytics.averageConsumptionLPer100Km == null) {
                             Text(
                                 noAnalytics,
                                 style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
                             )
                         }
                     }
@@ -1571,9 +1583,9 @@ private fun MaintenanceTab(
         AppLanguage.FA -> "نزدیک / سررسید"
     }
     val noFactoryRemindersMsg = when (lang) {
-        AppLanguage.AR -> "لا توجد تذكيرات مصنعية مسجلة في إعدادات النظام"
-        AppLanguage.EN -> "No factory reminders are currently stored in system settings."
-        AppLanguage.FA -> "یادآور کارخانه‌ای در تنظیمات سیستم ثبت نشده است."
+        AppLanguage.AR -> "لا توجد تذكيرات مصنع مسجلة."
+        AppLanguage.EN -> "No factory reminders are stored."
+        AppLanguage.FA -> "یادآور کارخانه‌ای ثبت نشده است."
     }
     val editLabel = when (lang) {
         AppLanguage.AR -> "تعديل"
@@ -1583,19 +1595,19 @@ private fun MaintenanceTab(
     val saveLabel = when (lang) { AppLanguage.AR -> "حفظ"; AppLanguage.EN -> "Save"; AppLanguage.FA -> "ذخیره" }
     val backupStateText = when {
         backupStatus.errorMessage != null -> when (lang) {
-            AppLanguage.AR -> "تعذر حفظ نسخة جديدة؛ تحقق من اتصال USB وصلاحية المجلد"
-            AppLanguage.EN -> "Could not save a new backup snapshot. Check the USB drive and folder permission."
-            AppLanguage.FA -> "ذخیره نسخه جدید ناموفق بود؛ USB و مجوز پوشه را بررسی کنید."
+            AppLanguage.AR -> "فشل الحفظ؛ تحقق من USB وصلاحية المجلد."
+            AppLanguage.EN -> "Backup failed; check USB and folder access."
+            AppLanguage.FA -> "ذخیره ناموفق؛ USB و مجوز پوشه را بررسی کنید."
         }
         backupStatus.isConfigured -> when (lang) {
-            AppLanguage.AR -> "النسخ الخارجية مفعّلة • يحتفظ النظام بآخر 5 نسخ مؤرخة"
-            AppLanguage.EN -> "External backups enabled • the latest 5 dated snapshots are retained"
-            AppLanguage.FA -> "نسخه پشتیبان فعال است • 5 نسخه زمان‌دار اخیر نگهداری می‌شود"
+            AppLanguage.AR -> "النسخ الخارجية مفعّلة • آخر 5 نسخ"
+            AppLanguage.EN -> "External backups on • 5 latest kept"
+            AppLanguage.FA -> "پشتیبان فعال • ۵ نسخه آخر"
         }
         else -> when (lang) {
-            AppLanguage.AR -> "اختر مجلدًا على USB أو في المستندات لحفظ نسخ مؤرخة خارج التطبيق"
-            AppLanguage.EN -> "Choose a folder on USB or Documents for dated backups outside the app."
-            AppLanguage.FA -> "پوشه‌ای در USB یا اسناد برای نگهداری نسخه‌های زمان‌دار انتخاب کنید."
+            AppLanguage.AR -> "اختر مجلداً على USB أو المستندات للنسخ."
+            AppLanguage.EN -> "Choose a USB or Documents folder."
+            AppLanguage.FA -> "پوشه‌ای در USB یا اسناد انتخاب کنید."
         }
     }
 
@@ -1679,7 +1691,7 @@ private fun MaintenanceTab(
                                 style = MaterialTheme.typography.labelSmall,
                                 color = if (backupStatus.errorMessage != null) CockpitColors.StatusCritical
                                     else MaterialTheme.colorScheme.onSurfaceVariant,
-                                maxLines = 2,
+                                maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
                         }
@@ -1795,7 +1807,9 @@ private fun MaintenanceTab(
                         Text(
                             noFactoryRemindersMsg,
                             style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
                     } else {
                         factoryReminders.forEachIndexed { index, reminder ->
@@ -1833,9 +1847,9 @@ private fun MaintenanceTab(
                                     )
                                     Text(
                                         when (lang) {
-                                            AppLanguage.AR -> "الفاصل ${reminder.targetIntervalKm} كم · آخر خدمة ${reminder.previousServiceOdoKm} كم"
-                                            AppLanguage.EN -> "Interval ${reminder.targetIntervalKm} km · previous ${reminder.previousServiceOdoKm} km"
-                                            AppLanguage.FA -> "بازه ${reminder.targetIntervalKm} کیلومتر · قبلی ${reminder.previousServiceOdoKm} کیلومتر"
+                                            AppLanguage.AR -> "كل ${reminder.targetIntervalKm} كم • آخر صيانة: ${reminder.previousServiceOdoKm} كم"
+                                            AppLanguage.EN -> "Every ${reminder.targetIntervalKm} km • Last: ${reminder.previousServiceOdoKm} km"
+                                            AppLanguage.FA -> "هر ${reminder.targetIntervalKm} کیلومتر • آخرین: ${reminder.previousServiceOdoKm}"
                                         },
                                         style = MaterialTheme.typography.labelSmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -2324,11 +2338,15 @@ private fun MaintenanceTab(
             onDismissRequest = { showRestoreConfirmation = false },
             title = { Text(when (lang) { AppLanguage.AR -> "استعادة نسخة الصيانة؟"; AppLanguage.EN -> "Restore maintenance backup?"; AppLanguage.FA -> "بازیابی نسخه پشتیبان؟" }) },
             text = {
-                Text(when (lang) {
-                    AppLanguage.AR -> "ستستبدل الاستعادة بنود الصيانة وسجلها الحاليين بمحتويات ملف النسخة. اختر الملف الذي حفظته سابقًا خارج التطبيق."
-                    AppLanguage.EN -> "Restoring replaces the current maintenance items and archive with the selected backup file."
-                    AppLanguage.FA -> "بازیابی، موارد و سوابق فعلی را با محتوای فایل پشتیبان جایگزین می‌کند."
-                })
+                Text(
+                    when (lang) {
+                        AppLanguage.AR -> "ستُستبدل بنود الصيانة وسجلها بمحتوى النسخة المحددة. اختر ملف النسخة المحفوظ خارج التطبيق."
+                        AppLanguage.EN -> "This replaces current maintenance items and history with the selected backup file."
+                        AppLanguage.FA -> "بازیابی، موارد و سوابق فعلی را با فایل پشتیبان جایگزین می‌کند."
+                    },
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
+                )
             },
             confirmButton = {
                 TextButton(onClick = {

@@ -117,9 +117,9 @@ internal fun DisplayAppearanceSection(
                 AppLanguage.FA -> "چیدمان صفحه اصلی"
             },
             subtitle = when (lang) {
-                AppLanguage.AR -> "6 أنماط مع معاينة فورية قبل الاعتماد"
-                AppLanguage.EN -> "6 distinct layouts with live preview"
-                AppLanguage.FA -> "۶ طرح متفاوت با پیش‌نمایش زنده"
+                AppLanguage.AR -> "6 أنماط • معاينة فورية"
+                AppLanguage.EN -> "6 layouts • live preview"
+                AppLanguage.FA -> "۶ طرح • پیش‌نمایش زنده"
             },
             icon = Icons.Filled.Dashboard
         ) {
@@ -358,9 +358,9 @@ internal fun DisplayAppearanceSection(
         // 5. Typography, Motion & Home Widgets
         SettingsSectionBlock(
             title = when (lang) {
-                AppLanguage.AR -> "الخطوط والحركة وعناصر الرئيسية"
-                AppLanguage.EN -> "Typography, Motion & Home Cards"
-                AppLanguage.FA -> "قلم، انیمیشن و کارت‌های خانه"
+                AppLanguage.AR -> "الخط والحركة وعناصر الرئيسية"
+                AppLanguage.EN -> "Text, Motion & Home Cards"
+                AppLanguage.FA -> "فونت، حرکت و کارت‌های خانه"
             },
             icon = Icons.Filled.Tune
         ) {
@@ -495,9 +495,9 @@ internal fun DisplayAppearanceSection(
             SettingsItemDivider()
             CockpitSwitchRow(
                 label = when (lang) {
-                    AppLanguage.AR -> "تفعيل ساعة التوقف التلقائية عند الخمول"
-                    AppLanguage.EN -> "Auto Idle Screensaver"
-                    AppLanguage.FA -> "محافظ صفحه خودکار استندبای"
+                    AppLanguage.AR -> "تشغيل ساعة التوقف عند الخمول"
+                    AppLanguage.EN -> "Idle clock when parked"
+                    AppLanguage.FA -> "ساعت توقف هنگام بی‌حرکتی"
                 },
                 checked = settings.screensaverEnabled,
                 onCheckedChange = { v -> onUpdateSettings { it.copy(screensaverEnabled = v) } },
@@ -667,9 +667,9 @@ internal fun MediaPreferencesSection(
             AppLanguage.FA -> "منبع پیش‌فرض رسانه"
         },
         subtitle = when (lang) {
-            AppLanguage.AR -> "حدد المصدر الذي تفضّل فتحه تلقائيًا"
-            AppLanguage.EN -> "Choose which media source opens by default"
-            AppLanguage.FA -> "منبع پیش‌فرض برای باز شدن را انتخاب کنید"
+            AppLanguage.AR -> "اختر مصدر الوسائط الافتراضي"
+            AppLanguage.EN -> "Choose the default media source"
+            AppLanguage.FA -> "منبع پیش‌فرض رسانه را انتخاب کنید"
         },
         badge = mediaSourceLabel(settings.preferredMediaSource, lang),
         icon = Icons.Filled.MusicNote,
@@ -677,14 +677,14 @@ internal fun MediaPreferencesSection(
     ) {
         CockpitSwitchRow(
             label = when (lang) {
-                AppLanguage.AR -> "اكتشاف المصدر النشط تلقائيًا"
-                AppLanguage.EN -> "Automatically detect the active source"
-                AppLanguage.FA -> "تشخیص خودکار منبع فعال"
+                AppLanguage.AR -> "فتح الوسائط على المصدر النشط"
+                AppLanguage.EN -> "Open the active media source"
+                AppLanguage.FA -> "باز کردن منبع فعال رسانه"
             },
             subtitle = when (lang) {
-                AppLanguage.AR -> "يفتح صفحة الوسائط على المصدر المستخدم حاليًا"
-                AppLanguage.EN -> "Opens the media hub on the source currently in use"
-                AppLanguage.FA -> "صفحه رسانه را روی منبع در حال استفاده باز می‌کند"
+                AppLanguage.AR -> "يفتح الوسائط على المصدر المستخدم"
+                AppLanguage.EN -> "Opens the source in use"
+                AppLanguage.FA -> "رسانه را با منبع فعال باز می‌کند"
             },
             checked = settings.autoDetectMediaSource,
             onCheckedChange = { enabled ->
@@ -877,27 +877,27 @@ internal fun AlertsVoiceSection(
             )
             CockpitSwitchRow(
                 label = when (lang) {
-                    AppLanguage.AR -> "تنبيه فرامل اليد أثناء السير"
-                    AppLanguage.EN -> "Handbrake While Moving"
-                    AppLanguage.FA -> "هشدار ترمز دستی در حرکت"
+                    AppLanguage.AR -> "فرامل اليد أثناء السير"
+                    AppLanguage.EN -> "Handbrake while moving"
+                    AppLanguage.FA -> "ترمز دستی هنگام حرکت"
                 },
                 checked = settings.alertHandbrakeEnabled,
                 onCheckedChange = { v -> onUpdateSettings { it.copy(alertHandbrakeEnabled = v) } }
             )
             CockpitSwitchRow(
                 label = when (lang) {
-                    AppLanguage.AR -> "تنبيهات ضغط وحساسات الإطارات"
-                    AppLanguage.EN -> "TPMS Tire Alerts"
-                    AppLanguage.FA -> "هشدار فشار تایرها"
+                    AppLanguage.AR -> "تنبيهات ضغط الإطارات"
+                    AppLanguage.EN -> "TPMS pressure alerts"
+                    AppLanguage.FA -> "هشدار فشار تایر"
                 },
                 checked = settings.alertTpmsEnabled,
                 onCheckedChange = { v -> onUpdateSettings { it.copy(alertTpmsEnabled = v) } }
             )
             CockpitSwitchRow(
                 label = when (lang) {
-                    AppLanguage.AR -> "تنبيه بقاء الأنوار مضاءة"
-                    AppLanguage.EN -> "Lights Left On Alert"
-                    AppLanguage.FA -> "هشدار روشن ماندن چراغ‌ها"
+                    AppLanguage.AR -> "الأنوار ما زالت مضاءة"
+                    AppLanguage.EN -> "Lights left on"
+                    AppLanguage.FA -> "چراغ‌های روشن‌مانده"
                 },
                 checked = settings.alertLightsLeftOnEnabled,
                 onCheckedChange = { v -> onUpdateSettings { it.copy(alertLightsLeftOnEnabled = v) } }
@@ -909,13 +909,13 @@ internal fun AlertsVoiceSection(
                 onCheckedChange = { v -> onUpdateSettings { it.copy(smartAlertFilteringEnabled = v) } }
             )
             CockpitSwitchRow(
-                label = "${when (lang) { AppLanguage.AR -> "ساعات الهدوء"; AppLanguage.EN -> "Quiet Hours"; AppLanguage.FA -> "ساعات سکوت" }} (${settings.quietStartHour}:00–${settings.quietEndHour}:00)",
+                label = "${when (lang) { AppLanguage.AR -> "هدوء"; AppLanguage.EN -> "Quiet"; AppLanguage.FA -> "سکوت" }}: ${settings.quietStartHour}:00–${settings.quietEndHour}:00",
                 checked = settings.quietHoursEnabled,
                 onCheckedChange = { v -> onUpdateSettings { it.copy(quietHoursEnabled = v) } }
             )
             SettingsItemDivider()
             CockpitSwitchRow(
-                label = "${when (lang) { AppLanguage.AR -> "تنبيه تجاوز السرعة"; AppLanguage.EN -> "Overspeed Alert"; AppLanguage.FA -> "هشدار سرعت غیرمجاز" }} (${settings.overspeedThresholdKmh} ${strings.speedUnitKmh})",
+                label = "${when (lang) { AppLanguage.AR -> "حد السرعة"; AppLanguage.EN -> "Speed limit"; AppLanguage.FA -> "حد سرعت" }}: ${settings.overspeedThresholdKmh} ${strings.speedUnitKmh}",
                 checked = settings.alertOverspeedEnabled,
                 onCheckedChange = { v -> onUpdateSettings { it.copy(alertOverspeedEnabled = v) } }
             )

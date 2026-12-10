@@ -83,9 +83,9 @@ internal fun AudioControlScreen(
         AppLanguage.FA -> if (connected) "اتصال به واحد صدا" else "واحد صدا در دسترس نیست"
     }
     val unavailableHint = when (lang) {
-        AppLanguage.AR -> "تعذر الاتصال بوحدة السيارة؛ عناصر الضبط معطّلة حتى يعود الاتصال."
-        AppLanguage.EN -> "Audio controls are disabled until the vehicle audio unit reconnects."
-        AppLanguage.FA -> "تا زمان برقراری دوباره ارتباط با واحد صوت خودرو، تنظیمات غیرفعال هستند."
+        AppLanguage.AR -> "تعذر الاتصال بوحدة الصوت؛ الضبط معطّل."
+        AppLanguage.EN -> "Audio controls are disabled until the unit reconnects."
+        AppLanguage.FA -> "تنظیمات تا اتصال دوباره واحد صوت غیرفعال‌اند."
     }
     val masterLabel = when (lang) {
         AppLanguage.AR -> "مستوى الصوت العام"
@@ -98,9 +98,9 @@ internal fun AudioControlScreen(
         AppLanguage.FA -> "حالت صدا"
     }
     val eqSubtitle = when (lang) {
-        AppLanguage.AR -> "اختر توازن الصوت المناسب"
-        AppLanguage.EN -> "Choose the sound character you prefer"
-        AppLanguage.FA -> "حالت صدای دلخواه را انتخاب کنید"
+        AppLanguage.AR -> "اختر النمط الصوتي المناسب"
+        AppLanguage.EN -> "Choose a sound profile"
+        AppLanguage.FA -> "یک حالت صدا انتخاب کنید"
     }
     val eqSectionTitle = when (lang) {
         AppLanguage.AR -> "المعادل الصوتي"
@@ -123,9 +123,9 @@ internal fun AudioControlScreen(
         AppLanguage.FA -> "بهبودهای صدا"
     }
     val advancedTitle = when (lang) {
-        AppLanguage.AR -> "إعدادات متقدمة وأدوات المصنع"
-        AppLanguage.EN -> "ADVANCED & FACTORY TOOLS"
-        AppLanguage.FA -> "تنظیمات پیشرفته و کارخانه"
+        AppLanguage.AR -> "إعدادات متقدمة"
+        AppLanguage.EN -> "Advanced settings"
+        AppLanguage.FA -> "تنظیمات پیشرفته"
     }
 
     var masterVolume by remember(mcuAudio.volume, mcuAudio.stateRevision) {
@@ -351,7 +351,9 @@ internal fun AudioControlScreen(
                     text = unavailableHint,
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurface,
-                    modifier = Modifier.weight(1f)
+                    modifier = Modifier.weight(1f),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
                 )
             }
         }
@@ -365,7 +367,7 @@ internal fun AudioControlScreen(
                 Icon(Icons.Filled.Equalizer, contentDescription = null, tint = MaterialTheme.colorScheme.secondary, modifier = Modifier.size(19.dp))
                 Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
                     Text(eqTitle, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
-                    Text(eqSubtitle, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(eqSubtitle, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }
             Row(
@@ -507,9 +509,9 @@ internal fun AudioControlScreen(
                     AppLanguage.FA -> "تقویت Loudness"
                 },
                 subtitle = when (lang) {
-                    AppLanguage.AR -> "تعزيز الجهير والعمق عند مستويات الصوت المنخفضة"
-                    AppLanguage.EN -> "Adds perceived bass and depth at lower levels"
-                    AppLanguage.FA -> "افزایش حس بیس و عمق در صدای کمتر"
+                    AppLanguage.AR -> "يعزز الجهير عند خفض الصوت."
+                    AppLanguage.EN -> "Adds bass at low volume."
+                    AppLanguage.FA -> "تقویت بیس در صدای کم"
                 },
                 checked = mcuAudio.isLoudness,
                 enabled = connected,
@@ -544,7 +546,7 @@ internal fun AudioControlScreen(
                 Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
                     Text(advancedTitle, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     Text(
-                        text = if (lang == AppLanguage.AR) "نغمة الأزرار والاستعادة وأدوات المصنع" else if (lang == AppLanguage.EN) "System beep, restore and factory tools" else "صدای کلیدها، بازیابی و ابزار کارخانه",
+                        text = if (lang == AppLanguage.AR) "النغمة وأدوات المصنع" else if (lang == AppLanguage.EN) "Beep and factory tools" else "صدای کلیدها و ابزار کارخانه",
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 1,

@@ -547,9 +547,9 @@ fun PhoneScreen(
                                 )
                                 Text(
                                     tr(
-                                        "${favorites.size} جهة محفوظة على الجهاز",
-                                        "${favorites.size} saved on this device",
-                                        "${favorites.size} مخاطب ذخیره‌شده در دستگاه"
+                                        "${favorites.size} جهة",
+                                        "${favorites.size} favorites",
+                                        "${favorites.size} مخاطب"
                                     ),
                                     style = MaterialTheme.typography.labelSmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -588,9 +588,9 @@ fun PhoneScreen(
                             placeholder = {
                                 Text(
                                     if (tab == PhoneLibraryTab.CONTACTS) {
-                                        tr("بحث في دفتر الأسماء بالاسم أو الرقم", "Search contacts by name or number", "جست‌وجوی مخاطبین با نام یا شماره")
+                                        tr("بحث بالاسم أو الرقم", "Search name or number", "جست‌وجو با نام یا شماره")
                                     } else {
-                                        tr("بحث في سجل المكالمات بالاسم أو الرقم", "Search call history by name or number", "جست‌وجو در سابقه تماس با نام یا شماره")
+                                        tr("بحث في سجل المكالمات", "Search call history", "جست‌وجو در سابقه تماس")
                                     },
                                     style = MaterialTheme.typography.labelSmall,
                                     maxLines = 1
@@ -610,9 +610,9 @@ fun PhoneScreen(
                                         ) {
                                             Text(
                                                 tr(
-                                                    "لا توجد جهات مفضلة بعد. استخدم زر «إضافة» لإدخال الاسم والرقم، أو أضف جهة من دفتر الأسماء.",
-                                                    "No favorites yet. Use Add to enter a name and number, or add someone from Contacts.",
-                                                    "هنوز مخاطب برگزیده‌ای ندارید. از «افزودن» استفاده کنید یا مخاطبی را از دفتر تلفن بیفزایید."
+                                                    "لا توجد مفضّلات. أضف جهة بالاسم والرقم أو من دفتر الهاتف.",
+                                                    "No favorites. Add a contact by name and number or from Contacts.",
+                                                    "مخاطب برگزیده‌ای ندارید. با نام و شماره اضافه کنید یا از دفتر تلفن انتخاب کنید."
                                                 ),
                                                 textAlign = TextAlign.Center,
                                                 color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -651,13 +651,13 @@ fun PhoneScreen(
                                     }
                                     Text(
                                         tr(
-                                            "تُحفظ المفضلة محلياً على هذا الجهاز، ولا تتأثر باتصال الهاتف أو مزامنة دفتر الأسماء.",
-                                            "Favorites are saved locally on this device and do not depend on phone connectivity or phonebook sync.",
-                                            "مخاطبین برگزیده به‌صورت محلی ذخیره می‌شوند و به اتصال تلفن یا همگام‌سازی دفتر تلفن وابسته نیستند."
+                                            "المفضّلات محفوظة على الجهاز، حتى عند انقطاع الهاتف.",
+                                            "Favorites stay on this device, even when the phone disconnects.",
+                                            "مخاطبان برگزیده روی دستگاه می‌مانند، حتی هنگام قطع اتصال تلفن."
                                         ),
                                         style = MaterialTheme.typography.labelSmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        maxLines = 2,
+                                        maxLines = 1,
                                         overflow = TextOverflow.Ellipsis
                                     )
                                 }
@@ -668,9 +668,9 @@ fun PhoneScreen(
                                 Column(Modifier.fillMaxSize()) {
                                     Text(
                                         tr(
-                                            "بيانات دفتر الهاتف غير متاحة حالياً؛ نعرض مفضلاتك المحفوظة محلياً.",
-                                            "Phonebook entries are not currently available; showing your locally saved favorites.",
-                                            "اطلاعات دفتر تلفن اکنون در دسترس نیست؛ مخاطبین برگزیده ذخیره‌شده محلی نمایش داده می‌شوند."
+                                            "بيانات دفتر الهاتف غير متاحة؛ تُعرض المفضّلات المحفوظة.",
+                                            "Phonebook unavailable; showing saved favorites.",
+                                            "دفتر تلفن در دسترس نیست؛ مخاطبان برگزیده نمایش داده می‌شوند."
                                         ),
                                         style = MaterialTheme.typography.labelSmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -681,7 +681,7 @@ fun PhoneScreen(
                                             contentAlignment = Alignment.Center
                                         ) {
                                             Text(
-                                                tr("لا توجد مفضلات مطابقة", "No matching saved favorites", "مخاطب برگزیده‌ای پیدا نشد"),
+                                                tr("لا توجد مفضلات مطابقة", "No matching favorites", "مفضّلات مطابقة یافت نشد"),
                                                 textAlign = TextAlign.Center,
                                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                                             )
@@ -723,15 +723,15 @@ fun PhoneScreen(
                                 if (phoneConnectionUnknown) {
                                     tr("جارٍ التحقق من اتصال الهاتف…", "Checking phone connection…", "در حال بررسی اتصال تلفن…")
                                 } else {
-                                    tr("الهاتف غير متصل. أعد الاتصال لعرض البيانات.", "Phone disconnected. Reconnect to view data.", "تلفن متصل نیست.")
+                                    tr("الهاتف غير متصل؛ أعد الاتصال لعرض البيانات.", "Phone disconnected; reconnect to view data.", "تلفن متصل نیست؛ دوباره وصل کنید.")
                                 }
                             )
                             tab == PhoneLibraryTab.CONTACTS -> PhoneProviderState(
                                 probeSummary.contactsStatus, contacts.size,
                                 tr("جارٍ تحميل دفتر الهاتف…", "Loading contacts…", "در حال بارگذاری…"),
-                                if (contactsQuery.isBlank()) tr("دفتر الهاتف فارغ أو لم تتم مزامنته بعد", "Contacts are empty or not synchronized yet", "دفتر مخاطبین خالی یا همگام نشده") else tr("لا توجد نتائج مطابقة", "No matching contacts", "مخاطبی پیدا نشد"),
-                                tr("مزوّد دفتر الهاتف غير متاح", "Phonebook provider is unavailable", "ارائه‌دهنده دفتر مخاطبین در دسترس نیست"),
-                                tr("تعذّرت قراءة دفتر الهاتف. لم تتغير أي بيانات.", "Could not read contacts. No data was changed.", "خواندن مخاطبین ناموفق بود")
+                                if (contactsQuery.isBlank()) tr("دفتر الهاتف فارغ أو غير متزامن", "Phonebook is empty or not synced", "دفتر مخاطبین خالی یا همگام نیست") else tr("لا توجد نتائج مطابقة", "No matching contacts", "مخاطبی پیدا نشد"),
+                                tr("دفتر الهاتف غير متاح", "Phonebook unavailable", "دفتر مخاطبین در دسترس نیست"),
+                                tr("تعذّرت قراءة دفتر الهاتف؛ لم تتغير البيانات.", "Could not read contacts; no data changed.", "خواندن دفتر مخاطبین ناموفق بود.")
                             ) {
                                 LazyColumn(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                     items(contacts, key = { it.id }) { contact ->
@@ -761,15 +761,15 @@ fun PhoneScreen(
                                 if (phoneConnectionUnknown) {
                                     tr("جارٍ التحقق من اتصال الهاتف…", "Checking phone connection…", "در حال بررسی اتصال تلفن…")
                                 } else {
-                                    tr("الهاتف غير متصل. أعد الاتصال لعرض البيانات.", "Phone disconnected. Reconnect to view data.", "تلفن متصل نیست.")
+                                    tr("الهاتف غير متصل؛ أعد الاتصال لعرض البيانات.", "Phone disconnected; reconnect to view data.", "تلفن متصل نیست؛ دوباره وصل کنید.")
                                 }
                             )
                             else -> PhoneProviderState(
                                 probeSummary.callLogStatus, callLogs.size,
                                 tr("جارٍ تحميل سجل المكالمات…", "Loading call history…", "در حال بارگذاری…"),
-                                if (historyQuery.isBlank()) tr("لا توجد مكالمات مسجلة لهذا الهاتف", "No calls are recorded for this phone", "تماسی ثبت نشده") else tr("لا توجد نتائج مطابقة", "No matching calls", "تماسی پیدا نشد"),
-                                tr("مزوّد سجل المكالمات غير متاح", "Call-history provider is unavailable", "ارائه‌دهنده سابقه تماس در دسترس نیست"),
-                                tr("تعذّرت قراءة سجل المكالمات. لم تتغير أي بيانات.", "Could not read call history. No data was changed.", "خواندن سابقه تماس ناموفق بود")
+                                if (historyQuery.isBlank()) tr("لا توجد مكالمات مسجلة.", "No calls recorded.", "تماسی ثبت نشده") else tr("لا توجد نتائج مطابقة", "No matching calls", "تماسی پیدا نشد"),
+                                tr("سجل المكالمات غير متاح", "Call history unavailable", "سابقه تماس در دسترس نیست"),
+                                tr("تعذّرت قراءة سجل المكالمات؛ لم تتغير البيانات.", "Could not read call history; no data changed.", "خواندن سابقه تماس ناموفق بود")
                             ) {
                                 LazyColumn(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                     items(callLogs, key = { it.id }) { entry ->
@@ -852,15 +852,15 @@ fun PhoneScreen(
                             Text(
                                 if (editingFavoriteId == null) {
                                     tr(
-                                        "احفظ الاسم والرقم للوصول السريع لاحقاً",
+                                        "احفظ الاسم والرقم للوصول السريع",
                                         "Save a name and number for quick access",
                                         "نام و شماره را برای دسترسی سریع ذخیره کنید"
                                     )
                                 } else {
                                     tr(
-                                        "حدّث الاسم أو الرقم المحفوظ في المفضلة",
-                                        "Update the saved favorite name or number",
-                                        "نام یا شماره مخاطب برگزیده را به‌روزرسانی کنید"
+                                        "عدّل اسم أو رقم المفضّلة",
+                                        "Edit the saved favorite name or number",
+                                        "نام یا شماره مخاطب را ویرایش کنید"
                                     )
                                 },
                                 style = MaterialTheme.typography.labelSmall,
@@ -924,9 +924,9 @@ fun PhoneScreen(
                             {
                                 Text(
                                     tr(
-                                        "هذا الرقم موجود بالفعل في المفضلة",
-                                        "This number is already in favorites",
-                                        "این شماره از قبل در برگزیده‌ها ثبت شده است"
+                                        "هذا الرقم في المفضّلة بالفعل",
+                                        "Number already in favorites",
+                                        "این شماره از قبل در برگزیده‌هاست"
                                     ),
                                     style = MaterialTheme.typography.labelSmall
                                 )
@@ -1015,11 +1015,11 @@ fun PhoneScreen(
     pendingConfirmedCommand?.let { command ->
         val description = when (command) {
             PhoneSerialCommand.REDIAL_LAST -> tr("إعادة الاتصال بآخر رقم مستخدم؟", "Redial the last number?", "تماس مجدد با آخرین شماره؟")
-            PhoneSerialCommand.ANSWER_INCOMING -> tr("إرسال أمر الرد على المكالمة الواردة؟", "Send the manual answer command?", "فرمان پاسخ دستی ارسال شود؟")
-            PhoneSerialCommand.REJECT_INCOMING -> tr("إرسال أمر رفض المكالمة الواردة؟", "Send the manual reject command?", "فرمان رد تماس ارسال شود؟")
-            PhoneSerialCommand.START_PAIRING_MODE -> tr("قد يوقف هذا الأمر اتصال البلوتوث أو الصوت مؤقتًا. هل تريد بدء وضع الاقتران؟", "This may temporarily interrupt Bluetooth/audio. Start pairing mode?", "این کار ممکن است بلوتوث یا صدا را موقتاً قطع کند. حالت جفت‌سازی آغاز شود؟")
-            PhoneSerialCommand.CANCEL_PAIRING_MODE -> tr("قد يوقف هذا الأمر الاتصال أو الصوت مؤقتًا. هل تريد إلغاء وضع الاقتران؟", "This may temporarily interrupt Bluetooth/audio. Cancel pairing mode?", "این کار ممکن است اتصال یا صدا را موقتاً قطع کند. حالت جفت‌سازی لغو شود؟")
-            PhoneSerialCommand.START_DEVICE_SEARCH -> tr("قد ينقطع الصوت أو الاتصال مؤقتًا أثناء البحث. هل تريد المتابعة؟", "Audio or connection may pause during search. Continue?", "ممکن است صدا یا اتصال هنگام جست‌وجو موقتاً قطع شود. ادامه می‌دهید؟")
+            PhoneSerialCommand.ANSWER_INCOMING -> tr("الرد على المكالمة الواردة؟", "Answer the incoming call?", "به تماس ورودی پاسخ داده شود؟")
+            PhoneSerialCommand.REJECT_INCOMING -> tr("رفض المكالمة الواردة؟", "Reject the incoming call?", "تماس ورودی رد شود؟")
+            PhoneSerialCommand.START_PAIRING_MODE -> tr("قد ينقطع البلوتوث أو الصوت مؤقتاً. بدء الاقتران؟", "Bluetooth or audio may pause briefly. Start pairing?", "ممکن است بلوتوث یا صدا موقتاً قطع شود. جفت‌سازی آغاز شود؟")
+            PhoneSerialCommand.CANCEL_PAIRING_MODE -> tr("قد ينقطع الاتصال أو الصوت مؤقتاً. إلغاء الاقتران؟", "Connection or audio may pause briefly. Cancel pairing?", "ممکن است اتصال یا صدا موقتاً قطع شود. جفت‌سازی لغو شود؟")
+            PhoneSerialCommand.START_DEVICE_SEARCH -> tr("قد ينقطع الصوت أو الاتصال أثناء البحث. متابعة؟", "Audio or connection may pause during search. Continue?", "ممکن است صدا یا اتصال هنگام جست‌وجو قطع شود. ادامه؟")
             PhoneSerialCommand.STOP_DEVICE_SEARCH -> tr("إيقاف البحث عن الأجهزة الآن؟", "Stop device search now?", "جست‌وجوی دستگاه متوقف شود؟")
             else -> ""
         }
@@ -1051,9 +1051,9 @@ fun PhoneScreen(
             text = {
                 Text(
                     tr(
-                        "قد تؤدي أوامر الاقتران والبحث إلى قطع اتصال البلوتوث أو إيقاف الصوت لبضع ثوانٍ. لن يُرسل أي أمر قبل تأكيده مرة أخرى. هل فهمت المخاطر وتريد إظهار هذه الأوامر؟",
-                        "Pairing and device-search commands may interrupt Bluetooth or audio for a few seconds. Each command will still require its own confirmation. Do you understand and want to reveal these controls?",
-                        "فرمان‌های جفت‌سازی و جست‌وجو ممکن است بلوتوث یا صدا را چند ثانیه قطع کنند. هر فرمان همچنان جداگانه تأیید می‌شود. آیا متوجه خطر هستید و می‌خواهید این گزینه‌ها نمایش داده شوند؟"
+                        "قد تقطع أوامر الاقتران والبحث البلوتوث أو الصوت لثوانٍ. سيحتاج كل أمر إلى تأكيد مستقل. هل تريد إظهارها؟",
+                        "Pairing and search may interrupt Bluetooth or audio briefly. Each command still needs confirmation. Show these controls?",
+                        "فرمان‌های جفت‌سازی و جست‌وجو ممکن است بلوتوث یا صدا را موقتاً قطع کنند. هر فرمان جداگانه تأیید می‌شود. این گزینه‌ها نمایش داده شوند؟"
                     )
                 )
             },

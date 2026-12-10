@@ -368,14 +368,14 @@ internal fun NavigationAppsSection(
         ) {
             CockpitSwitchRow(
                 label = when (lang) {
-                    AppLanguage.AR -> "تنبيه نسيان الريموت أثناء تشغيل المحرك"
-                    AppLanguage.EN -> "Remote-key reminder while the engine is running"
-                    AppLanguage.FA -> "هشدار جا ماندن ریموت هنگام روشن بودن موتور"
+                    AppLanguage.AR -> "تنبيه نسيان المفتاح أثناء التشغيل"
+                    AppLanguage.EN -> "Key reminder while the engine is running"
+                    AppLanguage.FA -> "یادآوری置ماندن ریموت هنگام روشن بودن موتور"
                 },
                 subtitle = when (lang) {
-                    AppLanguage.AR -> "تنبيه احترازي يعتمد على إشارات السيارة المتاحة."
-                    AppLanguage.EN -> "A precautionary heuristic based on available vehicle signals."
-                    AppLanguage.FA -> "هشدار احتیاطی بر پایه سیگنال‌های موجود خودرو."
+                    AppLanguage.AR -> "تنبيه تجريبي يعتمد على إشارات السيارة."
+                    AppLanguage.EN -> "Experimental reminder based on vehicle signals."
+                    AppLanguage.FA -> "هشدار آزمایشی بر پایه سیگنال‌های خودرو."
                 },
                 checked = settings.experimentalRemoteKeyAlertEnabled,
                 onCheckedChange = { v -> onUpdateSettings { it.copy(experimentalRemoteKeyAlertEnabled = v) } },
@@ -558,9 +558,9 @@ internal fun VehicleSystemSection(
                 AppLanguage.FA -> "پشتیبان‌گیری تنظیمات"
             },
             subtitle = when (lang) {
-                AppLanguage.AR -> "تصدير إعدادات المظهر واللوحة والتنبيهات والوسائط واستعادتها لاحقاً."
-                AppLanguage.EN -> "Export and restore appearance, dashboard, alerts and media preferences."
-                AppLanguage.FA -> "ذخیره و بازیابی تنظیمات ظاهر، داشبورد، هشدارها و رسانه."
+                AppLanguage.AR -> "تصدير إعدادات المظهر واللوحة والتنبيهات والوسائط."
+                AppLanguage.EN -> "Export appearance, dashboard, alert and media settings."
+                AppLanguage.FA -> "ذخیره و بازیابی تنظیمات ظاهر، داشبورد و هشدارها."
             },
             icon = Icons.Filled.Cloud
         ) {

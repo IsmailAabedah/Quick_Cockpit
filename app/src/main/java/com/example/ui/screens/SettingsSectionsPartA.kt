@@ -1180,9 +1180,9 @@ internal fun AlertsVoiceSection(
                 SettingsItemDivider()
                 CockpitModernSlider(
                     label = when (lang) {
-                        AppLanguage.AR -> "مدة التحقق قبل التنبيه"
-                        AppLanguage.EN -> "Confirmation duration"
-                        AppLanguage.FA -> "مدت تأیید پیش از هشدار"
+                        AppLanguage.AR -> "مدة استمرار الاشتباه قبل التنبيه"
+                        AppLanguage.EN -> "Required anomaly duration"
+                        AppLanguage.FA -> "مدت تداوم وضعیت مشکوک پیش از هشدار"
                     },
                     valueText = "${settings.experimentalRemoteKeySensitivitySec}s",
                     value = settings.experimentalRemoteKeySensitivitySec.coerceIn(1, 30).toFloat(),

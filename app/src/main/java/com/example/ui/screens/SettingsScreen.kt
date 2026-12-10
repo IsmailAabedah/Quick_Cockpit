@@ -229,12 +229,19 @@ fun SettingsScreen(
         "navigation-app",
         "vehicle-odometer"
     )
-    val currentExpandedSection = expandedSectionsByCategory[selectedCategory]
-        ?: defaultSectionKeys[selectedCategory]
-    val accordionController = remember(selectedCategory, currentExpandedSection) {
-        SettingsAccordionController(currentExpandedSection) { key ->
-            expandedSectionsByCategory[selectedCategory] =
-                if (currentExpandedSection == key) "" else key
+    // Keep the active key as an observable Compose state. Every SettingsSectionBlock
+    // reads this same state directly, so a header tap immediately changes composition
+    // even while the category content is hosted by AnimatedContent.
+    val expandedSectionKeyState = remember(selectedCategory) {
+        mutableStateOf(
+            expandedSectionsByCategory[selectedCategory] ?: defaultSectionKeys[selectedCategory]
+        )
+    }
+    val accordionController = remember(selectedCategory, expandedSectionKeyState) {
+        SettingsAccordionController(expandedSectionKeyState) { key ->
+            val nextExpandedKey = if (expandedSectionKeyState.value == key) "" else key
+            expandedSectionKeyState.value = nextExpandedKey
+            expandedSectionsByCategory[selectedCategory] = nextExpandedKey
         }
     }
     var settingsNavigationRevision by remember { mutableIntStateOf(0) }
@@ -326,6 +333,9 @@ fun SettingsScreen(
                                 .clip(RoundedCornerShape(8.dp))
                                 .clickable {
                                     expandedSectionsByCategory[target.category] = target.sectionKey
+                                    if (target.category == selectedCategory) {
+                                        expandedSectionKeyState.value = target.sectionKey
+                                    }
                                     selectedCategory = target.category
                                     settingsNavigationRevision += 1
                                     searchQuery = ""

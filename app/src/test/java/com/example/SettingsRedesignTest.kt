@@ -200,10 +200,9 @@ class SettingsRedesignTest {
             }
             composeTestRule.onNodeWithTag("day_night_DAY").performScrollTo().assertIsDisplayed()
             composeTestRule.onNodeWithTag("settings_section_display-day-night").performClick()
-            composeTestRule.waitUntil(timeoutMillis = 5_000L) {
-                Shadows.shadowOf(Looper.getMainLooper()).idle()
-                composeTestRule.onAllNodesWithTag("day_night_DAY").fetchSemanticsNodes().isEmpty()
-            }
+            // Let Compose finish the AnimatedVisibility exit transition before asserting removal.
+            composeTestRule.waitForIdle()
+            composeTestRule.onNodeWithTag("day_night_DAY").assertDoesNotExist()
 
             composeTestRule.onNodeWithTag("settings_search_input").performTextInput("سطوع")
             composeTestRule.onNodeWithTag("settings_search_result_display-brightness").assertIsDisplayed().performClick()

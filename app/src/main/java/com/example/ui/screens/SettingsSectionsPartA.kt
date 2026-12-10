@@ -909,13 +909,13 @@ internal fun AlertsVoiceSection(
                 onCheckedChange = { v -> onUpdateSettings { it.copy(smartAlertFilteringEnabled = v) } }
             )
             CockpitSwitchRow(
-                label = "${when (lang) { AppLanguage.AR -> "ساعات الهدوء"; AppLanguage.EN -> "Quiet Hours"; AppLanguage.FA -> "ساعات سکوت" }} (${settings.quietStartHour}:00–${settings.quietEndHour}:00)",
+                label = "${when (lang) { AppLanguage.AR -> "هدوء"; AppLanguage.EN -> "Quiet"; AppLanguage.FA -> "سکوت" }}: ${settings.quietStartHour}:00–${settings.quietEndHour}:00",
                 checked = settings.quietHoursEnabled,
                 onCheckedChange = { v -> onUpdateSettings { it.copy(quietHoursEnabled = v) } }
             )
             SettingsItemDivider()
             CockpitSwitchRow(
-                label = "${when (lang) { AppLanguage.AR -> "تنبيه تجاوز السرعة"; AppLanguage.EN -> "Overspeed Alert"; AppLanguage.FA -> "هشدار سرعت غیرمجاز" }} (${settings.overspeedThresholdKmh} ${strings.speedUnitKmh})",
+                label = "${when (lang) { AppLanguage.AR -> "حد السرعة"; AppLanguage.EN -> "Speed limit"; AppLanguage.FA -> "حد سرعت" }}: ${settings.overspeedThresholdKmh} ${strings.speedUnitKmh}",
                 checked = settings.alertOverspeedEnabled,
                 onCheckedChange = { v -> onUpdateSettings { it.copy(alertOverspeedEnabled = v) } }
             )

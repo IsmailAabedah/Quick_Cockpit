@@ -211,6 +211,9 @@ fun SettingsSectionBlock(
                         tint = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier
                             .size(20.dp)
+                            .testTag(
+                                "settings_section_state_${sectionKey}_${if (expanded) "expanded" else "collapsed"}_${if (accordionController != null) "managed" else "local"}"
+                            )
                     )
                 }
             }

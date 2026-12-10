@@ -137,6 +137,10 @@ class CockpitViewModel(application: Application) : AndroidViewModel(application)
     private val _lockedBrightnessOverride = MutableStateFlow<Float?>(null)
     val lockedBrightnessOverride: StateFlow<Float?> = _lockedBrightnessOverride.asStateFlow()
 
+    private val _accessibilityServiceEnabled =
+        MutableStateFlow(CockpitAccessibilityService.isEnabled(app))
+    val accessibilityServiceEnabled: StateFlow<Boolean> = _accessibilityServiceEnabled.asStateFlow()
+
     private var lastTouchMs = System.currentTimeMillis()
     private var floatingReturnServiceStarted: Boolean = false
     private var pendingBrightnessValue: Int? = null
@@ -428,6 +432,7 @@ class CockpitViewModel(application: Application) : AndroidViewModel(application)
     }
 
     fun onResume() {
+        _accessibilityServiceEnabled.value = CockpitAccessibilityService.isEnabled(app)
         if (_currentRoute.value == CockpitRoute.PHONE) {
             viewModelScope.launch { app.phoneIntegrationRepository.probeProviders() }
         }
@@ -1164,8 +1169,27 @@ class CockpitViewModel(application: Application) : AndroidViewModel(application)
         )
     }
 
-    fun triggerAccessibilityBack() {
-        CockpitAccessibilityService.instance?.triggerBack()
+    fun triggerAccessibilityBack(): Boolean = CockpitAccessibilityService.performBack()
+
+    fun openAccessibilitySettings() {
+        try {
+            app.startActivity(
+                Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            )
+        } catch (t: Throwable) {
+            app.diagnostics.log(
+                "AccessibilitySettings",
+                "WARN",
+                "Unable to open Android accessibility settings: ${t.message}"
+            )
+            _toastMessage.tryEmit(
+                when (settings.value.language) {
+                    com.example.model.AppLanguage.AR -> "تعذر فتح إعدادات إمكانية الوصول."
+                    com.example.model.AppLanguage.EN -> "Unable to open Accessibility settings."
+                    com.example.model.AppLanguage.FA -> "باز کردن تنظیمات دسترس‌پذیری ممکن نیست."
+                }
+            )
+        }
     }
 
     private fun syncFloatingReturnVisibility(

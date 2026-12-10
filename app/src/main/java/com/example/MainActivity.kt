@@ -680,6 +680,8 @@ fun CockpitRoot(viewModel: CockpitViewModel) {
                                     onApplyLayout = { viewModel.applyDashboardLayout(it) },
                                     onLaunchScreensaver = { viewModel.showScreensaver() },
                                     onRefreshWeather = { viewModel.refreshWeather() },
+                                    onSetWeatherUseVehicleLocation = { viewModel.setWeatherUseVehicleLocation(it) },
+                                    onSelectWeatherCity = { city, lat, lon -> viewModel.selectWeatherCity(city, lat, lon) },
                                     onSetBrightness = { viewModel.setBrightness(it) },
                                     onRequestWriteSettingsPermission = { viewModel.requestWriteSettingsPermission(it) },
                                     onRestoreBrightness = { viewModel.restoreInitialBrightness() },

@@ -254,7 +254,9 @@ class VehicleLogicAndMcuTest {
             dangerAlertsEnabled = true,
             dangerDoorWhileMovingEnabled = true,
             alertDoorEnabled = true,
-            alertTrunkEnabled = true
+            // Isolate the dangerous-moving rule from the separate stationary/open-trunk voice alert.
+            // The engine intentionally emits both alert types when this flag is enabled.
+            alertTrunkEnabled = false
         )
 
         val movingDoorAndTrunk = VehicleState(

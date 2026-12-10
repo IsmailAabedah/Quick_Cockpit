@@ -9,6 +9,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTextInput
 import androidx.lifecycle.ViewModelProvider
 import com.example.model.AppLanguage
 import com.example.model.DayNightMode
@@ -107,10 +108,11 @@ class SettingsRedesignTest {
             composeTestRule.waitUntil(timeoutMillis = 5_000L) {
                 Shadows.shadowOf(Looper.getMainLooper()).idle()
                 vm.currentRoute.value == CockpitRoute.SETTINGS &&
-                    composeTestRule.onAllNodesWithTag("day_night_DAY").fetchSemanticsNodes().isNotEmpty()
+                    composeTestRule.onAllNodesWithTag("settings_section_display-day-night").fetchSemanticsNodes().isNotEmpty()
             }
 
-            // Switch Day/Night independently from Palette
+            // Expand Day/Night, then change its mode independently from Palette.
+            composeTestRule.onNodeWithTag("settings_section_display-day-night").performScrollTo().performClick()
             composeTestRule.onNodeWithTag("day_night_DAY").performScrollTo().assertIsDisplayed().performClick()
             composeTestRule.waitUntil(timeoutMillis = 5_000L) {
                 Shadows.shadowOf(Looper.getMainLooper()).idle()
@@ -118,7 +120,8 @@ class SettingsRedesignTest {
             }
             assertEquals(ThemePalette.MIDNIGHT_LUXURY, vm.settings.value.palette)
 
-            // Switch Gauge Style independently to DIGITAL
+            // Switch Gauge Style independently to DIGITAL.
+            composeTestRule.onNodeWithTag("settings_section_display-gauge-style").performScrollTo().performClick()
             composeTestRule.onNodeWithTag("gauge_style_DIGITAL").performScrollTo().assertIsDisplayed().performClick()
             composeTestRule.waitUntil(timeoutMillis = 5_000L) {
                 Shadows.shadowOf(Looper.getMainLooper()).idle()
@@ -145,6 +148,7 @@ class SettingsRedesignTest {
             composeTestRule.onNodeWithTag("settings_cat_5").performScrollTo().assertIsDisplayed().performClick()
             composeTestRule.onNodeWithText(sStringsAr.settingsVehicleSystem).assertIsDisplayed()
             composeTestRule.waitForIdle()
+            composeTestRule.onNodeWithTag("settings_section_vehicle-data").performScrollTo().performClick()
             composeTestRule.waitUntil(timeoutMillis = 5_000L) {
                 Shadows.shadowOf(Looper.getMainLooper()).idle()
                 composeTestRule.onAllNodesWithTag("settings_reset_trigger_btn").fetchSemanticsNodes().isNotEmpty()
@@ -174,10 +178,151 @@ class SettingsRedesignTest {
         }
     }
 
+
+    @Test
+    fun settingsAccordionAndSearchNavigateToTheExactGroup() {
+        composeTestRule.waitForIdle()
+        val vm = ViewModelProvider(composeTestRule.activity)[CockpitViewModel::class.java]
+        try {
+            vm.dismissScreensaver()
+            composeTestRule.waitForIdle()
+            composeTestRule.onNodeWithTag("nav_settings").performClick()
+            composeTestRule.waitUntil(timeoutMillis = 5_000L) {
+                Shadows.shadowOf(Looper.getMainLooper()).idle()
+                vm.currentRoute.value == CockpitRoute.SETTINGS
+            }
+
+            composeTestRule.onNodeWithTag("settings_section_display-home-editor").assertIsDisplayed()
+            composeTestRule.onNodeWithTag("settings_section_display-day-night").performScrollTo().performClick()
+            composeTestRule.waitUntil(timeoutMillis = 5_000L) {
+                Shadows.shadowOf(Looper.getMainLooper()).idle()
+                composeTestRule.onAllNodesWithTag("settings_section_state_display-day-night_expanded_managed").fetchSemanticsNodes().isNotEmpty() &&
+                    composeTestRule.onAllNodesWithTag("day_night_DAY").fetchSemanticsNodes().isNotEmpty()
+            }
+            composeTestRule.onNodeWithTag("day_night_DAY").performScrollTo().assertIsDisplayed()
+            composeTestRule.onNodeWithTag("settings_section_display-day-night").performScrollTo().performClick()
+            composeTestRule.waitUntil(timeoutMillis = 5_000L) {
+                Shadows.shadowOf(Looper.getMainLooper()).idle()
+                composeTestRule.onAllNodesWithTag("settings_section_state_display-day-night_collapsed_managed").fetchSemanticsNodes().isNotEmpty()
+            }
+            // The header state must collapse before the conditional content is removed.
+            composeTestRule.onNodeWithTag("day_night_DAY").assertDoesNotExist()
+
+            composeTestRule.onNodeWithTag("settings_search_input").performTextInput("سطوع")
+            composeTestRule.onNodeWithTag("settings_search_result_display-brightness").assertIsDisplayed().performClick()
+            composeTestRule.waitUntil(timeoutMillis = 5_000L) {
+                Shadows.shadowOf(Looper.getMainLooper()).idle()
+                composeTestRule.onAllNodesWithTag("settings_screen_brightness_slider").fetchSemanticsNodes().isNotEmpty()
+            }
+            composeTestRule.onNodeWithTag("settings_section_display-brightness").assertIsDisplayed()
+            composeTestRule.onNodeWithTag("settings_screen_brightness_slider").performScrollTo().assertIsDisplayed()
+        } finally {
+            composeTestRule.runOnUiThread { vm.updateSettings { LauncherSettings() } }
+            composeTestRule.waitForIdle()
+        }
+    }
+
+    @Test
+    fun tripAndAlertHistoryDeletionRequireSeparateConfirmation() {
+        composeTestRule.waitForIdle()
+        val vm = ViewModelProvider(composeTestRule.activity)[CockpitViewModel::class.java]
+        val stringsAr = LocalizedStrings.get(AppLanguage.AR)
+        try {
+            vm.dismissScreensaver()
+            composeTestRule.waitForIdle()
+            composeTestRule.onNodeWithTag("nav_settings").performClick()
+            composeTestRule.waitUntil(timeoutMillis = 5_000L) {
+                Shadows.shadowOf(Looper.getMainLooper()).idle()
+                vm.currentRoute.value == CockpitRoute.SETTINGS
+            }
+            composeTestRule.onNodeWithTag("settings_cat_5").performScrollTo().performClick()
+            composeTestRule.onNodeWithTag("settings_section_vehicle-data").performScrollTo().performClick()
+
+            composeTestRule.onNodeWithTag("settings_clear_trips_btn").performScrollTo().performClick()
+            composeTestRule.onNodeWithText("مسح سجل الرحلات؟").assertIsDisplayed()
+            composeTestRule.onNodeWithText(stringsAr.cancel).performClick()
+
+            composeTestRule.onNodeWithTag("settings_clear_alerts_btn").performScrollTo().performClick()
+            composeTestRule.onNodeWithText("مسح أرشيف التنبيهات؟").assertIsDisplayed()
+            composeTestRule.onNodeWithText(stringsAr.cancel).performClick()
+        } finally {
+            composeTestRule.waitForIdle()
+        }
+    }
+
     /**
      * Isolates the ViewModel/DataStore persistence path from Compose pointer/semantics dispatch.
      * Kept as a regression guard so a tile-click failure cannot be misdiagnosed as a storage timeout.
      */
+    @Test
+    fun remoteKeySensitivityAppearsOnlyWhenTheExperimentalAlertIsEnabled() {
+        composeTestRule.waitForIdle()
+        val vm = ViewModelProvider(composeTestRule.activity)[CockpitViewModel::class.java]
+        try {
+            vm.dismissScreensaver()
+            composeTestRule.waitForIdle()
+            composeTestRule.onNodeWithTag("nav_settings").performClick()
+            composeTestRule.waitUntil(timeoutMillis = 5_000L) {
+                Shadows.shadowOf(Looper.getMainLooper()).idle()
+                vm.currentRoute.value == CockpitRoute.SETTINGS
+            }
+            composeTestRule.onNodeWithTag("settings_cat_2").performClick()
+            composeTestRule.onNodeWithTag("settings_section_alert-remote-key").performScrollTo().performClick()
+
+            assertTrue(
+                composeTestRule.onAllNodesWithTag("settings_remote_key_sensitivity_slider")
+                    .fetchSemanticsNodes().isEmpty()
+            )
+            composeTestRule.onNodeWithTag("settings_remote_key_alert_switch").performClick()
+            composeTestRule.waitUntil(timeoutMillis = 5_000L) {
+                Shadows.shadowOf(Looper.getMainLooper()).idle()
+                vm.settings.value.experimentalRemoteKeyAlertEnabled &&
+                    composeTestRule.onAllNodesWithTag("settings_remote_key_sensitivity_slider").fetchSemanticsNodes().isNotEmpty()
+            }
+            composeTestRule.onNodeWithTag("settings_remote_key_sensitivity_slider").assertIsDisplayed()
+        } finally {
+            composeTestRule.runOnUiThread { vm.updateSettings { LauncherSettings() } }
+            composeTestRule.waitForIdle()
+        }
+    }
+
+    @Test
+    fun fixedWeatherCityPersistsCoordinatesAndDisablesVehicleGpsMode() {
+        composeTestRule.waitForIdle()
+        val vm = ViewModelProvider(composeTestRule.activity)[CockpitViewModel::class.java]
+        try {
+            vm.dismissScreensaver()
+            composeTestRule.waitForIdle()
+            composeTestRule.onNodeWithTag("nav_settings").performClick()
+            composeTestRule.waitUntil(timeoutMillis = 5_000L) {
+                Shadows.shadowOf(Looper.getMainLooper()).idle()
+                vm.currentRoute.value == CockpitRoute.SETTINGS
+            }
+            composeTestRule.onNodeWithTag("settings_cat_0").performClick()
+            composeTestRule.onNodeWithTag("settings_section_display-weather").performScrollTo().performClick()
+
+            composeTestRule.onNodeWithTag("settings_weather_vehicle_location_switch").performClick()
+            composeTestRule.waitUntil(timeoutMillis = 5_000L) {
+                Shadows.shadowOf(Looper.getMainLooper()).idle()
+                !vm.settings.value.weatherUseVehicleLocation &&
+                    composeTestRule.onAllNodesWithTag("settings_weather_city_Baghdad").fetchSemanticsNodes().isNotEmpty()
+            }
+
+            composeTestRule.onNodeWithTag("settings_weather_city_Baghdad").performScrollTo().performClick()
+            composeTestRule.waitUntil(timeoutMillis = 5_000L) {
+                Shadows.shadowOf(Looper.getMainLooper()).idle()
+                !vm.settings.value.weatherUseVehicleLocation &&
+                    vm.settings.value.weatherCityLabel == "Baghdad" &&
+                    kotlin.math.abs(vm.settings.value.weatherLat - 33.3152) < 0.0001 &&
+                    kotlin.math.abs(vm.settings.value.weatherLon - 44.3661) < 0.0001
+            }
+            assertEquals("Baghdad", vm.settings.value.weatherCityLabel)
+        } finally {
+            composeTestRule.runOnUiThread { vm.updateSettings { LauncherSettings() } }
+            composeTestRule.waitForIdle()
+        }
+    }
+
     @Test
     fun viewModelSettingsUpdatePublishesDayNightChange() {
         composeTestRule.waitForIdle()

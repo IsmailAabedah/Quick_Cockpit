@@ -47,11 +47,12 @@ private val Context.cockpitDataStore: DataStore<Preferences> by preferencesDataS
 
 class SettingsRepository(
     private val context: Context,
-    private val scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.IO),
+    private val fastCacheName: String = "quick_cockpit_settings_fast_cache"
 ) {
 
     private val fastCache: SharedPreferences by lazy {
-        context.applicationContext.getSharedPreferences("quick_cockpit_settings_fast_cache", Context.MODE_PRIVATE)
+        context.applicationContext.getSharedPreferences(fastCacheName, Context.MODE_PRIVATE)
     }
 
     private val _settingsState by lazy {
@@ -130,6 +131,7 @@ class SettingsRepository(
         val SCREENSAVER_VEHICLE_INFO = booleanPreferencesKey("screensaver_vehicle_info")
         val SCREENSAVER_MEDIA_INFO = booleanPreferencesKey("screensaver_media_info")
         val SCREENSAVER_WEATHER_INFO = booleanPreferencesKey("screensaver_weather_info")
+        val WEATHER_USE_VEHICLE_LOCATION = booleanPreferencesKey("weather_use_vehicle_location")
         val WEATHER_CITY = stringPreferencesKey("weather_city")
         val WEATHER_LAT = doublePreferencesKey("weather_lat")
         val WEATHER_LON = doublePreferencesKey("weather_lon")
@@ -254,6 +256,7 @@ class SettingsRepository(
         screensaverShowVehicleInfo = p[Keys.SCREENSAVER_VEHICLE_INFO] ?: true,
         screensaverShowMediaInfo = p[Keys.SCREENSAVER_MEDIA_INFO] ?: true,
         screensaverShowWeatherInfo = p[Keys.SCREENSAVER_WEATHER_INFO] ?: true,
+        weatherUseVehicleLocation = p[Keys.WEATHER_USE_VEHICLE_LOCATION] ?: true,
         weatherCityLabel = p[Keys.WEATHER_CITY] ?: "Tehran",
         weatherLat = p[Keys.WEATHER_LAT] ?: 35.6892,
         weatherLon = p[Keys.WEATHER_LON] ?: 51.3890,
@@ -388,6 +391,7 @@ class SettingsRepository(
             prefs[Keys.SCREENSAVER_VEHICLE_INFO] = next.screensaverShowVehicleInfo
             prefs[Keys.SCREENSAVER_MEDIA_INFO] = next.screensaverShowMediaInfo
             prefs[Keys.SCREENSAVER_WEATHER_INFO] = next.screensaverShowWeatherInfo
+            prefs[Keys.WEATHER_USE_VEHICLE_LOCATION] = next.weatherUseVehicleLocation
             prefs[Keys.WEATHER_CITY] = next.weatherCityLabel
             prefs[Keys.WEATHER_LAT] = next.weatherLat
             prefs[Keys.WEATHER_LON] = next.weatherLon
@@ -535,6 +539,7 @@ class SettingsRepository(
             fontScale = sp.getFloat("font_scale", defaults.fontScale).coerceIn(0.85f, 1.25f),
             showVehicleGraphic = sp.getBoolean("show_vehicle", defaults.showVehicleGraphic),
             showWeatherCard = sp.getBoolean("show_weather", defaults.showWeatherCard),
+            weatherUseVehicleLocation = sp.getBoolean("weather_use_vehicle_location", defaults.weatherUseVehicleLocation),
             showMediaCard = sp.getBoolean("show_media", defaults.showMediaCard),
             showTripCard = sp.getBoolean("show_trip", defaults.showTripCard),
             homeShowSensors = sp.getBoolean("home_show_sensors", defaults.homeShowSensors),
@@ -586,6 +591,7 @@ class SettingsRepository(
                 .putFloat("font_scale", s.fontScale)
                 .putBoolean("show_vehicle", s.showVehicleGraphic)
                 .putBoolean("show_weather", s.showWeatherCard)
+                .putBoolean("weather_use_vehicle_location", s.weatherUseVehicleLocation)
                 .putBoolean("show_media", s.showMediaCard)
                 .putBoolean("show_trip", s.showTripCard)
                 .putBoolean("home_show_sensors", s.homeShowSensors)

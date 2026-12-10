@@ -1,10 +1,14 @@
 package com.example.ui.components
 
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -19,6 +23,9 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ExpandLess
+import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
@@ -30,7 +37,14 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.State
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -49,10 +63,26 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
 /**
+ * Per-category accordion coordinator. SettingsScreen owns the active key so opening one
+ * group closes the previous group without losing each category's last expanded item.
+ */
+data class SettingsAccordionController(
+    // State is read by every section directly, so it recomposes on each toggle without
+    // depending on SettingsScreen or AnimatedContent to recreate the controller object.
+    val expandedSectionKey: State<String>,
+    val onToggle: (String) -> Unit
+)
+
+// The active accordion key changes on every header tap. Use a tracked local so each
+// SettingsSectionBlock consumer recomposes as soon as the controller changes.
+val LocalSettingsAccordionController = compositionLocalOf<SettingsAccordionController?> { null }
+
+/**
  * Architectural sub-section block that clearly separates the elevated Header Strip
  * (icon badge + title + optional subtitle/badge + gradient hairline) from its Content Container.
  */
 @Composable
+@OptIn(ExperimentalFoundationApi::class)
 fun SettingsSectionBlock(
     title: String,
     icon: ImageVector,
@@ -61,26 +91,69 @@ fun SettingsSectionBlock(
     badge: String? = null,
     accentColor: Color = MaterialTheme.colorScheme.primary,
     headerTrailing: (@Composable () -> Unit)? = null,
+    sectionKey: String = title,
+    collapsible: Boolean = true,
+    initiallyExpanded: Boolean = false,
     content: @Composable ColumnScope.() -> Unit
 ) {
+    val accordionController = LocalSettingsAccordionController.current
+    val bringIntoViewRequester = remember { BringIntoViewRequester() }
+    var localExpanded by rememberSaveable(sectionKey) { mutableStateOf(initiallyExpanded) }
+    val expanded = if (accordionController != null) {
+        accordionController.expandedSectionKey.value == sectionKey
+    } else {
+        localExpanded
+    }
+    val contentIsAvailable = !collapsible || expanded
+    LaunchedEffect(expanded) {
+        if (collapsible && expanded) bringIntoViewRequester.bringIntoView()
+    }
+    val toggleExpanded = {
+        if (accordionController != null) {
+            accordionController.onToggle(sectionKey)
+        } else {
+            localExpanded = !localExpanded
+        }
+    }
     val surface = MaterialTheme.colorScheme.surface
     val surfaceAlt = MaterialTheme.colorScheme.surfaceVariant
     val outline = MaterialTheme.colorScheme.outline
     val isDark = surface.luminance() < 0.35f
 
     Column(
-        modifier = modifier.fillMaxWidth(),
+        modifier = modifier
+            .fillMaxWidth()
+            .bringIntoViewRequester(bringIntoViewRequester)
+            // Animate the section's measured height while content itself is conditionally
+            // composed. Collapsed controls therefore leave both composition and semantics
+            // immediately instead of remaining interactive during an exit transition.
+            .animateContentSize(),
         verticalArrangement = Arrangement.spacedBy(7.dp)
     ) {
         // Separated Floating Header Strip (outside the content container)
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 4.dp),
+                .padding(horizontal = 4.dp)
+                .testTag(
+                    "settings_section_state_${sectionKey}_${if (expanded) "expanded" else "collapsed"}_${if (accordionController != null) "managed" else "local"}"
+                ),
             verticalArrangement = Arrangement.spacedBy(5.dp)
         ) {
             Row(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .then(
+                        if (collapsible) {
+                            Modifier
+                                .clip(RoundedCornerShape(10.dp))
+                                .clickable(onClick = toggleExpanded)
+                                .padding(vertical = 3.dp)
+                        } else {
+                            Modifier
+                        }
+                    )
+                    .testTag("settings_section_$sectionKey"),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
@@ -134,6 +207,14 @@ fun SettingsSectionBlock(
                     )
                 }
                 headerTrailing?.invoke()
+                if (collapsible) {
+                    Icon(
+                        imageVector = if (expanded) Icons.Filled.ExpandLess else Icons.Filled.ExpandMore,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(20.dp)
+                    )
+                }
             }
             // Subtle fading separator accent under the header
             Box(
@@ -152,28 +233,37 @@ fun SettingsSectionBlock(
             )
         }
 
-        // Separated Content Container Card
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(16.dp))
-                .background(
-                    Brush.verticalGradient(
-                        colors = listOf(
-                            surface.copy(alpha = if (isDark) 0.98f else 1f),
-                            surfaceAlt.copy(alpha = if (isDark) 0.32f else 0.18f)
+        // Remove collapsed content from composition immediately. The section's outer
+        // animateContentSize() above provides a smooth height transition without retaining
+        // hidden controls or their semantics.
+        if (contentIsAvailable) {
+            Column(
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                // Separated Content Container Card
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(16.dp))
+                        .background(
+                            Brush.verticalGradient(
+                                colors = listOf(
+                                    surface.copy(alpha = if (isDark) 0.98f else 1f),
+                                    surfaceAlt.copy(alpha = if (isDark) 0.32f else 0.18f)
+                                )
+                            )
                         )
-                    )
+                        .border(
+                            width = 1.dp,
+                            color = outline.copy(alpha = if (isDark) 0.55f else 0.48f),
+                            shape = RoundedCornerShape(16.dp)
+                        )
+                        .padding(horizontal = 12.dp, vertical = 10.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                    content = content
                 )
-                .border(
-                    width = 1.dp,
-                    color = outline.copy(alpha = if (isDark) 0.55f else 0.48f),
-                    shape = RoundedCornerShape(16.dp)
-                )
-                .padding(horizontal = 12.dp, vertical = 10.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-            content = content
-        )
+            }
+        }
     }
 }
 

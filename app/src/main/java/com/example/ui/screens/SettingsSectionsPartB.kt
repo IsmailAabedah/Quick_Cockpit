@@ -3,7 +3,6 @@ package com.example.ui.screens
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -14,17 +13,15 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ExitToApp
-import androidx.compose.material.icons.filled.Build
 import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.Cloud
 import androidx.compose.material.icons.filled.DeleteOutline
-import androidx.compose.material.icons.filled.DirectionsCar
 import androidx.compose.material.icons.filled.Explore
 import androidx.compose.material.icons.filled.Language
+import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.Layers
 import androidx.compose.material.icons.filled.Navigation
 import androidx.compose.material.icons.filled.RestartAlt
@@ -36,7 +33,6 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -69,14 +65,12 @@ import com.example.ui.strings.LocalizedStrings
 import com.example.ui.theme.CockpitColors
 
 @Composable
-internal fun LanguageWeatherSection(
+internal fun LanguageUnitsSection(
     settings: LauncherSettings,
     strings: CockpitStrings,
-    onUpdateSettings: ((LauncherSettings) -> LauncherSettings) -> Unit,
-    onRefreshWeather: () -> Unit
+    onUpdateSettings: ((LauncherSettings) -> LauncherSettings) -> Unit
 ) {
     val lang = settings.language
-    var city by remember(settings.weatherCityLabel) { mutableStateOf(settings.weatherCityLabel) }
 
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         // 1. Language
@@ -86,7 +80,9 @@ internal fun LanguageWeatherSection(
                 AppLanguage.EN -> "Interface Language"
                 AppLanguage.FA -> "زبان رابط کاربری"
             },
-            icon = Icons.Filled.Language
+            icon = Icons.Filled.Language,
+            sectionKey = "language-interface",
+            initiallyExpanded = true
         ) {
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 AppLanguage.entries.forEach { l ->
@@ -112,7 +108,8 @@ internal fun LanguageWeatherSection(
                 AppLanguage.EN -> "Numerals, Calendar & Clock"
                 AppLanguage.FA -> "اعداد، تقویم و ساعت"
             },
-            icon = Icons.Filled.CalendarMonth
+            icon = Icons.Filled.CalendarMonth,
+            sectionKey = "language-time"
         ) {
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 NumeralStyle.entries.forEach { n ->
@@ -154,7 +151,8 @@ internal fun LanguageWeatherSection(
                 AppLanguage.EN -> "Measurement Units"
                 AppLanguage.FA -> "واحدهای اندازه‌گیری"
             },
-            icon = Icons.Filled.Straighten
+            icon = Icons.Filled.Straighten,
+            sectionKey = "language-units"
         ) {
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 SpeedUnit.entries.forEach { u ->
@@ -186,81 +184,7 @@ internal fun LanguageWeatherSection(
             )
         }
 
-        // 4. Weather City & Quick Presets
-        SettingsSectionBlock(
-            title = when (lang) {
-                AppLanguage.AR -> "مدينة الطقس"
-                AppLanguage.EN -> "Weather City"
-                AppLanguage.FA -> "شهر آب‌وهوا"
-            },
-            badge = settings.weatherCityLabel.ifBlank { null },
-            icon = Icons.Filled.Cloud
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                OutlinedTextField(
-                    value = city,
-                    onValueChange = { city = it },
-                    label = {
-                        Text(
-                            when (lang) {
-                                AppLanguage.AR -> "اسم المدينة"
-                                AppLanguage.EN -> "City Name"
-                                AppLanguage.FA -> "نام شهر"
-                            }
-                        )
-                    },
-                    singleLine = true,
-                    modifier = Modifier.weight(1f)
-                )
-                Button(
-                    onClick = {
-                        onUpdateSettings { it.copy(weatherCityLabel = city.trim()) }
-                        onRefreshWeather()
-                    },
-                    shape = RoundedCornerShape(10.dp),
-                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp)
-                ) {
-                    Text(
-                        text = when (lang) {
-                            AppLanguage.AR -> "تحديث"
-                            AppLanguage.EN -> "Update"
-                            AppLanguage.FA -> "به‌روزرسانی"
-                        },
-                        fontWeight = FontWeight.SemiBold
-                    )
-                }
-            }
 
-            SettingsItemDivider()
-            val weatherStrings = remember(lang) { LocalizedStrings.settings(lang) }
-            Text(
-                text = weatherStrings.weatherQuickCitiesLabel,
-                style = MaterialTheme.typography.labelLarge,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                fontWeight = FontWeight.SemiBold
-            )
-            val presetCities = listOf("Baghdad", "Riyadh", "Dubai", "Cairo", "Tehran", "Muscat")
-            Row(
-                modifier = Modifier.horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                presetCities.forEach { preset ->
-                    CockpitModeTile(
-                        title = preset,
-                        selected = settings.weatherCityLabel.equals(preset, ignoreCase = true),
-                        onClick = {
-                            city = preset
-                            onUpdateSettings { it.copy(weatherCityLabel = preset) }
-                            onRefreshWeather()
-                        }
-                    )
-                }
-            }
-        }
     }
 }
 
@@ -272,12 +196,10 @@ internal fun NavigationAppsSection(
     strings: CockpitStrings,
     onUpdateSettings: ((LauncherSettings) -> LauncherSettings) -> Unit,
     onSetFloatingReturn: (Boolean) -> Unit,
-    onRequestOverlayPermission: () -> Unit,
-    onEmergencyExit: () -> Unit
+    onRequestOverlayPermission: () -> Unit
 ) {
     val lang = settings.language
     val primary = MaterialTheme.colorScheme.primary
-    var showFactoryExitConfirm by remember { mutableStateOf(false) }
 
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         // 1. Preferred Navigation App
@@ -287,7 +209,9 @@ internal fun NavigationAppsSection(
                 AppLanguage.EN -> "Preferred Navigation App"
                 AppLanguage.FA -> "برنامه مسیریابی پیش‌فرض"
             },
-            icon = Icons.Filled.Navigation
+            icon = Icons.Filled.Navigation,
+            sectionKey = "navigation-app",
+            initiallyExpanded = true
         ) {
             if (navApps.isEmpty()) {
                 Text(
@@ -322,7 +246,8 @@ internal fun NavigationAppsSection(
             title = strings.floatingReturnLabel,
             badge = if (hasOverlayPermission) strings.permissionGranted else strings.permissionMissing,
             icon = Icons.Filled.Layers,
-            accentColor = if (hasOverlayPermission) primary else CockpitColors.StatusWarning
+            accentColor = if (hasOverlayPermission) primary else CockpitColors.StatusWarning,
+            sectionKey = "navigation-floating-return"
         ) {
             CockpitSwitchRow(
                 label = when (lang) {
@@ -361,74 +286,8 @@ internal fun NavigationAppsSection(
             }
         }
 
-        // 3. Remote-Key Reminder & Factory UI Exit
-        SettingsSectionBlock(
-            title = when (lang) {
-                AppLanguage.AR -> "تنبيه الريموت وواجهة المصنع"
-                AppLanguage.EN -> "Remote-Key Alert & Factory UI"
-                AppLanguage.FA -> "هشدار ریموت و رابط کارخانه"
-            },
-            icon = Icons.Filled.Security
-        ) {
-            CockpitSwitchRow(
-                label = when (lang) {
-                    AppLanguage.AR -> "تذكير المفتاح أثناء تشغيل المحرك"
-                    AppLanguage.EN -> "Key reminder while engine runs"
-                    AppLanguage.FA -> "یادآوری ریموت هنگام روشن بودن"
-                },
-                subtitle = when (lang) {
-                    AppLanguage.AR -> "تنبيه تجريبي يعتمد على إشارات السيارة."
-                    AppLanguage.EN -> "Experimental reminder based on vehicle signals."
-                    AppLanguage.FA -> "هشدار آزمایشی بر پایه سیگنال‌های خودرو."
-                },
-                checked = settings.experimentalRemoteKeyAlertEnabled,
-                onCheckedChange = { v -> onUpdateSettings { it.copy(experimentalRemoteKeyAlertEnabled = v) } },
-                switchTestTag = "settings_remote_key_alert_switch"
-            )
+    }
 
-            SettingsItemDivider()
-            Button(
-                onClick = { showFactoryExitConfirm = true },
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = CockpitColors.StatusWarning,
-                    contentColor = Color(0xFF1F1600)
-                ),
-                shape = RoundedCornerShape(12.dp),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .testTag("settings_emergency_exit_btn")
-            ) {
-                Icon(Icons.AutoMirrored.Filled.ExitToApp, contentDescription = null, modifier = Modifier.size(18.dp))
-                Spacer(Modifier.width(8.dp))
-                Text(
-                    text = strings.emergencyExitTitle,
-                    fontWeight = FontWeight.Bold,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-            }
-        }
-    }
-    if (showFactoryExitConfirm) {
-        AlertDialog(
-            onDismissRequest = { showFactoryExitConfirm = false },
-            title = { Text(strings.emergencyExitTitle, fontWeight = FontWeight.Bold) },
-            text = { Text(strings.factoryExitConfirmBody) },
-            confirmButton = {
-                Button(onClick = {
-                    showFactoryExitConfirm = false
-                    onEmergencyExit()
-                }) {
-                    Text(strings.factoryExitConfirmOk)
-                }
-            },
-            dismissButton = {
-                Button(onClick = { showFactoryExitConfirm = false }) {
-                    Text(strings.cancel)
-                }
-            }
-        )
-    }
 }
 
 @Composable
@@ -439,6 +298,7 @@ internal fun VehicleSystemSection(
     onClearTrips: () -> Unit,
     onClearAlerts: () -> Unit,
     onResetSettings: () -> Unit,
+    onEmergencyExit: () -> Unit,
     onExportSettingsBackup: () -> Unit,
     onImportSettingsBackup: () -> Unit
 ) {
@@ -446,6 +306,9 @@ internal fun VehicleSystemSection(
     val resetStrings = remember(lang) { LocalizedStrings.settings(lang) }
     var showResetConfirm by remember { mutableStateOf(false) }
     var showImportConfirm by remember { mutableStateOf(false) }
+    var showClearTripsConfirm by remember { mutableStateOf(false) }
+    var showClearAlertsConfirm by remember { mutableStateOf(false) }
+    var showFactoryExitConfirm by remember { mutableStateOf(false) }
 
     if (showImportConfirm) {
         AlertDialog(
@@ -467,8 +330,6 @@ internal fun VehicleSystemSection(
                         AppLanguage.EN -> "Current settings will be replaced. Trip, fuel and maintenance records stay unchanged."
                         AppLanguage.FA -> "تنظیمات فعلی جایگزین می‌شود؛ سوابق سفر، سوخت و سرویس حفظ می‌شوند."
                     },
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis
                 )
             },
             confirmButton = {
@@ -494,9 +355,7 @@ internal fun VehicleSystemSection(
             title = { Text(resetStrings.confirmResetTitle, fontWeight = FontWeight.Bold) },
             text = {
                 Text(
-                    resetStrings.confirmResetBody,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis
+                    resetStrings.confirmResetBody
                 )
             },
             confirmButton = {
@@ -519,6 +378,91 @@ internal fun VehicleSystemSection(
         )
     }
 
+    if (showClearTripsConfirm) {
+        AlertDialog(
+            onDismissRequest = { showClearTripsConfirm = false },
+            title = {
+                Text(
+                    when (lang) {
+                        AppLanguage.AR -> "مسح سجل الرحلات؟"
+                        AppLanguage.EN -> "Clear trip history?"
+                        AppLanguage.FA -> "پاک‌کردن سوابق سفر؟"
+                    },
+                    fontWeight = FontWeight.Bold
+                )
+            },
+            text = {
+                Text(
+                    when (lang) {
+                        AppLanguage.AR -> "سيُحذف سجل الرحلات المحفوظ وتُصفّر بيانات الرحلة الحالية. لن تُحذف سجلات الوقود أو الصيانة."
+                        AppLanguage.EN -> "Saved trip history will be deleted and the current trip will be reset. Fuel and maintenance records will remain."
+                        AppLanguage.FA -> "سوابق سفر ذخیره‌شده حذف و سفر جاری بازنشانی می‌شود؛ سوابق سوخت و سرویس حفظ می‌شوند."
+                    }
+                )
+            },
+            confirmButton = {
+                Button(onClick = {
+                    showClearTripsConfirm = false
+                    onClearTrips()
+                }) { Text(strings.confirm) }
+            },
+            dismissButton = {
+                CockpitContrastOutlinedButton(text = strings.cancel, onClick = { showClearTripsConfirm = false })
+            }
+        )
+    }
+
+    if (showClearAlertsConfirm) {
+        AlertDialog(
+            onDismissRequest = { showClearAlertsConfirm = false },
+            title = {
+                Text(
+                    when (lang) {
+                        AppLanguage.AR -> "مسح أرشيف التنبيهات؟"
+                        AppLanguage.EN -> "Clear alert archive?"
+                        AppLanguage.FA -> "پاک‌کردن بایگانی هشدارها؟"
+                    },
+                    fontWeight = FontWeight.Bold
+                )
+            },
+            text = {
+                Text(
+                    when (lang) {
+                        AppLanguage.AR -> "سيُحذف أرشيف التنبيهات السابقة فقط. ستبقى التنبيهات النشطة دون تغيير."
+                        AppLanguage.EN -> "Only the archived alert history will be deleted. Active alerts will remain unchanged."
+                        AppLanguage.FA -> "فقط بایگانی هشدارهای قبلی حذف می‌شود؛ هشدارهای فعال بدون تغییر می‌مانند."
+                    }
+                )
+            },
+            confirmButton = {
+                Button(onClick = {
+                    showClearAlertsConfirm = false
+                    onClearAlerts()
+                }) { Text(strings.confirm) }
+            },
+            dismissButton = {
+                CockpitContrastOutlinedButton(text = strings.cancel, onClick = { showClearAlertsConfirm = false })
+            }
+        )
+    }
+
+    if (showFactoryExitConfirm) {
+        AlertDialog(
+            onDismissRequest = { showFactoryExitConfirm = false },
+            title = { Text(strings.emergencyExitTitle, fontWeight = FontWeight.Bold) },
+            text = { Text(strings.factoryExitConfirmBody) },
+            confirmButton = {
+                Button(onClick = {
+                    showFactoryExitConfirm = false
+                    onEmergencyExit()
+                }) { Text(strings.factoryExitConfirmOk) }
+            },
+            dismissButton = {
+                CockpitContrastOutlinedButton(text = strings.cancel, onClick = { showFactoryExitConfirm = false })
+            }
+        )
+    }
+
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         // 1. Odometer Source
         SettingsSectionBlock(
@@ -527,7 +471,9 @@ internal fun VehicleSystemSection(
                 AppLanguage.EN -> "Odometer Source Preference"
                 AppLanguage.FA -> "منبع کیلومترشمار"
             },
-            icon = Icons.Filled.Speed
+            icon = Icons.Filled.Speed,
+            sectionKey = "vehicle-odometer",
+            initiallyExpanded = true
         ) {
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OdometerPreference.entries.forEach { pref ->
@@ -541,10 +487,15 @@ internal fun VehicleSystemSection(
             }
         }
 
-        // 2. Privacy & Diagnostics
+        // 2. Privacy & trip location retention
         SettingsSectionBlock(
-            title = strings.settingsDiagnostics,
-            icon = Icons.Filled.Security
+            title = when (lang) {
+                AppLanguage.AR -> "الخصوصية ومواقع الرحلات"
+                AppLanguage.EN -> "Privacy & Trip Locations"
+                AppLanguage.FA -> "حریم خصوصی و موقعیت سفر"
+            },
+            icon = Icons.Filled.LocationOn,
+            sectionKey = "vehicle-privacy"
         ) {
             CockpitSwitchRow(
                 label = when (lang) {
@@ -552,9 +503,22 @@ internal fun VehicleSystemSection(
                     AppLanguage.EN -> "Save trip GPS locations"
                     AppLanguage.FA -> "ذخیره موقعیت GPS سفر"
                 },
+                subtitle = when (lang) {
+                    AppLanguage.AR -> "عطّل الخيار لمنع حفظ إحداثيات الرحلات."
+                    AppLanguage.EN -> "Turn this off to prevent trip coordinates from being stored."
+                    AppLanguage.FA -> "برای جلوگیری از ذخیره مختصات سفر، این گزینه را خاموش کنید."
+                },
                 checked = settings.saveGpsTripLocations,
                 onCheckedChange = { v -> onUpdateSettings { it.copy(saveGpsTripLocations = v) } }
             )
+        }
+
+        // 3. Diagnostic log configuration
+        SettingsSectionBlock(
+            title = strings.settingsDiagnostics,
+            icon = Icons.Filled.Security,
+            sectionKey = "vehicle-diagnostics"
+        ) {
             CockpitSwitchRow(
                 label = strings.diagLoggingEnabled,
                 checked = settings.diagnosticFileLoggingEnabled,
@@ -574,7 +538,8 @@ internal fun VehicleSystemSection(
                 AppLanguage.EN -> "Export appearance, dashboard, alert and media settings."
                 AppLanguage.FA -> "ذخیره و بازیابی تنظیمات ظاهر، داشبورد و هشدارها."
             },
-            icon = Icons.Filled.Cloud
+            icon = Icons.Filled.Cloud,
+            sectionKey = "vehicle-backup"
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -608,9 +573,7 @@ internal fun VehicleSystemSection(
                     AppLanguage.FA -> "فایل JSON فقط شامل تنظیمات است؛ آن را روی USB یا تلفن ذخیره کنید."
                 },
                 style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis
+                color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
 
@@ -622,7 +585,8 @@ internal fun VehicleSystemSection(
                 AppLanguage.FA -> "مدیریت داده‌ها و بازنشانی"
             },
             icon = Icons.Filled.RestartAlt,
-            accentColor = CockpitColors.StatusCritical
+            accentColor = CockpitColors.StatusCritical,
+            sectionKey = "vehicle-data"
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -631,8 +595,8 @@ internal fun VehicleSystemSection(
                 CockpitContrastOutlinedButton(
                     text = strings.clearHistoryBtn,
                     icon = Icons.Filled.DeleteOutline,
-                    onClick = onClearTrips,
-                    modifier = Modifier.weight(1f)
+                    onClick = { showClearTripsConfirm = true },
+                    modifier = Modifier.weight(1f).testTag("settings_clear_trips_btn")
                 )
                 CockpitContrastOutlinedButton(
                     text = when (lang) {
@@ -641,8 +605,8 @@ internal fun VehicleSystemSection(
                         AppLanguage.FA -> "پاک‌کردن هشدارها"
                     },
                     icon = Icons.Filled.DeleteOutline,
-                    onClick = onClearAlerts,
-                    modifier = Modifier.weight(1f)
+                    onClick = { showClearAlertsConfirm = true },
+                    modifier = Modifier.weight(1f).testTag("settings_clear_alerts_btn")
                 )
             }
             SettingsItemDivider()
@@ -662,6 +626,34 @@ internal fun VehicleSystemSection(
                 Text(strings.resetSettings, fontWeight = FontWeight.Bold)
             }
         }
+
+        SettingsSectionBlock(
+            title = when (lang) {
+                AppLanguage.AR -> "إجراءات النظام المتقدمة"
+                AppLanguage.EN -> "Advanced System Actions"
+                AppLanguage.FA -> "اقدامات پیشرفته سیستم"
+            },
+            icon = Icons.AutoMirrored.Filled.ExitToApp,
+            accentColor = CockpitColors.StatusWarning,
+            sectionKey = "vehicle-advanced"
+        ) {
+            Button(
+                onClick = { showFactoryExitConfirm = true },
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = CockpitColors.StatusWarning,
+                    contentColor = Color(0xFF1F1600)
+                ),
+                shape = RoundedCornerShape(12.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("settings_emergency_exit_btn")
+            ) {
+                Icon(Icons.AutoMirrored.Filled.ExitToApp, contentDescription = null, modifier = Modifier.size(18.dp))
+                Spacer(Modifier.width(8.dp))
+                Text(strings.emergencyExitTitle, fontWeight = FontWeight.Bold)
+            }
+        }
+
     }
 }
 

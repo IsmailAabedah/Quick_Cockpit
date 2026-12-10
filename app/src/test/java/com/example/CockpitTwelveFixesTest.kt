@@ -476,6 +476,11 @@ class CockpitTwelveFixesTest {
             composeTestRule.onNodeWithTag("settings_search_input").performTextReplacement("voice")
             composeTestRule.waitUntil(timeoutMillis = 5_000L) {
                 Shadows.shadowOf(Looper.getMainLooper()).idle()
+                composeTestRule.onAllNodesWithTag("settings_search_result_alert-voice-engine").fetchSemanticsNodes().isNotEmpty()
+            }
+            composeTestRule.onNodeWithTag("settings_search_result_alert-voice-engine").performClick()
+            composeTestRule.waitUntil(timeoutMillis = 5_000L) {
+                Shadows.shadowOf(Looper.getMainLooper()).idle()
                 composeTestRule.onAllNodesWithTag("alert_voice_male_chip").fetchSemanticsNodes().isNotEmpty()
             }
             composeTestRule.onNodeWithTag("alert_voice_female_chip").performScrollTo().assertIsDisplayed()
@@ -524,8 +529,10 @@ class CockpitTwelveFixesTest {
 
         // Verify fast-cache keeps user palette & dayNightMode synchronously upon SettingsRepository recreation
         val ctx = ApplicationProvider.getApplicationContext<Context>()
+        // Keep this regression isolated from MainActivity's long-lived settings repository cache.
+        val fastCacheName = "quick_cockpit_settings_fast_cache_regression_test"
         val scope1 = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
-        val repo1 = SettingsRepository(ctx, scope1)
+        val repo1 = SettingsRepository(ctx, scope1, fastCacheName)
         try {
             repo1.update {
                 it.copy(
@@ -536,7 +543,7 @@ class CockpitTwelveFixesTest {
                 )
             }
             val scope2 = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
-            val repo2 = SettingsRepository(ctx, scope2)
+            val repo2 = SettingsRepository(ctx, scope2, fastCacheName)
             assertEquals(ThemePalette.OBSIDIAN_SPORT, repo2.settingsState.value.palette)
             assertEquals(DayNightMode.NIGHT, repo2.settingsState.value.dayNightMode)
             assertTrue(repo2.settingsState.value.homeCustomLayoutEnabled)
@@ -549,18 +556,20 @@ class CockpitTwelveFixesTest {
             scope2.cancel()
 
             // Verify legacy fast-cache value 25 without migration flag upgrades to 5s automatically
-            val fastPrefs = ctx.applicationContext.getSharedPreferences("quick_cockpit_settings_fast_cache", Context.MODE_PRIVATE)
+            val fastPrefs = ctx.applicationContext.getSharedPreferences(fastCacheName, Context.MODE_PRIVATE)
             fastPrefs.edit()
                 .putBoolean("cached_once", true)
                 .putInt("danger_cooldown_sec", 25)
                 .remove("migrated_danger_cooldown_v2")
                 .commit()
             val scope3 = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
-            val repo3 = SettingsRepository(ctx, scope3)
+            val repo3 = SettingsRepository(ctx, scope3, fastCacheName)
             assertEquals(5, repo3.settingsState.value.dangerRepeatCooldownSec)
             scope3.cancel()
         } finally {
             repo1.resetDefaults()
+            ctx.applicationContext.getSharedPreferences(fastCacheName, Context.MODE_PRIVATE)
+                .edit().clear().commit()
             scope1.cancel()
         }
     }

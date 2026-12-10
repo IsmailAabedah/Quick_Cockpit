@@ -1,6 +1,5 @@
 package com.example.ui.screens
 
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -26,9 +25,9 @@ import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.DarkMode
 import androidx.compose.material.icons.filled.Dashboard
 import androidx.compose.material.icons.filled.Equalizer
-import androidx.compose.material.icons.filled.ExpandLess
-import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.GraphicEq
+import androidx.compose.material.icons.filled.Cloud
+import androidx.compose.material.icons.filled.Key
 import androidx.compose.material.icons.filled.LightMode
 import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.NotificationsActive
@@ -96,6 +95,8 @@ internal fun DisplayAppearanceSection(
     onApplyLayout: (DashboardLayoutType) -> Unit,
     onLaunchScreensaver: () -> Unit,
     onRefreshWeather: () -> Unit,
+    onSetWeatherUseVehicleLocation: (Boolean) -> Unit,
+    onSelectWeatherCity: (String, Double, Double) -> Unit,
     onSetBrightness: (Int) -> Unit,
     onRequestWriteSettingsPermission: (Int?) -> Unit,
     onRestoreBrightness: () -> Unit,
@@ -121,7 +122,8 @@ internal fun DisplayAppearanceSection(
                 AppLanguage.EN -> "6 layouts • live preview"
                 AppLanguage.FA -> "۶ طرح • پیش‌نمایش زنده"
             },
-            icon = Icons.Filled.Dashboard
+            icon = Icons.Filled.Dashboard,
+            sectionKey = "display-dashboard-layout"
         ) {
             DashboardLayoutType.entries.forEachIndexed { index, layout ->
                 val isActive = settings.layout == layout
@@ -214,7 +216,8 @@ internal fun DisplayAppearanceSection(
                 AppLanguage.FA -> "پالت رنگ و پوسته"
             },
             badge = paletteLabel(settings.palette, lang),
-            icon = Icons.Filled.Palette
+            icon = Icons.Filled.Palette,
+            sectionKey = "display-palette"
         ) {
             ThemePalette.entries.chunked(4).forEach { rowPalettes ->
                 Row(
@@ -305,7 +308,8 @@ internal fun DisplayAppearanceSection(
             subtitle = if (settings.dayNightMode == DayNightMode.AUTO) sStrings.autoViaClockLabel else null,
             badge = if (themeSpec.isDaylight) sStrings.daylightStatusBadge else sStrings.nightStatusBadge,
             icon = if (themeSpec.isDaylight) Icons.Filled.LightMode else Icons.Filled.DarkMode,
-            accentColor = if (themeSpec.isDaylight) CockpitColors.StatusWarning else primary
+            accentColor = if (themeSpec.isDaylight) CockpitColors.StatusWarning else primary,
+            sectionKey = "display-day-night"
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -335,7 +339,8 @@ internal fun DisplayAppearanceSection(
         SettingsSectionBlock(
             title = sStrings.gaugeStyleSectionTitle,
             badge = gaugeStyleLabel(settings.gaugeStyle, lang),
-            icon = Icons.Filled.Speed
+            icon = Icons.Filled.Speed,
+            sectionKey = "display-gauge-style"
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -362,7 +367,8 @@ internal fun DisplayAppearanceSection(
                 AppLanguage.EN -> "Text, Motion & Home Cards"
                 AppLanguage.FA -> "فونت، حرکت و کارت‌های خانه"
             },
-            icon = Icons.Filled.Tune
+            icon = Icons.Filled.Tune,
+            sectionKey = "display-typography"
         ) {
             CockpitModernSlider(
                 label = when (lang) {
@@ -396,31 +402,18 @@ internal fun DisplayAppearanceSection(
                     )
                 }
             }
-
-            SettingsItemDivider()
-            CockpitSwitchRow(
-                label = when (lang) {
-                    AppLanguage.AR -> "تفعيل بيانات الطقس"
-                    AppLanguage.EN -> "Enable Weather Data"
-                    AppLanguage.FA -> "فعال‌سازی داده‌های آب‌وهوا"
-                },
-                checked = settings.showWeatherCard,
-                onCheckedChange = { v ->
-                    onUpdateSettings { it.copy(showWeatherCard = v) }
-                    if (v) onRefreshWeather()
-                }
-            )
         }
 
-        // 6. Brightness & Screensaver (properly grouped under Display!)
+        // 6. Screen brightness
         SettingsSectionBlock(
             title = when (lang) {
-                AppLanguage.AR -> "سطوع الشاشة وساعة التوقف"
-                AppLanguage.EN -> "Screen Brightness & Screensaver"
-                AppLanguage.FA -> "روشنایی صفحه و محافظ نمایشگر"
+                AppLanguage.AR -> "سطوع الشاشة"
+                AppLanguage.EN -> "Screen Brightness"
+                AppLanguage.FA -> "روشنایی صفحه"
             },
             badge = "${((brightSlider / 255f) * 100f).toInt()}%",
-            icon = Icons.Filled.BrightnessHigh
+            icon = Icons.Filled.BrightnessHigh,
+            sectionKey = "display-brightness"
         ) {
             if (!hasWriteSettingsPermission) {
                 Row(
@@ -465,7 +458,8 @@ internal fun DisplayAppearanceSection(
                         onSetBrightness(brightSlider.toInt())
                     }
                 },
-                valueRange = 20f..255f
+                valueRange = 20f..255f,
+                sliderTestTag = "settings_screen_brightness_slider"
             )
 
             CockpitSwitchRow(
@@ -491,8 +485,17 @@ internal fun DisplayAppearanceSection(
                     modifier = Modifier.weight(1f)
                 )
             }
+        }
 
-            SettingsItemDivider()
+        SettingsSectionBlock(
+            title = when (lang) {
+                AppLanguage.AR -> "ساعة التوقف"
+                AppLanguage.EN -> "Screensaver"
+                AppLanguage.FA -> "محافظ صفحه"
+            },
+            icon = Icons.Filled.Timer,
+            sectionKey = "display-screensaver"
+        ) {
             CockpitSwitchRow(
                 label = when (lang) {
                     AppLanguage.AR -> "تشغيل ساعة التوقف عند الخمول"
@@ -583,11 +586,121 @@ internal fun DisplayAppearanceSection(
             )
         }
 
+        SettingsSectionBlock(
+            title = when (lang) {
+                AppLanguage.AR -> "موقع الطقس والتحديث"
+                AppLanguage.EN -> "Weather Location & Updates"
+                AppLanguage.FA -> "موقعیت و به‌روزرسانی آب‌وهوا"
+            },
+            icon = Icons.Filled.Cloud,
+            sectionKey = "display-weather"
+        ) {
+            CockpitSwitchRow(
+                label = when (lang) {
+                    AppLanguage.AR -> "التحديث التلقائي للطقس"
+                    AppLanguage.EN -> "Automatic weather updates"
+                    AppLanguage.FA -> "به‌روزرسانی خودکار آب‌وهوا"
+                },
+                subtitle = when (lang) {
+                    AppLanguage.AR -> "يجلب بيانات الطقس تلقائياً عند توفر الاتصال."
+                    AppLanguage.EN -> "Fetches weather data automatically when a connection is available."
+                    AppLanguage.FA -> "با در دسترس بودن اتصال، داده‌های آب‌وهوا را خودکار دریافت می‌کند."
+                },
+                checked = settings.showWeatherCard,
+                onCheckedChange = { enabled ->
+                    onUpdateSettings { it.copy(showWeatherCard = enabled) }
+                    if (enabled) onRefreshWeather()
+                },
+                switchTestTag = "settings_weather_auto_update_switch"
+            )
+            SettingsItemDivider()
+            CockpitSwitchRow(
+                label = when (lang) {
+                    AppLanguage.AR -> "استخدام موقع السيارة عبر GPS"
+                    AppLanguage.EN -> "Use vehicle GPS location"
+                    AppLanguage.FA -> "استفاده از موقعیت GPS خودرو"
+                },
+                subtitle = when (lang) {
+                    AppLanguage.AR -> "يستخدم GPS عند توفره، وإلا يستخدم آخر مدينة محفوظة."
+                    AppLanguage.EN -> "Uses GPS when available; otherwise it falls back to the last saved city."
+                    AppLanguage.FA -> "در صورت دسترسی از GPS استفاده می‌کند؛ در غیر این صورت شهر ذخیره‌شده را به کار می‌برد."
+                },
+                checked = settings.weatherUseVehicleLocation,
+                onCheckedChange = onSetWeatherUseVehicleLocation,
+                switchTestTag = "settings_weather_vehicle_location_switch"
+            )
+            CockpitContrastOutlinedButton(
+                text = when (lang) {
+                    AppLanguage.AR -> "تحديث الطقس الآن"
+                    AppLanguage.EN -> "Refresh weather now"
+                    AppLanguage.FA -> "به‌روزرسانی آب‌وهوا"
+                },
+                onClick = onRefreshWeather,
+                icon = Icons.Filled.Cloud,
+                modifier = Modifier.fillMaxWidth()
+            )
+            if (!settings.weatherUseVehicleLocation) {
+                SettingsItemDivider()
+                Text(
+                    text = when (lang) {
+                        AppLanguage.AR -> "المدينة الثابتة"
+                        AppLanguage.EN -> "Fixed city"
+                        AppLanguage.FA -> "شهر ثابت"
+                    },
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                val weatherCities = listOf(
+                    Triple("Baghdad", 33.3152, 44.3661),
+                    Triple("Riyadh", 24.7136, 46.6753),
+                    Triple("Dubai", 25.2048, 55.2708),
+                    Triple("Cairo", 30.0444, 31.2357),
+                    Triple("Tehran", 35.6892, 51.3890),
+                    Triple("Muscat", 23.5880, 58.3829)
+                )
+                Row(
+                    modifier = Modifier.horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    weatherCities.forEach { (cityId, latitude, longitude) ->
+                        val cityTitle = when (lang) {
+                            AppLanguage.AR -> when (cityId) {
+                                "Baghdad" -> "بغداد"
+                                "Riyadh" -> "الرياض"
+                                "Dubai" -> "دبي"
+                                "Cairo" -> "القاهرة"
+                                "Tehran" -> "طهران"
+                                else -> "مسقط"
+                            }
+                            AppLanguage.FA -> when (cityId) {
+                                "Baghdad" -> "بغداد"
+                                "Riyadh" -> "ریاض"
+                                "Dubai" -> "دبی"
+                                "Cairo" -> "قاهره"
+                                "Tehran" -> "تهران"
+                                else -> "مسقط"
+                            }
+                            AppLanguage.EN -> cityId
+                        }
+                        CockpitModeTile(
+                            title = cityTitle,
+                            selected = !settings.weatherUseVehicleLocation &&
+                                settings.weatherCityLabel.equals(cityId, ignoreCase = true),
+                            onClick = { onSelectWeatherCity(cityId, latitude, longitude) },
+                            modifier = Modifier.testTag("settings_weather_city_$cityId")
+                        )
+                    }
+                }
+            }
+        }
+
         // 7. Top Status Bar Elements & Scale (2-column compact switch grid)
         SettingsSectionBlock(
             title = strings.topBarSectionTitle,
             badge = "${(settings.topBarElementScale * 100).toInt()}%",
-            icon = Icons.Filled.ViewCompact
+            icon = Icons.Filled.ViewCompact,
+            sectionKey = "display-topbar"
         ) {
             CockpitModernSlider(
                 label = strings.topBarScaleLabel,
@@ -668,6 +781,7 @@ internal fun MediaPreferencesSection(
         },
         badge = mediaSourceLabel(settings.preferredMediaSource, lang),
         icon = Icons.Filled.MusicNote,
+        sectionKey = "media-source",
         modifier = Modifier.testTag("settings_media_preferences_section")
     ) {
         CockpitSwitchRow(
@@ -715,7 +829,6 @@ internal fun AlertsVoiceSection(
 ) {
     val lang = settings.language
     val ttsReady = ttsStatus == ArabicTtsStatus.READY_ARABIC
-    var clipsExpanded by remember { mutableStateOf(false) }
 
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         // 1. Arabic Natural Voice Engine
@@ -727,7 +840,8 @@ internal fun AlertsVoiceSection(
             },
             badge = if (ttsReady) strings.statusEnabled else strings.statusOff,
             icon = Icons.Filled.RecordVoiceOver,
-            accentColor = if (ttsReady) CockpitColors.StatusGood else CockpitColors.StatusWarning
+            accentColor = if (ttsReady) CockpitColors.StatusGood else CockpitColors.StatusWarning,
+            sectionKey = "alert-voice-engine"
         ) {
             Row(
                 modifier = Modifier
@@ -831,7 +945,8 @@ internal fun AlertsVoiceSection(
                 AppLanguage.EN -> "Sensor & Overspeed Alerts"
                 AppLanguage.FA -> "هشدار سنسورها و سرعت"
             },
-            icon = Icons.Filled.NotificationsActive
+            icon = Icons.Filled.NotificationsActive,
+            sectionKey = "alert-sensors"
         ) {
             CockpitSwitchRow(
                 label = when (lang) {
@@ -861,11 +976,6 @@ internal fun AlertsVoiceSection(
                 onCheckedChange = { v -> onUpdateSettings { it.copy(alertSeatbeltEnabled = v) } }
             )
             CockpitSwitchRow(
-                label = strings.seatbeltPolarityInvert,
-                checked = settings.invertSeatbeltPolarity,
-                onCheckedChange = { v -> onUpdateSettings { it.copy(invertSeatbeltPolarity = v) } }
-            )
-            CockpitSwitchRow(
                 label = when (lang) {
                     AppLanguage.AR -> "فرامل اليد أثناء السير"
                     AppLanguage.EN -> "Handbrake while moving"
@@ -892,20 +1002,85 @@ internal fun AlertsVoiceSection(
                 checked = settings.alertLightsLeftOnEnabled,
                 onCheckedChange = { v -> onUpdateSettings { it.copy(alertLightsLeftOnEnabled = v) } }
             )
-            SettingsItemDivider()
+        }
+
+        SettingsSectionBlock(
+            title = when (lang) {
+                AppLanguage.AR -> "تصفية التنبيهات وفترة الهدوء"
+                AppLanguage.EN -> "Alert Filtering & Quiet Hours"
+                AppLanguage.FA -> "فیلتر هشدار و ساعات سکوت"
+            },
+            icon = Icons.Filled.NotificationsActive,
+            sectionKey = "alert-quiet-hours"
+        ) {
             CockpitSwitchRow(
                 label = strings.smartAlertFilteringLabel,
                 checked = settings.smartAlertFilteringEnabled,
                 onCheckedChange = { v -> onUpdateSettings { it.copy(smartAlertFilteringEnabled = v) } }
             )
             CockpitSwitchRow(
-                label = "${when (lang) { AppLanguage.AR -> "هدوء"; AppLanguage.EN -> "Quiet"; AppLanguage.FA -> "سکوت" }}: ${settings.quietStartHour}:00–${settings.quietEndHour}:00",
+                label = when (lang) {
+                    AppLanguage.AR -> "فترة الهدوء"
+                    AppLanguage.EN -> "Quiet hours"
+                    AppLanguage.FA -> "ساعات سکوت"
+                },
+                subtitle = "${settings.quietStartHour.toString().padStart(2, '0')}:00–${settings.quietEndHour.toString().padStart(2, '0')}:00",
                 checked = settings.quietHoursEnabled,
                 onCheckedChange = { v -> onUpdateSettings { it.copy(quietHoursEnabled = v) } }
             )
-            SettingsItemDivider()
+            if (settings.quietHoursEnabled) {
+                SettingsItemDivider()
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        CockpitModernSlider(
+                            label = when (lang) {
+                                AppLanguage.AR -> "بداية الهدوء"
+                                AppLanguage.EN -> "Quiet start"
+                                AppLanguage.FA -> "شروع سکوت"
+                            },
+                            valueText = "${settings.quietStartHour.toString().padStart(2, '0')}:00",
+                            value = settings.quietStartHour.toFloat(),
+                            onValueChange = { v -> onUpdateSettings { it.copy(quietStartHour = v.toInt().coerceIn(0, 23)) } },
+                            valueRange = 0f..23f,
+                            steps = 22
+                        )
+                    }
+                    Column(modifier = Modifier.weight(1f)) {
+                        CockpitModernSlider(
+                            label = when (lang) {
+                                AppLanguage.AR -> "نهاية الهدوء"
+                                AppLanguage.EN -> "Quiet end"
+                                AppLanguage.FA -> "پایان سکوت"
+                            },
+                            valueText = "${settings.quietEndHour.toString().padStart(2, '0')}:00",
+                            value = settings.quietEndHour.toFloat(),
+                            onValueChange = { v -> onUpdateSettings { it.copy(quietEndHour = v.toInt().coerceIn(0, 23)) } },
+                            valueRange = 0f..23f,
+                            steps = 22
+                        )
+                    }
+                }
+            }
+        }
+
+        SettingsSectionBlock(
+            title = when (lang) {
+                AppLanguage.AR -> "تنبيهات السرعة"
+                AppLanguage.EN -> "Speed Alerts"
+                AppLanguage.FA -> "هشدارهای سرعت"
+            },
+            icon = Icons.Filled.Speed,
+            sectionKey = "alert-speed"
+        ) {
             CockpitSwitchRow(
-                label = "${when (lang) { AppLanguage.AR -> "حد السرعة"; AppLanguage.EN -> "Speed limit"; AppLanguage.FA -> "حد سرعت" }}: ${settings.overspeedThresholdKmh} ${strings.speedUnitKmh}",
+                label = when (lang) {
+                    AppLanguage.AR -> "تفعيل تنبيه السرعة"
+                    AppLanguage.EN -> "Enable overspeed alert"
+                    AppLanguage.FA -> "فعال‌سازی هشدار سرعت"
+                },
                 checked = settings.alertOverspeedEnabled,
                 onCheckedChange = { v -> onUpdateSettings { it.copy(alertOverspeedEnabled = v) } }
             )
@@ -933,7 +1108,8 @@ internal fun AlertsVoiceSection(
             subtitle = strings.dangerAlertsDesc,
             badge = if (settings.dangerAlertsEnabled) strings.statusEnabled else strings.statusOff,
             icon = Icons.Filled.Warning,
-            accentColor = CockpitColors.StatusWarning
+            accentColor = CockpitColors.StatusWarning,
+            sectionKey = "alert-danger-monitor"
         ) {
             CockpitSwitchRow(
                 label = when (lang) {
@@ -976,81 +1152,98 @@ internal fun AlertsVoiceSection(
             }
         }
 
-        // 4. Collapsible 2-Column Voice Audition Library
-        val alertSettingsStrings = remember(lang) { LocalizedStrings.settings(lang) }
+        SettingsSectionBlock(
+            title = when (lang) {
+                AppLanguage.AR -> "تذكير مفتاح السيارة"
+                AppLanguage.EN -> "Remote Key Reminder"
+                AppLanguage.FA -> "یادآوری ریموت خودرو"
+            },
+            icon = Icons.Filled.Key,
+            sectionKey = "alert-remote-key"
+        ) {
+            CockpitSwitchRow(
+                label = when (lang) {
+                    AppLanguage.AR -> "تذكير المفتاح أثناء تشغيل المحرك"
+                    AppLanguage.EN -> "Key reminder while engine runs"
+                    AppLanguage.FA -> "یادآوری ریموت هنگام روشن بودن"
+                },
+                subtitle = when (lang) {
+                    AppLanguage.AR -> "تنبيه تجريبي يعتمد على إشارات السيارة."
+                    AppLanguage.EN -> "Experimental reminder based on vehicle signals."
+                    AppLanguage.FA -> "هشدار آزمایشی بر پایه سیگنال‌های خودرو."
+                },
+                checked = settings.experimentalRemoteKeyAlertEnabled,
+                onCheckedChange = { v -> onUpdateSettings { it.copy(experimentalRemoteKeyAlertEnabled = v) } },
+                switchTestTag = "settings_remote_key_alert_switch"
+            )
+            if (settings.experimentalRemoteKeyAlertEnabled) {
+                SettingsItemDivider()
+                CockpitModernSlider(
+                    label = when (lang) {
+                        AppLanguage.AR -> "مدة استمرار الاشتباه قبل التنبيه"
+                        AppLanguage.EN -> "Required anomaly duration"
+                        AppLanguage.FA -> "مدت تداوم وضعیت مشکوک پیش از هشدار"
+                    },
+                    valueText = "${settings.experimentalRemoteKeySensitivitySec}s",
+                    value = settings.experimentalRemoteKeySensitivitySec.coerceIn(1, 30).toFloat(),
+                    onValueChange = { value ->
+                        onUpdateSettings {
+                            it.copy(experimentalRemoteKeySensitivitySec = value.toInt().coerceIn(1, 30))
+                        }
+                    },
+                    valueRange = 1f..30f,
+                    steps = 28,
+                    sliderTestTag = "settings_remote_key_sensitivity_slider"
+                )
+            }
+        }
+
+        // Voice clips are listed in one accordion; no nested expand/collapse control.
         SettingsSectionBlock(
             title = strings.testArabicVoiceBtn,
             badge = "${ArabicAudioClip.entries.size}",
             icon = Icons.AutoMirrored.Filled.VolumeUp,
-            headerTrailing = {
-                CockpitContrastOutlinedButton(
-                    text = if (clipsExpanded) alertSettingsStrings.voiceClipsCollapseLabel else alertSettingsStrings.voiceClipsExpandLabel,
-                    icon = if (clipsExpanded) Icons.Filled.ExpandLess else Icons.Filled.ExpandMore,
-                    onClick = { clipsExpanded = !clipsExpanded },
-                    modifier = Modifier.testTag("voice_clips_expand_toggle")
-                )
-            }
+            sectionKey = "alert-voice-clips"
         ) {
-            AnimatedVisibility(visible = clipsExpanded) {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    ArabicAudioClip.entries.chunked(2).forEach { pair ->
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            pair.forEach { clip ->
-                                Row(
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .clip(RoundedCornerShape(10.dp))
-                                        .background(MaterialTheme.colorScheme.surfaceContainerHigh)
-                                        .border(
-                                            1.dp,
-                                            MaterialTheme.colorScheme.outline.copy(alpha = 0.48f),
-                                            RoundedCornerShape(10.dp)
-                                        )
-                                        .clickable { onTestArabicClip(clip) }
-                                        .padding(horizontal = 10.dp, vertical = 9.dp),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Text(
-                                        text = clip.labelAr,
-                                        style = MaterialTheme.typography.bodySmall,
-                                        fontWeight = FontWeight.Medium,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
-                                        modifier = Modifier.weight(1f)
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                ArabicAudioClip.entries.chunked(2).forEach { pair ->
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        pair.forEach { clip ->
+                            Row(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .clip(RoundedCornerShape(10.dp))
+                                    .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                                    .border(
+                                        1.dp,
+                                        MaterialTheme.colorScheme.outline.copy(alpha = 0.48f),
+                                        RoundedCornerShape(10.dp)
                                     )
-                                    Icon(
-                                        imageVector = Icons.AutoMirrored.Filled.VolumeUp,
-                                        contentDescription = strings.testArabicVoiceBtn,
-                                        tint = MaterialTheme.colorScheme.primary,
-                                        modifier = Modifier.size(16.dp)
-                                    )
-                                }
+                                    .clickable { onTestArabicClip(clip) }
+                                    .padding(horizontal = 10.dp, vertical = 9.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = clip.labelAr,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    fontWeight = FontWeight.Medium,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.weight(1f)
+                                )
+                                Icon(
+                                    imageVector = Icons.AutoMirrored.Filled.VolumeUp,
+                                    contentDescription = strings.testArabicVoiceBtn,
+                                    tint = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.size(16.dp)
+                                )
                             }
-                            if (pair.size == 1) Spacer(Modifier.weight(1f))
                         }
-                    }
-                }
-            }
-            if (!clipsExpanded) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    listOf(
-                        ArabicAudioClip.GREETING_ISMAIL,
-                        ArabicAudioClip.DRIVER_SEATBELT,
-                        ArabicAudioClip.DOOR_FL
-                    ).forEach { clip ->
-                        CockpitContrastOutlinedButton(
-                            text = clip.labelAr,
-                            icon = Icons.AutoMirrored.Filled.VolumeUp,
-                            onClick = { onTestArabicClip(clip) },
-                            modifier = Modifier.weight(1f)
-                        )
+                        if (pair.size == 1) Spacer(Modifier.weight(1f))
                     }
                 }
             }

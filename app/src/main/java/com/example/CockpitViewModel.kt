@@ -1011,12 +1011,48 @@ class CockpitViewModel(application: Application) : AndroidViewModel(application)
     }
 
     // Weather
+    private suspend fun refreshWeatherFor(settingsSnapshot: LauncherSettings) {
+        val connection = connectivity.value
+        val gpsLatitude = connection.gpsLatitude
+        val gpsLongitude = connection.gpsLongitude
+        val useLiveVehicleLocation = settingsSnapshot.weatherUseVehicleLocation &&
+            gpsLatitude != null && gpsLongitude != null
+        val latitude = if (useLiveVehicleLocation) gpsLatitude!! else settingsSnapshot.weatherLat
+        val longitude = if (useLiveVehicleLocation) gpsLongitude!! else settingsSnapshot.weatherLon
+        val locationLabel = if (useLiveVehicleLocation) {
+            when (settingsSnapshot.language) {
+                com.example.model.AppLanguage.AR -> "موقع السيارة"
+                com.example.model.AppLanguage.EN -> "Vehicle location"
+                com.example.model.AppLanguage.FA -> "موقعیت خودرو"
+            }
+        } else {
+            settingsSnapshot.weatherCityLabel
+        }
+        app.weatherRepository.refreshWeather(latitude, longitude, locationLabel)
+    }
+
     fun refreshWeather() {
+        viewModelScope.launch { refreshWeatherFor(settings.value) }
+    }
+
+    fun setWeatherUseVehicleLocation(enabled: Boolean) {
         viewModelScope.launch {
-            val s = settings.value
-            val lat = connectivity.value.gpsLatitude ?: s.weatherLat
-            val lon = connectivity.value.gpsLongitude ?: s.weatherLon
-            app.weatherRepository.refreshWeather(lat, lon, s.weatherCityLabel)
+            app.settingsRepository.update { it.copy(weatherUseVehicleLocation = enabled) }
+            refreshWeatherFor(app.settingsRepository.settingsState.value)
+        }
+    }
+
+    fun selectWeatherCity(cityId: String, latitude: Double, longitude: Double) {
+        viewModelScope.launch {
+            app.settingsRepository.update {
+                it.copy(
+                    weatherUseVehicleLocation = false,
+                    weatherCityLabel = cityId,
+                    weatherLat = latitude,
+                    weatherLon = longitude
+                )
+            }
+            app.weatherRepository.refreshWeather(latitude, longitude, cityId)
         }
     }
 

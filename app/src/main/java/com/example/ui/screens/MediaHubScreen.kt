@@ -190,11 +190,6 @@ fun MediaHubScreen(
         AppLanguage.EN -> "MEDIA CENTER"
         AppLanguage.FA -> "مرکز رسانه"
     }
-    val hubSubtitle = when (lang) {
-        AppLanguage.AR -> "اختر المصدر وتحكم بالتشغيل"
-        AppLanguage.EN -> "Choose a source to play"
-        AppLanguage.FA -> "منبع پخش را انتخاب کنید"
-    }
     val phoneLinkLabel = when (lang) {
         AppLanguage.AR -> "ربط الهاتف"
         AppLanguage.EN -> "Phone link"
@@ -204,11 +199,6 @@ fun MediaHubScreen(
         AppLanguage.AR -> "ضبط الصوت"
         AppLanguage.EN -> "AUDIO CONTROLS"
         AppLanguage.FA -> "تنظیم صدا"
-    }
-    val audioPageSubtitle = when (lang) {
-        AppLanguage.AR -> "تحكم بصوت السيارة"
-        AppLanguage.EN -> "Vehicle audio controls"
-        AppLanguage.FA -> "کنترل صدای خودرو"
     }
     val radioTabLabel = strings.mediaRadio
     val usbTabLabel = strings.mediaUsb
@@ -225,25 +215,19 @@ fun MediaHubScreen(
         verticalArrangement = Arrangement.spacedBy(if (metrics.isCompactHeadUnit) 7.dp else 10.dp)
     ) {
         Row(
-            modifier = Modifier.fillMaxWidth().height(40.dp),
+            modifier = Modifier.fillMaxWidth().height(36.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
-                Text(
-                    text = if (audioPanelVisible) audioPageTitle else hubTitle,
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold,
-                    letterSpacing = 0.3.sp,
-                    maxLines = 1
-                )
-                Text(
-                    text = if (audioPanelVisible) audioPageSubtitle else hubSubtitle,
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1
-                )
-            }
+            Text(
+                text = if (audioPanelVisible) audioPageTitle else hubTitle,
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold,
+                letterSpacing = 0.3.sp,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f)
+            )
             if (audioPanelVisible) {
                 IconButton(
                     onClick = { audioPanelVisible = false },
@@ -461,9 +445,9 @@ private fun RadioTab(
         AppLanguage.FA -> "گیرنده FM"
     }
     val tuneHint = when (lang) {
-        AppLanguage.AR -> "ضبط التردد"
-        AppLanguage.EN -> "FREQUENCY TUNING"
-        AppLanguage.FA -> "تنظیم فرکانس"
+        AppLanguage.AR -> "التردد"
+        AppLanguage.EN -> "FREQUENCY"
+        AppLanguage.FA -> "فرکانس"
     }
     val activateLabel = when (lang) {
         AppLanguage.AR -> "تفعيل الراديو"
@@ -509,9 +493,9 @@ private fun RadioTab(
         AppLanguage.FA -> "ایستگاه‌های محبوب"
     }
     val emptyFavorites = when (lang) {
-        AppLanguage.AR -> "لم تحفظ محطات بعد.\nاضغط «حفظ المحطة» لإضافتها هنا."
-        AppLanguage.EN -> "No saved stations yet.\nUse Save station to add one."
-        AppLanguage.FA -> "هنوز ایستگاهی ذخیره نشده است.\nبرای افزودن، ذخیره را بزنید."
+        AppLanguage.AR -> "لا توجد محطات محفوظة"
+        AppLanguage.EN -> "No saved stations"
+        AppLanguage.FA -> "ایستگاهی ذخیره نشده"
     }
 
     fun tuneBy(delta: Int) {
@@ -994,9 +978,9 @@ private fun UsbTab(
         AppLanguage.FA -> "ریشه USB"
     }
     val chooseTrackLabel = when (lang) {
-        AppLanguage.AR -> "اختر أغنية من القائمة"
-        AppLanguage.EN -> "Choose a song from the list"
-        AppLanguage.FA -> "یک آهنگ از فهرست انتخاب کنید"
+        AppLanguage.AR -> "لم يتم اختيار ملف"
+        AppLanguage.EN -> "No track selected"
+        AppLanguage.FA -> "فایلی انتخاب نشده"
     }
     val noMediaLabel = when {
         mediaState.usbMounted -> when (lang) {
@@ -1361,37 +1345,6 @@ private fun UsbTab(
                             modifier = Modifier.fillMaxWidth()
                         )
 
-                        Text(
-                            text = mediaState.usbTracks.size.toString() + " " + when (lang) {
-                                AppLanguage.AR -> "ملف صوتي"
-                                AppLanguage.EN -> "audio files"
-                                AppLanguage.FA -> "فایل صوتی"
-                            },
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 1,
-                            modifier = Modifier.fillMaxWidth()
-                        )
-                        Text(
-                            text = selectedFolderPath?.let {
-                                val folderLabel = usbFolderChipLabel(it, folderPaths, rootFolderLabel)
-                                when (lang) {
-                                    AppLanguage.AR -> "التنقل ضمن: $folderLabel"
-                                    AppLanguage.EN -> "Next / previous within: $folderLabel"
-                                    AppLanguage.FA -> "پخش در پوشه: $folderLabel"
-                                }
-                            } ?: when (lang) {
-                                AppLanguage.AR -> "التنقل ضمن جميع الملفات"
-                                AppLanguage.EN -> "Next / previous across all files"
-                                AppLanguage.FA -> "پخش میان همه فایل‌ها"
-                            },
-                            style = MaterialTheme.typography.labelSmall,
-                            color = if (selectedFolderPath != null) primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                            fontWeight = if (selectedFolderPath != null) FontWeight.SemiBold else FontWeight.Normal,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.fillMaxWidth()
-                        )
                     }
                 }
             }
@@ -1497,11 +1450,7 @@ private fun BluetoothMusicTab(
             AppLanguage.EN -> "Phone connected; direct controls unavailable."
             AppLanguage.FA -> "تلفن متصل است؛ کنترل مستقیم در دسترس نیست."
         }
-        else -> when (lang) {
-            AppLanguage.AR -> "تحكم بالتشغيل هنا أو افتح مشغل المصنع."
-            AppLanguage.EN -> "Control playback here or use the factory player."
-            AppLanguage.FA -> "از اینجا پخش را کنترل کنید یا پخش‌کننده کارخانه را باز کنید."
-        }
+        else -> null
     }
 
     CockpitGlassCard(
@@ -1586,14 +1535,16 @@ private fun BluetoothMusicTab(
                 modifier = Modifier.fillMaxWidth()
             )
 
-            Text(
-                text = controlsHint,
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.testTag("bt_controls_hint")
-            )
+            controlsHint?.let { hint ->
+                Text(
+                    text = hint,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.testTag("bt_controls_hint")
+                )
+            }
         }
     }
 }
@@ -1605,105 +1556,70 @@ private fun AuxTab(
     strings: CockpitStrings,
     onOpenFactoryAux: () -> Unit
 ) {
-    val compact = LocalCockpitMetrics.current.isCompactHeadUnit
     val active = mediaState.activeSource == MediaSourceType.AUX
-    Row(
-        modifier = Modifier.fillMaxSize(),
-        horizontalArrangement = Arrangement.spacedBy(12.dp)
-    ) {
-        CockpitGlassCard(
-            modifier = Modifier.weight(1.25f).fillMaxHeight(),
-            accentColor = MaterialTheme.colorScheme.secondary,
-            highlighted = active,
-            contentPadding = if (compact) 12.dp else 16.dp
-        ) {
-            Row(
-                modifier = Modifier.fillMaxSize(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(16.dp)
-            ) {
-                Box(
-                    modifier = Modifier
-                        .size(if (compact) 66.dp else 82.dp)
-                        .clip(RoundedCornerShape(20.dp))
-                        .background(MaterialTheme.colorScheme.secondary.copy(alpha = 0.15f)),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(Icons.Filled.MusicNote, null, tint = MaterialTheme.colorScheme.secondary, modifier = Modifier.size(38.dp))
-                }
-                Column(
-                    modifier = Modifier.weight(1f),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    Text(strings.mediaAux, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-                    Text(
-                        text = when (lang) {
-                            AppLanguage.AR -> "مصدر صوت خارجي عبر مدخل AUX في السيارة"
-                            AppLanguage.EN -> "External audio source through the car's AUX input"
-                            AppLanguage.FA -> "منبع صدای خارجی از ورودی AUX خودرو"
-                        },
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    CockpitStatusPill(
-                        label = if (active) {
-                            when (lang) {
-                                AppLanguage.AR -> "المصدر نشط"
-                                AppLanguage.EN -> "Source active"
-                                AppLanguage.FA -> "منبع فعال"
-                            }
-                        } else {
-                            when (lang) {
-                                AppLanguage.AR -> "غير نشط"
-                                AppLanguage.EN -> "Inactive"
-                                AppLanguage.FA -> "غیرفعال"
-                            }
-                        },
-                        color = if (active) CockpitColors.StatusGood else CockpitColors.StatusMuted
-                    )
-                    Button(
-                        onClick = onOpenFactoryAux,
-                        modifier = Modifier.height(40.dp).testTag("aux_open_factory_button")
-                    ) {
-                        Text(
-                            text = when (lang) {
-                                AppLanguage.AR -> "فتح واجهة AUX"
-                                AppLanguage.EN -> "Open AUX"
-                                AppLanguage.FA -> "باز کردن AUX"
-                            },
-                            maxLines = 1
-                        )
-                    }
-                }
-            }
-        }
+    val compact = LocalCockpitMetrics.current.isCompactHeadUnit
+    val activeLabel = when (lang) {
+        AppLanguage.AR -> "نشط"
+        AppLanguage.EN -> "ACTIVE"
+        AppLanguage.FA -> "فعال"
+    }
+    val inactiveLabel = when (lang) {
+        AppLanguage.AR -> "غير نشط"
+        AppLanguage.EN -> "INACTIVE"
+        AppLanguage.FA -> "غیرفعال"
+    }
+    val openAuxLabel = when (lang) {
+        AppLanguage.AR -> "فتح واجهة AUX"
+        AppLanguage.EN -> "Open AUX"
+        AppLanguage.FA -> "باز کردن AUX"
+    }
 
-        CockpitGlassCard(
-            modifier = Modifier.weight(0.75f).fillMaxHeight(),
-            contentPadding = if (compact) 10.dp else 14.dp
+    CockpitGlassCard(
+        modifier = Modifier.fillMaxSize(),
+        accentColor = MaterialTheme.colorScheme.secondary,
+        highlighted = active,
+        contentPadding = if (compact) 12.dp else 16.dp
+    ) {
+        Row(
+            modifier = Modifier.fillMaxSize(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(if (compact) 12.dp else 18.dp)
         ) {
-            Column(
-                modifier = Modifier.fillMaxSize(),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
+            Box(
+                modifier = Modifier
+                    .size(if (compact) 62.dp else 76.dp)
+                    .clip(RoundedCornerShape(18.dp))
+                    .background(MaterialTheme.colorScheme.secondary.copy(alpha = 0.15f)),
+                contentAlignment = Alignment.Center
             ) {
-                CockpitSectionHeader(
-                    title = when (lang) {
-                        AppLanguage.AR -> "طريقة الاستخدام"
-                        AppLanguage.EN -> "How to use"
-                        AppLanguage.FA -> "روش استفاده"
-                    }
+                Icon(
+                    Icons.Filled.MusicNote,
+                    contentDescription = strings.mediaAux,
+                    tint = MaterialTheme.colorScheme.secondary,
+                    modifier = Modifier.size(if (compact) 32.dp else 40.dp)
                 )
+            }
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(7.dp)
+            ) {
                 Text(
-                    text = when (lang) {
-                        AppLanguage.AR -> "وصّل مصدراً بمدخل AUX، ثم اختر AUX من واجهة المصنع."
-                        AppLanguage.EN -> "Connect an AUX source, then select AUX in the factory UI."
-                        AppLanguage.FA -> "منبع را به AUX وصل کنید و سپس AUX را در رابط کارخانه انتخاب کنید."
-                    },
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
+                    strings.mediaAux,
+                    style = MaterialTheme.typography.headlineSmall,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1
                 )
+                CockpitStatusPill(
+                    label = if (active) activeLabel else inactiveLabel,
+                    color = if (active) CockpitColors.StatusGood else CockpitColors.StatusMuted
+                )
+            }
+            Button(
+                onClick = onOpenFactoryAux,
+                modifier = Modifier.height(40.dp).testTag("aux_open_factory_button"),
+                contentPadding = PaddingValues(horizontal = if (compact) 10.dp else 16.dp, vertical = 2.dp)
+            ) {
+                Text(openAuxLabel, maxLines = 1)
             }
         }
     }
@@ -1765,17 +1681,6 @@ private fun VideoTab(
                     }
                     Column(modifier = Modifier.weight(1f)) {
                         Text(strings.videoPlayerLabel, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-                        Text(
-                            text = when (lang) {
-                                AppLanguage.AR -> "تشغيل الفيديو بمشغّل السيارة"
-                                AppLanguage.EN -> "Play video with the car player"
-                                AppLanguage.FA -> "پخش ویدیو با پخش‌کننده خودرو"
-                            },
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
                     }
                 }
                 CockpitStatusPill(
@@ -1805,17 +1710,6 @@ private fun VideoTab(
             ) {
                 Icon(Icons.Filled.MusicNote, null, tint = MaterialTheme.colorScheme.secondary, modifier = Modifier.size(30.dp))
                 Text(strings.pictureViewerLabel, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                Text(
-                    text = when (lang) {
-                        AppLanguage.AR -> "عرض صور الذاكرة"
-                        AppLanguage.EN -> "Browse media pictures"
-                        AppLanguage.FA -> "نمایش تصاویر حافظه"
-                    },
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
                 Spacer(Modifier.weight(1f))
                 OutlinedButton(
                     onClick = onOpenFactoryPicture,

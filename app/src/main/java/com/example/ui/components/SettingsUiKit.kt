@@ -37,6 +37,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.State
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -66,7 +67,9 @@ import androidx.compose.ui.unit.sp
  * group closes the previous group without losing each category's last expanded item.
  */
 data class SettingsAccordionController(
-    val expandedSectionKey: String?,
+    // State is read by every section directly, so it recomposes on each toggle without
+    // depending on SettingsScreen or AnimatedContent to recreate the controller object.
+    val expandedSectionKey: State<String>,
     val onToggle: (String) -> Unit
 )
 
@@ -97,7 +100,7 @@ fun SettingsSectionBlock(
     val bringIntoViewRequester = remember { BringIntoViewRequester() }
     var localExpanded by rememberSaveable(sectionKey) { mutableStateOf(initiallyExpanded) }
     val expanded = if (accordionController != null) {
-        accordionController.expandedSectionKey == sectionKey
+        accordionController.expandedSectionKey.value == sectionKey
     } else {
         localExpanded
     }

@@ -193,10 +193,12 @@ internal fun NavigationAppsSection(
     settings: LauncherSettings,
     navApps: List<AppInfo>,
     hasOverlayPermission: Boolean,
+    hasAccessibilityServiceEnabled: Boolean,
     strings: CockpitStrings,
     onUpdateSettings: ((LauncherSettings) -> LauncherSettings) -> Unit,
     onSetFloatingReturn: (Boolean) -> Unit,
-    onRequestOverlayPermission: () -> Unit
+    onRequestOverlayPermission: () -> Unit,
+    onOpenAccessibilitySettings: () -> Unit
 ) {
     val lang = settings.language
     val primary = MaterialTheme.colorScheme.primary
@@ -282,6 +284,67 @@ internal fun NavigationAppsSection(
                         onClick = onRequestOverlayPermission,
                         tintColor = CockpitColors.StatusWarning
                     )
+                }
+            }
+
+            if (settings.floatingReturnEnabled) {
+                SettingsItemDivider()
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(11.dp))
+                        .background(
+                            (if (hasAccessibilityServiceEnabled) CockpitColors.StatusGood else CockpitColors.StatusWarning)
+                                .copy(alpha = 0.12f)
+                        )
+                        .border(
+                            1.dp,
+                            (if (hasAccessibilityServiceEnabled) CockpitColors.StatusGood else CockpitColors.StatusWarning)
+                                .copy(alpha = 0.42f),
+                            RoundedCornerShape(11.dp)
+                        )
+                        .padding(horizontal = 10.dp, vertical = 8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.Security,
+                        contentDescription = null,
+                        tint = if (hasAccessibilityServiceEnabled) CockpitColors.StatusGood else CockpitColors.StatusWarning,
+                        modifier = Modifier.size(19.dp)
+                    )
+                    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text(
+                            text = when (lang) {
+                                AppLanguage.AR -> if (hasAccessibilityServiceEnabled) "خدمة الرجوع مفعّلة" else "يلزم تفعيل خدمة الرجوع"
+                                AppLanguage.EN -> if (hasAccessibilityServiceEnabled) "Back service enabled" else "Back service required"
+                                AppLanguage.FA -> if (hasAccessibilityServiceEnabled) "سرویس بازگشت فعال است" else "فعال‌سازی سرویس بازگشت لازم است"
+                            },
+                            style = MaterialTheme.typography.bodySmall,
+                            fontWeight = FontWeight.SemiBold,
+                            color = if (hasAccessibilityServiceEnabled) CockpitColors.StatusGood else CockpitColors.StatusWarning
+                        )
+                        Text(
+                            text = when (lang) {
+                                AppLanguage.AR -> "تُستخدم خدمة إمكانية الوصول لتنفيذ الرجوع داخل التطبيقات."
+                                AppLanguage.EN -> "Accessibility is used to send Back inside other apps."
+                                AppLanguage.FA -> "برای اجرای بازگشت در برنامه‌های دیگر از دسترس‌پذیری استفاده می‌شود."
+                            },
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    if (!hasAccessibilityServiceEnabled) {
+                        CockpitContrastOutlinedButton(
+                            text = when (lang) {
+                                AppLanguage.AR -> "تفعيل"
+                                AppLanguage.EN -> "Enable"
+                                AppLanguage.FA -> "فعال‌سازی"
+                            },
+                            onClick = onOpenAccessibilitySettings,
+                            tintColor = CockpitColors.StatusWarning
+                        )
+                    }
                 }
             }
         }

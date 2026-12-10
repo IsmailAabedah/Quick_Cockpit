@@ -94,6 +94,7 @@ fun SettingsScreen(
     currentBrightness: Int,
     hasWriteSettingsPermission: Boolean,
     hasOverlayPermission: Boolean,
+    hasAccessibilityServiceEnabled: Boolean,
     ttsStatus: ArabicTtsStatus,
     strings: CockpitStrings,
     onUpdateSettings: ((LauncherSettings) -> LauncherSettings) -> Unit,
@@ -111,6 +112,7 @@ fun SettingsScreen(
     onTestArabicToneOnly: (ArabicAudioClip) -> Unit,
     onSetFloatingReturn: (Boolean) -> Unit,
     onRequestOverlayPermission: () -> Unit,
+    onOpenAccessibilitySettings: () -> Unit,
     onEmergencyExit: () -> Unit,
     onClearTrips: () -> Unit,
     onClearAlerts: () -> Unit,
@@ -203,7 +205,7 @@ fun SettingsScreen(
             SettingsSearchTarget(label("الأرقام والتقويم والساعة", "Numerals, calendar and clock", "اعداد، تقویم و ساعت"), 3, "language-time", "أرقام عربية تقويم هجري ميلادي 24 ساعة clock calendar"),
             SettingsSearchTarget(label("وحدات القياس", "Measurement units", "واحدهای اندازه‌گیری"), 3, "language-units", "كم ميل BAR PSI فهرنهايت حرارة units"),
             SettingsSearchTarget(label("تطبيق الملاحة", "Navigation app", "برنامه مسیریابی"), 4, "navigation-app", "خرائط ملاحة نيشان تطبيق navigation maps"),
-            SettingsSearchTarget(label("زر العودة العائم", "Floating return button", "دکمه بازگشت شناور"), 4, "navigation-floating-return", "زر عائم صلاحية الظهور فوق التطبيقات overlay"),
+            SettingsSearchTarget(label("زر العودة العائم", "Floating navigation button", "دکمه شناور ناوبری"), 4, "navigation-floating-return", "زر عائم نقرة رجوع ضغط مطول الرئيسية إمكانية الوصول صلاحية الظهور فوق التطبيقات overlay accessibility back home long press"),
             SettingsSearchTarget(label("مصدر عداد المسافات", "Odometer source", "منبع کیلومترشمار"), 5, "vehicle-odometer", "عداد المسافات ICM BCM"),
             SettingsSearchTarget(label("الخصوصية ومواقع الرحلات", "Privacy and trip locations", "حریم خصوصی و موقعیت سفر"), 5, "vehicle-privacy", "GPS مواقع الرحلات حفظ الخصوصية"),
             SettingsSearchTarget(label("سجلات التشخيص", "Diagnostic logs", "گزارش تشخیص"), 5, "vehicle-diagnostics", "تسجيل التشخيص logs diagnostics"),
@@ -551,10 +553,12 @@ fun SettingsScreen(
                             settings = settings,
                             navApps = navApps,
                             hasOverlayPermission = hasOverlayPermission,
+                            hasAccessibilityServiceEnabled = hasAccessibilityServiceEnabled,
                             strings = strings,
                             onUpdateSettings = onUpdateSettings,
                             onSetFloatingReturn = onSetFloatingReturn,
-                            onRequestOverlayPermission = onRequestOverlayPermission
+                            onRequestOverlayPermission = onRequestOverlayPermission,
+                            onOpenAccessibilitySettings = onOpenAccessibilitySettings
                         )
                         else -> VehicleSystemSection(
                             settings = settings,

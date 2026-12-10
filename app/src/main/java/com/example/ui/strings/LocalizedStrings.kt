@@ -919,7 +919,7 @@ object LocalizedStrings {
         favorites = "علاقه‌مندی‌ها",
         factoryShortcuts = "ابزارها و برنامه‌های کارخانه",
         pinnedShortcutsTitle = "برنامه‌های سنجاق‌شده",
-        noPinnedAppsHint = "یک برنامه را سنجاق کنید تا اینجا نمایش داده شود",
+        noPinnedAppsHint = "یک برنامه را سنجاق کنید تا اینجا بیاید",
         settingsAppearance = "ظاهر و چیدمان",
         settingsLanguage = "زبان، واحدها و تقویم",
         settingsMediaAudio = "صدا، رادیو و نمایشگر",

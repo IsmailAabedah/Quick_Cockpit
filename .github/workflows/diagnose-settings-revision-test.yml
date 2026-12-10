@@ -7,6 +7,9 @@ on:
       - "app/src/main/java/com/example/data/SettingsRepository.kt"
       - "app/src/main/java/com/example/QuickCockpitApplication.kt"
       - "app/src/main/java/com/example/CockpitViewModel.kt"
+      - "app/src/main/java/com/example/ui/components/SettingsUiKit.kt"
+      - "app/src/main/java/com/example/ui/screens/SettingsScreen.kt"
+      - "app/src/main/java/com/example/ui/screens/SettingsSectionsPartA.kt"
       - "app/src/test/java/com/example/SettingsRedesignTest.kt"
       - ".github/workflows/diagnose-settings-revision-test.yml"
 
@@ -50,22 +53,24 @@ jobs:
               -dname "CN=Android Debug,O=Android,C=US"
           fi
 
-      - name: Run the ViewModel settings persistence regression test
+      - name: Run targeted ViewModel and accordion UI regression tests
         timeout-minutes: 7
         env:
           JAVA_TOOL_OPTIONS: -Djava.awt.headless=true
         run: |
           set -euo pipefail
-          echo "VIEWMODEL_SETTINGS_PERSISTENCE_TEST_BEGIN"
+          echo "SETTINGS_REGRESSION_TESTS_BEGIN"
           date -u
           if [ -f ./gradlew ]; then
             chmod +x ./gradlew
             ./gradlew :app:testDebugUnitTest \
               --tests 'com.example.SettingsRedesignTest.viewModelSettingsUpdatePublishesDayNightChange' \
+              --tests 'com.example.SettingsRedesignTest.settingsAccordionAndSearchNavigateToTheExactGroup' \
               --stacktrace --console=plain --info
           else
             gradle :app:testDebugUnitTest \
               --tests 'com.example.SettingsRedesignTest.viewModelSettingsUpdatePublishesDayNightChange' \
+              --tests 'com.example.SettingsRedesignTest.settingsAccordionAndSearchNavigateToTheExactGroup' \
               --stacktrace --console=plain --info
           fi
-          echo "VIEWMODEL_SETTINGS_PERSISTENCE_TEST_COMPLETE"
+          echo "SETTINGS_REGRESSION_TESTS_COMPLETE"

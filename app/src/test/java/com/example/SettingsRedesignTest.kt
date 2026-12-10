@@ -200,9 +200,9 @@ class SettingsRedesignTest {
             }
             composeTestRule.onNodeWithTag("day_night_DAY").performScrollTo().assertIsDisplayed()
             composeTestRule.onNodeWithTag("settings_section_display-day-night").performClick()
-            // Assert the accordion's state directly; its exit animation may retain child semantics briefly.
+            // Collapsed content must leave the semantics tree immediately, even while its visual exit animates.
             composeTestRule.waitForIdle()
-            composeTestRule.onNodeWithTag("settings_section_state_display-day-night_collapsed").assertIsDisplayed()
+            composeTestRule.onNodeWithTag("day_night_DAY").assertDoesNotExist()
 
             composeTestRule.onNodeWithTag("settings_search_input").performTextInput("سطوع")
             composeTestRule.onNodeWithTag("settings_search_result_display-brightness").assertIsDisplayed().performClick()

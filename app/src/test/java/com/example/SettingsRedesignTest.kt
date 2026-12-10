@@ -200,7 +200,8 @@ class SettingsRedesignTest {
             }
             composeTestRule.onNodeWithTag("day_night_DAY").performScrollTo().assertIsDisplayed()
             composeTestRule.onNodeWithTag("settings_section_display-day-night").performClick()
-            // Let Compose finish the AnimatedVisibility exit transition before asserting removal.
+            // Advance Compose's animation clock explicitly so the exit transition completes under Robolectric.
+            composeTestRule.mainClock.advanceTimeBy(1_000L)
             composeTestRule.waitForIdle()
             composeTestRule.onNodeWithTag("day_night_DAY").assertDoesNotExist()
 

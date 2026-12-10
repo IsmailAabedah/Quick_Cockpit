@@ -192,8 +192,8 @@ fun MediaHubScreen(
     }
     val hubSubtitle = when (lang) {
         AppLanguage.AR -> "اختر المصدر وتحكم بالتشغيل"
-        AppLanguage.EN -> "Choose a source and control playback"
-        AppLanguage.FA -> "منبع را انتخاب و پخش را کنترل کنید"
+        AppLanguage.EN -> "Choose a source to play"
+        AppLanguage.FA -> "منبع پخش را انتخاب کنید"
     }
     val phoneLinkLabel = when (lang) {
         AppLanguage.AR -> "ربط الهاتف"
@@ -206,9 +206,9 @@ fun MediaHubScreen(
         AppLanguage.FA -> "تنظیم صدا"
     }
     val audioPageSubtitle = when (lang) {
-        AppLanguage.AR -> "تحكم متكامل بصوت السيارة"
-        AppLanguage.EN -> "Vehicle sound and equalizer"
-        AppLanguage.FA -> "کنترل کامل صدای خودرو"
+        AppLanguage.AR -> "تحكم بصوت السيارة"
+        AppLanguage.EN -> "Vehicle audio controls"
+        AppLanguage.FA -> "کنترل صدای خودرو"
     }
     val radioTabLabel = strings.mediaRadio
     val usbTabLabel = strings.mediaUsb
@@ -994,20 +994,20 @@ private fun UsbTab(
         AppLanguage.FA -> "ریشه USB"
     }
     val chooseTrackLabel = when (lang) {
-        AppLanguage.AR -> "اختر أغنية من قائمة الملفات"
-        AppLanguage.EN -> "Choose a song from the file list"
-        AppLanguage.FA -> "یک آهنگ از فهرست فایل‌ها انتخاب کنید"
+        AppLanguage.AR -> "اختر أغنية من القائمة"
+        AppLanguage.EN -> "Choose a song from the list"
+        AppLanguage.FA -> "یک آهنگ از فهرست انتخاب کنید"
     }
     val noMediaLabel = when {
         mediaState.usbMounted -> when (lang) {
-            AppLanguage.AR -> "الذاكرة متصلة، لكن لم تُكتشف ملفات صوتية."
-            AppLanguage.EN -> "USB is connected, but no audio files were found."
-            AppLanguage.FA -> "حافظه متصل است، اما فایل صوتی پیدا نشد."
+            AppLanguage.AR -> "لا توجد ملفات صوتية على USB."
+            AppLanguage.EN -> "No audio files found on USB."
+            AppLanguage.FA -> "فایل صوتی در USB پیدا نشد."
         }
         else -> when (lang) {
-            AppLanguage.AR -> "صل ذاكرة USB لعرض المجلدات والأغاني."
-            AppLanguage.EN -> "Connect a USB drive to browse folders and songs."
-            AppLanguage.FA -> "برای مشاهده پوشه‌ها و آهنگ‌ها، حافظه USB را وصل کنید."
+            AppLanguage.AR -> "وصّل USB لعرض الملفات الصوتية."
+            AppLanguage.EN -> "Connect USB to browse audio files."
+            AppLanguage.FA -> "برای دیدن فایل‌های صوتی، USB را وصل کنید."
         }
     }
     val folderEmptyLabel = when (lang) {
@@ -1478,29 +1478,29 @@ private fun BluetoothMusicTab(
         mediaState.btControlAvailable
     val controlsHint = when {
         mediaState.btConnectionStatus == com.example.model.BluetoothConnectionStatus.UNKNOWN -> when (lang) {
-            AppLanguage.AR -> "تُعطّل الأزرار حتى تتأكد حالة الاتصال."
-            AppLanguage.EN -> "Controls stay disabled until the connection is confirmed."
-            AppLanguage.FA -> "تا زمان تأیید اتصال، کلیدها غیرفعال هستند."
+            AppLanguage.AR -> "تتوقف الأزرار حتى تأكيد الاتصال."
+            AppLanguage.EN -> "Controls stay disabled until connected."
+            AppLanguage.FA -> "کلیدها تا تأیید اتصال غیرفعال‌اند."
         }
         !connected -> when (lang) {
-            AppLanguage.AR -> "تظهر عناصر التحكم عند اتصال الهاتف."
-            AppLanguage.EN -> "Playback controls become available when a phone connects."
-            AppLanguage.FA -> "پس از اتصال تلفن، کلیدهای پخش فعال می‌شوند."
+            AppLanguage.AR -> "تتوفر أزرار التشغيل عند اتصال الهاتف."
+            AppLanguage.EN -> "Controls appear when the phone connects."
+            AppLanguage.FA -> "با اتصال تلفن، کلیدهای پخش فعال می‌شوند."
         }
         !mediaState.btControlProbeComplete -> when (lang) {
-            AppLanguage.AR -> "جارٍ التحقق من قناة التحكم."
-            AppLanguage.EN -> "Checking the control channel."
-            AppLanguage.FA -> "در حال بررسی کانال کنترل."
+            AppLanguage.AR -> "جارٍ فحص قناة التحكم."
+            AppLanguage.EN -> "Checking controls…"
+            AppLanguage.FA -> "در حال بررسی کنترل…"
         }
         !mediaState.btControlAvailable -> when (lang) {
-            AppLanguage.AR -> "الهاتف متصل، لكن قناة التحكم المباشر غير متاحة حالياً."
-            AppLanguage.EN -> "The phone is connected, but direct controls are currently unavailable."
-            AppLanguage.FA -> "تلفن متصل است، اما کنترل مستقیم اکنون در دسترس نیست."
+            AppLanguage.AR -> "الهاتف متصل؛ التحكم المباشر غير متاح."
+            AppLanguage.EN -> "Phone connected; direct controls unavailable."
+            AppLanguage.FA -> "تلفن متصل است؛ کنترل مستقیم در دسترس نیست."
         }
         else -> when (lang) {
-            AppLanguage.AR -> "يمكنك التحكم بالتشغيل من هنا أو فتح مشغل البلوتوث الأصلي."
-            AppLanguage.EN -> "Control playback here or open the factory Bluetooth player."
-            AppLanguage.FA -> "پخش را از اینجا کنترل کنید یا پخش‌کننده اصلی بلوتوث را باز کنید."
+            AppLanguage.AR -> "تحكم بالتشغيل هنا أو افتح مشغل المصنع."
+            AppLanguage.EN -> "Control playback here or use the factory player."
+            AppLanguage.FA -> "از اینجا پخش را کنترل کنید یا پخش‌کننده کارخانه را باز کنید."
         }
     }
 
@@ -1565,7 +1565,7 @@ private fun BluetoothMusicTab(
                         text = connectionTitle,
                         style = MaterialTheme.typography.titleLarge,
                         fontWeight = FontWeight.Bold,
-                        maxLines = 2,
+                        maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.testTag("bt_connection_title")
                     )
@@ -1590,7 +1590,7 @@ private fun BluetoothMusicTab(
                 text = controlsHint,
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 2,
+                maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.testTag("bt_controls_hint")
             )
@@ -1695,12 +1695,14 @@ private fun AuxTab(
                 )
                 Text(
                     text = when (lang) {
-                        AppLanguage.AR -> "وصّل الهاتف أو مشغّل الصوت بمدخل AUX، ثم افتح واجهة المصنع للتحكم بمصدر الإدخال."
-                        AppLanguage.EN -> "Connect a phone or audio player to AUX, then open the factory input screen."
-                        AppLanguage.FA -> "تلفن یا پخش‌کننده را به AUX وصل کنید و سپس صفحه ورودی کارخانه را باز کنید."
+                        AppLanguage.AR -> "وصّل مصدراً بمدخل AUX، ثم اختر AUX من واجهة المصنع."
+                        AppLanguage.EN -> "Connect an AUX source, then select AUX in the factory UI."
+                        AppLanguage.FA -> "منبع را به AUX وصل کنید و سپس AUX را در رابط کارخانه انتخاب کنید."
                     },
                     style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
                 )
             }
         }
@@ -1718,9 +1720,9 @@ private fun VideoTab(
     val compact = LocalCockpitMetrics.current.isCompactHeadUnit
     val canPlay = canOpenMediaVideo(vehicleState)
     val warningText = when (lang) {
-        AppLanguage.AR -> "مشغل الفيديو وعارض الصور متاحان فقط بعد التوقف الكامل، مع تأكيد وضع ناقل الحركة P ووجود بيانات سرعة حية."
-        AppLanguage.EN -> "Video and pictures are available only when fully stopped, with Park selected and live speed data confirmed."
-        AppLanguage.FA -> "پخش ویدیو و تصاویر فقط هنگام توقف کامل، قرار داشتن دنده در P و تأیید داده زنده سرعت در دسترس است."
+        AppLanguage.AR -> "للسلامة: يتاح الفيديو والصور بعد التوقف الكامل، مع وضع P وبيانات سرعة حية."
+        AppLanguage.EN -> "Safety: media requires a full stop, Park (P), and live speed data."
+        AppLanguage.FA -> "برای ایمنی: پخش پس از توقف کامل، دنده P و داده زنده سرعت فعال است."
     }
     val readyLabel = when (lang) {
         AppLanguage.AR -> "متاح والسيارة متوقفة"
@@ -1765,13 +1767,13 @@ private fun VideoTab(
                         Text(strings.videoPlayerLabel, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
                         Text(
                             text = when (lang) {
-                                AppLanguage.AR -> "تشغيل ملفات الفيديو عبر مشغّل السيارة"
-                                AppLanguage.EN -> "Play video files with the car's media player"
-                                AppLanguage.FA -> "پخش فایل‌های ویدیویی با پخش‌کننده خودرو"
+                                AppLanguage.AR -> "تشغيل الفيديو بمشغّل السيارة"
+                                AppLanguage.EN -> "Play video with the car player"
+                                AppLanguage.FA -> "پخش ویدیو با پخش‌کننده خودرو"
                             },
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 2,
+                            maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
                     }
@@ -1805,12 +1807,14 @@ private fun VideoTab(
                 Text(strings.pictureViewerLabel, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                 Text(
                     text = when (lang) {
-                        AppLanguage.AR -> "استعراض الصور الموجودة على ذاكرة السيارة"
-                        AppLanguage.EN -> "Browse pictures stored on connected media"
-                        AppLanguage.FA -> "نمایش تصاویر موجود در حافظه خودرو"
+                        AppLanguage.AR -> "عرض صور الذاكرة"
+                        AppLanguage.EN -> "Browse media pictures"
+                        AppLanguage.FA -> "نمایش تصاویر حافظه"
                     },
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
                 )
                 Spacer(Modifier.weight(1f))
                 OutlinedButton(
@@ -1836,7 +1840,7 @@ private fun VideoTab(
                     style = MaterialTheme.typography.labelMedium,
                     fontWeight = FontWeight.SemiBold,
                     color = CockpitColors.StatusWarning,
-                    maxLines = 3,
+                    maxLines = 2,
                     overflow = TextOverflow.Ellipsis
                 )
             }

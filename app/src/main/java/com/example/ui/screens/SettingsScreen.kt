@@ -610,21 +610,10 @@ private fun HomeCockpitCustomizationCard(
     val activeOrder = remember(settings.homeModuleOrder) {
         settings.homeModuleOrder.split(",").map { it.trim() }.filter { key -> allModules.any { it.first == key } }.distinct()
     }
-    val title = when (lang) {
-        com.example.model.AppLanguage.AR -> "محرر الشاشة الرئيسية"
-        com.example.model.AppLanguage.FA -> "ویرایشگر صفحه اصلی"
-        com.example.model.AppLanguage.EN -> "Home screen editor"
-    }
     Column(
         modifier = Modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(if (compact) 6.dp else 8.dp)
     ) {
-            Text(
-                text = title,
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.onSurface
-            )
             HomeCockpitOption(
                 label = when (lang) {
                     com.example.model.AppLanguage.AR -> "تفعيل التخطيط المخصص"

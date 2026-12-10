@@ -629,6 +629,16 @@ internal fun DisplayAppearanceSection(
                 onCheckedChange = onSetWeatherUseVehicleLocation,
                 switchTestTag = "settings_weather_vehicle_location_switch"
             )
+            CockpitContrastOutlinedButton(
+                text = when (lang) {
+                    AppLanguage.AR -> "تحديث الطقس الآن"
+                    AppLanguage.EN -> "Refresh weather now"
+                    AppLanguage.FA -> "به‌روزرسانی آب‌وهوا"
+                },
+                onClick = onRefreshWeather,
+                icon = Icons.Filled.Cloud,
+                modifier = Modifier.fillMaxWidth()
+            )
             if (!settings.weatherUseVehicleLocation) {
                 SettingsItemDivider()
                 Text(

@@ -117,9 +117,9 @@ internal fun DisplayAppearanceSection(
                 AppLanguage.FA -> "چیدمان صفحه اصلی"
             },
             subtitle = when (lang) {
-                AppLanguage.AR -> "6 أنماط مع معاينة فورية قبل الاعتماد"
-                AppLanguage.EN -> "6 distinct layouts with live preview"
-                AppLanguage.FA -> "۶ طرح متفاوت با پیش‌نمایش زنده"
+                AppLanguage.AR -> "6 أنماط • معاينة فورية"
+                AppLanguage.EN -> "6 layouts • live preview"
+                AppLanguage.FA -> "۶ طرح • پیش‌نمایش زنده"
             },
             icon = Icons.Filled.Dashboard
         ) {
@@ -358,9 +358,9 @@ internal fun DisplayAppearanceSection(
         // 5. Typography, Motion & Home Widgets
         SettingsSectionBlock(
             title = when (lang) {
-                AppLanguage.AR -> "الخطوط والحركة وعناصر الرئيسية"
-                AppLanguage.EN -> "Typography, Motion & Home Cards"
-                AppLanguage.FA -> "قلم، انیمیشن و کارت‌های خانه"
+                AppLanguage.AR -> "الخط والحركة وعناصر الرئيسية"
+                AppLanguage.EN -> "Text, Motion & Home Cards"
+                AppLanguage.FA -> "فونت، حرکت و کارت‌های خانه"
             },
             icon = Icons.Filled.Tune
         ) {
@@ -495,9 +495,9 @@ internal fun DisplayAppearanceSection(
             SettingsItemDivider()
             CockpitSwitchRow(
                 label = when (lang) {
-                    AppLanguage.AR -> "تفعيل ساعة التوقف التلقائية عند الخمول"
-                    AppLanguage.EN -> "Auto Idle Screensaver"
-                    AppLanguage.FA -> "محافظ صفحه خودکار استندبای"
+                    AppLanguage.AR -> "تشغيل ساعة التوقف عند الخمول"
+                    AppLanguage.EN -> "Idle clock when parked"
+                    AppLanguage.FA -> "ساعت توقف هنگام بی‌حرکتی"
                 },
                 checked = settings.screensaverEnabled,
                 onCheckedChange = { v -> onUpdateSettings { it.copy(screensaverEnabled = v) } },
@@ -667,9 +667,9 @@ internal fun MediaPreferencesSection(
             AppLanguage.FA -> "منبع پیش‌فرض رسانه"
         },
         subtitle = when (lang) {
-            AppLanguage.AR -> "حدد المصدر الذي تفضّل فتحه تلقائيًا"
-            AppLanguage.EN -> "Choose which media source opens by default"
-            AppLanguage.FA -> "منبع پیش‌فرض برای باز شدن را انتخاب کنید"
+            AppLanguage.AR -> "اختر مصدر الوسائط الافتراضي"
+            AppLanguage.EN -> "Choose the default media source"
+            AppLanguage.FA -> "منبع پیش‌فرض رسانه را انتخاب کنید"
         },
         badge = mediaSourceLabel(settings.preferredMediaSource, lang),
         icon = Icons.Filled.MusicNote,
@@ -677,14 +677,14 @@ internal fun MediaPreferencesSection(
     ) {
         CockpitSwitchRow(
             label = when (lang) {
-                AppLanguage.AR -> "اكتشاف المصدر النشط تلقائيًا"
-                AppLanguage.EN -> "Automatically detect the active source"
-                AppLanguage.FA -> "تشخیص خودکار منبع فعال"
+                AppLanguage.AR -> "فتح الوسائط على المصدر النشط"
+                AppLanguage.EN -> "Open the active media source"
+                AppLanguage.FA -> "باز کردن منبع فعال رسانه"
             },
             subtitle = when (lang) {
-                AppLanguage.AR -> "يفتح صفحة الوسائط على المصدر المستخدم حاليًا"
-                AppLanguage.EN -> "Opens the media hub on the source currently in use"
-                AppLanguage.FA -> "صفحه رسانه را روی منبع در حال استفاده باز می‌کند"
+                AppLanguage.AR -> "يفتح الوسائط على المصدر المستخدم"
+                AppLanguage.EN -> "Opens the source in use"
+                AppLanguage.FA -> "رسانه را با منبع فعال باز می‌کند"
             },
             checked = settings.autoDetectMediaSource,
             onCheckedChange = { enabled ->

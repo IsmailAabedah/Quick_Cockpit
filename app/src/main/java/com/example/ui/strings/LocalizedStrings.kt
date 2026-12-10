@@ -1098,7 +1098,7 @@ object LocalizedStrings {
             voiceClipsCollapseLabel = "إخفاء مكتبة التجارب الصوتية",
             weatherQuickCitiesLabel = "مدن سريعة",
             confirmResetTitle = "تأكيد إعادة ضبط المشغل",
-            confirmResetBody = "سيتم إرجاع جميع إعدادات المظهر والصوت والتنبيهات إلى القيم الافتراضية دون حذف سجل الصيانة. هل تريد المتابعة؟"
+            confirmResetBody = "ستعود إعدادات المظهر والصوت والتنبيهات للافتراضي، مع بقاء سجل الصيانة. متابعة؟"
         )
         AppLanguage.EN -> SettingsUiStrings(
             settingsDisplayAppearance = "Display & Appearance",
@@ -1116,7 +1116,7 @@ object LocalizedStrings {
             voiceClipsCollapseLabel = "Hide Voice Audition Library",
             weatherQuickCitiesLabel = "Quick Cities",
             confirmResetTitle = "Confirm Launcher Reset",
-            confirmResetBody = "All appearance, audio, and alert settings will return to defaults while keeping maintenance records. Continue?"
+            confirmResetBody = "Appearance, audio and alerts will reset; maintenance records stay. Continue?"
         )
         AppLanguage.FA -> SettingsUiStrings(
             settingsDisplayAppearance = "نمایشگر و ظاهر",
@@ -1134,7 +1134,7 @@ object LocalizedStrings {
             voiceClipsCollapseLabel = "بستن آرشیو تست صدا",
             weatherQuickCitiesLabel = "شهرهای سریع",
             confirmResetTitle = "تایید بازنشانی تنظیمات",
-            confirmResetBody = "تمامی تنظیمات ظاهر، صدا و هشدارها بدون حذف دفترچه سرویس به پیش‌فرض برمی‌گردد. ادامه می‌دهید؟"
+            confirmResetBody = "تنظیمات ظاهر، صدا و هشدارها بازنشانی می‌شوند؛ سوابق سرویس حفظ می‌شوند. ادامه؟"
         )
     }
 }

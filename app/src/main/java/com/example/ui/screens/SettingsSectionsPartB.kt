@@ -370,7 +370,7 @@ internal fun NavigationAppsSection(
                 label = when (lang) {
                     AppLanguage.AR -> "تنبيه نسيان المفتاح أثناء التشغيل"
                     AppLanguage.EN -> "Key reminder while the engine is running"
-                    AppLanguage.FA -> "یادآوری置ماندن ریموت هنگام روشن بودن موتور"
+                    AppLanguage.FA -> "یادآوری ریموت هنگام روشن بودن موتور"
                 },
                 subtitle = when (lang) {
                     AppLanguage.AR -> "تنبيه تجريبي يعتمد على إشارات السيارة."
@@ -459,9 +459,9 @@ internal fun VehicleSystemSection(
             text = {
                 Text(
                     when (lang) {
-                        AppLanguage.AR -> "سيتم استبدال إعدادات اللانشر الحالية بالإعدادات الموجودة في الملف. لن يتم حذف سجل الرحلات أو الوقود أو الصيانة."
-                        AppLanguage.EN -> "Current launcher settings will be replaced. Trips, fuel logs and maintenance records will not be changed."
-                        AppLanguage.FA -> "تنظیمات فعلی جایگزین می‌شود؛ سوابق سفر، سوخت و سرویس حذف نمی‌شوند."
+                        AppLanguage.AR -> "ستُستبدل إعدادات اللانشر بمحتوى الملف. لن تُحذف سجلات الرحلات أو الوقود أو الصيانة."
+                        AppLanguage.EN -> "Current settings will be replaced. Trip, fuel and maintenance records stay unchanged."
+                        AppLanguage.FA -> "تنظیمات فعلی جایگزین می‌شود؛ سوابق سفر، سوخت و سرویس حفظ می‌شوند."
                     }
                 )
             },
@@ -591,9 +591,9 @@ internal fun VehicleSystemSection(
             }
             Text(
                 text = when (lang) {
-                    AppLanguage.AR -> "يُحفظ الملف بصيغة JSON ويمكن وضعه على USB أو الهاتف. النسخة تشمل الإعدادات فقط، ولا تتضمن بيانات الرحلات أو الوقود أو الصيانة."
-                    AppLanguage.EN -> "A portable JSON file can be saved to USB or a phone. It contains settings only, not trip, fuel or maintenance records."
-                    AppLanguage.FA -> "فایل JSON قابل ذخیره روی USB یا تلفن است و فقط تنظیمات را شامل می‌شود."
+                    AppLanguage.AR -> "ملف JSON للإعدادات فقط. احفظه على USB أو الهاتف؛ لا يشمل بيانات الرحلات أو الوقود أو الصيانة."
+                    AppLanguage.EN -> "A JSON file for settings only. Save it to USB or a phone; it excludes trip, fuel and maintenance records."
+                    AppLanguage.FA -> "فایل JSON فقط شامل تنظیمات است؛ آن را روی USB یا تلفن ذخیره کنید."
                 },
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant

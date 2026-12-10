@@ -107,6 +107,7 @@ fun SettingsSectionBlock(
     } else {
         localExpanded
     }
+    val contentIsAvailable = !collapsible || expanded
     LaunchedEffect(expanded) {
         if (collapsible && expanded) bringIntoViewRequester.bringIntoView()
     }
@@ -229,29 +230,28 @@ fun SettingsSectionBlock(
 
         // Content is only composed while expanded, keeping the compact screen short
         AnimatedVisibility(
-            visible = !collapsible || expanded,
+            visible = contentIsAvailable,
+            // Keep exit animation visual, but disable semantics and pointer input on its
+            // retained transition subtree immediately when the parent visibility changes.
+            modifier = Modifier
+                .then(if (contentIsAvailable) Modifier else Modifier.clearAndSetSemantics { })
+                .then(
+                    if (contentIsAvailable) Modifier else Modifier.pointerInput(sectionKey) {
+                        awaitPointerEventScope {
+                            while (true) {
+                                awaitPointerEvent(PointerEventPass.Initial)
+                                    .changes.forEach { it.consume() }
+                            }
+                        }
+                    }
+                ),
             enter = expandVertically() + fadeIn(),
             exit = shrinkVertically() + fadeOut()
         ) {
-            val contentIsAvailable = !collapsible || expanded
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
                     .animateContentSize()
-                    // AnimatedVisibility retains outgoing content for its exit animation.
-                    // Remove it from accessibility/testing semantics immediately when collapsed.
-                    .then(if (contentIsAvailable) Modifier else Modifier.clearAndSetSemantics { })
-                    // Prevent taps on controls that are visually exiting after a collapse.
-                    .then(
-                        if (contentIsAvailable) Modifier else Modifier.pointerInput(sectionKey) {
-                            awaitPointerEventScope {
-                                while (true) {
-                                    awaitPointerEvent(PointerEventPass.Initial)
-                                        .changes.forEach { it.consume() }
-                                }
-                            }
-                        }
-                    )
             ) {
                 // Separated Content Container Card
                 Column(

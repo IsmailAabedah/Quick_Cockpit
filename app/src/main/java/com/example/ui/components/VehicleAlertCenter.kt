@@ -382,7 +382,7 @@ private fun closeLabel(language: AppLanguage): String = when (language) {
 }
 
 private fun centerHint(language: AppLanguage): String = when (language) {
-    AppLanguage.AR -> "اضغط على أي تنبيه لفتح صفحة التفاصيل المرتبطة به."
-    AppLanguage.EN -> "Select an alert to open the related vehicle details."
-    AppLanguage.FA -> "برای مشاهده جزئیات مرتبط، هشدار را انتخاب کنید."
+    AppLanguage.AR -> "اختر تنبيهاً لعرض تفاصيله."
+    AppLanguage.EN -> "Select an alert to view details."
+    AppLanguage.FA -> "برای دیدن جزئیات، هشدار را انتخاب کنید."
 }

@@ -200,7 +200,7 @@ class SettingsRedesignTest {
                     composeTestRule.onAllNodesWithTag("day_night_DAY").fetchSemanticsNodes().isNotEmpty()
             }
             composeTestRule.onNodeWithTag("day_night_DAY").performScrollTo().assertIsDisplayed()
-            composeTestRule.onNodeWithTag("settings_section_display-day-night").performClick()
+            composeTestRule.onNodeWithTag("settings_section_display-day-night").performScrollTo().performClick()
             composeTestRule.waitUntil(timeoutMillis = 5_000L) {
                 Shadows.shadowOf(Looper.getMainLooper()).idle()
                 composeTestRule.onAllNodesWithTag("settings_section_state_display-day-night_collapsed_managed").fetchSemanticsNodes().isNotEmpty()

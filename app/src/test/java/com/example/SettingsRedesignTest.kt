@@ -1,7 +1,6 @@
 package com.example
 
 import android.os.Looper
-import androidx.compose.ui.test.assertDoesNotExist
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
@@ -259,7 +258,10 @@ class SettingsRedesignTest {
             composeTestRule.onNodeWithTag("settings_cat_2").performClick()
             composeTestRule.onNodeWithTag("settings_section_alert-remote-key").performScrollTo().performClick()
 
-            composeTestRule.onNodeWithTag("settings_remote_key_sensitivity_slider").assertDoesNotExist()
+            assertTrue(
+                composeTestRule.onAllNodesWithTag("settings_remote_key_sensitivity_slider")
+                    .fetchSemanticsNodes().isEmpty()
+            )
             composeTestRule.onNodeWithTag("settings_remote_key_alert_switch").performClick()
             composeTestRule.waitUntil(timeoutMillis = 5_000L) {
                 Shadows.shadowOf(Looper.getMainLooper()).idle()

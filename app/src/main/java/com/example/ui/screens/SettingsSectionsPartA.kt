@@ -877,27 +877,27 @@ internal fun AlertsVoiceSection(
             )
             CockpitSwitchRow(
                 label = when (lang) {
-                    AppLanguage.AR -> "تنبيه فرامل اليد أثناء السير"
-                    AppLanguage.EN -> "Handbrake While Moving"
-                    AppLanguage.FA -> "هشدار ترمز دستی در حرکت"
+                    AppLanguage.AR -> "فرامل اليد أثناء السير"
+                    AppLanguage.EN -> "Handbrake while moving"
+                    AppLanguage.FA -> "ترمز دستی هنگام حرکت"
                 },
                 checked = settings.alertHandbrakeEnabled,
                 onCheckedChange = { v -> onUpdateSettings { it.copy(alertHandbrakeEnabled = v) } }
             )
             CockpitSwitchRow(
                 label = when (lang) {
-                    AppLanguage.AR -> "تنبيهات ضغط وحساسات الإطارات"
-                    AppLanguage.EN -> "TPMS Tire Alerts"
-                    AppLanguage.FA -> "هشدار فشار تایرها"
+                    AppLanguage.AR -> "تنبيهات ضغط الإطارات"
+                    AppLanguage.EN -> "TPMS pressure alerts"
+                    AppLanguage.FA -> "هشدار فشار تایر"
                 },
                 checked = settings.alertTpmsEnabled,
                 onCheckedChange = { v -> onUpdateSettings { it.copy(alertTpmsEnabled = v) } }
             )
             CockpitSwitchRow(
                 label = when (lang) {
-                    AppLanguage.AR -> "تنبيه بقاء الأنوار مضاءة"
-                    AppLanguage.EN -> "Lights Left On Alert"
-                    AppLanguage.FA -> "هشدار روشن ماندن چراغ‌ها"
+                    AppLanguage.AR -> "الأنوار ما زالت مضاءة"
+                    AppLanguage.EN -> "Lights left on"
+                    AppLanguage.FA -> "چراغ‌های روشن‌مانده"
                 },
                 checked = settings.alertLightsLeftOnEnabled,
                 onCheckedChange = { v -> onUpdateSettings { it.copy(alertLightsLeftOnEnabled = v) } }

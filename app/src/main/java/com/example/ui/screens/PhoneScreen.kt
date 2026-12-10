@@ -547,9 +547,9 @@ fun PhoneScreen(
                                 )
                                 Text(
                                     tr(
-                                        "${favorites.size} جهة محفوظة على الجهاز",
-                                        "${favorites.size} saved on this device",
-                                        "${favorites.size} مخاطب ذخیره‌شده در دستگاه"
+                                        "${favorites.size} جهة",
+                                        "${favorites.size} favorites",
+                                        "${favorites.size} مخاطب"
                                     ),
                                     style = MaterialTheme.typography.labelSmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -588,9 +588,9 @@ fun PhoneScreen(
                             placeholder = {
                                 Text(
                                     if (tab == PhoneLibraryTab.CONTACTS) {
-                                        tr("بحث في دفتر الأسماء بالاسم أو الرقم", "Search contacts by name or number", "جست‌وجوی مخاطبین با نام یا شماره")
+                                        tr("بحث بالاسم أو الرقم", "Search name or number", "جست‌وجو با نام یا شماره")
                                     } else {
-                                        tr("بحث في سجل المكالمات بالاسم أو الرقم", "Search call history by name or number", "جست‌وجو در سابقه تماس با نام یا شماره")
+                                        tr("بحث في سجل المكالمات", "Search call history", "جست‌وجو در سابقه تماس")
                                     },
                                     style = MaterialTheme.typography.labelSmall,
                                     maxLines = 1
@@ -681,7 +681,7 @@ fun PhoneScreen(
                                             contentAlignment = Alignment.Center
                                         ) {
                                             Text(
-                                                tr("لا توجد مفضلات مطابقة", "No matching saved favorites", "مخاطب برگزیده‌ای پیدا نشد"),
+                                                tr("لا توجد مفضلات مطابقة", "No matching favorites", "مفضّلات مطابقة یافت نشد"),
                                                 textAlign = TextAlign.Center,
                                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                                             )

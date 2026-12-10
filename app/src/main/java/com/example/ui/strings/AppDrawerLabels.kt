@@ -17,27 +17,27 @@ fun appDrawerLabels(language: AppLanguage): AppDrawerLabels = when (language) {
         recentApps = "الأخيرة",
         moreToolsLabel = "أدوات أخرى",
         appOptionsLabel = "خيارات التطبيق",
-        noSearchResultsHint = "لا توجد تطبيقات تطابق عبارة البحث.",
-        noFavoriteAppsHint = "لم تضف أي تطبيق إلى المفضلة بعد.",
-        noRecentAppsHint = "ستظهر التطبيقات هنا بعد تشغيلها.",
-        noMatchingAppsHint = "لا توجد تطبيقات ضمن هذا التصنيف."
+        noSearchResultsHint = "لا توجد نتائج.",
+        noFavoriteAppsHint = "لا توجد تطبيقات مفضلة.",
+        noRecentAppsHint = "لا توجد تطبيقات حديثة.",
+        noMatchingAppsHint = "لا توجد تطبيقات هنا."
     )
     AppLanguage.EN -> AppDrawerLabels(
         recentApps = "Recent",
         moreToolsLabel = "More tools",
         appOptionsLabel = "App options",
-        noSearchResultsHint = "No apps match your search.",
-        noFavoriteAppsHint = "You have not added any favorite apps yet.",
-        noRecentAppsHint = "Apps will appear here after you launch them.",
-        noMatchingAppsHint = "There are no apps in this category."
+        noSearchResultsHint = "No results.",
+        noFavoriteAppsHint = "No favorite apps.",
+        noRecentAppsHint = "No recent apps.",
+        noMatchingAppsHint = "No apps here."
     )
     AppLanguage.FA -> AppDrawerLabels(
         recentApps = "اخیر",
         moreToolsLabel = "ابزارهای بیشتر",
         appOptionsLabel = "گزینه‌های برنامه",
-        noSearchResultsHint = "برنامه‌ای با عبارت جست‌وجوشده پیدا نشد.",
-        noFavoriteAppsHint = "هنوز برنامه‌ای به علاقه‌مندی‌ها اضافه نکرده‌اید.",
-        noRecentAppsHint = "برنامه‌ها پس از نخستین اجرا در این بخش نمایش داده می‌شوند.",
-        noMatchingAppsHint = "برنامه‌ای در این دسته‌بندی وجود ندارد."
+        noSearchResultsHint = "نتیجه‌ای پیدا نشد.",
+        noFavoriteAppsHint = "برنامه‌ای در علاقه‌مندی‌ها نیست.",
+        noRecentAppsHint = "برنامه اخیری وجود ندارد.",
+        noMatchingAppsHint = "برنامه‌ای در این دسته نیست."
     )
 }

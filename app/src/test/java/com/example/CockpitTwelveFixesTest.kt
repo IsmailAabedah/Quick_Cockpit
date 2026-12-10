@@ -476,6 +476,11 @@ class CockpitTwelveFixesTest {
             composeTestRule.onNodeWithTag("settings_search_input").performTextReplacement("voice")
             composeTestRule.waitUntil(timeoutMillis = 5_000L) {
                 Shadows.shadowOf(Looper.getMainLooper()).idle()
+                composeTestRule.onAllNodesWithTag("settings_search_result_alert-voice-engine").fetchSemanticsNodes().isNotEmpty()
+            }
+            composeTestRule.onNodeWithTag("settings_search_result_alert-voice-engine").performClick()
+            composeTestRule.waitUntil(timeoutMillis = 5_000L) {
+                Shadows.shadowOf(Looper.getMainLooper()).idle()
                 composeTestRule.onAllNodesWithTag("alert_voice_male_chip").fetchSemanticsNodes().isNotEmpty()
             }
             composeTestRule.onNodeWithTag("alert_voice_female_chip").performScrollTo().assertIsDisplayed()

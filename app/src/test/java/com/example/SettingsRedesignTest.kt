@@ -194,7 +194,11 @@ class SettingsRedesignTest {
 
             composeTestRule.onNodeWithTag("settings_section_display-home-editor").assertIsDisplayed()
             composeTestRule.onNodeWithTag("settings_section_display-day-night").performScrollTo().performClick()
-            composeTestRule.onNodeWithTag("day_night_DAY").assertIsDisplayed()
+            composeTestRule.waitUntil(timeoutMillis = 5_000L) {
+                Shadows.shadowOf(Looper.getMainLooper()).idle()
+                composeTestRule.onAllNodesWithTag("day_night_DAY").fetchSemanticsNodes().isNotEmpty()
+            }
+            composeTestRule.onNodeWithTag("day_night_DAY").performScrollTo().assertIsDisplayed()
             composeTestRule.onNodeWithTag("settings_section_display-day-night").performClick()
             composeTestRule.waitUntil(timeoutMillis = 5_000L) {
                 Shadows.shadowOf(Looper.getMainLooper()).idle()
@@ -203,6 +207,10 @@ class SettingsRedesignTest {
 
             composeTestRule.onNodeWithTag("settings_search_input").performTextInput("سطوع")
             composeTestRule.onNodeWithTag("settings_search_result_display-brightness").assertIsDisplayed().performClick()
+            composeTestRule.waitUntil(timeoutMillis = 5_000L) {
+                Shadows.shadowOf(Looper.getMainLooper()).idle()
+                composeTestRule.onAllNodesWithTag("settings_screen_brightness_slider").fetchSemanticsNodes().isNotEmpty()
+            }
             composeTestRule.onNodeWithTag("settings_section_display-brightness").assertIsDisplayed()
             composeTestRule.onNodeWithTag("settings_screen_brightness_slider").performScrollTo().assertIsDisplayed()
         } finally {

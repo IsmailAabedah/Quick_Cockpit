@@ -130,6 +130,7 @@ class SettingsRepository(
         val SCREENSAVER_VEHICLE_INFO = booleanPreferencesKey("screensaver_vehicle_info")
         val SCREENSAVER_MEDIA_INFO = booleanPreferencesKey("screensaver_media_info")
         val SCREENSAVER_WEATHER_INFO = booleanPreferencesKey("screensaver_weather_info")
+        val WEATHER_USE_VEHICLE_LOCATION = booleanPreferencesKey("weather_use_vehicle_location")
         val WEATHER_CITY = stringPreferencesKey("weather_city")
         val WEATHER_LAT = doublePreferencesKey("weather_lat")
         val WEATHER_LON = doublePreferencesKey("weather_lon")
@@ -254,6 +255,7 @@ class SettingsRepository(
         screensaverShowVehicleInfo = p[Keys.SCREENSAVER_VEHICLE_INFO] ?: true,
         screensaverShowMediaInfo = p[Keys.SCREENSAVER_MEDIA_INFO] ?: true,
         screensaverShowWeatherInfo = p[Keys.SCREENSAVER_WEATHER_INFO] ?: true,
+        weatherUseVehicleLocation = p[Keys.WEATHER_USE_VEHICLE_LOCATION] ?: true,
         weatherCityLabel = p[Keys.WEATHER_CITY] ?: "Tehran",
         weatherLat = p[Keys.WEATHER_LAT] ?: 35.6892,
         weatherLon = p[Keys.WEATHER_LON] ?: 51.3890,
@@ -388,6 +390,7 @@ class SettingsRepository(
             prefs[Keys.SCREENSAVER_VEHICLE_INFO] = next.screensaverShowVehicleInfo
             prefs[Keys.SCREENSAVER_MEDIA_INFO] = next.screensaverShowMediaInfo
             prefs[Keys.SCREENSAVER_WEATHER_INFO] = next.screensaverShowWeatherInfo
+            prefs[Keys.WEATHER_USE_VEHICLE_LOCATION] = next.weatherUseVehicleLocation
             prefs[Keys.WEATHER_CITY] = next.weatherCityLabel
             prefs[Keys.WEATHER_LAT] = next.weatherLat
             prefs[Keys.WEATHER_LON] = next.weatherLon

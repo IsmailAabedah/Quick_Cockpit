@@ -184,6 +184,7 @@ data class LauncherSettings(
     val screensaverShowVehicleInfo: Boolean = true,
     val screensaverShowMediaInfo: Boolean = true,
     val screensaverShowWeatherInfo: Boolean = true,
+    val weatherUseVehicleLocation: Boolean = true,
     val weatherCityLabel: String = "Tehran",
     val weatherLat: Double = 35.6892,
     val weatherLon: Double = 51.3890,

@@ -40,6 +40,24 @@ class LauncherCopyCompactnessTest {
     }
 
     @Test
+    fun settingsCategoryTitlesRemainCompleteAndCompactInEveryLanguage() {
+        listOf(AppLanguage.AR, AppLanguage.EN, AppLanguage.FA).forEach { language ->
+            val settings = LocalizedStrings.settings(language)
+            listOf(
+                settings.settingsDisplayAppearance,
+                settings.settingsAudioMedia,
+                settings.settingsLanguageWeather,
+                settings.settingsNavigationApps,
+                settings.settingsVehicleSystem
+            ).forEach { title ->
+                assertTrue("Settings category title is blank ($language)", title.isNotBlank())
+                assertTrue("Settings category title contains an ellipsis ($language): $title", !title.contains("…") && !title.contains("..."))
+                assertAtMost("Settings category title ($language)", title, 32)
+            }
+        }
+    }
+
+    @Test
     fun recordedAlertClipsKeepBothVoiceResourcesAndSpokenCopy() {
         assertTrue("The voice clip catalog must not be empty", ArabicAudioClip.entries.isNotEmpty())
 

@@ -454,7 +454,7 @@ object LocalizedStrings {
         dragToRotateHint = "اسحب لتدوير السيارة • اضغط للتفاصيل",
         openVehicleDetailsBtn = "تفاصيل المركبة",
         floatingReturnLabel = "زر التنقل العائم",
-        floatingReturnHint = "نقرة: رجوع. مطوّل: الرئيسية."
+        floatingReturnHint = "نقرة: رجوع. مطوّل: الرئيسية.",
         toastLayoutApplied = "تم تطبيق التصميم بنجاح",
         toastAudioRestored = "تمت استعادة إعدادات الصوت",
         toastAudioUnavailable = "تعذر استعادة إعدادات الصوت",
@@ -725,7 +725,7 @@ object LocalizedStrings {
         dragToRotateHint = "Drag to rotate • Tap for details",
         openVehicleDetailsBtn = "Vehicle Details",
         floatingReturnLabel = "Floating Navigation Button",
-        floatingReturnHint = "Tap: Back. Hold: Home."
+        floatingReturnHint = "Tap: Back. Hold: Home.",
         toastLayoutApplied = "Dashboard layout applied",
         toastAudioRestored = "Audio settings restored",
         toastAudioUnavailable = "Audio restore unavailable",
@@ -996,7 +996,7 @@ object LocalizedStrings {
         dragToRotateHint = "برای چرخش بکشید • جزئیات",
         openVehicleDetailsBtn = "جزئیات خودرو",
         floatingReturnLabel = "دکمه شناور ناوبری",
-        floatingReturnHint = "لمس: بازگشت. نگه‌داشتن: خانه."
+        floatingReturnHint = "لمس: بازگشت. نگه‌داشتن: خانه.",
         toastLayoutApplied = "چیدمان با موفقیت اعمال شد",
         toastAudioRestored = "تنظیمات صدا بازیابی شد",
         toastAudioUnavailable = "بازیابی صدا در دسترس نیست",

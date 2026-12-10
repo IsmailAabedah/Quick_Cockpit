@@ -670,11 +670,6 @@ private fun FuelLogTab(
         AppLanguage.EN -> "No refills recorded yet"
         AppLanguage.FA -> "هنوز سوخت‌گیری ثبت نشده است"
     }
-    val emptyHistoryDescription = when (lang) {
-        AppLanguage.AR -> "أضف تعبئة لبدء متابعة الاستهلاك."
-        AppLanguage.EN -> "Add a refill to start tracking consumption."
-        AppLanguage.FA -> "برای پیگیری مصرف، یک سوخت‌گیری ثبت کنید."
-    }
     val historyTitle = when (lang) {
         AppLanguage.AR -> "سجل التعبئة"
         AppLanguage.EN -> "Refill history"
@@ -767,25 +762,14 @@ private fun FuelLogTab(
                         },
                         badge = formattedCount
                     )
-                    Text(
-                        text = when {
-                            showAddForm -> when (lang) {
-                                AppLanguage.AR -> "أدخل بيانات التعبئة؛ التاريخ والوقت تلقائيان."
-                                AppLanguage.EN -> "Enter refill details; date and time are automatic."
-                                AppLanguage.FA -> "اطلاعات سوخت‌گیری را وارد کنید؛ تاریخ و زمان خودکار است."
-                            }
-                            selectedPane == 0 -> newestFirstLabel
-                            else -> when (lang) {
-                                AppLanguage.AR -> "اختر الفترة لمراجعة متوسط الاستهلاك"
-                                AppLanguage.EN -> "Choose a period to review consumption"
-                                AppLanguage.FA -> "برای بررسی مصرف، بازه را انتخاب کنید"
-                            }
-                        },
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
+                    if (!showAddForm && selectedPane == 0) {
+                        Text(
+                            newestFirstLabel,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1
+                        )
+                    }
                 }
 
                 if (showAddForm) {
@@ -1003,25 +987,6 @@ private fun FuelLogTab(
                         modifier = Modifier.fillMaxSize(),
                         verticalArrangement = Arrangement.spacedBy(5.dp)
                     ) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween
-                        ) {
-                            Text(
-                                historyTitle,
-                                style = MaterialTheme.typography.titleSmall,
-                                fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.onSurface
-                            )
-                            Text(
-                                formattedCount,
-                                style = MaterialTheme.typography.labelMedium,
-                                color = MaterialTheme.colorScheme.primary,
-                                fontWeight = FontWeight.Bold
-                            )
-                        }
-
                         if (sortedFuelLogs.isEmpty()) {
                             Box(
                                 modifier = Modifier.weight(1f).fillMaxWidth().testTag("fuel_history_empty_state"),
@@ -1041,13 +1006,6 @@ private fun FuelLogTab(
                                         emptyHistoryTitle,
                                         style = MaterialTheme.typography.titleSmall,
                                         fontWeight = FontWeight.Bold
-                                    )
-                                    Text(
-                                        emptyHistoryDescription,
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        maxLines = 2,
-                                        overflow = TextOverflow.Ellipsis
                                     )
                                 }
                             }

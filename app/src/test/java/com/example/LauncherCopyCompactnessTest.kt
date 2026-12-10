@@ -7,7 +7,6 @@ import com.example.ui.strings.LocalizedStrings
 import com.example.ui.strings.NavigationUiStrings
 import com.example.ui.strings.appDrawerLabels
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 

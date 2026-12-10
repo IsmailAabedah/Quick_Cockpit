@@ -479,13 +479,15 @@ fun VehicleDetailsScreen(
                             } ?: "--"
                             Text(
                                 text = when (lang) {
-                                    AppLanguage.AR -> "اختلاف بين العدادين: ICM $icmValue · BCM $bcmValue"
-                                    AppLanguage.EN -> "Odometer mismatch: ICM $icmValue · BCM $bcmValue"
-                                    AppLanguage.FA -> "اختلاف کیلومترشمار: ICM $icmValue · BCM $bcmValue"
+                                    AppLanguage.AR -> "اختلاف العدادين: ICM $icmValue • BCM $bcmValue"
+                                    AppLanguage.EN -> "Mismatch: ICM $icmValue • BCM $bcmValue"
+                                    AppLanguage.FA -> "اختلاف: ICM $icmValue • BCM $bcmValue"
                                 },
                                 color = CockpitColors.StatusWarning,
                                 style = MaterialTheme.typography.labelMedium,
                                 fontWeight = FontWeight.SemiBold,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
                                 modifier = Modifier.testTag("vehicle_odometer_mismatch")
                             )
                         }
@@ -546,25 +548,27 @@ fun VehicleDetailsScreen(
                     } else {
                         val tpmsSummary = when {
                             warningCount > 0 -> when (lang) {
-                                AppLanguage.AR -> "تحتاج بعض الإطارات إلى الانتباه"
-                                AppLanguage.EN -> "One or more tyres need attention"
-                                AppLanguage.FA -> "برخی از تایرها نیاز به بررسی دارند"
+                                AppLanguage.AR -> "بعض الإطارات تحتاج إلى فحص"
+                                AppLanguage.EN -> "Check one or more tyres"
+                                AppLanguage.FA -> "برخی تایرها را بررسی کنید"
                             }
                             readyLiveCount == 4 -> when (lang) {
-                                AppLanguage.AR -> "قراءات الضغط والحرارة مباشرة للإطارات الأربعة"
-                                AppLanguage.EN -> "Live pressure and temperature from all four tyres"
-                                AppLanguage.FA -> "فشار و دمای هر چهار تایر به‌روز است"
+                                AppLanguage.AR -> "ضغط وحرارة الإطارات الأربعة مباشرة"
+                                AppLanguage.EN -> "Live pressure and temperature • 4 tyres"
+                                AppLanguage.FA -> "فشار و دمای هر ۴ تایر به‌روز است"
                             }
                             else -> when (lang) {
-                                AppLanguage.AR -> "القراءات المتاحة: ${wheels.count { it.pressureBar != null }} من 4"
-                                AppLanguage.EN -> "Available readings: ${wheels.count { it.pressureBar != null }} of 4"
-                                AppLanguage.FA -> "داده‌های موجود: ${wheels.count { it.pressureBar != null }} از ۴"
+                                AppLanguage.AR -> "قراءات متاحة: ${wheels.count { it.pressureBar != null }}/4"
+                                AppLanguage.EN -> "Readings: ${wheels.count { it.pressureBar != null }}/4"
+                                AppLanguage.FA -> "داده: ${wheels.count { it.pressureBar != null }}/۴"
                             }
                         }
                         Text(
                             tpmsSummary,
                             color = if (warningCount > 0) CockpitColors.StatusWarning else MaterialTheme.colorScheme.onSurfaceVariant,
-                            style = MaterialTheme.typography.labelSmall
+                            style = MaterialTheme.typography.labelSmall,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
                         Spacer(Modifier.height(5.dp))
                         val fl = vehicleState.tpms.wheels.firstOrNull { it.position == WheelPosition.FL }

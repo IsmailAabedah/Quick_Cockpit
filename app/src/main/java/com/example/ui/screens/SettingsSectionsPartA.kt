@@ -666,11 +666,6 @@ internal fun MediaPreferencesSection(
             AppLanguage.EN -> "DEFAULT MEDIA SOURCE"
             AppLanguage.FA -> "منبع پیش‌فرض رسانه"
         },
-        subtitle = when (lang) {
-            AppLanguage.AR -> "اختر مصدر الوسائط الافتراضي"
-            AppLanguage.EN -> "Choose the default media source"
-            AppLanguage.FA -> "منبع پیش‌فرض رسانه را انتخاب کنید"
-        },
         badge = mediaSourceLabel(settings.preferredMediaSource, lang),
         icon = Icons.Filled.MusicNote,
         modifier = Modifier.testTag("settings_media_preferences_section")
@@ -680,11 +675,6 @@ internal fun MediaPreferencesSection(
                 AppLanguage.AR -> "فتح الوسائط على المصدر النشط"
                 AppLanguage.EN -> "Open the active media source"
                 AppLanguage.FA -> "باز کردن منبع فعال رسانه"
-            },
-            subtitle = when (lang) {
-                AppLanguage.AR -> "يفتح الوسائط على المصدر المستخدم"
-                AppLanguage.EN -> "Opens the source in use"
-                AppLanguage.FA -> "رسانه را با منبع فعال باز می‌کند"
             },
             checked = settings.autoDetectMediaSource,
             onCheckedChange = { enabled ->
@@ -946,7 +936,11 @@ internal fun AlertsVoiceSection(
             accentColor = CockpitColors.StatusWarning
         ) {
             CockpitSwitchRow(
-                label = strings.dangerAlertsTitle,
+                label = when (lang) {
+                    AppLanguage.AR -> "تفعيل المراقبة"
+                    AppLanguage.EN -> "Enable monitoring"
+                    AppLanguage.FA -> "فعال‌سازی پایش"
+                },
                 checked = settings.dangerAlertsEnabled,
                 onCheckedChange = { v -> onUpdateSettings { it.copy(dangerAlertsEnabled = v) } },
                 accentColor = CockpitColors.StatusWarning

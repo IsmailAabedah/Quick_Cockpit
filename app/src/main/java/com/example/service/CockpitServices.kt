@@ -1,6 +1,8 @@
 package com.example.service
 
 import android.accessibilityservice.AccessibilityService
+import android.animation.Animator
+import android.animation.AnimatorListenerAdapter
 import android.animation.ValueAnimator
 import android.annotation.SuppressLint
 import android.app.Notification
@@ -12,15 +14,18 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.ColorFilter
+import android.graphics.Paint
 import android.graphics.PixelFormat
+import android.graphics.RectF
+import android.graphics.drawable.Drawable
 import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.LayerDrawable
 import android.hardware.usb.UsbManager
 import android.os.Build
-import android.os.Handler
 import android.os.IBinder
-import android.os.Looper
 import android.provider.Settings
 import android.service.notification.NotificationListenerService
 import android.view.Gravity
@@ -31,6 +36,7 @@ import android.view.ViewConfiguration
 import android.view.WindowManager
 import android.view.accessibility.AccessibilityEvent
 import android.view.animation.DecelerateInterpolator
+import android.view.animation.LinearInterpolator
 import android.widget.ImageView
 import android.widget.Toast
 import androidx.core.content.ContextCompat
@@ -238,6 +244,57 @@ object FloatingReturnController {
     }
 }
 
+/**
+ * Thin circular hold indicator drawn over the floating button while a long press is being
+ * recognized. Progress is reset immediately when the gesture is cancelled or becomes a drag.
+ */
+private class FloatingHoldProgressDrawable(
+    strokeWidthPx: Float,
+    color: Int
+) : Drawable() {
+    private val boundsRect = RectF()
+    private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE
+        strokeCap = Paint.Cap.ROUND
+        strokeWidth = strokeWidthPx.coerceAtLeast(1f)
+        this.color = color
+    }
+
+    var progress: Float = 0f
+        set(value) {
+            field = value.coerceIn(0f, 1f)
+            invalidateSelf()
+        }
+
+    override fun draw(canvas: Canvas) {
+        if (progress <= 0f) return
+        val bounds = bounds
+        val inset = paint.strokeWidth / 2f + 2f
+        boundsRect.set(
+            bounds.left + inset,
+            bounds.top + inset,
+            bounds.right - inset,
+            bounds.bottom - inset
+        )
+        if (boundsRect.width() > 0f && boundsRect.height() > 0f) {
+            canvas.drawArc(boundsRect, -90f, progress * 360f, false, paint)
+        }
+    }
+
+    override fun setAlpha(alpha: Int) {
+        paint.alpha = alpha
+        invalidateSelf()
+    }
+
+    override fun setColorFilter(colorFilter: ColorFilter?) {
+        paint.colorFilter = colorFilter
+        invalidateSelf()
+    }
+
+    @Deprecated("Deprecated in Android graphics API")
+    override fun getOpacity(): Int = PixelFormat.TRANSLUCENT
+}
+
 internal enum class FloatingReturnGestureOutcome {
     NONE,
     TAP,
@@ -321,10 +378,10 @@ class FloatingReturnService : Service() {
     }
 
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
-    private val mainHandler = Handler(Looper.getMainLooper())
     private var debounceJob: Job? = null
     private var snapAnimator: ValueAnimator? = null
-    private var longPressRunnable: Runnable? = null
+    private var holdProgressAnimator: ValueAnimator? = null
+    private var holdProgressDrawable: FloatingHoldProgressDrawable? = null
     private var gestureTracker: FloatingReturnGestureTracker? = null
     private var activePointerId: Int = MotionEvent.INVALID_POINTER_ID
     private var gestureDownRawX = 0f
@@ -359,8 +416,15 @@ class FloatingReturnService : Service() {
             ViewConfiguration.get(this).scaledTouchSlop.toFloat()
         )
 
+        val holdProgress = FloatingHoldProgressDrawable(
+            strokeWidthPx = 2f * density,
+            color = Color.WHITE
+        )
+        holdProgressDrawable = holdProgress
+
         val img = ImageView(this).apply {
             setImageDrawable(createFloatingNavigationGlyph(density))
+            setForeground(holdProgress)
             background = pillBg
             alpha = 0.92f
             setPadding(padPx, padPx, padPx, padPx)
@@ -516,28 +580,44 @@ class FloatingReturnService : Service() {
 
     private fun scheduleLongPress(view: ImageView) {
         cancelPendingLongPress()
-        val task = Runnable {
-            if (gestureTracker?.triggerLongPress() == true) {
-                view.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
-                view.animate().cancel()
-                view.animate()
-                    .scaleX(0.90f)
-                    .scaleY(0.90f)
-                    .setDuration(110L)
-                    .withEndAction {
-                        view.animate().scaleX(1f).scaleY(1f).setDuration(100L).start()
-                    }
-                    .start()
-                returnToLauncher()
+        val animator = ValueAnimator.ofFloat(0f, 1f).apply {
+            duration = ViewConfiguration.getLongPressTimeout().toLong()
+            interpolator = LinearInterpolator()
+            addUpdateListener { animation ->
+                holdProgressDrawable?.progress = animation.animatedValue as Float
             }
+            addListener(object : AnimatorListenerAdapter() {
+                override fun onAnimationEnd(animation: Animator) {
+                    // cancel() also dispatches onAnimationEnd; identity prevents a cancelled
+                    // gesture from being mistaken for a completed long press.
+                    if (holdProgressAnimator !== animation) return
+                    holdProgressAnimator = null
+                    holdProgressDrawable?.progress = 0f
+                    if (gestureTracker?.triggerLongPress() == true) {
+                        view.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+                        view.animate().cancel()
+                        view.animate()
+                            .scaleX(0.90f)
+                            .scaleY(0.90f)
+                            .setDuration(110L)
+                            .withEndAction {
+                                view.animate().scaleX(1f).scaleY(1f).setDuration(100L).start()
+                            }
+                            .start()
+                        returnToLauncher()
+                    }
+                }
+            })
         }
-        longPressRunnable = task
-        mainHandler.postDelayed(task, ViewConfiguration.getLongPressTimeout().toLong())
+        holdProgressAnimator = animator
+        animator.start()
     }
 
     private fun cancelPendingLongPress() {
-        longPressRunnable?.let(mainHandler::removeCallbacks)
-        longPressRunnable = null
+        val animator = holdProgressAnimator
+        holdProgressAnimator = null
+        animator?.cancel()
+        holdProgressDrawable?.progress = 0f
     }
 
     private fun cancelTouchGesture(view: ImageView) {
@@ -655,7 +735,8 @@ class FloatingReturnService : Service() {
         debounceJob?.cancel()
         cancelPendingLongPress()
         gestureTracker?.cancel()
-        mainHandler.removeCallbacksAndMessages(null)
+        holdProgressDrawable?.progress = 0f
+        holdProgressDrawable = null
         snapAnimator?.cancel()
         serviceScope.cancel()
         try {

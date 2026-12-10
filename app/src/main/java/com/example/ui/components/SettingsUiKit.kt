@@ -53,6 +53,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.awaitPointerEvent
+import androidx.compose.ui.input.pointer.awaitPointerEventScope
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -204,7 +209,6 @@ fun SettingsSectionBlock(
                         tint = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier
                             .size(20.dp)
-                            .testTag("settings_section_state_${sectionKey}_${if (expanded) "expanded" else "collapsed"}")
                     )
                 }
             }
@@ -231,10 +235,25 @@ fun SettingsSectionBlock(
             enter = expandVertically() + fadeIn(),
             exit = shrinkVertically() + fadeOut()
         ) {
+            val contentIsAvailable = !collapsible || expanded
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
                     .animateContentSize()
+                    // AnimatedVisibility retains outgoing content for its exit animation.
+                    // Remove it from accessibility/testing semantics immediately when collapsed.
+                    .then(if (contentIsAvailable) Modifier else Modifier.clearAndSetSemantics { })
+                    // Prevent taps on controls that are visually exiting after a collapse.
+                    .then(
+                        if (contentIsAvailable) Modifier else Modifier.pointerInput(sectionKey) {
+                            awaitPointerEventScope {
+                                while (true) {
+                                    awaitPointerEvent(PointerEventPass.Initial)
+                                        .changes.forEach { it.consume() }
+                                }
+                            }
+                        }
+                    )
             ) {
                 // Separated Content Container Card
                 Column(

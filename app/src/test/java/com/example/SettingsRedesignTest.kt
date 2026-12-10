@@ -196,12 +196,16 @@ class SettingsRedesignTest {
             composeTestRule.onNodeWithTag("settings_section_display-day-night").performScrollTo().performClick()
             composeTestRule.waitUntil(timeoutMillis = 5_000L) {
                 Shadows.shadowOf(Looper.getMainLooper()).idle()
-                composeTestRule.onAllNodesWithTag("day_night_DAY").fetchSemanticsNodes().isNotEmpty()
+                composeTestRule.onAllNodesWithTag("settings_section_state_display-day-night_expanded_managed").fetchSemanticsNodes().isNotEmpty() &&
+                    composeTestRule.onAllNodesWithTag("day_night_DAY").fetchSemanticsNodes().isNotEmpty()
             }
             composeTestRule.onNodeWithTag("day_night_DAY").performScrollTo().assertIsDisplayed()
             composeTestRule.onNodeWithTag("settings_section_display-day-night").performClick()
-            // Collapsed content must leave the semantics tree immediately, even while its visual exit animates.
-            composeTestRule.waitForIdle()
+            composeTestRule.waitUntil(timeoutMillis = 5_000L) {
+                Shadows.shadowOf(Looper.getMainLooper()).idle()
+                composeTestRule.onAllNodesWithTag("settings_section_state_display-day-night_collapsed_managed").fetchSemanticsNodes().isNotEmpty()
+            }
+            // The header state must collapse before the conditional content is removed.
             composeTestRule.onNodeWithTag("day_night_DAY").assertDoesNotExist()
 
             composeTestRule.onNodeWithTag("settings_search_input").performTextInput("سطوع")

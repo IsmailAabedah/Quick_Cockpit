@@ -424,9 +424,9 @@ private fun HomeCockpitCustomizationCard(
         com.example.model.AppLanguage.EN -> "Home screen editor"
     }
     val description = when (lang) {
-        com.example.model.AppLanguage.AR -> "أنشئ تخطيطك الخاص بعيداً عن القوالب الجاهزة. اختر العناصر ورتّب ظهورها، وسيتكيّف حجمها مع مساحة الشاشة المتاحة."
-        com.example.model.AppLanguage.FA -> "چیدمان دلخواه خود را بسازید؛ اجزا را انتخاب و مرتب کنید تا با اندازه نمایشگر سازگار شوند."
-        com.example.model.AppLanguage.EN -> "Build your own layout instead of using a preset. Choose and reorder modules; their size adapts to the available display area."
+        com.example.model.AppLanguage.AR -> "اختر عناصر الرئيسية ورتّبها بما يناسب مساحة الشاشة."
+        com.example.model.AppLanguage.FA -> "اجزای صفحه را انتخاب و مرتب کنید تا با نمایشگر سازگار شوند."
+        com.example.model.AppLanguage.EN -> "Choose and arrange home modules to fit the display."
     }
     CockpitGlassCard(
         modifier = Modifier.fillMaxWidth(),
@@ -448,9 +448,9 @@ private fun HomeCockpitCustomizationCard(
             )
             HomeCockpitOption(
                 label = when (lang) {
-                    com.example.model.AppLanguage.AR -> "استخدام تخطيطي المخصص بدلاً من الثيم الجاهز"
-                    com.example.model.AppLanguage.FA -> "استفاده از چیدمان سفارشی به‌جای قالب آماده"
-                    com.example.model.AppLanguage.EN -> "Use my custom layout instead of a preset"
+                    com.example.model.AppLanguage.AR -> "تفعيل التخطيط المخصص"
+                    com.example.model.AppLanguage.FA -> "فعال‌سازی چیدمان سفارشی"
+                    com.example.model.AppLanguage.EN -> "Use custom layout"
                 },
                 checked = settings.homeCustomLayoutEnabled,
                 onCheckedChange = { enabled ->

@@ -1,12 +1,7 @@
 package com.example.ui.components
 
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.animateContentSize
-import androidx.compose.animation.expandVertically
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
@@ -53,9 +48,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.input.pointer.PointerEventPass
-import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -124,7 +116,13 @@ fun SettingsSectionBlock(
     val isDark = surface.luminance() < 0.35f
 
     Column(
-        modifier = modifier.fillMaxWidth().bringIntoViewRequester(bringIntoViewRequester),
+        modifier = modifier
+            .fillMaxWidth()
+            .bringIntoViewRequester(bringIntoViewRequester)
+            // Animate the section's measured height while content itself is conditionally
+            // composed. Collapsed controls therefore leave both composition and semantics
+            // immediately instead of remaining interactive during an exit transition.
+            .animateContentSize(),
         verticalArrangement = Arrangement.spacedBy(7.dp)
     ) {
         // Separated Floating Header Strip (outside the content container)
@@ -228,31 +226,12 @@ fun SettingsSectionBlock(
             )
         }
 
-        // Content is only composed while expanded, keeping the compact screen short
-        AnimatedVisibility(
-            visible = contentIsAvailable,
-            // Keep exit animation visual, but disable semantics and pointer input on its
-            // retained transition subtree immediately when the parent visibility changes.
-            modifier = Modifier
-                .then(if (contentIsAvailable) Modifier else Modifier.clearAndSetSemantics { })
-                .then(
-                    if (contentIsAvailable) Modifier else Modifier.pointerInput(sectionKey) {
-                        awaitPointerEventScope {
-                            while (true) {
-                                awaitPointerEvent(PointerEventPass.Initial)
-                                    .changes.forEach { it.consume() }
-                            }
-                        }
-                    }
-                ),
-            enter = expandVertically() + fadeIn(),
-            exit = shrinkVertically() + fadeOut()
-        ) {
+        // Remove collapsed content from composition immediately. The section's outer
+        // animateContentSize() above provides a smooth height transition without retaining
+        // hidden controls or their semantics.
+        if (contentIsAvailable) {
             Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .then(if (contentIsAvailable) Modifier else Modifier.clearAndSetSemantics { })
-                    .animateContentSize()
+                modifier = Modifier.fillMaxWidth()
             ) {
                 // Separated Content Container Card
                 Column(
@@ -260,19 +239,19 @@ fun SettingsSectionBlock(
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(16.dp))
                         .background(
-                    Brush.verticalGradient(
-                        colors = listOf(
-                            surface.copy(alpha = if (isDark) 0.98f else 1f),
-                            surfaceAlt.copy(alpha = if (isDark) 0.32f else 0.18f)
+                            Brush.verticalGradient(
+                                colors = listOf(
+                                    surface.copy(alpha = if (isDark) 0.98f else 1f),
+                                    surfaceAlt.copy(alpha = if (isDark) 0.32f else 0.18f)
+                                )
+                            )
                         )
-                    )
-                )
-                .border(
-                    width = 1.dp,
-                    color = outline.copy(alpha = if (isDark) 0.55f else 0.48f),
-                    shape = RoundedCornerShape(16.dp)
-                )
-                .padding(horizontal = 12.dp, vertical = 10.dp),
+                        .border(
+                            width = 1.dp,
+                            color = outline.copy(alpha = if (isDark) 0.55f else 0.48f),
+                            shape = RoundedCornerShape(16.dp)
+                        )
+                        .padding(horizontal = 12.dp, vertical = 10.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                     content = content
                 )

@@ -202,7 +202,9 @@ fun SettingsSectionBlock(
                         imageVector = if (expanded) Icons.Filled.ExpandLess else Icons.Filled.ExpandMore,
                         contentDescription = null,
                         tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.size(20.dp)
+                        modifier = Modifier
+                            .size(20.dp)
+                            .testTag("settings_section_state_${sectionKey}_${if (expanded) "expanded" else "collapsed"}")
                     )
                 }
             }

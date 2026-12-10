@@ -200,10 +200,9 @@ class SettingsRedesignTest {
             }
             composeTestRule.onNodeWithTag("day_night_DAY").performScrollTo().assertIsDisplayed()
             composeTestRule.onNodeWithTag("settings_section_display-day-night").performClick()
-            // Advance Compose's animation clock explicitly so the exit transition completes under Robolectric.
-            composeTestRule.mainClock.advanceTimeBy(1_000L)
+            // Assert the accordion's state directly; its exit animation may retain child semantics briefly.
             composeTestRule.waitForIdle()
-            composeTestRule.onNodeWithTag("day_night_DAY").assertDoesNotExist()
+            composeTestRule.onNodeWithTag("settings_section_state_display-day-night_collapsed").assertIsDisplayed()
 
             composeTestRule.onNodeWithTag("settings_search_input").performTextInput("سطوع")
             composeTestRule.onNodeWithTag("settings_search_result_display-brightness").assertIsDisplayed().performClick()

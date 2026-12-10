@@ -52,7 +52,6 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import kotlin.math.abs
 
 class BootCompletedReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent?) {
@@ -414,7 +413,9 @@ class FloatingReturnService : Service() {
                 MotionEvent.ACTION_MOVE -> {
                     val pointerIndex = event.findPointerIndex(activePointerId)
                     if (pointerIndex < 0) {
+                        val wasDragging = gestureTracker?.isDragging == true
                         cancelTouchGesture(img)
+                        if (wasDragging) snapToNearestEdge(img, params, sizePx, marginPx)
                         return@setOnTouchListener true
                     }
                     // Only one finger is accepted. The offset keeps raw coordinates correct
@@ -441,7 +442,9 @@ class FloatingReturnService : Service() {
 
                 MotionEvent.ACTION_POINTER_DOWN -> {
                     // Multi-touch is intentionally ignored to prevent accidental navigation.
+                    val wasDragging = gestureTracker?.isDragging == true
                     cancelTouchGesture(img)
+                    if (wasDragging) snapToNearestEdge(img, params, sizePx, marginPx)
                     true
                 }
 

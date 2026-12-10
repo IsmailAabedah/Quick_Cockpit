@@ -610,9 +610,9 @@ fun PhoneScreen(
                                         ) {
                                             Text(
                                                 tr(
-                                                    "لا توجد مفضّلات. أضف جهة بالاسم والرقم أو من دفتر الهاتف.",
-                                                    "No favorites. Add a contact by name and number or from Contacts.",
-                                                    "مخاطب برگزیده‌ای ندارید. با نام و شماره اضافه کنید یا از دفتر تلفن انتخاب کنید."
+                                                    "لا توجد جهات مفضلة.",
+                                                    "No favorite contacts.",
+                                                    "مخاطب برگزیده‌ای ندارید."
                                                 ),
                                                 textAlign = TextAlign.Center,
                                                 color = MaterialTheme.colorScheme.onSurfaceVariant

@@ -721,19 +721,19 @@ private fun FuelLogTab(
         AppLanguage.FA -> "روند مصرف"
     }
     val trendIncreaseLabel = when (lang) {
-        AppLanguage.AR -> "الاستهلاك أعلى من المعتاد؛ راجع القراءة القادمة وظروف القيادة."
-        AppLanguage.EN -> "Consumption is above the recent average; review the next reading and driving conditions."
-        AppLanguage.FA -> "مصرف از میانگین اخیر بیشتر است؛ داده بعدی و شرایط رانندگی را بررسی کنید."
+        AppLanguage.AR -> "الاستهلاك أعلى من المعتاد؛ راجع القراءة التالية."
+        AppLanguage.EN -> "Consumption is above average; check the next reading."
+        AppLanguage.FA -> "مصرف از حد معمول بیشتر است؛ داده بعدی را بررسی کنید."
     }
     val trendNeedsData = when (lang) {
-        AppLanguage.AR -> "تظهر المقارنة بعد تسجيل قراءات كافية."
-        AppLanguage.EN -> "A trend appears after enough readings are recorded."
-        AppLanguage.FA -> "روند پس از ثبت داده کافی نمایش داده می‌شود."
+        AppLanguage.AR -> "يلزم مزيد من القراءات لعرض الاتجاه."
+        AppLanguage.EN -> "More readings are needed for a trend."
+        AppLanguage.FA -> "برای نمایش روند، داده بیشتری ثبت کنید."
     }
     val noAnalytics = when (lang) {
-        AppLanguage.AR -> "سجّل تعبئتين كاملتين على الأقل لقياس الاستهلاك بدقة."
-        AppLanguage.EN -> "Record at least two full refills to measure consumption accurately."
-        AppLanguage.FA -> "برای اندازه‌گیری دقیق، دست‌کم دو سوخت‌گیری کامل ثبت کنید."
+        AppLanguage.AR -> "سجّل تعبئتين كاملتين لقياس الاستهلاك."
+        AppLanguage.EN -> "Log at least two full refills to measure consumption."
+        AppLanguage.FA -> "برای سنجش مصرف، دو سوخت‌گیری کامل ثبت کنید."
     }
     val unavailableValue = "—"
 
@@ -1219,7 +1219,9 @@ private fun FuelLogTab(
                             Text(
                                 trendNeedsData,
                                 style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
                             )
                         }
 
@@ -1227,14 +1229,18 @@ private fun FuelLogTab(
                             Text(
                                 trendIncreaseLabel,
                                 style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.error
+                                color = MaterialTheme.colorScheme.error,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
                             )
                         }
                         if (analytics.entryCount == 0 || analytics.averageConsumptionLPer100Km == null) {
                             Text(
                                 noAnalytics,
                                 style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
                             )
                         }
                     }
@@ -1589,19 +1595,19 @@ private fun MaintenanceTab(
     val saveLabel = when (lang) { AppLanguage.AR -> "حفظ"; AppLanguage.EN -> "Save"; AppLanguage.FA -> "ذخیره" }
     val backupStateText = when {
         backupStatus.errorMessage != null -> when (lang) {
-            AppLanguage.AR -> "تعذر حفظ النسخة؛ تحقق من USB وصلاحية المجلد."
-            AppLanguage.EN -> "Backup failed. Check the USB drive and folder permission."
-            AppLanguage.FA -> "ذخیره نسخه ناموفق بود؛ USB و مجوز پوشه را بررسی کنید."
+            AppLanguage.AR -> "فشل الحفظ؛ تحقق من USB وصلاحية المجلد."
+            AppLanguage.EN -> "Backup failed; check USB and folder access."
+            AppLanguage.FA -> "ذخیره ناموفق؛ USB و مجوز پوشه را بررسی کنید."
         }
         backupStatus.isConfigured -> when (lang) {
-            AppLanguage.AR -> "النسخ الخارجية مفعّلة • آخر 5 نسخ محفوظة"
-            AppLanguage.EN -> "External backups on • latest 5 copies kept"
-            AppLanguage.FA -> "پشتیبان‌گیری فعال • ۵ نسخه آخر نگهداری می‌شود"
+            AppLanguage.AR -> "النسخ الخارجية مفعّلة • آخر 5 نسخ"
+            AppLanguage.EN -> "External backups on • 5 latest kept"
+            AppLanguage.FA -> "پشتیبان فعال • ۵ نسخه آخر"
         }
         else -> when (lang) {
-            AppLanguage.AR -> "اختر مجلداً على USB أو المستندات لحفظ النسخ خارج التطبيق."
-            AppLanguage.EN -> "Choose a USB or Documents folder for external backups."
-            AppLanguage.FA -> "پوشه‌ای در USB یا اسناد برای نسخه پشتیبان انتخاب کنید."
+            AppLanguage.AR -> "اختر مجلداً على USB أو المستندات للنسخ."
+            AppLanguage.EN -> "Choose a USB or Documents folder."
+            AppLanguage.FA -> "پوشه‌ای در USB یا اسناد انتخاب کنید."
         }
     }
 
@@ -1685,7 +1691,7 @@ private fun MaintenanceTab(
                                 style = MaterialTheme.typography.labelSmall,
                                 color = if (backupStatus.errorMessage != null) CockpitColors.StatusCritical
                                     else MaterialTheme.colorScheme.onSurfaceVariant,
-                                maxLines = 2,
+                                maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
                         }
@@ -1801,7 +1807,9 @@ private fun MaintenanceTab(
                         Text(
                             noFactoryRemindersMsg,
                             style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
                     } else {
                         factoryReminders.forEachIndexed { index, reminder ->
@@ -2330,11 +2338,15 @@ private fun MaintenanceTab(
             onDismissRequest = { showRestoreConfirmation = false },
             title = { Text(when (lang) { AppLanguage.AR -> "استعادة نسخة الصيانة؟"; AppLanguage.EN -> "Restore maintenance backup?"; AppLanguage.FA -> "بازیابی نسخه پشتیبان؟" }) },
             text = {
-                Text(when (lang) {
-                    AppLanguage.AR -> "ستُستبدل بنود الصيانة وسجلها بمحتوى النسخة المحددة. اختر ملف النسخة المحفوظ خارج التطبيق."
-                    AppLanguage.EN -> "This replaces current maintenance items and history with the selected backup file."
-                    AppLanguage.FA -> "بازیابی، موارد و سوابق فعلی را با فایل پشتیبان جایگزین می‌کند."
-                })
+                Text(
+                    when (lang) {
+                        AppLanguage.AR -> "ستُستبدل بنود الصيانة وسجلها بمحتوى النسخة المحددة. اختر ملف النسخة المحفوظ خارج التطبيق."
+                        AppLanguage.EN -> "This replaces current maintenance items and history with the selected backup file."
+                        AppLanguage.FA -> "بازیابی، موارد و سوابق فعلی را با فایل پشتیبان جایگزین می‌کند."
+                    },
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
+                )
             },
             confirmButton = {
                 TextButton(onClick = {

@@ -314,7 +314,7 @@ class CockpitTwelveFixesTest {
     }
 
     @Test
-    fun mediaHubRestoresActiveBtTabShowsBtControlsInLtrAndWeatherTopBarControlsWork() {
+    fun mediaHubRestoresActiveBtTabAndTopBarRemainsCompactAndOrdered() {
         composeTestRule.waitForIdle()
         val vm = ViewModelProvider(composeTestRule.activity)[CockpitViewModel::class.java]
 
@@ -325,17 +325,58 @@ class CockpitTwelveFixesTest {
 
             // 2. Activate Bluetooth source and verify MediaHub auto-opens BT tab with Stop & LTR Prev/Next
             composeTestRule.runOnUiThread {
-                vm.updateSettings { it.copy(language = AppLanguage.AR, showWeatherCard = true) }
+                vm.updateSettings { LauncherSettings().copy(language = AppLanguage.AR, showWeatherCard = true) }
                 vm.selectMediaSource(MediaSourceType.BLUETOOTH_MUSIC)
             }
+            composeTestRule.waitForIdle()
             composeTestRule.waitUntil(timeoutMillis = 5_000L) {
                 Shadows.shadowOf(Looper.getMainLooper()).idle()
                 vm.mediaState.value.activeSource == MediaSourceType.BLUETOOTH_MUSIC &&
                     vm.settings.value.showWeatherCard &&
-                    composeTestRule.onAllNodesWithTag("top_weather_chip").fetchSemanticsNodes().isNotEmpty()
+                    composeTestRule.onAllNodesWithTag("top_weather_chip").fetchSemanticsNodes().isEmpty()
             }
-            // Weather chip appears immediately even before network fetch completes!
-            composeTestRule.onNodeWithTag("top_weather_chip").assertIsDisplayed()
+            // Source, weather, GPS and launcher-map shortcuts are intentionally absent from the top bar.
+            composeTestRule.onNodeWithTag("top_media_pill").assertDoesNotExist()
+            composeTestRule.onNodeWithTag("top_weather_chip").assertDoesNotExist()
+            composeTestRule.onNodeWithTag("top_ambient_temp").assertIsDisplayed()
+            composeTestRule.onNodeWithTag("top_gps_button").assertDoesNotExist()
+            composeTestRule.onNodeWithTag("nav_launch_maps").assertDoesNotExist()
+
+            // Physical order is anchored to the original clock/date position: time/date stay on the right.
+            composeTestRule.onNodeWithTag("top_clock_group").assertIsDisplayed()
+            composeTestRule.onNodeWithTag("top_clock_time").assertIsDisplayed()
+            composeTestRule.onNodeWithTag("top_clock_date").assertIsDisplayed()
+            composeTestRule.onNodeWithTag("top_ambient_temp").assertIsDisplayed()
+            val physicalLeftToRightOrder = mutableListOf(
+                "emergency_exit_rail_button",
+                "nav_notification_center",
+                "nav_settings",
+                "nav_diagnostics",
+                "top_bt_button",
+                "top_wifi_button"
+            )
+            if (composeTestRule.onAllNodesWithTag("top_usb_icon").fetchSemanticsNodes().isNotEmpty()) {
+                physicalLeftToRightOrder += "top_usb_icon"
+            }
+            physicalLeftToRightOrder += listOf(
+                "top_ambient_temp",
+                "top_clock_date",
+                "top_clock_time"
+            )
+            val leftEdges = physicalLeftToRightOrder.map { tag ->
+                composeTestRule.onNodeWithTag(tag).assertIsDisplayed().getBoundsInRoot().left
+            }
+            assertTrue(
+                "Factory exit must be leftmost; clock/date must keep their original right-side position",
+                leftEdges.zipWithNext().all { (left, right) -> left < right }
+            )
+            val exitBounds = composeTestRule.onNodeWithTag("emergency_exit_rail_button").getBoundsInRoot()
+            val exitWidth = (exitBounds.right - exitBounds.left).value
+            val exitHeight = (exitBounds.bottom - exitBounds.top).value
+            assertTrue(
+                "Factory exit should be a compact icon-only square",
+                abs(exitWidth - exitHeight) <= 1f
+            )
 
             composeTestRule.onNodeWithTag("nav_media").performClick()
             composeTestRule.waitUntil(timeoutMillis = 5_000L) {
@@ -356,7 +397,6 @@ class CockpitTwelveFixesTest {
                     it.copy(
                         topBarElementScale = 1.15f,
                         topBarShowClock = false,
-                        topBarShowMediaPill = false,
                         topBarShowSettings = false,
                         showWeatherCard = false
                     )
@@ -365,7 +405,6 @@ class CockpitTwelveFixesTest {
             composeTestRule.waitUntil(timeoutMillis = 5_000L) {
                 Shadows.shadowOf(Looper.getMainLooper()).idle()
                 !vm.settings.value.topBarShowClock &&
-                    !vm.settings.value.topBarShowMediaPill &&
                     !vm.settings.value.topBarShowSettings &&
                     !vm.settings.value.showWeatherCard &&
                     composeTestRule.onAllNodesWithTag("nav_settings_rail").fetchSemanticsNodes().isNotEmpty()

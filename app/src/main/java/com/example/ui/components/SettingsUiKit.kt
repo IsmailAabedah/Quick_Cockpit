@@ -251,6 +251,7 @@ fun SettingsSectionBlock(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
+                    .then(if (contentIsAvailable) Modifier else Modifier.clearAndSetSemantics { })
                     .animateContentSize()
             ) {
                 // Separated Content Container Card

@@ -538,6 +538,7 @@ class SettingsRepository(
             fontScale = sp.getFloat("font_scale", defaults.fontScale).coerceIn(0.85f, 1.25f),
             showVehicleGraphic = sp.getBoolean("show_vehicle", defaults.showVehicleGraphic),
             showWeatherCard = sp.getBoolean("show_weather", defaults.showWeatherCard),
+            weatherUseVehicleLocation = sp.getBoolean("weather_use_vehicle_location", defaults.weatherUseVehicleLocation),
             showMediaCard = sp.getBoolean("show_media", defaults.showMediaCard),
             showTripCard = sp.getBoolean("show_trip", defaults.showTripCard),
             homeShowSensors = sp.getBoolean("home_show_sensors", defaults.homeShowSensors),
@@ -589,6 +590,7 @@ class SettingsRepository(
                 .putFloat("font_scale", s.fontScale)
                 .putBoolean("show_vehicle", s.showVehicleGraphic)
                 .putBoolean("show_weather", s.showWeatherCard)
+                .putBoolean("weather_use_vehicle_location", s.weatherUseVehicleLocation)
                 .putBoolean("show_media", s.showMediaCard)
                 .putBoolean("show_trip", s.showTripCard)
                 .putBoolean("home_show_sensors", s.homeShowSensors)

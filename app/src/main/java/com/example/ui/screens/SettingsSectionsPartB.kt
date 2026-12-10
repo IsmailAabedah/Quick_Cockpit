@@ -368,9 +368,9 @@ internal fun NavigationAppsSection(
         ) {
             CockpitSwitchRow(
                 label = when (lang) {
-                    AppLanguage.AR -> "تنبيه نسيان المفتاح أثناء التشغيل"
-                    AppLanguage.EN -> "Key reminder while the engine is running"
-                    AppLanguage.FA -> "یادآوری ریموت هنگام روشن بودن موتور"
+                    AppLanguage.AR -> "تذكير المفتاح أثناء تشغيل المحرك"
+                    AppLanguage.EN -> "Key reminder while engine runs"
+                    AppLanguage.FA -> "یادآوری ریموت هنگام روشن بودن"
                 },
                 subtitle = when (lang) {
                     AppLanguage.AR -> "تنبيه تجريبي يعتمد على إشارات السيارة."
@@ -536,9 +536,9 @@ internal fun VehicleSystemSection(
         ) {
             CockpitSwitchRow(
                 label = when (lang) {
-                    AppLanguage.AR -> "حفظ إحداثيات GPS للرحلات محلياً"
-                    AppLanguage.EN -> "Save GPS Coordinates in Local Trips"
-                    AppLanguage.FA -> "ذخیره مختصات GPS در تاریخچه سفر"
+                    AppLanguage.AR -> "حفظ مواقع الرحلات (GPS)"
+                    AppLanguage.EN -> "Save trip GPS locations"
+                    AppLanguage.FA -> "ذخیره موقعیت GPS سفر"
                 },
                 checked = settings.saveGpsTripLocations,
                 onCheckedChange = { v -> onUpdateSettings { it.copy(saveGpsTripLocations = v) } }

@@ -21,6 +21,12 @@ class LauncherCopyCompactnessTest {
             val drawer = appDrawerLabels(language)
 
             assertAtMost("Navigation empty state ($language)", strings.navNoAppsHint, 45)
+            assertAtMost("Door/trunk driving alert label ($language)", strings.dangerDoorMovingLabel, 45)
+            when (language) {
+                AppLanguage.AR -> assertTrue(strings.dangerDoorMovingLabel.contains("صندوق"))
+                AppLanguage.EN -> assertTrue(strings.dangerDoorMovingLabel.contains("boot"))
+                AppLanguage.FA -> assertTrue(strings.dangerDoorMovingLabel.contains("صندوق"))
+            }
             assertAtMost("Pinned apps hint ($language)", strings.noPinnedAppsHint, 45)
             assertAtMost("Floating return hint ($language)", strings.floatingReturnHint, 45)
             assertAtMost("TPMS history empty state ($language)", strings.tpmsHistoryEmpty, 55)

@@ -15,6 +15,7 @@ import android.content.IntentFilter
 import android.graphics.Color
 import android.graphics.PixelFormat
 import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.LayerDrawable
 import android.hardware.usb.UsbManager
 import android.os.Build
 import android.os.Handler
@@ -359,7 +360,7 @@ class FloatingReturnService : Service() {
         )
 
         val img = ImageView(this).apply {
-            setImageResource(R.mipmap.ic_launcher_round)
+            setImageDrawable(createFloatingNavigationGlyph(density))
             background = pillBg
             alpha = 0.92f
             setPadding(padPx, padPx, padPx, padPx)
@@ -481,6 +482,35 @@ class FloatingReturnService : Service() {
             observeController()
         } catch (_: Throwable) {
             stopSelf()
+        }
+    }
+
+    private fun createFloatingNavigationGlyph(density: Float): LayerDrawable {
+        val backArrow = requireNotNull(
+            ContextCompat.getDrawable(this, R.drawable.ic_floating_back)
+        ).mutate()
+        val homeBadgeBackground = GradientDrawable().apply {
+            shape = GradientDrawable.OVAL
+            setColor(Color.rgb(25, 89, 145))
+            setStroke((1.2f * density).toInt().coerceAtLeast(1), Color.WHITE)
+        }
+        val homeBadgeIcon = requireNotNull(
+            ContextCompat.getDrawable(this, R.drawable.ic_floating_home_badge)
+        ).mutate()
+
+        val badgeSize = (18f * density).toInt().coerceAtLeast(16)
+        val badgeIconSize = (10f * density).toInt().coerceAtLeast(9)
+        val badgeInset = (1f * density).toInt().coerceAtLeast(1)
+        val iconInset = badgeInset + (badgeSize - badgeIconSize) / 2
+
+        return LayerDrawable(arrayOf(backArrow, homeBadgeBackground, homeBadgeIcon)).apply {
+            setLayerSize(1, badgeSize, badgeSize)
+            setLayerGravity(1, Gravity.BOTTOM or Gravity.END)
+            setLayerInset(1, 0, 0, badgeInset, badgeInset)
+
+            setLayerSize(2, badgeIconSize, badgeIconSize)
+            setLayerGravity(2, Gravity.BOTTOM or Gravity.END)
+            setLayerInset(2, 0, 0, iconInset, iconInset)
         }
     }
 

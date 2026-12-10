@@ -436,6 +436,7 @@ fun TopStatusStrip(
                     )
                 }
             }
+        }
     }
 
     if (showFactoryExitConfirm) {

@@ -415,7 +415,7 @@ fun CockpitRoot(viewModel: CockpitViewModel) {
                                 onNavigate = { viewModel.navigateTo(it) },
                                 onEmergencyExitLongPress = { viewModel.triggerEmergencyFactoryExit() },
                                 onOpenNotifications = { viewModel.handleNotificationBellClick() },
-                                unreadNotificationCount = notificationEvents.count { it.status == "ACTIVE" && !it.isRead }
+                                unreadNotificationCount = NotificationCenterPolicy.counts(notificationEvents).unread
                             )
 
                             VehicleAlertCenterHost(

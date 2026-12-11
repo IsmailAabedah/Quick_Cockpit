@@ -156,7 +156,18 @@ class CockpitUiRedesignTest {
                     LocalCockpitMetrics provides CockpitViewportMetrics(widthDp = 634f, heightDp = 400f)
                 ) {
                     VehicleAlertCenterHost(
-                        activeAlerts = listOf(warning, critical),
+                        activeAlerts = listOf(
+                            warning,
+                            critical,
+                            ActiveAlert(
+                                id = "overspeed",
+                                type = AlertType.OVERSPEED,
+                                severity = AlertSeverity.WARNING,
+                                titleKey = "overspeed",
+                                message = "Overspeed",
+                                triggeredAtMs = 8L
+                            )
+                        ),
                         vehicleState = VehicleState(),
                         settings = LauncherSettings(language = AppLanguage.AR),
                         strings = LocalizedStrings.get(AppLanguage.AR),
@@ -170,7 +181,11 @@ class CockpitUiRedesignTest {
         composeTestRule.onNodeWithTag("vehicle_alert_global_banner")
             .assertIsDisplayed()
             .assertTextContains("باب مفتوح أثناء حركة السيارة")
-            .performClick()
+        // The banner is a single merged clickable semantics node, so assert the
+        // rendered badge value through the banner's merged text rather than a child node.
+        composeTestRule.onNodeWithTag("vehicle_alert_global_banner")
+            .assertTextContains("2")
+        composeTestRule.onNodeWithTag("vehicle_alert_global_banner").performClick()
         composeTestRule.waitForIdle()
 
         assertTrue(notificationCenterOpened)

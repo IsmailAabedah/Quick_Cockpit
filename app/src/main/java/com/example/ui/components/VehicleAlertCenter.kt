@@ -37,6 +37,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.alerts.VehicleNotificationAlertPolicy
 import com.example.model.ActiveAlert
 import com.example.model.AlertSeverity
 import com.example.model.AppLanguage
@@ -71,8 +72,11 @@ fun VehicleAlertCenterHost(
         val presentation = remember(alert, vehicleState, settings, strings) {
             presentVehicleAlert(alert, vehicleState, settings, strings)
         }
-        val count = NumeralFormatter.formatDigits(orderedAlerts.size.toString(), settings.numeralStyle)
-        val spokenLabel = "${severityLabel(alert.severity, settings.language)}: ${presentation.title}. ${orderedAlerts.size}"
+        val notificationCount = remember(orderedAlerts) {
+            VehicleNotificationAlertPolicy.countForBanner(orderedAlerts)
+        }
+        val count = NumeralFormatter.formatDigits(notificationCount.toString(), settings.numeralStyle)
+        val spokenLabel = "${severityLabel(alert.severity, settings.language)}: ${presentation.title}. $notificationCount"
 
         Surface(
             modifier = Modifier
@@ -117,7 +121,7 @@ fun VehicleAlertCenterHost(
                         overflow = TextOverflow.Ellipsis
                     )
                 }
-                if (orderedAlerts.size > 1) {
+                if (notificationCount > 1) {
                     Box(
                         modifier = Modifier
                             .clip(RoundedCornerShape(50))

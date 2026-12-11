@@ -2,6 +2,14 @@ package com.example
 
 import android.os.Looper
 import androidx.activity.compose.setContent
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.weight
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.test.assertIsDisplayed
@@ -128,6 +136,83 @@ class CockpitUiRedesignTest {
         composeTestRule.onNodeWithTag("dashboard_speed_tile").assertIsDisplayed()
         composeTestRule.onNodeWithTag("speedometer_unit_label", useUnmergedTree = true).assertIsDisplayed()
         composeTestRule.onAllNodesWithTag("premium_home_app_dock").assertCountEquals(0)
+    }
+
+    @Test
+    fun defaultDashboardReservesGlobalAlertBannerSpaceWithoutClippingFourPanels() {
+        val activeAlert = ActiveAlert(
+            id = "dashboard_door_warning",
+            type = AlertType.DOOR_FR_OPEN,
+            severity = AlertSeverity.WARNING,
+            titleKey = "front_door",
+            message = "Front door open",
+            triggeredAtMs = 10L
+        )
+
+        composeTestRule.activity.setContent {
+            MaterialTheme {
+                CompositionLocalProvider(
+                    LocalCockpitMetrics provides CockpitViewportMetrics(widthDp = 634f, heightDp = 400f)
+                ) {
+                    Column(modifier = Modifier.fillMaxSize()) {
+                        // Match the fixed top status strip area used by the real root layout.
+                        Box(Modifier.fillMaxWidth().height(44.dp))
+                        VehicleAlertCenterHost(
+                            activeAlerts = listOf(activeAlert),
+                            vehicleState = VehicleState(),
+                            settings = LauncherSettings(language = AppLanguage.AR),
+                            strings = LocalizedStrings.get(AppLanguage.AR),
+                            onOpenNotificationCenter = {}
+                        )
+                        Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
+                            DashboardScreen(
+                                vehicleState = VehicleState(),
+                                mediaState = com.example.model.MediaState(),
+                                liveTrip = com.example.model.LiveTripMetrics(),
+                                settings = LauncherSettings(
+                                    layout = DashboardLayoutType.LUXURY_COCKPIT,
+                                    homeCustomLayoutEnabled = false,
+                                    showVehicleGraphic = true,
+                                    showMediaCard = true,
+                                    showTripCard = true,
+                                    homeShowNavShortcut = true
+                                ),
+                                previewLayout = null,
+                                strings = LocalizedStrings.get(AppLanguage.AR),
+                                loadAppIcon = { _, _ -> null },
+                                onApplyPreview = {},
+                                onCancelPreview = {},
+                                onSelectMediaSource = {},
+                                onPlayPause = {},
+                                onNext = {},
+                                onPrev = {},
+                                onOpenFactoryMedia = {},
+                                onLaunchNav = {},
+                                onLaunchPhoneLink = {},
+                                onNavigate = {}
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("vehicle_alert_global_banner").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("dashboard_home_viewport").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("dashboard_speed_tile").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("dashboard_vehicle_tile").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("media_play_pause_button").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("dashboard_nav_trip_tile").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("dashboard_trip_distance_metric").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("dashboard_trip_avg_speed_metric").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("dashboard_trip_time_metric").assertIsDisplayed()
+
+        val bannerBottom = composeTestRule.onNodeWithTag("vehicle_alert_global_banner")
+            .fetchSemanticsNode().boundsInRoot.bottom
+        val dashboardTop = composeTestRule.onNodeWithTag("dashboard_home_viewport")
+            .fetchSemanticsNode().boundsInRoot.top
+        assertTrue("Dashboard must begin below the reserved alert banner", dashboardTop >= bannerBottom)
     }
 
     @Test

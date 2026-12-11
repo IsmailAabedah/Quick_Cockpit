@@ -29,6 +29,7 @@ import com.example.model.PressureUnit
 import com.example.model.SpeedUnit
 import com.example.model.ScreensaverStyle
 import com.example.model.ThemePalette
+import com.example.model.toAvailableThemePalette
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob

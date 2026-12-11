@@ -1,0 +1,79 @@
+name: Diagnose Vehicle Sprite Cache Test
+
+on:
+  pull_request:
+    branches: [ main, master ]
+    paths:
+      - "app/src/main/java/com/example/vehicle/sprite/VehicleSpriteCache.kt"
+      - "app/src/main/java/com/example/vehicle/sprite/VehicleSpriteCanvasView.kt"
+      - "app/src/main/java/com/example/vehicle/sprite/VehicleShowcaseStateMachine.kt"
+      - "app/src/main/java/com/example/ui/components/QuickSpriteVehicleViewport.kt"
+      - "app/src/main/java/com/example/QuickCockpitApplication.kt"
+      - "app/src/test/java/com/example/vehicle/sprite/VehicleSpriteCacheMemoryTest.kt"
+      - "app/src/test/java/com/example/vehicle/sprite/GroundPoolCanvasRendererTest.kt"
+      - "app/src/test/java/com/example/VehicleSpriteShowcaseTest.kt"
+      - ".github/workflows/diagnose-sprite-cache-test.yml"
+
+concurrency:
+  group: vehicle-sprite-cache-diagnostic-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  isolate:
+    name: Isolated Vehicle Sprite Cache Tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v5
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v6
+        with:
+          gradle-version: '9.3.1'
+
+      - name: Prepare debug keystore
+        run: |
+          if [ -f debug.keystore.base64 ]; then
+            base64 -d debug.keystore.base64 > debug.keystore
+          elif [ ! -f debug.keystore ]; then
+            keytool -genkeypair -v \
+              -keystore debug.keystore \
+              -storepass android \
+              -alias androiddebugkey \
+              -keypass android \
+              -keyalg RSA \
+              -keysize 2048 \
+              -validity 10000 \
+              -dname "CN=Android Debug,O=Android,C=US"
+          fi
+
+      - name: Run vehicle sprite cache and rendering regression tests
+        timeout-minutes: 7
+        env:
+          JAVA_TOOL_OPTIONS: -Djava.awt.headless=true
+        run: |
+          set -euo pipefail
+          echo "VEHICLE_SPRITE_REGRESSION_TESTS_BEGIN"
+          date -u
+          if [ -f ./gradlew ]; then
+            chmod +x ./gradlew
+            ./gradlew :app:testDebugUnitTest \
+              --tests 'com.example.vehicle.sprite.VehicleSpriteCacheMemoryTest' \
+              --tests 'com.example.vehicle.sprite.GroundPoolCanvasRendererTest' \
+              --tests 'com.example.VehicleSpriteShowcaseTest' \
+              --stacktrace --console=plain --info
+          else
+            gradle :app:testDebugUnitTest \
+              --tests 'com.example.vehicle.sprite.VehicleSpriteCacheMemoryTest' \
+              --tests 'com.example.vehicle.sprite.GroundPoolCanvasRendererTest' \
+              --tests 'com.example.VehicleSpriteShowcaseTest' \
+              --stacktrace --console=plain --info
+          fi
+          echo "VEHICLE_SPRITE_REGRESSION_TESTS_COMPLETE"

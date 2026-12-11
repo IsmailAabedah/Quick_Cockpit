@@ -6,6 +6,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertTextContains
+import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
@@ -156,7 +157,18 @@ class CockpitUiRedesignTest {
                     LocalCockpitMetrics provides CockpitViewportMetrics(widthDp = 634f, heightDp = 400f)
                 ) {
                     VehicleAlertCenterHost(
-                        activeAlerts = listOf(warning, critical),
+                        activeAlerts = listOf(
+                            warning,
+                            critical,
+                            ActiveAlert(
+                                id = "overspeed",
+                                type = AlertType.OVERSPEED,
+                                severity = AlertSeverity.WARNING,
+                                titleKey = "overspeed",
+                                message = "Overspeed",
+                                triggeredAtMs = 8L
+                            )
+                        ),
                         vehicleState = VehicleState(),
                         settings = LauncherSettings(language = AppLanguage.AR),
                         strings = LocalizedStrings.get(AppLanguage.AR),
@@ -170,7 +182,10 @@ class CockpitUiRedesignTest {
         composeTestRule.onNodeWithTag("vehicle_alert_global_banner")
             .assertIsDisplayed()
             .assertTextContains("باب مفتوح أثناء حركة السيارة")
-            .performClick()
+        composeTestRule.onNodeWithTag("vehicle_alert_global_count_badge")
+            .assertIsDisplayed()
+            .assertTextEquals("2")
+        composeTestRule.onNodeWithTag("vehicle_alert_global_banner").performClick()
         composeTestRule.waitForIdle()
 
         assertTrue(notificationCenterOpened)

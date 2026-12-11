@@ -392,7 +392,7 @@ private fun resolveShowroomColors(
                 softboxTint = Color(0xFFFFFFFF),
                 secondaryTint = secondary
             )
-            ThemePalette.MIDNIGHT_LUXURY, ThemePalette.DAYLIGHT_SILVER -> ShowroomPaletteColors(
+            ThemePalette.MIDNIGHT_LUXURY -> ShowroomPaletteColors(
                 ceilingTop = Color(0xFFD9E3EF),
                 wallUpper = Color(0xFFC9D6E6),
                 wallBase = Color(0xFFB7C7DA),
@@ -407,6 +407,22 @@ private fun resolveShowroomColors(
                 floorSheen = Color(0xFFE3ECF7),
                 softboxTint = Color(0xFFFFFFFF),
                 secondaryTint = Color(0xFFD97706)
+            )
+            ThemePalette.DAYLIGHT_SILVER -> ShowroomPaletteColors(
+                ceilingTop = Color(0xFFE8EDF1),
+                wallUpper = Color(0xFFDCE4E9),
+                wallBase = Color(0xFFCFD9E0),
+                wallBayTint = Color(0xFF9EAFB9),
+                coveAccent = Color(0xFF4B8093),
+                studioRimLight = Color(0xFFFBFDFE),
+                baseboardShadow = Color(0xFF344752),
+                floorHorizon = Color(0xFFA8B8C1),
+                floorMid = Color(0xFF91A3AD),
+                floorForeground = Color(0xFF788D99),
+                floorJoint = Color(0xFF536873),
+                floorSheen = Color(0xFFF1F5F7),
+                softboxTint = Color(0xFFFFFFFF),
+                secondaryTint = Color(0xFF718D9A)
             )
         }
     }
@@ -509,7 +525,7 @@ private fun resolveShowroomColors(
             softboxTint = Color(0xFFF1F5F9),
             secondaryTint = secondary
         )
-        ThemePalette.MIDNIGHT_LUXURY, ThemePalette.DAYLIGHT_SILVER -> ShowroomPaletteColors(
+        ThemePalette.MIDNIGHT_LUXURY -> ShowroomPaletteColors(
             ceilingTop = Color(0xFF070C16),
             wallUpper = Color(0xFF121E33),
             wallBase = Color(0xFF1B2B47),
@@ -524,6 +540,22 @@ private fun resolveShowroomColors(
             floorSheen = Color(0xFF1D3052),
             softboxTint = Color(0xFFE0F2FE),
             secondaryTint = Color(0xFFF59E0B)
+        )
+        ThemePalette.DAYLIGHT_SILVER -> ShowroomPaletteColors(
+            ceilingTop = Color(0xFF0B141A),
+            wallUpper = Color(0xFF172630),
+            wallBase = Color(0xFF243743),
+            wallBayTint = Color(0xFF3A5260),
+            coveAccent = Color(0xFF9BC8D9),
+            studioRimLight = Color(0xFF47616E),
+            baseboardShadow = Color(0xFF050B0F),
+            floorHorizon = Color(0xFF182A34),
+            floorMid = Color(0xFF10202A),
+            floorForeground = Color(0xFF09141B),
+            floorJoint = Color(0xFF354D59),
+            floorSheen = Color(0xFF2A414D),
+            softboxTint = Color(0xFFEAF2F6),
+            secondaryTint = Color(0xFFD1DCE3)
         )
     }
 }

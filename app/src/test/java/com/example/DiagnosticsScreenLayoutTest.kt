@@ -10,6 +10,7 @@ import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import com.example.model.AppLanguage
 import com.example.model.LauncherSettings
 import com.example.model.VehicleState
@@ -86,10 +87,11 @@ class DiagnosticsScreenLayoutTest {
         composeTestRule.waitForIdle()
         assertEquals(SimulationPreset.CITY_DRIVE_D, appliedPreset.value)
 
-        composeTestRule.onNodeWithTag("diag_sim_door_FL").assertIsDisplayed().performClick()
+        composeTestRule.onNodeWithTag("diag_sim_door_FL").performScrollTo().assertIsDisplayed().performClick()
         assertEquals("FL", toggledDoor.value)
 
         composeTestRule.onNodeWithTag("diag_sim_peps_anomaly")
+            .performScrollTo()
             .assertIsDisplayed()
             .performClick()
         composeTestRule.waitForIdle()

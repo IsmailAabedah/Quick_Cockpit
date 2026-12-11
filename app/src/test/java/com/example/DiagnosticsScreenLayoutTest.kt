@@ -6,7 +6,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
-import androidx.compose.ui.test.assertTextContains
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
@@ -97,7 +97,7 @@ class DiagnosticsScreenLayoutTest {
             .performClick()
         composeTestRule.waitForIdle()
         composeTestRule.onNodeWithTag("diag_sim_peps_anomaly")
-            .assertTextContains("نشطة")
+            .assertIsSelected()
 
         composeTestRule.onNodeWithTag("diag_close_sim_tools_btn").performClick()
         composeTestRule.waitForIdle()

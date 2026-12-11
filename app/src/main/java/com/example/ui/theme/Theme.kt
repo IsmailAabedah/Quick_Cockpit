@@ -20,22 +20,63 @@ import com.example.model.LauncherSettings
 import com.example.model.ThemePalette
 import java.util.Calendar
 
+enum class CockpitDesignProfile {
+    MIDNIGHT_LUXURY,
+    OBSIDIAN_SPORT,
+    CHAMPAGNE_TITANIUM,
+    DAYLIGHT_SILVER
+}
+
 @Immutable
 data class CockpitThemeSpec(
-    // This always represents the user's persisted selection; day/night never substitutes another palette.
+    // The selected palette and visual design identity remain stable across day/night transitions.
     val effectivePalette: ThemePalette = ThemePalette.MIDNIGHT_LUXURY,
+    val designProfile: CockpitDesignProfile = CockpitDesignProfile.MIDNIGHT_LUXURY,
     val isDaylight: Boolean = false
 )
 
 val LocalCockpitThemeSpec = staticCompositionLocalOf { CockpitThemeSpec() }
 
-val CockpitShapes = Shapes(
-    extraSmall = RoundedCornerShape(8.dp),
-    small = RoundedCornerShape(10.dp),
-    medium = RoundedCornerShape(14.dp),
-    large = RoundedCornerShape(16.dp),
-    extraLarge = RoundedCornerShape(20.dp)
-)
+private fun cockpitShapes(profile: CockpitDesignProfile) = when (profile) {
+    CockpitDesignProfile.MIDNIGHT_LUXURY -> Shapes(
+        extraSmall = RoundedCornerShape(8.dp),
+        small = RoundedCornerShape(11.dp),
+        medium = RoundedCornerShape(15.dp),
+        large = RoundedCornerShape(19.dp),
+        extraLarge = RoundedCornerShape(23.dp)
+    )
+    CockpitDesignProfile.OBSIDIAN_SPORT -> Shapes(
+        extraSmall = RoundedCornerShape(2.dp),
+        small = RoundedCornerShape(5.dp),
+        medium = RoundedCornerShape(8.dp),
+        large = RoundedCornerShape(11.dp),
+        extraLarge = RoundedCornerShape(14.dp)
+    )
+    CockpitDesignProfile.CHAMPAGNE_TITANIUM -> Shapes(
+        extraSmall = RoundedCornerShape(5.dp),
+        small = RoundedCornerShape(8.dp),
+        medium = RoundedCornerShape(12.dp),
+        large = RoundedCornerShape(16.dp),
+        extraLarge = RoundedCornerShape(20.dp)
+    )
+    CockpitDesignProfile.DAYLIGHT_SILVER -> Shapes(
+        extraSmall = RoundedCornerShape(6.dp),
+        small = RoundedCornerShape(9.dp),
+        medium = RoundedCornerShape(12.dp),
+        large = RoundedCornerShape(15.dp),
+        extraLarge = RoundedCornerShape(18.dp)
+    )
+}
+
+private fun designProfileFor(palette: ThemePalette): CockpitDesignProfile = when (palette.toAvailableThemePalette()) {
+    ThemePalette.MIDNIGHT_LUXURY, ThemePalette.CUSTOM_ACCENT, ThemePalette.ROYAL_SAPPHIRE ->
+        CockpitDesignProfile.MIDNIGHT_LUXURY
+    ThemePalette.OBSIDIAN_SPORT, ThemePalette.CARBON_AMBER ->
+        CockpitDesignProfile.OBSIDIAN_SPORT
+    ThemePalette.CHAMPAGNE_TITANIUM -> CockpitDesignProfile.CHAMPAGNE_TITANIUM
+    ThemePalette.DAYLIGHT_SILVER, ThemePalette.EMERALD_DRIVE ->
+        CockpitDesignProfile.DAYLIGHT_SILVER
+}
 
 /**
  * Resolves real Day/Night polarity independently of theme palette:
@@ -59,7 +100,8 @@ fun resolveCockpitThemeSpec(
     settings: LauncherSettings,
     hourOfDay: Int = Calendar.getInstance().get(Calendar.HOUR_OF_DAY)
 ): CockpitThemeSpec = CockpitThemeSpec(
-    effectivePalette = settings.palette,
+    effectivePalette = settings.palette.toAvailableThemePalette(),
+    designProfile = designProfileFor(settings.palette),
     isDaylight = resolveDaylightState(
         dayNightMode = settings.dayNightMode,
         hourOfDay = hourOfDay
@@ -92,7 +134,7 @@ fun QuickCockpitTheme(
         MaterialTheme(
             colorScheme = colorScheme,
             typography = typography,
-            shapes = CockpitShapes,
+            shapes = cockpitShapes(themeSpec.designProfile),
             content = content
         )
     }

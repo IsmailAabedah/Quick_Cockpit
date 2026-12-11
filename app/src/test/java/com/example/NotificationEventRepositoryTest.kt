@@ -269,6 +269,68 @@ class NotificationEventRepositoryTest {
     }
 
     @Test
+    fun bannerAndInboxCountStayAlignedAcrossDangerousDoorEscalationAndResolution() = runBlocking {
+        val ordinaryDoor = ActiveAlert(
+            id = "front_door",
+            type = AlertType.DOOR_FR_OPEN,
+            severity = AlertSeverity.WARNING,
+            titleKey = "front_door",
+            message = "Front door open",
+            triggeredAtMs = 1_000L
+        )
+        val dangerousDoor = ActiveAlert(
+            id = "dangerous_door",
+            type = AlertType.DANGEROUS_DOOR_WHILE_MOVING,
+            severity = AlertSeverity.CRITICAL,
+            titleKey = "dangerous_door",
+            message = "Door open while moving",
+            triggeredAtMs = 1_000L
+        )
+
+        val movingAlerts = listOf(ordinaryDoor, dangerousDoor)
+        assertEquals(1, VehicleNotificationAlertPolicy.countForBanner(movingAlerts))
+        repository.syncVehicleAlerts(
+            alerts = movingAlerts,
+            resolvableTypes = emptySet(),
+            cancelledTypes = emptySet(),
+            vehicle = VehicleState(),
+            nowMs = 1_000L
+        )
+        var rows = database.notificationEventDao().observeAll().first()
+        assertEquals(1, rows.count { it.status == "ACTIVE" })
+        assertEquals(AlertType.DANGEROUS_DOOR_WHILE_MOVING.name, rows.single().eventType)
+
+        // When speed falls, the dangerous combined alert resolves and the still-open door
+        // becomes the one active inbox event. The banner must continue to show one, not two.
+        val stoppedAlerts = listOf(ordinaryDoor.copy(triggeredAtMs = 2_000L))
+        assertEquals(1, VehicleNotificationAlertPolicy.countForBanner(stoppedAlerts))
+        repository.syncVehicleAlerts(
+            alerts = stoppedAlerts,
+            resolvableTypes = setOf(AlertType.DANGEROUS_DOOR_WHILE_MOVING),
+            cancelledTypes = emptySet(),
+            vehicle = VehicleState(),
+            nowMs = 2_000L
+        )
+        rows = database.notificationEventDao().observeAll().first()
+        assertEquals(1, rows.count { it.status == "ACTIVE" })
+        assertEquals(AlertType.DOOR_FR_OPEN.name, rows.single { it.status == "ACTIVE" }.eventType)
+        assertEquals(1, rows.count { it.status == "RESOLVED" })
+
+        // Closing the door removes the final active count and resolves its inbox record.
+        assertEquals(0, VehicleNotificationAlertPolicy.countForBanner(emptyList()))
+        repository.syncVehicleAlerts(
+            alerts = emptyList(),
+            resolvableTypes = setOf(AlertType.DOOR_FR_OPEN),
+            cancelledTypes = emptySet(),
+            vehicle = VehicleState(),
+            nowMs = 3_000L
+        )
+        rows = database.notificationEventDao().observeAll().first()
+        assertEquals(0, rows.count { it.status == "ACTIVE" })
+        assertEquals(2, rows.count { it.status == "RESOLVED" })
+    }
+
+    @Test
     fun cancelledVehicleAlertCanStartANewLifecycle() = runBlocking {
         val alert = ActiveAlert(
             id = "seatbelt",

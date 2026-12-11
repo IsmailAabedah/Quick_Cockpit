@@ -98,6 +98,9 @@ fun TopStatusStrip(
     val metrics = LocalCockpitMetrics.current
     val profile = LocalCockpitThemeSpec.current.designProfile
     val stripShape = MaterialTheme.shapes.large
+    val primaryColor = MaterialTheme.colorScheme.primary
+    val secondaryColor = MaterialTheme.colorScheme.secondary
+    val outlineColor = MaterialTheme.colorScheme.outline
     val compact = metrics.isCompactWidth || metrics.isCompactHeight
     val elScale = settings.topBarElementScale.coerceIn(0.80f, 1.15f)
     val maxInnerDp = (metrics.topBarHeight.value - 6f).coerceAtLeast(28f)
@@ -139,13 +142,13 @@ fun TopStatusStrip(
                     )
                     CockpitDesignProfile.OBSIDIAN_SPORT -> {
                         drawLine(
-                            color = MaterialTheme.colorScheme.primary.copy(alpha = 0.78f),
+                            color = primaryColor.copy(alpha = 0.78f),
                             start = Offset(size.width * 0.08f, 1.5f),
                             end = Offset(size.width * 0.34f, 1.5f),
                             strokeWidth = 2.4f
                         )
                         drawLine(
-                            color = MaterialTheme.colorScheme.secondary.copy(alpha = 0.46f),
+                            color = secondaryColor.copy(alpha = 0.46f),
                             start = Offset(size.width * 0.72f, size.height - 1.5f),
                             end = Offset(size.width * 0.92f, size.height - 1.5f),
                             strokeWidth = 1.1f
@@ -153,13 +156,13 @@ fun TopStatusStrip(
                     }
                     CockpitDesignProfile.CHAMPAGNE_TITANIUM -> {
                         drawLine(
-                            color = MaterialTheme.colorScheme.secondary.copy(alpha = 0.34f),
+                            color = secondaryColor.copy(alpha = 0.34f),
                             start = Offset(16f, 1.5f),
                             end = Offset(size.width - 16f, 1.5f),
                             strokeWidth = 1.3f
                         )
                         drawLine(
-                            color = MaterialTheme.colorScheme.outline.copy(alpha = 0.22f),
+                            color = outlineColor.copy(alpha = 0.22f),
                             start = Offset(16f, size.height - 1.5f),
                             end = Offset(size.width - 16f, size.height - 1.5f),
                             strokeWidth = 0.8f

@@ -18,6 +18,7 @@ import com.example.model.AppLanguage
 import com.example.model.DayNightMode
 import com.example.model.LauncherSettings
 import com.example.model.ThemePalette
+import com.example.model.toAvailableThemePalette
 import java.util.Calendar
 
 enum class CockpitDesignProfile {
@@ -140,34 +141,117 @@ fun QuickCockpitTheme(
     }
 }
 
+private data class DaySchemeColors(
+    val primary: Color,
+    val secondary: Color,
+    val background: Color,
+    val surface: Color,
+    val surfaceVariant: Color,
+    val onBackground: Color,
+    val outline: Color,
+    val outlineVariant: Color,
+    val containerHigh: Color,
+    val containerHighest: Color
+)
+
 private fun buildDaylightScheme(palette: ThemePalette, customAccentHex: Long): ColorScheme {
-    val (primary, secondary) = when (palette) {
-        ThemePalette.OBSIDIAN_SPORT -> Color(0xFFDC2626) to Color(0xFF0284C7)
-        ThemePalette.ROYAL_SAPPHIRE -> Color(0xFF2563EB) to Color(0xFFD97706)
-        ThemePalette.CHAMPAGNE_TITANIUM -> Color(0xFFB45309) to Color(0xFF475569)
-        ThemePalette.CARBON_AMBER -> Color(0xFFD97706) to Color(0xFF0284C7)
-        ThemePalette.EMERALD_DRIVE -> Color(0xFF059669) to Color(0xFF0D9488)
-        ThemePalette.CUSTOM_ACCENT -> Color(customAccentHex) to CockpitColors.DayPrimary
-        ThemePalette.MIDNIGHT_LUXURY, ThemePalette.DAYLIGHT_SILVER -> CockpitColors.DayPrimary to Color(0xFFD97706)
+    // Day mode has four genuinely different material families rather than a shared pale background.
+    val colors = when (palette.toAvailableThemePalette()) {
+        ThemePalette.MIDNIGHT_LUXURY -> DaySchemeColors(
+            primary = Color(0xFF176B83),
+            secondary = Color(0xFFC39A5B),
+            background = Color(0xFFE9EFF5),
+            surface = Color(0xFFF6FAFD),
+            surfaceVariant = Color(0xFFDDE6EF),
+            onBackground = Color(0xFF15283C),
+            outline = Color(0xFF637C90),
+            outlineVariant = Color(0xFF9EAFBD),
+            containerHigh = Color(0xFFD3DFE9),
+            containerHighest = Color(0xFFC7D5E2)
+        )
+        ThemePalette.OBSIDIAN_SPORT -> DaySchemeColors(
+            primary = Color(0xFFC92F36),
+            secondary = Color(0xFF415269),
+            background = Color(0xFFE9EBEF),
+            surface = Color(0xFFFAFBFC),
+            surfaceVariant = Color(0xFFD8DCE3),
+            onBackground = Color(0xFF171C24),
+            outline = Color(0xFF6B7583),
+            outlineVariant = Color(0xFF9DA6B2),
+            containerHigh = Color(0xFFE0E4EA),
+            containerHighest = Color(0xFFCBD1DA)
+        )
+        ThemePalette.CHAMPAGNE_TITANIUM -> DaySchemeColors(
+            primary = Color(0xFF95652B),
+            secondary = Color(0xFF6D7881),
+            background = Color(0xFFEEEAE2),
+            surface = Color(0xFFFAF8F3),
+            surfaceVariant = Color(0xFFE1D9CC),
+            onBackground = Color(0xFF2B241C),
+            outline = Color(0xFF796D5E),
+            outlineVariant = Color(0xFFB7AA98),
+            containerHigh = Color(0xFFEAE4DA),
+            containerHighest = Color(0xFFD8CEBF)
+        )
+        ThemePalette.DAYLIGHT_SILVER -> DaySchemeColors(
+            primary = Color(0xFF146C84),
+            secondary = Color(0xFF496B7C),
+            background = Color(0xFFF3F6F8),
+            surface = Color(0xFFFFFFFF),
+            surfaceVariant = Color(0xFFE6EDF2),
+            onBackground = Color(0xFF172B3B),
+            outline = Color(0xFF718795),
+            outlineVariant = Color(0xFFB4C1C9),
+            containerHigh = Color(0xFFEEF2F5),
+            containerHighest = Color(0xFFDCE5EB)
+        )
+        ThemePalette.CUSTOM_ACCENT -> DaySchemeColors(
+            primary = Color(customAccentHex),
+            secondary = Color(0xFFC39A5B),
+            background = Color(0xFFE9EFF5),
+            surface = Color(0xFFF6FAFD),
+            surfaceVariant = Color(0xFFDDE6EF),
+            onBackground = Color(0xFF15283C),
+            outline = Color(0xFF637C90),
+            outlineVariant = Color(0xFF9EAFBD),
+            containerHigh = Color(0xFFD3DFE9),
+            containerHighest = Color(0xFFC7D5E2)
+        )
+        // These branches are retained for enum exhaustiveness; normalization maps them above.
+        ThemePalette.ROYAL_SAPPHIRE -> DaySchemeColors(
+            Color(0xFF176B83), Color(0xFFC39A5B), Color(0xFFE9EFF5), Color(0xFFF6FAFD),
+            Color(0xFFDDE6EF), Color(0xFF15283C), Color(0xFF637C90), Color(0xFF9EAFBD),
+            Color(0xFFD3DFE9), Color(0xFFC7D5E2)
+        )
+        ThemePalette.CARBON_AMBER -> DaySchemeColors(
+            Color(0xFFC92F36), Color(0xFF415269), Color(0xFFE9EBEF), Color(0xFFFAFBFC),
+            Color(0xFFD8DCE3), Color(0xFF171C24), Color(0xFF6B7583), Color(0xFF9DA6B2),
+            Color(0xFFE0E4EA), Color(0xFFCBD1DA)
+        )
+        ThemePalette.EMERALD_DRIVE -> DaySchemeColors(
+            Color(0xFF146C84), Color(0xFF496B7C), Color(0xFFF3F6F8), Color(0xFFFFFFFF),
+            Color(0xFFE6EDF2), Color(0xFF172B3B), Color(0xFF718795), Color(0xFFB4C1C9),
+            Color(0xFFEEF2F5), Color(0xFFDCE5EB)
+        )
     }
     return lightColorScheme(
-        primary = primary,
+        primary = colors.primary,
         onPrimary = Color.White,
-        primaryContainer = primary.copy(alpha = 0.14f),
-        onPrimaryContainer = primary,
-        secondary = secondary,
+        primaryContainer = colors.primary.copy(alpha = 0.14f),
+        onPrimaryContainer = colors.primary,
+        secondary = colors.secondary,
         onSecondary = Color.White,
         tertiary = CockpitColors.StatusGood,
-        background = CockpitColors.DayBg,
-        onBackground = CockpitColors.DayOnBg,
-        surface = CockpitColors.DaySurface,
-        onSurface = CockpitColors.DayOnBg,
-        surfaceVariant = CockpitColors.DaySurfaceAlt,
-        surfaceContainerHighest = Color(0xFFCBD5E1),
-        surfaceContainerHigh = Color(0xFFE2E8F0),
-        onSurfaceVariant = Color(0xFF334155),
-        outline = Color(0xFF64748B),
-        outlineVariant = Color(0xFF94A3B8),
+        background = colors.background,
+        onBackground = colors.onBackground,
+        surface = colors.surface,
+        onSurface = colors.onBackground,
+        surfaceVariant = colors.surfaceVariant,
+        surfaceContainerHighest = colors.containerHighest,
+        surfaceContainerHigh = colors.containerHigh,
+        onSurfaceVariant = colors.onBackground.copy(alpha = 0.82f),
+        outline = colors.outline,
+        outlineVariant = colors.outlineVariant,
         error = CockpitColors.StatusCritical,
         onError = Color.White
     )

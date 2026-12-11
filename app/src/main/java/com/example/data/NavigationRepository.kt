@@ -69,7 +69,53 @@ class NavigationRepository(context: Context) {
         return true
     }
 
-    private fun persist(items: List<SavedNavigationDestination>) {
+    fun exportBackupPayload(): JSONObject {
+        val records = JSONArray()
+        _destinations.value.forEach { item ->
+            records.put(
+                JSONObject()
+                    .put("id", item.id)
+                    .put("name", item.name)
+                    .put("latitude", item.latitude)
+                    .put("longitude", item.longitude)
+                    .put("createdAtMs", item.createdAtMs)
+            )
+        }
+        return JSONObject().put("records", records)
+    }
+
+    @Synchronized
+    fun restoreBackupPayload(payload: JSONObject) {
+        val records = payload.optJSONArray("records")
+            ?: throw IllegalArgumentException("Saved destinations are missing")
+        require(records.length() <= MAX_DESTINATIONS) { "Too many saved destinations" }
+        val ids = HashSet<String>()
+        val next = buildList {
+            for (index in 0 until records.length()) {
+                val item = records.optJSONObject(index)
+                    ?: throw IllegalArgumentException("Invalid saved destination")
+                val id = item.optString("id")
+                val name = item.optString("name").trim().take(36)
+                val latitude = item.optDouble("latitude", Double.NaN)
+                val longitude = item.optDouble("longitude", Double.NaN)
+                val createdAtMs = item.optLong("createdAtMs", 0L)
+                require(id.isNotBlank() && ids.add(id)) { "Duplicate saved destination" }
+                require(name.isNotBlank() && latitude.isFinite() && latitude in -90.0..90.0 &&
+                    longitude.isFinite() && longitude in -180.0..180.0 && createdAtMs >= 0L
+                ) { "Invalid saved destination" }
+                add(SavedNavigationDestination(id, name, latitude, longitude, createdAtMs))
+            }
+        }
+        val coordinateKeys = HashSet<String>()
+        next.forEach { item ->
+            val key = String.format(java.util.Locale.US, "%.5f:%.5f", item.latitude, item.longitude)
+            require(coordinateKeys.add(key)) { "Duplicate saved destination coordinates" }
+        }
+        persist(next, synchronous = true)
+        _destinations.value = next
+    }
+
+    private fun persist(items: List<SavedNavigationDestination>, synchronous: Boolean = false) {
         val array = JSONArray()
         items.forEach { item ->
             array.put(
@@ -81,7 +127,12 @@ class NavigationRepository(context: Context) {
                     .put("createdAtMs", item.createdAtMs)
             )
         }
-        preferences.edit().putString(KEY_DESTINATIONS, array.toString()).apply()
+        val editor = preferences.edit().putString(KEY_DESTINATIONS, array.toString())
+        if (synchronous) {
+            check(editor.commit()) { "Could not persist restored navigation destinations" }
+        } else {
+            editor.apply()
+        }
     }
 
     private fun readDestinations(): List<SavedNavigationDestination> {

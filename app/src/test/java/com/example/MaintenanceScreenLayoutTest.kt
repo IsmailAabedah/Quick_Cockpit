@@ -37,7 +37,7 @@ class MaintenanceScreenLayoutTest {
     }
 
     @Test
-    fun maintenanceToolbarBackupAndAddDialogFitHeadUnitLayout() {
+    fun maintenanceToolbarAndAddDialogFitHeadUnitLayout() {
         openMaintenanceTab()
 
         composeTestRule.onNodeWithTag("maintenance_schedule_header").assertIsDisplayed()
@@ -52,10 +52,7 @@ class MaintenanceScreenLayoutTest {
             dueBounds.right <= addBounds.left || addBounds.right <= dueBounds.left
         )
 
-        composeTestRule.onNodeWithTag("maintenance_backup_panel").assertIsDisplayed()
-        composeTestRule.onNodeWithTag("maintenance_backup_folder").assertIsDisplayed()
-        composeTestRule.onNodeWithTag("maintenance_backup_sync").assertIsDisplayed()
-        composeTestRule.onNodeWithTag("maintenance_backup_restore").assertIsDisplayed()
+
 
         composeTestRule.onNodeWithTag("maintenance_add_button").performClick()
         composeTestRule.waitForIdle()

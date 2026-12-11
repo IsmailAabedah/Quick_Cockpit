@@ -7,6 +7,10 @@ import com.example.alerts.AlertEngine
 import com.example.alerts.ArabicAudioManager
 import com.example.data.AppCatalogRepository
 import com.example.data.AppDatabase
+import com.example.data.backup.BackupModules
+import com.example.data.backup.BackupRestoreCoordinator
+import com.example.data.backup.BackupScheduler
+import com.example.data.backup.BackupSettingsStore
 import com.example.data.ConnectivityRepository
 import com.example.data.MaintenanceRepository
 import com.example.data.NotificationEventRepository
@@ -35,6 +39,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
 
 class QuickCockpitApplication : Application() {
 
@@ -48,6 +53,19 @@ class QuickCockpitApplication : Application() {
     val navigationRepository by lazy { NavigationRepository(this) }
     val tpmsCacheStore by lazy { TpmsCacheStore(this) }
     val usbEjectGuardPolicy by lazy { UsbEjectGuardPolicy() }
+    val backupSettingsStore by lazy { BackupSettingsStore(this) }
+    val backupScheduler by lazy { BackupScheduler(this) }
+    val backupRestoreCoordinator by lazy {
+        BackupRestoreCoordinator(
+            context = this,
+            database = database,
+            registry = BackupModules.create(database, settingsRepository, navigationRepository, phoneFavoritesStore, maintenanceRepository),
+            tripRepository = tripRepository,
+            maintenanceRepository = maintenanceRepository,
+            notificationEventRepository = notificationEventRepository,
+            tpmsHistoryRepository = tpmsHistoryRepository
+        )
+    }
 
     val canRepository by lazy { CanRepository(this, diagnostics, appScope) }
     val logicRepository by lazy { LogicRepository(diagnostics, appScope) }
@@ -110,7 +128,12 @@ class QuickCockpitApplication : Application() {
         )
     }
     val tripRepository by lazy {
-        TripRepository(database.tripDao(), database.fuelLogDao(), appScope)
+        TripRepository(
+            database.tripDao(),
+            database.fuelLogDao(),
+            appScope,
+            onTripEnded = { backupScheduler.scheduleAfterImportantChange(backupSettingsStore) }
+        )
     }
     val notificationEventRepository by lazy {
         NotificationEventRepository(database)
@@ -132,6 +155,21 @@ class QuickCockpitApplication : Application() {
         }
         diagnostics.attachContext(this, appVersion = versionName, packageName = packageName)
         installUncaughtCrashLogger()
+
+        // Restore interrupted multi-store operations before live repositories start writing.
+        if (backupRestoreCoordinator.hasPendingRecovery()) {
+            try {
+                runBlocking(Dispatchers.IO) { backupRestoreCoordinator.recoverPendingRestore() }
+            } catch (failure: Throwable) {
+                diagnostics.log("BackupRestore", "ERROR", "Restore recovery failed: " + (failure.message ?: "unknown error"))
+                // Do not start live repositories over a partially restored database.
+                throw IllegalStateException(
+                    "Quick Cockpit could not recover an interrupted backup restore. The safety snapshot was retained.",
+                    failure
+                )
+            }
+        }
+        backupScheduler.refreshSchedule(backupSettingsStore)
 
         arabicAudioManager.externalGpsMixVolumeProvider = {
             mcuRepository.audioSettings.value.let { if (it.isMcuReachable) it.gpsVolume else null }

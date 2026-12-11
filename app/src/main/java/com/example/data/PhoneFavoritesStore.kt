@@ -21,6 +21,45 @@ class PhoneFavoritesStore(context: Context) {
             .apply()
     }
 
+
+    fun exportBackupPayload(): org.json.JSONObject {
+        val records = org.json.JSONArray()
+        load().forEach { favorite ->
+            records.put(
+                org.json.JSONObject()
+                    .put("id", favorite.id)
+                    .put("name", favorite.name)
+                    .put("number", favorite.number)
+            )
+        }
+        return org.json.JSONObject().put("records", records)
+    }
+
+    fun restoreBackupPayload(payload: org.json.JSONObject) {
+        val records = payload.optJSONArray("records")
+            ?: throw IllegalArgumentException("Phone favorites are missing")
+        require(records.length() <= 500) { "Too many phone favorites" }
+        val ids = HashSet<Long>()
+        val numbers = HashSet<String>()
+        val restored = buildList {
+            for (index in 0 until records.length()) {
+                val item = records.optJSONObject(index)
+                    ?: throw IllegalArgumentException("Invalid phone favorite")
+                val id = item.optLong("id", Long.MIN_VALUE)
+                val name = item.optString("name").trim().take(64)
+                val number = PhoneNumberPolicy.normalize(item.optString("number"))
+                    ?: throw IllegalArgumentException("Invalid phone number")
+                require(id != Long.MIN_VALUE && ids.add(id)) { "Duplicate phone favorite id" }
+                require(name.isNotBlank() && numbers.add(number)) { "Invalid or duplicate phone favorite" }
+                add(PhoneFavorite(id = id, name = name, number = number))
+            }
+        }
+        val committed = preferences.edit()
+            .putString(FAVORITES_KEY, PhoneFavoritesCodec.encode(restored))
+            .commit()
+        check(committed) { "Could not persist restored phone favorites" }
+    }
+
     private companion object {
         const val PREFERENCES_NAME = "quick_cockpit_phone_favorites"
         const val FAVORITES_KEY = "favorites_v1"

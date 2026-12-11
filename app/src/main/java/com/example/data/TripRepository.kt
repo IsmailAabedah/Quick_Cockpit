@@ -19,6 +19,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 /**
  * Returns true only when the selected speed source is fresh and confirms a stationary vehicle.
@@ -61,7 +63,8 @@ class TripRepository(
     private val tripDao: TripDao,
     private val fuelLogDao: FuelLogDao,
     private val scope: CoroutineScope,
-    private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO
+    private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
+    private val onTripEnded: (() -> Unit)? = null
 ) {
     val tripHistory: Flow<List<TripEntity>> = tripDao.observeAll()
     val fuelLogs: Flow<List<FuelLogEntity>> = fuelLogDao.observeAll()
@@ -70,6 +73,8 @@ class TripRepository(
     val liveTrip: StateFlow<LiveTripMetrics> = _liveTrip.asStateFlow()
 
     private var activeTripEntity: TripEntity? = null
+    @Volatile private var archiveRestoreInProgress: Boolean = false
+    private val archiveRestoreMutex = Mutex()
     private val distanceCalculator = TripDistanceCalculator()
     private var lastTickElapsedMs = 0L
     private var lastPersistElapsedMs = 0L
@@ -186,22 +191,78 @@ class TripRepository(
         }
     }
 
-    suspend fun startManualTrip() {
+    suspend fun beginArchiveRestore() = archiveRestoreMutex.withLock {
+        if (archiveRestoreInProgress) return@withLock
+        archiveRestoreInProgress = true
+        try {
+            activeTripEntity?.let { tripDao.update(it) }
+        } catch (failure: Throwable) {
+            archiveRestoreInProgress = false
+            throw failure
+        }
+    }
+
+    suspend fun completeArchiveRestore(committed: Boolean) = archiveRestoreMutex.withLock {
+        val existing = if (committed) null else tripDao.getActiveTrip()
+        activeTripEntity = existing
+        distanceCalculator.reset(
+            startOdometerKm = existing?.endOdoKm,
+            initialDistanceKm = existing?.distanceKm ?: 0.0
+        )
+        val elapsed = SystemClock.elapsedRealtime()
+        lastTickElapsedMs = elapsed
+        lastPersistElapsedMs = elapsed
+        if (existing == null) {
+            maxSpeed = 0
+            tempSum = 0.0
+            tempSamples = 0
+            maxTemp = null
+            _liveTrip.value = LiveTripMetrics()
+        } else {
+            maxSpeed = existing.maxSpeedKmh
+            _liveTrip.value = LiveTripMetrics(
+                isActive = true,
+                tripId = existing.id,
+                startTimeMs = existing.startTimeMs,
+                ignitionElapsedSec = existing.ignitionDurationSec,
+                engineRunningSec = existing.engineRunningDurationSec,
+                distanceKm = existing.distanceKm,
+                averageSpeedKmh = existing.averageSpeedKmh,
+                maxSpeedKmh = existing.maxSpeedKmh,
+                startOdoKm = existing.startOdoKm,
+                currentOdoKm = existing.endOdoKm,
+                startLat = existing.startLat,
+                startLon = existing.startLon
+            )
+        }
+        archiveRestoreInProgress = false
+    }
+    suspend fun startManualTrip() = archiveRestoreMutex.withLock {
+        if (archiveRestoreInProgress) return@withLock
         val now = System.currentTimeMillis()
         if (activeTripEntity != null) endCurrentTrip()
         createNewTrip(now)
     }
 
-    suspend fun endManualTrip() {
+    suspend fun endManualTrip() = archiveRestoreMutex.withLock {
+        if (archiveRestoreInProgress) return@withLock
         endCurrentTrip()
     }
 
-    suspend fun resetCurrentTrip() {
+    suspend fun resetCurrentTrip() = archiveRestoreMutex.withLock {
+        if (archiveRestoreInProgress) return@withLock
         endCurrentTrip()
         createNewTrip(System.currentTimeMillis())
     }
 
-    suspend fun addFuelLog(liters: Double, cost: Double?, odometerKm: Double, fullTank: Boolean, note: String) {
+    suspend fun addFuelLog(
+        liters: Double,
+        cost: Double?,
+        odometerKm: Double,
+        fullTank: Boolean,
+        note: String
+    ): Unit = archiveRestoreMutex.withLock {
+        if (archiveRestoreInProgress) return@withLock
         fuelLogDao.insert(
             FuelLogEntity(
                 timestampMs = System.currentTimeMillis(),
@@ -212,16 +273,22 @@ class TripRepository(
                 note = note
             )
         )
+        Unit
     }
 
-    suspend fun updateFuelLogFullTank(id: Long, fullTank: Boolean) {
-        val current = fuelLogDao.getById(id) ?: return
+    suspend fun updateFuelLogFullTank(id: Long, fullTank: Boolean) = archiveRestoreMutex.withLock {
+        if (archiveRestoreInProgress) return@withLock
+        val current = fuelLogDao.getById(id) ?: return@withLock
         fuelLogDao.update(current.copy(fullTank = fullTank))
     }
 
-    suspend fun deleteFuelLog(id: Long) = fuelLogDao.deleteById(id)
+    suspend fun deleteFuelLog(id: Long) = archiveRestoreMutex.withLock {
+        if (archiveRestoreInProgress) return@withLock
+        fuelLogDao.deleteById(id)
+    }
 
-    suspend fun clearTrips() {
+    suspend fun clearTrips() = archiveRestoreMutex.withLock {
+        if (archiveRestoreInProgress) return@withLock
         activeTripEntity = null
         distanceCalculator.reset()
         lastTickElapsedMs = 0L
@@ -230,7 +297,8 @@ class TripRepository(
         tripDao.deleteAll()
     }
 
-    private suspend fun tickOneSecond() {
+    private suspend fun tickOneSecond() = archiveRestoreMutex.withLock {
+        if (archiveRestoreInProgress) return@withLock
         val now = System.currentTimeMillis()
         val nowElapsedMs = SystemClock.elapsedRealtime()
         val powerSignal = lastVehicleState.powerMode
@@ -390,6 +458,7 @@ class TripRepository(
             isActive = false
         )
         tripDao.update(closed)
+        runCatching { onTripEnded?.invoke() }
         activeTripEntity = null
         _liveTrip.value = _liveTrip.value.copy(isActive = false)
     }

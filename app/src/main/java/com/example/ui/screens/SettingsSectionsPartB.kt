@@ -362,55 +362,14 @@ internal fun VehicleSystemSection(
     onClearAlerts: () -> Unit,
     onResetSettings: () -> Unit,
     onEmergencyExit: () -> Unit,
-    onExportSettingsBackup: () -> Unit,
-    onImportSettingsBackup: () -> Unit
+    onOpenBackupManager: () -> Unit
 ) {
     val lang = settings.language
     val resetStrings = remember(lang) { LocalizedStrings.settings(lang) }
     var showResetConfirm by remember { mutableStateOf(false) }
-    var showImportConfirm by remember { mutableStateOf(false) }
     var showClearTripsConfirm by remember { mutableStateOf(false) }
     var showClearAlertsConfirm by remember { mutableStateOf(false) }
     var showFactoryExitConfirm by remember { mutableStateOf(false) }
-
-    if (showImportConfirm) {
-        AlertDialog(
-            onDismissRequest = { showImportConfirm = false },
-            title = {
-                Text(
-                    when (lang) {
-                        AppLanguage.AR -> "استعادة إعدادات اللانشر؟"
-                        AppLanguage.EN -> "Restore launcher settings?"
-                        AppLanguage.FA -> "بازیابی تنظیمات لانچر؟"
-                    },
-                    fontWeight = FontWeight.Bold
-                )
-            },
-            text = {
-                Text(
-                    when (lang) {
-                        AppLanguage.AR -> "ستُستبدل إعدادات اللانشر بمحتوى الملف. لن تُحذف سجلات الرحلات أو الوقود أو الصيانة."
-                        AppLanguage.EN -> "Current settings will be replaced. Trip, fuel and maintenance records stay unchanged."
-                        AppLanguage.FA -> "تنظیمات فعلی جایگزین می‌شود؛ سوابق سفر، سوخت و سرویس حفظ می‌شوند."
-                    },
-                )
-            },
-            confirmButton = {
-                Button(onClick = {
-                    showImportConfirm = false
-                    onImportSettingsBackup()
-                }) {
-                    Text(strings.confirm)
-                }
-            },
-            dismissButton = {
-                CockpitContrastOutlinedButton(
-                    text = strings.cancel,
-                    onClick = { showImportConfirm = false }
-                )
-            }
-        )
-    }
 
     if (showResetConfirm) {
         AlertDialog(
@@ -589,57 +548,41 @@ internal fun VehicleSystemSection(
             )
         }
 
-        // 3. Settings backup and restore
+        // Central backup and restore manager
         SettingsSectionBlock(
             title = when (lang) {
-                AppLanguage.AR -> "النسخ الاحتياطي للإعدادات"
-                AppLanguage.EN -> "Settings Backup"
-                AppLanguage.FA -> "پشتیبان‌گیری تنظیمات"
+                AppLanguage.AR -> "النسخ الاحتياطي والاستعادة"
+                AppLanguage.EN -> "Backup and restore"
+                AppLanguage.FA -> "پشتیبان‌گیری و بازیابی"
             },
             subtitle = when (lang) {
-                AppLanguage.AR -> "تصدير إعدادات المظهر واللوحة والتنبيهات والوسائط."
-                AppLanguage.EN -> "Export appearance, dashboard, alert and media settings."
-                AppLanguage.FA -> "ذخیره و بازیابی تنظیمات ظاهر، داشبورد و هشدارها."
+                AppLanguage.AR -> "أرشفة إعدادات التطبيق وسجلاته وبيانات المستخدم في ملف موحد."
+                AppLanguage.EN -> "Archive app settings, records and user data in one file."
+                AppLanguage.FA -> "ذخیره تنظیمات و سوابق برنامه در یک فایل واحد."
             },
             icon = Icons.Filled.Cloud,
             sectionKey = "vehicle-backup"
         ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                CockpitContrastOutlinedButton(
-                    text = when (lang) {
-                        AppLanguage.AR -> "تصدير نسخة"
-                        AppLanguage.EN -> "Export backup"
-                        AppLanguage.FA -> "خروجی پشتیبان"
-                    },
-                    icon = Icons.Filled.Cloud,
-                    onClick = onExportSettingsBackup,
-                    modifier = Modifier.weight(1f)
-                )
-                CockpitContrastOutlinedButton(
-                    text = when (lang) {
-                        AppLanguage.AR -> "استيراد نسخة"
-                        AppLanguage.EN -> "Import backup"
-                        AppLanguage.FA -> "بازیابی پشتیبان"
-                    },
-                    icon = Icons.Filled.Cloud,
-                    onClick = { showImportConfirm = true },
-                    modifier = Modifier.weight(1f)
-                )
-            }
+            CockpitContrastOutlinedButton(
+                text = when (lang) {
+                    AppLanguage.AR -> "إدارة النسخ الاحتياطي"
+                    AppLanguage.EN -> "Manage backups"
+                    AppLanguage.FA -> "مدیریت نسخه‌های پشتیبان"
+                },
+                icon = Icons.Filled.Cloud,
+                onClick = onOpenBackupManager,
+                modifier = Modifier.fillMaxWidth()
+            )
             Text(
                 text = when (lang) {
-                    AppLanguage.AR -> "ملف JSON للإعدادات فقط. احفظه على USB أو الهاتف؛ لا يشمل بيانات الرحلات أو الوقود أو الصيانة."
-                    AppLanguage.EN -> "A JSON file for settings only. Save it to USB or a phone; it excludes trip, fuel and maintenance records."
-                    AppLanguage.FA -> "فایل JSON فقط شامل تنظیمات است؛ آن را روی USB یا تلفن ذخیره کنید."
+                    AppLanguage.AR -> "يدعم النسخ الكامل والانتقائي، ومعاينة الاستعادة قبل تطبيقها."
+                    AppLanguage.EN -> "Supports full or selective backups and restore preview."
+                    AppLanguage.FA -> "از پشتیبان‌گیری کامل و انتخابی و پیش‌نمایش بازیابی پشتیبانی می‌کند."
                 },
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
-
         // 4. Cleanup & Safe Reset
         SettingsSectionBlock(
             title = when (lang) {

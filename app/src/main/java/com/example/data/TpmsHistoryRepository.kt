@@ -7,6 +7,7 @@ import com.example.model.WheelPosition
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.launch
@@ -28,9 +29,10 @@ class TpmsHistoryRepository(
     }
 
     private var collectionJob: Job? = null
+    @Volatile private var archiveRestorePaused: Boolean = false
 
     fun start() {
-        if (collectionJob?.isActive == true) return
+        if (archiveRestorePaused || collectionJob?.isActive == true) return
 
         collectionJob = scope.launch(Dispatchers.IO) {
             var lastRecorded = dao.getLatest()
@@ -87,7 +89,20 @@ class TpmsHistoryRepository(
         }
     }
 
+    suspend fun pauseForArchiveRestore() {
+        archiveRestorePaused = true
+        val current = collectionJob
+        collectionJob = null
+        current?.cancelAndJoin()
+    }
+
+    fun resumeAfterArchiveRestore() {
+        archiveRestorePaused = false
+        start()
+    }
+
     fun stop() {
+        archiveRestorePaused = false
         collectionJob?.cancel()
         collectionJob = null
     }

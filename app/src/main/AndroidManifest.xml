@@ -92,6 +92,12 @@
         </activity>
 
         <service
+            android:name=".data.backup.BackupAutoJobService"
+            android:enabled="true"
+            android:exported="true"
+            android:permission="android.permission.BIND_JOB_SERVICE" />
+
+        <service
             android:name=".service.FloatingReturnService"
             android:exported="false" />
 

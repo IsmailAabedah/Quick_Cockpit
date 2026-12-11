@@ -120,9 +120,6 @@ fun QuickSpriteVehicleViewport(
 
     val cache = remember(context) { VehicleSpriteCache.shared(context) }
     val isDaylight = LocalCockpitThemeSpec.current.isDaylight
-    LaunchedEffect(cache, manifest) {
-        cache.prewarmStartupFrames(manifest)
-    }
     val shouldPlayStartupSpin = remember {
         if (!VehicleStartupSessionGate.startupSpinPlayed) {
             VehicleStartupSessionGate.startupSpinPlayed = true

@@ -159,6 +159,13 @@ class VehicleSpriteCanvasView(
     private var clockStalledInTest = false
     private var lastDrawPlan: SpriteDrawPlan? = null
     private var lastReportedAmbientGlow: FloorLightingGlow? = null
+    private var schedulePathPinsActive = false
+    private var lastManualPrefetchFrame = -1
+    private var lastManualPrefetchDirection = 0
+    private var lastManualPrefetchVisualSignature = 0
+    private var lastAutoOverlayPrefetchFrame = -1
+    private var lastAutoOverlayPrefetchDirection = 0
+    private var lastAutoOverlayPrefetchVisualSignature = 0
 
     private val invalidateCallback = {
         postInvalidateOnAnimation()
@@ -190,6 +197,7 @@ class VehicleSpriteCanvasView(
                 animationIntensity = currentAnimationIntensity,
                 nowMs = nextNowMs
             )
+            syncSchedulePathPins()
             invalidate()
             scheduleNextTickIfNeeded()
         }
@@ -209,6 +217,7 @@ class VehicleSpriteCanvasView(
                 animationIntensity = currentAnimationIntensity,
                 nowMs = nowMs
             )
+            syncSchedulePathPins()
             invalidate()
             scheduleNextTickIfNeeded()
         }
@@ -217,10 +226,15 @@ class VehicleSpriteCanvasView(
     init {
         setWillNotDraw(false)
         isFocusable = false
-        cache.prewarmStartupFrames(manifest)
-        stateMachine.activeSchedulePathFrames()?.let { path ->
-            cache.pinSchedulePathFrames(manifest, path, stateMachine)
-        }
+        cache.prewarmStartupFrames(
+            manifest,
+            initialOrbitIndex = if (playStartupSpin) {
+                VehicleShowcaseStateMachine.STARTUP_START_FRAME
+            } else {
+                VehicleShowcaseStateMachine.PARKED_FRAME
+            }
+        )
+        syncSchedulePathPins()
     }
 
     fun updateInputs(
@@ -230,22 +244,22 @@ class VehicleSpriteCanvasView(
         isDaylight: Boolean = currentIsDaylight
     ) {
         val daylightChanged = isDaylight != currentIsDaylight
-        val inputsChanged = !hasInitializedInputs ||
-            vehicleState != currentVehicleState ||
+        val spriteInputsChanged = !hasInitializedInputs ||
+            hasSpriteRelevantInputsChanged(vehicleState) ||
             hoodPreviewOpen != currentHoodPreviewOpen ||
             animationIntensity != currentAnimationIntensity
 
-        if (!inputsChanged && !daylightChanged) {
-            return
-        }
+        // Keep the latest full snapshot for subsequent animation ticks, but redraw the sprite
+        // only when a field that actually affects the sprite has changed.
+        currentVehicleState = vehicleState
+        if (!spriteInputsChanged && !daylightChanged) return
 
         hasInitializedInputs = true
-        currentVehicleState = vehicleState
         currentHoodPreviewOpen = hoodPreviewOpen
         currentAnimationIntensity = animationIntensity
         currentIsDaylight = isDaylight
 
-        if (inputsChanged) {
+        if (spriteInputsChanged) {
             val nowMs = SystemClock.uptimeMillis()
             virtualVsyncNowMs = nowMs
             lastFrameNanos = -1L
@@ -255,9 +269,7 @@ class VehicleSpriteCanvasView(
                 animationIntensity = animationIntensity,
                 nowMs = nowMs
             )
-            stateMachine.activeSchedulePathFrames()?.let { path ->
-                cache.pinSchedulePathFrames(manifest, path, stateMachine)
-            }
+            syncSchedulePathPins()
         }
         postInvalidateOnAnimation()
         scheduleNextTickIfNeeded()
@@ -266,6 +278,10 @@ class VehicleSpriteCanvasView(
     fun beginDrag() {
         cancelScheduledTicks()
         stateMachine.beginDrag()
+        lastManualPrefetchFrame = -1
+        lastManualPrefetchDirection = 0
+        lastManualPrefetchVisualSignature = 0
+        syncSchedulePathPins()
         postInvalidateOnAnimation()
         scheduleNextTickIfNeeded()
     }
@@ -275,14 +291,6 @@ class VehicleSpriteCanvasView(
         val w = width.coerceAtLeast(1).toFloat()
         val deltaDeg = -(dxPx / w) * 180f
         stateMachine.dragByAngleDelta(deltaDeg)
-        val plan = stateMachine.buildDrawPlan(manifest)
-        cache.prewarmDirectionalOrbitFrames(
-            manifest = manifest,
-            currentIndex = plan.frameA.orbitIndex,
-            directionSign = plan.motionDirectionSign,
-            aheadCount = 8,
-            stateMachine = stateMachine
-        )
         postInvalidateOnAnimation()
     }
 
@@ -297,6 +305,7 @@ class VehicleSpriteCanvasView(
             animationIntensity = currentAnimationIntensity,
             nowMs = nowMs
         )
+        syncSchedulePathPins()
         postInvalidateOnAnimation()
         scheduleNextTickIfNeeded()
     }
@@ -306,9 +315,7 @@ class VehicleSpriteCanvasView(
         virtualVsyncNowMs = nowMs
         lastFrameNanos = -1L
         stateMachine.resetCamera(nowMs)
-        stateMachine.activeSchedulePathFrames()?.let { path ->
-            cache.pinSchedulePathFrames(manifest, path, stateMachine)
-        }
+        syncSchedulePathPins()
         postInvalidateOnAnimation()
         scheduleNextTickIfNeeded()
     }
@@ -327,9 +334,7 @@ class VehicleSpriteCanvasView(
                 animationIntensity = currentAnimationIntensity,
                 nowMs = nowMs
             )
-            stateMachine.activeSchedulePathFrames()?.let { path ->
-                cache.pinSchedulePathFrames(manifest, path, stateMachine)
-            }
+            syncSchedulePathPins()
             postInvalidateOnAnimation()
             scheduleNextTickIfNeeded()
         }
@@ -345,6 +350,65 @@ class VehicleSpriteCanvasView(
         lastFrameNanos = -1L
     }
 
+    private fun sameSpriteLights(a: com.example.model.LightsState, b: com.example.model.LightsState): Boolean {
+        return a.drl == b.drl &&
+            a.positionLamp == b.positionLamp &&
+            a.lowBeam == b.lowBeam &&
+            a.highBeam == b.highBeam &&
+            a.frontFog == b.frontFog &&
+            a.rearFog == b.rearFog &&
+            a.leftIndicatorActive == b.leftIndicatorActive &&
+            a.rightIndicatorActive == b.rightIndicatorActive &&
+            a.hazardActive == b.hazardActive &&
+            a.brakeLamp == b.brakeLamp &&
+            a.reverseLamp == b.reverseLamp &&
+            a.roofLamp == b.roofLamp &&
+            a.rearDefroster == b.rearDefroster
+    }
+
+    private fun hasSpriteRelevantInputsChanged(next: VehicleState): Boolean {
+        val previous = currentVehicleState
+        return previous.speedKmh.value != next.speedKmh.value ||
+            previous.doors.frontLeft != next.doors.frontLeft ||
+            previous.doors.frontRight != next.doors.frontRight ||
+            previous.doors.rearLeft != next.doors.rearLeft ||
+            previous.doors.rearRight != next.doors.rearRight ||
+            previous.doors.trunk != next.doors.trunk ||
+            !sameSpriteLights(previous.lights, next.lights) ||
+            previous.brakePedalPressed.value != next.brakePedalPressed.value ||
+            previous.isInReverse != next.isInReverse
+    }
+
+    /**
+     * Scheduled camera paths are fully pinned while rotation or panel animation is active.
+     * Once the whole transition settles, keep the exact currently visible composite and release
+     * all other temporary path allocations.
+     */
+    private fun syncSchedulePathPins() {
+        val path = stateMachine.activeSchedulePathFrames()
+        if (path != null && path.isNotEmpty()) {
+            cache.pinSchedulePathFrames(manifest, path, stateMachine)
+            schedulePathPinsActive = true
+            return
+        }
+
+        if (!schedulePathPinsActive || stateMachine.isMotionOrPanelAnimating()) return
+        releaseSchedulePathPins()
+    }
+
+    private fun releaseSchedulePathPins() {
+        if (!schedulePathPinsActive) return
+        val currentFrame = stateMachine.currentOrbitIndex()
+        val currentPlan = stateMachine.buildFrameCompositePlan(manifest, currentFrame)
+        val keepOrbit = setOfNotNull(manifest.orbitAssetPaths.getOrNull(currentFrame))
+        val keepOverlays = HashSet<String>()
+        currentPlan.groundPools.forEach { keepOverlays.add(it.assetPath) }
+        currentPlan.patches.forEach { keepOverlays.add(it.layer.assetPath) }
+        currentPlan.lamps.forEach { keepOverlays.add(it.layer.assetPath) }
+        cache.releaseSchedulePathFrames(keepOrbit, keepOverlays)
+        schedulePathPinsActive = false
+    }
+
     override fun onAttachedToWindow() {
         super.onAttachedToWindow()
         setPaused(false)
@@ -352,6 +416,7 @@ class VehicleSpriteCanvasView(
 
     override fun onDetachedFromWindow() {
         cancelScheduledTicks()
+        releaseSchedulePathPins()
         super.onDetachedFromWindow()
     }
 
@@ -409,19 +474,67 @@ class VehicleSpriteCanvasView(
             } else {
                 stateMachine.buildFrameCompositePlan(manifest, readyK)
             }
-            val baseBmp = cache.peekOrbitFrame(manifest, readyK)
+            val baseBmp = cache.acquireOrbitFrameForDisplay(manifest, readyK)
+            cache.beginVisibleComposite(
+                orbitAssetPath = manifest.orbitAssetPaths.getOrNull(compositeFrame.orbitIndex),
+                orbitBitmap = baseBmp
+            )
             drawFrameComposite(canvas, compositeFrame, baseBmp, sx, sy)
+            cache.finishVisibleComposite()
         }
 
-        // Prefetch ±8 adjacent orbit frames + active overlays on background threads when moving or dragging
-        if (stateMachine.isActivelyAnimating() || stateMachine.manualOverride) {
-            cache.prewarmDirectionalOrbitFrames(
-                manifest = manifest,
-                currentIndex = desiredK,
-                directionSign = plan.motionDirectionSign,
-                aheadCount = 8,
-                stateMachine = stateMachine
-            )
+        // Automatic schedules already pin their complete route. Manual rotation uses a small
+        // directional look-ahead, refreshed only when the displayed frame, direction, or active
+        // overlay set changes. Indicator blinking alone never triggers orbit prefetch.
+        var visualSignature = 17
+        plan.frameA.groundPools.forEach { visualSignature = 31 * visualSignature + it.assetPath.hashCode() }
+        plan.frameA.patches.forEach { visualSignature = 31 * visualSignature + it.layer.assetPath.hashCode() }
+        plan.frameA.lamps.forEach { visualSignature = 31 * visualSignature + it.layer.assetPath.hashCode() }
+
+        if (stateMachine.manualOverride) {
+            if (desiredK != lastManualPrefetchFrame ||
+                plan.motionDirectionSign != lastManualPrefetchDirection ||
+                visualSignature != lastManualPrefetchVisualSignature
+            ) {
+                lastManualPrefetchFrame = desiredK
+                lastManualPrefetchDirection = plan.motionDirectionSign
+                lastManualPrefetchVisualSignature = visualSignature
+                // Orbit sprites and dynamic overlays use separate prefetch paths. This keeps
+                // orbit look-ahead cheap while still warming the exact future sensor layers.
+                cache.prewarmDirectionalOrbitFrames(
+                    manifest = manifest,
+                    currentIndex = desiredK,
+                    directionSign = plan.motionDirectionSign,
+                    aheadCount = 4
+                )
+                cache.prewarmDirectionalOverlays(
+                    manifest = manifest,
+                    currentIndex = desiredK,
+                    directionSign = plan.motionDirectionSign,
+                    aheadCount = 4,
+                    stateMachine = stateMachine
+                )
+            }
+        } else if (stateMachine.isMotionOrPanelAnimating() &&
+            (plan.frameA.groundPools.isNotEmpty() || plan.frameA.patches.isNotEmpty() || plan.frameA.lamps.isNotEmpty())
+        ) {
+            // Preserve smooth door/lamp transitions during automatic rotation without re-decoding
+            // the already-pinned orbit route. Blink-only frames never enter this branch.
+            if (desiredK != lastAutoOverlayPrefetchFrame ||
+                plan.motionDirectionSign != lastAutoOverlayPrefetchDirection ||
+                visualSignature != lastAutoOverlayPrefetchVisualSignature
+            ) {
+                lastAutoOverlayPrefetchFrame = desiredK
+                lastAutoOverlayPrefetchDirection = plan.motionDirectionSign
+                lastAutoOverlayPrefetchVisualSignature = visualSignature
+                cache.prewarmDirectionalOverlays(
+                    manifest = manifest,
+                    currentIndex = desiredK,
+                    directionSign = plan.motionDirectionSign,
+                    aheadCount = 4,
+                    stateMachine = stateMachine
+                )
+            }
         }
     }
 
@@ -545,9 +658,7 @@ class VehicleSpriteCanvasView(
     private fun scheduleNextTickIfNeeded() {
         if (isPaused || !isAttachedToWindow || tickerScheduled || choreoScheduled) return
         if (stateMachine.isMotionOrPanelAnimating()) {
-            stateMachine.activeSchedulePathFrames()?.let { path ->
-                cache.pinSchedulePathFrames(manifest, path, stateMachine)
-            }
+            syncSchedulePathPins()
             // True Choreographer VSync frame timing (Section 5-b Rule 3)
             if (clockStalledInTest) {
                 clockStalledInTest = false

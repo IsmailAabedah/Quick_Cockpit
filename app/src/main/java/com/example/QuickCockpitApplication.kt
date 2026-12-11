@@ -1,6 +1,7 @@
 package com.example
 
 import android.app.Application
+import android.content.ComponentCallbacks2
 import android.content.Intent
 import android.os.Build
 import com.example.alerts.AlertEngine
@@ -35,6 +36,7 @@ import com.example.vehicle.SimulationVehicleProvider
 import com.example.vehicle.SystemStateRepository
 import com.example.vehicle.TpmsCacheStore
 import com.example.vehicle.VehicleDataCoordinator
+import com.example.vehicle.sprite.VehicleSpriteCache
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -197,6 +199,20 @@ class QuickCockpitApplication : Application() {
             runCatching { notificationEventRepository.pruneHistory() }
         }
         startUsbEjectGuardService()
+    }
+
+    override fun onTrimMemory(level: Int) {
+        super.onTrimMemory(level)
+        if (level >= ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW) {
+            // Evict optional sprite LRUs only. The cache retains the currently visible composite,
+            // parked/driving base assets, and any active transition path.
+            VehicleSpriteCache.trimSharedOptionalMemory()
+        }
+    }
+
+    override fun onLowMemory() {
+        super.onLowMemory()
+        VehicleSpriteCache.trimSharedOptionalMemory()
     }
 
     private fun startUsbEjectGuardService() {

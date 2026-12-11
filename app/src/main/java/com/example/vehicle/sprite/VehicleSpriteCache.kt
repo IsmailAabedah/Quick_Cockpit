@@ -265,12 +265,25 @@ class VehicleSpriteCache(
             retryDeferredScheduleDecodes()
             return
         }
+        // A new target can be selected while the camera is already between angles. Keep the
+        // exact currently visible base frame and its active composite layers across this re-plan;
+        // discard only the old route's no-longer-visible temporary assets.
+        val keepOrbitPaths = stateMachine?.let { machine ->
+            setOfNotNull(manifest.orbitAssetPaths.getOrNull(machine.currentOrbitIndex()))
+        }.orEmpty()
+        val keepOverlayPaths = HashSet<String>()
+        stateMachine?.let { machine ->
+            val visiblePlan = machine.buildFrameCompositePlan(manifest, machine.currentOrbitIndex())
+            visiblePlan.groundPools.forEach { keepOverlayPaths.add(it.assetPath) }
+            visiblePlan.patches.forEach { keepOverlayPaths.add(it.layer.assetPath) }
+            visiblePlan.lamps.forEach { keepOverlayPaths.add(it.layer.assetPath) }
+        }
         synchronized(pinLock) {
             lastPinnedPathSignature = sig
-            requestedPathOrbitPins.clear()
-            requestedPathOverlayPins.clear()
-            pinnedPathOrbitBitmaps.clear()
-            pinnedPathOverlayBitmaps.clear()
+            pinnedPathOrbitBitmaps.keys.retainAll(keepOrbitPaths)
+            pinnedPathOverlayBitmaps.keys.retainAll(keepOverlayPaths)
+            requestedPathOrbitPins.retainAll(keepOrbitPaths)
+            requestedPathOverlayPins.retainAll(keepOverlayPaths)
         }
         for (rawIdx in pathFrames) {
             val idx = ((rawIdx % count) + count) % count

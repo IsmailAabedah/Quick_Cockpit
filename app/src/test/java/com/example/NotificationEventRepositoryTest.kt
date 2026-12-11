@@ -411,7 +411,7 @@ class NotificationEventRepositoryTest {
     }
 
     @Test
-    fun historyRetentionKeepsAllActiveAndUnreadRowsAndNewestFiveHundredReadRows() = runBlocking {
+    fun historyRetentionKeepsAllActiveAndNewestFiveHundredTerminalRowsRegardlessOfReadState() = runBlocking {
         val dao = database.notificationEventDao()
         repeat(505) { index ->
             dao.insert(
@@ -439,8 +439,8 @@ class NotificationEventRepositoryTest {
                 severity = "INFO",
                 message = "Keep unread history",
                 source = "TEST",
-                createdAtMs = 1L,
-                lastUpdatedAtMs = 1L,
+                createdAtMs = 10_000L,
+                lastUpdatedAtMs = 10_000L,
                 status = "RESOLVED",
                 isRead = false
             )
@@ -464,10 +464,11 @@ class NotificationEventRepositoryTest {
         repository.pruneHistory()
 
         val rows = dao.observeAll().first()
-        assertEquals(502, rows.size)
+        assertEquals(501, rows.size)
         assertEquals(1, rows.count { it.status == "ACTIVE" })
+        assertEquals(500, rows.count { it.status != "ACTIVE" })
         assertEquals(1, rows.count { it.status != "ACTIVE" && !it.isRead })
-        assertEquals(500, rows.count { it.status != "ACTIVE" && it.isRead })
+        assertEquals(499, rows.count { it.status != "ACTIVE" && it.isRead })
         assertFalse(rows.any { it.eventKey == "legacy:0" })
         assertTrue(rows.any { it.eventKey == "legacy:504" })
         assertTrue(rows.any { it.eventKey == "legacy:unread" })

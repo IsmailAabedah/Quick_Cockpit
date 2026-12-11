@@ -104,10 +104,9 @@ interface NotificationEventDao {
         """
         SELECT * FROM notification_events
         WHERE status = 'ACTIVE'
-           OR isRead = 0
            OR id IN (
                SELECT id FROM notification_events
-               WHERE status <> 'ACTIVE' AND isRead = 1
+               WHERE status <> 'ACTIVE'
                ORDER BY COALESCE(resolvedAtMs, lastUpdatedAtMs, timestampMs) DESC, id DESC
                LIMIT 500
            )
@@ -144,16 +143,15 @@ interface NotificationEventDao {
         """
         DELETE FROM notification_events
         WHERE status <> 'ACTIVE'
-          AND isRead = 1
           AND id NOT IN (
               SELECT id FROM notification_events
-              WHERE status <> 'ACTIVE' AND isRead = 1
+              WHERE status <> 'ACTIVE'
               ORDER BY COALESCE(resolvedAtMs, lastUpdatedAtMs, timestampMs) DESC, id DESC
-              LIMIT :maxReadHistory
+              LIMIT :maxTerminalHistory
           )
         """
     )
-    suspend fun pruneReadHistory(maxReadHistory: Int)
+    suspend fun pruneTerminalHistory(maxTerminalHistory: Int)
 
     @Query("DELETE FROM notification_events")
     suspend fun clearAll()

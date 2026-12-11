@@ -69,6 +69,7 @@ fun NotificationCenterScreen(
     listState: LazyListState,
     anchorEventId: Long?,
     anchorScrollOffset: Int,
+    scrollRequestId: Int = 0,
     onScrollAnchorChange: (Long?, Int) -> Unit,
     settings: LauncherSettings,
     strings: CockpitStrings,
@@ -81,12 +82,14 @@ fun NotificationCenterScreen(
     }
 
     val currentVisibleEvents = rememberUpdatedState(visibleEvents)
-    LaunchedEffect(listState, filter) {
+    LaunchedEffect(listState, filter, scrollRequestId) {
         val anchorIndex = anchorEventId?.let { id ->
             visibleEvents.indexOfFirst { it.id == id }
         } ?: -1
         if (anchorIndex >= 0) {
             listState.scrollToItem(anchorIndex, anchorScrollOffset)
+        } else if (scrollRequestId > 0) {
+            listState.scrollToItem(0)
         }
 
         // Observe actual user/list movement, not event-list mutations. New events may arrive
@@ -170,6 +173,7 @@ private fun NotificationEventRow(
     onClick: () -> Unit
 ) {
     val active = event.status == "ACTIVE"
+    val unread = active && !event.isRead
     val title = notificationTitle(event, language, strings)
     val subtitle = buildString {
         append(event.message)
@@ -199,11 +203,11 @@ private fun NotificationEventRow(
         onClick = onClick,
         modifier = Modifier.fillMaxWidth().testTag("notification_event_" + event.id),
         shape = RoundedCornerShape(11.dp),
-        color = if (!event.isRead) MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.30f)
+        color = if (unread) MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.30f)
         else MaterialTheme.colorScheme.surface.copy(alpha = 0.78f),
         border = androidx.compose.foundation.BorderStroke(
             1.dp,
-            if (!event.isRead) MaterialTheme.colorScheme.primary.copy(alpha = 0.28f)
+            if (unread) MaterialTheme.colorScheme.primary.copy(alpha = 0.28f)
             else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.42f)
         )
     ) {
@@ -229,11 +233,11 @@ private fun NotificationEventRow(
                         title,
                         modifier = Modifier.weight(1f),
                         style = MaterialTheme.typography.labelLarge,
-                        fontWeight = if (!event.isRead) FontWeight.Bold else FontWeight.SemiBold,
+                        fontWeight = if (unread) FontWeight.Bold else FontWeight.SemiBold,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
-                    if (!event.isRead) {
+                    if (unread) {
                         Box(
                             modifier = Modifier.size(7.dp).clip(CircleShape)
                                 .background(MaterialTheme.colorScheme.primary)

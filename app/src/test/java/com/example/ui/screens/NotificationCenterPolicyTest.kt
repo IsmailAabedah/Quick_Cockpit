@@ -40,7 +40,7 @@ class NotificationCenterPolicyTest {
             NotificationCenterCounts(
                 all = 2,
                 active = 1,
-                unread = 2,
+                unread = 1,
                 maintenance = 1,
                 history = 2
             ),
@@ -49,7 +49,7 @@ class NotificationCenterPolicyTest {
     }
 
     @Test
-    fun unreadIncludesResolvedItemsButActiveDoesNot() {
+    fun unreadFilterOnlyIncludesActiveUnreadItems() {
         val events = listOf(
             event(1, "VEHICLE", "CRITICAL", "ACTIVE", false, 500),
             event(2, "VEHICLE", "WARNING", "RESOLVED", false, 300),
@@ -57,7 +57,7 @@ class NotificationCenterPolicyTest {
         )
 
         assertEquals(
-            listOf(1L, 2L),
+            listOf(1L),
             NotificationCenterPolicy.visibleEvents(events, NotificationFilter.UNREAD).map { it.id }
         )
         assertEquals(
@@ -93,4 +93,23 @@ class NotificationCenterPolicyTest {
             NotificationCenterPolicy.visibleEvents(events, NotificationFilter.HISTORY).map { it.id }
         )
     }
+    @Test
+    fun resolvedUnreadEventsRemainInHistoryButNotInUnreadCountOrFilter() {
+        val events = listOf(
+            event(1, "VEHICLE", "WARNING", "ACTIVE", false, 500),
+            event(2, "VEHICLE", "WARNING", "RESOLVED", false, 400),
+            event(3, "SYSTEM", "INFO", "CANCELLED", false, 300)
+        )
+
+        assertEquals(1, NotificationCenterPolicy.counts(events).unread)
+        assertEquals(
+            listOf(1L),
+            NotificationCenterPolicy.visibleEvents(events, NotificationFilter.UNREAD).map { it.id }
+        )
+        assertEquals(
+            listOf(2L, 3L),
+            NotificationCenterPolicy.visibleEvents(events, NotificationFilter.HISTORY).map { it.id }
+        )
+    }
+
 }

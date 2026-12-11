@@ -24,6 +24,58 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 
+internal fun refreshLiveSimulationTimestamps(state: VehicleState, nowMs: Long): VehicleState {
+    fun <T> SignalValue<T>.heartbeat(): SignalValue<T> =
+        if (status == SignalStatus.LIVE) copy(updatedAtMs = nowMs) else this
+
+    val doors = if (state.doors.status == SignalStatus.LIVE) {
+        state.doors.copy(updatedAtMs = nowMs)
+    } else state.doors
+    val lights = if (state.lights.status == SignalStatus.LIVE) {
+        state.lights.copy(updatedAtMs = nowMs)
+    } else state.lights
+    val tpms = state.tpms.copy(
+        updatedAtMs = if (state.tpms.status == SignalStatus.LIVE) nowMs else state.tpms.updatedAtMs,
+        fl = if (state.tpms.fl.status == SignalStatus.LIVE) state.tpms.fl.copy(updatedAtMs = nowMs) else state.tpms.fl,
+        fr = if (state.tpms.fr.status == SignalStatus.LIVE) state.tpms.fr.copy(updatedAtMs = nowMs) else state.tpms.fr,
+        rl = if (state.tpms.rl.status == SignalStatus.LIVE) state.tpms.rl.copy(updatedAtMs = nowMs) else state.tpms.rl,
+        rr = if (state.tpms.rr.status == SignalStatus.LIVE) state.tpms.rr.copy(updatedAtMs = nowMs) else state.tpms.rr
+    )
+    val hasLiveFrame564 = doors.status == SignalStatus.LIVE ||
+        state.driverSeatbelt.status == SignalStatus.LIVE ||
+        state.handbrakeEngaged.status == SignalStatus.LIVE
+    val peps = if (state.pepsCandidates.updatedAtMs > 0L) {
+        state.pepsCandidates.copy(updatedAtMs = nowMs)
+    } else state.pepsCandidates
+
+    return state.copy(
+        speedKmh = state.speedKmh.heartbeat(),
+        gear = state.gear.heartbeat(),
+        odometerIcmKm = state.odometerIcmKm.heartbeat(),
+        odometerBcmKm = state.odometerBcmKm.heartbeat(),
+        powerMode = state.powerMode.heartbeat(),
+        engineRunning = state.engineRunning.heartbeat(),
+        doors = doors,
+        driverSeatbelt = state.driverSeatbelt.heartbeat(),
+        frame564UpdatedAtMs = if (hasLiveFrame564) nowMs else state.frame564UpdatedAtMs,
+        frame722UpdatedAtMs = if (state.driverSeatbelt722Raw != null) nowMs else state.frame722UpdatedAtMs,
+        handbrakeEngaged = state.handbrakeEngaged.heartbeat(),
+        brakePedalPressed = state.brakePedalPressed.heartbeat(),
+        centralLocked = state.centralLocked.heartbeat(),
+        childLockOn = state.childLockOn.heartbeat(),
+        winterModeOn = state.winterModeOn.heartbeat(),
+        transmissionWarning = state.transmissionWarning.heartbeat(),
+        obdWarning = state.obdWarning.heartbeat(),
+        acSwitchOn = state.acSwitchOn.heartbeat(),
+        overallRatio = state.overallRatio.heartbeat(),
+        lights = lights,
+        tpms = tpms,
+        ambientTempC = state.ambientTempC.heartbeat(),
+        pepsCandidates = peps,
+        lastCanUpdateMs = if (state.lastCanUpdateMs > 0L) nowMs else state.lastCanUpdateMs
+    )
+}
+
 enum class SimulationPreset {
     PARKED_READY,
     CITY_DRIVE_D,
@@ -53,24 +105,23 @@ class SimulationVehicleProvider(
             while (true) {
                 delay(1_000L)
                 tick++
-                if (autoCruiseEnabled) {
-                    val cur = _state.value
-                    val baseGear = cur.gear.value ?: GearPosition.D
-                    if (baseGear == GearPosition.D || baseGear == GearPosition.S) {
-                        val nextSpeed = when (baseGear) {
-                            GearPosition.S -> 68 + ((tick % 7) * 3)
-                            else -> 52 + ((tick % 5) * 2)
-                        }
-                        val nextOdo = (cur.odometerIcmKm.value ?: 35182.4) + (nextSpeed / 3600.0)
-                        val now = System.currentTimeMillis()
-                        _state.value = cur.copy(
-                            speedKmh = SignalValue(nextSpeed, SignalStatus.LIVE, now, "SIM"),
-                            odometerIcmKm = SignalValue(nextOdo, SignalStatus.LIVE, now, "SIM"),
-                            odometerBcmKm = SignalValue(nextOdo - 0.3, SignalStatus.LIVE, now, "SIM"),
-                            lastCanUpdateMs = now
-                        )
+                val cur = _state.value
+                val now = System.currentTimeMillis()
+                var next = refreshLiveSimulationTimestamps(cur, now)
+                val baseGear = next.gear.value ?: GearPosition.D
+                if (autoCruiseEnabled && (baseGear == GearPosition.D || baseGear == GearPosition.S)) {
+                    val nextSpeed = when (baseGear) {
+                        GearPosition.S -> 68 + ((tick % 7) * 3)
+                        else -> 52 + ((tick % 5) * 2)
                     }
+                    val nextOdo = (next.odometerIcmKm.value ?: 35182.4) + (nextSpeed / 3600.0)
+                    next = next.copy(
+                        speedKmh = SignalValue(nextSpeed, SignalStatus.LIVE, now, "SIM"),
+                        odometerIcmKm = SignalValue(nextOdo, SignalStatus.LIVE, now, "SIM"),
+                        odometerBcmKm = SignalValue(nextOdo - 0.3, SignalStatus.LIVE, now, "SIM")
+                    )
                 }
+                _state.value = next
             }
         }
     }
@@ -176,7 +227,8 @@ class SimulationVehicleProvider(
             "TRUNK" -> d.copy(trunk = flip(d.trunk))
             else -> d
         }
-        _state.value = cur.copy(doors = updated)
+        val now = System.currentTimeMillis()
+        _state.value = cur.copy(doors = updated.copy(updatedAtMs = now, status = SignalStatus.LIVE), frame564UpdatedAtMs = now, lastCanUpdateMs = now)
     }
 
     fun toggleSimulatedLight(light: String) {
@@ -194,7 +246,8 @@ class SimulationVehicleProvider(
             }
             else -> l
         }
-        _state.value = cur.copy(lights = updated, isIlluminationOn = updated.positionLamp)
+        val now = System.currentTimeMillis()
+        _state.value = cur.copy(lights = updated.copy(updatedAtMs = now, status = SignalStatus.LIVE), isIlluminationOn = updated.positionLamp, lastCanUpdateMs = now)
     }
 
     fun triggerSimulatedRemoteKeyPepsAnomaly(active: Boolean) {
@@ -216,8 +269,11 @@ class SimulationVehicleProvider(
         } else {
             SeatbeltState.BUCKLED
         }
+        val now = System.currentTimeMillis()
         _state.value = cur.copy(
-            driverSeatbelt = SignalValue(next, SignalStatus.LIVE, System.currentTimeMillis(), "SIM")
+            driverSeatbelt = SignalValue(next, SignalStatus.LIVE, now, "SIM"),
+            frame564UpdatedAtMs = now,
+            lastCanUpdateMs = now
         )
     }
 

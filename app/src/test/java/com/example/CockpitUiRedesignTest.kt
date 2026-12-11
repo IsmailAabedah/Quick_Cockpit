@@ -131,7 +131,7 @@ class CockpitUiRedesignTest {
     }
 
     @Test
-    fun globalAlertCenterShowsEveryActiveAlertAndLocalizedGuidance() {
+    fun globalAlertBannerOpensNotificationCenterWithoutFloatingDialog() {
         val critical = ActiveAlert(
             id = "moving_door",
             type = AlertType.DANGEROUS_DOOR_WHILE_MOVING,
@@ -149,6 +149,7 @@ class CockpitUiRedesignTest {
             triggeredAtMs = 5L
         )
 
+        var notificationCenterOpened = false
         composeTestRule.activity.setContent {
             MaterialTheme {
                 CompositionLocalProvider(
@@ -159,7 +160,7 @@ class CockpitUiRedesignTest {
                         vehicleState = VehicleState(),
                         settings = LauncherSettings(language = AppLanguage.AR),
                         strings = LocalizedStrings.get(AppLanguage.AR),
-                        onOpenAlert = {}
+                        onOpenNotificationCenter = { notificationCenterOpened = true }
                     )
                 }
             }
@@ -172,12 +173,8 @@ class CockpitUiRedesignTest {
             .performClick()
         composeTestRule.waitForIdle()
 
-        composeTestRule.onNodeWithTag("vehicle_alert_center_dialog").assertIsDisplayed()
-        composeTestRule.onNodeWithTag("vehicle_alert_item_moving_door")
-            .assertIsDisplayed()
-        composeTestRule.onNodeWithTag("vehicle_alert_item_front_door")
-            .assertIsDisplayed()
-            .assertTextContains("باب الراكب الأمامي مفتوح")
+        assertTrue(notificationCenterOpened)
+        composeTestRule.onAllNodesWithTag("vehicle_alert_center_dialog").assertCountEquals(0)
     }
 
     @Test

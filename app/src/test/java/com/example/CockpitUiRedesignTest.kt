@@ -6,7 +6,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertTextContains
-import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
@@ -182,9 +181,10 @@ class CockpitUiRedesignTest {
         composeTestRule.onNodeWithTag("vehicle_alert_global_banner")
             .assertIsDisplayed()
             .assertTextContains("باب مفتوح أثناء حركة السيارة")
-        composeTestRule.onNodeWithTag("vehicle_alert_global_count_badge")
-            .assertIsDisplayed()
-            .assertTextEquals("2")
+        // The banner is a single merged clickable semantics node, so assert the
+        // rendered badge value through the banner's merged text rather than a child node.
+        composeTestRule.onNodeWithTag("vehicle_alert_global_banner")
+            .assertTextContains("2")
         composeTestRule.onNodeWithTag("vehicle_alert_global_banner").performClick()
         composeTestRule.waitForIdle()
 

@@ -377,7 +377,11 @@ class VehicleSpriteCanvasView(
         }
 
         if (!schedulePathPinsActive || stateMachine.isMotionOrPanelAnimating()) return
+        releaseSchedulePathPins()
+    }
 
+    private fun releaseSchedulePathPins() {
+        if (!schedulePathPinsActive) return
         val currentFrame = stateMachine.currentOrbitIndex()
         val currentPlan = stateMachine.buildFrameCompositePlan(manifest, currentFrame)
         val keepOrbit = setOfNotNull(manifest.orbitAssetPaths.getOrNull(currentFrame))
@@ -396,6 +400,7 @@ class VehicleSpriteCanvasView(
 
     override fun onDetachedFromWindow() {
         cancelScheduledTicks()
+        releaseSchedulePathPins()
         super.onDetachedFromWindow()
     }
 
@@ -473,7 +478,15 @@ class VehicleSpriteCanvasView(
                 lastManualPrefetchFrame = desiredK
                 lastManualPrefetchDirection = plan.motionDirectionSign
                 lastManualPrefetchVisualSignature = visualSignature
+                // Orbit sprites and dynamic overlays use separate prefetch paths. This keeps
+                // orbit look-ahead cheap while still warming the exact future sensor layers.
                 cache.prewarmDirectionalOrbitFrames(
+                    manifest = manifest,
+                    currentIndex = desiredK,
+                    directionSign = plan.motionDirectionSign,
+                    aheadCount = 4
+                )
+                cache.prewarmDirectionalOverlays(
                     manifest = manifest,
                     currentIndex = desiredK,
                     directionSign = plan.motionDirectionSign,
@@ -481,7 +494,7 @@ class VehicleSpriteCanvasView(
                     stateMachine = stateMachine
                 )
             }
-        } else if (!stateMachine.activeSchedulePathFrames().isNullOrEmpty() &&
+        } else if (stateMachine.isMotionOrPanelAnimating() &&
             (plan.frameA.groundPools.isNotEmpty() || plan.frameA.patches.isNotEmpty() || plan.frameA.lamps.isNotEmpty())
         ) {
             // Preserve smooth door/lamp transitions during automatic rotation without re-decoding

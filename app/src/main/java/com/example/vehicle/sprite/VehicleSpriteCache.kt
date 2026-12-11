@@ -34,7 +34,9 @@ class VehicleSpriteCache(
     private val orbitCache = object : LruCache<String, Bitmap>(maxOrbitEntries.coerceIn(4, 48)) {
         override fun entryRemoved(evicted: Boolean, key: String, oldValue: Bitmap, newValue: Bitmap?) {
             if (evicted && newValue == null &&
+                !pinnedBaseBitmaps.containsKey(key) &&
                 !pinnedVisibleOrbitBitmaps.containsKey(key) &&
+                !pinnedPathOrbitBitmaps.containsKey(key) &&
                 !oldValue.isRecycled && oldValue.isMutable
             ) {
                 synchronized(poolLock) {
@@ -479,9 +481,11 @@ class VehicleSpriteCache(
             pinnedPathOrbitBitmaps.clear()
             pinnedPathOverlayBitmaps.clear()
             lastPinnedPathSignature = 0
+            // Keep the visible frame/pins stable while the LRU is reduced to its idle byte
+            // budget; this uses the same lock order as decode insertion and memory trimming.
+            trimOrbitCacheToByteBudget()
+            trimOverlayCacheToByteBudget()
         }
-        trimOrbitCacheToByteBudget()
-        trimOverlayCacheToByteBudget()
     }
 
     private fun trimOrbitCacheToByteBudget() {

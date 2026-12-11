@@ -350,6 +350,22 @@ class VehicleSpriteCanvasView(
         lastFrameNanos = -1L
     }
 
+    private fun sameSpriteLights(a: com.example.model.LightsState, b: com.example.model.LightsState): Boolean {
+        return a.drl == b.drl &&
+            a.positionLamp == b.positionLamp &&
+            a.lowBeam == b.lowBeam &&
+            a.highBeam == b.highBeam &&
+            a.frontFog == b.frontFog &&
+            a.rearFog == b.rearFog &&
+            a.leftIndicatorActive == b.leftIndicatorActive &&
+            a.rightIndicatorActive == b.rightIndicatorActive &&
+            a.hazardActive == b.hazardActive &&
+            a.brakeLamp == b.brakeLamp &&
+            a.reverseLamp == b.reverseLamp &&
+            a.roofLamp == b.roofLamp &&
+            a.rearDefroster == b.rearDefroster
+    }
+
     private fun hasSpriteRelevantInputsChanged(next: VehicleState): Boolean {
         val previous = currentVehicleState
         return previous.speedKmh.value != next.speedKmh.value ||
@@ -358,7 +374,7 @@ class VehicleSpriteCanvasView(
             previous.doors.rearLeft != next.doors.rearLeft ||
             previous.doors.rearRight != next.doors.rearRight ||
             previous.doors.trunk != next.doors.trunk ||
-            previous.lights != next.lights ||
+            !sameSpriteLights(previous.lights, next.lights) ||
             previous.brakePedalPressed.value != next.brakePedalPressed.value ||
             previous.isInReverse != next.isInReverse
     }

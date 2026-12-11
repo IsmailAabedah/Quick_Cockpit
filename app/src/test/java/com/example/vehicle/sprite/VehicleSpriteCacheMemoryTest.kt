@@ -252,6 +252,47 @@ class VehicleSpriteCacheMemoryTest {
     }
 
     @Test
+    fun pathPinnedOrbitBitmapIsNeverReturnedToReusablePool() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val manifest = SpriteManifestParser.loadFromAssets(context)
+        val cache = VehicleSpriteCache(
+            assets = context.assets,
+            maxOrbitEntries = 4,
+            maxOverlayEntries = 16,
+            decodeOverride = { path, reusable ->
+                val bitmap = reusable ?: Bitmap.createBitmap(8, 8, Bitmap.Config.ARGB_8888)
+                val color = (0xFF000000L or (path.hashCode().toLong() and 0x00FFFFFFL)).toInt()
+                bitmap.eraseColor(color)
+                bitmap
+            }
+        )
+
+        try {
+            cache.prewarmOrbitFrame(manifest, 0)
+            assertTrue(cache.awaitIdle())
+            val pinnedPath = manifest.orbitAssetPaths[0]
+            val pinnedBitmap = cache.peekOrbitFrame(manifest, 0)
+            assertTrue(pinnedBitmap != null)
+            val originalPixel = pinnedBitmap!!.getPixel(0, 0)
+
+            cache.pinSchedulePathFrames(manifest, intArrayOf(0))
+            for (index in 1..5) {
+                cache.prewarmOrbitFrame(manifest, index)
+                assertTrue("Orbit frame $index did not finish decoding", cache.awaitIdle())
+            }
+
+            assertEquals(
+                "An orbit allocation still pinned to the active route must never be reused for another asset",
+                originalPixel,
+                pinnedBitmap.getPixel(0, 0)
+            )
+            assertTrue(cache.peekOrbitFrame(manifest, 0) === pinnedBitmap)
+        } finally {
+            cache.close()
+        }
+    }
+
+    @Test
     fun releasingPathDuringDecodeCannotRecreateStalePathPins() {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val manifest = SpriteManifestParser.loadFromAssets(context)

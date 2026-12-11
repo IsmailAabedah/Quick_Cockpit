@@ -162,13 +162,16 @@ internal fun PremiumHomeDashboard(
             else -> (moduleOrder.size + columns - 1) / columns
         }
         val gridGaps = ((rowCount - 1).coerceAtLeast(0) * metrics.sectionGap.value).dp
-        val minTileHeight = if (metrics.isCompactHeadUnit) 124.dp else 140.dp
-        val cellHeight = ((maxHeight - gridGaps) / rowCount.coerceAtLeast(1))
-            .coerceAtLeast(minTileHeight)
-        val gridContentHeight = cellHeight * rowCount.toFloat() + gridGaps
-        // Never squeeze a module below its readable size. On unusually short windows,
-        // allow the grid to scroll instead of clipping labels and vehicle details.
-        val gridNeedsScroll = gridContentHeight > maxHeight
+        // The dashboard's maxHeight is the actual space left after the top bar and the
+        // optional global alert banner. Shrink compact tiles to that exact budget first.
+        // Only use an internal scroll fallback when the remaining viewport is genuinely
+        // too short to show readable controls; never lay tiles out beyond the viewport.
+        val availableCellHeight = ((maxHeight - gridGaps) / rowCount.coerceAtLeast(1))
+            .coerceAtLeast(0.dp)
+        val minimumCompactCellHeight = if (metrics.isCompactHeadUnit) 108.dp else 132.dp
+        val scrollFallbackCellHeight = if (metrics.isCompactHeadUnit) 108.dp else 132.dp
+        val gridNeedsScroll = availableCellHeight < minimumCompactCellHeight
+        val cellHeight = if (gridNeedsScroll) scrollFallbackCellHeight else availableCellHeight
 
         Column(
             modifier = Modifier.fillMaxSize(),

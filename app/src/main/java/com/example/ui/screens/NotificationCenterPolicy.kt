@@ -23,7 +23,7 @@ object NotificationCenterPolicy {
         return NotificationCenterCounts(
             all = activeEvents.size,
             active = activeEvents.count { it.category != MAINTENANCE },
-            unread = events.count { !it.isRead },
+            unread = activeEvents.count { !it.isRead },
             maintenance = activeEvents.count { it.category == MAINTENANCE },
             history = events.count { it.status != ACTIVE }
         )
@@ -38,7 +38,7 @@ object NotificationCenterPolicy {
             NotificationFilter.ACTIVE -> events.filter {
                 it.status == ACTIVE && it.category != MAINTENANCE
             }
-            NotificationFilter.UNREAD -> events.filter { !it.isRead }
+            NotificationFilter.UNREAD -> events.filter { it.status == ACTIVE && !it.isRead }
             NotificationFilter.MAINTENANCE -> events.filter {
                 it.status == ACTIVE && it.category == MAINTENANCE
             }

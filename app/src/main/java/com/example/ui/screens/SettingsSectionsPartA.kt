@@ -61,6 +61,7 @@ import androidx.compose.ui.unit.dp
 import com.example.alerts.ArabicAudioClip
 import com.example.alerts.ArabicTtsStatus
 import com.example.model.AlertVoicePersona
+import com.example.model.AVAILABLE_THEME_PALETTES
 import com.example.model.AnimationIntensity
 import com.example.model.AppLanguage
 import com.example.model.DashboardLayoutType
@@ -211,15 +212,15 @@ internal fun DisplayAppearanceSection(
         // 2. Theme Palette & Custom Accent
         SettingsSectionBlock(
             title = when (lang) {
-                AppLanguage.AR -> "سمة الألوان والمظهر"
-                AppLanguage.EN -> "Theme Palette"
-                AppLanguage.FA -> "پالت رنگ و پوسته"
+                AppLanguage.AR -> "أربع هويات تصميمية مستقلة"
+                AppLanguage.EN -> "Four distinct cockpit design identities"
+                AppLanguage.FA -> "چهار هویت طراحی مستقل"
             },
             badge = paletteLabel(settings.palette, lang),
             icon = Icons.Filled.Palette,
             sectionKey = "display-palette"
         ) {
-            ThemePalette.entries.chunked(4).forEach { rowPalettes ->
+            AVAILABLE_THEME_PALETTES.chunked(2).forEach { rowPalettes ->
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -262,8 +263,42 @@ internal fun DisplayAppearanceSection(
                             )
                         }
                     }
-                    repeat(4 - rowPalettes.size) { Spacer(Modifier.weight(1f)) }
+                    repeat(2 - rowPalettes.size) { Spacer(Modifier.weight(1f)) }
                 }
+            }
+
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(
+                        if (settings.palette == ThemePalette.CUSTOM_ACCENT) MaterialTheme.colorScheme.primary.copy(alpha = 0.14f)
+                        else MaterialTheme.colorScheme.surfaceContainerHigh
+                    )
+                    .border(
+                        1.dp,
+                        if (settings.palette == ThemePalette.CUSTOM_ACCENT) MaterialTheme.colorScheme.primary
+                        else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f),
+                        RoundedCornerShape(10.dp)
+                    )
+                    .clickable { onUpdateSettings { it.copy(palette = ThemePalette.CUSTOM_ACCENT) } }
+                    .padding(horizontal = 10.dp, vertical = 7.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Box(
+                    modifier = Modifier.size(12.dp).clip(CircleShape).background(Color(settings.customAccentHex))
+                )
+                Text(
+                    text = when (lang) {
+                        AppLanguage.AR -> "لون مخصص ضمن هوية Midnight"
+                        AppLanguage.EN -> "Custom accent on Midnight design"
+                        AppLanguage.FA -> "رنگ دلخواه در طراحی Midnight"
+                    },
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = if (settings.palette == ThemePalette.CUSTOM_ACCENT) FontWeight.Bold else FontWeight.Medium,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
             }
 
             if (settings.palette == ThemePalette.CUSTOM_ACCENT) {

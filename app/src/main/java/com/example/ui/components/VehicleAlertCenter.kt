@@ -124,7 +124,6 @@ fun VehicleAlertCenterHost(
                 if (notificationCount > 1) {
                     Box(
                         modifier = Modifier
-                            .testTag("vehicle_alert_global_count_badge")
                             .clip(RoundedCornerShape(50))
                             .background(tint.copy(alpha = 0.18f))
                             .padding(horizontal = 9.dp, vertical = 4.dp),
@@ -132,6 +131,7 @@ fun VehicleAlertCenterHost(
                     ) {
                         Text(
                             text = count,
+                            modifier = Modifier.testTag("vehicle_alert_global_count_badge"),
                             color = tint,
                             style = MaterialTheme.typography.labelMedium,
                             fontWeight = FontWeight.Bold

@@ -396,6 +396,9 @@ class BackupRestoreCoordinator(
         createdAtMs: Long,
         safetySnapshot: Boolean = false
     ): LinkedHashMap<String, Pair<Int, JSONObject>> {
+        if (!safetySnapshot && modules.any { it.id == "trips" }) {
+            tripRepository.flushActiveTripForBackup()
+        }
         val payloads = LinkedHashMap<String, Pair<Int, JSONObject>>()
         val roomModules = modules.filter { it.restoreGroup == BackupRestoreGroup.ROOM }
         if (roomModules.isNotEmpty()) {

@@ -122,46 +122,81 @@ class BackupStorageManager(private val context: Context) {
         require(treeUri.scheme == "content" && treeUri.pathSegments.size >= 2 &&
             treeUri.pathSegments[0] == "tree"
         ) { "Invalid backup folder" }
-        // DocumentsContract.getTreeDocumentId was added after API 23. The tree document ID
-        // is the second path segment in the persisted SAF tree URI on the supported APIs.
         val treeDocumentId = treeUri.pathSegments.getOrNull(1)
             ?.takeIf { it.isNotBlank() }
             ?: throw IllegalArgumentException("Invalid backup folder")
-        require(treeDocumentId.isNotBlank()) { "Invalid backup folder" }
         val parentUri = DocumentsContract.buildDocumentUriUsingTree(treeUri, treeDocumentId)
         val timestamp = SimpleDateFormat("yyyyMMdd-HHmmss-SSS", Locale.US).apply {
             timeZone = TimeZone.getTimeZone("UTC")
         }.format(Date())
-        val fileName = "QuickCockpit-Auto-Backup-$timestamp.qcbak"
-        val created = DocumentsContract.createDocument(
+        val finalName = "$FILE_PREFIX$timestamp.qcbak"
+        val pendingName = "$FILE_PREFIX$timestamp.pending"
+        val pending = DocumentsContract.createDocument(
             context.contentResolver,
             parentUri,
             "application/octet-stream",
-            fileName
-        ) ?: throw IllegalStateException("Could not create an archive in the selected folder")
+            pendingName
+        ) ?: throw IllegalStateException("Could not create a temporary archive in the selected folder")
 
-        try {
-            val output = context.contentResolver.openOutputStream(created, "w")
-                ?: throw IllegalStateException("Backup file is not writable")
-            output.use { sink ->
-                FileInputStream(archiveFile).use { source -> source.copyTo(sink) }
-                sink.flush()
+        var pendingNeedsDelete = true
+        val committed = try {
+            writeAndVerify(pending, archiveFile)
+            val renamed = runCatching {
+                DocumentsContract.renameDocument(context.contentResolver, pending, finalName)
+            }.getOrNull()
+            if (renamed != null) {
+                // renameDocument returns the same document under its final name. The old URI
+                // must never be deleted after this point because it may address this same item.
+                pendingNeedsDelete = false
+                renamed
+            } else {
+                // Some USB document providers do not support rename. In that case, copy
+                // into the final name and verify it before exposing it as a retained backup.
+                val finalDocument = DocumentsContract.createDocument(
+                    context.contentResolver,
+                    parentUri,
+                    "application/octet-stream",
+                    finalName
+                ) ?: throw IllegalStateException("Could not finalize the automatic archive")
+                try {
+                    writeAndVerify(finalDocument, archiveFile)
+                    finalDocument
+                } catch (failure: Throwable) {
+                    runCatching { DocumentsContract.deleteDocument(context.contentResolver, finalDocument) }
+                    throw failure
+                }
             }
-            context.contentResolver.openInputStream(created)?.use { input ->
-                BackupArchiveCodec.read(input)
-            } ?: throw IllegalStateException("Could not verify the saved archive")
         } catch (failure: Throwable) {
-            runCatching { DocumentsContract.deleteDocument(context.contentResolver, created) }
+            if (pendingNeedsDelete) {
+                runCatching { DocumentsContract.deleteDocument(context.contentResolver, pending) }
+            }
             throw failure
         }
 
+        // In the copy fallback the pending file remains after the final archive is verified.
+        if (pendingNeedsDelete) {
+            runCatching { DocumentsContract.deleteDocument(context.contentResolver, pending) }
+        }
         pruneSnapshots(treeUri, treeDocumentId, retentionCount.coerceIn(5, 20))
-        return created
+        return committed
+    }
+
+    private fun writeAndVerify(destination: Uri, archiveFile: File) {
+        val output = context.contentResolver.openOutputStream(destination, "w")
+            ?: throw IllegalStateException("Backup destination is not writable")
+        output.use { sink ->
+            FileInputStream(archiveFile).use { source -> source.copyTo(sink) }
+            sink.flush()
+        }
+        context.contentResolver.openInputStream(destination)?.use { input ->
+            BackupArchiveCodec.read(input)
+        } ?: throw IllegalStateException("Could not verify the saved archive")
     }
 
     private fun pruneSnapshots(treeUri: Uri, treeDocumentId: String, retentionCount: Int) {
         val childrenUri = DocumentsContract.buildChildDocumentsUriUsingTree(treeUri, treeDocumentId)
         val snapshots = mutableListOf<Pair<String, String>>()
+        val stalePending = mutableListOf<Pair<String, String>>()
         context.contentResolver.query(
             childrenUri,
             arrayOf(
@@ -178,29 +213,41 @@ class BackupStorageManager(private val context: Context) {
                 while (cursor.moveToNext()) {
                     val id = cursor.getString(idIndex) ?: continue
                     val name = cursor.getString(nameIndex) ?: continue
-                    if (name.startsWith(FILE_PREFIX) && name.endsWith(".qcbak")) {
-                        snapshots += name to id
+                    when {
+                        name.startsWith(FILE_PREFIX) && name.endsWith(".qcbak") ->
+                            snapshots += name to id
+                        name.startsWith(FILE_PREFIX) && name.endsWith(".pending") ->
+                            stalePending += name to id
                     }
                 }
             }
         }
-        val validSnapshots = mutableListOf<Pair<String, String>>()
-        val invalidSnapshots = mutableListOf<String>()
-        snapshots.forEach { (name, documentId) ->
-            val uri = DocumentsContract.buildDocumentUriUsingTree(treeUri, documentId)
-            val valid = runCatching {
-                context.contentResolver.openInputStream(uri)?.use { input ->
-                    BackupArchiveCodec.read(input)
-                } ?: throw IllegalStateException("Backup snapshot is unreadable")
-            }.isSuccess
-            if (valid) validSnapshots += name to documentId else invalidSnapshots += documentId
+
+        // A pending/final pair is possible only during the provider fallback or after a
+        // power loss while finalizing. Verify only that matching pair, not all historical files.
+        val incompleteIds = mutableSetOf<String>()
+        stalePending.forEach { (pendingName, pendingId) ->
+            val finalName = pendingName.removeSuffix(".pending") + ".qcbak"
+            val matchingFinal = snapshots.firstOrNull { it.first == finalName }
+            if (matchingFinal != null) {
+                val finalUri = DocumentsContract.buildDocumentUriUsingTree(treeUri, matchingFinal.second)
+                val finalIsValid = runCatching {
+                    context.contentResolver.openInputStream(finalUri)?.use { input ->
+                        BackupArchiveCodec.read(input)
+                    } ?: throw IllegalStateException("Final archive is unreadable")
+                }.isSuccess
+                if (!finalIsValid) {
+                    incompleteIds += matchingFinal.second
+                    runCatching { DocumentsContract.deleteDocument(context.contentResolver, finalUri) }
+                }
+            }
+            val pendingUri = DocumentsContract.buildDocumentUriUsingTree(treeUri, pendingId)
+            runCatching { DocumentsContract.deleteDocument(context.contentResolver, pendingUri) }
         }
-        // Remove only incomplete Quick Cockpit automatic snapshots. Manual archives are kept.
-        invalidSnapshots.forEach { documentId ->
-            val uri = DocumentsContract.buildDocumentUriUsingTree(treeUri, documentId)
-            runCatching { DocumentsContract.deleteDocument(context.contentResolver, uri) }
-        }
-        validSnapshots.sortedByDescending { it.first }
+
+        // Only finalized archives are counted. The new archive is verified before finalizing;
+        // do not decompress every historical 50-100 MB archive on each run.
+        snapshots.filterNot { it.second in incompleteIds }.sortedByDescending { it.first }
             .drop(retentionCount)
             .forEach { (_, documentId) ->
                 val uri = DocumentsContract.buildDocumentUriUsingTree(treeUri, documentId)

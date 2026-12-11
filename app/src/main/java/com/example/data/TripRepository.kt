@@ -191,6 +191,11 @@ class TripRepository(
         }
     }
 
+    suspend fun flushActiveTripForBackup() = archiveRestoreMutex.withLock {
+        check(!archiveRestoreInProgress) { "Trip data is being restored" }
+        activeTripEntity?.let { tripDao.update(it) }
+    }
+
     suspend fun beginArchiveRestore() = archiveRestoreMutex.withLock {
         if (archiveRestoreInProgress) return@withLock
         archiveRestoreInProgress = true

@@ -11,7 +11,6 @@ import com.example.data.PhoneFavoritesStore
 import com.example.data.SettingsRepository
 import com.example.media.PhoneFavorite
 import com.example.media.PhoneNumberPolicy
-import com.example.media.PhoneNumberPolicy
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -263,7 +262,14 @@ class SettingsBackupModule(
             if (key.isBlank() || key.startsWith("migrated_") || key in excluded) continue
             entries.put(JSONObject(entry.toString()))
         }
-        return JSONObject().put("entries", entries).put("snapshotComplete", true)
+        val requiredKeys = JSONArray()
+        for (index in 0 until entries.length()) {
+            requiredKeys.put(entries.getJSONObject(index).getString("key"))
+        }
+        return JSONObject()
+            .put("entries", entries)
+            .put("snapshotComplete", true)
+            .put("requiredKeys", requiredKeys)
     }
 
     override suspend fun validatePayload(payload: JSONObject) {
@@ -276,10 +282,32 @@ class SettingsBackupModule(
             .put("createdAt", System.currentTimeMillis())
             .put("entries", entries)
         try {
-            repository.validateBackupJson(
-                legacy.toString(),
-                requireComplete = payload.optBoolean("snapshotComplete", false)
-            )
+            if (payload.optBoolean("snapshotComplete", false)) {
+                val required = payload.optJSONArray("requiredKeys")
+                    ?: throw BackupValidationException("Complete settings archive has no key manifest")
+                val requiredKeys = linkedSetOf<String>()
+                for (index in 0 until required.length()) {
+                    val key = required.optString(index)
+                    if (key.isBlank() || !requiredKeys.add(key)) {
+                        throw BackupValidationException("Invalid settings key manifest")
+                    }
+                }
+                val entryKeys = linkedSetOf<String>()
+                for (index in 0 until entries.length()) {
+                    val entry = entries.optJSONObject(index)
+                        ?: throw BackupValidationException("Invalid settings entry")
+                    val key = entry.optString("key")
+                    if (key.isBlank() || !entryKeys.add(key)) {
+                        throw BackupValidationException("Duplicate settings key")
+                    }
+                }
+                if (entryKeys != requiredKeys) {
+                    throw BackupValidationException("Settings archive is incomplete")
+                }
+            }
+            // Unknown keys from a newer app remain forward-compatible; known keys still
+            // receive strict type/range validation in SettingsRepository.
+            repository.validateBackupJson(legacy.toString())
         } catch (failure: Throwable) {
             throw BackupValidationException(failure.message ?: "Invalid settings data")
         }
@@ -322,9 +350,6 @@ class SettingsBackupModule(
         }
         val expectedValues = entriesByKey(expected)
         val actualValues = entriesByKey(actual)
-        if (!expected.optBoolean("safetySnapshot", false) && expectedValues.containsKey("sim_mode")) {
-            expectedValues["sim_mode"] = "false"
-        }
         return expectedValues.all { (key, value) -> actualValues[key] == value }
     }
 }

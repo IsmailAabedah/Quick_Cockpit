@@ -51,6 +51,7 @@ class MaintenanceRepository(
 
     companion object {
         private const val NOTIFICATION_CHANNEL_ID = "maintenance_reminders"
+        private const val FACTORY_ACK_PREFS = "factory_maintenance_notification_ack"
         private const val NOTIFICATION_ID_BASE = 40_000
 
         val DEFAULT_CATALOGUE_KEYS = listOf(

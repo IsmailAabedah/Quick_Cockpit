@@ -160,6 +160,9 @@ class BackupRestoreCoordinator(
         try {
             recoverPendingRestoreInternal()
             val archive = readArchive(source)
+            if (archive.appVersionCode > BuildConfig.VERSION_CODE.toLong()) {
+                throw BackupValidationException("This backup was created by a newer app version. Update Quick Cockpit before restoring it.")
+            }
             val knownInfos = validateKnownModules(archive)
             val archivedKnownIds = knownInfos.map { it.id }.toSet()
             val selected = if (selectedModuleIds.isEmpty()) archivedKnownIds else selectedModuleIds

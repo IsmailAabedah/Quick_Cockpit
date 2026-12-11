@@ -110,7 +110,7 @@ internal fun BackupManagerDialog(
 
                 if (state.preview == null) {
                     Text(
-                        text(text("اختر البيانات التي تريد تضمينها في النسخة:", "Select data to include:", "داده‌های موردنظر را انتخاب کنید:")),
+                        text("اختر البيانات التي تريد تضمينها في النسخة:", "Select data to include:", "داده‌های موردنظر را انتخاب کنید:"),
                         style = MaterialTheme.typography.bodySmall
                     )
                     Text(
@@ -235,7 +235,7 @@ internal fun BackupManagerDialog(
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(label(info.id), style = MaterialTheme.typography.bodySmall)
                                 Text(
-                                    text(info.recordCount.toString() + " " + text("سجل", "records", "رکورد")),
+                                    info.recordCount.toString() + " " + text("سجل", "records", "رکورد"),
                                     style = MaterialTheme.typography.labelSmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )

@@ -53,7 +53,6 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.example.model.AlertType
 import com.example.model.DataProviderMode
 import com.example.ui.components.CockpitAmbientBackdrop
 import com.example.ui.components.CockpitAnimatedContent
@@ -67,6 +66,7 @@ import com.example.ui.screens.DashboardScreen
 import com.example.ui.screens.DiagnosticsScreen
 import com.example.ui.screens.MediaHubScreen
 import com.example.ui.screens.NavigationScreen
+import com.example.ui.screens.NotificationCenterPolicy
 import com.example.ui.screens.NotificationCenterScreen
 import com.example.ui.screens.NotificationFilter
 import com.example.ui.screens.PhoneScreen
@@ -258,6 +258,7 @@ fun CockpitRoot(viewModel: CockpitViewModel) {
     var previousNotificationFilter by rememberSaveable { mutableStateOf(NotificationFilter.ALL) }
     var notificationAnchorEventId by rememberSaveable { mutableStateOf<Long?>(null) }
     var notificationAnchorScrollOffset by rememberSaveable { mutableIntStateOf(0) }
+    var notificationScrollRequestId by rememberSaveable { mutableIntStateOf(0) }
     val notificationListState = rememberLazyListState()
     LaunchedEffect(notificationFilter) {
         if (previousNotificationFilter != notificationFilter) {
@@ -414,7 +415,7 @@ fun CockpitRoot(viewModel: CockpitViewModel) {
                                 onNavigate = { viewModel.navigateTo(it) },
                                 onEmergencyExitLongPress = { viewModel.triggerEmergencyFactoryExit() },
                                 onOpenNotifications = { viewModel.handleNotificationBellClick() },
-                                unreadNotificationCount = notificationEvents.count { !it.isRead }
+                                unreadNotificationCount = notificationEvents.count { it.status == "ACTIVE" && !it.isRead }
                             )
 
                             VehicleAlertCenterHost(
@@ -422,13 +423,15 @@ fun CockpitRoot(viewModel: CockpitViewModel) {
                                 vehicleState = vehicleState,
                                 settings = settings,
                                 strings = strings,
-                                onOpenAlert = { alert ->
-                                    val destination = when (alert.type) {
-                                        AlertType.MAINTENANCE_DUE -> CockpitRoute.TRIP_MAINTENANCE
-                                        AlertType.OVERSPEED -> CockpitRoute.DASHBOARD
-                                        else -> CockpitRoute.VEHICLE_DETAILS
-                                    }
-                                    viewModel.navigateTo(destination)
+                                onOpenNotificationCenter = {
+                                    notificationFilter = NotificationFilter.ALL
+                                    notificationAnchorEventId = NotificationCenterPolicy
+                                        .visibleEvents(notificationEvents, NotificationFilter.ALL)
+                                        .firstOrNull()
+                                        ?.id
+                                    notificationAnchorScrollOffset = 0
+                                    notificationScrollRequestId++
+                                    viewModel.handleNotificationBellClick()
                                 }
                             )
 
@@ -461,6 +464,7 @@ fun CockpitRoot(viewModel: CockpitViewModel) {
                                             listState = notificationListState,
                                             anchorEventId = notificationAnchorEventId,
                                             anchorScrollOffset = notificationAnchorScrollOffset,
+                                            scrollRequestId = notificationScrollRequestId,
                                             onScrollAnchorChange = { eventId, offset ->
                                                 notificationAnchorEventId = eventId
                                                 notificationAnchorScrollOffset = offset

@@ -129,7 +129,7 @@ fun DashboardScreen(
 
     // Measure the dashboard after the global alert banner and top status strip have taken
     // their space. These constraints are the real remaining viewport, not the full screen.
-    BoxWithConstraints(modifier = modifier.fillMaxSize()) {
+    BoxWithConstraints(modifier = modifier.fillMaxSize().testTag("dashboard_home_viewport")) {
         val dashboardMetrics = remember(maxWidth, maxHeight) {
             CockpitViewportMetrics(widthDp = maxWidth.value, heightDp = maxHeight.value)
         }

@@ -3,7 +3,15 @@ package com.example.vehicle.sprite
 import android.content.Context
 import android.graphics.Bitmap
 import androidx.test.core.app.ApplicationProvider
+import com.example.model.AnimationIntensity
+import com.example.model.DoorOpenState
+import com.example.model.DoorsState
+import com.example.model.LightsState
+import com.example.model.SignalStatus
+import com.example.model.SignalValue
+import com.example.model.VehicleState
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -91,6 +99,114 @@ class VehicleSpriteCacheMemoryTest {
         } finally {
             cache.close()
         }
+    }
+
+    @Test
+    fun scheduledPathKeepsSensorDrivenCompositeLayersUntilTheTransitionSettles() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val manifest = SpriteManifestParser.loadFromAssets(context)
+        val cache = VehicleSpriteCache(
+            assets = context.assets,
+            decodeOverride = { _, reusable ->
+                reusable ?: Bitmap.createBitmap(8, 8, Bitmap.Config.ARGB_8888)
+            }
+        )
+        val machine = VehicleShowcaseStateMachine(playStartupSpin = false)
+
+        try {
+            val state = VehicleState(
+                speedKmh = SignalValue(0, SignalStatus.LIVE),
+                doors = DoorsState(trunk = DoorOpenState.OPEN),
+                lights = LightsState(lowBeam = true, positionLamp = true)
+            )
+            machine.update(state, hoodPreviewOpen = false, AnimationIntensity.NORMAL, nowMs = 16L)
+            val path = machine.activeSchedulePathFrames()
+            assertTrue("Opening components should create an automatic camera path", path != null)
+
+            cache.pinSchedulePathFrames(manifest, path!!, machine)
+            assertTrue("Orbit and sensor overlay path did not finish decoding", cache.awaitIdle())
+            assertTrue(
+                "The scheduled path must retain overlay assets in addition to its orbit frames",
+                cache.schedulePinnedAssetCount() > path.size
+            )
+
+            val visibleFrame = machine.currentOrbitIndex()
+            val visiblePlan = machine.buildFrameCompositePlan(manifest, visibleFrame)
+            val keepOverlays = buildSet {
+                visiblePlan.groundPools.forEach { add(it.assetPath) }
+                visiblePlan.patches.forEach { add(it.layer.assetPath) }
+                visiblePlan.lamps.forEach { add(it.layer.assetPath) }
+            }
+            cache.releaseSchedulePathFrames(
+                keepOrbitAssetPaths = setOf(manifest.orbitAssetPaths[visibleFrame]),
+                keepOverlayAssetPaths = keepOverlays
+            )
+
+            assertEquals(0, cache.schedulePinnedAssetCount())
+            assertTrue(cache.peekOrbitFrame(manifest, visibleFrame) != null)
+            keepOverlays.forEach { path ->
+                assertTrue("Visible sensor layer was not promoted: $path", cache.isOverlayCached(path))
+            }
+        } finally {
+            cache.close()
+        }
+    }
+
+    @Test
+    fun replanningCameraPathPreservesTheCurrentlyVisibleOrbitFrame() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val manifest = SpriteManifestParser.loadFromAssets(context)
+        val cache = VehicleSpriteCache(
+            assets = context.assets,
+            decodeOverride = { _, reusable ->
+                reusable ?: Bitmap.createBitmap(8, 8, Bitmap.Config.ARGB_8888)
+            }
+        )
+        val machine = VehicleShowcaseStateMachine(playStartupSpin = false)
+
+        try {
+            val parked = VehicleState(speedKmh = SignalValue(0, SignalStatus.LIVE))
+            val doorOpen = parked.copy(doors = DoorsState(trunk = DoorOpenState.OPEN))
+            machine.update(doorOpen, hoodPreviewOpen = false, AnimationIntensity.NORMAL, nowMs = 16L)
+            val firstPath = machine.activeSchedulePathFrames()
+            assertTrue(firstPath != null)
+            cache.pinSchedulePathFrames(manifest, firstPath!!, machine)
+            assertTrue(cache.awaitIdle())
+
+            val nextState = parked.copy(speedKmh = SignalValue(45, SignalStatus.LIVE))
+            machine.update(nextState, hoodPreviewOpen = false, AnimationIntensity.NORMAL, nowMs = 32L)
+            val replannedPath = machine.activeSchedulePathFrames()
+            assertTrue(replannedPath != null)
+            val currentFrame = machine.currentOrbitIndex()
+
+            cache.pinSchedulePathFrames(manifest, replannedPath!!, machine)
+            assertTrue(cache.awaitIdle())
+            assertTrue(
+                "Replanning must retain the exact currently visible frame",
+                cache.peekOrbitFrame(manifest, currentFrame) != null
+            )
+        } finally {
+            cache.close()
+        }
+    }
+
+    @Test
+    fun indicatorBlinkDoesNotCountAsCameraOrPanelMotion() {
+        val machine = VehicleShowcaseStateMachine(playStartupSpin = false)
+        val state = VehicleState(
+            lights = LightsState(leftIndicatorActive = true)
+        )
+
+        machine.update(state, hoodPreviewOpen = false, AnimationIntensity.NORMAL, nowMs = 1_000L)
+
+        assertFalse(
+            "Indicator blinking alone must not schedule orbit prefetch",
+            machine.isMotionOrPanelAnimating()
+        )
+        assertTrue(
+            "Blink animation must remain active for rendering the lamp fade",
+            machine.isActivelyAnimating()
+        )
     }
 
     @Test

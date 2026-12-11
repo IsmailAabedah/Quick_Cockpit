@@ -7,10 +7,8 @@ import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
-import android.net.Uri
 import android.os.Build
 import android.provider.Settings
-import android.provider.DocumentsContract
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import androidx.room.withTransaction
@@ -29,23 +27,9 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
-import org.json.JSONArray
-import org.json.JSONObject
-import java.text.SimpleDateFormat
-import java.util.Date
-import java.util.Locale
-
-data class MaintenanceBackupStatus(
-    val isConfigured: Boolean = false,
-    val lastSavedAtMs: Long? = null,
-    val errorMessage: String? = null
-)
 
 /**
- * Local maintenance ledger, notification scheduler, and portable off-device backup.
- * The selected backup URI is a user-chosen SAF tree (for example on USB or Documents).
- * Each successful write creates a dated snapshot; the latest five are retained so a failed
- * write cannot destroy the most recent good backup.
+ * Local maintenance ledger and maintenance notification scheduler.
  */
 class MaintenanceRepository(
     private val context: Context,
@@ -62,44 +46,12 @@ class MaintenanceRepository(
     private val _factoryReminders = MutableStateFlow<List<FactoryMaintenanceReminder>>(emptyList())
     val factoryReminders: StateFlow<List<FactoryMaintenanceReminder>> = _factoryReminders.asStateFlow()
 
-    private val backupPreferences = context.getSharedPreferences(BACKUP_PREFS, Context.MODE_PRIVATE)
     private val factoryReminderAckPreferences = context.getSharedPreferences(FACTORY_ACK_PREFS, Context.MODE_PRIVATE)
-    private val backupMutex = Mutex()
     private val reminderMutex = Mutex()
-    private val _backupStatus = MutableStateFlow(
-        MaintenanceBackupStatus(
-            isConfigured = !backupPreferences.getString(KEY_BACKUP_TREE_URI, null).isNullOrBlank(),
-            lastSavedAtMs = backupPreferences.getLong(KEY_BACKUP_LAST_SAVED, 0L).takeIf { it > 0L }
-        )
-    )
-    val backupStatus: StateFlow<MaintenanceBackupStatus> = _backupStatus.asStateFlow()
 
     companion object {
-        /**
-         * SAF tree URI validation kept API-23 compatible. DocumentsContract.isTreeUri()
-         * is API 24+, while the app still supports API 23 devices.
-         */
-        internal fun isTreeFolderUri(uri: Uri): Boolean {
-            if (uri.scheme != "content") return false
-            val segments = uri.pathSegments
-            return segments.size >= 2 &&
-                segments[0] == "tree" &&
-                segments[1].isNotBlank()
-        }
-
-        private const val BACKUP_PREFS = "maintenance_external_backup"
-        private const val FACTORY_ACK_PREFS = "factory_maintenance_notification_ack"
-        private const val KEY_BACKUP_TREE_URI = "destination_tree_uri"
-        private const val KEY_BACKUP_LAST_SAVED = "last_saved_at_ms"
-        private const val BACKUP_FILE_PREFIX = "QuickCockpit-Maintenance-Backup-"
-        private const val BACKUP_MIME_TYPE = "application/json"
-        private const val MAX_BACKUP_SNAPSHOTS = 5
-        private const val BACKUP_FORMAT = "quick-cockpit-maintenance"
-        private const val BACKUP_VERSION = 1
-        private const val MAX_BACKUP_CHARS = 5_000_000
-        private const val MAX_ITEMS = 200
-        private const val MAX_HISTORY = 20_000
         private const val NOTIFICATION_CHANNEL_ID = "maintenance_reminders"
+        private const val FACTORY_ACK_PREFS = "factory_maintenance_notification_ack"
         private const val NOTIFICATION_ID_BASE = 40_000
 
         val DEFAULT_CATALOGUE_KEYS = listOf(
@@ -168,21 +120,22 @@ class MaintenanceRepository(
 
     fun seedAndRefresh(currentOdoKm: Double?) {
         scope.launch(ioDispatcher) {
-            if (maintenanceDao.count() == 0) {
-                val seeded = DEFAULT_CATALOGUE_KEYS.mapIndexed { idx, key ->
-                    MaintenanceEntity(
-                        sortOrder = idx + 1,
-                        titleKey = key,
-                        intervalKm = null,
-                        intervalDays = null,
-                        lastServiceOdoKm = null,
-                        lastServiceDateMs = null
-                    )
+            reminderMutex.withLock {
+                if (maintenanceDao.count() == 0) {
+                    val seeded = DEFAULT_CATALOGUE_KEYS.mapIndexed { idx, key ->
+                        MaintenanceEntity(
+                            sortOrder = idx + 1,
+                            titleKey = key,
+                            intervalKm = null,
+                            intervalDays = null,
+                            lastServiceOdoKm = null,
+                            lastServiceDateMs = null
+                        )
+                    }
+                    maintenanceDao.insertAll(seeded)
                 }
-                maintenanceDao.insertAll(seeded)
             }
             refreshFactoryReminders(currentOdoKm)
-            writeAutoBackupIfConfigured()
         }
     }
 
@@ -292,6 +245,45 @@ class MaintenanceRepository(
         }
     }
 
+    private val pendingArchiveRestoreItemIds = linkedSetOf<Long>()
+
+    suspend fun lockForArchiveRestore() {
+        reminderMutex.lock()
+    }
+
+    fun unlockAfterArchiveRestore() {
+        reminderMutex.unlock()
+    }
+
+    suspend fun <T> withArchiveRestoreLock(block: suspend () -> T): T =
+        reminderMutex.withLock { block() }
+
+    suspend fun prepareForArchiveRestore() {
+        pendingArchiveRestoreItemIds += maintenanceDao.getAll().map { it.id }
+    }
+
+    suspend fun reconcileAfterArchiveRestore(reconcileEvents: Boolean = true) {
+        val restoredItems = maintenanceDao.getAll()
+        val eventTargets = restoredItems.associate { maintenanceEventKey(it) to it.id.toString() }
+        val eventTitles = restoredItems.associate { item ->
+            maintenanceEventKey(item) to item.customTitle.ifBlank { item.titleKey }
+        }
+        val mutedEventKeys = restoredItems
+            .filterNot { it.notificationsEnabled }
+            .mapTo(mutableSetOf(), ::maintenanceEventKey)
+        if (reconcileEvents) {
+            notificationEvents.reconcileMaintenanceEventsLocked(
+                validEventTargets = eventTargets,
+                mutedEventKeys = mutedEventKeys,
+                validEventTitles = eventTitles,
+                nowMs = System.currentTimeMillis()
+            )
+        }
+        (pendingArchiveRestoreItemIds + restoredItems.map { it.id })
+            .distinct()
+            .forEach(::cancelReminderNotification)
+        pendingArchiveRestoreItemIds.clear()
+    }
     suspend fun updateItem(item: MaintenanceEntity) {
         reminderMutex.withLock {
             val previous = maintenanceDao.getById(item.id)
@@ -314,7 +306,6 @@ class MaintenanceRepository(
                 notificationEvents.finishEvent(updatedEventKey, "CANCELLED")
             }
         }
-        scheduleAutoBackup()
     }
 
     suspend fun addCustomItem(title: String, intervalKm: Int?, intervalDays: Int?) {
@@ -322,18 +313,20 @@ class MaintenanceRepository(
         require(cleanTitle.isNotEmpty() && cleanTitle.length <= 80) { "Invalid maintenance title" }
         require(intervalKm == null || intervalKm > 0) { "Invalid kilometer interval" }
         require(intervalDays == null || intervalDays > 0) { "Invalid day interval" }
-        maintenanceDao.insert(
-            MaintenanceEntity(
-                sortOrder = maintenanceDao.nextSortOrder(),
-                titleKey = "custom_service",
-                customTitle = cleanTitle,
-                intervalKm = intervalKm,
-                intervalDays = intervalDays,
-                lastServiceOdoKm = null,
-                lastServiceDateMs = null
+        reminderMutex.withLock {
+            maintenanceDao.insert(
+                MaintenanceEntity(
+                    sortOrder = maintenanceDao.nextSortOrder(),
+                    titleKey = "custom_service",
+                    customTitle = cleanTitle,
+                    intervalKm = intervalKm,
+                    intervalDays = intervalDays,
+                    lastServiceOdoKm = null,
+                    lastServiceDateMs = null
+                )
             )
-        )
-        scheduleAutoBackup()
+        }
+
     }
 
     suspend fun recordService(
@@ -387,7 +380,7 @@ class MaintenanceRepository(
             }
             notificationEvents.finishEvent(maintenanceEventKey(item), "RESOLVED")
         }
-        scheduleAutoBackup()
+
     }
 
     fun evaluateReminders(currentOdoKm: Double?, language: AppLanguage) {
@@ -581,317 +574,5 @@ class MaintenanceRepository(
         }
     }
 
-    suspend fun syncAutoBackupNow() {
-        require(!backupPreferences.getString(KEY_BACKUP_TREE_URI, null).isNullOrBlank()) {
-            "Choose an external backup file first"
-        }
-        writeAutoBackupIfConfigured()
-        _backupStatus.value.errorMessage?.let { throw IllegalStateException(it) }
-    }
 
-    suspend fun configureAutoBackup(uri: Uri) {
-        require(isTreeFolderUri(uri)) {
-            "Choose a folder using the system folder picker"
-        }
-        val treeDocumentId = DocumentsContract.getTreeDocumentId(uri)
-        require(treeDocumentId.isNotBlank()) { "Invalid backup folder" }
-        context.contentResolver.takePersistableUriPermission(
-            uri,
-            Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
-        )
-        backupPreferences.edit().putString(KEY_BACKUP_TREE_URI, uri.toString()).apply()
-        _backupStatus.value = MaintenanceBackupStatus(isConfigured = true)
-        writeAutoBackupIfConfigured()
-        if (_backupStatus.value.errorMessage != null) {
-            throw IllegalStateException(_backupStatus.value.errorMessage)
-        }
-    }
-
-    suspend fun exportBackupJson(): String {
-        val snapshot = database.withTransaction {
-            maintenanceDao.getAll() to historyDao.getAll()
-        }
-        val itemArray = JSONArray()
-        snapshot.first.forEach { item ->
-            itemArray.put(
-                JSONObject()
-                    .put("id", item.id)
-                    .put("sortOrder", item.sortOrder)
-                    .put("titleKey", item.titleKey)
-                    .put("customTitle", item.customTitle)
-                    .put("intervalKm", item.intervalKm ?: JSONObject.NULL)
-                    .put("intervalDays", item.intervalDays ?: JSONObject.NULL)
-                    .put("lastServiceOdoKm", item.lastServiceOdoKm ?: JSONObject.NULL)
-                    .put("lastServiceDateMs", item.lastServiceDateMs ?: JSONObject.NULL)
-                    .put("notificationsEnabled", item.notificationsEnabled)
-                    .put("lastNotificationCycleKey", item.lastNotificationCycleKey ?: JSONObject.NULL)
-                    .put("notes", item.notes)
-            )
-        }
-        val historyArray = JSONArray()
-        snapshot.second.forEach { entry ->
-            historyArray.put(
-                JSONObject()
-                    .put("id", entry.id)
-                    .put("maintenanceItemId", entry.maintenanceItemId)
-                    .put("titleSnapshot", entry.titleSnapshot)
-                    .put("servicedAtMs", entry.servicedAtMs)
-                    .put("odometerKm", entry.odometerKm ?: JSONObject.NULL)
-                    .put("cost", entry.cost ?: JSONObject.NULL)
-                    .put("workshop", entry.workshop)
-                    .put("notes", entry.notes)
-            )
-        }
-        return JSONObject()
-            .put("format", BACKUP_FORMAT)
-            .put("version", BACKUP_VERSION)
-            .put("createdAtMs", System.currentTimeMillis())
-            .put("maintenanceItems", itemArray)
-            .put("maintenanceHistory", historyArray)
-            .toString(2)
-    }
-
-    suspend fun restoreBackupJson(rawJson: String) {
-        require(rawJson.isNotBlank() && rawJson.length <= MAX_BACKUP_CHARS) { "Invalid maintenance backup size" }
-        val root = JSONObject(rawJson)
-        require(root.optString("format") == BACKUP_FORMAT) { "Not a Quick Cockpit maintenance backup" }
-        require(root.optInt("version", -1) == BACKUP_VERSION) { "Unsupported maintenance backup version" }
-        val itemArray = root.optJSONArray("maintenanceItems")
-            ?: throw IllegalArgumentException("Missing maintenance items")
-        val historyArray = root.optJSONArray("maintenanceHistory") ?: JSONArray()
-        require(itemArray.length() in 1..MAX_ITEMS) { "Invalid maintenance item count" }
-        require(historyArray.length() <= MAX_HISTORY) { "Maintenance archive is too large" }
-
-        val restoredItems = mutableListOf<MaintenanceEntity>()
-        for (i in 0 until itemArray.length()) {
-            val obj = itemArray.optJSONObject(i) ?: throw IllegalArgumentException("Invalid maintenance item")
-            val id = obj.optLong("id", -1L)
-            val sortOrder = obj.optInt("sortOrder", -1)
-            val titleKey = obj.optString("titleKey")
-            val customTitle = obj.optString("customTitle")
-            val intervalKm = obj.optNullableInt("intervalKm")
-            val intervalDays = obj.optNullableInt("intervalDays")
-            val lastOdo = obj.optNullableDouble("lastServiceOdoKm")
-            val lastDate = obj.optNullableLong("lastServiceDateMs")
-            require(id > 0L && sortOrder > 0 && titleKey.isNotBlank()) { "Invalid maintenance item fields" }
-            require(intervalKm == null || intervalKm > 0) { "Invalid kilometer interval" }
-            require(intervalDays == null || intervalDays > 0) { "Invalid day interval" }
-            require(lastOdo == null || (lastOdo.isFinite() && lastOdo >= 0.0)) { "Invalid previous odometer" }
-            require(customTitle.length <= 120 && obj.optString("notes").length <= 2000) { "Maintenance text is too long" }
-            restoredItems += MaintenanceEntity(
-                id = id,
-                sortOrder = sortOrder,
-                titleKey = titleKey.take(100),
-                customTitle = customTitle,
-                intervalKm = intervalKm,
-                intervalDays = intervalDays,
-                lastServiceOdoKm = lastOdo,
-                lastServiceDateMs = lastDate,
-                notificationsEnabled = obj.optBoolean("notificationsEnabled", true),
-                lastNotificationCycleKey = obj.optNullableString("lastNotificationCycleKey"),
-                notes = obj.optString("notes")
-            )
-        }
-        require(restoredItems.map { it.id }.distinct().size == restoredItems.size) { "Duplicate maintenance item IDs" }
-        val restoredEventKeys = restoredItems.map(::maintenanceEventKey)
-        require(restoredEventKeys.distinct().size == restoredEventKeys.size) {
-            "Duplicate maintenance reminder keys"
-        }
-
-        val itemIds = restoredItems.map { it.id }.toSet()
-        val restoredHistory = mutableListOf<MaintenanceHistoryEntity>()
-        for (i in 0 until historyArray.length()) {
-            val obj = historyArray.optJSONObject(i) ?: throw IllegalArgumentException("Invalid maintenance history entry")
-            val id = obj.optLong("id", -1L)
-            val itemId = obj.optLong("maintenanceItemId", -1L)
-            val servicedAt = obj.optLong("servicedAtMs", -1L)
-            val odo = obj.optNullableDouble("odometerKm")
-            val cost = obj.optNullableDouble("cost")
-            require(id > 0L && itemId in itemIds && servicedAt > 0L) { "Invalid maintenance history fields" }
-            require(odo == null || (odo.isFinite() && odo >= 0.0)) { "Invalid maintenance history odometer" }
-            require(cost == null || (cost.isFinite() && cost >= 0.0)) { "Invalid maintenance history cost" }
-            require(obj.optString("titleSnapshot").length <= 120) { "Invalid history title" }
-            restoredHistory += MaintenanceHistoryEntity(
-                id = id,
-                maintenanceItemId = itemId,
-                titleSnapshot = obj.optString("titleSnapshot"),
-                servicedAtMs = servicedAt,
-                odometerKm = odo,
-                cost = cost,
-                workshop = obj.optString("workshop").take(120),
-                notes = obj.optString("notes").take(1000)
-            )
-        }
-        require(restoredHistory.map { it.id }.distinct().size == restoredHistory.size) { "Duplicate history IDs" }
-
-        reminderMutex.withLock {
-            val previousItems = maintenanceDao.getAll()
-            database.withTransaction {
-                maintenanceDao.deleteAll()
-                historyDao.deleteAll()
-                maintenanceDao.insertAll(restoredItems)
-                historyDao.insertAll(restoredHistory)
-            }
-
-            val eventTargets = restoredItems.associate { maintenanceEventKey(it) to it.id.toString() }
-            val eventTitles = restoredItems.associate { item ->
-                maintenanceEventKey(item) to item.customTitle.ifBlank { item.titleKey }
-            }
-            val mutedEventKeys = restoredItems
-                .filterNot { it.notificationsEnabled }
-                .mapTo(mutableSetOf(), ::maintenanceEventKey)
-            notificationEvents.reconcileMaintenanceEvents(
-                validEventTargets = eventTargets,
-                mutedEventKeys = mutedEventKeys,
-                validEventTitles = eventTitles,
-                nowMs = System.currentTimeMillis()
-            )
-            // A restored ID can refer to a different row now. Remove stale OS notifications for
-            // both the replaced and restored IDs; normal evaluation reposts only valid reminders.
-            (previousItems + restoredItems).map { it.id }.distinct().forEach(::cancelReminderNotification)
-        }
-
-        refreshBackupStatusFromPreferences()
-        scheduleAutoBackup()
-    }
-
-    private fun JSONObject.optNullableInt(key: String): Int? {
-        val value = opt(key)
-        if (value == null || value === JSONObject.NULL) return null
-        return when (value) {
-            is Number -> value.toInt()
-            else -> value.toString().toIntOrNull()
-        }
-    }
-
-    private fun JSONObject.optNullableLong(key: String): Long? {
-        val value = opt(key)
-        if (value == null || value === JSONObject.NULL) return null
-        return when (value) {
-            is Number -> value.toLong()
-            else -> value.toString().toLongOrNull()
-        }
-    }
-
-    private fun JSONObject.optNullableDouble(key: String): Double? {
-        val value = opt(key)
-        if (value == null || value === JSONObject.NULL) return null
-        return when (value) {
-            is Number -> value.toDouble()
-            else -> value.toString().toDoubleOrNull()
-        }
-    }
-
-    private fun JSONObject.optNullableString(key: String): String? {
-        val value = opt(key)
-        return if (value == null || value === JSONObject.NULL) null else value.toString()
-    }
-
-    private fun scheduleAutoBackup() {
-        scope.launch(ioDispatcher) { writeAutoBackupIfConfigured() }
-    }
-
-    private suspend fun writeAutoBackupIfConfigured() {
-        backupMutex.withLock {
-            val treeUriString = backupPreferences.getString(KEY_BACKUP_TREE_URI, null)
-            if (treeUriString.isNullOrBlank()) {
-                _backupStatus.value = MaintenanceBackupStatus(isConfigured = false)
-                return
-            }
-            try {
-                val treeUri = Uri.parse(treeUriString)
-                val treeDocumentId = DocumentsContract.getTreeDocumentId(treeUri)
-                val parentUri = DocumentsContract.buildDocumentUriUsingTree(treeUri, treeDocumentId)
-                val now = System.currentTimeMillis()
-                val timeLabel = SimpleDateFormat("yyyyMMdd-HHmmss-SSS", Locale.US).format(Date(now))
-                val fileName = "$BACKUP_FILE_PREFIX$timeLabel.json"
-                val backupUri = DocumentsContract.createDocument(
-                    context.contentResolver,
-                    parentUri,
-                    BACKUP_MIME_TYPE,
-                    fileName
-                ) ?: throw IllegalStateException("Cannot create backup in selected folder")
-
-                try {
-                    val json = exportBackupJson()
-                    val output = context.contentResolver.openOutputStream(backupUri, "w")
-                        ?: throw IllegalStateException("Backup snapshot is not writable")
-                    output.bufferedWriter(Charsets.UTF_8).use { it.write(json) }
-                } catch (writeFailure: Throwable) {
-                    runCatching { DocumentsContract.deleteDocument(context.contentResolver, backupUri) }
-                    throw writeFailure
-                }
-
-                pruneOldBackupSnapshots(treeUri, treeDocumentId)
-                backupPreferences.edit().putLong(KEY_BACKUP_LAST_SAVED, now).apply()
-                _backupStatus.value = MaintenanceBackupStatus(isConfigured = true, lastSavedAtMs = now)
-                runCatching {
-                    notificationEvents.finishEvent("system:maintenance-backup", "RESOLVED", now)
-                }
-            } catch (t: Throwable) {
-                _backupStatus.value = MaintenanceBackupStatus(
-                    isConfigured = true,
-                    lastSavedAtMs = backupPreferences.getLong(KEY_BACKUP_LAST_SAVED, 0L).takeIf { it > 0L },
-                    errorMessage = t.message ?: "Backup snapshot failed"
-                )
-                runCatching {
-                    notificationEvents.upsertSystemEvent(
-                        eventKey = "system:maintenance-backup",
-                        eventType = "MAINTENANCE_BACKUP_FAILED",
-                        title = "maintenance_backup_failed",
-                        message = "تعذر إنشاء النسخة الاحتياطية. تحقق من وسيط التخزين وصلاحية المجلد ثم أعد المحاولة.",
-                        severity = "WARNING",
-                        source = "MAINTENANCE_BACKUP",
-                        targetRoute = "TRIP_MAINTENANCE",
-                        targetEntityId = "maintenance_backup",
-                        targetSubId = "maintenance_backup"
-                    )
-                }
-            }
-        }
-    }
-
-    /**
-     * Keeps a small rolling set of complete, dated snapshots. Older copies are deleted only
-     * after the newly written snapshot has been closed successfully.
-     */
-    private fun pruneOldBackupSnapshots(treeUri: Uri, treeDocumentId: String) {
-        val childrenUri = DocumentsContract.buildChildDocumentsUriUsingTree(treeUri, treeDocumentId)
-        val snapshots = mutableListOf<Pair<String, String>>()
-        context.contentResolver.query(
-            childrenUri,
-            arrayOf(
-                DocumentsContract.Document.COLUMN_DOCUMENT_ID,
-                DocumentsContract.Document.COLUMN_DISPLAY_NAME
-            ),
-            null,
-            null,
-            null
-        )?.use { cursor ->
-            val idIndex = cursor.getColumnIndex(DocumentsContract.Document.COLUMN_DOCUMENT_ID)
-            val nameIndex = cursor.getColumnIndex(DocumentsContract.Document.COLUMN_DISPLAY_NAME)
-            if (idIndex >= 0 && nameIndex >= 0) {
-                while (cursor.moveToNext()) {
-                    val id = cursor.getString(idIndex) ?: continue
-                    val name = cursor.getString(nameIndex) ?: continue
-                    if (name.startsWith(BACKUP_FILE_PREFIX) && name.endsWith(".json")) {
-                        snapshots += name to id
-                    }
-                }
-            }
-        }
-        snapshots.sortedByDescending { it.first }
-            .drop(MAX_BACKUP_SNAPSHOTS)
-            .forEach { (_, documentId) ->
-                val staleUri = DocumentsContract.buildDocumentUriUsingTree(treeUri, documentId)
-                runCatching { DocumentsContract.deleteDocument(context.contentResolver, staleUri) }
-            }
-    }
-
-    private fun refreshBackupStatusFromPreferences() {
-        _backupStatus.value = MaintenanceBackupStatus(
-            isConfigured = !backupPreferences.getString(KEY_BACKUP_TREE_URI, null).isNullOrBlank(),
-            lastSavedAtMs = backupPreferences.getLong(KEY_BACKUP_LAST_SAVED, 0L).takeIf { it > 0L }
-        )
-    }
 }

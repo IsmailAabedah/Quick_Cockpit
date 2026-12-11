@@ -15,6 +15,7 @@ import com.example.data.MaintenanceEntity
 import com.example.data.MaintenanceSchedulePolicy
 import com.example.data.NotificationEventEntity
 import com.example.data.RadioFavoriteEntity
+import com.example.data.backup.BackupUiState
 import com.example.media.BluetoothMusicCommand
 import com.example.media.PhoneFavorite
 import com.example.media.PhoneNumberPolicy
@@ -72,6 +73,18 @@ class CockpitViewModel(application: Application) : AndroidViewModel(application)
     private val db = app.database
 
     val settings: StateFlow<LauncherSettings> = app.settingsRepository.settingsState
+    private val _backupUiState = MutableStateFlow(
+        BackupUiState(
+            availableModuleIds = app.backupRestoreCoordinator.availableModules().map { it.id },
+            autoBackupEnabled = app.backupSettingsStore.isAutoBackupEnabled(),
+            hasDestination = app.backupSettingsStore.destinationUri() != null,
+            retentionCount = app.backupSettingsStore.retentionCount(),
+            lastBackupAtMs = app.backupSettingsStore.lastBackupAtMs()
+        )
+    )
+    val backupUiState: StateFlow<BackupUiState> = _backupUiState.asStateFlow()
+    private var pendingCentralRestoreUri: Uri? = null
+
 
     val vehicleState = app.vehicleCoordinator.vehicleState
     val mediaState = app.mediaCoordinator.mediaState
@@ -90,7 +103,6 @@ class CockpitViewModel(application: Application) : AndroidViewModel(application)
     val zeroToHundredState = app.tripRepository.zeroToHundredState
     val maintenanceItems = app.maintenanceRepository.items.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
     val maintenanceHistory = app.maintenanceRepository.history.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
-    val maintenanceBackupStatus = app.maintenanceRepository.backupStatus
     val factoryReminders = app.maintenanceRepository.factoryReminders
     val activeAlerts = app.alertEngine.activeAlerts
     val notificationEvents = app.notificationEventRepository.events.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
@@ -368,6 +380,7 @@ class CockpitViewModel(application: Application) : AndroidViewModel(application)
         // DataStore.edit is main-safe and suspending; keep UI updates on the ViewModel context.
         return viewModelScope.launch {
             app.settingsRepository.update(transform)
+            app.backupScheduler.scheduleAfterImportantChange(app.backupSettingsStore)
         }
     }
 
@@ -515,11 +528,15 @@ class CockpitViewModel(application: Application) : AndroidViewModel(application)
     fun saveRadioFavorite(band: Int, freqRaw: Int, label: String) {
         viewModelScope.launch(Dispatchers.IO) {
             db.radioFavoriteDao().insert(RadioFavoriteEntity(band = band, frequencyRaw = freqRaw, label = label))
+            app.backupScheduler.scheduleAfterImportantChange(app.backupSettingsStore)
         }
     }
 
     fun deleteRadioFavorite(id: Long) {
-        viewModelScope.launch(Dispatchers.IO) { db.radioFavoriteDao().deleteById(id) }
+        viewModelScope.launch(Dispatchers.IO) {
+            db.radioFavoriteDao().deleteById(id)
+            app.backupScheduler.scheduleAfterImportantChange(app.backupSettingsStore)
+        }
     }
 
     // MCU sound, EQ & brightness
@@ -675,7 +692,10 @@ class CockpitViewModel(application: Application) : AndroidViewModel(application)
     }
 
     fun toggleAppFavorite(appInfo: AppInfo) {
-        viewModelScope.launch(Dispatchers.IO) { app.appCatalogRepository.toggleFavorite(appInfo) }
+        viewModelScope.launch(Dispatchers.IO) {
+            app.appCatalogRepository.toggleFavorite(appInfo)
+            app.backupScheduler.scheduleAfterImportantChange(app.backupSettingsStore)
+        }
     }
 
     fun openAppInfo(pkg: String) = app.appCatalogRepository.openAppInfo(pkg)
@@ -744,11 +764,14 @@ class CockpitViewModel(application: Application) : AndroidViewModel(application)
     }
 
     fun saveNavigationDestination(name: String, latitude: Double, longitude: Double): Boolean {
-        return app.navigationRepository.saveDestination(name, latitude, longitude)
+        val saved = app.navigationRepository.saveDestination(name, latitude, longitude)
+        if (saved) app.backupScheduler.scheduleAfterImportantChange(app.backupSettingsStore)
+        return saved
     }
 
     fun deleteNavigationDestination(id: String) {
         app.navigationRepository.deleteDestination(id)
+        app.backupScheduler.scheduleAfterImportantChange(app.backupSettingsStore)
     }
 
     fun launchEasyConnected(appType: Int = 7) {
@@ -853,6 +876,7 @@ class CockpitViewModel(application: Application) : AndroidViewModel(application)
         nextPhoneFavoriteId = if (nextPhoneFavoriteId == Long.MIN_VALUE) -1L else nextPhoneFavoriteId - 1L
         _phoneFavorites.value = _phoneFavorites.value + favorite
         app.phoneFavoritesStore.save(_phoneFavorites.value)
+        app.backupScheduler.scheduleAfterImportantChange(app.backupSettingsStore)
     }
 
     fun updatePhoneFavorite(id: Long, name: String, phone: String) {
@@ -867,79 +891,165 @@ class CockpitViewModel(application: Application) : AndroidViewModel(application)
         updated[existingIndex] = updated[existingIndex].copy(name = cleanName, number = normalized)
         _phoneFavorites.value = updated
         app.phoneFavoritesStore.save(updated)
+        app.backupScheduler.scheduleAfterImportantChange(app.backupSettingsStore)
     }
 
     fun deletePhoneFavorite(id: Long) {
         _phoneFavorites.value = _phoneFavorites.value.filterNot { it.id == id }
         app.phoneFavoritesStore.save(_phoneFavorites.value)
+        app.backupScheduler.scheduleAfterImportantChange(app.backupSettingsStore)
     }
 
     // Trip & Maintenance & Streams
-    fun startManualTrip() = viewModelScope.launch { app.tripRepository.startManualTrip() }
-    fun endManualTrip() = viewModelScope.launch { app.tripRepository.endManualTrip() }
-    fun resetCurrentTrip() = viewModelScope.launch { app.tripRepository.resetCurrentTrip() }
+    fun startManualTrip() = viewModelScope.launch {
+        app.tripRepository.startManualTrip()
+        app.backupScheduler.scheduleAfterImportantChange(app.backupSettingsStore)
+    }
+    fun endManualTrip() = viewModelScope.launch {
+        app.tripRepository.endManualTrip()
+        app.backupScheduler.scheduleAfterImportantChange(app.backupSettingsStore)
+    }
+    fun resetCurrentTrip() = viewModelScope.launch {
+        app.tripRepository.resetCurrentTrip()
+        app.backupScheduler.scheduleAfterImportantChange(app.backupSettingsStore)
+    }
     fun armZeroToHundred() = app.tripRepository.armZeroToHundredTest()
     fun cancelZeroToHundred() = app.tripRepository.cancelZeroToHundredTest()
-    fun clearTrips() = viewModelScope.launch { app.tripRepository.clearTrips() }
+    fun clearTrips() = viewModelScope.launch {
+        app.tripRepository.clearTrips()
+        app.backupScheduler.scheduleAfterImportantChange(app.backupSettingsStore)
+    }
 
     fun addFuelLog(liters: Double, cost: Double?, odoKm: Double, fullTank: Boolean, note: String) {
-        viewModelScope.launch { app.tripRepository.addFuelLog(liters, cost, odoKm, fullTank, note) }
+        viewModelScope.launch {
+            app.tripRepository.addFuelLog(liters, cost, odoKm, fullTank, note)
+            app.backupScheduler.scheduleAfterImportantChange(app.backupSettingsStore)
+        }
     }
 
     fun updateFuelLogFullTank(id: Long, fullTank: Boolean) {
-        viewModelScope.launch { app.tripRepository.updateFuelLogFullTank(id, fullTank) }
+        viewModelScope.launch {
+            app.tripRepository.updateFuelLogFullTank(id, fullTank)
+            app.backupScheduler.scheduleAfterImportantChange(app.backupSettingsStore)
+        }
     }
 
-    fun deleteFuelLog(id: Long) = viewModelScope.launch { app.tripRepository.deleteFuelLog(id) }
+    fun deleteFuelLog(id: Long) = viewModelScope.launch {
+        app.tripRepository.deleteFuelLog(id)
+        app.backupScheduler.scheduleAfterImportantChange(app.backupSettingsStore)
+    }
 
-    fun exportSettingsBackup(uri: Uri) {
+    fun createCentralBackup(uri: Uri, moduleIds: Set<String>) {
         viewModelScope.launch(Dispatchers.IO) {
+            _backupUiState.value = _backupUiState.value.copy(isBusy = true, message = null)
+            val result = app.backupRestoreCoordinator.createBackup(uri, moduleIds)
+            _backupUiState.value = _backupUiState.value.copy(
+                isBusy = false,
+                message = if (result.success) {
+                    "تم إنشاء الأرشيف والتحقق منه بنجاح (" + result.recordCount + " سجل)"
+                } else {
+                    "تعذر إنشاء الأرشيف: " + (result.error ?: "خطأ غير معروف")
+                }
+            )
+        }
+    }
+
+    fun previewCentralRestore(uri: Uri) {
+        viewModelScope.launch(Dispatchers.IO) {
+            _backupUiState.value = _backupUiState.value.copy(isBusy = true, message = null, preview = null)
             try {
-                val json = app.settingsRepository.exportBackupJson()
-                val output = app.contentResolver.openOutputStream(uri, "wt")
-                    ?: throw IllegalStateException("Could not open destination")
-                output.bufferedWriter(Charsets.UTF_8).use { it.write(json) }
-                _toastMessage.tryEmit(when (settings.value.language) {
-                    com.example.model.AppLanguage.AR -> "تم تصدير نسخة إعدادات اللانشر بنجاح"
-                    com.example.model.AppLanguage.EN -> "Launcher settings backup exported"
-                    com.example.model.AppLanguage.FA -> "نسخه پشتیبان تنظیمات صادر شد"
-                })
-            } catch (t: Throwable) {
-                _toastMessage.tryEmit(when (settings.value.language) {
-                    com.example.model.AppLanguage.AR -> "تعذر تصدير الإعدادات: ${t.message ?: "خطأ غير معروف"}"
-                    com.example.model.AppLanguage.EN -> "Settings export failed: ${t.message ?: "Unknown error"}"
-                    com.example.model.AppLanguage.FA -> "خطا در خروجی تنظیمات: ${t.message ?: "خطای نامشخص"}"
-                })
+                val preview = app.backupRestoreCoordinator.previewRestore(uri)
+                pendingCentralRestoreUri = uri
+                _backupUiState.value = _backupUiState.value.copy(isBusy = false, preview = preview, message = null)
+            } catch (failure: Throwable) {
+                pendingCentralRestoreUri = null
+                _backupUiState.value = _backupUiState.value.copy(
+                    isBusy = false,
+                    message = "الملف غير صالح أو غير مدعوم: " + (failure.message ?: "خطأ غير معروف")
+                )
             }
         }
     }
 
-    fun importSettingsBackup(uri: Uri) {
+    fun confirmCentralRestore(moduleIds: Set<String>) {
+        val uri = pendingCentralRestoreUri ?: return
         viewModelScope.launch(Dispatchers.IO) {
-            try {
-                val input = app.contentResolver.openInputStream(uri)
-                    ?: throw IllegalStateException("Could not open backup")
-                val bytes = input.use { it.readBytes() }
-                require(bytes.isNotEmpty() && bytes.size <= 1_000_000) { "Invalid backup file size" }
-                app.settingsRepository.importBackupJson(String(bytes, Charsets.UTF_8))
-                _toastMessage.tryEmit(when (settings.value.language) {
-                    com.example.model.AppLanguage.AR -> "تمت استعادة إعدادات اللانشر بنجاح"
-                    com.example.model.AppLanguage.EN -> "Launcher settings restored successfully"
-                    com.example.model.AppLanguage.FA -> "تنظیمات لانچر با موفقیت بازیابی شد"
-                })
-            } catch (t: Throwable) {
-                _toastMessage.tryEmit(when (settings.value.language) {
-                    com.example.model.AppLanguage.AR -> "تعذرت استعادة الإعدادات: ${t.message ?: "ملف غير صالح"}"
-                    com.example.model.AppLanguage.EN -> "Settings restore failed: ${t.message ?: "Invalid file"}"
-                    com.example.model.AppLanguage.FA -> "بازیابی تنظیمات ناموفق بود: ${t.message ?: "فایل نامعتبر"}"
-                })
+            _backupUiState.value = _backupUiState.value.copy(isBusy = true, message = null)
+            val result = app.backupRestoreCoordinator.restore(uri, moduleIds)
+            pendingCentralRestoreUri = null
+            if (result.success) {
+                _phoneFavorites.value = app.phoneFavoritesStore.load()
+                val lowest = _phoneFavorites.value.minOfOrNull { it.id }
+                nextPhoneFavoriteId = if (lowest == null || lowest == Long.MIN_VALUE) -1L else lowest - 1L
+                if ("maintenance" in result.restoredModuleIds) {
+                    val restoredSettings = app.settingsRepository.settingsState.value
+                    val restoredOdometerKm = MaintenanceSchedulePolicy.resolveCurrentOdometerKm(
+                        vehicle = app.vehicleCoordinator.vehicleState.value,
+                        settings = restoredSettings,
+                        nowMs = System.currentTimeMillis()
+                    )
+                    app.maintenanceRepository.evaluateReminders(
+                        restoredOdometerKm,
+                        restoredSettings.language
+                    )
+                }
+            }
+            val message = when {
+                result.success -> "تمت الاستعادة والتحقق بنجاح (" + result.restoredRecordCount + " سجل)"
+                result.rollbackSucceeded == true -> "فشلت الاستعادة، وأُعيدت البيانات السابقة بنجاح."
+                result.rollbackSucceeded == false -> "فشلت الاستعادة وتعذر إكمال التراجع. ستُعاد محاولة التعافي عند تشغيل التطبيق."
+                else -> "تعذرت الاستعادة: " + (result.error ?: "خطأ غير معروف")
+            }
+            _backupUiState.value = _backupUiState.value.copy(isBusy = false, preview = null, message = message)
+        }
+    }
+
+    fun dismissCentralRestorePreview() {
+        pendingCentralRestoreUri = null
+        _backupUiState.value = _backupUiState.value.copy(preview = null)
+    }
+
+    fun refreshCentralBackupStatus() {
+        _backupUiState.value = _backupUiState.value.copy(
+            autoBackupEnabled = app.backupSettingsStore.isAutoBackupEnabled(),
+            hasDestination = app.backupSettingsStore.destinationUri() != null,
+            retentionCount = app.backupSettingsStore.retentionCount(),
+            lastBackupAtMs = app.backupSettingsStore.lastBackupAtMs()
+        )
+    }
+
+    fun dismissBackupMessage() {
+        _backupUiState.value = _backupUiState.value.copy(message = null)
+    }
+
+    fun configureCentralBackupFolder(uri: Uri) {
+        viewModelScope.launch(Dispatchers.IO) {
+            runCatching {
+                app.backupSettingsStore.setDestination(uri)
+                app.backupScheduler.refreshSchedule(app.backupSettingsStore)
+            }.onSuccess {
+                _backupUiState.value = _backupUiState.value.copy(hasDestination = true, message = "تم تحديد مجلد الأرشيف.")
+            }.onFailure {
+                _backupUiState.value = _backupUiState.value.copy(message = "تعذر تحديد مجلد الأرشيف: " + (it.message ?: "خطأ غير معروف"))
             }
         }
     }
 
+    fun setCentralAutoBackupEnabled(enabled: Boolean) {
+        app.backupSettingsStore.setAutoBackupEnabled(enabled)
+        app.backupScheduler.refreshSchedule(app.backupSettingsStore)
+        _backupUiState.value = _backupUiState.value.copy(autoBackupEnabled = enabled)
+    }
+
+    fun setCentralBackupRetention(count: Int) {
+        runCatching { app.backupSettingsStore.setRetentionCount(count) }
+            .onSuccess { _backupUiState.value = _backupUiState.value.copy(retentionCount = count) }
+            .onFailure { _backupUiState.value = _backupUiState.value.copy(message = it.message) }
+    }
     fun updateMaintenanceItem(item: MaintenanceEntity) {
         viewModelScope.launch(Dispatchers.IO) {
             runCatching { app.maintenanceRepository.updateItem(item) }
+                .onSuccess { app.backupScheduler.scheduleAfterImportantChange(app.backupSettingsStore) }
                 .onFailure { _toastMessage.tryEmit("تعذر حفظ إعدادات الصيانة: ${it.message ?: "خطأ غير معروف"}") }
         }
     }
@@ -951,6 +1061,7 @@ class CockpitViewModel(application: Application) : AndroidViewModel(application)
     fun addCustomMaintenanceItem(title: String, intervalKm: Int?, intervalDays: Int?) {
         viewModelScope.launch(Dispatchers.IO) {
             runCatching { app.maintenanceRepository.addCustomItem(title, intervalKm, intervalDays) }
+                .onSuccess { app.backupScheduler.scheduleAfterImportantChange(app.backupSettingsStore) }
                 .onFailure { _toastMessage.tryEmit("تعذرت إضافة بند الصيانة: ${it.message ?: "بيانات غير صالحة"}") }
         }
     }
@@ -967,50 +1078,10 @@ class CockpitViewModel(application: Application) : AndroidViewModel(application)
             runCatching {
                 app.maintenanceRepository.recordService(item, servicedAtMs, odometerKm, cost, workshop, notes)
             }.onSuccess {
+                app.backupScheduler.scheduleAfterImportantChange(app.backupSettingsStore)
                 _toastMessage.tryEmit("تم تسجيل الصيانة وحفظها في الأرشيف")
             }.onFailure {
                 _toastMessage.tryEmit("تعذر تسجيل الصيانة: ${it.message ?: "خطأ غير معروف"}")
-            }
-        }
-    }
-
-    fun configureMaintenanceBackup(uri: Uri) {
-        viewModelScope.launch(Dispatchers.IO) {
-            runCatching { app.maintenanceRepository.configureAutoBackup(uri) }
-                .onSuccess { _toastMessage.tryEmit("تم إعداد مجلد النسخ الخارجية وتفعيل حفظ نسخ مؤرخة تلقائيًا") }
-                .onFailure { _toastMessage.tryEmit("تعذر إعداد النسخ الاحتياطي: ${it.message ?: "تعذر الوصول إلى المجلد"}") }
-        }
-    }
-
-    fun syncMaintenanceBackup() {
-        viewModelScope.launch(Dispatchers.IO) {
-            runCatching { app.maintenanceRepository.syncAutoBackupNow() }
-                .onSuccess { _toastMessage.tryEmit("تم إنشاء نسخة احتياطية جديدة") }
-                .onFailure { _toastMessage.tryEmit("تعذر تحديث النسخة: ${it.message ?: "تعذر الوصول إلى الملف"}") }
-        }
-    }
-
-    fun restoreMaintenanceBackup(uri: Uri) {
-        viewModelScope.launch(Dispatchers.IO) {
-            try {
-                val raw = app.contentResolver.openInputStream(uri)
-                    ?.bufferedReader(Charsets.UTF_8)
-                    ?.use { it.readText() }
-                    ?: throw IllegalStateException("تعذر قراءة ملف النسخة الاحتياطية")
-                app.maintenanceRepository.restoreBackupJson(raw)
-                val restoredSettings = app.settingsRepository.settingsState.value
-                val restoredOdometerKm = MaintenanceSchedulePolicy.resolveCurrentOdometerKm(
-                    vehicle = app.vehicleCoordinator.vehicleState.value,
-                    settings = restoredSettings,
-                    nowMs = System.currentTimeMillis()
-                )
-                app.maintenanceRepository.evaluateReminders(
-                    restoredOdometerKm,
-                    restoredSettings.language
-                )
-                _toastMessage.tryEmit("تمت استعادة دفتر الصيانة والأرشيف بنجاح")
-            } catch (t: Throwable) {
-                _toastMessage.tryEmit("فشلت استعادة النسخة: ${t.message ?: "ملف غير صالح"}")
             }
         }
     }

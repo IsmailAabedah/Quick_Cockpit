@@ -1,5 +1,6 @@
 package com.example.ui.screens
 
+import com.example.data.backup.BackupUiState
 import com.example.ui.components.CockpitAnimatedContent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -117,14 +118,23 @@ fun SettingsScreen(
     onClearTrips: () -> Unit,
     onClearAlerts: () -> Unit,
     onResetSettings: () -> Unit,
-    onExportSettingsBackup: () -> Unit,
-    onImportSettingsBackup: () -> Unit,
+    backupUiState: BackupUiState,
+    onCreateCentralBackup: (Set<String>) -> Unit,
+    onChooseCentralRestore: () -> Unit,
+    onConfirmCentralRestore: (Set<String>) -> Unit,
+    onDismissCentralRestorePreview: () -> Unit,
+    onChooseCentralBackupFolder: () -> Unit,
+    onToggleCentralAutoBackup: (Boolean) -> Unit,
+    onSetCentralBackupRetention: (Int) -> Unit,
+    onDismissCentralBackupMessage: () -> Unit,
+    onRefreshCentralBackupStatus: () -> Unit,
     vehicleIlluminationOn: Boolean = false,
     hasLiveIlluminationSignal: Boolean = false,
     modifier: Modifier = Modifier
 ) {
     var selectedCategory by remember { mutableIntStateOf(0) }
     var searchQuery by remember { mutableStateOf("") }
+    var showBackupManager by remember { mutableStateOf(false) }
     val metrics = LocalCockpitMetrics.current
     val compact = metrics.isCompactHeadUnit
     val primary = MaterialTheme.colorScheme.primary
@@ -568,8 +578,10 @@ fun SettingsScreen(
                             onClearAlerts = onClearAlerts,
                             onResetSettings = onResetSettings,
                             onEmergencyExit = onEmergencyExit,
-                            onExportSettingsBackup = onExportSettingsBackup,
-                            onImportSettingsBackup = onImportSettingsBackup
+                            onOpenBackupManager = {
+                                onRefreshCentralBackupStatus()
+                                showBackupManager = true
+                            }
                         )
                         }
                         }
@@ -578,6 +590,21 @@ fun SettingsScreen(
                 }
             }
         }
+    }
+    if (showBackupManager) {
+        BackupManagerDialog(
+            settings = settings,
+            state = backupUiState,
+            onDismiss = { showBackupManager = false },
+            onCreateBackup = onCreateCentralBackup,
+            onChooseRestore = onChooseCentralRestore,
+            onConfirmRestore = onConfirmCentralRestore,
+            onCancelRestorePreview = onDismissCentralRestorePreview,
+            onChooseFolder = onChooseCentralBackupFolder,
+            onToggleAutoBackup = onToggleCentralAutoBackup,
+            onSetRetention = onSetCentralBackupRetention,
+            onDismissMessage = onDismissCentralBackupMessage
+        )
     }
 }
 

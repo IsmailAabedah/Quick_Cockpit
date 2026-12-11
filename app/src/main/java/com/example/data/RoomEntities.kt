@@ -23,7 +23,8 @@ data class TripEntity(
     val startLon: Double?,
     val endLat: Double?,
     val endLon: Double?,
-    val isActive: Boolean
+    val isActive: Boolean,
+    @ColumnInfo(defaultValue = "0") val isInterrupted: Boolean = false
 )
 
 @Entity(tableName = "fuel_logs")

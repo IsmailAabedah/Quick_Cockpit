@@ -61,12 +61,46 @@ class NotificationEventRepository(
      * Factory-only reminders are left intact because they are sourced from system settings,
      * not from a user-owned maintenance row.
      */
+    suspend fun lockForArchiveRestore() {
+        eventMutationMutex.lock()
+    }
+
+    fun unlockAfterArchiveRestore() {
+        eventMutationMutex.unlock()
+    }
+
+    suspend fun <T> withArchiveRestoreLock(block: suspend () -> T): T {
+        eventMutationMutex.lock()
+        return try {
+            block()
+        } finally {
+            eventMutationMutex.unlock()
+        }
+    }
+
     suspend fun reconcileMaintenanceEvents(
         validEventTargets: Map<String, String>,
         mutedEventKeys: Set<String>,
         validEventTitles: Map<String, String> = emptyMap(),
         nowMs: Long = System.currentTimeMillis()
     ) = eventMutationMutex.withLock {
+        reconcileMaintenanceEventsLocked(
+            validEventTargets = validEventTargets,
+            mutedEventKeys = mutedEventKeys,
+            validEventTitles = validEventTitles,
+            nowMs = nowMs
+        )
+    }
+
+    /**
+     * Must be called only while the archive restore lock is held.
+     */
+    suspend fun reconcileMaintenanceEventsLocked(
+        validEventTargets: Map<String, String>,
+        mutedEventKeys: Set<String>,
+        validEventTitles: Map<String, String> = emptyMap(),
+        nowMs: Long = System.currentTimeMillis()
+    ) {
         database.withTransaction {
             dao.getActiveByCategory("MAINTENANCE").forEach { existing ->
                 val isLedgerReminderKey = existing.eventKey.startsWith("maintenance:") ||

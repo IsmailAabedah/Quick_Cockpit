@@ -1,7 +1,6 @@
 package com.example
 
 import android.content.Context
-import android.net.Uri
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import com.example.data.AppDatabase
@@ -14,8 +13,6 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.flow.first
-import org.json.JSONArray
-import org.json.JSONObject
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -53,30 +50,6 @@ class MaintenanceRepositoryNotificationTest {
     }
 
     @Test
-    fun backupFolderUriValidationSupportsApi23TreeUriShape() {
-        assertTrue(
-            MaintenanceRepository.isTreeFolderUri(
-                Uri.parse("content://com.android.externalstorage.documents/tree/primary%3ADocuments")
-            )
-        )
-        assertFalse(
-            MaintenanceRepository.isTreeFolderUri(
-                Uri.parse("content://com.android.externalstorage.documents/document/primary%3ADocuments")
-            )
-        )
-        assertFalse(
-            MaintenanceRepository.isTreeFolderUri(
-                Uri.parse("content://com.android.externalstorage.documents/tree/")
-            )
-        )
-        assertFalse(
-            MaintenanceRepository.isTreeFolderUri(
-                Uri.parse("file:///storage/emulated/0/Documents")
-            )
-        )
-    }
-
-    @Test
     fun mutingMaintenanceItemImmediatelyCancelsItsCenterEvent() = runBlocking {
         val item = MaintenanceEntity(
             id = 42L,
@@ -109,7 +82,7 @@ class MaintenanceRepositoryNotificationTest {
     }
 
     @Test
-    fun restoringBackupRemovesGhostLedgerEventsAndPreservesFactoryOnlyEvents() = runBlocking {
+    fun centralRestoreReconciliationRemovesGhostEventsAndPreservesFactoryOnlyEvents() = runBlocking {
         suspend fun add(
             key: String,
             target: String,
@@ -129,9 +102,9 @@ class MaintenanceRepositoryNotificationTest {
             )
         }
 
-        add("maintenance:1", "1") // Removed by restore.
-        add("maintenance:3", "3", title = "Restored muted item") // Restored muted.
-        add("maintenance:4", "4", title = "Restored enabled item") // Valid and enabled after restore.
+        add("maintenance:1", "1")
+        add("maintenance:3", "3", title = "Restored muted item")
+        add("maintenance:4", "4", title = "Restored enabled item")
         add("maintenance-catalog:retired_catalogue_row", "90")
         add(
             "maintenance-catalog:factory_oil",
@@ -140,17 +113,19 @@ class MaintenanceRepositoryNotificationTest {
             source = "FACTORY_SETTINGS"
         )
 
-        val restoredItems = JSONArray()
-            .put(maintenanceItemJson(3L, "Restored muted item", notificationsEnabled = false))
-            .put(maintenanceItemJson(4L, "Restored enabled item", notificationsEnabled = true))
-        val backup = JSONObject()
-            .put("format", "quick-cockpit-maintenance")
-            .put("version", 1)
-            .put("maintenanceItems", restoredItems)
-            .put("maintenanceHistory", JSONArray())
-            .toString()
-
-        maintenanceRepository.restoreBackupJson(backup)
+        maintenanceRepository.withArchiveRestoreLock {
+            eventRepository.withArchiveRestoreLock {
+                maintenanceRepository.prepareForArchiveRestore()
+                database.maintenanceDao().deleteAll()
+                database.maintenanceDao().insertAll(
+                    listOf(
+                        maintenanceItem(3L, "Restored muted item", notificationsEnabled = false),
+                        maintenanceItem(4L, "Restored enabled item", notificationsEnabled = true)
+                    )
+                )
+                maintenanceRepository.reconcileAfterArchiveRestore()
+            }
+        }
 
         val events = database.notificationEventDao().observeAll().first().associateBy { it.eventKey }
         assertEquals("CANCELLED", events.getValue("maintenance:1").status)
@@ -165,20 +140,19 @@ class MaintenanceRepositoryNotificationTest {
         assertTrue(restored.first { it.id == 4L }.notificationsEnabled)
     }
 
-    private fun maintenanceItemJson(
+    private fun maintenanceItem(
         id: Long,
         title: String,
         notificationsEnabled: Boolean
-    ): JSONObject = JSONObject()
-        .put("id", id)
-        .put("sortOrder", id.toInt())
-        .put("titleKey", "custom_service")
-        .put("customTitle", title)
-        .put("intervalKm", 5_000)
-        .put("intervalDays", JSONObject.NULL)
-        .put("lastServiceOdoKm", JSONObject.NULL)
-        .put("lastServiceDateMs", JSONObject.NULL)
-        .put("notificationsEnabled", notificationsEnabled)
-        .put("lastNotificationCycleKey", JSONObject.NULL)
-        .put("notes", "")
+    ) = MaintenanceEntity(
+        id = id,
+        sortOrder = id.toInt(),
+        titleKey = "custom_service",
+        customTitle = title,
+        intervalKm = 5_000,
+        intervalDays = null,
+        lastServiceOdoKm = null,
+        lastServiceDateMs = null,
+        notificationsEnabled = notificationsEnabled
+    )
 }

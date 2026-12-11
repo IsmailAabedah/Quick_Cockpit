@@ -437,7 +437,59 @@ class SettingsRepository(
      * Restores only known preference keys. Unknown keys from later backups are safely skipped.
      * Invalid input is rejected before the existing settings are changed.
      */
-    suspend fun importBackupJson(rawJson: String) {
+    suspend fun validateBackupJson(rawJson: String, requireComplete: Boolean = false) {
+        require(rawJson.isNotBlank() && rawJson.length <= 1_000_000) { "Invalid backup size" }
+        val root = JSONObject(rawJson)
+        require(root.optString("format") == "quick-cockpit-settings") { "Unsupported backup file" }
+        require(root.optInt("version", -1) == 1) { "Unsupported backup version" }
+        val entries = root.optJSONArray("entries") ?: throw IllegalArgumentException("Missing settings")
+        require(entries.length() in 1..200) { "Invalid settings entry count" }
+        update { it }
+        val expectedTypes = context.cockpitDataStore.data.first().asMap().entries
+            .associate { (key, value) -> key.name to backupValueType(value) }
+        val seenKeys = HashSet<String>()
+        var compatibleCount = 0
+        for (index in 0 until entries.length()) {
+            val item = entries.optJSONObject(index)
+                ?: throw IllegalArgumentException("Invalid settings entry")
+            val name = item.optString("key")
+            val type = item.optString("type")
+            val value = item.optString("value")
+            require(name.isNotBlank() && name.length <= 100 && value.length <= 10_000) {
+                "Invalid settings entry"
+            }
+            require(seenKeys.add(name)) { "Duplicate settings key" }
+            val expectedType = expectedTypes[name] ?: continue
+            require(expectedType == type) { "Settings value type mismatch: $name" }
+            val valid = when (type) {
+                "string" -> true
+                "boolean" -> value == "true" || value == "false"
+                "int" -> value.toIntOrNull() != null
+                "long" -> value.toLongOrNull() != null
+                "float" -> value.toFloatOrNull()?.isFinite() == true
+                "double" -> value.toDoubleOrNull()?.isFinite() == true
+                else -> false
+            }
+            require(valid) { "Invalid settings value: $name" }
+            compatibleCount++
+        }
+        require(compatibleCount > 0) { "No compatible settings found" }
+        if (requireComplete) {
+            val excludedKeys = setOf(
+                "write_seq",
+                "custom_bg_uri",
+                "saved_brightness",
+                "saved_initial_brightness"
+            )
+            val missing = expectedTypes.keys.filterNot { key ->
+                key.startsWith("migrated_") || key in excludedKeys || key in seenKeys
+            }
+            require(missing.isEmpty()) {
+                "Incomplete settings archive; missing " + missing.size + " setting(s)"
+            }
+        }
+    }
+    suspend fun importBackupJson(rawJson: String, forceDisableSimulation: Boolean = true) {
         require(rawJson.isNotBlank() && rawJson.length <= 1_000_000) { "Invalid backup size" }
         val root = JSONObject(rawJson)
         require(root.optString("format") == "quick-cockpit-settings") { "Unsupported backup file" }
@@ -452,13 +504,19 @@ class SettingsRepository(
             .entries
             .associate { (key, value) -> key.name to backupValueType(value) }
         val parsed = mutableListOf<Pair<String, Pair<String, String>>>()
+        val seenKeys = HashSet<String>()
         for (index in 0 until entries.length()) {
-            val item = entries.optJSONObject(index) ?: continue
+            val item = entries.optJSONObject(index)
+                ?: throw IllegalArgumentException("Invalid settings entry")
             val name = item.optString("key")
             val type = item.optString("type")
             val value = item.optString("value")
-            if (name.isBlank() || name.length > 100 || value.length > 10_000) continue
-            if (expectedTypes[name] != type) continue
+            require(name.isNotBlank() && name.length <= 100 && value.length <= 10_000) {
+                "Invalid settings entry"
+            }
+            require(seenKeys.add(name)) { "Duplicate settings key" }
+            val expectedType = expectedTypes[name] ?: continue
+            require(expectedType == type) { "Settings value type mismatch: $name" }
             val valid = when (type) {
                 "string" -> true
                 "boolean" -> value == "true" || value == "false"
@@ -468,14 +526,16 @@ class SettingsRepository(
                 "double" -> value.toDoubleOrNull()?.isFinite() == true
                 else -> false
             }
-            if (valid) parsed += name to (type to value)
+            require(valid) { "Invalid settings value: $name" }
+            parsed += name to (type to value)
         }
         require(parsed.isNotEmpty()) { "No compatible settings found" }
 
         var newSequence = 0L
         context.cockpitDataStore.edit { prefs ->
             newSequence = nextSettingsWriteSequence(prefs[Keys.WRITE_SEQ] ?: 0L)
-            prefs.clear()
+            // Do not clear the complete DataStore: omitted keys may belong to a newer app
+            // version or to device-local state that is intentionally outside this archive.
             parsed.forEach { (name, typed) ->
                 val (type, value) = typed
                 when (type) {
@@ -486,6 +546,11 @@ class SettingsRepository(
                     "float" -> prefs[floatPreferencesKey(name)] = value.toFloat()
                     "double" -> prefs[doublePreferencesKey(name)] = value.toDouble()
                 }
+            }
+            // A portable archive must never switch a real head unit into simulation mode.
+            // Internal safety snapshots may restore the exact pre-restore setting after rollback.
+            if (forceDisableSimulation) {
+                prefs[booleanPreferencesKey("sim_mode")] = false
             }
             prefs[Keys.MIGRATED_FLOATING_RETURN_DEFAULT_V1] = true
             prefs[Keys.WRITE_SEQ] = newSequence

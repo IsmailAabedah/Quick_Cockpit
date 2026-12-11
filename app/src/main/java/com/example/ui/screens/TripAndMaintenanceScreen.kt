@@ -79,7 +79,6 @@ import com.example.data.FuelAnalyticsCalculator
 import com.example.data.FuelConsumptionReading
 import com.example.data.MaintenanceEntity
 import com.example.data.MaintenanceHistoryEntity
-import com.example.data.MaintenanceBackupStatus
 import com.example.data.MaintenanceSchedulePolicy
 import com.example.data.TpmsHistoryEntity
 import com.example.data.TripEntity
@@ -116,7 +115,6 @@ fun TripAndMaintenanceScreen(
     fuelLogs: List<FuelLogEntity>,
     maintenanceItems: List<MaintenanceEntity>,
     maintenanceHistory: List<MaintenanceHistoryEntity>,
-    maintenanceBackupStatus: MaintenanceBackupStatus,
     notificationsPermissionGranted: Boolean,
     onRequestNotificationPermission: () -> Unit,
     factoryReminders: List<FactoryMaintenanceReminder>,
@@ -137,9 +135,6 @@ fun TripAndMaintenanceScreen(
     onToggleMaintenanceNotifications: (MaintenanceEntity) -> Unit,
     onRecordMaintenanceService: (MaintenanceEntity, Long, Double?, Double?, String, String) -> Unit,
     onAddCustomMaintenance: (String, Int?, Int?) -> Unit,
-    onCreateMaintenanceBackup: () -> Unit,
-    onSyncMaintenanceBackup: () -> Unit,
-    onRestoreMaintenanceBackup: () -> Unit,
     notificationTarget: NotificationNavigationTarget? = null,
     onNotificationTargetConsumed: () -> Unit = {},
     modifier: Modifier = Modifier
@@ -221,7 +216,6 @@ fun TripAndMaintenanceScreen(
                     items = maintenanceItems,
                     factoryReminders = factoryReminders,
                     history = maintenanceHistory,
-                    backupStatus = maintenanceBackupStatus,
                     notificationsPermissionGranted = notificationsPermissionGranted,
                     onRequestNotificationPermission = onRequestNotificationPermission,
                     settings = settings,
@@ -230,9 +224,6 @@ fun TripAndMaintenanceScreen(
                     onToggleNotifications = onToggleMaintenanceNotifications,
                     onRecordService = onRecordMaintenanceService,
                     onAddCustomItem = onAddCustomMaintenance,
-                    onCreateBackup = onCreateMaintenanceBackup,
-                    onSyncBackup = onSyncMaintenanceBackup,
-                    onRestoreBackup = onRestoreMaintenanceBackup,
                     notificationTarget = notificationTarget,
                     onNotificationTargetConsumed = onNotificationTargetConsumed
                 )
@@ -1471,7 +1462,6 @@ private fun MaintenanceTab(
     items: List<MaintenanceEntity>,
     factoryReminders: List<FactoryMaintenanceReminder>,
     history: List<MaintenanceHistoryEntity>,
-    backupStatus: MaintenanceBackupStatus,
     notificationsPermissionGranted: Boolean,
     onRequestNotificationPermission: () -> Unit,
     settings: LauncherSettings,
@@ -1480,9 +1470,6 @@ private fun MaintenanceTab(
     onToggleNotifications: (MaintenanceEntity) -> Unit,
     onRecordService: (MaintenanceEntity, Long, Double?, Double?, String, String) -> Unit,
     onAddCustomItem: (String, Int?, Int?) -> Unit,
-    onCreateBackup: () -> Unit,
-    onSyncBackup: () -> Unit,
-    onRestoreBackup: () -> Unit,
     notificationTarget: NotificationNavigationTarget? = null,
     onNotificationTargetConsumed: () -> Unit = {}
 ) {
@@ -1491,7 +1478,6 @@ private fun MaintenanceTab(
     var historyItem by remember { mutableStateOf<MaintenanceEntity?>(null) }
     var serviceItem by remember { mutableStateOf<MaintenanceEntity?>(null) }
     var showAddDialog by remember { mutableStateOf(false) }
-    var showRestoreConfirmation by remember { mutableStateOf(false) }
     var nowMs by remember { mutableStateOf(System.currentTimeMillis()) }
     var serviceDateText by remember { mutableStateOf("") }
     var serviceOdoText by remember { mutableStateOf("") }
@@ -1509,7 +1495,7 @@ private fun MaintenanceTab(
         focusedNotificationTarget = target
         when (target.subId) {
             "factory_reminder" -> maintenanceListState.animateScrollToItem(2)
-            "maintenance_backup" -> maintenanceListState.animateScrollToItem(1)
+            "maintenance_backup" -> maintenanceListState.animateScrollToItem(0)
             "maintenance_item" -> {
                 // Room StateFlow starts with an empty list. Do not consume the deep link until
                 // the persisted maintenance items have been delivered.
@@ -1551,24 +1537,6 @@ private fun MaintenanceTab(
         AppLanguage.FA -> "ویرایش"
     }
     val saveLabel = when (lang) { AppLanguage.AR -> "حفظ"; AppLanguage.EN -> "Save"; AppLanguage.FA -> "ذخیره" }
-    val backupStateText = when {
-        backupStatus.errorMessage != null -> when (lang) {
-            AppLanguage.AR -> "فشل الحفظ؛ تحقق من USB وصلاحية المجلد."
-            AppLanguage.EN -> "Backup failed; check USB and folder access."
-            AppLanguage.FA -> "ذخیره ناموفق؛ USB و مجوز پوشه را بررسی کنید."
-        }
-        backupStatus.isConfigured -> when (lang) {
-            AppLanguage.AR -> "النسخ الخارجية مفعّلة • آخر 5 نسخ"
-            AppLanguage.EN -> "External backups on • 5 latest kept"
-            AppLanguage.FA -> "پشتیبان فعال • ۵ نسخه آخر"
-        }
-        else -> when (lang) {
-            AppLanguage.AR -> "اختر مجلداً على USB أو المستندات للنسخ."
-            AppLanguage.EN -> "Choose a USB or Documents folder."
-            AppLanguage.FA -> "پوشه‌ای در USB یا اسناد انتخاب کنید."
-        }
-    }
-
     LazyColumn(
         modifier = Modifier.fillMaxSize().testTag("maintenance_content_list"),
         state = maintenanceListState,
@@ -1607,144 +1575,6 @@ private fun MaintenanceTab(
                             style = MaterialTheme.typography.labelMedium,
                             maxLines = 1
                         )
-                    }
-                }
-            }
-        }
-
-        item {
-            CockpitGlassCard(
-                contentPadding = 8.dp,
-                modifier = Modifier.testTag("maintenance_backup_panel").then(
-                    if (focusedNotificationTarget?.subId == "maintenance_backup") {
-                        Modifier.border(2.dp, MaterialTheme.colorScheme.primary, RoundedCornerShape(12.dp))
-                    } else Modifier
-                )
-            ) {
-                Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        Icon(
-                            Icons.Filled.Backup,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.size(19.dp)
-                        )
-                        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                            Text(
-                                when (lang) {
-                                    AppLanguage.AR -> "النسخ الاحتياطي"
-                                    AppLanguage.EN -> "Maintenance backup"
-                                    AppLanguage.FA -> "پشتیبان‌گیری سرویس"
-                                },
-                                fontWeight = FontWeight.Bold,
-                                style = MaterialTheme.typography.titleSmall,
-                                maxLines = 1
-                            )
-                            Text(
-                                backupStateText,
-                                style = MaterialTheme.typography.labelSmall,
-                                color = if (backupStatus.errorMessage != null) CockpitColors.StatusCritical
-                                    else MaterialTheme.colorScheme.onSurfaceVariant,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        }
-                        backupStatus.lastSavedAtMs?.let { savedAt ->
-                            Text(
-                                when (lang) {
-                                    AppLanguage.AR -> "آخر نسخة: ${NumeralFormatter.formatDate(savedAt, settings.calendarType, lang, settings.numeralStyle)}"
-                                    AppLanguage.EN -> "Saved: ${NumeralFormatter.formatDate(savedAt, settings.calendarType, lang, settings.numeralStyle)}"
-                                    AppLanguage.FA -> "آخرین ذخیره: ${NumeralFormatter.formatDate(savedAt, settings.calendarType, lang, settings.numeralStyle)}"
-                                },
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        }
-                    }
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        OutlinedButton(
-                            onClick = onCreateBackup,
-                            modifier = Modifier.weight(1f).testTag("maintenance_backup_folder"),
-                            contentPadding = PaddingValues(horizontal = 5.dp, vertical = 3.dp)
-                        ) {
-                            Icon(Icons.Filled.Backup, null, Modifier.size(14.dp))
-                            Spacer(Modifier.width(4.dp))
-                            Text(
-                                when (lang) {
-                                    AppLanguage.AR -> if (backupStatus.isConfigured) "تغيير المجلد" else "اختيار مجلد"
-                                    AppLanguage.EN -> if (backupStatus.isConfigured) "Change folder" else "Choose folder"
-                                    AppLanguage.FA -> if (backupStatus.isConfigured) "تغییر پوشه" else "انتخاب پوشه"
-                                },
-                                style = MaterialTheme.typography.labelSmall,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        }
-                        OutlinedButton(
-                            onClick = onSyncBackup,
-                            enabled = backupStatus.isConfigured,
-                            modifier = Modifier.weight(1f).testTag("maintenance_backup_sync"),
-                            contentPadding = PaddingValues(horizontal = 5.dp, vertical = 3.dp)
-                        ) {
-                            Icon(Icons.Filled.Backup, null, Modifier.size(14.dp))
-                            Spacer(Modifier.width(4.dp))
-                            Text(
-                                when (lang) {
-                                    AppLanguage.AR -> "تحديث"
-                                    AppLanguage.EN -> "Sync"
-                                    AppLanguage.FA -> "به‌روزرسانی"
-                                },
-                                style = MaterialTheme.typography.labelSmall,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        }
-                        OutlinedButton(
-                            onClick = { showRestoreConfirmation = true },
-                            modifier = Modifier.weight(1f).testTag("maintenance_backup_restore"),
-                            contentPadding = PaddingValues(horizontal = 5.dp, vertical = 3.dp)
-                        ) {
-                            Icon(Icons.Filled.Restore, null, Modifier.size(14.dp))
-                            Spacer(Modifier.width(4.dp))
-                            Text(
-                                when (lang) {
-                                    AppLanguage.AR -> "استعادة"
-                                    AppLanguage.EN -> "Restore"
-                                    AppLanguage.FA -> "بازیابی"
-                                },
-                                style = MaterialTheme.typography.labelSmall,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        }
-                    }
-                    if (!notificationsPermissionGranted) {
-                        TextButton(
-                            onClick = onRequestNotificationPermission,
-                            contentPadding = PaddingValues(horizontal = 5.dp, vertical = 0.dp),
-                            modifier = Modifier.align(Alignment.End)
-                        ) {
-                            Icon(Icons.Filled.Notifications, null, Modifier.size(14.dp))
-                            Spacer(Modifier.width(4.dp))
-                            Text(
-                                when (lang) {
-                                    AppLanguage.AR -> "تفعيل إشعارات الصيانة"
-                                    AppLanguage.EN -> "Enable maintenance notifications"
-                                    AppLanguage.FA -> "فعال‌سازی اعلان سرویس"
-                                },
-                                style = MaterialTheme.typography.labelSmall
-                            )
-                        }
                     }
                 }
             }
@@ -2291,32 +2121,7 @@ private fun MaintenanceTab(
         }
     }
 
-    if (showRestoreConfirmation) {
-        AlertDialog(
-            onDismissRequest = { showRestoreConfirmation = false },
-            title = { Text(when (lang) { AppLanguage.AR -> "استعادة نسخة الصيانة؟"; AppLanguage.EN -> "Restore maintenance backup?"; AppLanguage.FA -> "بازیابی نسخه پشتیبان؟" }) },
-            text = {
-                Text(
-                    when (lang) {
-                        AppLanguage.AR -> "ستُستبدل بنود الصيانة وسجلها بمحتوى النسخة المحددة. اختر ملف النسخة المحفوظ خارج التطبيق."
-                        AppLanguage.EN -> "This replaces current maintenance items and history with the selected backup file."
-                        AppLanguage.FA -> "بازیابی، موارد و سوابق فعلی را با فایل پشتیبان جایگزین می‌کند."
-                    },
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis
-                )
-            },
-            confirmButton = {
-                TextButton(onClick = {
-                    showRestoreConfirmation = false
-                    onRestoreBackup()
-                }) { Text(when (lang) { AppLanguage.AR -> "اختيار ملف"; AppLanguage.EN -> "Choose file"; AppLanguage.FA -> "انتخاب فایل" }) }
-            },
-            dismissButton = {
-                TextButton(onClick = { showRestoreConfirmation = false }) { Text(strings.cancelPreview) }
-            }
-        )
-    }
+
 }
 
 @Composable

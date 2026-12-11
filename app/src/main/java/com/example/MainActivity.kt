@@ -237,7 +237,7 @@ fun CockpitRoot(viewModel: CockpitViewModel) {
     val zeroToHundredState by viewModel.zeroToHundredState.collectAsStateWithLifecycle()
     val maintenanceItems by viewModel.maintenanceItems.collectAsStateWithLifecycle()
     val maintenanceHistory by viewModel.maintenanceHistory.collectAsStateWithLifecycle()
-    val maintenanceBackupStatus by viewModel.maintenanceBackupStatus.collectAsStateWithLifecycle()
+    val backupUiState by viewModel.backupUiState.collectAsStateWithLifecycle()
     val factoryReminders by viewModel.factoryReminders.collectAsStateWithLifecycle()
     val activeAlerts by viewModel.activeAlerts.collectAsStateWithLifecycle()
     val notificationEvents by viewModel.notificationEvents.collectAsStateWithLifecycle()
@@ -307,6 +307,7 @@ fun CockpitRoot(viewModel: CockpitViewModel) {
     }
 
     var currentHourOfDay by remember { mutableIntStateOf(Calendar.getInstance().get(Calendar.HOUR_OF_DAY)) }
+    var pendingBackupModuleIds by remember { mutableStateOf(setOf<String>()) }
     val appContext = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
     DisposableEffect(appContext, lifecycleOwner) {
@@ -349,25 +350,20 @@ fun CockpitRoot(viewModel: CockpitViewModel) {
     ) { uri ->
         if (uri != null) viewModel.installApkFromUri(uri)
     }
-    val settingsBackupExportLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.CreateDocument("application/json")
+    val centralBackupCreateLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.CreateDocument("application/octet-stream")
     ) { uri ->
-        if (uri != null) viewModel.exportSettingsBackup(uri)
+        if (uri != null) viewModel.createCentralBackup(uri, pendingBackupModuleIds)
     }
-    val settingsBackupImportLauncher = rememberLauncherForActivityResult(
+    val centralBackupRestoreLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenDocument()
     ) { uri ->
-        if (uri != null) viewModel.importSettingsBackup(uri)
+        if (uri != null) viewModel.previewCentralRestore(uri)
     }
-    val maintenanceBackupExportLauncher = rememberLauncherForActivityResult(
+    val centralBackupFolderLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenDocumentTree()
     ) { uri ->
-        if (uri != null) viewModel.configureMaintenanceBackup(uri)
-    }
-    val maintenanceBackupImportLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.OpenDocument()
-    ) { uri ->
-        if (uri != null) viewModel.restoreMaintenanceBackup(uri)
+        if (uri != null) viewModel.configureCentralBackupFolder(uri)
     }
 
     BackHandler(enabled = screensaverVisible || currentRoute != CockpitRoute.DASHBOARD) {
@@ -601,7 +597,6 @@ fun CockpitRoot(viewModel: CockpitViewModel) {
                                     fuelLogs = fuelLogs,
                                     maintenanceItems = maintenanceItems,
                                     maintenanceHistory = maintenanceHistory,
-                                    maintenanceBackupStatus = maintenanceBackupStatus,
                                     notificationsPermissionGranted = hasNotificationPermission,
                                     onRequestNotificationPermission = {
                                         if (android.os.Build.VERSION.SDK_INT >= 33) {
@@ -630,13 +625,7 @@ fun CockpitRoot(viewModel: CockpitViewModel) {
                                     onAddCustomMaintenance = { title, km, days ->
                                         viewModel.addCustomMaintenanceItem(title, km, days)
                                     },
-                                    onCreateMaintenanceBackup = {
-                                        maintenanceBackupExportLauncher.launch(null)
-                                    },
-                                    onSyncMaintenanceBackup = { viewModel.syncMaintenanceBackup() },
-                                    onRestoreMaintenanceBackup = {
-                                        maintenanceBackupImportLauncher.launch(arrayOf("application/json", "text/plain", "*/*"))
-                                    },
+
                                     notificationTarget = notificationTarget?.takeIf { it.route == CockpitRoute.TRIP_MAINTENANCE },
                                     onNotificationTargetConsumed = {
                                         notificationTarget?.let { viewModel.consumeNotificationTarget(it.requestId) }
@@ -697,8 +686,21 @@ fun CockpitRoot(viewModel: CockpitViewModel) {
                                     onClearTrips = { viewModel.clearTrips() },
                                     onClearAlerts = { viewModel.clearAlertHistory() },
                                     onResetSettings = { viewModel.resetLauncherSettings() },
-                                    onExportSettingsBackup = { settingsBackupExportLauncher.launch("QuickCockpit-Settings.json") },
-                                    onImportSettingsBackup = { settingsBackupImportLauncher.launch(arrayOf("application/json", "text/json", "*/*")) },
+                                    backupUiState = backupUiState,
+                                    onCreateCentralBackup = { moduleIds ->
+                                        pendingBackupModuleIds = moduleIds
+                                        centralBackupCreateLauncher.launch("QuickCockpit-Backup-" + System.currentTimeMillis() + ".qcbak")
+                                    },
+                                    onChooseCentralRestore = {
+                                        centralBackupRestoreLauncher.launch(arrayOf("application/octet-stream", "application/zip", "*/*"))
+                                    },
+                                    onConfirmCentralRestore = { viewModel.confirmCentralRestore(it) },
+                                    onDismissCentralRestorePreview = { viewModel.dismissCentralRestorePreview() },
+                                    onChooseCentralBackupFolder = { centralBackupFolderLauncher.launch(null) },
+                                    onToggleCentralAutoBackup = { viewModel.setCentralAutoBackupEnabled(it) },
+                                    onSetCentralBackupRetention = { viewModel.setCentralBackupRetention(it) },
+                                    onDismissCentralBackupMessage = { viewModel.dismissBackupMessage() },
+                                    onRefreshCentralBackupStatus = { viewModel.refreshCentralBackupStatus() },
                                     vehicleIlluminationOn = vehicleState.isIlluminationOn,
                                     hasLiveIlluminationSignal = hasLiveIlluminationSignal,
                                 )

@@ -370,7 +370,7 @@ class VehicleSpriteCanvasView(
      */
     private fun syncSchedulePathPins() {
         val path = stateMachine.activeSchedulePathFrames()
-        if (!path.isNullOrEmpty()) {
+        if (path != null && path.isNotEmpty()) {
             cache.pinSchedulePathFrames(manifest, path, stateMachine)
             schedulePathPinsActive = true
             return

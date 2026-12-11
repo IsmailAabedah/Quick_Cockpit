@@ -1,6 +1,7 @@
 package com.example.data
 
 import androidx.room.withTransaction
+import com.example.alerts.VehicleNotificationAlertPolicy
 import com.example.model.ActiveAlert
 import com.example.model.AlertType
 import com.example.model.VehicleState
@@ -141,18 +142,7 @@ class NotificationEventRepository(
     ) = eventMutationMutex.withLock {
         if (nowMs < lastAcceptedVehicleSyncAtMs) return@withLock
         lastAcceptedVehicleSyncAtMs = nowMs
-        val incomingTypes = alerts.mapTo(mutableSetOf()) { it.type }
-        val dangerousDoorEscalation = AlertType.DANGEROUS_DOOR_WHILE_MOVING in incomingTypes
-        val dangerousTrunkEscalation = AlertType.DANGEROUS_TRUNK_WHILE_MOVING in incomingTypes
-        val sideDoorTypes = setOf(
-            AlertType.DOOR_FL_OPEN, AlertType.DOOR_FR_OPEN,
-            AlertType.DOOR_RL_OPEN, AlertType.DOOR_RR_OPEN
-        )
-        val alertsForInbox = alerts.filterNot { alert ->
-            alert.type == AlertType.ENGINE_RUNNING_DOOR_OPEN ||
-                (dangerousDoorEscalation && alert.type in sideDoorTypes) ||
-                (dangerousTrunkEscalation && alert.type == AlertType.TRUNK_OPEN)
-        }
+        val alertsForInbox = VehicleNotificationAlertPolicy.alertsForInbox(alerts)
         val activeTypes = alertsForInbox.mapTo(mutableSetOf()) { it.type }
         database.withTransaction {
             alertsForInbox.forEach { alert ->

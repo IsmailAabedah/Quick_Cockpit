@@ -1322,32 +1322,32 @@ private fun layoutLabel(layout: DashboardLayoutType, lang: AppLanguage): String 
 
 private fun paletteLabel(p: ThemePalette, lang: AppLanguage): String = when (lang) {
     AppLanguage.AR -> when (p) {
-        ThemePalette.MIDNIGHT_LUXURY -> "أزرق ليلي"
-        ThemePalette.OBSIDIAN_SPORT -> "أحمر رياضي"
+        ThemePalette.MIDNIGHT_LUXURY -> "فخامة ليلية"
+        ThemePalette.OBSIDIAN_SPORT -> "أوبسيديان الرياضي"
         ThemePalette.ROYAL_SAPPHIRE -> "ياقوت ملكي"
-        ThemePalette.CHAMPAGNE_TITANIUM -> "تيتانيوم ذهبي"
+        ThemePalette.CHAMPAGNE_TITANIUM -> "تيتانيوم فاخر"
         ThemePalette.CARBON_AMBER -> "كربون كهرماني"
-        ThemePalette.DAYLIGHT_SILVER -> "فضي مشرق"
+        ThemePalette.DAYLIGHT_SILVER -> "فضي نهاري"
         ThemePalette.EMERALD_DRIVE -> "زمردي"
         ThemePalette.CUSTOM_ACCENT -> "لون مخصص"
     }
     AppLanguage.EN -> when (p) {
-        ThemePalette.MIDNIGHT_LUXURY -> "Midnight"
-        ThemePalette.OBSIDIAN_SPORT -> "Obsidian"
+        ThemePalette.MIDNIGHT_LUXURY -> "Midnight Luxury"
+        ThemePalette.OBSIDIAN_SPORT -> "Obsidian Sport"
         ThemePalette.ROYAL_SAPPHIRE -> "Sapphire"
-        ThemePalette.CHAMPAGNE_TITANIUM -> "Titanium"
+        ThemePalette.CHAMPAGNE_TITANIUM -> "Champagne Titanium"
         ThemePalette.CARBON_AMBER -> "Carbon"
-        ThemePalette.DAYLIGHT_SILVER -> "Silver"
+        ThemePalette.DAYLIGHT_SILVER -> "Daylight Silver"
         ThemePalette.EMERALD_DRIVE -> "Emerald"
         ThemePalette.CUSTOM_ACCENT -> "Custom"
     }
     AppLanguage.FA -> when (p) {
-        ThemePalette.MIDNIGHT_LUXURY -> "سرمه‌ای شبانه"
-        ThemePalette.OBSIDIAN_SPORT -> "قرمز اسپرت"
+        ThemePalette.MIDNIGHT_LUXURY -> "لوکس شبانه"
+        ThemePalette.OBSIDIAN_SPORT -> "اسپرت آبسیدین"
         ThemePalette.ROYAL_SAPPHIRE -> "یاقوتی سلطنتی"
-        ThemePalette.CHAMPAGNE_TITANIUM -> "تیتانیوم طلایی"
+        ThemePalette.CHAMPAGNE_TITANIUM -> "تیتانیوم لوکس"
         ThemePalette.CARBON_AMBER -> "کربن کهربایی"
-        ThemePalette.DAYLIGHT_SILVER -> "نقره‌ای روشن"
+        ThemePalette.DAYLIGHT_SILVER -> "نقره‌ای روز"
         ThemePalette.EMERALD_DRIVE -> "زمردی"
         ThemePalette.CUSTOM_ACCENT -> "رنگ دلخواه"
     }

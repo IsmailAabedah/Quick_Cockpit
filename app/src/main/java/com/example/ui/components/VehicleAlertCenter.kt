@@ -43,7 +43,6 @@ import com.example.model.AppLanguage
 import com.example.model.LauncherSettings
 import com.example.model.VehicleState
 import com.example.model.sortActiveAlertsForDisplay
-import com.example.ui.alerts.AlertPresentation
 import com.example.ui.alerts.presentVehicleAlert
 import com.example.ui.strings.CockpitStrings
 import com.example.ui.theme.CockpitColors
@@ -144,7 +143,6 @@ fun VehicleAlertCenterHost(
             }
         }
     }
-
 }
 
 private fun alertSeverityColor(severity: AlertSeverity): Color = when (severity) {

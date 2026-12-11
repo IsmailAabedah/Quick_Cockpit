@@ -406,10 +406,10 @@ class VehicleSpriteCache(
         manifest: VehicleSpriteManifest,
         initialOrbitIndex: Int = VehicleShowcaseStateMachine.STARTUP_START_FRAME
     ) {
-        pinBaseModeAssets(manifest)
-        // The active schedule pins its complete route in display order. Warm only the first frame
-        // here; avoid decoding an unrelated ±8 parked-angle ring during startup.
+        // Enqueue the first visible frame before the parked/driving support assets so the
+        // very first draw resolves to the intended startup angle rather than a distant fallback.
         prewarmOrbitFrame(manifest, initialOrbitIndex)
+        pinBaseModeAssets(manifest)
     }
 
     fun prewarmDirectionalOrbitFrames(

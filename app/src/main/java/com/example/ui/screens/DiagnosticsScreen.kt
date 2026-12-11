@@ -536,12 +536,17 @@ private fun SimulationModeToolbar(
         contentPadding = if (compact) 7.dp else 9.dp
     ) {
         Row(
-            modifier = Modifier.fillMaxWidth(),
+            // Reserve the same vertical measurement in both modes; the status pill
+            // must not push the diagnostics panels down when simulation is enabled.
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(48.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Column(modifier = Modifier.weight(1f)) {
                 Row(
+                    modifier = Modifier.height(30.dp),
                     horizontalArrangement = Arrangement.spacedBy(7.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {

@@ -575,17 +575,18 @@ private fun SimulationModeToolbar(
                 )
             }
 
-            if (enabled) {
-                OutlinedButton(
-                    onClick = onOpenTools,
-                    contentPadding = PaddingValues(horizontal = 9.dp, vertical = 4.dp),
-                    modifier = Modifier.testTag("diag_open_sim_tools_btn")
-                ) {
-                    Text(
-                        localized(language, "أدوات الاختبار", "Test Tools", "ابزار آزمون"),
-                        maxLines = 1
-                    )
-                }
+            // Keep the toolbar's measured height identical in both modes.
+            // The action is visible but disabled until simulation is explicitly enabled.
+            OutlinedButton(
+                enabled = enabled,
+                onClick = onOpenTools,
+                contentPadding = PaddingValues(horizontal = 9.dp, vertical = 4.dp),
+                modifier = Modifier.testTag("diag_open_sim_tools_btn")
+            ) {
+                Text(
+                    localized(language, "أدوات الاختبار", "Test Tools", "ابزار آزمون"),
+                    maxLines = 1
+                )
             }
 
             Switch(

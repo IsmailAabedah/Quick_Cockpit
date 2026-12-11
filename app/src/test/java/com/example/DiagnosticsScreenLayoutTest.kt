@@ -4,7 +4,6 @@ import androidx.activity.compose.setContent
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.ui.test.assertDoesNotExist
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
@@ -55,7 +54,7 @@ class DiagnosticsScreenLayoutTest {
         composeTestRule.onNodeWithTag("diag_adapter_panel").assertIsDisplayed()
         composeTestRule.onNodeWithTag("diag_logs_panel").assertIsDisplayed()
         composeTestRule.onNodeWithTag("diag_open_sim_tools_btn").assertIsDisplayed()
-        composeTestRule.onNodeWithTag("diag_sim_tools_dialog").assertDoesNotExist()
+        composeTestRule.onAllNodesWithTag("diag_sim_tools_dialog").assertCountEquals(0)
     }
 
     @Test

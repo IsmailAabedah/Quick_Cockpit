@@ -191,6 +191,48 @@ class VehicleSpriteCacheMemoryTest {
     }
 
     @Test
+    fun memoryTrimPreservesTheCurrentlyVisibleComposite() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val manifest = SpriteManifestParser.loadFromAssets(context)
+        val cache = VehicleSpriteCache(
+            assets = context.assets,
+            decodeOverride = { _, reusable ->
+                reusable ?: Bitmap.createBitmap(8, 8, Bitmap.Config.ARGB_8888)
+            }
+        )
+
+        try {
+            val visibleIndex = 4
+            val orbitPath = manifest.orbitAssetPaths[visibleIndex]
+            val overlayPath = manifest.ground.textures.values.first()
+            cache.prewarmOrbitFrame(manifest, visibleIndex)
+            cache.prewarmOverlay(overlayPath)
+            assertTrue(cache.awaitIdle())
+
+            val visibleBitmap = cache.acquireOrbitFrameForDisplay(manifest, visibleIndex)
+            assertTrue("The display frame should be acquired before it is pinned", visibleBitmap != null)
+            cache.beginVisibleComposite(orbitPath, visibleBitmap)
+            val visibleOverlay = cache.getOverlayOrRequest(overlayPath) {}
+            assertTrue("The active overlay should be available to the renderer", visibleOverlay != null)
+            cache.finishVisibleComposite()
+            cache.trimOptionalMemory()
+
+            assertEquals(0, cache.orbitCacheCount())
+            assertEquals(0, cache.overlayCacheCount())
+            assertTrue(
+                "Memory trimming must keep the exact visible orbit frame",
+                cache.peekOrbitFrame(manifest, visibleIndex) != null
+            )
+            assertTrue(
+                "Memory trimming must keep the currently visible overlay",
+                cache.isOverlayCached(overlayPath)
+            )
+        } finally {
+            cache.close()
+        }
+    }
+
+    @Test
     fun indicatorBlinkDoesNotCountAsCameraOrPanelMotion() {
         val machine = VehicleShowcaseStateMachine(playStartupSpin = false)
         val state = VehicleState(

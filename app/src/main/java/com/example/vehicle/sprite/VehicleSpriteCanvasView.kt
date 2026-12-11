@@ -458,8 +458,13 @@ class VehicleSpriteCanvasView(
             } else {
                 stateMachine.buildFrameCompositePlan(manifest, readyK)
             }
-            val baseBmp = cache.peekOrbitFrame(manifest, readyK)
+            val baseBmp = cache.acquireOrbitFrameForDisplay(manifest, readyK)
+            cache.beginVisibleComposite(
+                orbitAssetPath = manifest.orbitAssetPaths.getOrNull(compositeFrame.orbitIndex),
+                orbitBitmap = baseBmp
+            )
             drawFrameComposite(canvas, compositeFrame, baseBmp, sx, sy)
+            cache.finishVisibleComposite()
         }
 
         // Automatic schedules already pin their complete route. Manual rotation uses a small

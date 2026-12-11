@@ -33,7 +33,10 @@ class VehicleSpriteCache(
 
     private val orbitCache = object : LruCache<String, Bitmap>(maxOrbitEntries.coerceIn(4, 48)) {
         override fun entryRemoved(evicted: Boolean, key: String, oldValue: Bitmap, newValue: Bitmap?) {
-            if (evicted && newValue == null && !oldValue.isRecycled && oldValue.isMutable) {
+            if (evicted && newValue == null &&
+                !pinnedVisibleOrbitBitmaps.containsKey(key) &&
+                !oldValue.isRecycled && oldValue.isMutable
+            ) {
                 synchronized(poolLock) {
                     if (reusableOrbitPool.size < MAX_REUSABLE_POOL) {
                         reusableOrbitPool.addLast(oldValue)
@@ -45,6 +48,9 @@ class VehicleSpriteCache(
 
     private val overlayCache = LruCache<String, Bitmap>(maxOverlayEntries.coerceAtLeast(16))
     private val pinnedBaseBitmaps = ConcurrentHashMap<String, Bitmap>()
+    private val pinnedVisibleOrbitBitmaps = ConcurrentHashMap<String, Bitmap>()
+    private val pinnedVisibleOverlayBitmaps = ConcurrentHashMap<String, Bitmap>()
+    private val pendingVisibleOverlayBitmaps = ConcurrentHashMap<String, Bitmap>()
     private val pinnedPathOrbitBitmaps = ConcurrentHashMap<String, Bitmap>()
     private val pinnedPathOverlayBitmaps = ConcurrentHashMap<String, Bitmap>()
     private val requestedBasePins = Collections.newSetFromMap(ConcurrentHashMap<String, Boolean>())
@@ -78,7 +84,9 @@ class VehicleSpriteCache(
 
     fun orbitCacheCount(): Int = orbitCache.size()
     fun overlayCacheCount(): Int = overlayCache.size()
-    fun pinnedAssetCount(): Int = pinnedBaseBitmaps.size + pinnedPathOrbitBitmaps.size + pinnedPathOverlayBitmaps.size
+    fun pinnedAssetCount(): Int = pinnedBaseBitmaps.size + pinnedVisibleOrbitBitmaps.size +
+        pinnedVisibleOverlayBitmaps.size + pendingVisibleOverlayBitmaps.size +
+        pinnedPathOrbitBitmaps.size + pinnedPathOverlayBitmaps.size
     fun schedulePinnedAssetCount(): Int = pinnedPathOrbitBitmaps.size + pinnedPathOverlayBitmaps.size +
         requestedPathOrbitPins.size + requestedPathOverlayPins.size
     fun decodeQueueSize(): Int = decoderExecutor.queue.size
@@ -107,12 +115,74 @@ class VehicleSpriteCache(
         orbitCache.snapshot().values.forEach(::include)
         overlayCache.snapshot().values.forEach(::include)
         pinnedBaseBitmaps.values.forEach(::include)
+        pinnedVisibleOrbitBitmaps.values.forEach(::include)
+        pinnedVisibleOverlayBitmaps.values.forEach(::include)
+        pendingVisibleOverlayBitmaps.values.forEach(::include)
         pinnedPathOrbitBitmaps.values.forEach(::include)
         pinnedPathOverlayBitmaps.values.forEach(::include)
         synchronized(poolLock) {
             reusableOrbitPool.forEach(::include)
         }
         return total
+    }
+
+    /**
+     * Starts a new visible composite and pins the exact base bitmap already selected for drawing.
+     * Passing the resolved bitmap avoids a race with asynchronous LRU eviction between lookup and
+     * the visible pin being installed.
+     */
+    fun beginVisibleComposite(orbitAssetPath: String?, orbitBitmap: Bitmap?) {
+        synchronized(pinLock) {
+            pinnedVisibleOrbitBitmaps.clear()
+            pendingVisibleOverlayBitmaps.clear()
+            if (orbitAssetPath != null && orbitBitmap != null && !orbitBitmap.isRecycled) {
+                pinnedVisibleOrbitBitmaps[orbitAssetPath] = orbitBitmap
+            }
+        }
+    }
+
+    /** Atomically publishes only the overlay bitmaps actually used by the just-finished draw. */
+    fun finishVisibleComposite() {
+        synchronized(pinLock) {
+            pinnedVisibleOverlayBitmaps.clear()
+            pinnedVisibleOverlayBitmaps.putAll(pendingVisibleOverlayBitmaps)
+            pendingVisibleOverlayBitmaps.clear()
+        }
+    }
+
+    /**
+     * Convenience helper for deterministic tests and non-Canvas consumers. The Canvas renderer
+     * uses beginVisibleComposite/finishVisibleComposite while getOverlayOrRequest pins layers.
+     */
+    fun retainVisibleComposite(orbitAssetPath: String?, overlayAssetPaths: Collection<String>) {
+        synchronized(pinLock) {
+            val visibleOrbit = orbitAssetPath?.let { lookupMemoryOrbit(it) }
+            val visibleOverlays = LinkedHashMap<String, Bitmap>()
+            for (path in overlayAssetPaths) {
+                lookupMemoryOverlay(path)?.let { visibleOverlays[path] = it }
+            }
+            pinnedVisibleOrbitBitmaps.clear()
+            pinnedVisibleOverlayBitmaps.clear()
+            if (orbitAssetPath != null && visibleOrbit != null) {
+                pinnedVisibleOrbitBitmaps[orbitAssetPath] = visibleOrbit
+            }
+            pinnedVisibleOverlayBitmaps.putAll(visibleOverlays)
+            pendingVisibleOverlayBitmaps.clear()
+        }
+    }
+
+    /**
+     * Frees optional idle LRUs and reusable decode buffers while preserving permanent base pins,
+     * active schedule pins, and the currently visible composite.
+     */
+    fun trimOptionalMemory() {
+        synchronized(pinLock) {
+            orbitCache.evictAll()
+            overlayCache.evictAll()
+            synchronized(poolLock) {
+                reusableOrbitPool.clear()
+            }
+        }
     }
 
     private fun bitmapAllocationBytes(bitmap: Bitmap): Long {
@@ -151,12 +221,15 @@ class VehicleSpriteCache(
 
     private fun lookupMemoryOrbit(assetPath: String): Bitmap? {
         pinnedBaseBitmaps[assetPath]?.takeIf { !it.isRecycled }?.let { return it }
+        pinnedVisibleOrbitBitmaps[assetPath]?.takeIf { !it.isRecycled }?.let { return it }
         pinnedPathOrbitBitmaps[assetPath]?.takeIf { !it.isRecycled }?.let { return it }
         return orbitCache.get(assetPath)?.takeIf { !it.isRecycled }
     }
 
     private fun lookupMemoryOverlay(assetPath: String): Bitmap? {
         pinnedBaseBitmaps[assetPath]?.takeIf { !it.isRecycled }?.let { return it }
+        pinnedVisibleOverlayBitmaps[assetPath]?.takeIf { !it.isRecycled }?.let { return it }
+        pendingVisibleOverlayBitmaps[assetPath]?.takeIf { !it.isRecycled }?.let { return it }
         pinnedPathOverlayBitmaps[assetPath]?.takeIf { !it.isRecycled }?.let { return it }
         return overlayCache.get(assetPath)?.takeIf { !it.isRecycled }
     }
@@ -165,6 +238,23 @@ class VehicleSpriteCache(
      * Exact cache lookup without wrong-angle fallback — used to verify ready frames without
      * decoding synchronously on the UI draw thread.
      */
+    /**
+     * Acquires and visibly pins the exact frame selected for the next Canvas draw. The returned
+     * bitmap cannot be recycled into the inBitmap pool while the current composite is displayed.
+     */
+    fun acquireOrbitFrameForDisplay(manifest: VehicleSpriteManifest, orbitIndex: Int): Bitmap? {
+        val count = manifest.orbitAssetPaths.size
+        if (count == 0) return null
+        val normalized = ((orbitIndex % count) + count) % count
+        val path = manifest.orbitAssetPaths[normalized]
+        synchronized(pinLock) {
+            val bitmap = lookupMemoryOrbit(path) ?: return null
+            pinnedVisibleOrbitBitmaps.clear()
+            pinnedVisibleOrbitBitmaps[path] = bitmap
+            return bitmap
+        }
+    }
+
     fun peekOrbitFrame(manifest: VehicleSpriteManifest, orbitIndex: Int): Bitmap? {
         val count = manifest.orbitAssetPaths.size
         if (count == 0) return null
@@ -188,32 +278,47 @@ class VehicleSpriteCache(
         if (count == 0) return null
         val normalized = ((orbitIndex % count) + count) % count
         val key = manifest.orbitAssetPaths[normalized]
-
-        if (lookupMemoryOrbit(key) != null) {
-            orbitHits++
-            return normalized
-        }
-
-        orbitMisses++
-        requestAsyncDecode(key, isOrbitFrame = true, onDecoded = onDecoded)
-
         var bestIdx: Int? = null
-        var bestDist = Int.MAX_VALUE
-        fun considerPath(path: String, bmp: Bitmap) {
-            if (bmp.isRecycled) return
-            val idx = manifest.orbitAssetPaths.indexOf(path)
-            if (idx >= 0) {
-                val rawDiff = abs(idx - normalized)
-                val dist = minOf(rawDiff, count - rawDiff)
-                if (dist < bestDist) {
-                    bestDist = dist
-                    bestIdx = idx
+
+        synchronized(pinLock) {
+            val exact = lookupMemoryOrbit(key)
+            if (exact != null) {
+                pinnedVisibleOrbitBitmaps.clear()
+                pinnedVisibleOrbitBitmaps[key] = exact
+                orbitHits++
+                return normalized
+            }
+
+            orbitMisses++
+            var bestDist = Int.MAX_VALUE
+            fun considerPath(path: String, bmp: Bitmap) {
+                if (bmp.isRecycled) return
+                val idx = manifest.orbitAssetPaths.indexOf(path)
+                if (idx >= 0) {
+                    val rawDiff = abs(idx - normalized)
+                    val dist = minOf(rawDiff, count - rawDiff)
+                    if (dist < bestDist) {
+                        bestDist = dist
+                        bestIdx = idx
+                    }
                 }
             }
+            for ((path, bmp) in orbitCache.snapshot()) considerPath(path, bmp)
+            for ((path, bmp) in pinnedVisibleOrbitBitmaps) considerPath(path, bmp)
+            for ((path, bmp) in pinnedPathOrbitBitmaps) considerPath(path, bmp)
+            for ((path, bmp) in pinnedBaseBitmaps) considerPath(path, bmp)
+
+            // Pin the exact fallback frame before returning it to Canvas; an asynchronous cache
+            // trim must not recycle its inBitmap allocation while it is being drawn.
+            val fallbackPath = bestIdx?.let { manifest.orbitAssetPaths.getOrNull(it) }
+            val fallbackBitmap = fallbackPath?.let { lookupMemoryOrbit(it) }
+            if (fallbackPath != null && fallbackBitmap != null) {
+                pinnedVisibleOrbitBitmaps.clear()
+                pinnedVisibleOrbitBitmaps[fallbackPath] = fallbackBitmap
+            }
         }
-        for ((path, bmp) in orbitCache.snapshot()) considerPath(path, bmp)
-        for ((path, bmp) in pinnedPathOrbitBitmaps) considerPath(path, bmp)
-        for ((path, bmp) in pinnedBaseBitmaps) considerPath(path, bmp)
+
+        requestAsyncDecode(key, isOrbitFrame = true, onDecoded = onDecoded)
         return bestIdx
     }
 
@@ -481,7 +586,12 @@ class VehicleSpriteCache(
     }
 
     fun getOverlayOrRequest(assetPath: String, onDecoded: () -> Unit): Bitmap? {
-        lookupMemoryOverlay(assetPath)?.let { return it }
+        synchronized(pinLock) {
+            lookupMemoryOverlay(assetPath)?.let {
+                pendingVisibleOverlayBitmaps[assetPath] = it
+                return it
+            }
+        }
         requestAsyncDecode(assetPath, isOrbitFrame = false, onDecoded = onDecoded)
         return null
     }
@@ -537,12 +647,14 @@ class VehicleSpriteCache(
                         }
 
                         if (!pinned) {
-                            if (isOrbitFrame) {
-                                orbitCache.put(assetPath, decoded)
-                                trimOrbitCacheToByteBudget()
-                            } else {
-                                overlayCache.put(assetPath, decoded)
-                                trimOverlayCacheToByteBudget()
+                            synchronized(pinLock) {
+                                if (isOrbitFrame) {
+                                    orbitCache.put(assetPath, decoded)
+                                    trimOrbitCacheToByteBudget()
+                                } else {
+                                    overlayCache.put(assetPath, decoded)
+                                    trimOverlayCacheToByteBudget()
+                                }
                             }
                         }
                     }
@@ -642,14 +754,17 @@ class VehicleSpriteCache(
             requestedPathOrbitPins.clear()
             requestedPathOverlayPins.clear()
             pinnedBaseBitmaps.clear()
+            pinnedVisibleOrbitBitmaps.clear()
+            pinnedVisibleOverlayBitmaps.clear()
+            pendingVisibleOverlayBitmaps.clear()
             pinnedPathOrbitBitmaps.clear()
             pinnedPathOverlayBitmaps.clear()
             lastPinnedPathSignature = 0
-        }
-        orbitCache.evictAll()
-        overlayCache.evictAll()
-        synchronized(poolLock) {
-            reusableOrbitPool.clear()
+            orbitCache.evictAll()
+            overlayCache.evictAll()
+            synchronized(poolLock) {
+                reusableOrbitPool.clear()
+            }
         }
     }
 
@@ -667,6 +782,10 @@ class VehicleSpriteCache(
 
         @Volatile
         private var sharedInstance: VehicleSpriteCache? = null
+
+        fun trimSharedOptionalMemory() {
+            sharedInstance?.trimOptionalMemory()
+        }
 
         fun shared(context: Context): VehicleSpriteCache {
             sharedInstance?.let { return it }

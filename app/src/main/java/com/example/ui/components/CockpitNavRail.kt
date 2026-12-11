@@ -44,6 +44,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.CockpitRoute
 import com.example.ui.strings.CockpitStrings
+import com.example.ui.theme.CockpitDesignProfile
+import com.example.ui.theme.LocalCockpitThemeSpec
 
 @Composable
 fun CockpitNavRail(
@@ -54,6 +56,8 @@ fun CockpitNavRail(
     showSettingsShortcut: Boolean = false
 ) {
     val metrics = LocalCockpitMetrics.current
+    val profile = LocalCockpitThemeSpec.current.designProfile
+    val railShape = MaterialTheme.shapes.large
     val showLabels = !metrics.isCompactHeight && !metrics.isCompactWidth
     val railWidth = if (showLabels) 72.dp else 54.dp
 
@@ -61,7 +65,7 @@ fun CockpitNavRail(
         modifier = modifier
             .fillMaxHeight()
             .width(railWidth)
-            .clip(RoundedCornerShape(16.dp))
+            .clip(railShape)
             .background(
                 Brush.verticalGradient(
                     colors = listOf(
@@ -70,7 +74,7 @@ fun CockpitNavRail(
                     )
                 )
             )
-            .border(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.58f), RoundedCornerShape(16.dp))
+            .border(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = if (profile == CockpitDesignProfile.CHAMPAGNE_TITANIUM) 0.72f else 0.58f), railShape)
             .padding(vertical = if (metrics.isCompactHeight) 3.dp else 6.dp, horizontal = 3.dp)
     ) {
         val useScrollFallback = maxHeight < 220.dp
@@ -128,10 +132,13 @@ private fun RailItem(
     onClick: () -> Unit
 ) {
     val primary = MaterialTheme.colorScheme.primary
+    val profile = LocalCockpitThemeSpec.current.designProfile
+    val itemShape = MaterialTheme.shapes.medium
+    val markerWidth = if (profile == CockpitDesignProfile.OBSIDIAN_SPORT) 4.dp else 3.dp
 
     Box(
         modifier = modifier
-            .clip(RoundedCornerShape(12.dp))
+            .clip(itemShape)
             .background(
                 if (selected) {
                     Brush.horizontalGradient(
@@ -147,7 +154,7 @@ private fun RailItem(
             .border(
                 width = if (selected) 1.dp else 0.dp,
                 color = if (selected) primary.copy(alpha = 0.55f) else Color.Transparent,
-                shape = RoundedCornerShape(12.dp)
+                shape = itemShape
             )
             .clickable(onClick = onClick)
             .testTag(tag),
@@ -158,7 +165,7 @@ private fun RailItem(
                 modifier = Modifier
                     .align(Alignment.CenterStart)
                     .padding(vertical = 6.dp)
-                    .width(3.dp)
+                    .width(markerWidth)
                     .fillMaxHeight()
                     .clip(RoundedCornerShape(2.dp))
                     .background(primary)

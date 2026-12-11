@@ -3,8 +3,8 @@ package com.example.ui.screens
 import android.content.Intent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -18,8 +18,13 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.Dialog
+import androidx.compose.material3.DialogProperties
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -45,6 +50,7 @@ import com.example.model.AdapterDiagnosticInfo
 import com.example.model.AdapterHealth
 import com.example.model.AppLanguage
 import com.example.model.DiagnosticLogEntry
+import com.example.model.DoorOpenState
 import com.example.model.LauncherSettings
 import com.example.model.RawCanFrameDebug
 import com.example.model.SeatbeltState
@@ -87,126 +93,39 @@ fun DiagnosticsScreen(
     val lang = settings.language
     val metrics = LocalCockpitMetrics.current
     val compact = metrics.isCompactHeadUnit
+
     var exportedText by remember { mutableStateOf<String?>(null) }
-    var pepsAnomaly by remember { mutableStateOf(false) }
+    var showSimulationTools by remember { mutableStateOf(false) }
+    var showLogActions by remember { mutableStateOf(false) }
+    var confirmClearLogs by remember { mutableStateOf(false) }
+    var selectedPreset by remember(settings.useSimulationMode) { mutableStateOf<SimulationPreset?>(null) }
 
-    Column(modifier = modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(metrics.sectionGap)) {
-        // Simulation Mode Switch + Persistent Log Stats + Share TXT / ZIP / USB Flash / Clear
-        CockpitGlassCard(
-            modifier = Modifier.fillMaxWidth(),
-            accentColor = if (settings.useSimulationMode) CockpitColors.StatusWarning else MaterialTheme.colorScheme.primary,
-            highlighted = settings.useSimulationMode,
-            contentPadding = if (compact) 8.dp else 10.dp
+    Column(
+        modifier = modifier.fillMaxSize(),
+        verticalArrangement = Arrangement.spacedBy(metrics.sectionGap)
+    ) {
+        SimulationModeToolbar(
+            enabled = settings.useSimulationMode,
+            language = lang,
+            compact = compact,
+            onEnabledChange = onToggleSimulationMode,
+            onOpenTools = { showSimulationTools = true }
+        )
+
+        // The diagnostics viewport has a stable parent and height. Opening simulation mode
+        // only adds a button to the toolbar; it never inserts content above this area.
+        Row(
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxWidth()
+                .testTag("diag_content_area"),
+            horizontalArrangement = Arrangement.spacedBy(metrics.sectionGap)
         ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    modifier = Modifier.weight(1f)
-                ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = when (lang) {
-                                AppLanguage.AR -> "وضع المحاكاة"
-                                AppLanguage.EN -> "Simulation Mode"
-                                AppLanguage.FA -> "حالت شبیه‌سازی"
-                            },
-                            fontWeight = FontWeight.Bold,
-                            maxLines = 1
-                        )
-                        Text(
-                            text = when (lang) {
-                                AppLanguage.AR -> "${logFileStats.first} ملف • ${logFileStats.second / 1024} كيلوبايت"
-                                AppLanguage.EN -> "${logFileStats.first} files • ${logFileStats.second / 1024} KB"
-                                AppLanguage.FA -> "${logFileStats.first} فایل • ${logFileStats.second / 1024} KB"
-                            },
-                            style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 1
-                        )
-                    }
-                    Switch(
-                        checked = settings.useSimulationMode,
-                        onCheckedChange = onToggleSimulationMode,
-                        modifier = Modifier.testTag("diag_sim_switch")
-                    )
-                }
-                Row(modifier = Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    val btnPad = PaddingValues(horizontal = 10.dp, vertical = 4.dp)
-                    Button(
-                        onClick = {
-                            val intent = onShareZip()
-                            if (intent != null) {
-                                try {
-                                    ctx.startActivity(Intent.createChooser(intent, strings.exportZipShare).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-                                } catch (_: Throwable) {
-                                }
-                            }
-                        },
-                        contentPadding = btnPad,
-                        modifier = Modifier.testTag("diag_export_zip_btn")
-                    ) { Text(strings.exportZipShare, maxLines = 1) }
-                    OutlinedButton(
-                        onClick = onExportUsb,
-                        contentPadding = btnPad,
-                        modifier = Modifier.testTag("diag_export_usb_btn")
-                    ) { Text(strings.exportToUsb, maxLines = 1) }
-                    OutlinedButton(
-                        onClick = { exportedText = onBuildExportText() },
-                        contentPadding = btnPad,
-                        modifier = Modifier.testTag("diag_export_btn")
-                    ) { Text(strings.copyReport, maxLines = 1) }
-                    OutlinedButton(onClick = onClearLogs, contentPadding = btnPad) { Text(strings.clearLogs, maxLines = 1) }
-                }
-            }
-        }
-
-        // Simulation Controls Panel (only visible when explicitly enabled)
-        if (settings.useSimulationMode) {
             CockpitGlassCard(
-                modifier = Modifier.fillMaxWidth(),
-                accentColor = CockpitColors.StatusWarning,
-                highlighted = true,
-                contentPadding = 8.dp
-            ) {
-                Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                    Row(modifier = Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        SimulationPreset.entries.forEach { preset ->
-                            FilterChip(
-                                selected = false,
-                                onClick = { onApplySimPreset(preset) },
-                                label = { Text(preset.name.replace('_', ' ')) }
-                            )
-                        }
-                    }
-                    Row(modifier = Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        listOf("FL", "FR", "RL", "RR", "TRUNK").forEach { d ->
-                            OutlinedButton(onClick = { onToggleSimDoor(d) }, contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp)) { Text(d) }
-                        }
-                        OutlinedButton(onClick = onToggleSimSeatbelt, contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp)) { Text(strings.seatbeltTitle) }
-                        listOf("LOW", "HIGH", "FOG", "LEFT", "RIGHT", "HAZARD").forEach { l ->
-                            OutlinedButton(onClick = { onToggleSimLight(l) }, contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp)) { Text(l) }
-                        }
-                        OutlinedButton(
-                            onClick = {
-                                pepsAnomaly = !pepsAnomaly
-                                onToggleSimRemoteKeyAnomaly(pepsAnomaly)
-                            },
-                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp)
-                        ) { Text(if (pepsAnomaly) "PEPS OFF" else "PEPS ON") }
-                    }
-                }
-            }
-        }
-
-        // Split: Left Adapter Health + Raw CAN, Right Persistent Sanitized Logs
-        Row(modifier = Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(metrics.sectionGap)) {
-            CockpitGlassCard(
-                modifier = Modifier.weight(1f).fillMaxHeight(),
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxHeight()
+                    .testTag("diag_adapter_panel"),
                 contentPadding = metrics.cardPadding
             ) {
                 LazyColumn(
@@ -217,22 +136,23 @@ fun DiagnosticsScreen(
                         val beltStateText = when (vehicleState.driverSeatbelt.value) {
                             SeatbeltState.BUCKLED -> strings.seatbeltBuckled
                             SeatbeltState.UNBUCKLED -> strings.seatbeltUnbuckled
-                            else -> "—"
+                            else -> strings.unavailable
                         }
                         val beltColor = when (vehicleState.driverSeatbelt.value) {
                             SeatbeltState.BUCKLED -> CockpitColors.StatusGood
                             SeatbeltState.UNBUCKLED -> CockpitColors.StatusCritical
                             else -> CockpitColors.StatusMuted
                         }
-                        val raw564Text = vehicleState.driverSeatbelt564Raw?.toString() ?: "null"
-                        val raw722Text = vehicleState.driverSeatbelt722Raw?.toString() ?: "null"
+                        val raw564Text = vehicleState.driverSeatbelt564Raw?.toString() ?: "—"
+                        val raw722Text = vehicleState.driverSeatbelt722Raw?.toString() ?: "—"
+
                         Column(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .clip(RoundedCornerShape(11.dp))
                                 .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f))
                                 .border(1.dp, beltColor.copy(alpha = 0.45f), RoundedCornerShape(11.dp))
-                                .padding(10.dp)
+                                .padding(if (compact) 8.dp else 10.dp)
                                 .testTag("diag_seatbelt_raw_card"),
                             verticalArrangement = Arrangement.spacedBy(4.dp)
                         ) {
@@ -278,20 +198,22 @@ fun DiagnosticsScreen(
                     }
                     item {
                         CockpitSectionHeader(
-                            title = when (lang) {
-                                AppLanguage.AR -> "صحة المحولات والمسارات"
-                                AppLanguage.EN -> "Adapter Health & Active Routes"
-                                AppLanguage.FA -> "وضعیت آداپتورها و مسیرها"
-                            },
-                            badge = "${adapters.size}"
+                            title = localized(
+                                lang,
+                                "صحة المحولات والمسارات",
+                                "Adapter Health & Active Routes",
+                                "سلامت آداپتورها و مسیرهای فعال"
+                            ),
+                            badge = adapters.size.toString()
                         )
                     }
-                    items(adapters, key = { it.id }) { a ->
-                        val color = when (a.health) {
+                    items(adapters, key = { it.id }) { adapter ->
+                        val color = when (adapter.health) {
                             AdapterHealth.ACTIVE -> CockpitColors.StatusGood
-                            AdapterHealth.SIMULATED -> CockpitColors.StatusWarning
+                            AdapterHealth.SIMULATED,
                             AdapterHealth.DEGRADED -> CockpitColors.StatusWarning
-                            AdapterHealth.CIRCUIT_OPEN, AdapterHealth.UNAVAILABLE -> CockpitColors.StatusCritical
+                            AdapterHealth.CIRCUIT_OPEN,
+                            AdapterHealth.UNAVAILABLE -> CockpitColors.StatusCritical
                         }
                         Column(
                             modifier = Modifier
@@ -301,51 +223,167 @@ fun DiagnosticsScreen(
                                 .border(1.dp, color.copy(alpha = 0.35f), RoundedCornerShape(9.dp))
                                 .padding(8.dp)
                         ) {
-                            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                                Text(a.name, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                Text("${a.health.name} (${a.confidence.name})", style = MaterialTheme.typography.labelMedium, color = color)
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    adapter.name,
+                                    fontWeight = FontWeight.Bold,
+                                    modifier = Modifier.weight(1f),
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                Text(
+                                    "${adapterHealthLabel(adapter.health, lang)} · ${adapter.confidence.name}",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = color,
+                                    maxLines = 1
+                                )
                             }
-                            Text("${a.activeRoute} ${if (a.details.isNotBlank()) "• ${a.details}" else ""}", style = MaterialTheme.typography.labelMedium)
-                            a.lastError?.let { err ->
-                                Text(err, style = MaterialTheme.typography.labelMedium, color = CockpitColors.StatusCritical)
+                            Text(
+                                "${adapter.activeRoute}${if (adapter.details.isNotBlank()) " • ${adapter.details}" else ""}",
+                                style = MaterialTheme.typography.labelMedium
+                            )
+                            adapter.lastError?.let { error ->
+                                Text(
+                                    error,
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = CockpitColors.StatusCritical
+                                )
                             }
                         }
                     }
                     item {
-                        CockpitSectionHeader(title = "CAN Frames", badge = "${rawFrames.size}")
+                        CockpitSectionHeader(
+                            title = localized(lang, "إطارات CAN", "CAN Frames", "فریم‌های CAN"),
+                            badge = rawFrames.size.toString()
+                        )
                     }
-                    items(rawFrames.take(25)) { f ->
+                    items(
+                        rawFrames.take(25),
+                        key = { "${it.moduleType}-${it.frameId}-${it.timestampMs}" }
+                    ) { frame ->
                         Text(
-                            text = "mod=${f.moduleType} id=0x${f.frameId.toString(16).uppercase(Locale.US)} (${f.frameId}) [${f.hexPayload}]",
+                            text = "mod=${frame.moduleType} id=0x${frame.frameId.toString(16).uppercase(Locale.US)} (${frame.frameId}) [${frame.hexPayload}]",
                             fontFamily = FontFamily.Monospace,
                             style = MaterialTheme.typography.labelMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
+                    if (adapters.isEmpty() && rawFrames.isEmpty()) {
+                        item {
+                            Text(
+                                localized(lang, "لا توجد بيانات محولات أو إطارات CAN حالياً.", "No adapter or CAN frame data is available.", "در حال حاضر داده‌ای از آداپتورها یا فریم‌های CAN موجود نیست."),
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
                 }
             }
 
             CockpitGlassCard(
-                modifier = Modifier.weight(1f).fillMaxHeight(),
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxHeight()
+                    .testTag("diag_logs_panel"),
                 contentPadding = metrics.cardPadding
             ) {
-                CockpitSectionHeader(
-                    title = when (lang) {
-                        AppLanguage.AR -> "سجلات التشخيص الآمنة"
-                        AppLanguage.EN -> "Sanitized Diagnostic Logs"
-                        AppLanguage.FA -> "گزارش‌های ایمن عیب‌یابی"
-                    },
-                    badge = "${logs.size}"
-                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        CockpitSectionHeader(
+                            title = localized(
+                                lang,
+                                "سجلات التشخيص",
+                                "Diagnostic Logs",
+                                "گزارش‌های عیب‌یابی"
+                            ),
+                            badge = logs.size.toString()
+                        )
+                        Text(
+                            text = logStatsLabel(logFileStats, lang),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                    Box {
+                        TextButton(
+                            onClick = { showLogActions = true },
+                            contentPadding = PaddingValues(horizontal = 7.dp, vertical = 3.dp),
+                            modifier = Modifier.testTag("diag_manage_logs_button")
+                        ) {
+                            Text(
+                                localized(lang, "إدارة", "Manage", "مدیریت"),
+                                maxLines = 1
+                            )
+                        }
+                        DropdownMenu(
+                            expanded = showLogActions,
+                            onDismissRequest = { showLogActions = false }
+                        ) {
+                            DropdownMenuItem(
+                                modifier = Modifier.testTag("diag_export_zip_btn"),
+                                text = { Text(strings.exportZipShare) },
+                                onClick = {
+                                    showLogActions = false
+                                    val intent = onShareZip()
+                                    if (intent != null) {
+                                        runCatching {
+                                            ctx.startActivity(
+                                                Intent.createChooser(intent, strings.exportZipShare)
+                                                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                                            )
+                                        }
+                                    }
+                                }
+                            )
+                            DropdownMenuItem(
+                                modifier = Modifier.testTag("diag_export_usb_btn"),
+                                text = { Text(strings.exportToUsb) },
+                                onClick = {
+                                    showLogActions = false
+                                    onExportUsb()
+                                }
+                            )
+                            DropdownMenuItem(
+                                modifier = Modifier.testTag("diag_export_btn"),
+                                text = { Text(strings.copyReport) },
+                                onClick = {
+                                    showLogActions = false
+                                    exportedText = onBuildExportText()
+                                }
+                            )
+                            DropdownMenuItem(
+                                modifier = Modifier.testTag("diag_clear_logs_btn"),
+                                text = { Text(strings.clearLogs) },
+                                onClick = {
+                                    showLogActions = false
+                                    confirmClearLogs = true
+                                }
+                            )
+                        }
+                    }
+                }
                 Spacer(Modifier.height(6.dp))
                 LazyColumn(
-                    modifier = Modifier.weight(1f).fillMaxWidth(),
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxWidth(),
                     verticalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
                     items(logs.takeLast(80).reversed()) { log ->
-                        val ts = SimpleDateFormat("HH:mm:ss", Locale.US).format(Date(log.timestampMs))
+                        val timestamp = SimpleDateFormat("HH:mm:ss", Locale.US)
+                            .format(Date(log.timestampMs))
                         Text(
-                            text = "[$ts ${log.level}] ${log.component}: ${log.message}",
+                            text = "[$timestamp ${log.level}] ${log.component}: ${log.message}",
                             fontFamily = FontFamily.Monospace,
                             style = MaterialTheme.typography.labelMedium,
                             color = when (log.level) {
@@ -355,9 +393,80 @@ fun DiagnosticsScreen(
                             }
                         )
                     }
+                    if (logs.isEmpty()) {
+                        item {
+                            Text(
+                                localized(lang, "لا توجد سجلات تشخيص بعد.", "No diagnostic logs yet.", "هنوز گزارش عیب‌یابی ثبت نشده است."),
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
                 }
             }
         }
+    }
+
+    if (settings.useSimulationMode && showSimulationTools) {
+        SimulationToolsDialog(
+            language = lang,
+            compact = compact,
+            vehicleState = vehicleState,
+            strings = strings,
+            selectedPreset = selectedPreset,
+            onDismiss = { showSimulationTools = false },
+            onApplyPreset = {
+                selectedPreset = it
+                onApplySimPreset(it)
+            },
+            onToggleDoor = {
+                selectedPreset = null
+                onToggleSimDoor(it)
+            },
+            onToggleLight = {
+                selectedPreset = null
+                onToggleSimLight(it)
+            },
+            onToggleSeatbelt = {
+                selectedPreset = null
+                onToggleSimSeatbelt()
+            },
+            onToggleRemoteKeyAnomaly = { active ->
+                selectedPreset = null
+                onToggleSimRemoteKeyAnomaly(active)
+            }
+        )
+    }
+
+    if (confirmClearLogs) {
+        AlertDialog(
+            onDismissRequest = { confirmClearLogs = false },
+            title = {
+                Text(localized(lang, "مسح سجلات التشخيص؟", "Clear diagnostic logs?", "گزارش‌های عیب‌یابی پاک شوند؟"))
+            },
+            text = {
+                Text(
+                    localized(
+                        lang,
+                        "سيؤدي ذلك إلى حذف السجلات الحالية. لا يمكن التراجع عن هذه العملية.",
+                        "This will delete the current diagnostic logs. This action cannot be undone.",
+                        "گزارش‌های فعلی حذف می‌شوند و این عملیات قابل بازگشت نیست."
+                    )
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        confirmClearLogs = false
+                        onClearLogs()
+                    },
+                    modifier = Modifier.testTag("diag_confirm_clear_logs_btn")
+                ) { Text(strings.clearLogs) }
+            },
+            dismissButton = {
+                TextButton(onClick = { confirmClearLogs = false }) { Text(strings.cancel) }
+            }
+        )
     }
 
     exportedText?.let { report ->
@@ -366,29 +475,413 @@ fun DiagnosticsScreen(
             title = { Text(strings.navDiagnostics) },
             text = {
                 LazyColumn(modifier = Modifier.fillMaxWidth()) {
-                    item { Text(report.take(2500), style = MaterialTheme.typography.labelMedium) }
+                    item {
+                        Text(
+                            report.take(2500),
+                            style = MaterialTheme.typography.labelMedium
+                        )
+                    }
                 }
             },
             confirmButton = {
-                TextButton(onClick = {
-                    try {
-                        val outDir = File(ctx.cacheDir, "diagnostics").apply { mkdirs() }
-                        val file = File(outDir, "quick_cockpit_diag.txt").apply { writeText(report) }
-                        val uri = FileProvider.getUriForFile(ctx, "${ctx.packageName}.fileprovider", file)
-                        val share = Intent(Intent.ACTION_SEND).apply {
-                            type = "text/plain"
-                            putExtra(Intent.EXTRA_STREAM, uri)
-                            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
+                TextButton(
+                    onClick = {
+                        runCatching {
+                            val outputDir = File(ctx.cacheDir, "diagnostics").apply { mkdirs() }
+                            val file = File(outputDir, "quick_cockpit_diag.txt").apply { writeText(report) }
+                            val uri = FileProvider.getUriForFile(
+                                ctx,
+                                "${ctx.packageName}.fileprovider",
+                                file
+                            )
+                            val share = Intent(Intent.ACTION_SEND).apply {
+                                type = "text/plain"
+                                putExtra(Intent.EXTRA_STREAM, uri)
+                                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
+                            }
+                            ctx.startActivity(
+                                Intent.createChooser(share, strings.exportZipShare)
+                                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                            )
                         }
-                        ctx.startActivity(Intent.createChooser(share, strings.exportZipShare).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-                    } catch (_: Throwable) {
+                        exportedText = null
                     }
-                    exportedText = null
-                }) { Text(strings.exportZipShare) }
+                ) { Text(strings.exportZipShare) }
             },
             dismissButton = {
                 TextButton(onClick = { exportedText = null }) { Text(strings.cancel) }
             }
         )
     }
+}
+
+@Composable
+private fun SimulationModeToolbar(
+    enabled: Boolean,
+    language: AppLanguage,
+    compact: Boolean,
+    onEnabledChange: (Boolean) -> Unit,
+    onOpenTools: () -> Unit
+) {
+    CockpitGlassCard(
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag("diag_simulation_toolbar"),
+        accentColor = if (enabled) CockpitColors.StatusWarning else MaterialTheme.colorScheme.primary,
+        highlighted = enabled,
+        contentPadding = if (compact) 7.dp else 9.dp
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(7.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        localized(language, "وضع المحاكاة", "Simulation Mode", "حالت شبیه‌سازی"),
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1
+                    )
+                    if (enabled) {
+                        CockpitStatusPill(
+                            label = localized(language, "بيانات افتراضية", "SIMULATED", "داده شبیه‌سازی"),
+                            color = CockpitColors.StatusWarning
+                        )
+                    }
+                }
+                Text(
+                    text = if (enabled) {
+                        localized(
+                            language,
+                            "البيانات المعروضة افتراضية وليست قراءة حقيقية من السيارة",
+                            "Displayed values are simulated, not live vehicle readings",
+                            "داده‌های نمایش‌داده‌شده شبیه‌سازی هستند، نه داده واقعی خودرو"
+                        )
+                    } else {
+                        localized(language, "المحاكاة متوقفة", "Simulation is off", "شبیه‌سازی خاموش است")
+                    },
+                    style = MaterialTheme.typography.labelSmall,
+                    color = if (enabled) CockpitColors.StatusWarning else MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+
+            if (enabled) {
+                OutlinedButton(
+                    onClick = onOpenTools,
+                    contentPadding = PaddingValues(horizontal = 9.dp, vertical = 4.dp),
+                    modifier = Modifier.testTag("diag_open_sim_tools_btn")
+                ) {
+                    Text(
+                        localized(language, "أدوات الاختبار", "Test Tools", "ابزار آزمون"),
+                        maxLines = 1
+                    )
+                }
+            }
+
+            Switch(
+                checked = enabled,
+                onCheckedChange = onEnabledChange,
+                modifier = Modifier.testTag("diag_sim_switch")
+            )
+        }
+    }
+}
+
+@Composable
+private fun SimulationToolsDialog(
+    language: AppLanguage,
+    compact: Boolean,
+    vehicleState: VehicleState,
+    strings: CockpitStrings,
+    selectedPreset: SimulationPreset?,
+    onDismiss: () -> Unit,
+    onApplyPreset: (SimulationPreset) -> Unit,
+    onToggleDoor: (String) -> Unit,
+    onToggleLight: (String) -> Unit,
+    onToggleSeatbelt: () -> Unit,
+    onToggleRemoteKeyAnomaly: (Boolean) -> Unit
+) {
+    val doorRows = listOf(
+        listOf(
+            DoorSimulationControl("FL", localized(language, "أمامي يسار", "Front left", "جلو چپ"), vehicleState.doors.frontLeft),
+            DoorSimulationControl("FR", localized(language, "أمامي يمين", "Front right", "جلو راست"), vehicleState.doors.frontRight)
+        ),
+        listOf(
+            DoorSimulationControl("RL", localized(language, "خلفي يسار", "Rear left", "عقب چپ"), vehicleState.doors.rearLeft),
+            DoorSimulationControl("RR", localized(language, "خلفي يمين", "Rear right", "عقب راست"), vehicleState.doors.rearRight)
+        ),
+        listOf(
+            DoorSimulationControl("TRUNK", localized(language, "الصندوق الخلفي", "Trunk", "صندوق عقب"), vehicleState.doors.trunk)
+        )
+    )
+    val lightRows = listOf(
+        listOf(
+            LightSimulationControl("LOW", localized(language, "الضوء المنخفض", "Low beam", "نور پایین"), vehicleState.lights.lowBeam),
+            LightSimulationControl("HIGH", localized(language, "الضوء العالي", "High beam", "نور بالا"), vehicleState.lights.highBeam)
+        ),
+        listOf(
+            LightSimulationControl("FOG", localized(language, "مصابيح الضباب", "Fog lights", "مه‌شکن"), vehicleState.lights.frontFog),
+            LightSimulationControl("LEFT", localized(language, "الإشارة اليسرى", "Left indicator", "راهنمای چپ"), vehicleState.lights.leftIndicatorActive)
+        ),
+        listOf(
+            LightSimulationControl("RIGHT", localized(language, "الإشارة اليمنى", "Right indicator", "راهنمای راست"), vehicleState.lights.rightIndicatorActive),
+            LightSimulationControl("HAZARD", localized(language, "أضواء التحذير", "Hazard lights", "فلاشر"), vehicleState.lights.hazardActive)
+        )
+    )
+
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(usePlatformDefaultWidth = false)
+    ) {
+        CockpitGlassCard(
+            modifier = Modifier
+                .fillMaxWidth(0.94f)
+                .fillMaxHeight(0.92f)
+                .testTag("diag_sim_tools_dialog"),
+            accentColor = CockpitColors.StatusWarning,
+            highlighted = true,
+            contentPadding = if (compact) 9.dp else 14.dp
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        localized(language, "أدوات المحاكاة والاختبار", "Simulation & Test Tools", "ابزار شبیه‌سازی و آزمون"),
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Text(
+                        localized(language, "غيّر الحالات لمعاينة سلوك الواجهة والتنبيهات", "Change states to preview UI and alert behavior", "برای بررسی رابط و هشدارها، وضعیت‌ها را تغییر دهید"),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+                TextButton(
+                    onClick = onDismiss,
+                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 3.dp),
+                    modifier = Modifier.testTag("diag_close_sim_tools_btn")
+                ) {
+                    Text(localized(language, "إغلاق", "Close", "بستن"))
+                }
+            }
+            Spacer(Modifier.height(5.dp))
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(if (compact) 7.dp else 10.dp)
+            ) {
+                SimulationSectionTitle(
+                    localized(language, "السيناريوهات الجاهزة", "Preset scenarios", "سناریوهای آماده")
+                )
+                SimulationPreset.entries.chunked(2).forEachIndexed { index, presets ->
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(7.dp)
+                    ) {
+                        presets.forEach { preset ->
+                            FilterChip(
+                                selected = selectedPreset == preset,
+                                onClick = { onApplyPreset(preset) },
+                                label = {
+                                    Text(
+                                        presetLabel(preset, language),
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                },
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .testTag("diag_sim_preset_${preset.name}")
+                            )
+                        }
+                        if (presets.size == 1) Spacer(Modifier.weight(1f))
+                    }
+                }
+
+                SimulationSectionTitle(
+                    localized(language, "الأبواب وحزام الأمان", "Doors & seatbelt", "درها و کمربند ایمنی")
+                )
+                doorRows.forEach { row ->
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(7.dp)
+                    ) {
+                        row.forEach { door ->
+                            FilterChip(
+                                selected = door.state == DoorOpenState.OPEN,
+                                onClick = { onToggleDoor(door.key) },
+                                label = {
+                                    Text(
+                                        "${door.label} · ${doorStateLabel(door.state, language)}",
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                },
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .testTag("diag_sim_door_${door.key}")
+                            )
+                        }
+                        if (row.size == 1) Spacer(Modifier.weight(1f))
+                    }
+                }
+                FilterChip(
+                    selected = vehicleState.driverSeatbelt.value == SeatbeltState.UNBUCKLED,
+                    onClick = onToggleSeatbelt,
+                    label = {
+                        Text(
+                            "${strings.seatbeltTitle} · ${when (vehicleState.driverSeatbelt.value) {
+                                SeatbeltState.BUCKLED -> strings.seatbeltBuckled
+                                SeatbeltState.UNBUCKLED -> strings.seatbeltUnbuckled
+                                else -> strings.unavailable
+                            }}",
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("diag_sim_seatbelt")
+                )
+
+                SimulationSectionTitle(
+                    localized(language, "الأنوار ومفتاح السيارة", "Lights & remote key", "چراغ‌ها و کلید خودرو")
+                )
+                lightRows.forEach { row ->
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(7.dp)
+                    ) {
+                        row.forEach { light ->
+                            FilterChip(
+                                selected = light.active,
+                                onClick = { onToggleLight(light.key) },
+                                label = {
+                                    Text(
+                                        "${light.label} · ${if (light.active) localized(language, "مفعّل", "On", "روشن") else localized(language, "متوقف", "Off", "خاموش")}",
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                },
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .testTag("diag_sim_light_${light.key}")
+                            )
+                        }
+                    }
+                }
+                FilterChip(
+                    selected = vehicleState.remoteKeyLeftWarningActive,
+                    onClick = { onToggleRemoteKeyAnomaly(!vehicleState.remoteKeyLeftWarningActive) },
+                    label = {
+                        Text(
+                            localized(
+                                language,
+                                if (vehicleState.remoteKeyLeftWarningActive) "محاكاة خلل المفتاح: نشطة" else "محاكاة خلل المفتاح: متوقفة",
+                                if (vehicleState.remoteKeyLeftWarningActive) "Remote key anomaly: active" else "Remote key anomaly: off",
+                                if (vehicleState.remoteKeyLeftWarningActive) "شبیه‌سازی ایراد کلید: فعال" else "شبیه‌سازی ایراد کلید: خاموش"
+                            ),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("diag_sim_peps_anomaly")
+                )
+                Text(
+                    localized(
+                        language,
+                        "الحالات الحالية المعروضة في الأزرار مأخوذة من بيانات المحاكاة نفسها.",
+                        "Control labels reflect the current simulated vehicle state.",
+                        "وضعیت فعلی نمایش‌داده‌شده روی دکمه‌ها از داده‌های خود شبیه‌سازی گرفته می‌شود."
+                    ),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun SimulationSectionTitle(title: String) {
+    Text(
+        text = title,
+        style = MaterialTheme.typography.labelLarge,
+        fontWeight = FontWeight.Bold,
+        color = CockpitColors.StatusWarning,
+        modifier = Modifier.padding(top = 2.dp)
+    )
+}
+
+private data class DoorSimulationControl(
+    val key: String,
+    val label: String,
+    val state: DoorOpenState
+)
+
+private data class LightSimulationControl(
+    val key: String,
+    val label: String,
+    val active: Boolean
+)
+
+private fun doorStateLabel(state: DoorOpenState, language: AppLanguage): String = when (state) {
+    DoorOpenState.OPEN -> localized(language, "مفتوح", "Open", "باز")
+    DoorOpenState.CLOSED -> localized(language, "مغلق", "Closed", "بسته")
+    DoorOpenState.UNKNOWN -> localized(language, "غير معروف", "Unknown", "نامشخص")
+}
+
+private fun presetLabel(preset: SimulationPreset, language: AppLanguage): String = when (preset) {
+    SimulationPreset.PARKED_READY -> localized(language, "متوقفة وجاهزة", "Parked & ready", "پارک و آماده")
+    SimulationPreset.CITY_DRIVE_D -> localized(language, "قيادة مدينة D", "City drive · D", "رانندگی شهری · D")
+    SimulationPreset.SPORT_DRIVE_S3 -> localized(language, "قيادة رياضية S3", "Sport drive · S3", "رانندگی اسپرت · S3")
+    SimulationPreset.DOOR_AND_TRUNK_OPEN -> localized(language, "أبواب وصندوق مفتوح", "Doors & trunk open", "درها و صندوق باز")
+    SimulationPreset.TPMS_LOW_WARNING -> localized(language, "تحذير ضغط الإطارات", "Low tyre pressure", "هشدار فشار تایر")
+    SimulationPreset.REVERSE_GEAR -> localized(language, "الرجوع للخلف", "Reverse gear", "دنده عقب")
+    SimulationPreset.CRANKING_TO_RUN -> localized(language, "تشغيل المحرك", "Cranking to run", "استارت تا روشن")
+}
+
+private fun adapterHealthLabel(health: AdapterHealth, language: AppLanguage): String = when (health) {
+    AdapterHealth.ACTIVE -> localized(language, "نشط", "Active", "فعال")
+    AdapterHealth.SIMULATED -> localized(language, "محاكاة", "Simulated", "شبیه‌سازی")
+    AdapterHealth.DEGRADED -> localized(language, "متدهور", "Degraded", "مختل")
+    AdapterHealth.CIRCUIT_OPEN -> localized(language, "الدائرة مفتوحة", "Circuit open", "مدار باز")
+    AdapterHealth.UNAVAILABLE -> localized(language, "غير متاح", "Unavailable", "در دسترس نیست")
+}
+
+private fun logStatsLabel(stats: Pair<Int, Long>, language: AppLanguage): String {
+    val sizeKb = stats.second / 1024
+    return when (language) {
+        AppLanguage.AR -> "${stats.first} ملف · ${sizeKb} كيلوبايت"
+        AppLanguage.EN -> "${stats.first} files · ${sizeKb} KB"
+        AppLanguage.FA -> "${stats.first} فایل · ${sizeKb} کیلوبایت"
+    }
+}
+
+private fun localized(
+    language: AppLanguage,
+    arabic: String,
+    english: String,
+    persian: String
+): String = when (language) {
+    AppLanguage.AR -> arabic
+    AppLanguage.EN -> english
+    AppLanguage.FA -> persian
 }

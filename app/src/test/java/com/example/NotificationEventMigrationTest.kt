@@ -45,6 +45,8 @@ class NotificationEventMigrationTest {
                     "message TEXT NOT NULL, " +
                     "sourceSignal TEXT NOT NULL)"
             )
+            // Recreate the exact v5 trip-table shape before applying the full 5->6->7 path.
+            legacy.execSQL("ALTER TABLE trips DROP COLUMN isInterrupted")
             legacy.execSQL(
                 "INSERT INTO alert_history (timestampMs, alertType, severity, message, sourceSignal) " +
                     "VALUES " +
@@ -63,13 +65,14 @@ class NotificationEventMigrationTest {
         }
 
         val migrated = Room.databaseBuilder(context, AppDatabase::class.java, databaseName)
-            .addMigrations(AppDatabase.MIGRATION_5_6)
+            .addMigrations(AppDatabase.MIGRATION_5_6, AppDatabase.MIGRATION_6_7)
             .allowMainThreadQueries()
             .build()
 
         try {
             val events = migrated.notificationEventDao().observeAll().first()
             assertEquals(8, events.size)
+            assertTrue(migrated.tripDao().observeAll().first().all { !it.isInterrupted })
             assertEquals(
                 listOf(
                     "TPMS_LOW_PRESSURE",

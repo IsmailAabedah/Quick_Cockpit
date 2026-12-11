@@ -6,6 +6,7 @@ import androidx.test.core.app.ApplicationProvider
 import com.example.data.AppDatabase
 import com.example.data.NotificationEventEntity
 import com.example.data.NotificationEventRepository
+import com.example.alerts.VehicleNotificationAlertPolicy
 import com.example.model.ActiveAlert
 import com.example.model.AlertSeverity
 import com.example.model.AlertType

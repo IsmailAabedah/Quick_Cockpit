@@ -58,6 +58,10 @@ class ExampleRobolectricTest {
         composeTestRule.onNodeWithTag("diag_sim_switch").assertIsDisplayed()
         composeTestRule.onNodeWithTag("diag_seatbelt_raw_card").assertIsDisplayed()
         composeTestRule.onNodeWithTag("diag_seatbelt_invert_switch").assertIsDisplayed()
+
+        // Export/clear actions are intentionally grouped under log management.
+        composeTestRule.onNodeWithTag("diag_manage_logs_button").assertIsDisplayed().performClick()
+        composeTestRule.waitForIdle()
         composeTestRule.onNodeWithTag("diag_export_zip_btn").assertIsDisplayed()
         composeTestRule.onNodeWithTag("diag_export_usb_btn").assertIsDisplayed()
     }

@@ -24,12 +24,12 @@ class NotificationEventRepository(
     val events = dao.observeAll()
 
     /**
-     * Retains every active and unread event, plus the newest bounded set of read history rows.
+     * Retains every active event and the newest bounded set of completed history rows.
      * Called once at startup and then throttled from normal event mutations.
      */
     suspend fun pruneHistory() = eventMutationMutex.withLock {
         database.withTransaction {
-            dao.pruneReadHistory(MAX_RETAINED_READ_HISTORY)
+            dao.pruneTerminalHistory(MAX_RETAINED_HISTORY)
             lastHistoryPruneAtMs = System.currentTimeMillis()
         }
     }
@@ -39,7 +39,7 @@ class NotificationEventRepository(
         val intervalElapsed = nowMs >= lastHistoryPruneAtMs &&
             nowMs - lastHistoryPruneAtMs >= HISTORY_PRUNE_INTERVAL_MS
         if (isFirstPrune || intervalElapsed) {
-            dao.pruneReadHistory(MAX_RETAINED_READ_HISTORY)
+            dao.pruneTerminalHistory(MAX_RETAINED_HISTORY)
             lastHistoryPruneAtMs = nowMs
         }
     }
@@ -534,7 +534,7 @@ class NotificationEventRepository(
 
     private companion object {
         const val UPDATE_THROTTLE_MS = 15_000L
-        const val MAX_RETAINED_READ_HISTORY = 500
+        const val MAX_RETAINED_HISTORY = 500
         const val HISTORY_PRUNE_INTERVAL_MS = 6 * 60 * 60 * 1_000L
     }
 }

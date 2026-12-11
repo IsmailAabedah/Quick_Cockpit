@@ -51,8 +51,13 @@ class DiagnosticsScreenLayoutTest {
         val heightWhenEnabled = composeTestRule.onNodeWithTag("diag_content_area")
             .fetchSemanticsNode().boundsInRoot.height
 
-        assertTrue("Simulation mode must not steal vertical space from diagnostics",
-            kotlin.math.abs(heightWhenDisabled - heightWhenEnabled) < 1f)
+        assertEquals(
+            "Simulation mode must not steal vertical space from diagnostics " +
+                "(disabled=${heightWhenDisabled}dp, enabled=${heightWhenEnabled}dp)",
+            heightWhenDisabled,
+            heightWhenEnabled,
+            0.5f
+        )
         composeTestRule.onNodeWithTag("diag_adapter_panel").assertIsDisplayed()
         composeTestRule.onNodeWithTag("diag_logs_panel").assertIsDisplayed()
         composeTestRule.onNodeWithTag("diag_open_sim_tools_btn").assertIsDisplayed()

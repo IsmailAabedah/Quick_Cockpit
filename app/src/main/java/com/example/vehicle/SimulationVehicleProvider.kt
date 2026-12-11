@@ -57,8 +57,8 @@ internal fun refreshLiveSimulationTimestamps(state: VehicleState, nowMs: Long): 
         engineRunning = state.engineRunning.heartbeat(),
         doors = doors,
         driverSeatbelt = state.driverSeatbelt.heartbeat(),
-        frame564UpdatedAtMs = if (hasLiveFrame564 && state.frame564UpdatedAtMs > 0L) nowMs else state.frame564UpdatedAtMs,
-        frame722UpdatedAtMs = if (state.driverSeatbelt722Raw != null && state.frame722UpdatedAtMs > 0L) nowMs else state.frame722UpdatedAtMs,
+        frame564UpdatedAtMs = if (hasLiveFrame564) nowMs else state.frame564UpdatedAtMs,
+        frame722UpdatedAtMs = if (state.driverSeatbelt722Raw != null) nowMs else state.frame722UpdatedAtMs,
         handbrakeEngaged = state.handbrakeEngaged.heartbeat(),
         brakePedalPressed = state.brakePedalPressed.heartbeat(),
         centralLocked = state.centralLocked.heartbeat(),
@@ -269,10 +269,11 @@ class SimulationVehicleProvider(
         } else {
             SeatbeltState.BUCKLED
         }
+        val now = System.currentTimeMillis()
         _state.value = cur.copy(
-            driverSeatbelt = SignalValue(next, SignalStatus.LIVE, System.currentTimeMillis(), "SIM"),
-            frame564UpdatedAtMs = System.currentTimeMillis(),
-            lastCanUpdateMs = System.currentTimeMillis()
+            driverSeatbelt = SignalValue(next, SignalStatus.LIVE, now, "SIM"),
+            frame564UpdatedAtMs = now,
+            lastCanUpdateMs = now
         )
     }
 

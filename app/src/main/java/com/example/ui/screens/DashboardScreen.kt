@@ -7,6 +7,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -35,6 +36,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
@@ -78,6 +80,7 @@ import com.example.ui.components.CockpitGlassCard
 import com.example.ui.components.CockpitSectionHeader
 import com.example.ui.components.CockpitStatusPill
 import com.example.ui.components.GearSelectorStrip
+import com.example.ui.components.CockpitViewportMetrics
 import com.example.ui.components.LocalCockpitMetrics
 import com.example.ui.components.MediaCard
 import com.example.ui.components.QuickSpriteVehicleViewport
@@ -117,8 +120,6 @@ fun DashboardScreen(
     onMediaStop: () -> Unit = {}
 ) {
     val activeLayout = previewLayout ?: settings.layout
-    val metrics = LocalCockpitMetrics.current
-    val compact = metrics.isCompactHeadUnit
     val unitLabel = if (settings.speedUnit == SpeedUnit.MPH) strings.speedUnitMph else strings.speedUnitKmh
     val odoKm = when (settings.odometerPreference) {
         OdometerPreference.BCM_ONLY -> vehicleState.odometerBcmKm.value
@@ -126,10 +127,17 @@ fun DashboardScreen(
         OdometerPreference.AUTO_ICM_FIRST -> vehicleState.odometerIcmKm.value ?: vehicleState.odometerBcmKm.value
     }
 
-    Column(
-        modifier = modifier.fillMaxSize(),
-        verticalArrangement = Arrangement.spacedBy(metrics.sectionGap)
-    ) {
+    // Measure the dashboard after the global alert banner and top status strip have taken
+    // their space. These constraints are the real remaining viewport, not the full screen.
+    BoxWithConstraints(modifier = modifier.fillMaxSize()) {
+        val dashboardMetrics = remember(maxWidth, maxHeight) {
+            CockpitViewportMetrics(widthDp = maxWidth.value, heightDp = maxHeight.value)
+        }
+        CompositionLocalProvider(LocalCockpitMetrics provides dashboardMetrics) {
+            Column(
+                modifier = Modifier.fillMaxSize(),
+                verticalArrangement = Arrangement.spacedBy(dashboardMetrics.sectionGap)
+            ) {
         if (previewLayout != null) {
             val previewName = when (settings.language) {
                 AppLanguage.AR -> when (previewLayout) {
@@ -196,6 +204,7 @@ fun DashboardScreen(
                 layoutType = activeLayout
             )
 
+            }
         }
     }
 }

@@ -131,7 +131,6 @@ fun VehicleAlertCenterHost(
                     ) {
                         Text(
                             text = count,
-                            modifier = Modifier.testTag("vehicle_alert_global_count_badge"),
                             color = tint,
                             style = MaterialTheme.typography.labelMedium,
                             fontWeight = FontWeight.Bold

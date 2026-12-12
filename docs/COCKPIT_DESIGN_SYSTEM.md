@@ -10,12 +10,14 @@ The design system is a small, immutable Compose token layer. `QuickCockpitTheme`
 
 | Profile | Visual language | Surface treatment |
 |---|---|---|
-| Midnight Luxury | Calm, premium, deep navy and restrained metallic details | Spacious rounded geometry, cool vertical layering, fine top sheen and soft ambient glow |
+| Midnight Luxury | Clear, premium midnight navy with champagne-metal highlights and restrained titanium contrast | Rounded but structured cards, one consistent 10dp action-control radius, opaque layered surfaces, refined gold focus states and high-contrast day/night palettes |
 | Obsidian Sport | Technical, angular, high-contrast graphite with racing red | Compact geometry, horizontal card treatment, sharp section markers and stronger active-control emphasis |
 | Champagne Titanium | Warm, balanced and refined | Satin metallic highlights, warm borders, taller section markers and measured spacing |
 | Daylight Silver | Clear, precise and low-glare | Cool neutral surfaces, restrained glow, clean borders and high legibility in light and dark polarity |
 
-Day/night polarity changes the Material color scheme, not the selected profile identity or its geometry.
+Day/night polarity changes the Material color scheme, not the selected profile identity or its geometry. Midnight Luxury uses a warm champagne primary, cool titanium secondary, high-contrast neutral text and unchanged semantic green/amber/red status colours in both polarities.
+
+For Midnight Luxury, action buttons and selectable controls share one 10dp corner radius. Circular forms are reserved for purpose-specific controls such as media transport, slider thumbs and status indicators. Card radii remain a separate hierarchy. Shared glass cards enforce a minimum 6dp content inset and metric surfaces enforce a 4dp inset so borders never crowd their values.
 
 ## Token groups
 

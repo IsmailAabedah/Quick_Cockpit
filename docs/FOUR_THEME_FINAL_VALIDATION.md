@@ -19,14 +19,14 @@ This report records the final automated validation of the four-theme redesign th
 | Gauges and gear selector | Four gauge styles × four themes × day and night; gear selector remains visible | Passed |
 | Vehicle Details | Live door, seatbelt, lighting and TPMS surfaces plus notification deep-links across four themes | Passed |
 | Navigation | GPS/location surface, preferred navigation, current-location, search, saved destinations and phone-link callbacks across four themes | Passed |
-| Media Hub | Radio tuning, source switching, USB, Bluetooth, AUX, video and audio-control paths across four themes | Passed |
+| Media Hub | Radio frequency/tuning, source-selection callbacks, and USB, Bluetooth, AUX, video and audio panels across four themes | Passed |
 | Phone | Disconnected safeguards, Bluetooth settings shortcut, favorite editor and themed favorite row across four themes | Passed |
 | Settings | Exactly four theme choices and all settings categories across four themes | Passed |
 | Trips / maintenance | Trip metrics, fuel history/analytics, maintenance and TPMS screens across four themes | Passed |
 | Alerts / notifications | Severity banner opens notification center; event card click-through and five themed filter controls across four themes | Passed |
 | Diagnostics / simulation | Diagnostic panels and seatbelt raw card; simulation controls and preset/door/PEPS callbacks across four themes | Passed |
 | Screensaver | Minimal, Digital and Luxury styles across four themes; vehicle/media visibility and tap-to-dismiss | Passed |
-| Top Status Strip | Wi-Fi, Bluetooth, diagnostics, settings, notification-center and factory-exit controls; navigation and notification callbacks across four themes | Passed |
+| Top Status Strip | Wi-Fi, Bluetooth, diagnostics, settings, notification-center and factory-exit controls render across four themes; diagnostics/settings routes and notification callback are exercised | Passed |
 
 ## Latest CI evidence
 

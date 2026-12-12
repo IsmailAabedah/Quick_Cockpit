@@ -8,7 +8,6 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.test.assertDoesNotExist
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
@@ -28,6 +27,7 @@ import com.example.ui.screens.DashboardScreen
 import com.example.ui.strings.LocalizedStrings
 import com.example.ui.theme.QuickCockpitTheme
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -157,7 +157,7 @@ class DashboardThemeIntegrationTest {
                 if (includesSpeedTile(layout)) {
                     composeTestRule.onNodeWithTag("dashboard_speed_tile").assertIsDisplayed()
                 } else {
-                    composeTestRule.onNodeWithTag("dashboard_speed_tile").assertDoesNotExist()
+                    assertTrue(composeTestRule.onAllNodesWithTag("dashboard_speed_tile").fetchSemanticsNodes().isEmpty())
                 }
                 assertEquals(palette, settingsState.value.palette)
                 assertEquals(layout, settingsState.value.layout)

@@ -29,7 +29,6 @@ import com.example.model.PressureUnit
 import com.example.model.SpeedUnit
 import com.example.model.ScreensaverStyle
 import com.example.model.ThemePalette
-import com.example.model.toAvailableThemePalette
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -173,7 +172,7 @@ class SettingsRepository(
 
     private fun readFromPreferences(p: Preferences): LauncherSettings = LauncherSettings(
         layout = enumOrDefault(p[Keys.LAYOUT], DashboardLayoutType.LUXURY_COCKPIT),
-        palette = enumOrDefault(p[Keys.PALETTE], ThemePalette.MIDNIGHT_LUXURY).toAvailableThemePalette(),
+        palette = enumOrDefault(p[Keys.PALETTE], ThemePalette.MIDNIGHT_LUXURY),
         customAccentHex = p[Keys.CUSTOM_ACCENT] ?: 0xFF38BDF8L,
         gaugeStyle = enumOrDefault(p[Keys.GAUGE_STYLE], GaugeStyle.CIRCULAR),
         numeralStyle = enumOrDefault(p[Keys.NUMERAL_STYLE], NumeralStyle.WESTERN),
@@ -590,7 +589,7 @@ class SettingsRepository(
         if (!sp.contains("cached_once")) return defaults
         return LauncherSettings(
             layout = enumOrDefault(sp.getString("layout", null), defaults.layout),
-            palette = enumOrDefault(sp.getString("palette", null), defaults.palette).toAvailableThemePalette(),
+            palette = enumOrDefault(sp.getString("palette", null), defaults.palette),
             customAccentHex = sp.getLong("custom_accent", defaults.customAccentHex),
             gaugeStyle = enumOrDefault(sp.getString("gauge_style", null), defaults.gaugeStyle),
             numeralStyle = enumOrDefault(sp.getString("numeral_style", null), defaults.numeralStyle),

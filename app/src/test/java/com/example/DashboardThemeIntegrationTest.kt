@@ -328,7 +328,7 @@ class DashboardThemeIntegrationTest {
                     // Check each endpoint's actual target center, while the PNG preview
                     // verifies that the chip graphics are not clipped by the card.
                     assertTrue(
-                        "$sourceTag must remain inside the media card for $palette/$layout",
+                        "$sourceTag must remain inside the media card for $palette/$layout; source=$sourceBounds; card=$mediaBounds",
                         sourceBounds.width > 0f && sourceBounds.height > 0f &&
                             sourceBounds.center.x >= mediaBounds.left &&
                             sourceBounds.center.x <= mediaBounds.right &&

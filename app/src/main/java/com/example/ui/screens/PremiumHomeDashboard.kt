@@ -68,6 +68,9 @@ import com.example.model.TpmsWheelState
 import com.example.model.VehicleState
 import com.example.ui.components.AdaptiveSpeedometer
 import com.example.ui.components.CockpitGlassCard
+import com.example.ui.components.CockpitIconContainer
+import com.example.ui.components.CockpitMetricSurface
+import com.example.ui.components.CockpitSeparator
 import com.example.ui.components.CockpitSectionHeader
 import com.example.ui.components.GearSelectorStrip
 import com.example.ui.components.LocalCockpitMetrics
@@ -77,10 +80,40 @@ import com.example.ui.components.hasLowOrAlertTire
 import com.example.ui.strings.CockpitStrings
 import com.example.ui.theme.CockpitColors
 import com.example.ui.theme.DigitalSpeedFontFamily
+import com.example.ui.theme.CockpitDesignProfile
+import com.example.ui.theme.LocalCockpitThemeSpec
 import com.example.ui.theme.NumeralFormatter
 import java.util.Locale
 
 private val DEFAULT_HOME_MODULES = listOf("speed", "vehicle", "media", "navigation", "sensors", "trip")
+
+/**
+ * Simulates LazyVerticalGrid's sequential span packing so tile height is
+ * derived from the rows that will actually be laid out, not from item count.
+ */
+internal fun calculateHomeDashboardRowCount(
+    modules: List<String>,
+    columns: Int,
+    spans: Map<String, Int>
+): Int {
+    val columnCount = columns.coerceAtLeast(1)
+    var rows = 0
+    var occupiedColumns = 0
+    modules.forEach { module ->
+        val span = (spans[module] ?: 1).coerceIn(1, columnCount)
+        if (occupiedColumns + span > columnCount) {
+            rows++
+            occupiedColumns = 0
+        }
+        occupiedColumns += span
+        if (occupiedColumns == columnCount) {
+            rows++
+            occupiedColumns = 0
+        }
+    }
+    if (occupiedColumns > 0) rows++
+    return rows.coerceAtLeast(1)
+}
 
 @Composable
 internal fun PremiumHomeDashboard(
@@ -105,8 +138,10 @@ internal fun PremiumHomeDashboard(
     layoutType: DashboardLayoutType = DashboardLayoutType.LUXURY_COCKPIT
 ) {
     val metrics = LocalCockpitMetrics.current
+    val profile = LocalCockpitThemeSpec.current.designProfile
     val isCustom = settings.homeCustomLayoutEnabled && layoutType == DashboardLayoutType.LUXURY_COCKPIT
-    // Each preset is a distinct composition, not just a different palette.
+    // Preset order remains owned by the selected dashboard layout; theme profiles
+    // only change the visual composition and never remove or reorder vehicle modules.
     val presetModules = when (layoutType) {
         DashboardLayoutType.SPORT_DIGITAL -> listOf("speed", "vehicle", "media", "navigation")
         DashboardLayoutType.LUXURY_COCKPIT -> listOf("speed", "vehicle", "media", "navigation_trip")
@@ -138,6 +173,10 @@ internal fun PremiumHomeDashboard(
                 moduleOrder.size == 4 -> 2
                 else -> 3
             }
+        } else if (profile == CockpitDesignProfile.OBSIDIAN_SPORT) {
+            // The sport profile uses a wider three-lane instrument-board rhythm,
+            // independent of which of the six information presets is selected.
+            3
         } else {
             when (layoutType) {
                 DashboardLayoutType.LUXURY_COCKPIT,
@@ -148,19 +187,43 @@ internal fun PremiumHomeDashboard(
                 DashboardLayoutType.SPORT_DIGITAL -> 3
             }
         }
-        val doubleWidthModules = if (isCustom) emptySet() else when (layoutType) {
-            DashboardLayoutType.SPORT_DIGITAL -> setOf("speed", "media")
-            DashboardLayoutType.INFORMATION_TRIP -> setOf("navigation_trip")
-            DashboardLayoutType.WIDE_MEDIA -> setOf("media")
-            else -> emptySet()
+
+        val profileSpans = if (isCustom) {
+            emptyMap()
+        } else if (profile == CockpitDesignProfile.OBSIDIAN_SPORT) {
+            when (layoutType) {
+                DashboardLayoutType.LUXURY_COCKPIT -> mapOf("navigation_trip" to 3)
+                DashboardLayoutType.SPORT_DIGITAL -> mapOf("speed" to 2, "media" to 2)
+                DashboardLayoutType.CLASSIC_AUTOMOTIVE -> mapOf("media" to 2)
+                DashboardLayoutType.MINIMAL_DRIVE -> mapOf("media" to 2)
+                DashboardLayoutType.INFORMATION_TRIP -> mapOf("navigation_trip" to 3)
+                DashboardLayoutType.WIDE_MEDIA -> mapOf("media" to 3)
+            }
+        } else {
+            when (layoutType) {
+                DashboardLayoutType.SPORT_DIGITAL -> mapOf("speed" to 2, "media" to 2)
+                DashboardLayoutType.INFORMATION_TRIP -> mapOf("navigation_trip" to 2)
+                DashboardLayoutType.WIDE_MEDIA -> mapOf("media" to 2)
+                else -> emptyMap()
+            }
         }
-        val rowCount = when (layoutType) {
-            DashboardLayoutType.SPORT_DIGITAL,
-            DashboardLayoutType.INFORMATION_TRIP,
-            DashboardLayoutType.WIDE_MEDIA -> 2
-            else -> (moduleOrder.size + columns - 1) / columns
+        val moduleSpans = moduleOrder.associateWith { module ->
+            profileSpans[module]
+                ?: if (isCustom && moduleOrder.size == 5 && module == moduleOrder.last()) 2
+                else 1
         }
-        val gridGaps = ((rowCount - 1).coerceAtLeast(0) * metrics.sectionGap.value).dp
+        val rowCount = calculateHomeDashboardRowCount(moduleOrder, columns, moduleSpans)
+        val gridGap = if (isCustom) {
+            metrics.sectionGap
+        } else {
+            when (profile) {
+                CockpitDesignProfile.MIDNIGHT_LUXURY -> metrics.sectionGap
+                CockpitDesignProfile.OBSIDIAN_SPORT -> maxOf(4.dp, metrics.sectionGap * 0.80f)
+                CockpitDesignProfile.CHAMPAGNE_TITANIUM -> metrics.sectionGap * 1.12f
+                CockpitDesignProfile.DAYLIGHT_SILVER -> metrics.sectionGap * 0.92f
+            }
+        }
+        val gridGaps = ((rowCount - 1).coerceAtLeast(0) * gridGap.value).dp
         // The dashboard's maxHeight is the actual space left after the top bar and the
         // optional global alert banner. Shrink compact tiles to that exact budget first.
         // Only use an internal scroll fallback when the remaining viewport is genuinely
@@ -174,28 +237,27 @@ internal fun PremiumHomeDashboard(
 
         Column(
             modifier = Modifier.fillMaxSize(),
-            verticalArrangement = Arrangement.spacedBy(metrics.sectionGap)
+            verticalArrangement = Arrangement.spacedBy(gridGap)
         ) {
-            LazyVerticalGrid(
-                columns = GridCells.Fixed(columns),
+            Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .testTag("premium_home_module_grid"),
-                horizontalArrangement = Arrangement.spacedBy(metrics.sectionGap),
-                verticalArrangement = Arrangement.spacedBy(metrics.sectionGap),
-                userScrollEnabled = gridNeedsScroll
+                    .testTag("premium_home_grid_columns_$columns")
+                    .testTag("premium_home_grid_rows_$rowCount")
             ) {
+                LazyVerticalGrid(
+                    columns = GridCells.Fixed(columns),
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .testTag("premium_home_module_grid"),
+                    horizontalArrangement = Arrangement.spacedBy(gridGap),
+                    verticalArrangement = Arrangement.spacedBy(gridGap),
+                    userScrollEnabled = gridNeedsScroll
+                ) {
                 items(
                     items = moduleOrder,
                     key = { it },
-                    span = { module ->
-                        val span = when {
-                            module in doubleWidthModules -> 2
-                            isCustom && moduleOrder.size == 5 && module == moduleOrder.last() -> 2
-                            else -> 1
-                        }
-                        GridItemSpan(span)
-                    }
+                    span = { module -> GridItemSpan(moduleSpans[module] ?: 1) }
                 ) { module ->
                     HomeModuleTile(
                         module = module,
@@ -222,6 +284,7 @@ internal fun PremiumHomeDashboard(
                             .fillMaxWidth()
                             .height(cellHeight)
                     )
+                }
                 }
             }
         }

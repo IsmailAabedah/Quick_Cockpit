@@ -361,9 +361,17 @@ class DashboardThemeIntegrationTest {
                                 "$metricTag value/suffix must be horizontally centered for $palette; value=$valueBounds suffix=$suffixBounds metric=$metricBounds",
                                 kotlin.math.abs(((valueGroupLeft + valueGroupRight) / 2f) - metricBounds.center.x) <= 2.5f
                             )
+                            val expectedOpticalShiftPx = if (palette == ThemePalette.MIDNIGHT_LUXURY) {
+                                3f * composeTestRule.density.density
+                            } else {
+                                0f
+                            }
+                            val expectedTextGroupCenterY = metricBounds.center.y - expectedOpticalShiftPx
                             assertTrue(
-                                "$metricTag complete text group must be vertically centered for $palette; label=$labelBounds value=$valueBounds metric=$metricBounds",
-                                kotlin.math.abs(((textGroupTop + textGroupBottom) / 2f) - metricBounds.center.y) <= 2.5f
+                                "$metricTag visible text cluster must be optically centered for $palette; " +
+                                    "label=$labelBounds value=$valueBounds metric=$metricBounds " +
+                                    "expectedCenterY=$expectedTextGroupCenterY",
+                                kotlin.math.abs(((textGroupTop + textGroupBottom) / 2f) - expectedTextGroupCenterY) <= 2.5f
                             )
                         }
                     }

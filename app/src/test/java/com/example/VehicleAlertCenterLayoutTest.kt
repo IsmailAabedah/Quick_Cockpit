@@ -113,11 +113,11 @@ class VehicleAlertCenterLayoutTest {
             QuickCockpitTheme(settings = settings) {
                 CompositionLocalProvider(
                     LocalCockpitMetrics provides CockpitViewportMetrics(
-                        widthDp = 160f,
+                        widthDp = 120f,
                         heightDp = 300f
                     )
                 ) {
-                    Box(modifier = Modifier.size(width = 160.dp, height = 110.dp)) {
+                    Box(modifier = Modifier.size(width = 120.dp, height = 110.dp)) {
                         VehicleAlertCenterHost(
                             activeAlerts = listOf(alert),
                             vehicleState = VehicleState(),

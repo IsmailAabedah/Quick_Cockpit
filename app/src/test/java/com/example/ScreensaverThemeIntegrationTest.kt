@@ -5,6 +5,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import com.example.model.AppLanguage
@@ -22,6 +23,7 @@ import com.example.ui.screens.ScreensaverOverlay
 import com.example.ui.strings.LocalizedStrings
 import com.example.ui.theme.QuickCockpitTheme
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -48,12 +50,24 @@ class ScreensaverThemeIntegrationTest {
         ScreensaverStyle.LUXURY
     )
 
+    private fun assertTagAbsent(tag: String) {
+        assertTrue(
+            "Expected screensaver surface '$tag' to be absent",
+            composeTestRule.onAllNodesWithTag(tag).fetchSemanticsNodes().isEmpty()
+        )
+    }
+
     @Test
-    fun allScreensaverStylesRenderAcrossAllFourThemesAndRemainDismissible() {
+    fun allScreensaverStylesRenderAcrossAllFourThemesAndPreserveVisibleSections() {
+        composeTestRule.mainClock.autoAdvance = false
         val initial = LauncherSettings(
             language = AppLanguage.AR,
             dayNightMode = DayNightMode.DAY,
-            screensaverStyle = ScreensaverStyle.DIGITAL
+            screensaverStyle = ScreensaverStyle.DIGITAL,
+            screensaverShowVehicleInfo = true,
+            screensaverShowMediaInfo = true,
+            screensaverShowWeatherInfo = true,
+            showWeatherCard = true
         )
         val settingsState = mutableStateOf(initial)
         val dismissCount = mutableStateOf(0)
@@ -69,9 +83,12 @@ class ScreensaverThemeIntegrationTest {
                 ) {
                     ScreensaverOverlay(
                         vehicleState = VehicleState(),
-                        mediaState = MediaState(),
+                        mediaState = MediaState(
+                            title = "Theme Test Track",
+                            artist = "Quick Cockpit"
+                        ),
                         liveTrip = LiveTripMetrics(),
-                        weather = WeatherState(),
+                        weather = WeatherState(temperatureC = 21.0),
                         settings = settings,
                         strings = LocalizedStrings.get(AppLanguage.AR),
                         onDismiss = { dismissCount.value++ }
@@ -86,7 +103,28 @@ class ScreensaverThemeIntegrationTest {
                     settingsState.value = initial.copy(palette = palette, screensaverStyle = style)
                 }
                 composeTestRule.waitForIdle()
+
                 composeTestRule.onNodeWithTag("screensaver_overlay").assertIsDisplayed()
+                composeTestRule.onNodeWithTag("screensaver_brand_icon").assertIsDisplayed()
+
+                when (style) {
+                    ScreensaverStyle.MINIMAL -> {
+                        assertTagAbsent("screensaver_vehicle_chips")
+                        assertTagAbsent("screensaver_vehicle_card")
+                        assertTagAbsent("screensaver_media_card")
+                    }
+                    ScreensaverStyle.DIGITAL -> {
+                        composeTestRule.onNodeWithTag("screensaver_vehicle_chips").assertIsDisplayed()
+                        composeTestRule.onNodeWithTag("screensaver_media_card").assertIsDisplayed()
+                        assertTagAbsent("screensaver_vehicle_card")
+                    }
+                    ScreensaverStyle.LUXURY -> {
+                        composeTestRule.onNodeWithTag("screensaver_vehicle_card").assertIsDisplayed()
+                        composeTestRule.onNodeWithTag("screensaver_media_card").assertIsDisplayed()
+                        assertTagAbsent("screensaver_vehicle_chips")
+                    }
+                }
+
                 assertEquals(palette, settingsState.value.palette)
                 assertEquals(style, settingsState.value.screensaverStyle)
             }

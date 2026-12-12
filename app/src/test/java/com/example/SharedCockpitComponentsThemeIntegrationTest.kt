@@ -15,6 +15,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.unit.dp
@@ -29,6 +30,7 @@ import com.example.model.ThemePalette
 import com.example.model.VehicleState
 import com.example.ui.components.CockpitContrastOutlinedButton
 import com.example.ui.components.CockpitModeTile
+import com.example.ui.components.CockpitModernSlider
 import com.example.ui.components.CockpitSwitchRow
 import com.example.ui.components.CockpitViewportMetrics
 import com.example.ui.components.LocalCockpitMetrics
@@ -84,6 +86,7 @@ class SharedCockpitComponentsThemeIntegrationTest {
             )
             val selectedSources = mutableListOf<MediaSourceType>()
             var switchValue = false
+            var sliderValue = 50f
             var modeTileClicks = 0
             var outlinedButtonClicks = 0
             var playPauseClicks = 0
@@ -122,6 +125,15 @@ class SharedCockpitComponentsThemeIntegrationTest {
                                     onToggleBt = {},
                                     onNavigate = {},
                                     onEmergencyExitLongPress = {}
+                                )
+
+                                CockpitModernSlider(
+                                    label = "Shared slider",
+                                    valueText = sliderValue.toInt().toString(),
+                                    value = sliderValue,
+                                    onValueChange = { sliderValue = it },
+                                    valueRange = 0f..100f,
+                                    sliderTestTag = "shared_slider"
                                 )
 
                                 CockpitSwitchRow(
@@ -177,6 +189,8 @@ class SharedCockpitComponentsThemeIntegrationTest {
             composeTestRule.onNodeWithTag("demo_banner").assertIsDisplayed()
             composeTestRule.onNodeWithTag("emergency_exit_rail_button").assertIsDisplayed()
 
+            composeTestRule.onNodeWithTag("shared_slider").performScrollTo().assertIsDisplayed()
+
             composeTestRule.onNodeWithTag("shared_switch").performScrollTo().performClick()
             assertEquals("Switch callback must remain connected for $palette", true, switchValue)
 
@@ -198,6 +212,7 @@ class SharedCockpitComponentsThemeIntegrationTest {
             assertEquals("Next callback must remain connected for $palette", 1, nextClicks)
 
             composeTestRule.onNodeWithTag("shared_tpms_history_card").performScrollTo().assertIsDisplayed()
+            composeTestRule.onNodeWithText("أمامي أيسر").performScrollTo().assertIsDisplayed()
         }
     }
 }

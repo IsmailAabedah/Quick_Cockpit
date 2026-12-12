@@ -7,6 +7,7 @@ import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.lifecycle.ViewModelProvider
 import com.example.model.AppLanguage
 import com.example.model.LauncherSettings
@@ -83,10 +84,16 @@ class TripMaintenanceThemeIntegrationTest {
                                 composeTestRule.onAllNodesWithTag("fuel_analytics_total_cost")
                                     .fetchSemanticsNodes().isNotEmpty()
                             }
-                            composeTestRule.onNodeWithTag("fuel_analytics_total_cost").assertIsDisplayed()
-                            composeTestRule.onNodeWithTag("fuel_analytics_total_liters").assertIsDisplayed()
-                            composeTestRule.onNodeWithTag("fuel_analytics_avg_consumption").assertIsDisplayed()
-                            composeTestRule.onNodeWithTag("fuel_analytics_cost_per_km").assertIsDisplayed()
+                            listOf(
+                                "fuel_analytics_total_cost",
+                                "fuel_analytics_total_liters",
+                                "fuel_analytics_avg_consumption",
+                                "fuel_analytics_cost_per_km"
+                            ).forEach { metricTag ->
+                                composeTestRule.onNodeWithTag(metricTag)
+                                    .performScrollTo()
+                                    .assertIsDisplayed()
+                            }
                         }
                     }
                 }

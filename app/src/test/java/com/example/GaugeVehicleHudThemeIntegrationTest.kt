@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -23,10 +24,13 @@ import com.example.model.SpeedSource
 import com.example.model.SpeedUnit
 import com.example.model.ThemePalette
 import com.example.ui.components.AdaptiveSpeedometer
+import com.example.ui.components.circularSpeedometerReadoutBackground
 import com.example.ui.components.CockpitViewportMetrics
 import com.example.ui.components.GearSelectorStrip
 import com.example.ui.components.LocalCockpitMetrics
+import com.example.ui.theme.CockpitDesignProfile
 import com.example.ui.theme.QuickCockpitTheme
+import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -46,6 +50,31 @@ class GaugeVehicleHudThemeIntegrationTest {
         ThemePalette.CHAMPAGNE_TITANIUM,
         ThemePalette.DAYLIGHT_SILVER
     )
+
+    @Test
+    fun circularReadoutBackgroundIsReservedForTheDefaultTheme() {
+        val surface = Color(0xFF334455)
+
+        assertEquals(
+            surface.copy(alpha = 0.86f),
+            circularSpeedometerReadoutBackground(
+                profile = CockpitDesignProfile.MIDNIGHT_LUXURY,
+                surface = surface
+            )
+        )
+
+        listOf(
+            CockpitDesignProfile.OBSIDIAN_SPORT,
+            CockpitDesignProfile.CHAMPAGNE_TITANIUM,
+            CockpitDesignProfile.DAYLIGHT_SILVER
+        ).forEach { profile ->
+            assertEquals(
+                "$profile must not render the square speed readout panel",
+                Color.Transparent,
+                circularSpeedometerReadoutBackground(profile, surface)
+            )
+        }
+    }
 
     @Test
     fun allGaugeStylesAndGearSelectorRenderAcrossFourThemesInDayAndNight() {

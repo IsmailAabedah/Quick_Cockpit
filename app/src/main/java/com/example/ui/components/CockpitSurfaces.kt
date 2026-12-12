@@ -245,45 +245,45 @@ fun CockpitGlassCard(
                             brush = Brush.horizontalGradient(
                                 colors = listOf(Color.Transparent, Color.White.copy(alpha = if (isDark) tokens.cardTopSheenAlphaDark else tokens.cardTopSheenAlphaLight), Color.Transparent)
                             ),
-                            start = Offset(tokens.cardSheenInset.toPx(), tokens.cardSheenStroke.toPx()),
-                            end = Offset(size.width - tokens.cardSheenInset.toPx(), tokens.cardSheenStroke.toPx()),
+                            start = Offset(tokens.cardSheenInset.toPx(), tokens.cardSheenTopOffset.toPx()),
+                            end = Offset(size.width - tokens.cardSheenInset.toPx(), tokens.cardSheenTopOffset.toPx()),
                             strokeWidth = tokens.cardSheenStroke.toPx()
                         )
                     }
                     CockpitDesignProfile.OBSIDIAN_SPORT -> {
                         drawLine(
                             color = primary.copy(alpha = if (highlighted) tokens.cardHighlightBorderAlpha else 0.48f),
-                            start = Offset(0f, 12f),
-                            end = Offset(size.width * tokens.cardAccentStripeLength, 12f),
+                            start = Offset(0f, tokens.cardAccentStripeTopOffset.toPx()),
+                            end = Offset(size.width * tokens.cardAccentStripeLength, tokens.cardAccentStripeTopOffset.toPx()),
                             strokeWidth = tokens.cardAccentStripeStroke.toPx()
                         )
                         drawLine(
                             color = secondary.copy(alpha = tokens.cardAccentSecondaryStripeAlpha),
-                            start = Offset(size.width * 0.78f, size.height - 1f),
-                            end = Offset(size.width - 8f, size.height - 1f),
-                            strokeWidth = 1.2f
+                            start = Offset(size.width * tokens.cardSecondaryStripeStartFraction, size.height - tokens.cardSecondaryStripeBottomOffset.toPx()),
+                            end = Offset(size.width - tokens.cardSecondaryStripeEndInset.toPx(), size.height - tokens.cardSecondaryStripeBottomOffset.toPx()),
+                            strokeWidth = tokens.cardSecondaryStripeStroke.toPx()
                         )
                     }
                     CockpitDesignProfile.CHAMPAGNE_TITANIUM -> {
                         drawLine(
                             color = secondary.copy(alpha = if (isDark) tokens.cardTopSheenAlphaDark else tokens.cardTopSheenAlphaLight),
-                            start = Offset(tokens.cardSheenInset.toPx(), 1f),
-                            end = Offset(size.width - tokens.cardSheenInset.toPx(), 1f),
+                            start = Offset(tokens.cardSheenInset.toPx(), tokens.cardSheenTopOffset.toPx()),
+                            end = Offset(size.width - tokens.cardSheenInset.toPx(), tokens.cardSheenTopOffset.toPx()),
                             strokeWidth = tokens.cardSheenStroke.toPx()
                         )
                         drawLine(
                             color = primary.copy(alpha = tokens.cardBottomLineAlphaDark),
-                            start = Offset(16f, size.height - 1f),
-                            end = Offset(size.width - 16f, size.height - 1f),
-                            strokeWidth = 1f
+                            start = Offset(tokens.cardBottomLineInset.toPx(), size.height - tokens.cardBottomLineOffset.toPx()),
+                            end = Offset(size.width - tokens.cardBottomLineInset.toPx(), size.height - tokens.cardBottomLineOffset.toPx()),
+                            strokeWidth = tokens.cardBottomLineStroke.toPx()
                         )
                     }
                     CockpitDesignProfile.DAYLIGHT_SILVER -> {
                         drawLine(
                             color = outline.copy(alpha = if (isDark) tokens.cardBottomLineAlphaDark else tokens.cardBottomLineAlphaLight),
-                            start = Offset(10f, size.height - 1f),
-                            end = Offset(size.width - 10f, size.height - 1f),
-                            strokeWidth = 1f
+                            start = Offset(tokens.cardBottomLineInset.toPx(), size.height - tokens.cardBottomLineOffset.toPx()),
+                            end = Offset(size.width - tokens.cardBottomLineInset.toPx(), size.height - tokens.cardBottomLineOffset.toPx()),
+                            strokeWidth = tokens.cardBottomLineStroke.toPx()
                         )
                     }
                 }
@@ -300,9 +300,9 @@ fun CockpitGlassCard(
                     val glow = accentColor ?: primary
                     drawLine(
                         color = glow.copy(alpha = tokens.cardHighlightStripeAlpha),
-                        start = Offset(1.5f, 14f),
-                        end = Offset(1.5f, size.height - 14f),
-                        strokeWidth = 1.8f
+                        start = Offset(tokens.cardHighlightStripeStartInset.toPx(), tokens.cardHighlightStripeVerticalInset.toPx()),
+                        end = Offset(tokens.cardHighlightStripeStartInset.toPx(), size.height - tokens.cardHighlightStripeVerticalInset.toPx()),
+                        strokeWidth = tokens.cardHighlightStripeStroke.toPx()
                     )
                 }
             }

@@ -1,9 +1,13 @@
 package com.example
 
 import androidx.activity.compose.setContent
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
@@ -103,14 +107,23 @@ class VehicleDetailsThemeIntegrationTest {
                     CompositionLocalProvider(
                         LocalCockpitMetrics provides CockpitViewportMetrics(widthDp = 634f, heightDp = 400f)
                     ) {
-                        VehicleDetailsScreen(
-                            vehicleState = vehicleState,
-                            settings = settings,
-                            strings = LocalizedStrings.get(AppLanguage.AR),
-                            onOpenFactoryCarSettings = {},
-                            notificationTarget = notificationTarget.value,
-                            onNotificationTargetConsumed = { notificationTarget.value = null }
-                        )
+                        // Match the target head-unit viewport instead of relying on Robolectric's
+                        // unconstrained decor size; viewport metrics alone do not constrain layout.
+                        Box(
+                            modifier = Modifier
+                                .size(width = 634.dp, height = 400.dp)
+                                .testTag("vehicle_details_test_viewport")
+                        ) {
+                            VehicleDetailsScreen(
+                                vehicleState = vehicleState,
+                                settings = settings,
+                                strings = LocalizedStrings.get(AppLanguage.AR),
+                                onOpenFactoryCarSettings = {},
+                                notificationTarget = notificationTarget.value,
+                                onNotificationTargetConsumed = { notificationTarget.value = null },
+                                modifier = Modifier.fillMaxSize()
+                            )
+                        }
                     }
                 }
             }

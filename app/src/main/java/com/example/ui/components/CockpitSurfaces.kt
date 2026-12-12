@@ -450,6 +450,7 @@ fun CockpitIconContainer(
 fun CockpitMetricSurface(
     modifier: Modifier = Modifier,
     accentColor: Color? = null,
+    contentPadding: Dp = 8.dp,
     content: @Composable BoxScope.() -> Unit
 ) {
     val tokens = LocalCockpitDesignTokens.current
@@ -476,7 +477,7 @@ fun CockpitMetricSurface(
                     )
                 )
             }
-            .padding(8.dp),
+            .padding(contentPadding),
         content = content
     )
 }

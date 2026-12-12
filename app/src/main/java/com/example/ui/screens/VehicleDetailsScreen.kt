@@ -1,5 +1,7 @@
 package com.example.ui.screens
 
+import com.example.ui.components.CockpitMetricSurface
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -761,13 +763,14 @@ private fun TelemetryGridTile(
     valueColor: Color = MaterialTheme.colorScheme.onSurface,
     useMono: Boolean = false
 ) {
-    Column(
-        modifier = modifier
-            .clip(MaterialTheme.shapes.small)
-            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f))
-            .border(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.42f), MaterialTheme.shapes.small)
-            .padding(horizontal = 9.dp, vertical = 6.dp)
+    CockpitMetricSurface(
+        modifier = modifier,
+        contentPadding = 7.dp
     ) {
+        Column(
+            modifier = Modifier.fillMaxWidth(),
+            verticalArrangement = Arrangement.spacedBy(1.dp)
+        ) {
         Text(
             text = label,
             style = MaterialTheme.typography.labelMedium,
@@ -784,6 +787,7 @@ private fun TelemetryGridTile(
             maxLines = 1,
             overflow = TextOverflow.Ellipsis
         )
+        }
     }
 }
 

@@ -243,12 +243,23 @@ fun CockpitGlassCard(
     val isDark = surface.luminance() < 0.35f
 
     val tokens = LocalCockpitDesignTokens.current
-    val minimumProfilePadding = if (LocalCockpitMetrics.current.isUltraCompactHeight) 4.dp else 6.dp
+    val viewportMetrics = LocalCockpitMetrics.current
+
+    // Explicit per-screen card padding used to bypass the shared compact viewport
+    // metrics. Once a global alert banner reduces the usable route height, clamp
+    // every card (including cards with an explicit padding argument) to the
+    // ultra-compact budget. Preserve smaller intentional values such as 0.dp.
+    val viewportContentPadding = if (viewportMetrics.isUltraCompactHeight) {
+        minOf(contentPadding, viewportMetrics.cardPadding)
+    } else {
+        contentPadding
+    }
+    val minimumProfilePadding = if (viewportMetrics.isUltraCompactHeight) 4.dp else 6.dp
     val effectiveContentPadding = if (
         applyProfileMinimumContentPadding && profile == CockpitDesignProfile.MIDNIGHT_LUXURY
     ) {
-        maxOf(contentPadding, minimumProfilePadding)
-    } else contentPadding
+        maxOf(viewportContentPadding, minimumProfilePadding)
+    } else viewportContentPadding
     val cardShape = shape ?: RoundedCornerShape(tokens.shapeMedium)
     val borderColor = when {
         highlighted && accentColor != null -> accentColor.copy(alpha = tokens.cardHighlightBorderAlpha)

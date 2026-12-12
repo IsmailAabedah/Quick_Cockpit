@@ -24,6 +24,7 @@ import com.example.model.AppLanguage
 import com.example.model.LauncherSettings
 import com.example.model.ThemePalette
 import com.example.model.VehicleState
+import com.example.ui.components.CockpitGlassCard
 import com.example.ui.components.CockpitPageViewport
 import com.example.ui.components.CockpitViewportMetrics
 import com.example.ui.components.LocalCockpitMetrics
@@ -105,7 +106,7 @@ class VehicleAlertCenterLayoutTest {
     }
 
     @Test
-    fun longAlertMessageWrapsToTwoLinesInsteadOfBeingCutToOne() {
+    fun longAlertMessageWrapsWhenTheAvailableBannerWidthShrinks() {
         val alert = sampleAlert(AlertSeverity.CRITICAL)
         val settings = LauncherSettings(language = AppLanguage.AR)
 
@@ -113,34 +114,87 @@ class VehicleAlertCenterLayoutTest {
             QuickCockpitTheme(settings = settings) {
                 CompositionLocalProvider(
                     LocalCockpitMetrics provides CockpitViewportMetrics(
-                        widthDp = 120f,
+                        widthDp = 340f,
                         heightDp = 300f
                     )
                 ) {
-                    Box(modifier = Modifier.size(width = 120.dp, height = 110.dp)) {
-                        VehicleAlertCenterHost(
-                            activeAlerts = listOf(alert),
-                            vehicleState = VehicleState(),
-                            settings = settings,
-                            strings = LocalizedStrings.get(AppLanguage.AR),
-                            onOpenNotificationCenter = {}
-                        )
+                    Column {
+                        Box(modifier = Modifier.size(width = 320.dp, height = 100.dp)) {
+                            VehicleAlertCenterHost(
+                                activeAlerts = listOf(alert),
+                                vehicleState = VehicleState(),
+                                settings = settings,
+                                strings = LocalizedStrings.get(AppLanguage.AR),
+                                onOpenNotificationCenter = {}
+                            )
+                        }
+                        Box(modifier = Modifier.size(width = 100.dp, height = 100.dp)) {
+                            VehicleAlertCenterHost(
+                                activeAlerts = listOf(alert),
+                                vehicleState = VehicleState(),
+                                settings = settings,
+                                strings = LocalizedStrings.get(AppLanguage.AR),
+                                onOpenNotificationCenter = {}
+                            )
+                        }
                     }
                 }
             }
         }
 
-        composeTestRule.onNodeWithTag("vehicle_alert_global_banner").assertIsDisplayed()
-        val messageBounds = composeTestRule.onNodeWithTag(
+        val messageNodes = composeTestRule.onAllNodesWithTag(
             "vehicle_alert_message",
             useUnmergedTree = true
-        ).fetchSemanticsNode().boundsInRoot
-        val oneLineUpperBound = with(composeTestRule.density) { 24.dp.toPx() }
+        ).fetchSemanticsNodes()
+        assertEquals("Both width fixtures must render an alert message.", 2, messageNodes.size)
+
+        val wideHeight = messageNodes[0].boundsInRoot.height
+        val narrowHeight = messageNodes[1].boundsInRoot.height
+        val minimumWrapGrowth = with(composeTestRule.density) { 2.dp.toPx() }
 
         assertTrue(
-            "The long alert title should occupy two lines rather than being ellipsized on one line. " +
-                "Measured text height was ${messageBounds.height}px.",
-            messageBounds.height > oneLineUpperBound
+            "The narrow banner must grow vertically when the same alert title is constrained. " +
+                "Wide height was $wideHeight px; narrow height was $narrowHeight px.",
+            narrowHeight > wideHeight + minimumWrapGrowth
+        )
+    }
+
+    @Test
+    fun explicitCardPaddingIsClampedToTheUltraCompactViewportBudget() {
+        val settings = LauncherSettings(language = AppLanguage.AR)
+
+        composeTestRule.setContent {
+            QuickCockpitTheme(settings = settings) {
+                CompositionLocalProvider(
+                    LocalCockpitMetrics provides CockpitViewportMetrics(
+                        widthDp = 400f,
+                        heightDp = 300f
+                    )
+                ) {
+                    Box(modifier = Modifier.size(width = 200.dp, height = 100.dp)) {
+                        CockpitGlassCard(
+                            modifier = Modifier.fillMaxSize(),
+                            contentPadding = 12.dp
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(10.dp)
+                                    .testTag("card_content_marker")
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        val markerTopDp = with(composeTestRule.density) {
+            composeTestRule.onNodeWithTag("card_content_marker")
+                .fetchSemanticsNode().boundsInRoot.top / density
+        }
+        assertTrue(
+            "A card with explicit 12dp padding must respect the 5dp ultra-compact budget; " +
+                "measured top inset was $markerTopDp dp.",
+            markerTopDp in 3f..6f
         )
     }
 

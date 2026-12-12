@@ -7,6 +7,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
@@ -22,7 +23,9 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -54,18 +57,56 @@ data class CockpitViewportMetrics(
     val heightDp: Float = 600f
 ) {
     val isCompactHeight: Boolean get() = heightDp < 460f
+    val isUltraCompactHeight: Boolean get() = heightDp < 320f
     val isCompactWidth: Boolean get() = widthDp < 740f
     val isCompactHeadUnit: Boolean get() = isCompactHeight || isCompactWidth
 
     val outerPaddingH: Dp get() = if (isCompactHeadUnit) 6.dp else 10.dp
-    val outerPaddingV: Dp get() = if (isCompactHeight) 4.dp else 8.dp
-    val sectionGap: Dp get() = if (isCompactHeadUnit) 6.dp else 10.dp
-    val cardPadding: Dp get() = if (isCompactHeadUnit) 8.dp else 12.dp
+    val outerPaddingV: Dp get() = when {
+        isUltraCompactHeight -> 3.dp
+        isCompactHeight -> 4.dp
+        else -> 8.dp
+    }
+    val sectionGap: Dp get() = when {
+        isUltraCompactHeight -> 3.dp
+        isCompactHeadUnit -> 6.dp
+        else -> 10.dp
+    }
+    val cardPadding: Dp get() = when {
+        isUltraCompactHeight -> 5.dp
+        isCompactHeadUnit -> 8.dp
+        else -> 12.dp
+    }
     val topBarHeight: Dp get() = if (isCompactHeight) 44.dp else 50.dp
-    val navRailWidth: Dp get() = if (isCompactWidth) 54.dp else 64.dp
+    val navRailWidth: Dp get() = when {
+        isUltraCompactHeight -> 48.dp
+        isCompactWidth -> 54.dp
+        else -> 64.dp
+    }
 }
 
 val LocalCockpitMetrics = staticCompositionLocalOf { CockpitViewportMetrics() }
+
+/**
+ * Provides every route with metrics measured from its actual remaining viewport,
+ * after the top status strip and optional global alert banner have been laid out.
+ * This keeps compact-height decisions and shared spacing tokens in sync with the
+ * space a screen can really use, rather than the full physical display height.
+ */
+@Composable
+fun CockpitPageViewport(
+    modifier: Modifier = Modifier,
+    content: @Composable BoxScope.() -> Unit
+) {
+    BoxWithConstraints(modifier) {
+        val pageMetrics = remember(maxWidth, maxHeight) {
+            CockpitViewportMetrics(widthDp = maxWidth.value, heightDp = maxHeight.value)
+        }
+        CompositionLocalProvider(LocalCockpitMetrics provides pageMetrics) {
+            Box(modifier = Modifier.fillMaxSize(), content = content)
+        }
+    }
+}
 
 /**
  * True ONLY when at least one tire reports a low/high pressure alert, leak, sensor fault,
@@ -190,6 +231,7 @@ fun CockpitGlassCard(
     accentColor: Color? = null,
     highlighted: Boolean = false,
     contentPadding: Dp = 10.dp,
+    applyProfileMinimumContentPadding: Boolean = true,
     content: @Composable ColumnScope.() -> Unit
 ) {
     val surface = MaterialTheme.colorScheme.surface
@@ -201,7 +243,9 @@ fun CockpitGlassCard(
     val isDark = surface.luminance() < 0.35f
 
     val tokens = LocalCockpitDesignTokens.current
-    val effectiveContentPadding = if (profile == CockpitDesignProfile.MIDNIGHT_LUXURY) {
+    val effectiveContentPadding = if (
+        applyProfileMinimumContentPadding && profile == CockpitDesignProfile.MIDNIGHT_LUXURY
+    ) {
         maxOf(contentPadding, 6.dp)
     } else contentPadding
     val cardShape = shape ?: RoundedCornerShape(tokens.shapeMedium)

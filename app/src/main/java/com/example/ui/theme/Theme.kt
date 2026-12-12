@@ -238,7 +238,7 @@ fun cockpitDesignTokensFor(profile: CockpitDesignProfile): CockpitDesignTokens =
         cardGradientStartAlphaLight = 1f, cardGradientMiddleAlphaDark = 0.985f,
         cardGradientMiddleAlphaLight = 0.99f, cardGradientEndAlphaDark = 0.28f,
         cardGradientEndAlphaLight = 0.28f, cardTopSheenAlphaDark = 0.08f,
-        cardTopSheenAlphaLight = 0.30f, cardSheenInset = 10.dp,
+        cardTopSheenAlphaLight = 0.30f,
         cardSheenStroke = 0.67.dp, cardSheenInset = 6.67.dp, cardSheenTopOffset = 0.67.dp,
         cardBottomLineInset = 6.67.dp, cardBottomLineOffset = 0.67.dp, cardBottomLineStroke = 0.67.dp,
         cardBottomLineAlphaDark = 0.16f, cardBottomLineAlphaLight = 0.30f, sectionMarkerWidth = 2.dp,

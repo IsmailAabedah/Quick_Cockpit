@@ -1,5 +1,6 @@
 package com.example
 
+import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
@@ -85,6 +86,7 @@ class NavigationThemeIntegrationTest {
             )
             var preferredLaunchCount = 0
             var currentLocationLaunchCount = 0
+            var selectedNavigationPackage = ""
             var gpsSettingsCount = 0
             var phoneLinkCount = 0
             var searchedQuery = ""
@@ -111,7 +113,7 @@ class NavigationThemeIntegrationTest {
                                 strings = LocalizedStrings.get(AppLanguage.AR),
                                 loadAppIcon = { _, _ -> null },
                                 onLaunchPreferredNav = { preferredLaunchCount++ },
-                                onSelectPreferredNav = {},
+                                onSelectPreferredNav = { selectedNavigationPackage = it },
                                 onLaunchPhoneLink = { phoneLinkCount++ },
                                 onOpenGpsSettings = { gpsSettingsCount++ },
                                 onRequestGpsPermission = {},
@@ -135,6 +137,12 @@ class NavigationThemeIntegrationTest {
             composeTestRule.onNodeWithTag("nav_hub_launch_btn")
                 .assertIsDisplayed()
                 .performClick()
+            composeTestRule.onNodeWithTag("nav_app_choice_${navigationApp.packageName}")
+                .assertIsDisplayed()
+                .performClick()
+            composeTestRule.onNodeWithTag("nav_current_location_btn")
+                .assertIsDisplayed()
+                .performClick()
             composeTestRule.onNodeWithTag("nav_save_current_location").assertIsDisplayed()
             composeTestRule.onNodeWithTag("nav_phone_link_button")
                 .assertIsDisplayed()
@@ -148,10 +156,11 @@ class NavigationThemeIntegrationTest {
             composeTestRule.onNodeWithTag("nav_saved_destination_home").assertExists()
 
             assertEquals("Preferred navigation launch must remain connected for $palette", 1, preferredLaunchCount)
+            assertEquals("Preferred-app selection must remain connected for $palette", navigationApp.packageName, selectedNavigationPackage)
             assertEquals("Phone-Link launch must remain connected for $palette", 1, phoneLinkCount)
             assertEquals("GPS settings must remain connected for $palette", 1, gpsSettingsCount)
             assertEquals("Search text must be forwarded unchanged for $palette", "pharmacy", searchedQuery)
-            assertEquals("Current-location guidance must remain initially available for $palette", 0, currentLocationLaunchCount)
+            assertEquals("Current-location guidance must remain connected for $palette", 1, currentLocationLaunchCount)
         }
     }
 

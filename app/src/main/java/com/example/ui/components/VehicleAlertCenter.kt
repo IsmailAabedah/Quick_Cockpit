@@ -1,8 +1,5 @@
 package com.example.ui.components
 
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -58,16 +55,9 @@ fun VehicleAlertCenterHost(
     val orderedAlerts = remember(activeAlerts) { sortActiveAlertsForDisplay(activeAlerts) }
     val topAlert = orderedAlerts.firstOrNull()
 
-    AnimatedVisibility(
-        visible = topAlert != null,
-        modifier = modifier.fillMaxWidth(),
-        // Fade only: changing the banner's height over animation frames repeatedly
-        // remeasures every route and causes nested weighted layouts to jump or clip.
-        // The page viewport receives one definitive size change when the banner appears.
-        enter = fadeIn(),
-        exit = fadeOut()
-    ) {
-        val alert = topAlert ?: return@AnimatedVisibility
+    // Do not animate the banner's measured height. It is inserted or removed as one
+    // stable layout item so weighted route content is measured once per alert transition.
+    val alert = topAlert ?: return
         val tint = alertSeverityColor(alert.severity)
         val presentation = remember(alert, vehicleState, settings, strings) {
             presentVehicleAlert(alert, vehicleState, settings, strings)
@@ -142,7 +132,6 @@ fun VehicleAlertCenterHost(
                 )
             }
         }
-    }
 }
 
 private fun alertSeverityIcon(severity: AlertSeverity) = when (severity) {

@@ -19,7 +19,6 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Build
 import androidx.compose.material.icons.filled.CheckCircle
@@ -39,7 +38,6 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -48,6 +46,7 @@ import com.example.data.NotificationEventEntity
 import com.example.model.AppLanguage
 import com.example.model.LauncherSettings
 import com.example.ui.strings.CockpitStrings
+import com.example.ui.theme.CockpitColors
 import com.example.ui.theme.NumeralFormatter
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.collect
@@ -113,26 +112,31 @@ fun NotificationCenterScreen(
             verticalAlignment = Alignment.CenterVertically
         ) {
             FilterChip(
+                shape = MaterialTheme.shapes.small,
                 selected = filter == NotificationFilter.ALL,
                 onClick = { onFilterChange(NotificationFilter.ALL) },
                 label = { Text(label(settings.language, "الكل", "All", "همه") + " " + counts.all) }
             )
             FilterChip(
+                shape = MaterialTheme.shapes.small,
                 selected = filter == NotificationFilter.ACTIVE,
                 onClick = { onFilterChange(NotificationFilter.ACTIVE) },
                 label = { Text(label(settings.language, "النشطة", "Active", "فعال") + " " + counts.active) }
             )
             FilterChip(
+                shape = MaterialTheme.shapes.small,
                 selected = filter == NotificationFilter.UNREAD,
                 onClick = { onFilterChange(NotificationFilter.UNREAD) },
                 label = { Text(label(settings.language, "غير المقروءة", "Unread", "خوانده‌نشده") + " " + counts.unread) }
             )
             FilterChip(
+                shape = MaterialTheme.shapes.small,
                 selected = filter == NotificationFilter.MAINTENANCE,
                 onClick = { onFilterChange(NotificationFilter.MAINTENANCE) },
                 label = { Text(label(settings.language, "الصيانة", "Maintenance", "سرویس") + " " + counts.maintenance) }
             )
             FilterChip(
+                shape = MaterialTheme.shapes.small,
                 selected = filter == NotificationFilter.HISTORY,
                 onClick = { onFilterChange(NotificationFilter.HISTORY) },
                 leadingIcon = { Icon(Icons.Filled.History, contentDescription = null, modifier = Modifier.size(15.dp)) },
@@ -189,7 +193,7 @@ private fun NotificationEventRow(
     val severityColor = when {
         event.source == "EXPERIMENTAL" -> MaterialTheme.colorScheme.tertiary
         event.severity == "CRITICAL" -> MaterialTheme.colorScheme.error
-        event.severity == "WARNING" -> Color(0xFFD18A19)
+        event.severity == "WARNING" -> CockpitColors.StatusWarning
         else -> MaterialTheme.colorScheme.primary
     }
     val leadingIcon = when {
@@ -202,7 +206,7 @@ private fun NotificationEventRow(
     Surface(
         onClick = onClick,
         modifier = Modifier.fillMaxWidth().testTag("notification_event_" + event.id),
-        shape = RoundedCornerShape(11.dp),
+        shape = MaterialTheme.shapes.medium,
         color = if (unread) MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.30f)
         else MaterialTheme.colorScheme.surface.copy(alpha = 0.78f),
         border = androidx.compose.foundation.BorderStroke(
@@ -217,7 +221,7 @@ private fun NotificationEventRow(
             horizontalArrangement = Arrangement.spacedBy(9.dp)
         ) {
             Box(
-                modifier = Modifier.size(34.dp).clip(RoundedCornerShape(9.dp))
+                modifier = Modifier.size(34.dp).clip(MaterialTheme.shapes.small)
                     .background(severityColor.copy(alpha = 0.12f)),
                 contentAlignment = Alignment.Center
             ) {

@@ -52,26 +52,17 @@ class GaugeVehicleHudThemeIntegrationTest {
     )
 
     @Test
-    fun circularReadoutBackgroundIsReservedForTheDefaultTheme() {
-        val surface = Color(0xFF334455)
-
-        assertEquals(
-            surface.copy(alpha = 0.86f),
-            circularSpeedometerReadoutBackground(
-                profile = CockpitDesignProfile.MIDNIGHT_LUXURY,
-                surface = surface
-            )
-        )
-
+    fun circularReadoutBackgroundIsTransparentAcrossAllFourThemes() {
         listOf(
+            CockpitDesignProfile.MIDNIGHT_LUXURY,
             CockpitDesignProfile.OBSIDIAN_SPORT,
             CockpitDesignProfile.CHAMPAGNE_TITANIUM,
             CockpitDesignProfile.DAYLIGHT_SILVER
         ).forEach { profile ->
             assertEquals(
-                "$profile must not render the square speed readout panel",
+                "$profile must not render a square speed readout panel",
                 Color.Transparent,
-                circularSpeedometerReadoutBackground(profile, surface)
+                circularSpeedometerReadoutBackground(profile)
             )
         }
     }

@@ -52,12 +52,11 @@ import kotlin.math.cos
 import kotlin.math.sin
 
 internal fun circularSpeedometerReadoutBackground(
-    profile: CockpitDesignProfile,
-    surface: Color
-): Color = if (profile == CockpitDesignProfile.MIDNIGHT_LUXURY) {
-    surface.copy(alpha = 0.86f)
-} else {
-    Color.Transparent
+    profile: CockpitDesignProfile
+): Color {
+    // The circular speed digits sit directly over the dial in every theme.
+    // A filled rounded rectangle here becomes the unwanted square under the readout.
+    return Color.Transparent
 }
 
 @Composable
@@ -280,12 +279,7 @@ fun CircularSpeedometer(
             modifier = Modifier
                 .padding(top = valueOffset)
                 .clip(MaterialTheme.shapes.small)
-                .background(
-                    circularSpeedometerReadoutBackground(
-                        profile = profile,
-                        surface = MaterialTheme.colorScheme.surface
-                    )
-                )
+                .background(circularSpeedometerReadoutBackground(profile))
                 .padding(horizontal = 10.dp, vertical = 2.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {

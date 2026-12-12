@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -44,56 +45,63 @@ class TopStatusStripThemeIntegrationTest {
 
     @Test
     fun topStatusActionsKeepTheirRoutesAndBadgesAcrossAllFourThemes() {
-        palettes.forEach { palette ->
-            val settings = LauncherSettings(
-                language = AppLanguage.AR,
-                palette = palette,
-                topBarShowClock = true,
-                topBarShowWifi = true,
-                topBarShowBluetooth = true,
-                topBarShowDiagnostics = true,
-                topBarShowSettings = true,
-                topBarShowFactoryExit = true
-            )
-            val routes = mutableListOf<CockpitRoute>()
-            var notificationOpenCount = 0
+        val initialSettings = LauncherSettings(
+            language = AppLanguage.AR,
+            palette = palettes.first(),
+            topBarShowClock = true,
+            topBarShowWifi = true,
+            topBarShowBluetooth = true,
+            topBarShowDiagnostics = true,
+            topBarShowSettings = true,
+            topBarShowFactoryExit = true
+        )
+        val settingsState = mutableStateOf(initialSettings)
+        val routes = mutableListOf<CockpitRoute>()
+        var notificationOpenCount = 0
 
-            composeTestRule.setContent {
-                QuickCockpitTheme(settings = settings) {
-                    CompositionLocalProvider(
-                        LocalCockpitMetrics provides CockpitViewportMetrics(
-                            widthDp = 634f,
-                            heightDp = 400f
+        composeTestRule.setContent {
+            val settings = settingsState.value
+            QuickCockpitTheme(settings = settings) {
+                CompositionLocalProvider(
+                    LocalCockpitMetrics provides CockpitViewportMetrics(
+                        widthDp = 634f,
+                        heightDp = 400f
+                    )
+                ) {
+                    Box(modifier = Modifier.size(width = 634.dp, height = 54.dp)) {
+                        TopStatusStrip(
+                            currentRoute = CockpitRoute.DASHBOARD,
+                            vehicleState = VehicleState(),
+                            connectivity = ConnectivityState(
+                                wifiEnabled = true,
+                                wifiConnected = true,
+                                bluetoothEnabled = true,
+                                bluetoothConnected = true
+                            ),
+                            mediaState = MediaState(),
+                            settings = settings,
+                            strings = LocalizedStrings.get(AppLanguage.AR),
+                            onToggleWifi = {},
+                            onOpenWifiSettings = {},
+                            onToggleBt = {},
+                            onOpenBtSettings = {},
+                            onNavigate = { routes += it },
+                            onEmergencyExitLongPress = {},
+                            onOpenNotifications = { notificationOpenCount++ },
+                            unreadNotificationCount = 4,
+                            modifier = Modifier.fillMaxWidth()
                         )
-                    ) {
-                        Box(modifier = Modifier.size(width = 634.dp, height = 54.dp)) {
-                            TopStatusStrip(
-                                currentRoute = CockpitRoute.DASHBOARD,
-                                vehicleState = VehicleState(),
-                                connectivity = ConnectivityState(
-                                    wifiEnabled = true,
-                                    wifiConnected = true,
-                                    bluetoothEnabled = true,
-                                    bluetoothConnected = true
-                                ),
-                                mediaState = MediaState(),
-                                settings = settings,
-                                strings = LocalizedStrings.get(AppLanguage.AR),
-                                onToggleWifi = {},
-                                onOpenWifiSettings = {},
-                                onToggleBt = {},
-                                onOpenBtSettings = {},
-                                onNavigate = { routes += it },
-                                onEmergencyExitLongPress = {},
-                                onOpenNotifications = { notificationOpenCount++ },
-                                unreadNotificationCount = 4,
-                                modifier = Modifier.fillMaxWidth()
-                            )
-                        }
                     }
                 }
             }
+        }
 
+        palettes.forEach { palette ->
+            composeTestRule.runOnUiThread {
+                settingsState.value = initialSettings.copy(palette = palette)
+                routes.clear()
+                notificationOpenCount = 0
+            }
             composeTestRule.waitForIdle()
             listOf(
                 "top_status_strip",

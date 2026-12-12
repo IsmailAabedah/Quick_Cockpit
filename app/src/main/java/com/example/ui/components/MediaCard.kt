@@ -23,7 +23,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.OpenInNew
 import androidx.compose.material.icons.filled.BluetoothAudio
@@ -408,9 +407,9 @@ fun MediaTransportDeck(
             modifier = modifier
                 .fillMaxWidth()
                 .height(if (compact) 44.dp else 52.dp)
-                .clip(RoundedCornerShape(13.dp))
+                .clip(MaterialTheme.shapes.medium)
                 .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.34f))
-                .border(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.52f), RoundedCornerShape(13.dp))
+                .border(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.52f), MaterialTheme.shapes.medium)
                 .padding(horizontal = 3.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceEvenly
@@ -494,7 +493,7 @@ private fun MediaArtworkGlyph(
     Box(
         modifier = Modifier
             .size(size)
-            .clip(RoundedCornerShape(15.dp))
+            .clip(MaterialTheme.shapes.large)
             .background(
                 Brush.linearGradient(
                     colors = listOf(
@@ -504,7 +503,7 @@ private fun MediaArtworkGlyph(
                     )
                 )
             )
-            .border(1.dp, Color.White.copy(alpha = 0.24f), RoundedCornerShape(15.dp)),
+            .border(1.dp, Color.White.copy(alpha = 0.24f), MaterialTheme.shapes.large),
         contentAlignment = Alignment.Center
     ) {
         Box(

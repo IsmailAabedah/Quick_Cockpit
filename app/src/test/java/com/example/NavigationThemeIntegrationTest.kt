@@ -1,0 +1,208 @@
+package com.example
+
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.size
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.test.assertExists
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performImeAction
+import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.unit.dp
+import com.example.model.AppCategory
+import com.example.model.AppInfo
+import com.example.model.AppLanguage
+import com.example.model.ConnectivityState
+import com.example.model.LauncherSettings
+import com.example.model.SavedNavigationDestination
+import com.example.model.ThemePalette
+import com.example.ui.components.CockpitViewportMetrics
+import com.example.ui.components.LocalCockpitMetrics
+import com.example.ui.screens.NavigationScreen
+import com.example.ui.screens.ThemeNavQuickCard
+import com.example.ui.strings.LocalizedStrings
+import com.example.ui.theme.QuickCockpitTheme
+import org.junit.Assert.assertEquals
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [36], qualifiers = "land-hdpi-952x600")
+class NavigationThemeIntegrationTest {
+
+    @get:Rule
+    val composeTestRule = createAndroidComposeRule<MainActivity>()
+
+    private val palettes = listOf(
+        ThemePalette.MIDNIGHT_LUXURY,
+        ThemePalette.OBSIDIAN_SPORT,
+        ThemePalette.CHAMPAGNE_TITANIUM,
+        ThemePalette.DAYLIGHT_SILVER
+    )
+
+    private val navigationApp = AppInfo(
+        packageName = "org.rajman.neshan.traffic.tehran.navigator",
+        activityName = "org.rajman.neshan.ui.MainActivity",
+        label = "Neshan",
+        category = AppCategory.NAVIGATION,
+        isSystemApp = false,
+        isFactoryZhongHong = false,
+        isNavigation = true
+    )
+
+    private val connectivity = ConnectivityState(
+        gpsEnabled = true,
+        gpsHasFix = true,
+        gpsSpeedKmh = 35,
+        gpsBearingDeg = 92f,
+        gpsLatitude = 35.7001,
+        gpsLongitude = 51.4001,
+        gpsAccuracyM = 4.5f,
+        networkAvailable = true
+    )
+
+    @Test
+    fun navigationHubSurfacesRenderAcrossAllThemesAndKeepCoreActions() {
+        palettes.forEach { palette ->
+            val settings = LauncherSettings(
+                language = AppLanguage.AR,
+                palette = palette
+            )
+            val saved = SavedNavigationDestination(
+                id = "home",
+                name = "Home",
+                latitude = 35.701,
+                longitude = 51.401,
+                createdAtMs = 1_000L
+            )
+            var preferredLaunchCount = 0
+            var currentLocationLaunchCount = 0
+            var gpsSettingsCount = 0
+            var phoneLinkCount = 0
+            var searchedQuery = ""
+
+            composeTestRule.activity.setContent {
+                QuickCockpitTheme(settings = settings) {
+                    CompositionLocalProvider(
+                        LocalCockpitMetrics provides CockpitViewportMetrics(
+                            widthDp = 634f,
+                            heightDp = 400f
+                        )
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(width = 634.dp, height = 400.dp)
+                                .testTag("navigation_test_viewport")
+                        ) {
+                            NavigationScreen(
+                                navApps = listOf(navigationApp),
+                                savedDestinations = listOf(saved),
+                                connectivity = connectivity,
+                                hasGpsPermission = true,
+                                settings = settings,
+                                strings = LocalizedStrings.get(AppLanguage.AR),
+                                loadAppIcon = { _, _ -> null },
+                                onLaunchPreferredNav = { preferredLaunchCount++ },
+                                onSelectPreferredNav = {},
+                                onLaunchPhoneLink = { phoneLinkCount++ },
+                                onOpenGpsSettings = { gpsSettingsCount++ },
+                                onRequestGpsPermission = {},
+                                onLaunchSearch = { query, _, _ -> searchedQuery = query },
+                                onLaunchCurrentLocation = { currentLocationLaunchCount++ },
+                                onLaunchSavedDestination = { _, _, _ -> },
+                                onSaveCurrentDestination = { _, _, _ -> true },
+                                onDeleteSavedDestination = {},
+                                modifier = Modifier.fillMaxSize()
+                            )
+                        }
+                    }
+                }
+            }
+
+            composeTestRule.waitForIdle()
+            composeTestRule.onNodeWithTag("navigation_test_viewport").assertIsDisplayed()
+            composeTestRule.onNodeWithTag("nav_gps_location_card").assertIsDisplayed()
+            composeTestRule.onNodeWithTag("nav_direction_compass").assertIsDisplayed()
+            composeTestRule.onNodeWithTag("nav_preferred_app_selector").assertIsDisplayed()
+            composeTestRule.onNodeWithTag("nav_hub_launch_btn")
+                .assertIsDisplayed()
+                .performClick()
+            composeTestRule.onNodeWithTag("nav_save_current_location").assertIsDisplayed()
+            composeTestRule.onNodeWithTag("nav_phone_link_button")
+                .assertIsDisplayed()
+                .performClick()
+            composeTestRule.onNodeWithTag("nav_gps_settings_button")
+                .assertIsDisplayed()
+                .performClick()
+            composeTestRule.onNodeWithTag("nav_destination_search")
+                .performTextInput("pharmacy")
+                .performImeAction()
+            composeTestRule.onNodeWithTag("nav_saved_destination_home").assertExists()
+
+            assertEquals("Preferred navigation launch must remain connected for $palette", 1, preferredLaunchCount)
+            assertEquals("Phone-Link launch must remain connected for $palette", 1, phoneLinkCount)
+            assertEquals("GPS settings must remain connected for $palette", 1, gpsSettingsCount)
+            assertEquals("Search text must be forwarded unchanged for $palette", "pharmacy", searchedQuery)
+            assertEquals("Current-location guidance must remain initially available for $palette", 0, currentLocationLaunchCount)
+        }
+    }
+
+    @Test
+    fun dashboardNavigationQuickCardKeepsSeparateLaunchAndHubActionsAcrossAllThemes() {
+        palettes.forEach { palette ->
+            val settings = LauncherSettings(
+                language = AppLanguage.AR,
+                palette = palette
+            )
+            var directLaunchCount = 0
+            var hubOpenCount = 0
+
+            composeTestRule.activity.setContent {
+                QuickCockpitTheme(settings = settings) {
+                    CompositionLocalProvider(
+                        LocalCockpitMetrics provides CockpitViewportMetrics(
+                            widthDp = 634f,
+                            heightDp = 400f
+                        )
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(width = 634.dp, height = 90.dp)
+                                .testTag("navigation_quick_card_test_viewport")
+                        ) {
+                            ThemeNavQuickCard(
+                                preferredNavApp = navigationApp,
+                                gpsHasFix = true,
+                                gpsEnabled = true,
+                                strings = LocalizedStrings.get(AppLanguage.AR),
+                                loadAppIcon = { _, _ -> null },
+                                onLaunchNav = { directLaunchCount++ },
+                                onOpenNavHub = { hubOpenCount++ },
+                                modifier = Modifier.fillMaxSize()
+                            )
+                        }
+                    }
+                }
+            }
+
+            composeTestRule.waitForIdle()
+            composeTestRule.onNodeWithTag("theme_nav_card")
+                .assertIsDisplayed()
+                .performClick()
+            composeTestRule.onNodeWithTag("theme_nav_hub_btn")
+                .assertIsDisplayed()
+                .performClick()
+
+            assertEquals("Quick card must launch the preferred navigation app for $palette", 1, directLaunchCount)
+            assertEquals("Quick card hub action must stay separate for $palette", 1, hubOpenCount)
+        }
+    }
+}

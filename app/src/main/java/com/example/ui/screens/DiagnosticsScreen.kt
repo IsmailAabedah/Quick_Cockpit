@@ -55,6 +55,7 @@ import com.example.model.RawCanFrameDebug
 import com.example.model.SeatbeltState
 import com.example.model.VehicleState
 import com.example.ui.components.CockpitGlassCard
+import com.example.ui.components.CockpitMetricSurface
 import com.example.ui.components.CockpitSectionHeader
 import com.example.ui.components.CockpitStatusPill
 import com.example.ui.components.LocalCockpitMetrics
@@ -149,53 +150,53 @@ fun DiagnosticsScreen(
                         val raw564Text = vehicleState.driverSeatbelt564Raw?.toString() ?: "—"
                         val raw722Text = vehicleState.driverSeatbelt722Raw?.toString() ?: "—"
 
-                        Column(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clip(MaterialTheme.shapes.medium)
-                                .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f))
-                                .border(1.dp, beltColor.copy(alpha = 0.45f), MaterialTheme.shapes.medium)
-                                .padding(if (compact) 8.dp else 10.dp)
-                                .testTag("diag_seatbelt_raw_card"),
-                            verticalArrangement = Arrangement.spacedBy(4.dp)
+                        CockpitMetricSurface(
+                            modifier = Modifier.fillMaxWidth().testTag("diag_seatbelt_raw_card"),
+                            accentColor = beltColor,
+                            contentPadding = if (compact) 8.dp else 10.dp
                         ) {
-                            Row(
+                            Column(
                                 modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
+                                verticalArrangement = Arrangement.spacedBy(4.dp)
                             ) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(
+                                        text = strings.seatbeltRawDiagTitle,
+                                        style = MaterialTheme.typography.labelLarge,
+                                        fontWeight = FontWeight.Bold,
+                                        modifier = Modifier.weight(1f),
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                    CockpitStatusPill(label = beltStateText, color = beltColor)
+                                }
                                 Text(
-                                    text = strings.seatbeltRawDiagTitle,
-                                    style = MaterialTheme.typography.labelLarge,
-                                    fontWeight = FontWeight.Bold,
-                                    modifier = Modifier.weight(1f),
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                                CockpitStatusPill(label = beltStateText, color = beltColor)
-                            }
-                            Text(
-                                text = "CAN 564 [b4.bit4 len1]: $raw564Text • CAN 722 [b2.bit0 len2]: $raw722Text",
-                                fontFamily = FontFamily.Monospace,
-                                style = MaterialTheme.typography.labelMedium,
-                                color = MaterialTheme.colorScheme.onSurface
-                            )
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Text(
-                                    text = "${strings.seatbeltPolarityInvert} (${if (settings.invertSeatbeltPolarity) "1=Buckled" else "0=Buckled"})",
+                                    text = "CAN 564 [b4.bit4 len1]: $raw564Text • CAN 722 [b2.bit0 len2]: $raw722Text",
+                                    fontFamily = FontFamily.Monospace,
                                     style = MaterialTheme.typography.labelMedium,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    modifier = Modifier.weight(1f)
+                                    color = MaterialTheme.colorScheme.onSurface
                                 )
-                                Switch(
-                                    checked = settings.invertSeatbeltPolarity,
-                                    onCheckedChange = onToggleInvertSeatbelt,
-                                    modifier = Modifier.testTag("diag_seatbelt_invert_switch")
-                                )
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(
+                                        text = "${strings.seatbeltPolarityInvert} (${if (settings.invertSeatbeltPolarity) "1=Buckled" else "0=Buckled"})",
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                    Switch(
+                                        checked = settings.invertSeatbeltPolarity,
+                                        onCheckedChange = onToggleInvertSeatbelt,
+                                        modifier = Modifier.testTag("diag_seatbelt_invert_switch")
+                                    )
+                                }
                             }
                         }
                     }
@@ -218,43 +219,44 @@ fun DiagnosticsScreen(
                             AdapterHealth.CIRCUIT_OPEN,
                             AdapterHealth.UNAVAILABLE -> CockpitColors.StatusCritical
                         }
-                        Column(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clip(MaterialTheme.shapes.small)
-                                .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.42f))
-                                .border(1.dp, color.copy(alpha = 0.35f), MaterialTheme.shapes.small)
-                                .padding(8.dp)
+                        CockpitMetricSurface(
+                            modifier = Modifier.fillMaxWidth(),
+                            accentColor = color,
+                            contentPadding = 8.dp
                         ) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
+                            Column(
+                                modifier = Modifier.fillMaxWidth()
                             ) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(
+                                        adapter.name,
+                                        fontWeight = FontWeight.Bold,
+                                        modifier = Modifier.weight(1f),
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                    Text(
+                                        "${adapterHealthLabel(adapter.health, lang)} · ${adapter.confidence.name}",
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = color,
+                                        maxLines = 1
+                                    )
+                                }
                                 Text(
-                                    adapter.name,
-                                    fontWeight = FontWeight.Bold,
-                                    modifier = Modifier.weight(1f),
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
+                                    "${adapter.activeRoute}${if (adapter.details.isNotBlank()) " • ${adapter.details}" else ""}",
+                                    style = MaterialTheme.typography.labelMedium
                                 )
-                                Text(
-                                    "${adapterHealthLabel(adapter.health, lang)} · ${adapter.confidence.name}",
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = color,
-                                    maxLines = 1
-                                )
-                            }
-                            Text(
-                                "${adapter.activeRoute}${if (adapter.details.isNotBlank()) " • ${adapter.details}" else ""}",
-                                style = MaterialTheme.typography.labelMedium
-                            )
-                            adapter.lastError?.let { error ->
-                                Text(
-                                    error,
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = CockpitColors.StatusCritical
-                                )
+                                adapter.lastError?.let { error ->
+                                    Text(
+                                        error,
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = CockpitColors.StatusCritical
+                                    )
+                                }
                             }
                         }
                     }

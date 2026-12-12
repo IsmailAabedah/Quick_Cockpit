@@ -301,12 +301,14 @@ fun TopStatusStrip(
             if (settings.topBarShowWifi) {
                 Box {
                     IconButton(onClick = { showWifiMenu = true }, modifier = Modifier.size(iconBtnSize).testTag("top_wifi_button")) {
-                        Icon(
-                            if (connectivity.wifiEnabled) Icons.Filled.Wifi else Icons.Filled.WifiOff,
-                            contentDescription = strings.wifiSettingsLabel,
-                            tint = if (connectivity.wifiConnected) CockpitColors.StatusGood else if (connectivity.wifiEnabled) MaterialTheme.colorScheme.primary else CockpitColors.StatusMuted,
-                            modifier = Modifier.size(iconSize)
-                        )
+                        CockpitIconContainer(containerSize = iconBtnSize, contentPadding = 6.dp) {
+                            Icon(
+                                if (connectivity.wifiEnabled) Icons.Filled.Wifi else Icons.Filled.WifiOff,
+                                contentDescription = strings.wifiSettingsLabel,
+                                tint = if (connectivity.wifiConnected) CockpitColors.StatusGood else if (connectivity.wifiEnabled) MaterialTheme.colorScheme.primary else CockpitColors.StatusMuted,
+                                modifier = Modifier.size(iconSize)
+                            )
+                        }
                     }
                     DropdownMenu(expanded = showWifiMenu, onDismissRequest = { showWifiMenu = false }) {
                         val wifiStatus = when {
@@ -353,12 +355,18 @@ fun TopStatusStrip(
                         else -> CockpitColors.StatusMuted
                     }
                     IconButton(onClick = { showBtMenu = true }, modifier = Modifier.size(iconBtnSize).testTag("top_bt_button")) {
-                        Icon(
-                            btIcon,
-                            contentDescription = strings.btSettingsBtn,
-                            tint = btTint,
-                            modifier = Modifier.size(iconSize)
-                        )
+                        CockpitIconContainer(
+                            containerSize = iconBtnSize,
+                            highlighted = btConnected,
+                            contentPadding = 6.dp
+                        ) {
+                            Icon(
+                                btIcon,
+                                contentDescription = strings.btSettingsBtn,
+                                tint = btTint,
+                                modifier = Modifier.size(iconSize)
+                            )
+                        }
                     }
                     DropdownMenu(expanded = showBtMenu, onDismissRequest = { showBtMenu = false }) {
                         val devName = connectivity.bluetoothDeviceName.ifBlank { mediaState.btDeviceName }
@@ -396,12 +404,18 @@ fun TopStatusStrip(
                     onClick = { onNavigate(CockpitRoute.DIAGNOSTICS) },
                     modifier = Modifier.size(iconBtnSize).testTag("nav_diagnostics")
                 ) {
-                    Icon(
-                        Icons.Filled.Build,
-                        contentDescription = strings.navDiagnostics,
-                        tint = if (currentRoute == CockpitRoute.DIAGNOSTICS) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.size(iconSize)
-                    )
+                    CockpitIconContainer(
+                        containerSize = iconBtnSize,
+                        highlighted = currentRoute == CockpitRoute.DIAGNOSTICS,
+                        contentPadding = 6.dp
+                    ) {
+                        Icon(
+                            Icons.Filled.Build,
+                            contentDescription = strings.navDiagnostics,
+                            tint = if (currentRoute == CockpitRoute.DIAGNOSTICS) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(iconSize)
+                        )
+                    }
                 }
             }
 
@@ -410,12 +424,18 @@ fun TopStatusStrip(
                     onClick = { onNavigate(CockpitRoute.SETTINGS) },
                     modifier = Modifier.size(iconBtnSize).testTag("nav_settings")
                 ) {
-                    Icon(
-                        Icons.Filled.Settings,
-                        contentDescription = strings.navSettings,
-                        tint = if (currentRoute == CockpitRoute.SETTINGS) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.size(iconSize)
-                    )
+                    CockpitIconContainer(
+                        containerSize = iconBtnSize,
+                        highlighted = currentRoute == CockpitRoute.SETTINGS,
+                        contentPadding = 6.dp
+                    ) {
+                        Icon(
+                            Icons.Filled.Settings,
+                            contentDescription = strings.navSettings,
+                            tint = if (currentRoute == CockpitRoute.SETTINGS) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(iconSize)
+                        )
+                    }
                 }
             }
 
@@ -428,17 +448,22 @@ fun TopStatusStrip(
                     onClick = onOpenNotifications,
                     modifier = Modifier.size(iconBtnSize).testTag("nav_notification_center")
                 ) {
-                    Icon(
-                        Icons.Filled.Notifications,
-                        contentDescription = when (settings.language) {
+                    CockpitIconContainer(
+                        containerSize = iconBtnSize,
+                        highlighted = currentRoute == CockpitRoute.NOTIFICATION_CENTER,
+                        contentPadding = 6.dp
+                    ) {
+                        Icon(
+                            Icons.Filled.Notifications,
+                            contentDescription = when (settings.language) {
                             com.example.model.AppLanguage.AR -> "مركز الإشعارات"
                             com.example.model.AppLanguage.EN -> "Notification center"
                             com.example.model.AppLanguage.FA -> "مرکز اعلان‌ها"
                         },
-                        tint = if (currentRoute == CockpitRoute.NOTIFICATION_CENTER) MaterialTheme.colorScheme.primary
-                        else MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.size(iconSize)
-                    )
+                            tint = if (currentRoute == CockpitRoute.NOTIFICATION_CENTER) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(iconSize)
+                        )
+                    }
                 }
                 if (unreadNotificationCount > 0) {
                     Badge(
@@ -471,12 +496,17 @@ fun TopStatusStrip(
                         },
                     contentAlignment = Alignment.Center
                 ) {
-                    Icon(
-                        Icons.AutoMirrored.Filled.ExitToApp,
-                        contentDescription = strings.emergencyExitHold,
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.size(iconSize)
-                    )
+                    CockpitIconContainer(
+                        containerSize = iconBtnSize,
+                        contentPadding = 6.dp
+                    ) {
+                        Icon(
+                            Icons.AutoMirrored.Filled.ExitToApp,
+                            contentDescription = strings.emergencyExitHold,
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(iconSize)
+                        )
+                    }
                 }
             }
         }

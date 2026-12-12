@@ -133,6 +133,15 @@ class NotificationThemeIntegrationTest {
             }
 
             composeTestRule.waitForIdle()
+            listOf(
+                "notification_filter_all",
+                "notification_filter_active",
+                "notification_filter_unread",
+                "notification_filter_maintenance",
+                "notification_filter_history"
+            ).forEach { filterTag ->
+                composeTestRule.onNodeWithTag(filterTag).assertIsDisplayed()
+            }
             composeTestRule.onNodeWithTag("vehicle_alert_global_banner")
                 .assertIsDisplayed()
                 .performClick()

@@ -114,6 +114,7 @@ class MediaHubThemeIntegrationTest {
 
             composeTestRule.waitForIdle()
             composeTestRule.onNodeWithTag("media_hub_test_viewport").assertIsDisplayed()
+            composeTestRule.onNodeWithTag("radio_factory_button").assertIsDisplayed()
             composeTestRule.onNodeWithTag("radio_frequency_display").assertIsDisplayed()
             composeTestRule.onNodeWithTag("radio_tune_increase_button").performClick()
             assertEquals(

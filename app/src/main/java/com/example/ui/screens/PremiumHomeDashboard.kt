@@ -930,7 +930,7 @@ private fun NavigationTripHomeTile(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(if (compact) 30.dp else 44.dp)
+                    .height(if (compact) 36.dp else 44.dp)
                     .clip(MaterialTheme.shapes.extraSmall)
                     .background(navigationSurface)
                     .clickable { onLaunchNav() }
@@ -990,7 +990,8 @@ private fun NavigationTripHomeTile(
                         lineHeight = if (compact) 13.sp else 15.sp,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.testTag("dashboard_nav_launch_subtitle")
                     )
                 }
                 Box(

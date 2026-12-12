@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableStateOf
@@ -112,11 +113,11 @@ class VehicleAlertCenterLayoutTest {
             QuickCockpitTheme(settings = settings) {
                 CompositionLocalProvider(
                     LocalCockpitMetrics provides CockpitViewportMetrics(
-                        widthDp = 240f,
+                        widthDp = 160f,
                         heightDp = 300f
                     )
                 ) {
-                    Box(modifier = Modifier.size(width = 240.dp, height = 110.dp)) {
+                    Box(modifier = Modifier.size(width = 160.dp, height = 110.dp)) {
                         VehicleAlertCenterHost(
                             activeAlerts = listOf(alert),
                             vehicleState = VehicleState(),
@@ -150,7 +151,7 @@ class VehicleAlertCenterLayoutTest {
 
         composeTestRule.setContent {
             QuickCockpitTheme(settings = settings) {
-                Column(modifier = Modifier.size(width = 400.dp, height = 400.dp)) {
+                Column(modifier = Modifier.requiredSize(width = 400.dp, height = 400.dp)) {
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -184,7 +185,7 @@ class VehicleAlertCenterLayoutTest {
         composeTestRule.waitForIdle()
         val initialMetrics = viewportMetricsText()
         val initialPageHeight = pageViewportHeightDp()
-        assertTrue(initialPageHeight > 320f)
+        assertTrue("The test fixture must begin with more than 320dp of route height; measured $initialPageHeight dp.", initialPageHeight > 320f)
         assertEquals(6f, initialMetrics.second, 0.01f)
         assertEquals(8f, initialMetrics.third, 0.01f)
 
@@ -202,8 +203,8 @@ class VehicleAlertCenterLayoutTest {
         val alertPageHeight = pageViewportHeightDp()
         assertTrue("The banner must consume only its own measured height.", alertPageHeight < initialPageHeight)
         assertEquals(alertPageHeight, alertMetrics.first, 1.2f)
-        assertTrue("Short route viewports must use ultra-compact spacing.", alertMetrics.second <= 3f)
-        assertTrue("Short route viewports must use reduced card padding.", alertMetrics.third <= 5f)
+        assertTrue("Short route viewport (${alertMetrics.first}dp) must use ultra-compact spacing; got ${alertMetrics.second}dp.", alertMetrics.second <= 3f)
+        assertTrue("Short route viewport (${alertMetrics.first}dp) must use reduced card padding; got ${alertMetrics.third}dp.", alertMetrics.third <= 5f)
     }
 
     private fun viewportMetricsText(): Triple<Float, Float, Float> {

@@ -1,19 +1,19 @@
 package com.example.service
 
 import android.content.ComponentName
-import android.provider.Settings
+import android.content.Context
 import android.os.Handler
 import android.os.Looper
+import android.provider.Settings
 import androidx.test.core.app.ApplicationProvider
-import android.content.Context
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
-import org.robolectric.annotation.Config
 import org.robolectric.Shadows
+import org.robolectric.annotation.Config
 import java.util.concurrent.TimeUnit
 
 @RunWith(RobolectricTestRunner::class)
@@ -74,6 +74,60 @@ class FloatingReturnGestureTest {
         assertEquals(FloatingReturnGestureOutcome.NONE, tracker.finish())
     }
 
+
+
+    @Test
+    fun quickTapBeforeLongPressDeadlineRemainsABackTap() {
+        val tracker = FloatingReturnGestureTracker(touchSlopPx = 8f)
+        val scheduler = FloatingReturnLongPressScheduler(
+            Handler(Looper.getMainLooper()),
+            timeoutMs = 500L
+        )
+
+        tracker.begin(100f, 100f)
+        scheduler.schedule { tracker.triggerLongPress() }
+        Shadows.shadowOf(Looper.getMainLooper()).idleFor(250L, TimeUnit.MILLISECONDS)
+        scheduler.cancel()
+
+        assertEquals(FloatingReturnGestureOutcome.TAP, tracker.finish())
+    }
+
+    @Test
+    fun holdingPastTheDeadlineCompletesOnlyTheLongPress() {
+        val tracker = FloatingReturnGestureTracker(touchSlopPx = 8f)
+        val scheduler = FloatingReturnLongPressScheduler(
+            Handler(Looper.getMainLooper()),
+            timeoutMs = 500L
+        )
+        var recognized = false
+
+        tracker.begin(100f, 100f)
+        scheduler.schedule { recognized = tracker.triggerLongPress() }
+        Shadows.shadowOf(Looper.getMainLooper()).idleFor(500L, TimeUnit.MILLISECONDS)
+        scheduler.cancel()
+
+        assertTrue(recognized)
+        assertEquals(FloatingReturnGestureOutcome.LONG_PRESS, tracker.finish())
+    }
+
+    @Test
+    fun draggingCancelsThePendingLongPressDeadline() {
+        val tracker = FloatingReturnGestureTracker(touchSlopPx = 8f)
+        val scheduler = FloatingReturnLongPressScheduler(
+            Handler(Looper.getMainLooper()),
+            timeoutMs = 500L
+        )
+        var longPressRecognized = false
+
+        tracker.begin(100f, 100f)
+        scheduler.schedule { longPressRecognized = tracker.triggerLongPress() }
+        assertTrue(tracker.move(120f, 100f))
+        scheduler.cancel()
+        Shadows.shadowOf(Looper.getMainLooper()).idleFor(600L, TimeUnit.MILLISECONDS)
+
+        assertFalse(longPressRecognized)
+        assertEquals(FloatingReturnGestureOutcome.DRAG, tracker.finish())
+    }
 
     @Test
     fun longPressSchedulerWaitsForTheFullSystemTimeout() {

@@ -312,7 +312,8 @@ fun VehicleDetailsScreen(
                             AppLanguage.FA -> "وضعیت خودرو"
                         },
                         badge = canBadge,
-                        badgeColor = canBadgeColor
+                        badgeColor = canBadgeColor,
+                        modifier = Modifier.testTag("vehicle_status_header")
                     )
                     Spacer(Modifier.height(6.dp))
 
@@ -402,13 +403,13 @@ fun VehicleDetailsScreen(
                             TelemetryGridTile(
                                 label = when (lang) { AppLanguage.AR -> "وضع التشغيل"; AppLanguage.EN -> "Power"; AppLanguage.FA -> "سوئیچ" },
                                 value = pwrLabel,
-                                modifier = Modifier.weight(1f)
+                                modifier = Modifier.weight(1f).testTag("vehicle_status_power_tile")
                             )
                             TelemetryGridTile(
                                 label = when (lang) { AppLanguage.AR -> "المحرك"; AppLanguage.EN -> "Engine"; AppLanguage.FA -> "موتور" },
                                 value = engineLabel,
                                 valueColor = if (vehicleState.engineRunning.value == EngineRunningState.RUNNING && vehicleState.engineRunning.status == SignalStatus.LIVE) CockpitColors.StatusGood else MaterialTheme.colorScheme.onSurface,
-                                modifier = Modifier.weight(1f)
+                                modifier = Modifier.weight(1f).testTag("vehicle_status_engine_tile")
                             )
                         }
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {

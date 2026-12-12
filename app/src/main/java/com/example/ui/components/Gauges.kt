@@ -43,6 +43,7 @@ import com.example.model.SpeedSource
 import com.example.model.SpeedUnit
 import com.example.ui.theme.CockpitColors
 import com.example.ui.theme.CockpitDesignProfile
+import com.example.ui.theme.LocalCockpitDesignTokens
 import com.example.ui.theme.LocalCockpitThemeSpec
 import com.example.ui.theme.DigitalSpeedFontFamily
 import com.example.ui.theme.NumeralFormatter
@@ -110,6 +111,7 @@ fun CircularSpeedometer(
     val surfaceAlt = MaterialTheme.colorScheme.surfaceVariant
     val onSurface = MaterialTheme.colorScheme.onSurface
     val profile = LocalCockpitThemeSpec.current.designProfile
+    val designTokens = LocalCockpitDesignTokens.current
     val dialStartAngle = when (profile) {
         CockpitDesignProfile.MIDNIGHT_LUXURY -> 135f
         CockpitDesignProfile.OBSIDIAN_SPORT -> 120f
@@ -174,7 +176,7 @@ fun CircularSpeedometer(
             }
 
             drawArc(
-                color = surfaceAlt.copy(alpha = 0.48f),
+                color = surfaceAlt.copy(alpha = designTokens.dialTrackAlpha),
                 startAngle = dialStartAngle,
                 sweepAngle = dialSweepAngle,
                 useCenter = false,
@@ -280,7 +282,7 @@ fun CircularSpeedometer(
 
             // Center boss cap behind digital readout pill
             drawCircle(
-                color = primary.copy(alpha = 0.25f),
+                color = primary.copy(alpha = designTokens.dialGlowAlpha),
                 radius = minDim * 0.055f,
                 center = center
             )
@@ -482,7 +484,8 @@ fun MinimalistRingSpeedometer(
     modifier: Modifier = Modifier
 ) {
     val primary = MaterialTheme.colorScheme.primary
-    val trackColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)
+    val designTokens = LocalCockpitDesignTokens.current
+    val trackColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = designTokens.dialTrackAlpha)
     val formatted = NumeralFormatter.formatSpeed(speedKmh, speedUnit, numeralStyle)
     val ratio = ((speedKmh ?: 0).coerceIn(0, 200)) / 200f
     val animRatio by animateFloatAsState(

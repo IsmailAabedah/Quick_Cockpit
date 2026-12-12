@@ -16,6 +16,7 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.dp
 import com.example.model.AppLanguage
 import com.example.model.DashboardLayoutType
@@ -120,6 +121,8 @@ class DashboardThemeIntegrationTest {
         )
         val settingsState = mutableStateOf(initial)
         val previewState = mutableStateOf<DashboardLayoutType?>(null)
+        var navigationLaunchCount = 0
+        var navigationSettingsCount = 0
 
         composeTestRule.activity.setContent {
             val settings = settingsState.value
@@ -165,9 +168,9 @@ class DashboardThemeIntegrationTest {
                                 onNext = {},
                                 onPrev = {},
                                 onOpenFactoryMedia = {},
-                                onLaunchNav = {},
+                                onLaunchNav = { navigationLaunchCount++ },
                                 onLaunchPhoneLink = {},
-                                onNavigate = {},
+                                onNavigate = { navigationSettingsCount++ },
                                 modifier = Modifier.weight(1f).fillMaxWidth()
                             )
                         }
@@ -224,6 +227,12 @@ class DashboardThemeIntegrationTest {
                     composeTestRule.onNodeWithTag("dashboard_trip_distance_metric").assertIsDisplayed()
                     composeTestRule.onNodeWithTag("dashboard_trip_avg_speed_metric").assertIsDisplayed()
                     composeTestRule.onNodeWithTag("dashboard_trip_time_metric").assertIsDisplayed()
+                    if (layout == DashboardLayoutType.LUXURY_COCKPIT) {
+                        composeTestRule.onNodeWithTag("dashboard_nav_launch_row").performClick()
+                        composeTestRule.onNodeWithTag("dashboard_nav_settings_button").performClick()
+                        assertEquals(palettes.indexOf(palette) + 1, navigationLaunchCount)
+                        assertEquals(palettes.indexOf(palette) + 1, navigationSettingsCount)
+                    }
                 } else {
                     assertTrue(
                         composeTestRule.onAllNodesWithTag("dashboard_nav_trip_tile")

@@ -247,9 +247,12 @@ class CockpitUiRedesignTest {
             "dashboard_trip_time_metric"
         )
         requiredTags.forEach { tag ->
-            val itemBottom = composeTestRule.onNodeWithTag(tag, useUnmergedTree = true)
-                .fetchSemanticsNode().boundsInRoot.bottom
-            assertTrue("$tag must remain within the measured dashboard viewport", itemBottom <= viewportBottom + 1f)
+            val itemBounds = composeTestRule.onNodeWithTag(tag, useUnmergedTree = true)
+                .fetchSemanticsNode().boundsInRoot
+            val viewportTop = composeTestRule.onNodeWithTag("dashboard_home_viewport")
+                .fetchSemanticsNode().boundsInRoot.top
+            assertTrue("$tag must remain below the dashboard viewport top", itemBounds.top >= viewportTop - 1f)
+            assertTrue("$tag must remain within the measured dashboard viewport", itemBounds.bottom <= viewportBottom + 1f)
         }
     }
 

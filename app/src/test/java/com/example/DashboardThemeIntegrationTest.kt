@@ -79,6 +79,7 @@ class DashboardThemeIntegrationTest {
             layout = DashboardLayoutType.LUXURY_COCKPIT
         )
         val settingsState = mutableStateOf(initial)
+        val previewState = mutableStateOf<DashboardLayoutType?>(null)
 
         composeTestRule.activity.setContent {
             val settings = settingsState.value
@@ -99,7 +100,7 @@ class DashboardThemeIntegrationTest {
                             mediaState = MediaState(),
                             liveTrip = LiveTripMetrics(),
                             settings = settings,
-                            previewLayout = null,
+                            previewLayout = previewState.value,
                             strings = LocalizedStrings.get(AppLanguage.AR),
                             loadAppIcon = { _, _ -> null },
                             onApplyPreview = {},
@@ -120,6 +121,19 @@ class DashboardThemeIntegrationTest {
         }
 
         palettes.forEach { palette ->
+            composeTestRule.runOnUiThread {
+                settingsState.value = initial.copy(palette = palette)
+                previewState.value = DashboardLayoutType.SPORT_DIGITAL
+            }
+            composeTestRule.waitUntil(timeoutMillis = 5_000L) {
+                Shadows.shadowOf(Looper.getMainLooper()).idle()
+                composeTestRule.onAllNodesWithTag("dashboard_layout_preview_banner")
+                    .fetchSemanticsNodes().isNotEmpty()
+            }
+            composeTestRule.onNodeWithTag("dashboard_layout_preview_banner").assertIsDisplayed()
+            composeTestRule.runOnUiThread { previewState.value = null }
+            composeTestRule.waitForIdle()
+
             layouts.forEach { layout ->
                 composeTestRule.runOnUiThread {
                     settingsState.value = initial.copy(palette = palette, layout = layout)

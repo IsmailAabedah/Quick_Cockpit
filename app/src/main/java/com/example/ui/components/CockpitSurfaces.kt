@@ -230,7 +230,7 @@ fun CockpitGlassCard(
     shape: Shape? = null,
     accentColor: Color? = null,
     highlighted: Boolean = false,
-    contentPadding: Dp = 10.dp,
+    contentPadding: Dp = LocalCockpitMetrics.current.cardPadding,
     applyProfileMinimumContentPadding: Boolean = true,
     content: @Composable ColumnScope.() -> Unit
 ) {
@@ -243,10 +243,11 @@ fun CockpitGlassCard(
     val isDark = surface.luminance() < 0.35f
 
     val tokens = LocalCockpitDesignTokens.current
+    val minimumProfilePadding = if (LocalCockpitMetrics.current.isUltraCompactHeight) 4.dp else 6.dp
     val effectiveContentPadding = if (
         applyProfileMinimumContentPadding && profile == CockpitDesignProfile.MIDNIGHT_LUXURY
     ) {
-        maxOf(contentPadding, 6.dp)
+        maxOf(contentPadding, minimumProfilePadding)
     } else contentPadding
     val cardShape = shape ?: RoundedCornerShape(tokens.shapeMedium)
     val borderColor = when {

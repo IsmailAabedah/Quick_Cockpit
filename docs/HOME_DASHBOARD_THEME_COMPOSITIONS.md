@@ -4,7 +4,7 @@
 
 This phase changes the visual composition of the active `PremiumHomeDashboard` while retaining its existing module composables and data owners. The selected dashboard layout remains an independent setting with six supported presets. A theme must never remove modules, change vehicle data, reinterpret telemetry, or alter a module callback.
 
-The production dashboard receives the height remaining after the launcher top strip and optional global alert banner. Grid cell height is calculated from this measured viewport and the actual sequential item spans. If the viewport is too short for readable controls, the existing internal scroll fallback remains in effect.
+The production dashboard receives the height remaining after the launcher top strip and optional global alert banner. Grid cell height is calculated from this measured viewport, the actual sequential item spans, and the profile's outer display gutters. On the compact head unit, the Luxury Cockpit preset places the combined navigation/trip card in the first row (next to the speed card in Midnight, or the media card in the three-lane profiles); all other modules remain present, and the second row can use the existing internal scroll fallback without clipping the primary navigation/trip values.
 
 ## Theme compositions
 

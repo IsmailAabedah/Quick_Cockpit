@@ -13,7 +13,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ExitToApp
 import androidx.compose.material.icons.filled.CalendarMonth
@@ -265,9 +264,9 @@ internal fun NavigationAppsSection(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(11.dp))
+                        .clip(MaterialTheme.shapes.small)
                         .background(CockpitColors.StatusWarning.copy(alpha = 0.16f))
-                        .border(1.dp, CockpitColors.StatusWarning.copy(alpha = 0.5f), RoundedCornerShape(11.dp))
+                        .border(1.dp, CockpitColors.StatusWarning.copy(alpha = 0.5f), MaterialTheme.shapes.small)
                         .padding(horizontal = 10.dp, vertical = 8.dp),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
@@ -292,7 +291,7 @@ internal fun NavigationAppsSection(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(11.dp))
+                        .clip(MaterialTheme.shapes.small)
                         .background(
                             (if (hasAccessibilityServiceEnabled) CockpitColors.StatusGood else CockpitColors.StatusWarning)
                                 .copy(alpha = 0.12f)
@@ -301,7 +300,7 @@ internal fun NavigationAppsSection(
                             1.dp,
                             (if (hasAccessibilityServiceEnabled) CockpitColors.StatusGood else CockpitColors.StatusWarning)
                                 .copy(alpha = 0.42f),
-                            RoundedCornerShape(11.dp)
+                            MaterialTheme.shapes.small
                         )
                         .padding(horizontal = 10.dp, vertical = 8.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -622,7 +621,7 @@ internal fun VehicleSystemSection(
                     containerColor = CockpitColors.StatusCritical,
                     contentColor = Color.White
                 ),
-                shape = RoundedCornerShape(12.dp),
+                shape = MaterialTheme.shapes.small,
                 modifier = Modifier
                     .fillMaxWidth()
                     .testTag("settings_reset_trigger_btn")
@@ -649,7 +648,7 @@ internal fun VehicleSystemSection(
                     containerColor = CockpitColors.StatusWarning,
                     contentColor = Color(0xFF1F1600)
                 ),
-                shape = RoundedCornerShape(12.dp),
+                shape = MaterialTheme.shapes.small,
                 modifier = Modifier
                     .fillMaxWidth()
                     .testTag("settings_emergency_exit_btn")

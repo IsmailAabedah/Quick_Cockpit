@@ -121,6 +121,12 @@ class MediaHubThemeIntegrationTest {
                 9810,
                 tunedFrequencies.last()
             )
+            composeTestRule.onNodeWithTag("radio_tune_decrease_button").performClick()
+            assertEquals(
+                "FM tuning control must return to its baseline for $palette",
+                9800,
+                tunedFrequencies.last()
+            )
 
             composeTestRule.onNodeWithTag("media_tab_usb").performClick()
             composeTestRule.waitForIdle()

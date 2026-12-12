@@ -28,6 +28,14 @@ import com.example.model.DashboardLayoutType
 import com.example.model.DayNightMode
 import com.example.model.LauncherSettings
 import com.example.model.MediaState
+import com.example.model.MediaSourceType
+import com.example.model.RadioState
+import com.example.model.SignalStatus
+import com.example.model.SignalValue
+import com.example.model.SpeedSource
+import com.example.model.GearPosition
+import com.example.model.EngineRunningState
+import com.example.model.PowerMode
 import com.example.model.ThemePalette
 import com.example.model.VehicleState
 import com.example.model.LiveTripMetrics
@@ -152,6 +160,34 @@ class DashboardThemeIntegrationTest {
         var navigationLaunchCount = 0
         var navigationSettingsCount = 0
         val previewDirectory = dashboardPreviewDirectory()
+        val previewVehicle = VehicleState(
+            speedKmh = SignalValue(value = 48, status = SignalStatus.LIVE, source = "preview"),
+            speedSource = SpeedSource.CAN,
+            gear = SignalValue(value = GearPosition.D, status = SignalStatus.LIVE, source = "preview"),
+            odometerIcmKm = SignalValue(value = 53_342.0, status = SignalStatus.LIVE, source = "preview"),
+            engineRunning = SignalValue(value = EngineRunningState.RUNNING, status = SignalStatus.LIVE, source = "preview"),
+            powerMode = SignalValue(value = PowerMode.IGNITION_ON, status = SignalStatus.LIVE, source = "preview")
+        )
+        val previewMedia = MediaState(
+            activeSource = MediaSourceType.RADIO,
+            title = "",
+            artist = "إذاعة تجريبية",
+            radio = RadioState(
+                isActive = true,
+                band = 0,
+                frequencyRaw = 10_320,
+                stationName = "إذاعة تجريبية",
+                hasSignal = true,
+                isAvailable = true
+            )
+        )
+        val previewTrip = LiveTripMetrics(
+            isActive = true,
+            ignitionElapsedSec = 1_350L,
+            distanceKm = 12.6,
+            averageSpeedKmh = 36.0,
+            maxSpeedKmh = 72
+        )
 
         composeTestRule.activity.setContent {
             val settings = settingsState.value
@@ -185,9 +221,9 @@ class DashboardThemeIntegrationTest {
                                     .testTag("dashboard_test_reserved_alert")
                             )
                             DashboardScreen(
-                                vehicleState = VehicleState(),
-                                mediaState = MediaState(),
-                                liveTrip = LiveTripMetrics(),
+                                vehicleState = previewVehicle,
+                                mediaState = previewMedia,
+                                liveTrip = previewTrip,
                                 settings = settings,
                                 previewLayout = previewState.value,
                                 strings = LocalizedStrings.get(AppLanguage.AR),
@@ -282,10 +318,11 @@ class DashboardThemeIntegrationTest {
                 composeTestRule.onNodeWithTag(navigationTag(layout)).assertIsDisplayed()
 
                 val expectedColumns = if (
-                    palette == ThemePalette.OBSIDIAN_SPORT ||
-                    layout == DashboardLayoutType.SPORT_DIGITAL
-                ) 3 else 2
+                    palette == ThemePalette.MIDNIGHT_LUXURY &&
+                    layout != DashboardLayoutType.SPORT_DIGITAL
+                ) 2 else 3
                 composeTestRule.onNodeWithTag("premium_home_grid_columns_$expectedColumns").assertIsDisplayed()
+                composeTestRule.onNodeWithTag("premium_home_grid_rows_2").assertIsDisplayed()
 
                 if (layout == DashboardLayoutType.LUXURY_COCKPIT ||
                     layout == DashboardLayoutType.INFORMATION_TRIP

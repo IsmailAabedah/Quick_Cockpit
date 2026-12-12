@@ -4,6 +4,7 @@ import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
@@ -71,7 +72,7 @@ class CockpitDesignTokensIntegrationTest {
                         modifier = Modifier.testTag("design_tokens_header")
                     )
                     CockpitGlassCard(
-                        modifier = Modifier.fillMaxSize(fraction = 0.01f)
+                        modifier = Modifier.fillMaxWidth()
                             .height(104.dp)
                             .testTag("design_tokens_card")
                     ) {

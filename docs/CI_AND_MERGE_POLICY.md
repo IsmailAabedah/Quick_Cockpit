@@ -8,9 +8,11 @@
 
 ## Avoid duplicate work
 
-- The full build does not run again on `push` to `main` after a successful PR check. A squash merge keeps the source tree that was validated by the PR workflow, so the second full build is redundant.
-- Do not push changes directly to `main`. A direct push bypasses the automatic pull-request gate; for an exceptional direct change, manually dispatch `Build Android APK` against the exact resulting commit.
+- A push to `main` first runs a lightweight gate: it checks whether the pushed commit is associated with a merged PR and whether that PR's latest `Build APK` check succeeded. If both are true, it skips the duplicate full build.
+- If a direct push is made, no associated merged PR exists, or the PR's latest `Build APK` check is missing or unsuccessful, the push automatically falls back to the full validation workflow. Prefer PR-based changes; direct pushes remain covered by the fallback.
 - The settings and vehicle-sprite diagnostic workflows are manual-only. The normal PR workflow already runs the complete unit-test suite; use the targeted diagnostics only when investigating a relevant failure.
+
+- The post-merge detector uses the GitHub API with read-only permissions. If its lookup fails, it defaults to running the complete build rather than skipping validation.
 
 ## Build cache and artifacts
 

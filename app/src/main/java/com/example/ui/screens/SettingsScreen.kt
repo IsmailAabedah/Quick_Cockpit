@@ -20,7 +20,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.text.BasicTextField
@@ -460,7 +459,7 @@ fun SettingsScreen(
                                     modifier = Modifier
                                         .width(3.dp)
                                         .height(18.dp)
-                                        .clip(RoundedCornerShape(2.dp))
+                                        .clip(CircleShape)
                                         .background(primary)
                                 )
                             }

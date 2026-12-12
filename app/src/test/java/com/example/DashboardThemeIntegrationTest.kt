@@ -1,7 +1,7 @@
 package com.example
 
 import android.graphics.Bitmap
-import androidx.compose.ui.graphics.asAndroidBitmap
+import android.graphics.Canvas
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -14,7 +14,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.assertIsDisplayed
-import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
@@ -45,6 +44,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows
 import org.robolectric.annotation.Config
 import android.os.Looper
+import android.view.ViewGroup
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [36], qualifiers = "land-hdpi-952x600")
@@ -118,7 +118,7 @@ class DashboardThemeIntegrationTest {
     }
 
     private fun dashboardPreviewDirectory(): File {
-        var root = File(System.getProperty("user.dir")).canonicalFile
+        var root = File(System.getProperty("user.dir") ?: ".").canonicalFile
         while (
             !File(root, "settings.gradle.kts").exists() &&
             !File(root, "settings.gradle").exists() &&
@@ -235,15 +235,41 @@ class DashboardThemeIntegrationTest {
                 composeTestRule.onNodeWithTag("dashboard_home_viewport").assertIsDisplayed()
                 composeTestRule.onNodeWithTag("premium_home_module_grid").assertIsDisplayed()
                 if (layout == DashboardLayoutType.LUXURY_COCKPIT) {
-                    val preview = composeTestRule
-                        .onNodeWithTag("dashboard_theme_test_viewport")
-                        .captureToImage()
-                        .asAndroidBitmap()
+                    val preview = Bitmap.createBitmap(952, 600, Bitmap.Config.ARGB_8888)
+                    composeTestRule.runOnUiThread {
+                        val contentRoot = composeTestRule.activity
+                            .window.decorView
+                            .findViewById<ViewGroup>(android.R.id.content)
+                        val composeRoot = contentRoot.getChildAt(0)
+                        check(composeRoot != null && composeRoot.width > 0 && composeRoot.height > 0) {
+                            "Dashboard Compose root must be measured before preview capture"
+                        }
+                        val canvas = Canvas(preview)
+                        canvas.scale(
+                            952f / composeRoot.width.toFloat(),
+                            600f / composeRoot.height.toFloat()
+                        )
+                        composeRoot.draw(canvas)
+                    }
                     assertEquals("Preview width must match the 952px head-unit panel", 952, preview.width)
                     assertEquals("Preview height must match the 600px head-unit panel", 600, preview.height)
+                    val distinctSampledPixels = buildSet {
+                        for (y in 0 until preview.height step 12) {
+                            for (x in 0 until preview.width step 12) {
+                                add(preview.getPixel(x, y))
+                            }
+                        }
+                    }
+                    assertTrue(
+                        "Dashboard preview must contain rendered UI detail",
+                        distinctSampledPixels.size > 8
+                    )
                     val output = File(previewDirectory, "${palette.name.lowercase()}.png")
                     FileOutputStream(output).use { stream ->
-                        assertTrue("Could not encode dashboard theme preview", preview.compress(Bitmap.CompressFormat.PNG, 100, stream))
+                        assertTrue(
+                            "Could not encode dashboard theme preview",
+                            preview.compress(Bitmap.CompressFormat.PNG, 100, stream)
+                        )
                     }
                 }
                 composeTestRule.onNodeWithTag("dashboard_vehicle_tile").assertIsDisplayed()

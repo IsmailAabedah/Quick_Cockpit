@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ExitToApp
 import androidx.compose.material.icons.filled.Bluetooth
@@ -249,9 +248,9 @@ fun TopStatusStrip(
                 Box(
                     modifier = Modifier
                         .testTag("demo_banner")
-                        .clip(RoundedCornerShape(8.dp))
+                        .clip(MaterialTheme.shapes.extraSmall)
                         .background(CockpitColors.StatusWarning.copy(alpha = 0.20f))
-                        .border(1.dp, CockpitColors.StatusWarning.copy(alpha = 0.45f), RoundedCornerShape(8.dp))
+                        .border(1.dp, CockpitColors.StatusWarning.copy(alpha = 0.45f), MaterialTheme.shapes.extraSmall)
                         .padding(horizontal = 6.dp, vertical = 2.dp)
                 ) {
                     Text(
@@ -460,9 +459,9 @@ fun TopStatusStrip(
                 Box(
                     modifier = Modifier
                         .size(iconBtnSize)
-                        .clip(RoundedCornerShape(9.dp))
+                        .clip(MaterialTheme.shapes.small)
                         .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.72f))
-                        .border(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f), RoundedCornerShape(9.dp))
+                        .border(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f), MaterialTheme.shapes.small)
                         .testTag("emergency_exit_rail_button")
                         .pointerInput(Unit) {
                             detectTapGestures(

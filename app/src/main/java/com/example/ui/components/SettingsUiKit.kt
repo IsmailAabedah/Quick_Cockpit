@@ -22,7 +22,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
@@ -339,9 +338,9 @@ fun CockpitModernSlider(
                 fontWeight = FontWeight.Bold,
                 color = accentColor,
                 modifier = Modifier
-                    .clip(RoundedCornerShape(8.dp))
+                    .clip(MaterialTheme.shapes.extraSmall)
                     .background(accentColor.copy(alpha = if (isDark) 0.16f else 0.11f))
-                    .border(1.dp, accentColor.copy(alpha = 0.42f), RoundedCornerShape(8.dp))
+                    .border(1.dp, accentColor.copy(alpha = 0.42f), MaterialTheme.shapes.extraSmall)
                     .padding(horizontal = 9.dp, vertical = 3.dp)
             )
         }
@@ -454,7 +453,7 @@ fun CockpitSwitchRow(
         modifier = modifier
             .fillMaxWidth()
             .alpha(if (enabled) 1f else 0.56f)
-            .clip(RoundedCornerShape(10.dp))
+            .clip(MaterialTheme.shapes.small)
             .clickable(enabled = enabled) { onCheckedChange(!checked) }
             .padding(horizontal = 4.dp, vertical = 4.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
@@ -525,7 +524,7 @@ fun CockpitContrastOutlinedButton(
         onClick = onClick,
         enabled = enabled,
         modifier = modifier,
-        shape = RoundedCornerShape(10.dp),
+        shape = MaterialTheme.shapes.small,
         contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
         colors = ButtonDefaults.outlinedButtonColors(
             containerColor = bgColor,
@@ -580,9 +579,9 @@ fun CockpitModeTile(
 
     Column(
         modifier = modifier
-            .clip(RoundedCornerShape(12.dp))
+            .clip(MaterialTheme.shapes.medium)
             .background(bg)
-            .border(if (selected) 1.5.dp else 1.dp, border, RoundedCornerShape(12.dp))
+            .border(if (selected) 1.5.dp else 1.dp, border, MaterialTheme.shapes.medium)
             .alpha(if (enabled) 1f else 0.56f)
             .clickable(enabled = enabled, onClick = onClick)
             .padding(horizontal = 10.dp, vertical = 8.dp),

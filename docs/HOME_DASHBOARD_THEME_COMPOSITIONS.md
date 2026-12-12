@@ -10,10 +10,10 @@ The production dashboard receives the height remaining after the launcher top st
 
 | Theme | Home-grid composition | Tile treatment |
 |---|---|---|
-| Midnight Luxury | Balanced two-lane arrangement that follows the selected preset | Spacious spacing, layered surfaces and restrained metallic navigation accents |
-| Obsidian Sport | Three-lane instrument-board grid; important wide modules span two or three lanes according to the preset | Tighter gutters, compact speed/vehicle cards, angular icon wells, and a full-width navigation/trip strip on the Luxury and Information & Trip presets |
-| Champagne Titanium | Balanced two-lane layout with more generous gutters | More breathing room around the speed and vehicle modules, warm navigation surface, and individually surfaced trip metrics |
-| Daylight Silver | Clear two-lane layout with restrained spacing | Simplified divider treatment, clean neutral metric wells, and reduced visual density |
+| Midnight Luxury | Balanced two-lane 2×2 composition (three lanes only for Sport Digital) | Spacious layered surfaces, soft metallic accents, and an even visual weight across the four home modules |
+| Obsidian Sport | Three equal instrument lanes; the navigation/trip module becomes a full-width lower strip on the Luxury and Information & Trip presets | Angular panel rhythm, tight gutters, high-contrast controls, and compact instrument styling |
+| Champagne Titanium | Three-lane 2:1 mosaic. On Luxury Cockpit, speed occupies two lanes and vehicle one; media occupies one lane and navigation/trip two. The wide/narrow emphasis adapts to the other five presets. | Warm metallic surfaces, generous internal breathing room, and a balanced alternating wide-module rhythm |
+| Daylight Silver | Three-lane open mosaic with the leading emphasis reversed from Champagne: on Luxury Cockpit, vehicle occupies two lanes and speed one; media one lane and navigation/trip two. Other presets retain the same two-row budget with their own span pattern. | Crisp neutral surfaces, restrained separators, and a clearer distinction between vehicle showcase and telemetry modules |
 
 The six preset module orders remain unchanged:
 - Luxury Cockpit: speed, vehicle, media, navigation + trip.
@@ -39,6 +39,6 @@ The same combined module remains present in the Information & Trip preset. Metri
 
 - Physical test viewport: **952×600 px**, landscape, HDPI; approximately **634.67×400 dp**.
 - Test fixture reserves a top strip and alert-banner height before measuring the dashboard viewport.
-- Robolectric coverage exercises all **4 themes × 6 layouts** in Arabic RTL, checks the profile-specific grid column count, verifies the combined navigation/trip metric values remain composed, and exercises both navigation launch and settings callbacks.
-- Four PNG previews are captured from the same Luxury Cockpit layout and fixture data, one per theme, at the target viewport for direct visual review.
+- Robolectric coverage exercises all **4 themes × 6 layouts** in Arabic RTL, checks the profile-specific grid column count and a two-row fit for every preset, verifies the combined navigation/trip metric values remain composed, and exercises both navigation launch and settings callbacks.
+- Four PNG previews are captured from the same Luxury Cockpit layout using meaningful preview-only speed, gear, odometer, trip and radio values, one per theme, at the target viewport for direct visual review. Preview values never enter production state.
 - CAN parsing, vehicle telemetry semantics, warning thresholds, GPS state, audio/Bluetooth, alerts, service callbacks, and the interactive 3D vehicle renderer remain outside the styling scope.

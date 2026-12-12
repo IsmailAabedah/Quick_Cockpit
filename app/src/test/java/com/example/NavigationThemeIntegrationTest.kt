@@ -7,7 +7,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.test.assertExists
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
@@ -150,10 +149,9 @@ class NavigationThemeIntegrationTest {
             composeTestRule.onNodeWithTag("nav_gps_settings_button")
                 .assertIsDisplayed()
                 .performClick()
-            composeTestRule.onNodeWithTag("nav_destination_search")
-                .performTextInput("pharmacy")
-                .performImeAction()
-            composeTestRule.onNodeWithTag("nav_saved_destination_home").assertExists()
+            composeTestRule.onNodeWithTag("nav_destination_search").performTextInput("pharmacy")
+            composeTestRule.onNodeWithTag("nav_destination_search").performImeAction()
+            composeTestRule.onNodeWithTag("nav_saved_destination_home").assertIsDisplayed()
 
             assertEquals("Preferred navigation launch must remain connected for $palette", 1, preferredLaunchCount)
             assertEquals("Preferred-app selection must remain connected for $palette", navigationApp.packageName, selectedNavigationPackage)

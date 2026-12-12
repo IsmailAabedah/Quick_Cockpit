@@ -336,7 +336,8 @@ fun NavigationScreen(
                         enabled = locationReady,
                         modifier = Modifier
                             .weight(0.95f)
-                            .height(if (compact) 38.dp else 48.dp),
+                            .height(if (compact) 38.dp else 48.dp)
+                            .testTag("nav_current_location_btn"),
                         shape = MaterialTheme.shapes.small,
                         contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 7.dp)
                     ) {
@@ -681,6 +682,7 @@ private fun NavigationAppChoice(
                 MaterialTheme.shapes.small
             )
             .clickable(onClick = onClick)
+            .testTag("nav_app_choice_${app.packageName}")
             .padding(horizontal = 7.dp, vertical = if (compact) 5.dp else 7.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(5.dp)

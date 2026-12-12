@@ -48,6 +48,7 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -1470,6 +1471,7 @@ private fun CompactTripMetric(
                 label,
                 modifier = Modifier.testTag("${semanticTag}_label"),
                 style = MaterialTheme.typography.labelSmall,
+                textAlign = TextAlign.Center,
                 fontSize = if (ultraCompact) 7.sp else if (compact && profile == CockpitDesignProfile.MIDNIGHT_LUXURY) 10.sp else if (compact) 9.sp else 10.sp,
                 lineHeight = if (ultraCompact) 8.sp else if (compact) 12.sp else 14.sp,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,

@@ -145,6 +145,12 @@ fun VehicleAlertCenterHost(
     }
 }
 
+private fun alertSeverityIcon(severity: AlertSeverity) = when (severity) {
+    AlertSeverity.CRITICAL -> Icons.Filled.Error
+    AlertSeverity.WARNING -> Icons.Filled.Warning
+    AlertSeverity.INFO -> Icons.Filled.Info
+}
+
 private fun alertSeverityColor(severity: AlertSeverity): Color = when (severity) {
     AlertSeverity.CRITICAL -> CockpitColors.StatusCritical
     AlertSeverity.WARNING -> CockpitColors.StatusWarning

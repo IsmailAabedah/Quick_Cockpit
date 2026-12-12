@@ -874,18 +874,48 @@ private fun NavigationTripHomeTile(
     modifier: Modifier
 ) {
     val compact = LocalCockpitMetrics.current.isCompactHeight
+    val profile = LocalCockpitThemeSpec.current.designProfile
     val icon = remember(preferredNavApp?.packageName, preferredNavApp?.activityName) {
         preferredNavApp?.let { loadAppIcon(it.packageName, it.activityName) }
     }
     val tripTimeValue = NumeralFormatter.formatDuration(currentTripElapsedSeconds(trip), settings.numeralStyle)
+    val tilePadding = when (profile) {
+        CockpitDesignProfile.MIDNIGHT_LUXURY -> if (compact) 5.dp else 8.dp
+        CockpitDesignProfile.OBSIDIAN_SPORT -> 4.dp
+        CockpitDesignProfile.CHAMPAGNE_TITANIUM -> if (compact) 6.dp else 9.dp
+        CockpitDesignProfile.DAYLIGHT_SILVER -> 6.dp
+    }
+    val sectionSpacing = when (profile) {
+        CockpitDesignProfile.MIDNIGHT_LUXURY -> if (compact) 4.dp else 7.dp
+        CockpitDesignProfile.OBSIDIAN_SPORT -> 3.dp
+        CockpitDesignProfile.CHAMPAGNE_TITANIUM -> if (compact) 5.dp else 8.dp
+        CockpitDesignProfile.DAYLIGHT_SILVER -> if (compact) 4.dp else 6.dp
+    }
+    val navigationSurface = when (profile) {
+        CockpitDesignProfile.MIDNIGHT_LUXURY ->
+            MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.38f)
+        CockpitDesignProfile.OBSIDIAN_SPORT ->
+            MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.52f)
+        CockpitDesignProfile.CHAMPAGNE_TITANIUM ->
+            MaterialTheme.colorScheme.secondary.copy(alpha = 0.12f)
+        CockpitDesignProfile.DAYLIGHT_SILVER ->
+            MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.24f)
+    }
+    val metricRowHeight = when (profile) {
+        CockpitDesignProfile.MIDNIGHT_LUXURY -> if (compact) 34.dp else 44.dp
+        CockpitDesignProfile.OBSIDIAN_SPORT -> if (compact) 32.dp else 40.dp
+        CockpitDesignProfile.CHAMPAGNE_TITANIUM -> if (compact) 36.dp else 46.dp
+        CockpitDesignProfile.DAYLIGHT_SILVER -> if (compact) 34.dp else 42.dp
+    }
+
     CockpitGlassCard(
         modifier = modifier.testTag("theme_nav_card"),
         accentColor = MaterialTheme.colorScheme.secondary,
-        contentPadding = if (compact) 4.dp else 7.dp
+        contentPadding = tilePadding
     ) {
         Column(
             modifier = Modifier.fillMaxSize().testTag("dashboard_nav_trip_tile"),
-            verticalArrangement = Arrangement.spacedBy(if (compact) 3.dp else 7.dp)
+            verticalArrangement = Arrangement.spacedBy(sectionSpacing)
         ) {
             CockpitSectionHeader(
                 title = when (settings.language) {
@@ -901,32 +931,35 @@ private fun NavigationTripHomeTile(
                     .fillMaxWidth()
                     .height(if (compact) 30.dp else 44.dp)
                     .clip(MaterialTheme.shapes.extraSmall)
+                    .background(navigationSurface)
                     .clickable { onLaunchNav() }
-                    .padding(horizontal = 2.dp, vertical = if (compact) 0.dp else 1.dp),
+                    .padding(horizontal = if (profile == CockpitDesignProfile.OBSIDIAN_SPORT) 4.dp else 6.dp),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                horizontalArrangement = Arrangement.spacedBy(if (compact) 6.dp else 8.dp)
             ) {
-                val iconBoxSize = if (compact) 26.dp else 34.dp
-                if (icon != null) {
-                    Image(
-                        bitmap = icon.asImageBitmap(),
-                        contentDescription = preferredNavApp?.label,
-                        contentScale = ContentScale.Fit,
-                        modifier = Modifier.size(iconBoxSize).clip(MaterialTheme.shapes.extraSmall)
-                    )
-                } else {
-                    Box(
-                        modifier = Modifier
-                            .size(iconBoxSize)
-                            .clip(MaterialTheme.shapes.extraSmall)
-                            .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.16f)),
-                        contentAlignment = Alignment.Center
-                    ) {
+                val iconBoxSize = when (profile) {
+                    CockpitDesignProfile.MIDNIGHT_LUXURY -> if (compact) 26.dp else 34.dp
+                    CockpitDesignProfile.OBSIDIAN_SPORT -> if (compact) 24.dp else 30.dp
+                    CockpitDesignProfile.CHAMPAGNE_TITANIUM -> if (compact) 28.dp else 36.dp
+                    CockpitDesignProfile.DAYLIGHT_SILVER -> if (compact) 26.dp else 32.dp
+                }
+                CockpitIconContainer(
+                    containerSize = iconBoxSize,
+                    contentPadding = if (compact) 2.dp else 3.dp
+                ) {
+                    if (icon != null) {
+                        Image(
+                            bitmap = icon.asImageBitmap(),
+                            contentDescription = preferredNavApp?.label,
+                            contentScale = ContentScale.Fit,
+                            modifier = Modifier.fillMaxSize()
+                        )
+                    } else {
                         Icon(
                             Icons.Filled.Navigation,
                             null,
                             tint = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.size(if (compact) 16.dp else 20.dp)
+                            modifier = Modifier.fillMaxSize()
                         )
                     }
                 }
@@ -981,26 +1014,40 @@ private fun NavigationTripHomeTile(
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(1.dp)
-                    .background(
-                        Brush.horizontalGradient(
-                            colors = listOf(
-                                Color.Transparent,
-                                MaterialTheme.colorScheme.secondary.copy(alpha = 0.58f),
-                                MaterialTheme.colorScheme.onSurface.copy(alpha = 0.14f),
-                                MaterialTheme.colorScheme.secondary.copy(alpha = 0.58f),
-                                Color.Transparent
-                            )
-                        )
-                    )
                     .testTag("dashboard_nav_trip_divider")
-            )
+            ) {
+                when (profile) {
+                    CockpitDesignProfile.CHAMPAGNE_TITANIUM,
+                    CockpitDesignProfile.DAYLIGHT_SILVER -> CockpitSeparator()
+                    CockpitDesignProfile.MIDNIGHT_LUXURY,
+                    CockpitDesignProfile.OBSIDIAN_SPORT -> Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(1.dp)
+                            .background(
+                                Brush.horizontalGradient(
+                                    colors = listOf(
+                                        Color.Transparent,
+                                        MaterialTheme.colorScheme.secondary.copy(
+                                            alpha = if (profile == CockpitDesignProfile.OBSIDIAN_SPORT) 0.72f else 0.58f
+                                        ),
+                                        MaterialTheme.colorScheme.onSurface.copy(alpha = 0.14f),
+                                        MaterialTheme.colorScheme.secondary.copy(
+                                            alpha = if (profile == CockpitDesignProfile.OBSIDIAN_SPORT) 0.72f else 0.58f
+                                        ),
+                                        Color.Transparent
+                                    )
+                                )
+                            )
+                    )
+                }
+            }
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(if (compact) 34.dp else 44.dp)
+                    .height(metricRowHeight)
                     .testTag("dashboard_trip_metrics_row"),
-                horizontalArrangement = Arrangement.spacedBy(5.dp)
+                horizontalArrangement = Arrangement.spacedBy(if (profile == CockpitDesignProfile.OBSIDIAN_SPORT) 3.dp else 5.dp)
             ) {
                 CompactTripMetric(
                     label = strings.tripDistance,
@@ -1044,43 +1091,51 @@ private fun CompactTripMetric(
     compact: Boolean = false,
     modifier: Modifier = Modifier
 ) {
-    Column(
-        modifier = modifier
-            .clip(MaterialTheme.shapes.extraSmall)
-            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.38f))
-            .padding(horizontal = 5.dp, vertical = if (compact) 2.dp else 3.dp)
-            .testTag(semanticTag),
-        verticalArrangement = Arrangement.Center
+    val profile = LocalCockpitThemeSpec.current.designProfile
+    CockpitMetricSurface(
+        modifier = modifier.testTag(semanticTag),
+        accentColor = when (profile) {
+            CockpitDesignProfile.MIDNIGHT_LUXURY -> MaterialTheme.colorScheme.secondary
+            CockpitDesignProfile.OBSIDIAN_SPORT -> MaterialTheme.colorScheme.primary
+            CockpitDesignProfile.CHAMPAGNE_TITANIUM -> MaterialTheme.colorScheme.secondary
+            CockpitDesignProfile.DAYLIGHT_SILVER -> MaterialTheme.colorScheme.primary
+        },
+        contentPadding = if (compact) 2.dp else 4.dp
     ) {
-        Text(
-            label,
-            style = MaterialTheme.typography.labelSmall,
-            fontSize = if (compact) 9.sp else 10.sp,
-            lineHeight = if (compact) 12.sp else 14.sp,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis
-        )
-        Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+        Column(
+            modifier = Modifier.fillMaxSize().padding(horizontal = if (compact) 2.dp else 4.dp),
+            verticalArrangement = Arrangement.Center
+        ) {
             Text(
-                value,
-                style = MaterialTheme.typography.titleSmall,
-                fontSize = if (compact) 13.sp else 14.sp,
-                lineHeight = if (compact) 16.sp else 18.sp,
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.onSurface,
+                label,
+                style = MaterialTheme.typography.labelSmall,
+                fontSize = if (compact) 9.sp else 10.sp,
+                lineHeight = if (compact) 12.sp else 14.sp,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1,
-                softWrap = false
+                overflow = TextOverflow.Ellipsis
             )
-            if (suffix != null) {
+            Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(
-                    suffix,
-                    style = MaterialTheme.typography.labelSmall,
-                    fontSize = if (compact) 9.sp else 10.sp,
-                    lineHeight = if (compact) 12.sp else 14.sp,
-                    color = MaterialTheme.colorScheme.primary,
-                    maxLines = 1
+                    value,
+                    style = MaterialTheme.typography.titleSmall,
+                    fontSize = if (compact) 13.sp else 14.sp,
+                    lineHeight = if (compact) 16.sp else 18.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 1,
+                    softWrap = false
                 )
+                if (suffix != null) {
+                    Text(
+                        suffix,
+                        style = MaterialTheme.typography.labelSmall,
+                        fontSize = if (compact) 9.sp else 10.sp,
+                        lineHeight = if (compact) 12.sp else 14.sp,
+                        color = MaterialTheme.colorScheme.primary,
+                        maxLines = 1
+                    )
+                }
             }
         }
     }
@@ -1092,15 +1147,31 @@ private fun TripFooterMetric(
     value: String,
     modifier: Modifier = Modifier
 ) {
-    Column(
-        modifier = modifier
-            .clip(MaterialTheme.shapes.extraSmall)
-            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.38f))
-            .padding(horizontal = 7.dp, vertical = 4.dp),
-        verticalArrangement = Arrangement.Center
+    CockpitMetricSurface(
+        modifier = modifier,
+        accentColor = MaterialTheme.colorScheme.secondary,
+        contentPadding = 3.dp
     ) {
-        Text(label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        Text(value, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface, maxLines = 1, softWrap = false)
+        Column(
+            modifier = Modifier.fillMaxSize().padding(horizontal = 3.dp),
+            verticalArrangement = Arrangement.Center
+        ) {
+            Text(
+                label,
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            Text(
+                value,
+                style = MaterialTheme.typography.labelMedium,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onSurface,
+                maxLines = 1,
+                softWrap = false
+            )
+        }
     }
 }
 
@@ -1111,18 +1182,39 @@ private fun TripMetric(
     suffix: String,
     modifier: Modifier = Modifier
 ) {
-    Column(
-        modifier = modifier
-            .clip(MaterialTheme.shapes.small)
-            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.42f))
-            .padding(horizontal = 7.dp, vertical = 6.dp),
-        horizontalAlignment = Alignment.Start,
-        verticalArrangement = Arrangement.Center
+    CockpitMetricSurface(
+        modifier = modifier,
+        accentColor = MaterialTheme.colorScheme.secondary,
+        contentPadding = 5.dp
     ) {
-        Text(label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
-            Text(value, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface, maxLines = 1, softWrap = false)
-            Text(suffix, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary, maxLines = 1)
+        Column(
+            modifier = Modifier.fillMaxSize().padding(horizontal = 4.dp),
+            horizontalAlignment = Alignment.Start,
+            verticalArrangement = Arrangement.Center
+        ) {
+            Text(
+                label,
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                Text(
+                    value,
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 1,
+                    softWrap = false
+                )
+                Text(
+                    suffix,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.primary,
+                    maxLines = 1
+                )
+            }
         }
     }
 }

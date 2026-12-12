@@ -1,0 +1,140 @@
+package com.example
+
+import androidx.activity.compose.setContent
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.size
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.unit.dp
+import com.example.media.PhoneDataStatus
+import com.example.media.PhoneProbeSummary
+import com.example.model.AppLanguage
+import com.example.model.BluetoothConnectionStatus
+import com.example.model.LauncherSettings
+import com.example.model.MediaState
+import com.example.model.ThemePalette
+import com.example.ui.components.CockpitViewportMetrics
+import com.example.ui.components.LocalCockpitMetrics
+import com.example.ui.screens.PhoneScreen
+import com.example.ui.theme.QuickCockpitTheme
+import org.junit.Assert.assertEquals
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [36], qualifiers = "land-hdpi-952x600")
+class PhoneScreenThemeIntegrationTest {
+
+    @get:Rule
+    val composeTestRule = createAndroidComposeRule<MainActivity>()
+
+    private val palettes = listOf(
+        ThemePalette.MIDNIGHT_LUXURY,
+        ThemePalette.OBSIDIAN_SPORT,
+        ThemePalette.CHAMPAGNE_TITANIUM,
+        ThemePalette.DAYLIGHT_SILVER
+    )
+
+    @Test
+    fun phoneDialerAndFavoriteEditorRemainUsableAcrossAllThemes() {
+        palettes.forEach { palette ->
+            val settings = LauncherSettings(
+                language = AppLanguage.AR,
+                palette = palette
+            )
+            var bluetoothSettingsOpenCount = 0
+            val addedFavorites = mutableListOf<Pair<String, String>>()
+            val probe = PhoneProbeSummary(
+                phoneConnected = false,
+                connectionStatus = BluetoothConnectionStatus.DISCONNECTED,
+                phoneAddressAvailable = false,
+                contactsStatus = PhoneDataStatus.DISCONNECTED,
+                callLogStatus = PhoneDataStatus.DISCONNECTED
+            )
+
+            composeTestRule.activity.setContent {
+                QuickCockpitTheme(settings = settings) {
+                    CompositionLocalProvider(
+                        LocalCockpitMetrics provides CockpitViewportMetrics(
+                            widthDp = 634f,
+                            heightDp = 400f
+                        )
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(width = 634.dp, height = 400.dp)
+                                .testTag("phone_theme_test_viewport")
+                        ) {
+                            PhoneScreen(
+                                mediaState = MediaState(),
+                                probeSummary = probe,
+                                favorites = emptyList(),
+                                settings = settings,
+                                directControlAvailable = false,
+                                directControlProbeComplete = false,
+                                replaceLeadingPlusWith00 = false,
+                                callStartedAtElapsedMs = null,
+                                onPlusModeChange = {},
+                                onOpenFactoryBtDialer = {},
+                                onOpenFactoryBtSettings = { bluetoothSettingsOpenCount++ },
+                                onLaunchPhoneLink = {},
+                                onDialNumber = { _, _ -> },
+                                onCallCommand = {},
+                                onAddFavorite = { name, number -> addedFavorites += name to number },
+                                onUpdateFavorite = { _, _, _ -> },
+                                onDeleteFavorite = { _ -> },
+                                onRefreshPhoneData = {},
+                                modifier = Modifier.fillMaxSize()
+                            )
+                        }
+                    }
+                }
+            }
+
+            composeTestRule.waitForIdle()
+            composeTestRule.onNodeWithTag("phone_theme_test_viewport").assertIsDisplayed()
+            composeTestRule.onNodeWithTag("phone_number_display").assertIsDisplayed()
+            composeTestRule.onNodeWithTag("phone_key_0_0").assertIsNotEnabled()
+
+            composeTestRule.onNodeWithTag("phone_bt_settings").performClick()
+            assertEquals(
+                "Bluetooth recovery shortcut must remain active for $palette",
+                1,
+                bluetoothSettingsOpenCount
+            )
+
+            composeTestRule.onNodeWithTag("phone_tab_favorites").performClick()
+            composeTestRule.waitForIdle()
+            composeTestRule.onNodeWithTag("phone_favorite_open_add").assertIsDisplayed()
+            composeTestRule.onNodeWithTag("phone_favorite_open_add").performClick()
+            composeTestRule.waitForIdle()
+
+            composeTestRule.onNodeWithTag("phone_favorite_name").performTextInput("Test Contact")
+            composeTestRule.onNodeWithTag("phone_favorite_number").performTextInput("09123456789")
+            composeTestRule.onNodeWithTag("phone_favorite_add").performClick()
+            composeTestRule.waitForIdle()
+
+            assertEquals(
+                "Favorite save callback must remain connected for $palette",
+                listOf("Test Contact" to "09123456789"),
+                addedFavorites
+            )
+
+            // PhoneScreen retains its selected library tab across setContent calls.
+            // Restore the default tab so each palette is exercised from the same state.
+            composeTestRule.onNodeWithTag("phone_tab_contacts").performClick()
+            composeTestRule.waitForIdle()
+        }
+    }
+}

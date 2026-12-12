@@ -81,3 +81,11 @@ jobs:
           path: app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
           retention-days: 14
+
+      - name: Upload dashboard theme preview images
+        uses: actions/upload-artifact@v7
+        with:
+          name: quick-cockpit-dashboard-theme-previews
+          path: app/build/reports/cockpit-theme-previews/*.png
+          if-no-files-found: error
+          retention-days: 14

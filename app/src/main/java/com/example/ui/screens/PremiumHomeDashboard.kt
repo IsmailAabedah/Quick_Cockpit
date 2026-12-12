@@ -68,6 +68,9 @@ import com.example.model.TpmsWheelState
 import com.example.model.VehicleState
 import com.example.ui.components.AdaptiveSpeedometer
 import com.example.ui.components.CockpitGlassCard
+import com.example.ui.components.CockpitIconContainer
+import com.example.ui.components.CockpitMetricSurface
+import com.example.ui.components.CockpitSeparator
 import com.example.ui.components.CockpitSectionHeader
 import com.example.ui.components.GearSelectorStrip
 import com.example.ui.components.LocalCockpitMetrics
@@ -77,10 +80,40 @@ import com.example.ui.components.hasLowOrAlertTire
 import com.example.ui.strings.CockpitStrings
 import com.example.ui.theme.CockpitColors
 import com.example.ui.theme.DigitalSpeedFontFamily
+import com.example.ui.theme.CockpitDesignProfile
+import com.example.ui.theme.LocalCockpitThemeSpec
 import com.example.ui.theme.NumeralFormatter
 import java.util.Locale
 
 private val DEFAULT_HOME_MODULES = listOf("speed", "vehicle", "media", "navigation", "sensors", "trip")
+
+/**
+ * Simulates LazyVerticalGrid's sequential span packing so tile height is
+ * derived from the rows that will actually be laid out, not from item count.
+ */
+internal fun calculateHomeDashboardRowCount(
+    modules: List<String>,
+    columns: Int,
+    spans: Map<String, Int>
+): Int {
+    val columnCount = columns.coerceAtLeast(1)
+    var rows = 0
+    var occupiedColumns = 0
+    modules.forEach { module ->
+        val span = (spans[module] ?: 1).coerceIn(1, columnCount)
+        if (occupiedColumns + span > columnCount) {
+            rows++
+            occupiedColumns = 0
+        }
+        occupiedColumns += span
+        if (occupiedColumns == columnCount) {
+            rows++
+            occupiedColumns = 0
+        }
+    }
+    if (occupiedColumns > 0) rows++
+    return rows.coerceAtLeast(1)
+}
 
 @Composable
 internal fun PremiumHomeDashboard(
@@ -105,8 +138,10 @@ internal fun PremiumHomeDashboard(
     layoutType: DashboardLayoutType = DashboardLayoutType.LUXURY_COCKPIT
 ) {
     val metrics = LocalCockpitMetrics.current
+    val profile = LocalCockpitThemeSpec.current.designProfile
     val isCustom = settings.homeCustomLayoutEnabled && layoutType == DashboardLayoutType.LUXURY_COCKPIT
-    // Each preset is a distinct composition, not just a different palette.
+    // Preset order remains owned by the selected dashboard layout; theme profiles
+    // only change the visual composition and never remove or reorder vehicle modules.
     val presetModules = when (layoutType) {
         DashboardLayoutType.SPORT_DIGITAL -> listOf("speed", "vehicle", "media", "navigation")
         DashboardLayoutType.LUXURY_COCKPIT -> listOf("speed", "vehicle", "media", "navigation_trip")
@@ -123,6 +158,29 @@ internal fun PremiumHomeDashboard(
         // Preset themes stay complete; only the custom editor controls per-module visibility.
         unique.ifEmpty { listOf("speed") }
     }
+    // The compact head-unit viewport cannot show both dashboard rows at full height
+    // when a tall navigation/trip tile is placed in row two. Put that combined card
+    // in the first row while preserving all preset modules and their relative order.
+    val displayModuleOrder = remember(moduleOrder, isCustom, layoutType, profile, metrics.isCompactHeadUnit) {
+        if (isCustom || !metrics.isCompactHeadUnit || layoutType != DashboardLayoutType.LUXURY_COCKPIT) {
+            moduleOrder
+        } else {
+            when (profile) {
+                CockpitDesignProfile.MIDNIGHT_LUXURY -> moduleOrder.toMutableList().apply {
+                    val navigationTripIndex = indexOf("navigation_trip")
+                    if (navigationTripIndex >= 0) {
+                        val navigationTrip = removeAt(navigationTripIndex)
+                        add(1.coerceAtMost(size), navigationTrip)
+                    }
+                }
+                CockpitDesignProfile.OBSIDIAN_SPORT,
+                CockpitDesignProfile.CHAMPAGNE_TITANIUM,
+                CockpitDesignProfile.DAYLIGHT_SILVER ->
+                    listOf("media", "navigation_trip") +
+                        moduleOrder.filter { it != "media" && it != "navigation_trip" }
+            }
+        }
+    }
 
     BoxWithConstraints(
         modifier = Modifier
@@ -138,34 +196,100 @@ internal fun PremiumHomeDashboard(
                 moduleOrder.size == 4 -> 2
                 else -> 3
             }
+        } else if (
+            profile == CockpitDesignProfile.MIDNIGHT_LUXURY &&
+            layoutType != DashboardLayoutType.SPORT_DIGITAL
+        ) {
+            // Midnight keeps the classic balanced two-lane luxury layout.
+            2
         } else {
-            when (layoutType) {
-                DashboardLayoutType.LUXURY_COCKPIT,
-                DashboardLayoutType.INFORMATION_TRIP,
-                DashboardLayoutType.CLASSIC_AUTOMOTIVE,
-                DashboardLayoutType.MINIMAL_DRIVE,
-                DashboardLayoutType.WIDE_MEDIA -> 2
-                DashboardLayoutType.SPORT_DIGITAL -> 3
+            // The remaining profiles use a three-lane canvas, but each has its
+            // own span rhythm so the visual hierarchy is not just a color change.
+            3
+        }
+
+        val profileSpans = if (isCustom) {
+            emptyMap()
+        } else if (
+            metrics.isCompactHeadUnit &&
+            layoutType == DashboardLayoutType.LUXURY_COCKPIT &&
+            profile == CockpitDesignProfile.OBSIDIAN_SPORT
+        ) {
+            // Compact Sport gives the first-row navigation/trip card two lanes;
+            // the vehicle tile fills the final lane pair on row two.
+            mapOf("navigation_trip" to 2, "vehicle" to 2)
+        } else {
+            when (profile) {
+                CockpitDesignProfile.MIDNIGHT_LUXURY -> when (layoutType) {
+                    DashboardLayoutType.SPORT_DIGITAL -> mapOf("speed" to 2, "media" to 2)
+                    DashboardLayoutType.INFORMATION_TRIP -> mapOf("navigation_trip" to 2)
+                    DashboardLayoutType.WIDE_MEDIA -> mapOf("media" to 2)
+                    else -> emptyMap()
+                }
+                CockpitDesignProfile.OBSIDIAN_SPORT -> when (layoutType) {
+                    DashboardLayoutType.LUXURY_COCKPIT -> mapOf("navigation_trip" to 3)
+                    DashboardLayoutType.SPORT_DIGITAL -> mapOf("speed" to 2, "media" to 2)
+                    DashboardLayoutType.CLASSIC_AUTOMOTIVE -> mapOf("media" to 2)
+                    DashboardLayoutType.MINIMAL_DRIVE -> mapOf("media" to 2)
+                    DashboardLayoutType.INFORMATION_TRIP -> mapOf("navigation_trip" to 3)
+                    DashboardLayoutType.WIDE_MEDIA -> mapOf("media" to 3)
+                }
+                CockpitDesignProfile.CHAMPAGNE_TITANIUM -> when (layoutType) {
+                    // Warm, balanced 2:1 split: speed leads, then the trip module.
+                    DashboardLayoutType.LUXURY_COCKPIT ->
+                        mapOf("speed" to 2, "navigation_trip" to 2)
+                    DashboardLayoutType.SPORT_DIGITAL ->
+                        mapOf("vehicle" to 2, "media" to 2)
+                    DashboardLayoutType.CLASSIC_AUTOMOTIVE ->
+                        mapOf("vehicle" to 2, "navigation" to 2)
+                    DashboardLayoutType.MINIMAL_DRIVE ->
+                        mapOf("navigation" to 2, "vehicle" to 2)
+                    DashboardLayoutType.INFORMATION_TRIP ->
+                        mapOf("navigation_trip" to 2, "media" to 3)
+                    DashboardLayoutType.WIDE_MEDIA ->
+                        mapOf("media" to 2, "navigation" to 3)
+                }
+                CockpitDesignProfile.DAYLIGHT_SILVER -> when (layoutType) {
+                    // Open, daylight hierarchy reverses the lead tile from Champagne.
+                    DashboardLayoutType.LUXURY_COCKPIT ->
+                        mapOf("vehicle" to 2, "navigation_trip" to 2)
+                    DashboardLayoutType.SPORT_DIGITAL ->
+                        mapOf("speed" to 2, "navigation" to 2)
+                    DashboardLayoutType.CLASSIC_AUTOMOTIVE ->
+                        mapOf("speed" to 2, "media" to 2)
+                    DashboardLayoutType.MINIMAL_DRIVE ->
+                        mapOf("speed" to 2, "media" to 2)
+                    DashboardLayoutType.INFORMATION_TRIP ->
+                        mapOf("navigation_trip" to 2, "media" to 3)
+                    DashboardLayoutType.WIDE_MEDIA ->
+                        mapOf("media" to 3, "navigation" to 2)
+                }
             }
         }
-        val doubleWidthModules = if (isCustom) emptySet() else when (layoutType) {
-            DashboardLayoutType.SPORT_DIGITAL -> setOf("speed", "media")
-            DashboardLayoutType.INFORMATION_TRIP -> setOf("navigation_trip")
-            DashboardLayoutType.WIDE_MEDIA -> setOf("media")
-            else -> emptySet()
+        val moduleSpans = displayModuleOrder.associateWith { module ->
+            profileSpans[module]
+                ?: if (isCustom && displayModuleOrder.size == 5 && module == displayModuleOrder.last()) 2
+                else 1
         }
-        val rowCount = when (layoutType) {
-            DashboardLayoutType.SPORT_DIGITAL,
-            DashboardLayoutType.INFORMATION_TRIP,
-            DashboardLayoutType.WIDE_MEDIA -> 2
-            else -> (moduleOrder.size + columns - 1) / columns
+        val rowCount = calculateHomeDashboardRowCount(displayModuleOrder, columns, moduleSpans)
+        val gridGap = if (isCustom) {
+            metrics.sectionGap
+        } else {
+            when (profile) {
+                CockpitDesignProfile.MIDNIGHT_LUXURY -> metrics.sectionGap
+                CockpitDesignProfile.OBSIDIAN_SPORT -> maxOf(4.dp, metrics.sectionGap * 0.80f)
+                CockpitDesignProfile.CHAMPAGNE_TITANIUM -> metrics.sectionGap * 1.12f
+                CockpitDesignProfile.DAYLIGHT_SILVER -> metrics.sectionGap * 0.92f
+            }
         }
-        val gridGaps = ((rowCount - 1).coerceAtLeast(0) * metrics.sectionGap.value).dp
+        val gridGaps = ((rowCount - 1).coerceAtLeast(0) * gridGap.value).dp
+        val gridVerticalInsets = metrics.outerPaddingV * 2
         // The dashboard's maxHeight is the actual space left after the top bar and the
-        // optional global alert banner. Shrink compact tiles to that exact budget first.
+        // optional global alert banner. Reserve the visible outer gutters as well before
+        // calculating cell height, so each theme keeps a clean edge and no tile is clipped.
         // Only use an internal scroll fallback when the remaining viewport is genuinely
         // too short to show readable controls; never lay tiles out beyond the viewport.
-        val availableCellHeight = ((maxHeight - gridGaps) / rowCount.coerceAtLeast(1))
+        val availableCellHeight = ((maxHeight - gridGaps - gridVerticalInsets) / rowCount.coerceAtLeast(1))
             .coerceAtLeast(0.dp)
         val minimumCompactCellHeight = if (metrics.isCompactHeadUnit) 108.dp else 132.dp
         val scrollFallbackCellHeight = if (metrics.isCompactHeadUnit) 108.dp else 132.dp
@@ -174,54 +298,63 @@ internal fun PremiumHomeDashboard(
 
         Column(
             modifier = Modifier.fillMaxSize(),
-            verticalArrangement = Arrangement.spacedBy(metrics.sectionGap)
+            verticalArrangement = Arrangement.spacedBy(gridGap)
         ) {
-            LazyVerticalGrid(
-                columns = GridCells.Fixed(columns),
+            Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .testTag("premium_home_module_grid"),
-                horizontalArrangement = Arrangement.spacedBy(metrics.sectionGap),
-                verticalArrangement = Arrangement.spacedBy(metrics.sectionGap),
-                userScrollEnabled = gridNeedsScroll
+                    .testTag("premium_home_grid_columns_$columns")
             ) {
-                items(
-                    items = moduleOrder,
-                    key = { it },
-                    span = { module ->
-                        val span = when {
-                            module in doubleWidthModules -> 2
-                            isCustom && moduleOrder.size == 5 && module == moduleOrder.last() -> 2
-                            else -> 1
-                        }
-                        GridItemSpan(span)
-                    }
-                ) { module ->
-                    HomeModuleTile(
-                        module = module,
-                        layoutType = layoutType,
-                        vehicle = vehicle,
-                        media = media,
-                        trip = trip,
-                        odoKm = odoKm,
-                        preferredNavApp = preferredNavApp,
-                        connectivity = connectivity,
-                        settings = settings,
-                        strings = strings,
-                        unitLabel = unitLabel,
-                        loadAppIcon = loadAppIcon,
-                        onSelectMediaSource = onSelectMediaSource,
-                        onPlayPause = onPlayPause,
-                        onStop = onStop,
-                        onNext = onNext,
-                        onPrev = onPrev,
-                        onOpenFactoryMedia = onOpenFactoryMedia,
-                        onLaunchNav = onLaunchNav,
-                        onNavigate = onNavigate,
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .testTag("premium_home_grid_rows_$rowCount")
+                ) {
+                    LazyVerticalGrid(
+                        columns = GridCells.Fixed(columns),
                         modifier = Modifier
-                            .fillMaxWidth()
-                            .height(cellHeight)
-                    )
+                            .fillMaxSize()
+                            .padding(
+                                horizontal = metrics.outerPaddingH,
+                                vertical = metrics.outerPaddingV
+                            )
+                            .testTag("premium_home_module_grid"),
+                        horizontalArrangement = Arrangement.spacedBy(gridGap),
+                        verticalArrangement = Arrangement.spacedBy(gridGap),
+                        userScrollEnabled = gridNeedsScroll
+                    ) {
+                        items(
+                            items = displayModuleOrder,
+                            key = { it },
+                            span = { module -> GridItemSpan(moduleSpans[module] ?: 1) }
+                        ) { module ->
+                            HomeModuleTile(
+                                module = module,
+                                layoutType = layoutType,
+                                vehicle = vehicle,
+                                media = media,
+                                trip = trip,
+                                odoKm = odoKm,
+                                preferredNavApp = preferredNavApp,
+                                connectivity = connectivity,
+                                settings = settings,
+                                strings = strings,
+                                unitLabel = unitLabel,
+                                loadAppIcon = loadAppIcon,
+                                onSelectMediaSource = onSelectMediaSource,
+                                onPlayPause = onPlayPause,
+                                onStop = onStop,
+                                onNext = onNext,
+                                onPrev = onPrev,
+                                onOpenFactoryMedia = onOpenFactoryMedia,
+                                onLaunchNav = onLaunchNav,
+                                onNavigate = onNavigate,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(cellHeight)
+                            )
+                        }
+                    }
                 }
             }
         }
@@ -315,15 +448,27 @@ private fun SpeedHomeTile(
     modifier: Modifier
 ) {
     val metrics = LocalCockpitMetrics.current
+    val profile = LocalCockpitThemeSpec.current.designProfile
+    val arrangement = when (profile) {
+        CockpitDesignProfile.MIDNIGHT_LUXURY -> Arrangement.SpaceBetween
+        CockpitDesignProfile.OBSIDIAN_SPORT -> Arrangement.spacedBy(3.dp)
+        CockpitDesignProfile.CHAMPAGNE_TITANIUM -> Arrangement.spacedBy(5.dp)
+        CockpitDesignProfile.DAYLIGHT_SILVER -> Arrangement.SpaceBetween
+    }
     CockpitGlassCard(
         modifier = modifier.testTag("dashboard_speed_tile"),
         accentColor = MaterialTheme.colorScheme.primary,
-        contentPadding = if (metrics.isCompactHeadUnit) 8.dp else 12.dp
+        contentPadding = when (profile) {
+            CockpitDesignProfile.MIDNIGHT_LUXURY -> if (metrics.isCompactHeadUnit) 8.dp else 12.dp
+            CockpitDesignProfile.OBSIDIAN_SPORT -> 5.dp
+            CockpitDesignProfile.CHAMPAGNE_TITANIUM -> if (metrics.isCompactHeadUnit) 8.dp else 12.dp
+            CockpitDesignProfile.DAYLIGHT_SILVER -> 7.dp
+        }
     ) {
         Column(
             modifier = Modifier.fillMaxSize(),
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.SpaceBetween
+            verticalArrangement = arrangement
         ) {
             CockpitSectionHeader(
                 title = when (settings.language) {
@@ -370,15 +515,28 @@ private fun VehicleHomeTile(
         (context.applicationContext as? com.example.QuickCockpitApplication)?.diagnostics
     }
     val hasTpmsAlert = vehicle.tpms.hasLowOrAlertTire()
+    val profile = LocalCockpitThemeSpec.current.designProfile
     CockpitGlassCard(
         modifier = modifier.testTag("dashboard_vehicle_tile"),
         accentColor = if (hasTpmsAlert) CockpitColors.StatusCritical else MaterialTheme.colorScheme.primary,
         highlighted = hasTpmsAlert,
-        contentPadding = 6.dp
+        contentPadding = when (profile) {
+            CockpitDesignProfile.MIDNIGHT_LUXURY -> 6.dp
+            CockpitDesignProfile.OBSIDIAN_SPORT -> 4.dp
+            CockpitDesignProfile.CHAMPAGNE_TITANIUM -> 8.dp
+            CockpitDesignProfile.DAYLIGHT_SILVER -> 6.dp
+        }
     ) {
         Column(
             modifier = Modifier.fillMaxSize(),
-            verticalArrangement = Arrangement.spacedBy(3.dp)
+            verticalArrangement = Arrangement.spacedBy(
+                when (profile) {
+                    CockpitDesignProfile.MIDNIGHT_LUXURY -> 3.dp
+                    CockpitDesignProfile.OBSIDIAN_SPORT -> 2.dp
+                    CockpitDesignProfile.CHAMPAGNE_TITANIUM -> 5.dp
+                    CockpitDesignProfile.DAYLIGHT_SILVER -> 3.dp
+                }
+            )
         ) {
             Box(
                 modifier = Modifier
@@ -443,6 +601,7 @@ private fun NavigationHomeTile(
     val icon = remember(preferredNavApp?.packageName, preferredNavApp?.activityName) {
         preferredNavApp?.let { loadAppIcon(it.packageName, it.activityName) }
     }
+    val profile = LocalCockpitThemeSpec.current.designProfile
     val title = when (settings.language) {
         AppLanguage.AR -> "الملاحة"
         AppLanguage.FA -> "مسیریابی"
@@ -469,24 +628,29 @@ private fun NavigationHomeTile(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(9.dp)
             ) {
-                if (icon != null) {
-                    Image(
-                        bitmap = icon.asImageBitmap(),
-                        contentDescription = preferredNavApp?.label,
-                        contentScale = ContentScale.Fit,
-                        modifier = Modifier
-                            .size(42.dp)
-                            .clip(MaterialTheme.shapes.small)
-                    )
-                } else {
-                    Box(
-                        modifier = Modifier
-                            .size(42.dp)
-                            .clip(MaterialTheme.shapes.small)
-                            .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.16f)),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(Icons.Filled.Navigation, null, tint = MaterialTheme.colorScheme.primary)
+                CockpitIconContainer(
+                    containerSize = when (profile) {
+                        CockpitDesignProfile.MIDNIGHT_LUXURY -> 42.dp
+                        CockpitDesignProfile.OBSIDIAN_SPORT -> 36.dp
+                        CockpitDesignProfile.CHAMPAGNE_TITANIUM -> 42.dp
+                        CockpitDesignProfile.DAYLIGHT_SILVER -> 38.dp
+                    },
+                    contentPadding = if (profile == CockpitDesignProfile.OBSIDIAN_SPORT) 2.dp else 4.dp
+                ) {
+                    if (icon != null) {
+                        Image(
+                            bitmap = icon.asImageBitmap(),
+                            contentDescription = preferredNavApp?.label,
+                            contentScale = ContentScale.Fit,
+                            modifier = Modifier.fillMaxSize()
+                        )
+                    } else {
+                        Icon(
+                            Icons.Filled.Navigation,
+                            null,
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.fillMaxSize()
+                        )
                     }
                 }
                 Column(modifier = Modifier.weight(1f)) {
@@ -776,18 +940,48 @@ private fun NavigationTripHomeTile(
     modifier: Modifier
 ) {
     val compact = LocalCockpitMetrics.current.isCompactHeight
+    val profile = LocalCockpitThemeSpec.current.designProfile
     val icon = remember(preferredNavApp?.packageName, preferredNavApp?.activityName) {
         preferredNavApp?.let { loadAppIcon(it.packageName, it.activityName) }
     }
     val tripTimeValue = NumeralFormatter.formatDuration(currentTripElapsedSeconds(trip), settings.numeralStyle)
+    val tilePadding = when (profile) {
+        CockpitDesignProfile.MIDNIGHT_LUXURY -> if (compact) 3.dp else 8.dp
+        CockpitDesignProfile.OBSIDIAN_SPORT -> if (compact) 3.dp else 4.dp
+        CockpitDesignProfile.CHAMPAGNE_TITANIUM -> if (compact) 3.dp else 9.dp
+        CockpitDesignProfile.DAYLIGHT_SILVER -> if (compact) 3.dp else 6.dp
+    }
+    val sectionSpacing = when (profile) {
+        CockpitDesignProfile.MIDNIGHT_LUXURY -> if (compact) 2.dp else 7.dp
+        CockpitDesignProfile.OBSIDIAN_SPORT -> if (compact) 2.dp else 3.dp
+        CockpitDesignProfile.CHAMPAGNE_TITANIUM -> if (compact) 2.dp else 8.dp
+        CockpitDesignProfile.DAYLIGHT_SILVER -> if (compact) 2.dp else 6.dp
+    }
+    val navigationSurface = when (profile) {
+        CockpitDesignProfile.MIDNIGHT_LUXURY ->
+            MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.38f)
+        CockpitDesignProfile.OBSIDIAN_SPORT ->
+            MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.52f)
+        CockpitDesignProfile.CHAMPAGNE_TITANIUM ->
+            MaterialTheme.colorScheme.secondary.copy(alpha = 0.12f)
+        CockpitDesignProfile.DAYLIGHT_SILVER ->
+            MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.24f)
+    }
+    val metricRowHeight = when (profile) {
+        CockpitDesignProfile.MIDNIGHT_LUXURY -> if (compact) 32.dp else 44.dp
+        CockpitDesignProfile.OBSIDIAN_SPORT -> if (compact) 32.dp else 40.dp
+        CockpitDesignProfile.CHAMPAGNE_TITANIUM -> if (compact) 32.dp else 46.dp
+        CockpitDesignProfile.DAYLIGHT_SILVER -> if (compact) 32.dp else 42.dp
+    }
+
     CockpitGlassCard(
         modifier = modifier.testTag("theme_nav_card"),
         accentColor = MaterialTheme.colorScheme.secondary,
-        contentPadding = if (compact) 4.dp else 7.dp
+        contentPadding = tilePadding
     ) {
         Column(
             modifier = Modifier.fillMaxSize().testTag("dashboard_nav_trip_tile"),
-            verticalArrangement = Arrangement.spacedBy(if (compact) 3.dp else 7.dp)
+            verticalArrangement = Arrangement.spacedBy(sectionSpacing)
         ) {
             CockpitSectionHeader(
                 title = when (settings.language) {
@@ -801,34 +995,38 @@ private fun NavigationTripHomeTile(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(if (compact) 30.dp else 44.dp)
+                    .height(if (compact) 36.dp else 44.dp)
                     .clip(MaterialTheme.shapes.extraSmall)
+                    .background(navigationSurface)
                     .clickable { onLaunchNav() }
-                    .padding(horizontal = 2.dp, vertical = if (compact) 0.dp else 1.dp),
+                    .padding(horizontal = if (profile == CockpitDesignProfile.OBSIDIAN_SPORT) 4.dp else 6.dp)
+                    .testTag("dashboard_nav_launch_row"),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                horizontalArrangement = Arrangement.spacedBy(if (compact) 6.dp else 8.dp)
             ) {
-                val iconBoxSize = if (compact) 26.dp else 34.dp
-                if (icon != null) {
-                    Image(
-                        bitmap = icon.asImageBitmap(),
-                        contentDescription = preferredNavApp?.label,
-                        contentScale = ContentScale.Fit,
-                        modifier = Modifier.size(iconBoxSize).clip(MaterialTheme.shapes.extraSmall)
-                    )
-                } else {
-                    Box(
-                        modifier = Modifier
-                            .size(iconBoxSize)
-                            .clip(MaterialTheme.shapes.extraSmall)
-                            .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.16f)),
-                        contentAlignment = Alignment.Center
-                    ) {
+                val iconBoxSize = when (profile) {
+                    CockpitDesignProfile.MIDNIGHT_LUXURY -> if (compact) 26.dp else 34.dp
+                    CockpitDesignProfile.OBSIDIAN_SPORT -> if (compact) 24.dp else 30.dp
+                    CockpitDesignProfile.CHAMPAGNE_TITANIUM -> if (compact) 28.dp else 36.dp
+                    CockpitDesignProfile.DAYLIGHT_SILVER -> if (compact) 26.dp else 32.dp
+                }
+                CockpitIconContainer(
+                    containerSize = iconBoxSize,
+                    contentPadding = if (compact) 2.dp else 3.dp
+                ) {
+                    if (icon != null) {
+                        Image(
+                            bitmap = icon.asImageBitmap(),
+                            contentDescription = preferredNavApp?.label,
+                            contentScale = ContentScale.Fit,
+                            modifier = Modifier.fillMaxSize()
+                        )
+                    } else {
                         Icon(
                             Icons.Filled.Navigation,
                             null,
                             tint = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.size(if (compact) 16.dp else 20.dp)
+                            modifier = Modifier.fillMaxSize()
                         )
                     }
                 }
@@ -857,7 +1055,8 @@ private fun NavigationTripHomeTile(
                         lineHeight = if (compact) 13.sp else 15.sp,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.testTag("dashboard_nav_launch_subtitle")
                     )
                 }
                 Box(
@@ -865,7 +1064,8 @@ private fun NavigationTripHomeTile(
                         .size(if (compact) 26.dp else 32.dp)
                         .clip(CircleShape)
                         .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.38f))
-                        .clickable { onNavigate(CockpitRoute.NAVIGATION) },
+                        .clickable { onNavigate(CockpitRoute.NAVIGATION) }
+                        .testTag("dashboard_nav_settings_button"),
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
@@ -883,26 +1083,40 @@ private fun NavigationTripHomeTile(
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(1.dp)
-                    .background(
-                        Brush.horizontalGradient(
-                            colors = listOf(
-                                Color.Transparent,
-                                MaterialTheme.colorScheme.secondary.copy(alpha = 0.58f),
-                                MaterialTheme.colorScheme.onSurface.copy(alpha = 0.14f),
-                                MaterialTheme.colorScheme.secondary.copy(alpha = 0.58f),
-                                Color.Transparent
-                            )
-                        )
-                    )
                     .testTag("dashboard_nav_trip_divider")
-            )
+            ) {
+                when (profile) {
+                    CockpitDesignProfile.CHAMPAGNE_TITANIUM,
+                    CockpitDesignProfile.DAYLIGHT_SILVER -> CockpitSeparator()
+                    CockpitDesignProfile.MIDNIGHT_LUXURY,
+                    CockpitDesignProfile.OBSIDIAN_SPORT -> Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(1.dp)
+                            .background(
+                                Brush.horizontalGradient(
+                                    colors = listOf(
+                                        Color.Transparent,
+                                        MaterialTheme.colorScheme.secondary.copy(
+                                            alpha = if (profile == CockpitDesignProfile.OBSIDIAN_SPORT) 0.72f else 0.58f
+                                        ),
+                                        MaterialTheme.colorScheme.onSurface.copy(alpha = 0.14f),
+                                        MaterialTheme.colorScheme.secondary.copy(
+                                            alpha = if (profile == CockpitDesignProfile.OBSIDIAN_SPORT) 0.72f else 0.58f
+                                        ),
+                                        Color.Transparent
+                                    )
+                                )
+                            )
+                    )
+                }
+            }
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(if (compact) 34.dp else 44.dp)
+                    .height(metricRowHeight)
                     .testTag("dashboard_trip_metrics_row"),
-                horizontalArrangement = Arrangement.spacedBy(5.dp)
+                horizontalArrangement = Arrangement.spacedBy(if (profile == CockpitDesignProfile.OBSIDIAN_SPORT) 3.dp else 5.dp)
             ) {
                 CompactTripMetric(
                     label = strings.tripDistance,
@@ -946,43 +1160,51 @@ private fun CompactTripMetric(
     compact: Boolean = false,
     modifier: Modifier = Modifier
 ) {
-    Column(
-        modifier = modifier
-            .clip(MaterialTheme.shapes.extraSmall)
-            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.38f))
-            .padding(horizontal = 5.dp, vertical = if (compact) 2.dp else 3.dp)
-            .testTag(semanticTag),
-        verticalArrangement = Arrangement.Center
+    val profile = LocalCockpitThemeSpec.current.designProfile
+    CockpitMetricSurface(
+        modifier = modifier.testTag(semanticTag),
+        accentColor = when (profile) {
+            CockpitDesignProfile.MIDNIGHT_LUXURY -> MaterialTheme.colorScheme.secondary
+            CockpitDesignProfile.OBSIDIAN_SPORT -> MaterialTheme.colorScheme.primary
+            CockpitDesignProfile.CHAMPAGNE_TITANIUM -> MaterialTheme.colorScheme.secondary
+            CockpitDesignProfile.DAYLIGHT_SILVER -> MaterialTheme.colorScheme.primary
+        },
+        contentPadding = if (compact) 2.dp else 4.dp
     ) {
-        Text(
-            label,
-            style = MaterialTheme.typography.labelSmall,
-            fontSize = if (compact) 9.sp else 10.sp,
-            lineHeight = if (compact) 12.sp else 14.sp,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis
-        )
-        Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+        Column(
+            modifier = Modifier.fillMaxSize().padding(horizontal = if (compact) 2.dp else 4.dp),
+            verticalArrangement = Arrangement.Center
+        ) {
             Text(
-                value,
-                style = MaterialTheme.typography.titleSmall,
-                fontSize = if (compact) 13.sp else 14.sp,
-                lineHeight = if (compact) 16.sp else 18.sp,
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.onSurface,
+                label,
+                style = MaterialTheme.typography.labelSmall,
+                fontSize = if (compact) 9.sp else 10.sp,
+                lineHeight = if (compact) 12.sp else 14.sp,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1,
-                softWrap = false
+                overflow = TextOverflow.Ellipsis
             )
-            if (suffix != null) {
+            Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(
-                    suffix,
-                    style = MaterialTheme.typography.labelSmall,
-                    fontSize = if (compact) 9.sp else 10.sp,
-                    lineHeight = if (compact) 12.sp else 14.sp,
-                    color = MaterialTheme.colorScheme.primary,
-                    maxLines = 1
+                    value,
+                    style = MaterialTheme.typography.titleSmall,
+                    fontSize = if (compact) 13.sp else 14.sp,
+                    lineHeight = if (compact) 16.sp else 18.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 1,
+                    softWrap = false
                 )
+                if (suffix != null) {
+                    Text(
+                        suffix,
+                        style = MaterialTheme.typography.labelSmall,
+                        fontSize = if (compact) 9.sp else 10.sp,
+                        lineHeight = if (compact) 12.sp else 14.sp,
+                        color = MaterialTheme.colorScheme.primary,
+                        maxLines = 1
+                    )
+                }
             }
         }
     }
@@ -994,15 +1216,31 @@ private fun TripFooterMetric(
     value: String,
     modifier: Modifier = Modifier
 ) {
-    Column(
-        modifier = modifier
-            .clip(MaterialTheme.shapes.extraSmall)
-            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.38f))
-            .padding(horizontal = 7.dp, vertical = 4.dp),
-        verticalArrangement = Arrangement.Center
+    CockpitMetricSurface(
+        modifier = modifier,
+        accentColor = MaterialTheme.colorScheme.secondary,
+        contentPadding = 3.dp
     ) {
-        Text(label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        Text(value, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface, maxLines = 1, softWrap = false)
+        Column(
+            modifier = Modifier.fillMaxSize().padding(horizontal = 3.dp),
+            verticalArrangement = Arrangement.Center
+        ) {
+            Text(
+                label,
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            Text(
+                value,
+                style = MaterialTheme.typography.labelMedium,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onSurface,
+                maxLines = 1,
+                softWrap = false
+            )
+        }
     }
 }
 
@@ -1013,18 +1251,39 @@ private fun TripMetric(
     suffix: String,
     modifier: Modifier = Modifier
 ) {
-    Column(
-        modifier = modifier
-            .clip(MaterialTheme.shapes.small)
-            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.42f))
-            .padding(horizontal = 7.dp, vertical = 6.dp),
-        horizontalAlignment = Alignment.Start,
-        verticalArrangement = Arrangement.Center
+    CockpitMetricSurface(
+        modifier = modifier,
+        accentColor = MaterialTheme.colorScheme.secondary,
+        contentPadding = 5.dp
     ) {
-        Text(label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
-            Text(value, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface, maxLines = 1, softWrap = false)
-            Text(suffix, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary, maxLines = 1)
+        Column(
+            modifier = Modifier.fillMaxSize().padding(horizontal = 4.dp),
+            horizontalAlignment = Alignment.Start,
+            verticalArrangement = Arrangement.Center
+        ) {
+            Text(
+                label,
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                Text(
+                    value,
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 1,
+                    softWrap = false
+                )
+                Text(
+                    suffix,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.primary,
+                    maxLines = 1
+                )
+            }
         }
     }
 }

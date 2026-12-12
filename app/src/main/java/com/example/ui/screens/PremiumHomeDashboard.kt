@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -1445,6 +1446,12 @@ private fun CompactTripMetric(
     modifier: Modifier = Modifier
 ) {
     val profile = LocalCockpitThemeSpec.current.designProfile
+    // Arabic glyphs in the default theme sit optically low inside their line boxes.
+    // Lift the compact default-theme text cluster slightly so its visible ink, not
+    // only its Compose layout bounds, reads as vertically centered in the metric panel.
+    val opticalVerticalOffset = if (
+        compact && !ultraCompact && profile == CockpitDesignProfile.MIDNIGHT_LUXURY
+    ) (-3).dp else 0.dp
     CockpitMetricSurface(
         modifier = modifier.testTag(semanticTag),
         accentColor = when (profile) {
@@ -1458,7 +1465,10 @@ private fun CompactTripMetric(
             else if (compact) 2.dp else 4.dp
     ) {
         Column(
-            modifier = Modifier.fillMaxSize().padding(
+            modifier = Modifier
+                .fillMaxSize()
+                .offset(y = opticalVerticalOffset)
+                .padding(
                 horizontal = if (ultraCompact) 1.dp
                     else if (compact && profile == CockpitDesignProfile.MIDNIGHT_LUXURY) 3.dp
                     else if (compact) 2.dp else 4.dp,
@@ -1480,7 +1490,7 @@ private fun CompactTripMetric(
             )
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.Bottom,
+                verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(2.dp, Alignment.CenterHorizontally)
             ) {
                 Text(

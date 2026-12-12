@@ -1469,11 +1469,11 @@ private fun CompactTripMetric(
                 .fillMaxSize()
                 .offset(y = opticalVerticalOffset)
                 .padding(
-                horizontal = if (ultraCompact) 1.dp
-                    else if (compact && profile == CockpitDesignProfile.MIDNIGHT_LUXURY) 3.dp
-                    else if (compact) 2.dp else 4.dp,
-                vertical = if (compact && profile == CockpitDesignProfile.MIDNIGHT_LUXURY && !ultraCompact) 2.dp else 0.dp
-            ),
+                    horizontal = if (ultraCompact) 1.dp
+                        else if (compact && profile == CockpitDesignProfile.MIDNIGHT_LUXURY) 3.dp
+                        else if (compact) 2.dp else 4.dp,
+                    vertical = if (compact && profile == CockpitDesignProfile.MIDNIGHT_LUXURY && !ultraCompact) 2.dp else 0.dp
+                ),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center
         ) {

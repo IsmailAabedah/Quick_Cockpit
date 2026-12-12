@@ -334,10 +334,14 @@ class DashboardThemeIntegrationTest {
                     composeTestRule.onNodeWithTag("dashboard_trip_time_metric").assertIsDisplayed()
                     composeTestRule.onNodeWithTag("dashboard_nav_launch_subtitle", useUnmergedTree = true).assertIsDisplayed()
                     if (layout == DashboardLayoutType.LUXURY_COCKPIT) {
-                        val navigationTop = composeTestRule.onNodeWithTag("dashboard_nav_trip_tile")
-                            .fetchSemanticsNode().boundsInRoot.top
-                        val vehicleTop = composeTestRule.onNodeWithTag("dashboard_vehicle_tile")
-                            .fetchSemanticsNode().boundsInRoot.top
+                        val navigationTop = composeTestRule.onNodeWithTag(
+                            "dashboard_nav_trip_tile",
+                            useUnmergedTree = true
+                        ).fetchSemanticsNode().boundsInRoot.top
+                        val vehicleTop = composeTestRule.onNodeWithTag(
+                            "dashboard_vehicle_tile",
+                            useUnmergedTree = true
+                        ).fetchSemanticsNode().boundsInRoot.top
                         assertTrue(
                             "Combined navigation/trip card must be placed in the first compact row for $palette",
                             navigationTop < vehicleTop

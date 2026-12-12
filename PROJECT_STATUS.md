@@ -42,11 +42,19 @@
 - **Bluetooth A2DP music acquisition:** The standard, single-handshake acquisition path remains active. The duplicate experimental broadcast/rollback path and its Settings switch were removed; Bluetooth music control and the separate phone-call command path remain intact.
 - **Radio:** Existing FM controls and saved AM-favorite tuning remain. The unused scan toggle and misleading experimental Settings switch were removed; the previous-seek control is now available alongside next-seek.
 
-## 1.3 Four-theme secondary-screen surfaces — Phase #98 in progress
+## 1.3 Four-theme secondary-screen surfaces — Phase #98 completed
 
-- Replace local generic metric tiles with the central `CockpitMetricSurface` on Vehicle Details telemetry, Trip metrics, and Fuel Analytics. Keep signal status, live/stale semantics, and vehicle warning colors owned by their original screen logic.
-- Use the shared profile-aware `CockpitMetricSurface` for the Navigation GPS/location status card and the radio frequency display; pass the existing GPS/radio accent state without changing GPS freshness, tuning, or launch actions.
-- Use `CockpitIconContainer` for the Radio Hub identity, phone call affordances, and Settings category icons. Preserve each screen's existing click handler, enablement, permission handling, and BT/call state.
-- Use the shared metric shell for the gear selector while retaining the existing per-gear semantic colors (R critical, S warning, D primary), gear values, and Sport step formatting.
-- Screen-specific Robolectric tests exercise Vehicle Details, Navigation, Media Hub, Phone, Settings, Trips/Maintenance and Gauge/HUD across all four palettes. The phase adds explicit assertions for the radio header/metric, a seeded phone favorite call surface, five trip metric tiles, and four fuel-analytics metric cards. Existing status/data and action-callback assertions remain in place.
-- CI and preview validation for this phase are pending on the dedicated PR; hardware validation remains part of the final integration stage.
+- Replaced generic metric tiles with the central `CockpitMetricSurface` on Vehicle Details telemetry, Navigation GPS/location, the Radio FM frequency panel, Trip metrics, Fuel Analytics, and the gear selector shell.
+- Applied `CockpitIconContainer` to Radio Hub identity, Phone call/contact/favorite affordances, and compact Settings category icons. All original click handlers, enablement, permission handling, and BT/call states remain unchanged.
+- Preserved signal status, live/stale semantics, vehicle warning colors, GPS freshness, radio tuning, trip/fuel calculations, per-gear semantic colors and Sport step formatting.
+- Robolectric tests exercise Vehicle Details, Navigation, Media Hub, Phone, Settings, Trips/Maintenance and Gauge/HUD across all four palettes. Added checks for the radio header/metric, seeded phone favorite call surface, five trip metric tiles, and all four fuel analytics metric cards.
+- Full unit/Robolectric suite, Android Lint, Debug APK assembly, APK verification, and APK artifact upload passed on the PR head. The phase was merged as `7b5f39d1ab09fb5ab753ec3d06d464d414d08a38`; post-merge CI passed on the same `main` SHA with artifacts uploaded.
+
+## 1.4 Alert, diagnostics and screensaver theme integration — Phase #99 in progress
+
+- Apply `CockpitGlassCard` and shared icon wells to the global vehicle-alert banner and notification event cards, retaining alert severity tints, unread emphasis, event ordering, accessibility and tap-through navigation.
+- Replace notification filter chips with the central `CockpitSegmentedTab` so selected/idle states follow the four profile token systems; retain the same filter values and callbacks.
+- Use shared metric surfaces for diagnostics raw-seatbelt and adapter-health panels, retaining original CAN raw values, health states, confidence text, and status colors. Simulation toolbar and diagnostics panels continue to use the existing central card/header/status primitives.
+- Apply `CockpitIconContainer` to top-strip Wi-Fi, Bluetooth, diagnostics, settings, notification-center, emergency-exit and screensaver identity/media icons while retaining the existing touch targets, routes, unread badge, and click/long-press behavior.
+- Give the screensaver four distinct low-luminance backdrops keyed to the design profile; keep the full-screen opaque overlay, three screensaver styles, text/data visibility rules, and tap-to-dismiss behavior.
+- Add Robolectric coverage for top-strip actions across all four themes. Existing notification, diagnostics and screensaver integration suites continue to cover severity/read states, simulation actions, and all screensaver modes.

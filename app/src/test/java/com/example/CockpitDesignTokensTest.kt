@@ -46,6 +46,9 @@ class CockpitDesignTokensTest {
         }
 
         assertEquals("Each supported appearance must have its own token identity", 4, signatures.distinct().size)
+        val midnight = cockpitDesignTokensFor(CockpitDesignProfile.MIDNIGHT_LUXURY)
+        assertEquals("Default theme buttons share one control radius", 10f, midnight.controlCornerRadius.value, 0.01f)
+        assertEquals("Default theme metric frames preserve an inner inset", 4f, midnight.metricPanelContentInset.value, 0.01f)
         assertTrue(signatures.any { it.contains(CockpitCardGradientAxis.HORIZONTAL) })
         assertEquals(
             1,

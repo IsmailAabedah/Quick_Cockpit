@@ -15,7 +15,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.Icon
@@ -87,13 +87,13 @@ fun VehicleAlertCenterHost(
                     contentDescription = spokenLabel
                 }
                 .clickable { onOpenNotificationCenter() },
-            shape = RoundedCornerShape(11.dp),
+            shape = MaterialTheme.shapes.medium,
             color = tint.copy(alpha = 0.13f),
             tonalElevation = 0.dp
         ) {
             Row(
                 modifier = Modifier
-                    .border(1.dp, tint.copy(alpha = 0.48f), RoundedCornerShape(11.dp))
+                    .border(1.dp, tint.copy(alpha = 0.48f), MaterialTheme.shapes.medium)
                     .padding(horizontal = 10.dp, vertical = 5.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically
@@ -124,7 +124,7 @@ fun VehicleAlertCenterHost(
                 if (notificationCount > 1) {
                     Box(
                         modifier = Modifier
-                            .clip(RoundedCornerShape(50))
+                            .clip(CircleShape)
                             .background(tint.copy(alpha = 0.18f))
                             .padding(horizontal = 9.dp, vertical = 4.dp),
                         contentAlignment = Alignment.Center

@@ -16,7 +16,7 @@
 ## 1.1 Central cockpit design system — Phase #96 implementation
 
 - Added immutable per-profile token definitions for all four supported themes and exposed them through `LocalCockpitDesignTokens` from `QuickCockpitTheme`.
-- Centralized shape radii, card gradients and edge treatment, header markers/badges, segmented controls, status pills, icon wells, metric surfaces, separators, and speedometer track/glow levels. Typography now receives the active profile while preserving Arabic/Persian/English font families and the configured font scale.
+- Centralized shape radii, all four ambient backdrop layers, card gradients and edge treatment, profile typography weights, header markers/badges, segmented controls, status pills, icon wells, metric surfaces, separators, and circular-dial angles, cap, stroke, bezel, ticks, track and glow. Arabic/Persian/English font families and configured font scaling remain intact.
 - Shared surface components consume the token source; reusable `CockpitIconContainer`, `CockpitMetricSurface`, and `CockpitSeparator` primitives are available for the dashboard and secondary-screen phases.
 - The six dashboard layouts, data paths, CAN semantics, live/stale handling, warning/critical colors, and screen callbacks are outside this phase's change scope.
 - Validation covers distinct token signatures and shared primitive rendering at the 952×600 landscape Robolectric viewport. CI validation for this implementation is pending in the current phase PR; final home-screen visual comparison remains Phase #97.

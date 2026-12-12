@@ -43,6 +43,7 @@ import com.example.model.SpeedSource
 import com.example.model.SpeedUnit
 import com.example.ui.theme.CockpitColors
 import com.example.ui.theme.CockpitDesignProfile
+import com.example.ui.theme.LocalCockpitDesignTokens
 import com.example.ui.theme.LocalCockpitThemeSpec
 import com.example.ui.theme.DigitalSpeedFontFamily
 import com.example.ui.theme.NumeralFormatter
@@ -110,25 +111,11 @@ fun CircularSpeedometer(
     val surfaceAlt = MaterialTheme.colorScheme.surfaceVariant
     val onSurface = MaterialTheme.colorScheme.onSurface
     val profile = LocalCockpitThemeSpec.current.designProfile
-    val dialStartAngle = when (profile) {
-        CockpitDesignProfile.MIDNIGHT_LUXURY -> 135f
-        CockpitDesignProfile.OBSIDIAN_SPORT -> 120f
-        CockpitDesignProfile.CHAMPAGNE_TITANIUM -> 138f
-        CockpitDesignProfile.DAYLIGHT_SILVER -> 140f
-    }
-    val dialSweepAngle = when (profile) {
-        CockpitDesignProfile.MIDNIGHT_LUXURY -> 270f
-        CockpitDesignProfile.OBSIDIAN_SPORT -> 300f
-        CockpitDesignProfile.CHAMPAGNE_TITANIUM -> 264f
-        CockpitDesignProfile.DAYLIGHT_SILVER -> 260f
-    }
-    val strokeScale = when (profile) {
-        CockpitDesignProfile.MIDNIGHT_LUXURY -> 0.068f
-        CockpitDesignProfile.OBSIDIAN_SPORT -> 0.078f
-        CockpitDesignProfile.CHAMPAGNE_TITANIUM -> 0.056f
-        CockpitDesignProfile.DAYLIGHT_SILVER -> 0.047f
-    }
-    val trackCap = if (profile == CockpitDesignProfile.OBSIDIAN_SPORT) StrokeCap.Butt else StrokeCap.Round
+    val designTokens = LocalCockpitDesignTokens.current
+    val dialStartAngle = designTokens.dialStartAngle
+    val dialSweepAngle = designTokens.dialSweepAngle
+    val strokeScale = designTokens.dialStrokeScale
+    val trackCap = if (designTokens.dialTrackUsesButtCap) StrokeCap.Butt else StrokeCap.Round
     val rawRatio = ((speedKmh ?: 0).coerceIn(0, 200)) / 200f
     val animatedRatio by animateFloatAsState(
         targetValue = rawRatio,
@@ -150,31 +137,23 @@ fun CircularSpeedometer(
             val topLeft = Offset(center.x - dialRadius, center.y - dialRadius)
 
             // Four restrained dial constructions; all use the same live speed source and scale.
-            val bezelWidth = when (profile) {
-                CockpitDesignProfile.MIDNIGHT_LUXURY -> 2.5f
-                CockpitDesignProfile.OBSIDIAN_SPORT -> 1.7f
-                CockpitDesignProfile.CHAMPAGNE_TITANIUM -> 3.0f
-                CockpitDesignProfile.DAYLIGHT_SILVER -> 1.2f
-            }
             drawCircle(
-                color = surfaceAlt.copy(alpha = if (profile == CockpitDesignProfile.DAYLIGHT_SILVER) 0.86f else 0.55f),
+                color = surfaceAlt.copy(alpha = designTokens.dialBezelAlpha),
                 radius = dialRadius + strokeWidth * 0.42f,
                 center = center,
-                style = Stroke(width = bezelWidth)
+                style = Stroke(width = designTokens.dialBezelStroke)
             )
-            if (profile == CockpitDesignProfile.CHAMPAGNE_TITANIUM ||
-                profile == CockpitDesignProfile.DAYLIGHT_SILVER
-            ) {
+            if (designTokens.dialInnerBezelStroke > 0f) {
                 drawCircle(
-                    color = secondary.copy(alpha = if (profile == CockpitDesignProfile.CHAMPAGNE_TITANIUM) 0.42f else 0.22f),
+                    color = secondary.copy(alpha = designTokens.dialInnerBezelAlpha),
                     radius = dialRadius - strokeWidth * 0.72f,
                     center = center,
-                    style = Stroke(width = if (profile == CockpitDesignProfile.CHAMPAGNE_TITANIUM) 1.6f else 0.9f)
+                    style = Stroke(width = designTokens.dialInnerBezelStroke)
                 )
             }
 
             drawArc(
-                color = surfaceAlt.copy(alpha = 0.48f),
+                color = surfaceAlt.copy(alpha = designTokens.dialTrackAlpha),
                 startAngle = dialStartAngle,
                 sweepAngle = dialSweepAngle,
                 useCenter = false,
@@ -222,18 +201,13 @@ fun CircularSpeedometer(
                     center.x + (tickOuterR * cos(rad)).toFloat(),
                     center.y + (tickOuterR * sin(rad)).toFloat()
                 )
-                val tickStroke = when (profile) {
-                    CockpitDesignProfile.MIDNIGHT_LUXURY -> if (isMajor) 3.2f else 1.8f
-                    CockpitDesignProfile.OBSIDIAN_SPORT -> if (isMajor) 4.0f else 2.4f
-                    CockpitDesignProfile.CHAMPAGNE_TITANIUM -> if (isMajor) 2.3f else 1.2f
-                    CockpitDesignProfile.DAYLIGHT_SILVER -> if (isMajor) 2.0f else 1.0f
-                }
+                val tickStroke = if (isMajor) designTokens.dialMajorTickStroke else designTokens.dialMinorTickStroke
                 drawLine(
                     color = tickColor,
                     start = startPt,
                     end = endPt,
                     strokeWidth = tickStroke,
-                    cap = if (profile == CockpitDesignProfile.OBSIDIAN_SPORT) StrokeCap.Butt else StrokeCap.Round
+                    cap = trackCap
                 )
             }
 
@@ -280,7 +254,7 @@ fun CircularSpeedometer(
 
             // Center boss cap behind digital readout pill
             drawCircle(
-                color = primary.copy(alpha = 0.25f),
+                color = primary.copy(alpha = designTokens.dialGlowAlpha),
                 radius = minDim * 0.055f,
                 center = center
             )
@@ -482,7 +456,8 @@ fun MinimalistRingSpeedometer(
     modifier: Modifier = Modifier
 ) {
     val primary = MaterialTheme.colorScheme.primary
-    val trackColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)
+    val designTokens = LocalCockpitDesignTokens.current
+    val trackColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = designTokens.dialTrackAlpha)
     val formatted = NumeralFormatter.formatSpeed(speedKmh, speedUnit, numeralStyle)
     val ratio = ((speedKmh ?: 0).coerceIn(0, 200)) / 200f
     val animRatio by animateFloatAsState(

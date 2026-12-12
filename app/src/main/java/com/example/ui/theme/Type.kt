@@ -31,13 +31,20 @@ val DigitalSpeedFontFamily = FontFamily(
     Font(R.font.chakra_petch, FontWeight.Bold)
 )
 
-fun buildCockpitTypography(language: AppLanguage, fontScale: Float): Typography {
+fun buildCockpitTypography(
+    language: AppLanguage,
+    fontScale: Float,
+    profile: CockpitDesignProfile = CockpitDesignProfile.MIDNIGHT_LUXURY
+): Typography {
     val bodyFamily = when (language) {
         AppLanguage.AR -> IbmPlexArabicFamily
         AppLanguage.FA -> VazirmatnFamily
         AppLanguage.EN -> InterFamily
     }
     val s = fontScale.coerceIn(0.85f, 1.25f)
+    val designTokens = cockpitDesignTokensFor(profile)
+    val headlineWeight = designTokens.headlineWeight
+    val titleWeight = designTokens.titleWeight
     return Typography(
         displayLarge = TextStyle(
             fontFamily = DigitalSpeedFontFamily,
@@ -47,19 +54,19 @@ fun buildCockpitTypography(language: AppLanguage, fontScale: Float): Typography 
         ),
         headlineLarge = TextStyle(
             fontFamily = bodyFamily,
-            fontWeight = FontWeight.Bold,
+            fontWeight = headlineWeight,
             fontSize = (24f * s).sp,
             lineHeight = (30f * s).sp
         ),
         headlineMedium = TextStyle(
             fontFamily = bodyFamily,
-            fontWeight = FontWeight.Bold,
+            fontWeight = headlineWeight,
             fontSize = (18f * s).sp,
             lineHeight = (24f * s).sp
         ),
         titleMedium = TextStyle(
             fontFamily = bodyFamily,
-            fontWeight = FontWeight.Medium,
+            fontWeight = titleWeight,
             fontSize = (15f * s).sp,
             lineHeight = (20f * s).sp
         ),

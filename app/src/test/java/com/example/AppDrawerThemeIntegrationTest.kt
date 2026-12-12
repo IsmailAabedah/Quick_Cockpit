@@ -12,6 +12,7 @@ import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTextClearance
 import androidx.compose.ui.unit.dp
 import com.example.model.AppCategory
 import com.example.model.AppInfo
@@ -115,6 +116,12 @@ class AppDrawerThemeIntegrationTest {
 
             assertEquals("App launch callback must remain connected for $palette", musicApp.packageName, launchedPackage)
             assertEquals("Favorite callback must remain connected for $palette", 1, favoriteToggleCount)
+
+            // AppDrawerScreen remembers its search and view mode across setContent calls.
+            // Restore the initial state so each palette is tested independently.
+            composeTestRule.onNodeWithTag("app_search_input").performTextClearance()
+            composeTestRule.onNodeWithTag("app_view_toggle").performClick()
+            composeTestRule.waitForIdle()
         }
     }
 }

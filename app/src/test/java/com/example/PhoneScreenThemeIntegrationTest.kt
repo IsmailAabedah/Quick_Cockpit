@@ -84,7 +84,7 @@ class PhoneScreenThemeIntegrationTest {
                                     PhoneFavorite(
                                         id = 71L,
                                         name = "Test Favorite",
-                                        number = "09123456789"
+                                        number = "09998887766"
                                     )
                                 ),
                                 settings = settings,

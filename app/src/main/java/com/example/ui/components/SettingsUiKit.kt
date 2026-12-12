@@ -118,6 +118,9 @@ fun SettingsSectionBlock(
     val surface = MaterialTheme.colorScheme.surface
     val surfaceAlt = MaterialTheme.colorScheme.surfaceVariant
     val outline = MaterialTheme.colorScheme.outline
+    val sectionShape = MaterialTheme.shapes.large
+    val headerShape = MaterialTheme.shapes.small
+    val contentShape = MaterialTheme.shapes.extraLarge
     val isDark = surface.luminance() < 0.35f
 
     Column(
@@ -146,7 +149,7 @@ fun SettingsSectionBlock(
                     .then(
                         if (collapsible) {
                             Modifier
-                                .clip(RoundedCornerShape(10.dp))
+                                .clip(headerShape)
                                 .clickable(onClick = toggleExpanded)
                                 .padding(vertical = 3.dp)
                         } else {
@@ -160,9 +163,9 @@ fun SettingsSectionBlock(
                 Box(
                     modifier = Modifier
                         .size(28.dp)
-                        .clip(RoundedCornerShape(8.dp))
+                        .clip(headerShape)
                         .background(accentColor.copy(alpha = if (isDark) 0.20f else 0.14f))
-                        .border(1.dp, accentColor.copy(alpha = 0.55f), RoundedCornerShape(8.dp)),
+                        .border(1.dp, accentColor.copy(alpha = 0.55f), headerShape),
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
@@ -200,9 +203,9 @@ fun SettingsSectionBlock(
                         color = accentColor,
                         maxLines = 1,
                         modifier = Modifier
-                            .clip(RoundedCornerShape(8.dp))
+                            .clip(headerShape)
                             .background(accentColor.copy(alpha = if (isDark) 0.16f else 0.11f))
-                            .border(1.dp, accentColor.copy(alpha = 0.42f), RoundedCornerShape(8.dp))
+                            .border(1.dp, accentColor.copy(alpha = 0.42f), headerShape)
                             .padding(horizontal = 8.dp, vertical = 3.dp)
                     )
                 }
@@ -244,7 +247,7 @@ fun SettingsSectionBlock(
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(16.dp))
+                        .clip(contentShape)
                         .background(
                             Brush.verticalGradient(
                                 colors = listOf(

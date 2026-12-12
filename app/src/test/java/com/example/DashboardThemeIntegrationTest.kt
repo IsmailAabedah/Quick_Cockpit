@@ -17,6 +17,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.fetchSemanticsNode
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
@@ -334,6 +335,14 @@ class DashboardThemeIntegrationTest {
                     composeTestRule.onNodeWithTag("dashboard_trip_time_metric").assertIsDisplayed()
                     composeTestRule.onNodeWithTag("dashboard_nav_launch_subtitle", useUnmergedTree = true).assertIsDisplayed()
                     if (layout == DashboardLayoutType.LUXURY_COCKPIT) {
+                        val navigationTop = composeTestRule.onNodeWithTag("dashboard_nav_trip_tile")
+                            .fetchSemanticsNode().boundsInRoot.top
+                        val vehicleTop = composeTestRule.onNodeWithTag("dashboard_vehicle_tile")
+                            .fetchSemanticsNode().boundsInRoot.top
+                        assertTrue(
+                            "Combined navigation/trip card must be placed in the first compact row for $palette",
+                            navigationTop < vehicleTop
+                        )
                         composeTestRule.onNodeWithTag("dashboard_nav_launch_row").performClick()
                         composeTestRule.onNodeWithTag("dashboard_nav_settings_button").performClick()
                         assertEquals(palettes.indexOf(palette) + 1, navigationLaunchCount)

@@ -1,0 +1,227 @@
+package com.example
+
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.size
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.test.assertDoesNotExist
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.unit.dp
+import com.example.model.ActiveAlert
+import com.example.model.AlertSeverity
+import com.example.model.AlertType
+import com.example.model.AppLanguage
+import com.example.model.LauncherSettings
+import com.example.model.ThemePalette
+import com.example.model.VehicleState
+import com.example.ui.components.CockpitPageViewport
+import com.example.ui.components.CockpitViewportMetrics
+import com.example.ui.components.LocalCockpitMetrics
+import com.example.ui.components.VehicleAlertCenterHost
+import com.example.ui.strings.LocalizedStrings
+import com.example.ui.theme.QuickCockpitTheme
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [36], qualifiers = "land-hdpi-952x600")
+class VehicleAlertCenterLayoutTest {
+
+    @get:Rule
+    val composeTestRule = createComposeRule()
+
+    private val palettes = listOf(
+        ThemePalette.MIDNIGHT_LUXURY,
+        ThemePalette.OBSIDIAN_SPORT,
+        ThemePalette.CHAMPAGNE_TITANIUM,
+        ThemePalette.DAYLIGHT_SILVER
+    )
+
+    @Test
+    fun bannerUsesOneSeverityIconWithoutASeparateSeverityHeadingAcrossAllThemes() {
+        val paletteState = mutableStateOf(palettes.first())
+        val alertState = mutableStateOf(listOf(sampleAlert(AlertSeverity.CRITICAL)))
+
+        composeTestRule.setContent {
+            val settings = LauncherSettings(
+                language = AppLanguage.AR,
+                palette = paletteState.value
+            )
+            QuickCockpitTheme(settings = settings) {
+                CompositionLocalProvider(
+                    LocalCockpitMetrics provides CockpitViewportMetrics(
+                        widthDp = 260f,
+                        heightDp = 300f
+                    )
+                ) {
+                    Box(modifier = Modifier.size(width = 260.dp, height = 100.dp)) {
+                        VehicleAlertCenterHost(
+                            activeAlerts = alertState.value,
+                            vehicleState = VehicleState(),
+                            settings = settings,
+                            strings = LocalizedStrings.get(AppLanguage.AR),
+                            onOpenNotificationCenter = {}
+                        )
+                    }
+                }
+            }
+        }
+
+        palettes.forEach { palette ->
+            composeTestRule.runOnUiThread { paletteState.value = palette }
+            composeTestRule.waitForIdle()
+
+            composeTestRule.onNodeWithTag("vehicle_alert_global_banner").assertIsDisplayed()
+            composeTestRule.onNodeWithTag(
+                "vehicle_alert_severity_icon",
+                useUnmergedTree = true
+            ).assertIsDisplayed()
+            composeTestRule.onNodeWithTag(
+                "vehicle_alert_message",
+                useUnmergedTree = true
+            ).assertIsDisplayed()
+            composeTestRule.onNodeWithText("خطر عاجل").assertDoesNotExist()
+        }
+    }
+
+    @Test
+    fun longAlertMessageWrapsToTwoLinesInsteadOfBeingCutToOne() {
+        val alert = sampleAlert(AlertSeverity.CRITICAL)
+        val settings = LauncherSettings(language = AppLanguage.AR)
+
+        composeTestRule.setContent {
+            QuickCockpitTheme(settings = settings) {
+                CompositionLocalProvider(
+                    LocalCockpitMetrics provides CockpitViewportMetrics(
+                        widthDp = 240f,
+                        heightDp = 300f
+                    )
+                ) {
+                    Box(modifier = Modifier.size(width = 240.dp, height = 110.dp)) {
+                        VehicleAlertCenterHost(
+                            activeAlerts = listOf(alert),
+                            vehicleState = VehicleState(),
+                            settings = settings,
+                            strings = LocalizedStrings.get(AppLanguage.AR),
+                            onOpenNotificationCenter = {}
+                        )
+                    }
+                }
+            }
+        }
+
+        composeTestRule.onNodeWithTag("vehicle_alert_global_banner").assertIsDisplayed()
+        val messageBounds = composeTestRule.onNodeWithTag(
+            "vehicle_alert_message",
+            useUnmergedTree = true
+        ).fetchSemanticsNode().boundsInRoot
+        val oneLineUpperBound = with(composeTestRule.density) { 24.dp.toPx() }
+
+        assertTrue(
+            "The long alert title should occupy two lines rather than being ellipsized on one line. " +
+                "Measured text height was ${messageBounds.height}px.",
+            messageBounds.height > oneLineUpperBound
+        )
+    }
+
+    @Test
+    fun routeReceivesItsRealRemainingHeightAndSwitchesToUltraCompactSpacing() {
+        val alertState = mutableStateOf(emptyList<ActiveAlert>())
+        val settings = LauncherSettings(language = AppLanguage.AR)
+
+        composeTestRule.setContent {
+            QuickCockpitTheme(settings = settings) {
+                Column(modifier = Modifier.size(width = 400.dp, height = 400.dp)) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(60.dp)
+                    )
+                    VehicleAlertCenterHost(
+                        activeAlerts = alertState.value,
+                        vehicleState = VehicleState(),
+                        settings = settings,
+                        strings = LocalizedStrings.get(AppLanguage.AR),
+                        onOpenNotificationCenter = {}
+                    )
+                    CockpitPageViewport(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .weight(1f)
+                            .testTag("cockpit_page_viewport")
+                    ) {
+                        val pageMetrics = LocalCockpitMetrics.current
+                        Box(modifier = Modifier.fillMaxSize()) {
+                            androidx.compose.material3.Text(
+                                text = "${pageMetrics.heightDp}|${pageMetrics.sectionGap.value}|${pageMetrics.cardPadding.value}",
+                                modifier = Modifier.testTag("page_viewport_metrics")
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        composeTestRule.waitForIdle()
+        val initialMetrics = viewportMetricsText()
+        val initialPageHeight = pageViewportHeightDp()
+        assertTrue(initialPageHeight > 320f)
+        assertEquals(6f, initialMetrics.second, 0.01f)
+        assertEquals(8f, initialMetrics.third, 0.01f)
+
+        composeTestRule.runOnUiThread {
+            alertState.value = listOf(sampleAlert(AlertSeverity.CRITICAL))
+        }
+        composeTestRule.waitUntil(timeoutMillis = 5_000L) {
+            composeTestRule.onNodeWithTag("vehicle_alert_global_banner")
+                .fetchSemanticsNode().boundsInRoot.height > 0f
+        }
+        composeTestRule.waitForIdle()
+
+        val alertMetrics = viewportMetricsText()
+        val alertPageHeight = pageViewportHeightDp()
+        assertTrue("The banner must consume only its own measured height.", alertPageHeight < initialPageHeight)
+        assertEquals(alertPageHeight, alertMetrics.first, 1.2f)
+        assertTrue("Short route viewports must use ultra-compact spacing.", alertMetrics.second <= 3f)
+        assertTrue("Short route viewports must use reduced card padding.", alertMetrics.third <= 5f)
+    }
+
+    private fun viewportMetricsText(): Triple<Float, Float, Float> {
+        val value = composeTestRule.onNodeWithTag("page_viewport_metrics")
+            .fetchSemanticsNode().config
+            .getOrNull(androidx.compose.ui.semantics.SemanticsProperties.Text)
+            ?.joinToString("") { it.text }
+            ?: error("Page viewport metrics text was not exposed")
+        val parts = value.split("|")
+        return Triple(parts[0].toFloat(), parts[1].toFloat(), parts[2].toFloat())
+    }
+
+    private fun pageViewportHeightDp(): Float {
+        val heightPx = composeTestRule.onNodeWithTag("cockpit_page_viewport")
+            .fetchSemanticsNode().boundsInRoot.height
+        return heightPx / composeTestRule.density.density
+    }
+
+    private fun sampleAlert(severity: AlertSeverity) = ActiveAlert(
+        id = "alert_layout_sample",
+        type = AlertType.DANGEROUS_SEATBELT_WHILE_MOVING,
+        severity = severity,
+        titleKey = AlertType.DANGEROUS_SEATBELT_WHILE_MOVING.name,
+        message = AlertType.DANGEROUS_SEATBELT_WHILE_MOVING.name,
+        triggeredAtMs = 1_000L
+    )
+}

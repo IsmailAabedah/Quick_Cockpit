@@ -1,5 +1,7 @@
 package com.example
 
+import android.graphics.Bitmap
+import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -13,10 +15,13 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
+import java.io.File
+import java.io.FileOutputStream
 import androidx.compose.ui.unit.dp
 import com.example.model.AppLanguage
 import com.example.model.DashboardLayoutType
@@ -112,6 +117,22 @@ class DashboardThemeIntegrationTest {
         )
     }
 
+    private fun dashboardPreviewDirectory(): File {
+        var root = File(System.getProperty("user.dir")).canonicalFile
+        while (
+            !File(root, "settings.gradle.kts").exists() &&
+            !File(root, "settings.gradle").exists() &&
+            root.parentFile != null
+        ) {
+            root = root.parentFile!!
+        }
+        val directory = File(root, "app/build/reports/cockpit-theme-previews")
+        check(directory.exists() || directory.mkdirs()) {
+            "Could not create dashboard theme preview output directory"
+        }
+        return directory
+    }
+
     @Test
     fun sixDashboardPresetsRenderAcrossAllFourThemes() {
         val initial = LauncherSettings(
@@ -123,6 +144,7 @@ class DashboardThemeIntegrationTest {
         val previewState = mutableStateOf<DashboardLayoutType?>(null)
         var navigationLaunchCount = 0
         var navigationSettingsCount = 0
+        val previewDirectory = dashboardPreviewDirectory()
 
         composeTestRule.activity.setContent {
             val settings = settingsState.value
@@ -209,6 +231,18 @@ class DashboardThemeIntegrationTest {
                 composeTestRule.onNodeWithTag("dashboard_theme_test_viewport").assertIsDisplayed()
                 composeTestRule.onNodeWithTag("dashboard_home_viewport").assertIsDisplayed()
                 composeTestRule.onNodeWithTag("premium_home_module_grid").assertIsDisplayed()
+                if (layout == DashboardLayoutType.LUXURY_COCKPIT) {
+                    val preview = composeTestRule
+                        .onNodeWithTag("dashboard_theme_test_viewport")
+                        .captureToImage()
+                        .asAndroidBitmap()
+                    assertEquals("Preview width must match the 952px head-unit panel", 952, preview.width)
+                    assertEquals("Preview height must match the 600px head-unit panel", 600, preview.height)
+                    val output = File(previewDirectory, "${palette.name.lowercase()}.png")
+                    FileOutputStream(output).use { stream ->
+                        assertTrue("Could not encode dashboard theme preview", preview.compress(Bitmap.CompressFormat.PNG, 100, stream))
+                    }
+                }
                 composeTestRule.onNodeWithTag("dashboard_vehicle_tile").assertIsDisplayed()
                 composeTestRule.onNodeWithTag("media_card").assertIsDisplayed()
                 composeTestRule.onNodeWithTag(navigationTag(layout)).assertIsDisplayed()

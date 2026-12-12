@@ -1,8 +1,12 @@
 package com.example
 
 import android.os.Looper
+import com.example.CockpitRoute
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -34,6 +38,7 @@ import com.example.model.DashboardLayoutType
 import com.example.model.LauncherSettings
 import com.example.model.VehicleState
 import com.example.ui.components.CockpitViewportMetrics
+import com.example.ui.components.CockpitNavRail
 import com.example.ui.components.LocalCockpitMetrics
 import com.example.ui.components.VehicleAlertCenterHost
 import com.example.ui.screens.AppDrawerScreen
@@ -154,7 +159,10 @@ class CockpitUiRedesignTest {
                 CompositionLocalProvider(
                     LocalCockpitMetrics provides CockpitViewportMetrics(widthDp = 634f, heightDp = 400f)
                 ) {
-                    Column(modifier = Modifier.fillMaxSize()) {
+                    Column(
+                        modifier = Modifier.fillMaxSize().padding(horizontal = 6.dp, vertical = 4.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
                         // Match the fixed top status strip area used by the real root layout.
                         Box(Modifier.fillMaxWidth().height(44.dp))
                         VehicleAlertCenterHost(
@@ -164,7 +172,16 @@ class CockpitUiRedesignTest {
                             strings = LocalizedStrings.get(AppLanguage.AR),
                             onOpenNotificationCenter = {}
                         )
-                        Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
+                        Row(
+                            modifier = Modifier.weight(1f).fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            CockpitNavRail(
+                                currentRoute = CockpitRoute.DASHBOARD,
+                                strings = LocalizedStrings.get(AppLanguage.AR),
+                                onNavigate = {}
+                            )
+                            Box(modifier = Modifier.weight(1f).fillMaxSize()) {
                             DashboardScreen(
                                 vehicleState = VehicleState(),
                                 mediaState = com.example.model.MediaState(),
@@ -191,6 +208,7 @@ class CockpitUiRedesignTest {
                                 onLaunchPhoneLink = {},
                                 onNavigate = {}
                             )
+                            }
                         }
                     }
                 }
@@ -213,6 +231,22 @@ class CockpitUiRedesignTest {
         val dashboardTop = composeTestRule.onNodeWithTag("dashboard_home_viewport")
             .fetchSemanticsNode().boundsInRoot.top
         assertTrue("Dashboard must begin below the reserved alert banner", dashboardTop >= bannerBottom)
+        val viewportBottom = composeTestRule.onNodeWithTag("dashboard_home_viewport")
+            .fetchSemanticsNode().boundsInRoot.bottom
+        val requiredTags = listOf(
+            "dashboard_speed_tile",
+            "dashboard_vehicle_tile",
+            "media_play_pause_button",
+            "dashboard_nav_trip_tile",
+            "dashboard_trip_distance_metric",
+            "dashboard_trip_avg_speed_metric",
+            "dashboard_trip_time_metric"
+        )
+        requiredTags.forEach { tag ->
+            val itemBottom = composeTestRule.onNodeWithTag(tag, useUnmergedTree = true)
+                .fetchSemanticsNode().boundsInRoot.bottom
+            assertTrue("$tag must remain within the measured dashboard viewport", itemBottom <= viewportBottom + 1f)
+        }
     }
 
     @Test

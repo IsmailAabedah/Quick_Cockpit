@@ -158,9 +158,8 @@ internal fun PremiumHomeDashboard(
         // Preset themes stay complete; only the custom editor controls per-module visibility.
         unique.ifEmpty { listOf("speed") }
     }
-    // The compact head-unit viewport cannot show both dashboard rows at full height
-    // when a tall navigation/trip tile is placed in row two. Put that combined card
-    // in the first row while preserving all preset modules and their relative order.
+    // Compact compositions are profile-aware: Midnight keeps the exact 2×2 RTL quadrants,
+    // while the other profiles bring the combined navigation/trip module forward.
     val displayModuleOrder = remember(moduleOrder, isCustom, layoutType, profile, metrics.isCompactHeadUnit) {
         if (isCustom || !metrics.isCompactHeadUnit || layoutType != DashboardLayoutType.LUXURY_COCKPIT) {
             moduleOrder
@@ -1171,12 +1170,14 @@ private fun CompactTripMetric(
             CockpitDesignProfile.CHAMPAGNE_TITANIUM -> MaterialTheme.colorScheme.secondary
             CockpitDesignProfile.DAYLIGHT_SILVER -> MaterialTheme.colorScheme.primary
         },
-        contentPadding = if (compact) 4.dp else 5.dp
+        contentPadding = if (compact && profile == CockpitDesignProfile.MIDNIGHT_LUXURY) 4.dp
+            else if (compact) 2.dp else 4.dp
     ) {
         Column(
             modifier = Modifier.fillMaxSize().padding(
-                horizontal = if (compact) 3.dp else 4.dp,
-                vertical = 2.dp
+                horizontal = if (compact && profile == CockpitDesignProfile.MIDNIGHT_LUXURY) 3.dp
+                    else if (compact) 2.dp else 4.dp,
+                vertical = if (compact && profile == CockpitDesignProfile.MIDNIGHT_LUXURY) 2.dp else 0.dp
             ),
             verticalArrangement = Arrangement.Center
         ) {
@@ -1221,13 +1222,14 @@ private fun TripFooterMetric(
     value: String,
     modifier: Modifier = Modifier
 ) {
+    val profile = LocalCockpitThemeSpec.current.designProfile
     CockpitMetricSurface(
         modifier = modifier,
         accentColor = MaterialTheme.colorScheme.secondary,
         contentPadding = 3.dp
     ) {
         Column(
-            modifier = Modifier.fillMaxSize().padding(horizontal = 3.dp, vertical = 2.dp),
+            modifier = Modifier.fillMaxSize().padding(horizontal = 3.dp, vertical = if (profile == CockpitDesignProfile.MIDNIGHT_LUXURY) 2.dp else 0.dp),
             verticalArrangement = Arrangement.Center
         ) {
             Text(
@@ -1256,13 +1258,14 @@ private fun TripMetric(
     suffix: String,
     modifier: Modifier = Modifier
 ) {
+    val profile = LocalCockpitThemeSpec.current.designProfile
     CockpitMetricSurface(
         modifier = modifier,
         accentColor = MaterialTheme.colorScheme.secondary,
         contentPadding = 5.dp
     ) {
         Column(
-            modifier = Modifier.fillMaxSize().padding(horizontal = 4.dp, vertical = 2.dp),
+            modifier = Modifier.fillMaxSize().padding(horizontal = 4.dp, vertical = if (profile == CockpitDesignProfile.MIDNIGHT_LUXURY) 2.dp else 0.dp),
             horizontalAlignment = Alignment.Start,
             verticalArrangement = Arrangement.Center
         ) {

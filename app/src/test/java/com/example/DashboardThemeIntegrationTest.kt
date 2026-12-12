@@ -315,6 +315,24 @@ class DashboardThemeIntegrationTest {
                 }
                 composeTestRule.onNodeWithTag("dashboard_vehicle_tile").assertIsDisplayed()
                 composeTestRule.onNodeWithTag("media_card").assertIsDisplayed()
+                val mediaBounds = composeTestRule.onNodeWithTag(
+                    "media_card",
+                    useUnmergedTree = true
+                ).fetchSemanticsNode().boundsInRoot
+                listOf("media_source_radio", "media_source_phone_link").forEach { sourceTag ->
+                    val sourceBounds = composeTestRule.onNodeWithTag(
+                        sourceTag,
+                        useUnmergedTree = true
+                    ).fetchSemanticsNode().boundsInRoot
+                    assertTrue(
+                        "$sourceTag must remain fully visible inside the media card for $palette/$layout",
+                        sourceBounds.width > 0f && sourceBounds.height > 0f &&
+                            sourceBounds.left >= mediaBounds.left - 1f &&
+                            sourceBounds.top >= mediaBounds.top - 1f &&
+                            sourceBounds.right <= mediaBounds.right + 1f &&
+                            sourceBounds.bottom <= mediaBounds.bottom + 1f
+                    )
+                }
                 composeTestRule.onNodeWithTag(navigationTag(layout)).assertIsDisplayed()
 
                 val expectedColumns = if (

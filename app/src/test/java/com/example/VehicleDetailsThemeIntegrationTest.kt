@@ -6,10 +6,12 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.unit.dp
 import com.example.model.AppLanguage
 import com.example.model.DoorsState
@@ -125,12 +127,13 @@ class VehicleDetailsThemeIntegrationTest {
             composeTestRule.onNodeWithTag("hood_preview_toggle").assertIsDisplayed().performClick()
             composeTestRule.onNodeWithTag("reset_camera_btn").assertIsDisplayed().performClick()
 
-            composeTestRule.onNodeWithTag("vehicle_tpms_card")
-                .performScrollTo()
-                .assertIsDisplayed()
-            composeTestRule.onNodeWithTag("vehicle_lighting_card")
-                .performScrollTo()
-                .assertIsDisplayed()
+            composeTestRule.onNodeWithTag("vehicle_information_list")
+                .performScrollToNode(hasTestTag("vehicle_tpms_card"))
+            composeTestRule.onNodeWithTag("vehicle_tpms_card").assertIsDisplayed()
+
+            composeTestRule.onNodeWithTag("vehicle_information_list")
+                .performScrollToNode(hasTestTag("vehicle_lighting_card"))
+            composeTestRule.onNodeWithTag("vehicle_lighting_card").assertIsDisplayed()
         }
     }
 }

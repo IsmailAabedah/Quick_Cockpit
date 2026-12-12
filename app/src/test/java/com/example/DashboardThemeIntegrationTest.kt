@@ -126,6 +126,9 @@ class DashboardThemeIntegrationTest {
         ) {
             root = root.parentFile!!
         }
+        check(
+            File(root, "settings.gradle.kts").exists() || File(root, "settings.gradle").exists()
+        ) { "Could not locate the Gradle repository root for dashboard theme previews" }
         val directory = File(root, "app/build/reports/cockpit-theme-previews")
         check(directory.exists() || directory.mkdirs()) {
             "Could not create dashboard theme preview output directory"

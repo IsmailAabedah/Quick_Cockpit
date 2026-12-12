@@ -31,13 +31,29 @@ val DigitalSpeedFontFamily = FontFamily(
     Font(R.font.chakra_petch, FontWeight.Bold)
 )
 
-fun buildCockpitTypography(language: AppLanguage, fontScale: Float): Typography {
+fun buildCockpitTypography(
+    language: AppLanguage,
+    fontScale: Float,
+    profile: CockpitDesignProfile = CockpitDesignProfile.MIDNIGHT_LUXURY
+): Typography {
     val bodyFamily = when (language) {
         AppLanguage.AR -> IbmPlexArabicFamily
         AppLanguage.FA -> VazirmatnFamily
         AppLanguage.EN -> InterFamily
     }
     val s = fontScale.coerceIn(0.85f, 1.25f)
+    val headlineWeight = when (profile) {
+        CockpitDesignProfile.MIDNIGHT_LUXURY -> FontWeight.Bold
+        CockpitDesignProfile.OBSIDIAN_SPORT -> FontWeight.ExtraBold
+        CockpitDesignProfile.CHAMPAGNE_TITANIUM -> FontWeight.SemiBold
+        CockpitDesignProfile.DAYLIGHT_SILVER -> FontWeight.Bold
+    }
+    val titleWeight = when (profile) {
+        CockpitDesignProfile.MIDNIGHT_LUXURY -> FontWeight.SemiBold
+        CockpitDesignProfile.OBSIDIAN_SPORT -> FontWeight.Bold
+        CockpitDesignProfile.CHAMPAGNE_TITANIUM -> FontWeight.Medium
+        CockpitDesignProfile.DAYLIGHT_SILVER -> FontWeight.Medium
+    }
     return Typography(
         displayLarge = TextStyle(
             fontFamily = DigitalSpeedFontFamily,
@@ -47,19 +63,19 @@ fun buildCockpitTypography(language: AppLanguage, fontScale: Float): Typography 
         ),
         headlineLarge = TextStyle(
             fontFamily = bodyFamily,
-            fontWeight = FontWeight.Bold,
+            fontWeight = headlineWeight,
             fontSize = (24f * s).sp,
             lineHeight = (30f * s).sp
         ),
         headlineMedium = TextStyle(
             fontFamily = bodyFamily,
-            fontWeight = FontWeight.Bold,
+            fontWeight = headlineWeight,
             fontSize = (18f * s).sp,
             lineHeight = (24f * s).sp
         ),
         titleMedium = TextStyle(
             fontFamily = bodyFamily,
-            fontWeight = FontWeight.Medium,
+            fontWeight = titleWeight,
             fontSize = (15f * s).sp,
             lineHeight = (20f * s).sp
         ),

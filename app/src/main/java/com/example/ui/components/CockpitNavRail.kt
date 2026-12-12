@@ -59,7 +59,7 @@ fun CockpitNavRail(
     val profile = LocalCockpitThemeSpec.current.designProfile
     val railShape = MaterialTheme.shapes.large
     val showLabels = !metrics.isCompactHeight && !metrics.isCompactWidth
-    val railWidth = if (showLabels) 72.dp else 54.dp
+    val railWidth = if (showLabels) 72.dp else metrics.navRailWidth
 
     BoxWithConstraints(
         modifier = modifier

@@ -166,13 +166,7 @@ internal fun PremiumHomeDashboard(
             moduleOrder
         } else {
             when (profile) {
-                CockpitDesignProfile.MIDNIGHT_LUXURY -> moduleOrder.toMutableList().apply {
-                    val navigationTripIndex = indexOf("navigation_trip")
-                    if (navigationTripIndex >= 0) {
-                        val navigationTrip = removeAt(navigationTripIndex)
-                        add(1.coerceAtMost(size), navigationTrip)
-                    }
-                }
+                CockpitDesignProfile.MIDNIGHT_LUXURY -> moduleOrder
                 CockpitDesignProfile.OBSIDIAN_SPORT,
                 CockpitDesignProfile.CHAMPAGNE_TITANIUM,
                 CockpitDesignProfile.DAYLIGHT_SILVER ->
@@ -946,13 +940,13 @@ private fun NavigationTripHomeTile(
     }
     val tripTimeValue = NumeralFormatter.formatDuration(currentTripElapsedSeconds(trip), settings.numeralStyle)
     val tilePadding = when (profile) {
-        CockpitDesignProfile.MIDNIGHT_LUXURY -> if (compact) 3.dp else 8.dp
+        CockpitDesignProfile.MIDNIGHT_LUXURY -> if (compact) 6.dp else 8.dp
         CockpitDesignProfile.OBSIDIAN_SPORT -> if (compact) 3.dp else 4.dp
         CockpitDesignProfile.CHAMPAGNE_TITANIUM -> if (compact) 3.dp else 9.dp
         CockpitDesignProfile.DAYLIGHT_SILVER -> if (compact) 3.dp else 6.dp
     }
     val sectionSpacing = when (profile) {
-        CockpitDesignProfile.MIDNIGHT_LUXURY -> if (compact) 2.dp else 7.dp
+        CockpitDesignProfile.MIDNIGHT_LUXURY -> if (compact) 3.dp else 7.dp
         CockpitDesignProfile.OBSIDIAN_SPORT -> if (compact) 2.dp else 3.dp
         CockpitDesignProfile.CHAMPAGNE_TITANIUM -> if (compact) 2.dp else 8.dp
         CockpitDesignProfile.DAYLIGHT_SILVER -> if (compact) 2.dp else 6.dp
@@ -967,8 +961,11 @@ private fun NavigationTripHomeTile(
         CockpitDesignProfile.DAYLIGHT_SILVER ->
             MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.24f)
     }
+    val navigationSettingsShape = if (profile == CockpitDesignProfile.MIDNIGHT_LUXURY) {
+        MaterialTheme.shapes.small
+    } else CircleShape
     val metricRowHeight = when (profile) {
-        CockpitDesignProfile.MIDNIGHT_LUXURY -> if (compact) 32.dp else 44.dp
+        CockpitDesignProfile.MIDNIGHT_LUXURY -> if (compact) 42.dp else 44.dp
         CockpitDesignProfile.OBSIDIAN_SPORT -> if (compact) 32.dp else 40.dp
         CockpitDesignProfile.CHAMPAGNE_TITANIUM -> if (compact) 32.dp else 46.dp
         CockpitDesignProfile.DAYLIGHT_SILVER -> if (compact) 32.dp else 42.dp
@@ -996,7 +993,7 @@ private fun NavigationTripHomeTile(
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(if (compact) 36.dp else 44.dp)
-                    .clip(MaterialTheme.shapes.extraSmall)
+                    .clip(if (profile == CockpitDesignProfile.MIDNIGHT_LUXURY) MaterialTheme.shapes.small else MaterialTheme.shapes.extraSmall)
                     .background(navigationSurface)
                     .clickable { onLaunchNav() }
                     .padding(horizontal = if (profile == CockpitDesignProfile.OBSIDIAN_SPORT) 4.dp else 6.dp)
@@ -1061,9 +1058,10 @@ private fun NavigationTripHomeTile(
                 }
                 Box(
                     modifier = Modifier
-                        .size(if (compact) 26.dp else 32.dp)
-                        .clip(CircleShape)
-                        .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.38f))
+                        .size(if (compact) 30.dp else 34.dp)
+                        .clip(navigationSettingsShape)
+                        .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                        .border(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.64f), navigationSettingsShape)
                         .clickable { onNavigate(CockpitRoute.NAVIGATION) }
                         .testTag("dashboard_nav_settings_button"),
                     contentAlignment = Alignment.Center
@@ -1116,7 +1114,11 @@ private fun NavigationTripHomeTile(
                     .fillMaxWidth()
                     .height(metricRowHeight)
                     .testTag("dashboard_trip_metrics_row"),
-                horizontalArrangement = Arrangement.spacedBy(if (profile == CockpitDesignProfile.OBSIDIAN_SPORT) 3.dp else 5.dp)
+                horizontalArrangement = Arrangement.spacedBy(when (profile) {
+                    CockpitDesignProfile.MIDNIGHT_LUXURY -> 6.dp
+                    CockpitDesignProfile.OBSIDIAN_SPORT -> 3.dp
+                    else -> 5.dp
+                })
             ) {
                 CompactTripMetric(
                     label = strings.tripDistance,
@@ -1169,16 +1171,19 @@ private fun CompactTripMetric(
             CockpitDesignProfile.CHAMPAGNE_TITANIUM -> MaterialTheme.colorScheme.secondary
             CockpitDesignProfile.DAYLIGHT_SILVER -> MaterialTheme.colorScheme.primary
         },
-        contentPadding = if (compact) 2.dp else 4.dp
+        contentPadding = if (compact) 4.dp else 5.dp
     ) {
         Column(
-            modifier = Modifier.fillMaxSize().padding(horizontal = if (compact) 2.dp else 4.dp),
+            modifier = Modifier.fillMaxSize().padding(
+                horizontal = if (compact) 3.dp else 4.dp,
+                vertical = 2.dp
+            ),
             verticalArrangement = Arrangement.Center
         ) {
             Text(
                 label,
                 style = MaterialTheme.typography.labelSmall,
-                fontSize = if (compact) 9.sp else 10.sp,
+                fontSize = if (compact && profile == CockpitDesignProfile.MIDNIGHT_LUXURY) 10.sp else if (compact) 9.sp else 10.sp,
                 lineHeight = if (compact) 12.sp else 14.sp,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1,
@@ -1188,8 +1193,8 @@ private fun CompactTripMetric(
                 Text(
                     value,
                     style = MaterialTheme.typography.titleSmall,
-                    fontSize = if (compact) 13.sp else 14.sp,
-                    lineHeight = if (compact) 16.sp else 18.sp,
+                    fontSize = if (compact && profile == CockpitDesignProfile.MIDNIGHT_LUXURY) 14.sp else if (compact) 13.sp else 14.sp,
+                    lineHeight = if (compact && profile == CockpitDesignProfile.MIDNIGHT_LUXURY) 17.sp else if (compact) 16.sp else 18.sp,
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.onSurface,
                     maxLines = 1,
@@ -1222,7 +1227,7 @@ private fun TripFooterMetric(
         contentPadding = 3.dp
     ) {
         Column(
-            modifier = Modifier.fillMaxSize().padding(horizontal = 3.dp),
+            modifier = Modifier.fillMaxSize().padding(horizontal = 3.dp, vertical = 2.dp),
             verticalArrangement = Arrangement.Center
         ) {
             Text(
@@ -1257,7 +1262,7 @@ private fun TripMetric(
         contentPadding = 5.dp
     ) {
         Column(
-            modifier = Modifier.fillMaxSize().padding(horizontal = 4.dp),
+            modifier = Modifier.fillMaxSize().padding(horizontal = 4.dp, vertical = 2.dp),
             horizontalAlignment = Alignment.Start,
             verticalArrangement = Arrangement.Center
         ) {

@@ -18,7 +18,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -296,7 +295,7 @@ fun CircularSpeedometer(
         Column(
             modifier = Modifier
                 .padding(top = valueOffset)
-                .clip(RoundedCornerShape(10.dp))
+                .clip(MaterialTheme.shapes.small)
                 .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.86f))
                 .padding(horizontal = 10.dp, vertical = 2.dp),
             horizontalAlignment = Alignment.CenterHorizontally
@@ -343,7 +342,7 @@ fun SegmentedDigitalSpeedometer(
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .clip(RoundedCornerShape(14.dp))
+                .clip(MaterialTheme.shapes.medium)
                 .background(
                     Brush.verticalGradient(
                         colors = listOf(
@@ -352,7 +351,7 @@ fun SegmentedDigitalSpeedometer(
                         )
                     )
                 )
-                .border(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f), RoundedCornerShape(14.dp))
+                .border(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f), MaterialTheme.shapes.medium)
                 .padding(horizontal = horizontalPad, vertical = verticalPad),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center
@@ -391,7 +390,7 @@ fun SegmentedDigitalSpeedometer(
                     Box(
                         modifier = Modifier
                             .size(width = barWidth, height = barHeight)
-                            .clip(RoundedCornerShape(3.dp))
+                            .clip(MaterialTheme.shapes.extraSmall)
                             .background(barColor)
                     )
                 }
@@ -428,9 +427,9 @@ fun DigitalHudSpeedometer(
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .clip(RoundedCornerShape(14.dp))
+                .clip(MaterialTheme.shapes.medium)
                 .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.85f))
-                .border(1.dp, primary.copy(alpha = 0.35f), RoundedCornerShape(14.dp))
+                .border(1.dp, primary.copy(alpha = 0.35f), MaterialTheme.shapes.medium)
                 .padding(horizontal = horizontalPad, vertical = verticalPad),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center
@@ -458,14 +457,14 @@ fun DigitalHudSpeedometer(
                 modifier = Modifier
                     .fillMaxWidth()
                     .height((gaugeHeight * 0.05f).coerceIn(4.dp, 8.dp))
-                    .clip(RoundedCornerShape(5.dp))
+                    .clip(MaterialTheme.shapes.extraSmall)
                     .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f))
             ) {
                 Box(
                     modifier = Modifier
                         .fillMaxWidth(animRatio.coerceAtLeast(0.03f))
                         .fillMaxHeight()
-                        .clip(RoundedCornerShape(5.dp))
+                        .clip(MaterialTheme.shapes.extraSmall)
                         .background(Brush.horizontalGradient(listOf(primary, secondary)))
                 )
             }
@@ -555,9 +554,10 @@ fun GearSelectorStrip(
     val items = listOf(GearPosition.P, GearPosition.R, GearPosition.N, GearPosition.D, GearPosition.S)
     Row(
         modifier = modifier
-            .clip(RoundedCornerShape(14.dp))
+            .testTag("gear_selector_strip")
+            .clip(MaterialTheme.shapes.medium)
             .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f))
-            .border(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f), RoundedCornerShape(14.dp))
+            .border(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f), MaterialTheme.shapes.medium)
             .padding(horizontal = if (compact) 5.dp else 8.dp, vertical = if (compact) 3.dp else 6.dp),
         horizontalArrangement = Arrangement.spacedBy(if (compact) 4.dp else 6.dp, Alignment.CenterHorizontally),
         verticalAlignment = Alignment.CenterVertically
@@ -580,7 +580,7 @@ fun GearSelectorStrip(
             Box(
                 modifier = Modifier
                     .weight(1f)
-                    .clip(RoundedCornerShape(8.dp))
+                    .clip(MaterialTheme.shapes.small)
                     .background(bg)
                     .padding(horizontal = 2.dp, vertical = if (compact) 2.dp else 4.dp),
                 contentAlignment = Alignment.Center
@@ -600,7 +600,7 @@ fun GearSelectorStrip(
             Box(
                 modifier = Modifier
                     .weight(1f)
-                    .clip(RoundedCornerShape(8.dp))
+                    .clip(MaterialTheme.shapes.small)
                     .background(CockpitColors.StatusWarning.copy(alpha = 0.18f))
                     .padding(vertical = if (compact) 2.dp else 4.dp),
                 contentAlignment = Alignment.Center

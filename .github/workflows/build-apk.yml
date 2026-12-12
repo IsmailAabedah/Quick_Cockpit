@@ -59,9 +59,9 @@ jobs:
           date -u
           if [ -f ./gradlew ]; then
             chmod +x ./gradlew
-            ./gradlew :app:testDebugUnitTest :app:lintDebug :app:assembleDebug --stacktrace --console=plain --info
+            ./gradlew :app:testDebugUnitTest :app:lintDebug :app:assembleDebug --no-build-cache --stacktrace --console=plain --info
           else
-            gradle :app:testDebugUnitTest :app:lintDebug :app:assembleDebug --stacktrace --console=plain --info
+            gradle :app:testDebugUnitTest :app:lintDebug :app:assembleDebug --no-build-cache --stacktrace --console=plain --info
           fi
           echo "UNIT_TESTS_AND_APK_BUILD_COMPLETE"
 

@@ -50,11 +50,18 @@
 - Robolectric tests exercise Vehicle Details, Navigation, Media Hub, Phone, Settings, Trips/Maintenance and Gauge/HUD across all four palettes. Added checks for the radio header/metric, seeded phone favorite call surface, five trip metric tiles, and all four fuel analytics metric cards.
 - Full unit/Robolectric suite, Android Lint, Debug APK assembly, APK verification, and APK artifact upload passed on the PR head. The phase was merged as `7b5f39d1ab09fb5ab753ec3d06d464d414d08a38`; post-merge CI passed on the same `main` SHA with artifacts uploaded.
 
-## 1.4 Alert, diagnostics and screensaver theme integration — Phase #99 in progress
+## 1.4 Alert, diagnostics and screensaver theme integration — Phase #99 completed
 
-- Apply `CockpitGlassCard` and shared icon wells to the global vehicle-alert banner and notification event cards, retaining alert severity tints, unread emphasis, event ordering, accessibility and tap-through navigation.
-- Replace notification filter chips with the central `CockpitSegmentedTab` so selected/idle states follow the four profile token systems; retain the same filter values and callbacks.
-- Use shared metric surfaces for diagnostics raw-seatbelt and adapter-health panels, retaining original CAN raw values, health states, confidence text, and status colors. Simulation toolbar and diagnostics panels continue to use the existing central card/header/status primitives.
-- Apply `CockpitIconContainer` to top-strip Wi-Fi, Bluetooth, diagnostics, settings, notification-center, emergency-exit and screensaver identity/media icons while retaining the existing touch targets, routes, unread badge, and click/long-press behavior.
-- Give the screensaver four distinct low-luminance backdrops keyed to the design profile; keep the full-screen opaque overlay, three screensaver styles, text/data visibility rules, and tap-to-dismiss behavior.
-- Add Robolectric coverage for top-strip actions across all four themes. Existing notification, diagnostics and screensaver integration suites continue to cover severity/read states, simulation actions, and all screensaver modes.
+- Applied `CockpitGlassCard` and shared icon wells to the global vehicle-alert banner and notification event cards. Severity tints, unread emphasis, event ordering, accessibility and tap-through navigation remain intact.
+- Replaced notification filter chips with `CockpitSegmentedTab`; the same five filter values and callbacks remain.
+- Applied shared metric surfaces to diagnostics raw-seatbelt and adapter-health panels while retaining raw CAN values, health states, confidence text, and semantic status colors. Simulation logic and diagnostics controls remain unchanged.
+- Applied `CockpitIconContainer` to top-strip Wi-Fi, Bluetooth, diagnostics, settings, notification-center and factory-exit glyphs, plus screensaver identity/media glyphs, with existing touch targets and route/gesture behavior retained.
+- Added four profile-specific low-luminance screensaver backdrops while preserving its opaque full-screen overlay, three styles, data visibility and dismissal behavior.
+- Added four-theme top-status action coverage and assertions for all five notification filters. Existing notification, diagnostics/simulation and screensaver integration tests remain active.
+- Full unit/Robolectric tests, Android Lint, Debug APK assembly, APK verification and artifact uploads passed on the PR head. Phase #99 merged as `76e38b73b17d166d06197b8485a715027c16580d`; post-merge CI run `49015996326` passed on that exact `main` SHA, with artifacts uploaded.
+
+## 1.5 Final four-theme verification — Phase #100 in progress
+
+- Automated coverage matrix: exactly four selectable design themes; all six dashboard presets across all four themes at 952×600 RTL; gauge styles and gear selector across four themes in day and night; Vehicle Details, Navigation, Media Hub, Phone, Settings, Trips/Maintenance, Alerts/Notifications, Diagnostics/Simulation, Screensaver and Top Status Strip integration suites.
+- Latest post-merge validation on `main` commit `76e38b73b17d166d06197b8485a715027c16580d`: full `:app:testDebugUnitTest`, Android Lint, `:app:assembleDebug`, APK verification and artifact upload all passed.
+- Physical `zh_dragon` head-unit verification is not available in cloud CI and remains pending. Use `docs/FOUR_THEME_FINAL_VALIDATION.md` for the device checklist; do not label the final phase complete until that hands-on check has been performed.

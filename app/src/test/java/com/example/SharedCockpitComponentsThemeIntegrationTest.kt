@@ -1,6 +1,5 @@
 package com.example
 
-import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -13,7 +12,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.assertIsDisplayed
-import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -51,7 +50,7 @@ import org.robolectric.annotation.Config
 class SharedCockpitComponentsThemeIntegrationTest {
 
     @get:Rule
-    val composeTestRule = createAndroidComposeRule<MainActivity>()
+    val composeTestRule = createComposeRule()
 
     private val palettes = listOf(
         ThemePalette.MIDNIGHT_LUXURY,
@@ -99,7 +98,7 @@ class SharedCockpitComponentsThemeIntegrationTest {
                 artist = "Quick Cockpit"
             )
 
-            composeTestRule.activity.setContent {
+            composeTestRule.setContent {
                 QuickCockpitTheme(settings = settings) {
                     CompositionLocalProvider(
                         LocalCockpitMetrics provides CockpitViewportMetrics(

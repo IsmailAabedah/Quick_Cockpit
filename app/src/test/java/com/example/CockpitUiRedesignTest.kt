@@ -111,28 +111,28 @@ class CockpitUiRedesignTest {
                 CompositionLocalProvider(
                     LocalCockpitMetrics provides CockpitViewportMetrics(widthDp = 634f, heightDp = 400f)
                 ) {
-                        DashboardScreen(
-                            vehicleState = com.example.model.VehicleState(),
-                            mediaState = com.example.model.MediaState(),
-                            liveTrip = com.example.model.LiveTripMetrics(),
-                            settings = com.example.model.LauncherSettings(
-                                layout = DashboardLayoutType.LUXURY_COCKPIT,
-                                homeCustomLayoutEnabled = false
-                            ),
-                            previewLayout = null,
-                            strings = LocalizedStrings.get(AppLanguage.AR),
-                            loadAppIcon = { _, _ -> null },
-                            onApplyPreview = {},
-                            onCancelPreview = {},
-                            onSelectMediaSource = {},
-                            onPlayPause = {},
-                            onNext = {},
-                            onPrev = {},
-                            onOpenFactoryMedia = {},
-                            onLaunchNav = {},
-                            onLaunchPhoneLink = {},
-                            onNavigate = {}
-                        )
+                            DashboardScreen(
+                                vehicleState = com.example.model.VehicleState(),
+                                mediaState = com.example.model.MediaState(),
+                                liveTrip = com.example.model.LiveTripMetrics(),
+                                settings = com.example.model.LauncherSettings(
+                                    layout = DashboardLayoutType.LUXURY_COCKPIT,
+                                    homeCustomLayoutEnabled = false
+                                ),
+                                previewLayout = null,
+                                strings = LocalizedStrings.get(AppLanguage.AR),
+                                loadAppIcon = { _, _ -> null },
+                                onApplyPreview = {},
+                                onCancelPreview = {},
+                                onSelectMediaSource = {},
+                                onPlayPause = {},
+                                onNext = {},
+                                onPrev = {},
+                                onOpenFactoryMedia = {},
+                                onLaunchNav = {},
+                                onLaunchPhoneLink = {},
+                                onNavigate = {}
+                            )
                 }
             }
         }

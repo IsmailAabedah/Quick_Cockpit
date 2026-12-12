@@ -3,12 +3,14 @@ package com.example
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import androidx.activity.compose.setContent
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
@@ -257,11 +259,10 @@ class DashboardThemeIntegrationTest {
                     }
                     assertEquals("Preview width must match the 952px head-unit panel", 952, preview.width)
                     assertEquals("Preview height must match the 600px head-unit panel", 600, preview.height)
-                    val distinctSampledPixels = buildSet {
-                        for (y in 0 until preview.height step 12) {
-                            for (x in 0 until preview.width step 12) {
-                                add(preview.getPixel(x, y))
-                            }
+                    val distinctSampledPixels = mutableSetOf<Int>()
+                    for (y in 0 until preview.height step 12) {
+                        for (x in 0 until preview.width step 12) {
+                            distinctSampledPixels.add(preview.getPixel(x, y))
                         }
                     }
                     assertTrue(

@@ -399,7 +399,7 @@ fun CockpitSegmentedTab(
     leadingIcon: (@Composable () -> Unit)? = null
 ) {
     val primary = MaterialTheme.colorScheme.primary
-    val shape = RoundedCornerShape(11.dp)
+    val shape = MaterialTheme.shapes.small
     Row(
         modifier = modifier
             .height(38.dp)
@@ -448,11 +448,12 @@ fun CockpitStatusPill(
     modifier: Modifier = Modifier,
     icon: (@Composable () -> Unit)? = null
 ) {
+    val shape = MaterialTheme.shapes.small
     Row(
         modifier = modifier
-            .clip(RoundedCornerShape(10.dp))
+            .clip(shape)
             .background(color.copy(alpha = 0.15f))
-            .border(1.dp, color.copy(alpha = 0.42f), RoundedCornerShape(10.dp))
+            .border(1.dp, color.copy(alpha = 0.42f), shape)
             .padding(horizontal = 8.dp, vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(5.dp)

@@ -167,8 +167,11 @@ internal fun PremiumHomeDashboard(
         } else {
             when (profile) {
                 CockpitDesignProfile.MIDNIGHT_LUXURY -> moduleOrder.toMutableList().apply {
-                    val navigationTrip = remove("navigation_trip")
-                    if (navigationTrip != null) add(1.coerceAtMost(size), navigationTrip)
+                    val navigationTripIndex = indexOf("navigation_trip")
+                    if (navigationTripIndex >= 0) {
+                        val navigationTrip = removeAt(navigationTripIndex)
+                        add(1.coerceAtMost(size), navigationTrip)
+                    }
                 }
                 CockpitDesignProfile.OBSIDIAN_SPORT,
                 CockpitDesignProfile.CHAMPAGNE_TITANIUM,

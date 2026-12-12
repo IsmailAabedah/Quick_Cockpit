@@ -80,7 +80,7 @@ data class CockpitViewportMetrics(
     val topBarHeight: Dp get() = if (isCompactHeight) 44.dp else 50.dp
     val navRailWidth: Dp get() = when {
         isUltraCompactHeight -> 48.dp
-        isCompactWidth -> 54.dp
+        isCompactHeadUnit -> 54.dp
         else -> 64.dp
     }
 }

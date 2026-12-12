@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.assertIsDisplayed
@@ -76,121 +77,136 @@ class SharedCockpitComponentsThemeIntegrationTest {
                 rrTempC = 24
             )
         )
-
-        palettes.forEach { palette ->
-            val settings = LauncherSettings(
+        val settingsState = mutableStateOf(
+            LauncherSettings(
                 language = AppLanguage.AR,
-                palette = palette,
+                palette = palettes.first(),
                 topBarShowFactoryExit = true
             )
-            val selectedSources = mutableListOf<MediaSourceType>()
-            var switchValue = false
-            var sliderValue = 50f
-            var modeTileClicks = 0
-            var outlinedButtonClicks = 0
-            var playPauseClicks = 0
-            var previousClicks = 0
-            var nextClicks = 0
+        )
+        val selectedSources = mutableListOf<MediaSourceType>()
+        var switchValue = false
+        var modeTileClicks = 0
+        var outlinedButtonClicks = 0
+        var playPauseClicks = 0
+        var previousClicks = 0
+        var nextClicks = 0
 
-            val mediaState = MediaState(
-                activeSource = MediaSourceType.RADIO,
-                title = "Shared Theme Test",
-                artist = "Quick Cockpit"
-            )
+        val mediaState = MediaState(
+            activeSource = MediaSourceType.RADIO,
+            title = "Shared Theme Test",
+            artist = "Quick Cockpit"
+        )
 
-            composeTestRule.setContent {
-                QuickCockpitTheme(settings = settings) {
-                    CompositionLocalProvider(
-                        LocalCockpitMetrics provides CockpitViewportMetrics(
-                            widthDp = 634f,
-                            heightDp = 400f
-                        )
-                    ) {
-                        Box(modifier = Modifier.fillMaxSize().testTag("shared_components_viewport")) {
-                            Column(
+        // Compose once. Theme changes below flow through state so this remains a
+        // single isolated Compose test without launching MainActivity or ViewModels.
+        composeTestRule.setContent {
+            val settings = settingsState.value
+            QuickCockpitTheme(settings = settings) {
+                CompositionLocalProvider(
+                    LocalCockpitMetrics provides CockpitViewportMetrics(
+                        widthDp = 634f,
+                        heightDp = 400f
+                    )
+                ) {
+                    Box(modifier = Modifier.fillMaxSize().testTag("shared_components_viewport")) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .verticalScroll(rememberScrollState())
+                                .padding(12.dp)
+                        ) {
+                            Box(
                                 modifier = Modifier
-                                    .fillMaxSize()
-                                    .verticalScroll(rememberScrollState())
-                                    .padding(12.dp)
+                                    .fillMaxWidth()
+                                    .height(44.dp)
+                                    .testTag("shared_top_status_host")
                             ) {
-                                Box(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .height(44.dp)
-                                        .testTag("shared_top_status_host")
-                                ) {
-                                    TopStatusStrip(
-                                        currentRoute = CockpitRoute.DASHBOARD,
-                                        vehicleState = VehicleState(providerMode = DataProviderMode.SIMULATION),
-                                        connectivity = ConnectivityState(),
-                                        mediaState = mediaState,
-                                        settings = settings,
-                                        strings = strings,
-                                        onToggleWifi = {},
-                                        onToggleBt = {},
-                                        onNavigate = {},
-                                        onEmergencyExitLongPress = {},
-                                        modifier = Modifier.fillMaxSize()
-                                    )
-                                }
-
-                                CockpitModernSlider(
-                                    label = "Shared slider",
-                                    valueText = sliderValue.toInt().toString(),
-                                    value = sliderValue,
-                                    onValueChange = { sliderValue = it },
-                                    valueRange = 0f..100f,
-                                    sliderTestTag = "shared_slider"
-                                )
-
-                                CockpitSwitchRow(
-                                    label = "Shared switch",
-                                    checked = switchValue,
-                                    onCheckedChange = { switchValue = it },
-                                    switchTestTag = "shared_switch"
-                                )
-
-                                CockpitContrastOutlinedButton(
-                                    text = "Shared action",
-                                    onClick = { outlinedButtonClicks++ },
-                                    modifier = Modifier.testTag("shared_outlined_button")
-                                )
-
-                                CockpitModeTile(
-                                    title = "Shared mode",
-                                    selected = false,
-                                    onClick = { modeTileClicks++ },
-                                    modifier = Modifier.testTag("shared_mode_tile")
-                                )
-
-                                MediaCard(
+                                TopStatusStrip(
+                                    currentRoute = CockpitRoute.DASHBOARD,
+                                    vehicleState = VehicleState(providerMode = DataProviderMode.SIMULATION),
+                                    connectivity = ConnectivityState(),
                                     mediaState = mediaState,
-                                    strings = strings,
-                                    onSelectSource = { selectedSources += it },
-                                    onPlayPause = { playPauseClicks++ },
-                                    onNext = { nextClicks++ },
-                                    onPrev = { previousClicks++ },
-                                    onOpenFactory = {},
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .height(190.dp)
-                                )
-
-                                TpmsHistoryCard(
-                                    history = history,
                                     settings = settings,
                                     strings = strings,
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .testTag("shared_tpms_history_card")
+                                    onToggleWifi = {},
+                                    onToggleBt = {},
+                                    onNavigate = {},
+                                    onEmergencyExitLongPress = {},
+                                    modifier = Modifier.fillMaxSize()
                                 )
                             }
+
+                            CockpitModernSlider(
+                                label = "Shared slider",
+                                valueText = "50",
+                                value = 50f,
+                                onValueChange = {},
+                                valueRange = 0f..100f,
+                                sliderTestTag = "shared_slider"
+                            )
+
+                            CockpitSwitchRow(
+                                label = "Shared switch",
+                                checked = switchValue,
+                                onCheckedChange = { switchValue = it },
+                                switchTestTag = "shared_switch"
+                            )
+
+                            CockpitContrastOutlinedButton(
+                                text = "Shared action",
+                                onClick = { outlinedButtonClicks++ },
+                                modifier = Modifier.testTag("shared_outlined_button")
+                            )
+
+                            CockpitModeTile(
+                                title = "Shared mode",
+                                selected = false,
+                                onClick = { modeTileClicks++ },
+                                modifier = Modifier.testTag("shared_mode_tile")
+                            )
+
+                            MediaCard(
+                                mediaState = mediaState,
+                                strings = strings,
+                                onSelectSource = { selectedSources += it },
+                                onPlayPause = { playPauseClicks++ },
+                                onNext = { nextClicks++ },
+                                onPrev = { previousClicks++ },
+                                onOpenFactory = {},
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(190.dp)
+                            )
+
+                            TpmsHistoryCard(
+                                history = history,
+                                settings = settings,
+                                strings = strings,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .testTag("shared_tpms_history_card")
+                            )
                         }
                     }
                 }
             }
+        }
 
+        palettes.forEach { palette ->
+            switchValue = false
+            modeTileClicks = 0
+            outlinedButtonClicks = 0
+            playPauseClicks = 0
+            previousClicks = 0
+            nextClicks = 0
+            selectedSources.clear()
+
+            composeTestRule.runOnUiThread {
+                settingsState.value = settingsState.value.copy(palette = palette)
+            }
             composeTestRule.waitForIdle()
+
             composeTestRule.onNodeWithTag("shared_components_viewport").assertIsDisplayed()
             composeTestRule.onNodeWithTag("shared_top_status_host").assertIsDisplayed()
             composeTestRule.onNodeWithTag("top_clock_time").assertIsDisplayed()
@@ -210,7 +226,11 @@ class SharedCockpitComponentsThemeIntegrationTest {
 
             composeTestRule.onNodeWithTag("media_card").performScrollTo().assertIsDisplayed()
             composeTestRule.onNodeWithTag("media_source_usb_music").performScrollTo().performClick()
-            assertEquals("Media source selection must remain connected for $palette", MediaSourceType.USB_MUSIC, selectedSources.last())
+            assertEquals(
+                "Media source selection must remain connected for $palette",
+                MediaSourceType.USB_MUSIC,
+                selectedSources.last()
+            )
 
             composeTestRule.onNodeWithTag("media_play_pause_button").performScrollTo().performClick()
             composeTestRule.onNodeWithTag("media_prev_button").performScrollTo().performClick()

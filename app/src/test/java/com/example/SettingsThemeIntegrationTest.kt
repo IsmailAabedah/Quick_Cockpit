@@ -1,7 +1,6 @@
 package com.example
 
 import android.os.Looper
-import androidx.compose.ui.test.assertDoesNotExist
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
@@ -14,6 +13,7 @@ import com.example.model.AppLanguage
 import com.example.model.LauncherSettings
 import com.example.model.ThemePalette
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -75,10 +75,17 @@ class SettingsThemeIntegrationTest {
             selectableTags.forEach { tag ->
                 assertEquals(1, composeTestRule.onAllNodesWithTag(tag).fetchSemanticsNodes().size)
             }
-            composeTestRule.onNodeWithText("لون مخصص ضمن هوية Midnight").assertDoesNotExist()
-            composeTestRule.onNodeWithText("ياقوت ملكي").assertDoesNotExist()
-            composeTestRule.onNodeWithText("كربون كهرماني").assertDoesNotExist()
-            composeTestRule.onNodeWithText("زمردي").assertDoesNotExist()
+            listOf(
+                "لون مخصص ضمن هوية Midnight",
+                "ياقوت ملكي",
+                "كربون كهرماني",
+                "زمردي"
+            ).forEach { retiredLabel ->
+                assertTrue(
+                    "Retired theme must not be selectable: $retiredLabel",
+                    composeTestRule.onAllNodesWithText(retiredLabel).fetchSemanticsNodes().isEmpty()
+                )
+            }
         } finally {
             composeTestRule.runOnUiThread { viewModel.updateSettings { defaultSettings } }
             composeTestRule.waitUntil(timeoutMillis = 5_000L) {

@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.size
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.compose.material3.MaterialTheme
@@ -158,6 +159,9 @@ class CockpitUiRedesignTest {
                 CompositionLocalProvider(
                     LocalCockpitMetrics provides CockpitViewportMetrics(widthDp = 634f, heightDp = 400f)
                 ) {
+                    // Constrain the test root to the actual 952x600 hdpi head-unit viewport
+                    // converted to dp. This makes the alert banner consume real screen space.
+                    Box(modifier = Modifier.size(width = 634.dp, height = 400.dp)) {
                     Column(
                         modifier = Modifier.fillMaxSize().padding(horizontal = 6.dp, vertical = 4.dp),
                         verticalArrangement = Arrangement.spacedBy(6.dp)
@@ -209,6 +213,7 @@ class CockpitUiRedesignTest {
                             )
                             }
                         }
+                    }
                     }
                 }
             }

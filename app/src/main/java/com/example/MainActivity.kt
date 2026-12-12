@@ -419,22 +419,24 @@ fun CockpitRoot(viewModel: CockpitViewModel) {
                                 unreadNotificationCount = NotificationCenterPolicy.counts(notificationEvents).unread
                             )
 
-                            VehicleAlertCenterHost(
-                                activeAlerts = activeAlerts,
-                                vehicleState = vehicleState,
-                                settings = settings,
-                                strings = strings,
-                                onOpenNotificationCenter = {
-                                    notificationFilter = NotificationFilter.ALL
-                                    notificationAnchorEventId = NotificationCenterPolicy
-                                        .visibleEvents(notificationEvents, NotificationFilter.ALL)
-                                        .firstOrNull()
-                                        ?.id
-                                    notificationAnchorScrollOffset = 0
-                                    notificationScrollRequestId++
-                                    viewModel.handleNotificationBellClick()
-                                }
-                            )
+                            if (activeAlerts.isNotEmpty()) {
+                                VehicleAlertCenterHost(
+                                    activeAlerts = activeAlerts,
+                                    vehicleState = vehicleState,
+                                    settings = settings,
+                                    strings = strings,
+                                    onOpenNotificationCenter = {
+                                        notificationFilter = NotificationFilter.ALL
+                                        notificationAnchorEventId = NotificationCenterPolicy
+                                            .visibleEvents(notificationEvents, NotificationFilter.ALL)
+                                            .firstOrNull()
+                                            ?.id
+                                        notificationAnchorScrollOffset = 0
+                                        notificationScrollRequestId++
+                                        viewModel.handleNotificationBellClick()
+                                    }
+                                )
+                            }
 
                             CockpitPageViewport(
                                 modifier = Modifier.weight(1f).fillMaxWidth()

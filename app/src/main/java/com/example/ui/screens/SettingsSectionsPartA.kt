@@ -61,6 +61,8 @@ import androidx.compose.ui.unit.dp
 import com.example.alerts.ArabicAudioClip
 import com.example.alerts.ArabicTtsStatus
 import com.example.model.AlertVoicePersona
+import com.example.model.AVAILABLE_THEME_PALETTES
+import com.example.model.toAvailableThemePalette
 import com.example.model.AnimationIntensity
 import com.example.model.AppLanguage
 import com.example.model.DashboardLayoutType
@@ -211,21 +213,21 @@ internal fun DisplayAppearanceSection(
         // 2. Theme Palette & Custom Accent
         SettingsSectionBlock(
             title = when (lang) {
-                AppLanguage.AR -> "سمة الألوان والمظهر"
-                AppLanguage.EN -> "Theme Palette"
-                AppLanguage.FA -> "پالت رنگ و پوسته"
+                AppLanguage.AR -> "أربع هويات تصميمية مستقلة"
+                AppLanguage.EN -> "Four distinct cockpit design identities"
+                AppLanguage.FA -> "چهار هویت طراحی مستقل"
             },
-            badge = paletteLabel(settings.palette, lang),
+            badge = paletteLabel(settings.palette.toAvailableThemePalette(), lang),
             icon = Icons.Filled.Palette,
             sectionKey = "display-palette"
         ) {
-            ThemePalette.entries.chunked(4).forEach { rowPalettes ->
+            AVAILABLE_THEME_PALETTES.chunked(2).forEach { rowPalettes ->
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     rowPalettes.forEach { p ->
-                        val selected = settings.palette == p
+                        val selected = settings.palette.toAvailableThemePalette() == p
                         val swatch = paletteSwatchColor(p)
                         Row(
                             modifier = Modifier
@@ -262,8 +264,42 @@ internal fun DisplayAppearanceSection(
                             )
                         }
                     }
-                    repeat(4 - rowPalettes.size) { Spacer(Modifier.weight(1f)) }
+                    repeat(2 - rowPalettes.size) { Spacer(Modifier.weight(1f)) }
                 }
+            }
+
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(
+                        if (settings.palette == ThemePalette.CUSTOM_ACCENT) MaterialTheme.colorScheme.primary.copy(alpha = 0.14f)
+                        else MaterialTheme.colorScheme.surfaceContainerHigh
+                    )
+                    .border(
+                        1.dp,
+                        if (settings.palette == ThemePalette.CUSTOM_ACCENT) MaterialTheme.colorScheme.primary
+                        else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f),
+                        RoundedCornerShape(10.dp)
+                    )
+                    .clickable { onUpdateSettings { it.copy(palette = ThemePalette.CUSTOM_ACCENT) } }
+                    .padding(horizontal = 10.dp, vertical = 7.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Box(
+                    modifier = Modifier.size(12.dp).clip(CircleShape).background(Color(settings.customAccentHex))
+                )
+                Text(
+                    text = when (lang) {
+                        AppLanguage.AR -> "لون مخصص ضمن هوية Midnight"
+                        AppLanguage.EN -> "Custom accent on Midnight design"
+                        AppLanguage.FA -> "رنگ دلخواه در طراحی Midnight"
+                    },
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = if (settings.palette == ThemePalette.CUSTOM_ACCENT) FontWeight.Bold else FontWeight.Medium,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
             }
 
             if (settings.palette == ThemePalette.CUSTOM_ACCENT) {
@@ -1287,32 +1323,32 @@ private fun layoutLabel(layout: DashboardLayoutType, lang: AppLanguage): String 
 
 private fun paletteLabel(p: ThemePalette, lang: AppLanguage): String = when (lang) {
     AppLanguage.AR -> when (p) {
-        ThemePalette.MIDNIGHT_LUXURY -> "أزرق ليلي"
-        ThemePalette.OBSIDIAN_SPORT -> "أحمر رياضي"
+        ThemePalette.MIDNIGHT_LUXURY -> "فخامة ليلية"
+        ThemePalette.OBSIDIAN_SPORT -> "أوبسيديان الرياضي"
         ThemePalette.ROYAL_SAPPHIRE -> "ياقوت ملكي"
-        ThemePalette.CHAMPAGNE_TITANIUM -> "تيتانيوم ذهبي"
+        ThemePalette.CHAMPAGNE_TITANIUM -> "تيتانيوم فاخر"
         ThemePalette.CARBON_AMBER -> "كربون كهرماني"
-        ThemePalette.DAYLIGHT_SILVER -> "فضي مشرق"
+        ThemePalette.DAYLIGHT_SILVER -> "فضي نهاري"
         ThemePalette.EMERALD_DRIVE -> "زمردي"
         ThemePalette.CUSTOM_ACCENT -> "لون مخصص"
     }
     AppLanguage.EN -> when (p) {
-        ThemePalette.MIDNIGHT_LUXURY -> "Midnight"
-        ThemePalette.OBSIDIAN_SPORT -> "Obsidian"
+        ThemePalette.MIDNIGHT_LUXURY -> "Midnight Luxury"
+        ThemePalette.OBSIDIAN_SPORT -> "Obsidian Sport"
         ThemePalette.ROYAL_SAPPHIRE -> "Sapphire"
-        ThemePalette.CHAMPAGNE_TITANIUM -> "Titanium"
+        ThemePalette.CHAMPAGNE_TITANIUM -> "Champagne Titanium"
         ThemePalette.CARBON_AMBER -> "Carbon"
-        ThemePalette.DAYLIGHT_SILVER -> "Silver"
+        ThemePalette.DAYLIGHT_SILVER -> "Daylight Silver"
         ThemePalette.EMERALD_DRIVE -> "Emerald"
         ThemePalette.CUSTOM_ACCENT -> "Custom"
     }
     AppLanguage.FA -> when (p) {
-        ThemePalette.MIDNIGHT_LUXURY -> "سرمه‌ای شبانه"
-        ThemePalette.OBSIDIAN_SPORT -> "قرمز اسپرت"
+        ThemePalette.MIDNIGHT_LUXURY -> "لوکس شبانه"
+        ThemePalette.OBSIDIAN_SPORT -> "اسپرت آبسیدین"
         ThemePalette.ROYAL_SAPPHIRE -> "یاقوتی سلطنتی"
-        ThemePalette.CHAMPAGNE_TITANIUM -> "تیتانیوم طلایی"
+        ThemePalette.CHAMPAGNE_TITANIUM -> "تیتانیوم لوکس"
         ThemePalette.CARBON_AMBER -> "کربن کهربایی"
-        ThemePalette.DAYLIGHT_SILVER -> "نقره‌ای روشن"
+        ThemePalette.DAYLIGHT_SILVER -> "نقره‌ای روز"
         ThemePalette.EMERALD_DRIVE -> "زمردی"
         ThemePalette.CUSTOM_ACCENT -> "رنگ دلخواه"
     }

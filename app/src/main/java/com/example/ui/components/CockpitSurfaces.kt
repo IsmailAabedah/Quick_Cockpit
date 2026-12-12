@@ -39,6 +39,8 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.example.model.TpmsState
 import com.example.model.TpmsWheelState
+import com.example.ui.theme.CockpitDesignProfile
+import com.example.ui.theme.LocalCockpitThemeSpec
 
 /**
  * Container-measured viewport class so layouts adapt cleanly between tight
@@ -87,48 +89,91 @@ fun CockpitAmbientBackdrop(
     val bg = MaterialTheme.colorScheme.background
     val primary = MaterialTheme.colorScheme.primary
     val secondary = MaterialTheme.colorScheme.secondary
+    val profile = LocalCockpitThemeSpec.current.designProfile
     val isDark = bg.luminance() < 0.35f
 
     Box(modifier = modifier.background(bg)) {
         Canvas(modifier = Modifier.fillMaxSize()) {
-            val primaryAlpha = if (isDark) 0.14f else 0.08f
-            val secondaryAlpha = if (isDark) 0.08f else 0.05f
-            drawRect(
-                brush = Brush.radialGradient(
-                    colors = listOf(primary.copy(alpha = primaryAlpha), Color.Transparent),
-                    center = Offset(size.width * 0.16f, size.height * 0.12f),
-                    radius = size.maxDimension * 0.62f
-                )
-            )
-            drawRect(
-                brush = Brush.radialGradient(
-                    colors = listOf(secondary.copy(alpha = secondaryAlpha), Color.Transparent),
-                    center = Offset(size.width * 0.88f, size.height * 0.86f),
-                    radius = size.maxDimension * 0.55f
-                )
-            )
-
-            // A restrained instrument-panel grid adds depth without consuming layout space.
-            val gridAlpha = if (isDark) 0.028f else 0.035f
-            val stepX = size.width / 12f
-            val stepY = size.height / 8f
-            for (index in 1..11) {
-                val x = stepX * index
-                drawLine(
-                    color = primary.copy(alpha = gridAlpha),
-                    start = Offset(x, 0f),
-                    end = Offset(x, size.height),
-                    strokeWidth = 0.7f
-                )
-            }
-            for (index in 1..7) {
-                val y = stepY * index
-                drawLine(
-                    color = secondary.copy(alpha = gridAlpha * 0.75f),
-                    start = Offset(0f, y),
-                    end = Offset(size.width, y),
-                    strokeWidth = 0.7f
-                )
+            when (profile) {
+                CockpitDesignProfile.MIDNIGHT_LUXURY -> {
+                    drawRect(
+                        brush = Brush.radialGradient(
+                            colors = listOf(primary.copy(alpha = if (isDark) 0.14f else 0.09f), Color.Transparent),
+                            center = Offset(size.width * 0.16f, size.height * 0.12f),
+                            radius = size.maxDimension * 0.62f
+                        )
+                    )
+                    drawRect(
+                        brush = Brush.radialGradient(
+                            colors = listOf(secondary.copy(alpha = if (isDark) 0.08f else 0.045f), Color.Transparent),
+                            center = Offset(size.width * 0.88f, size.height * 0.86f),
+                            radius = size.maxDimension * 0.55f
+                        )
+                    )
+                    val gridAlpha = if (isDark) 0.028f else 0.024f
+                    val stepX = size.width / 12f
+                    val stepY = size.height / 8f
+                    for (index in 1..11) {
+                        val x = stepX * index
+                        drawLine(primary.copy(alpha = gridAlpha), Offset(x, 0f), Offset(x, size.height), 0.7f)
+                    }
+                    for (index in 1..7) {
+                        val y = stepY * index
+                        drawLine(secondary.copy(alpha = gridAlpha * 0.75f), Offset(0f, y), Offset(size.width, y), 0.7f)
+                    }
+                }
+                CockpitDesignProfile.OBSIDIAN_SPORT -> {
+                    drawRect(
+                        brush = Brush.horizontalGradient(
+                            colors = listOf(primary.copy(alpha = 0.065f), Color.Transparent, primary.copy(alpha = 0.035f))
+                        )
+                    )
+                    // Slanted technical lanes are the sport signature; the lines stay outside content bounds.
+                    for (index in 0..4) {
+                        val x = size.width * (0.70f + index * 0.075f)
+                        drawLine(
+                            color = primary.copy(alpha = if (index == 0) 0.12f else 0.045f),
+                            start = Offset(x, 0f),
+                            end = Offset(x - size.height * 0.18f, size.height),
+                            strokeWidth = if (index == 0) 1.7f else 0.8f
+                        )
+                    }
+                }
+                CockpitDesignProfile.CHAMPAGNE_TITANIUM -> {
+                    drawRect(
+                        brush = Brush.radialGradient(
+                            colors = listOf(secondary.copy(alpha = if (isDark) 0.11f else 0.07f), Color.Transparent),
+                            center = Offset(size.width * 0.52f, size.height * 0.02f),
+                            radius = size.maxDimension * 0.76f
+                        )
+                    )
+                    for (index in 1..5) {
+                        val y = size.height * index / 6f
+                        drawLine(
+                            color = secondary.copy(alpha = if (isDark) 0.035f else 0.055f),
+                            start = Offset(size.width * 0.08f, y),
+                            end = Offset(size.width * 0.92f, y),
+                            strokeWidth = 0.8f
+                        )
+                    }
+                }
+                CockpitDesignProfile.DAYLIGHT_SILVER -> {
+                    drawRect(
+                        brush = Brush.verticalGradient(
+                            colors = listOf(
+                                Color.White.copy(alpha = if (isDark) 0.035f else 0.32f),
+                                primary.copy(alpha = if (isDark) 0.025f else 0.018f),
+                                Color.Transparent
+                            )
+                        )
+                    )
+                    drawLine(
+                        color = primary.copy(alpha = if (isDark) 0.06f else 0.045f),
+                        start = Offset(0f, size.height * 0.94f),
+                        end = Offset(size.width, size.height * 0.94f),
+                        strokeWidth = 1f
+                    )
+                }
             }
         }
         content()
@@ -138,7 +183,7 @@ fun CockpitAmbientBackdrop(
 @Composable
 fun CockpitGlassCard(
     modifier: Modifier = Modifier,
-    shape: Shape = RoundedCornerShape(18.dp),
+    shape: Shape? = null,
     accentColor: Color? = null,
     highlighted: Boolean = false,
     contentPadding: Dp = 10.dp,
@@ -147,70 +192,125 @@ fun CockpitGlassCard(
     val surface = MaterialTheme.colorScheme.surface
     val surfaceAlt = MaterialTheme.colorScheme.surfaceVariant
     val primary = MaterialTheme.colorScheme.primary
+    val secondary = MaterialTheme.colorScheme.secondary
     val outline = MaterialTheme.colorScheme.outlineVariant
+    val profile = LocalCockpitThemeSpec.current.designProfile
     val isDark = surface.luminance() < 0.35f
 
+    val cardShape = shape ?: when (profile) {
+        CockpitDesignProfile.MIDNIGHT_LUXURY -> RoundedCornerShape(18.dp)
+        CockpitDesignProfile.OBSIDIAN_SPORT -> RoundedCornerShape(7.dp)
+        CockpitDesignProfile.CHAMPAGNE_TITANIUM -> RoundedCornerShape(12.dp)
+        CockpitDesignProfile.DAYLIGHT_SILVER -> RoundedCornerShape(10.dp)
+    }
     val borderColor = when {
-        highlighted && accentColor != null -> accentColor.copy(alpha = 0.75f)
-        highlighted -> primary.copy(alpha = 0.65f)
-        accentColor != null -> accentColor.copy(alpha = 0.38f)
+        highlighted && accentColor != null -> accentColor.copy(alpha = 0.78f)
+        highlighted -> primary.copy(alpha = 0.70f)
+        accentColor != null -> accentColor.copy(alpha = 0.40f)
+        profile == CockpitDesignProfile.CHAMPAGNE_TITANIUM -> secondary.copy(alpha = 0.42f)
+        profile == CockpitDesignProfile.OBSIDIAN_SPORT -> primary.copy(alpha = 0.36f)
         else -> outline.copy(alpha = if (isDark) 0.60f else 0.72f)
     }
-
-    val topGlow = (accentColor ?: primary).copy(alpha = if (highlighted) 0.14f else if (isDark) 0.05f else 0.03f)
+    val topGlow = (accentColor ?: primary).copy(
+        alpha = if (highlighted) 0.16f else when (profile) {
+            CockpitDesignProfile.MIDNIGHT_LUXURY -> if (isDark) 0.055f else 0.035f
+            CockpitDesignProfile.OBSIDIAN_SPORT -> 0.025f
+            CockpitDesignProfile.CHAMPAGNE_TITANIUM -> 0.045f
+            CockpitDesignProfile.DAYLIGHT_SILVER -> 0.012f
+        }
+    )
+    val cardBrush = when (profile) {
+        CockpitDesignProfile.MIDNIGHT_LUXURY -> Brush.verticalGradient(
+            colorStops = arrayOf(
+                0.0f to surface.copy(alpha = if (isDark) 0.98f else 0.995f),
+                0.56f to surface.copy(alpha = if (isDark) 0.94f else 0.985f),
+                1.0f to surfaceAlt.copy(alpha = if (isDark) 0.58f else 0.34f)
+            )
+        )
+        CockpitDesignProfile.OBSIDIAN_SPORT -> Brush.horizontalGradient(
+            colors = listOf(surface, surfaceAlt.copy(alpha = 0.78f), surface)
+        )
+        CockpitDesignProfile.CHAMPAGNE_TITANIUM -> Brush.verticalGradient(
+            colors = listOf(surface.copy(alpha = 0.99f), surfaceAlt.copy(alpha = 0.60f), surface)
+        )
+        CockpitDesignProfile.DAYLIGHT_SILVER -> Brush.verticalGradient(
+            colors = listOf(surface, surface.copy(alpha = 0.985f), surfaceAlt.copy(alpha = 0.28f))
+        )
+    }
 
     Column(
         modifier = modifier
-            .clip(shape)
-            .background(
-                Brush.verticalGradient(
-                    colorStops = arrayOf(
-                        0.0f to surface.copy(alpha = if (isDark) 0.98f else 0.99f),
-                        0.56f to surface.copy(alpha = if (isDark) 0.94f else 0.98f),
-                        1.0f to surfaceAlt.copy(alpha = if (isDark) 0.58f else 0.34f)
-                    )
-                )
-            )
+            .clip(cardShape)
+            .background(cardBrush)
             .drawBehind {
-                // Subtle luxury top-edge rim sheen
-                drawLine(
-                    brush = Brush.horizontalGradient(
-                        colors = listOf(
-                            Color.Transparent,
-                            Color.White.copy(alpha = if (isDark) 0.14f else 0.55f),
-                            Color.Transparent
+                when (profile) {
+                    CockpitDesignProfile.MIDNIGHT_LUXURY -> {
+                        drawLine(
+                            brush = Brush.horizontalGradient(
+                                colors = listOf(Color.Transparent, Color.White.copy(alpha = if (isDark) 0.14f else 0.50f), Color.Transparent)
+                            ),
+                            start = Offset(16f, 1.5f),
+                            end = Offset(size.width - 16f, 1.5f),
+                            strokeWidth = 1.5f
                         )
-                    ),
-                    start = Offset(16f, 1.5f),
-                    end = Offset(size.width - 16f, 1.5f),
-                    strokeWidth = 1.5f
-                )
+                    }
+                    CockpitDesignProfile.OBSIDIAN_SPORT -> {
+                        drawLine(
+                            color = primary.copy(alpha = if (highlighted) 0.8f else 0.48f),
+                            start = Offset(0f, 12f),
+                            end = Offset(size.width * 0.20f, 12f),
+                            strokeWidth = 3f
+                        )
+                        drawLine(
+                            color = secondary.copy(alpha = 0.22f),
+                            start = Offset(size.width * 0.78f, size.height - 1f),
+                            end = Offset(size.width - 8f, size.height - 1f),
+                            strokeWidth = 1.2f
+                        )
+                    }
+                    CockpitDesignProfile.CHAMPAGNE_TITANIUM -> {
+                        drawLine(
+                            color = secondary.copy(alpha = 0.32f),
+                            start = Offset(12f, 1f),
+                            end = Offset(size.width - 12f, 1f),
+                            strokeWidth = 1.2f
+                        )
+                        drawLine(
+                            color = primary.copy(alpha = 0.16f),
+                            start = Offset(16f, size.height - 1f),
+                            end = Offset(size.width - 16f, size.height - 1f),
+                            strokeWidth = 1f
+                        )
+                    }
+                    CockpitDesignProfile.DAYLIGHT_SILVER -> {
+                        drawLine(
+                            color = outline.copy(alpha = if (isDark) 0.16f else 0.30f),
+                            start = Offset(10f, size.height - 1f),
+                            end = Offset(size.width - 10f, size.height - 1f),
+                            strokeWidth = 1f
+                        )
+                    }
+                }
                 if (highlighted || accentColor != null) {
                     drawRect(
                         brush = Brush.verticalGradient(
                             colors = listOf(topGlow, Color.Transparent),
                             startY = 0f,
-                            endY = size.height * 0.52f
+                            endY = size.height * 0.48f
                         )
                     )
-                    if (highlighted) {
-                        val glow = accentColor ?: primary
-                        drawLine(
-                            color = glow.copy(alpha = 0.52f),
-                            start = Offset(1.5f, 14f),
-                            end = Offset(1.5f, size.height - 14f),
-                            strokeWidth = 1.8f
-                        )
-                    }
                 }
-                drawLine(
-                    color = outline.copy(alpha = if (isDark) 0.20f else 0.42f),
-                    start = Offset(18f, size.height - 1.5f),
-                    end = Offset(size.width - 18f, size.height - 1.5f),
-                    strokeWidth = 1f
-                )
+                if (highlighted) {
+                    val glow = accentColor ?: primary
+                    drawLine(
+                        color = glow.copy(alpha = 0.56f),
+                        start = Offset(1.5f, 14f),
+                        end = Offset(1.5f, size.height - 14f),
+                        strokeWidth = 1.8f
+                    )
+                }
             }
-            .border(1.dp, borderColor, shape)
+            .border(1.dp, borderColor, cardShape)
             .padding(contentPadding),
         content = content
     )
@@ -223,6 +323,30 @@ fun CockpitSectionHeader(
     badgeColor: Color = MaterialTheme.colorScheme.primary,
     modifier: Modifier = Modifier
 ) {
+    val profile = LocalCockpitThemeSpec.current.designProfile
+    val markerWidth = when (profile) {
+        CockpitDesignProfile.MIDNIGHT_LUXURY -> 3.dp
+        CockpitDesignProfile.OBSIDIAN_SPORT -> 5.dp
+        CockpitDesignProfile.CHAMPAGNE_TITANIUM -> 2.dp
+        CockpitDesignProfile.DAYLIGHT_SILVER -> 2.dp
+    }
+    val markerHeight = when (profile) {
+        CockpitDesignProfile.MIDNIGHT_LUXURY -> 14.dp
+        CockpitDesignProfile.OBSIDIAN_SPORT -> 10.dp
+        CockpitDesignProfile.CHAMPAGNE_TITANIUM -> 18.dp
+        CockpitDesignProfile.DAYLIGHT_SILVER -> 16.dp
+    }
+    val markerShape = if (profile == CockpitDesignProfile.OBSIDIAN_SPORT) {
+        RoundedCornerShape(1.dp)
+    } else {
+        RoundedCornerShape(2.dp)
+    }
+    val badgeShape = when (profile) {
+        CockpitDesignProfile.MIDNIGHT_LUXURY -> RoundedCornerShape(8.dp)
+        CockpitDesignProfile.OBSIDIAN_SPORT -> RoundedCornerShape(3.dp)
+        CockpitDesignProfile.CHAMPAGNE_TITANIUM -> RoundedCornerShape(6.dp)
+        CockpitDesignProfile.DAYLIGHT_SILVER -> RoundedCornerShape(5.dp)
+    }
     Row(
         modifier = modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.SpaceBetween,
@@ -235,15 +359,15 @@ fun CockpitSectionHeader(
         ) {
             Box(
                 modifier = Modifier
-                    .width(3.dp)
-                    .height(14.dp)
-                    .clip(RoundedCornerShape(2.dp))
+                    .width(markerWidth)
+                    .height(markerHeight)
+                    .clip(markerShape)
                     .background(badgeColor)
             )
             Text(
                 text = title,
                 style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Bold,
+                fontWeight = if (profile == CockpitDesignProfile.CHAMPAGNE_TITANIUM) FontWeight.SemiBold else FontWeight.Bold,
                 color = MaterialTheme.colorScheme.onSurface,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
@@ -257,9 +381,9 @@ fun CockpitSectionHeader(
                 color = badgeColor,
                 maxLines = 1,
                 modifier = Modifier
-                    .clip(RoundedCornerShape(8.dp))
+                    .clip(badgeShape)
                     .background(badgeColor.copy(alpha = 0.14f))
-                    .border(1.dp, badgeColor.copy(alpha = 0.35f), RoundedCornerShape(8.dp))
+                    .border(1.dp, badgeColor.copy(alpha = 0.35f), badgeShape)
                     .padding(horizontal = 7.dp, vertical = 2.dp)
             )
         }
@@ -275,7 +399,7 @@ fun CockpitSegmentedTab(
     leadingIcon: (@Composable () -> Unit)? = null
 ) {
     val primary = MaterialTheme.colorScheme.primary
-    val shape = RoundedCornerShape(11.dp)
+    val shape = MaterialTheme.shapes.small
     Row(
         modifier = modifier
             .height(38.dp)
@@ -324,11 +448,12 @@ fun CockpitStatusPill(
     modifier: Modifier = Modifier,
     icon: (@Composable () -> Unit)? = null
 ) {
+    val shape = MaterialTheme.shapes.small
     Row(
         modifier = modifier
-            .clip(RoundedCornerShape(10.dp))
+            .clip(shape)
             .background(color.copy(alpha = 0.15f))
-            .border(1.dp, color.copy(alpha = 0.42f), RoundedCornerShape(10.dp))
+            .border(1.dp, color.copy(alpha = 0.42f), shape)
             .padding(horizontal = 8.dp, vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(5.dp)

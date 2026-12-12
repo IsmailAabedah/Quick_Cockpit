@@ -162,13 +162,16 @@ internal fun PremiumHomeDashboard(
             else -> (moduleOrder.size + columns - 1) / columns
         }
         val gridGaps = ((rowCount - 1).coerceAtLeast(0) * metrics.sectionGap.value).dp
-        val minTileHeight = if (metrics.isCompactHeadUnit) 124.dp else 140.dp
-        val cellHeight = ((maxHeight - gridGaps) / rowCount.coerceAtLeast(1))
-            .coerceAtLeast(minTileHeight)
-        val gridContentHeight = cellHeight * rowCount.toFloat() + gridGaps
-        // Never squeeze a module below its readable size. On unusually short windows,
-        // allow the grid to scroll instead of clipping labels and vehicle details.
-        val gridNeedsScroll = gridContentHeight > maxHeight
+        // The dashboard's maxHeight is the actual space left after the top bar and the
+        // optional global alert banner. Shrink compact tiles to that exact budget first.
+        // Only use an internal scroll fallback when the remaining viewport is genuinely
+        // too short to show readable controls; never lay tiles out beyond the viewport.
+        val availableCellHeight = ((maxHeight - gridGaps) / rowCount.coerceAtLeast(1))
+            .coerceAtLeast(0.dp)
+        val minimumCompactCellHeight = if (metrics.isCompactHeadUnit) 108.dp else 132.dp
+        val scrollFallbackCellHeight = if (metrics.isCompactHeadUnit) 108.dp else 132.dp
+        val gridNeedsScroll = availableCellHeight < minimumCompactCellHeight
+        val cellHeight = if (gridNeedsScroll) scrollFallbackCellHeight else availableCellHeight
 
         Column(
             modifier = Modifier.fillMaxSize(),
@@ -781,11 +784,11 @@ private fun NavigationTripHomeTile(
     CockpitGlassCard(
         modifier = modifier.testTag("theme_nav_card"),
         accentColor = MaterialTheme.colorScheme.secondary,
-        contentPadding = if (compact) 5.dp else 7.dp
+        contentPadding = if (compact) 4.dp else 7.dp
     ) {
         Column(
             modifier = Modifier.fillMaxSize().testTag("dashboard_nav_trip_tile"),
-            verticalArrangement = Arrangement.SpaceBetween
+            verticalArrangement = Arrangement.spacedBy(if (compact) 3.dp else 7.dp)
         ) {
             CockpitSectionHeader(
                 title = when (settings.language) {
@@ -799,6 +802,7 @@ private fun NavigationTripHomeTile(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
+                    .height(if (compact) 30.dp else 44.dp)
                     .clip(RoundedCornerShape(9.dp))
                     .clickable { onLaunchNav() }
                     .padding(horizontal = 2.dp, vertical = if (compact) 0.dp else 1.dp),
@@ -897,7 +901,8 @@ private fun NavigationTripHomeTile(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(bottom = if (compact) 3.dp else 0.dp),
+                    .height(if (compact) 34.dp else 44.dp)
+                    .testTag("dashboard_trip_metrics_row"),
                 horizontalArrangement = Arrangement.spacedBy(5.dp)
             ) {
                 CompactTripMetric(
@@ -906,7 +911,7 @@ private fun NavigationTripHomeTile(
                     suffix = "كم",
                     semanticTag = "dashboard_trip_distance_metric",
                     compact = compact,
-                    modifier = Modifier.weight(1f)
+                    modifier = Modifier.weight(1f).fillMaxHeight()
                 )
                 CompactTripMetric(
                     label = strings.tripAvgSpeed,
@@ -914,7 +919,7 @@ private fun NavigationTripHomeTile(
                     suffix = unitLabel,
                     semanticTag = "dashboard_trip_avg_speed_metric",
                     compact = compact,
-                    modifier = Modifier.weight(1f)
+                    modifier = Modifier.weight(1f).fillMaxHeight()
                 )
                 CompactTripMetric(
                     label = when (settings.language) {
@@ -926,7 +931,7 @@ private fun NavigationTripHomeTile(
                     suffix = null,
                     semanticTag = "dashboard_trip_time_metric",
                     compact = compact,
-                    modifier = Modifier.weight(1f)
+                    modifier = Modifier.weight(1f).fillMaxHeight()
                 )
             }
         }

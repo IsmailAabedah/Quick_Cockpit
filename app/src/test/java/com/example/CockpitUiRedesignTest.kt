@@ -1,7 +1,19 @@
 package com.example
 
 import android.os.Looper
+import com.example.CockpitRoute
 import androidx.activity.compose.setContent
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.size
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.test.assertIsDisplayed
@@ -26,6 +38,7 @@ import com.example.model.DashboardLayoutType
 import com.example.model.LauncherSettings
 import com.example.model.VehicleState
 import com.example.ui.components.CockpitViewportMetrics
+import com.example.ui.components.CockpitNavRail
 import com.example.ui.components.LocalCockpitMetrics
 import com.example.ui.components.VehicleAlertCenterHost
 import com.example.ui.screens.AppDrawerScreen
@@ -98,28 +111,28 @@ class CockpitUiRedesignTest {
                 CompositionLocalProvider(
                     LocalCockpitMetrics provides CockpitViewportMetrics(widthDp = 634f, heightDp = 400f)
                 ) {
-                    DashboardScreen(
-                        vehicleState = com.example.model.VehicleState(),
-                        mediaState = com.example.model.MediaState(),
-                        liveTrip = com.example.model.LiveTripMetrics(),
-                        settings = com.example.model.LauncherSettings(
-                            layout = DashboardLayoutType.LUXURY_COCKPIT,
-                            homeCustomLayoutEnabled = false
-                        ),
-                        previewLayout = null,
-                        strings = LocalizedStrings.get(AppLanguage.AR),
-                        loadAppIcon = { _, _ -> null },
-                        onApplyPreview = {},
-                        onCancelPreview = {},
-                        onSelectMediaSource = {},
-                        onPlayPause = {},
-                        onNext = {},
-                        onPrev = {},
-                        onOpenFactoryMedia = {},
-                        onLaunchNav = {},
-                        onLaunchPhoneLink = {},
-                        onNavigate = {}
-                    )
+                            DashboardScreen(
+                                vehicleState = com.example.model.VehicleState(),
+                                mediaState = com.example.model.MediaState(),
+                                liveTrip = com.example.model.LiveTripMetrics(),
+                                settings = com.example.model.LauncherSettings(
+                                    layout = DashboardLayoutType.LUXURY_COCKPIT,
+                                    homeCustomLayoutEnabled = false
+                                ),
+                                previewLayout = null,
+                                strings = LocalizedStrings.get(AppLanguage.AR),
+                                loadAppIcon = { _, _ -> null },
+                                onApplyPreview = {},
+                                onCancelPreview = {},
+                                onSelectMediaSource = {},
+                                onPlayPause = {},
+                                onNext = {},
+                                onPrev = {},
+                                onOpenFactoryMedia = {},
+                                onLaunchNav = {},
+                                onLaunchPhoneLink = {},
+                                onNavigate = {}
+                            )
                 }
             }
         }
@@ -128,6 +141,126 @@ class CockpitUiRedesignTest {
         composeTestRule.onNodeWithTag("dashboard_speed_tile").assertIsDisplayed()
         composeTestRule.onNodeWithTag("speedometer_unit_label", useUnmergedTree = true).assertIsDisplayed()
         composeTestRule.onAllNodesWithTag("premium_home_app_dock").assertCountEquals(0)
+    }
+
+    @Test
+    fun defaultDashboardReservesGlobalAlertBannerSpaceWithoutClippingFourPanels() {
+        val activeAlert = ActiveAlert(
+            id = "dashboard_door_warning",
+            type = AlertType.DOOR_FR_OPEN,
+            severity = AlertSeverity.WARNING,
+            titleKey = "front_door",
+            message = "Front door open",
+            triggeredAtMs = 10L
+        )
+
+        composeTestRule.activity.setContent {
+            MaterialTheme {
+                CompositionLocalProvider(
+                    LocalCockpitMetrics provides CockpitViewportMetrics(widthDp = 634f, heightDp = 400f)
+                ) {
+                    // Constrain the test root to the actual 952x600 hdpi head-unit viewport
+                    // converted to dp. This makes the alert banner consume real screen space.
+                    Box(modifier = Modifier.size(width = 634.dp, height = 400.dp)) {
+                    Column(
+                        modifier = Modifier.fillMaxSize().padding(horizontal = 6.dp, vertical = 4.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        // Match the fixed top status strip area used by the real root layout.
+                        Box(Modifier.fillMaxWidth().height(44.dp))
+                        VehicleAlertCenterHost(
+                            activeAlerts = listOf(activeAlert),
+                            vehicleState = VehicleState(),
+                            settings = LauncherSettings(language = AppLanguage.AR),
+                            strings = LocalizedStrings.get(AppLanguage.AR),
+                            onOpenNotificationCenter = {}
+                        )
+                        Row(
+                            modifier = Modifier.weight(1f).fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            CockpitNavRail(
+                                currentRoute = CockpitRoute.DASHBOARD,
+                                strings = LocalizedStrings.get(AppLanguage.AR),
+                                onNavigate = {}
+                            )
+                            Box(modifier = Modifier.weight(1f).fillMaxSize()) {
+                            DashboardScreen(
+                                vehicleState = VehicleState(),
+                                mediaState = com.example.model.MediaState(),
+                                liveTrip = com.example.model.LiveTripMetrics(),
+                                settings = LauncherSettings(
+                                    layout = DashboardLayoutType.LUXURY_COCKPIT,
+                                    homeCustomLayoutEnabled = false,
+                                    showVehicleGraphic = true,
+                                    showMediaCard = true,
+                                    showTripCard = true,
+                                    homeShowNavShortcut = true
+                                ),
+                                previewLayout = null,
+                                strings = LocalizedStrings.get(AppLanguage.AR),
+                                loadAppIcon = { _, _ -> null },
+                                onApplyPreview = {},
+                                onCancelPreview = {},
+                                onSelectMediaSource = {},
+                                onPlayPause = {},
+                                onNext = {},
+                                onPrev = {},
+                                onOpenFactoryMedia = {},
+                                onLaunchNav = {},
+                                onLaunchPhoneLink = {},
+                                onNavigate = {}
+                            )
+                            }
+                        }
+                    }
+                    }
+                }
+            }
+        }
+
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("vehicle_alert_global_banner").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("dashboard_home_viewport").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("dashboard_speed_tile").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("dashboard_vehicle_tile").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("media_play_pause_button").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("dashboard_nav_trip_tile").assertIsDisplayed()
+
+        val bannerBounds = composeTestRule.onNodeWithTag("vehicle_alert_global_banner")
+            .fetchSemanticsNode().boundsInRoot
+        val viewportBounds = composeTestRule.onNodeWithTag("dashboard_home_viewport")
+            .fetchSemanticsNode().boundsInRoot
+        val dashboardTop = viewportBounds.top
+        assertTrue("Dashboard must begin below the reserved alert banner", dashboardTop >= bannerBounds.bottom)
+        val navigationTileBounds = composeTestRule.onNodeWithTag("dashboard_nav_trip_tile", useUnmergedTree = true)
+            .fetchSemanticsNode().boundsInRoot
+        val requiredTags = listOf(
+            "dashboard_speed_tile",
+            "dashboard_vehicle_tile",
+            "media_play_pause_button",
+            "dashboard_nav_trip_tile",
+            "dashboard_trip_distance_metric",
+            "dashboard_trip_avg_speed_metric",
+            "dashboard_trip_time_metric"
+        )
+        requiredTags.forEach { tag ->
+            val itemBounds = composeTestRule.onNodeWithTag(tag, useUnmergedTree = true)
+                .fetchSemanticsNode().boundsInRoot
+            val containerBounds = if (tag.startsWith("dashboard_trip_")) {
+                navigationTileBounds
+            } else {
+                viewportBounds
+            }
+            assertTrue(
+                "$tag must have non-zero visible bounds inside its container. item=$itemBounds container=$containerBounds viewport=$viewportBounds",
+                itemBounds.width > 0f && itemBounds.height > 0f &&
+                    itemBounds.left >= containerBounds.left - 1f &&
+                    itemBounds.top >= containerBounds.top - 1f &&
+                    itemBounds.right <= containerBounds.right + 1f &&
+                    itemBounds.bottom <= containerBounds.bottom + 1f
+            )
+        }
     }
 
     @Test

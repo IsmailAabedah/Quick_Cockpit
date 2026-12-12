@@ -7,6 +7,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -35,6 +36,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
@@ -78,6 +80,7 @@ import com.example.ui.components.CockpitGlassCard
 import com.example.ui.components.CockpitSectionHeader
 import com.example.ui.components.CockpitStatusPill
 import com.example.ui.components.GearSelectorStrip
+import com.example.ui.components.CockpitViewportMetrics
 import com.example.ui.components.LocalCockpitMetrics
 import com.example.ui.components.MediaCard
 import com.example.ui.components.QuickSpriteVehicleViewport
@@ -117,8 +120,6 @@ fun DashboardScreen(
     onMediaStop: () -> Unit = {}
 ) {
     val activeLayout = previewLayout ?: settings.layout
-    val metrics = LocalCockpitMetrics.current
-    val compact = metrics.isCompactHeadUnit
     val unitLabel = if (settings.speedUnit == SpeedUnit.MPH) strings.speedUnitMph else strings.speedUnitKmh
     val odoKm = when (settings.odometerPreference) {
         OdometerPreference.BCM_ONLY -> vehicleState.odometerBcmKm.value
@@ -126,76 +127,85 @@ fun DashboardScreen(
         OdometerPreference.AUTO_ICM_FIRST -> vehicleState.odometerIcmKm.value ?: vehicleState.odometerBcmKm.value
     }
 
-    Column(
-        modifier = modifier.fillMaxSize(),
-        verticalArrangement = Arrangement.spacedBy(metrics.sectionGap)
-    ) {
-        if (previewLayout != null) {
-            val previewName = when (settings.language) {
-                AppLanguage.AR -> when (previewLayout) {
-                    DashboardLayoutType.LUXURY_COCKPIT -> "كوكبيت فاخرة"
-                    DashboardLayoutType.SPORT_DIGITAL -> "رياضية رقمية"
-                    DashboardLayoutType.CLASSIC_AUTOMOTIVE -> "كلاسيكية متناظرة"
-                    DashboardLayoutType.MINIMAL_DRIVE -> "قيادة هادئة"
-                    DashboardLayoutType.INFORMATION_TRIP -> "المعلومات والرحلة"
-                    DashboardLayoutType.WIDE_MEDIA -> "الوسائط والملاحة"
-                }
-                AppLanguage.FA -> when (previewLayout) {
-                    DashboardLayoutType.LUXURY_COCKPIT -> "کاکپیت لوکس"
-                    DashboardLayoutType.SPORT_DIGITAL -> "اسپرت دیجیتال"
-                    DashboardLayoutType.CLASSIC_AUTOMOTIVE -> "کلاسیک خودرویی"
-                    DashboardLayoutType.MINIMAL_DRIVE -> "رانندگی خلوت"
-                    DashboardLayoutType.INFORMATION_TRIP -> "اطلاعات سفر"
-                    DashboardLayoutType.WIDE_MEDIA -> "رسانه و مسیریابی"
-                }
-                AppLanguage.EN -> previewLayout.name.replace('_', ' ')
-            }
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.16f))
-                    .border(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.45f), RoundedCornerShape(12.dp))
-                    .padding(horizontal = 10.dp, vertical = 4.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                Text(
-                    text = "${strings.previewLayout}: $previewName",
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onSurface
-                )
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedButton(onClick = onCancelPreview) { Text(strings.cancelPreview) }
-                    Button(onClick = { onApplyPreview(previewLayout) }) { Text(strings.applyLayout) }
-                }
-            }
+    // Measure the dashboard after the global alert banner and top status strip have taken
+    // their space. These constraints are the real remaining viewport, not the full screen.
+    BoxWithConstraints(modifier = modifier.fillMaxSize().testTag("dashboard_home_viewport")) {
+        val dashboardMetrics = remember(maxWidth, maxHeight) {
+            CockpitViewportMetrics(widthDp = maxWidth.value, heightDp = maxHeight.value)
         }
-
-        Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
-            PremiumHomeDashboard(
-                vehicle = vehicleState,
-                media = mediaState,
-                trip = liveTrip,
-                odoKm = odoKm,
-                preferredNavApp = preferredNavApp,
-                connectivity = connectivity,
-                settings = settings,
-                strings = strings,
-                unitLabel = unitLabel,
-                loadAppIcon = loadAppIcon,
-                onSelectMediaSource = onSelectMediaSource,
-                onPlayPause = onPlayPause,
-                onStop = onMediaStop,
-                onNext = onNext,
-                onPrev = onPrev,
-                onOpenFactoryMedia = onOpenFactoryMedia,
-                onLaunchNav = onLaunchNav,
-                onNavigate = onNavigate,
-                layoutType = activeLayout
-            )
-
+        CompositionLocalProvider(LocalCockpitMetrics provides dashboardMetrics) {
+            Column(
+                modifier = Modifier.fillMaxSize(),
+                verticalArrangement = Arrangement.spacedBy(dashboardMetrics.sectionGap)
+            ) {
+                if (previewLayout != null) {
+                    val previewName = when (settings.language) {
+                        AppLanguage.AR -> when (previewLayout) {
+                            DashboardLayoutType.LUXURY_COCKPIT -> "كوكبيت فاخرة"
+                            DashboardLayoutType.SPORT_DIGITAL -> "رياضية رقمية"
+                            DashboardLayoutType.CLASSIC_AUTOMOTIVE -> "كلاسيكية متناظرة"
+                            DashboardLayoutType.MINIMAL_DRIVE -> "قيادة هادئة"
+                            DashboardLayoutType.INFORMATION_TRIP -> "المعلومات والرحلة"
+                            DashboardLayoutType.WIDE_MEDIA -> "الوسائط والملاحة"
+                        }
+                        AppLanguage.FA -> when (previewLayout) {
+                            DashboardLayoutType.LUXURY_COCKPIT -> "کاکپیت لوکس"
+                            DashboardLayoutType.SPORT_DIGITAL -> "اسپرت دیجیتال"
+                            DashboardLayoutType.CLASSIC_AUTOMOTIVE -> "کلاسیک خودرویی"
+                            DashboardLayoutType.MINIMAL_DRIVE -> "رانندگی خلوت"
+                            DashboardLayoutType.INFORMATION_TRIP -> "اطلاعات سفر"
+                            DashboardLayoutType.WIDE_MEDIA -> "رسانه و مسیریابی"
+                        }
+                        AppLanguage.EN -> previewLayout.name.replace('_', ' ')
+                    }
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.16f))
+                            .border(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.45f), RoundedCornerShape(12.dp))
+                            .padding(horizontal = 10.dp, vertical = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Text(
+                            text = "${strings.previewLayout}: $previewName",
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            OutlinedButton(onClick = onCancelPreview) { Text(strings.cancelPreview) }
+                            Button(onClick = { onApplyPreview(previewLayout) }) { Text(strings.applyLayout) }
+                        }
+                    }
+                }
+        
+                Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
+                    PremiumHomeDashboard(
+                        vehicle = vehicleState,
+                        media = mediaState,
+                        trip = liveTrip,
+                        odoKm = odoKm,
+                        preferredNavApp = preferredNavApp,
+                        connectivity = connectivity,
+                        settings = settings,
+                        strings = strings,
+                        unitLabel = unitLabel,
+                        loadAppIcon = loadAppIcon,
+                        onSelectMediaSource = onSelectMediaSource,
+                        onPlayPause = onPlayPause,
+                        onStop = onMediaStop,
+                        onNext = onNext,
+                        onPrev = onPrev,
+                        onOpenFactoryMedia = onOpenFactoryMedia,
+                        onLaunchNav = onLaunchNav,
+                        onNavigate = onNavigate,
+                        layoutType = activeLayout
+                    )
+        
+                }
+            }
         }
     }
 }

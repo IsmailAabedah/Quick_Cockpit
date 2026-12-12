@@ -20,6 +20,28 @@ enum class ThemePalette {
     CUSTOM_ACCENT
 }
 
+/**
+ * Four actively supported visual identities. Legacy palette enum entries remain readable so
+ * older saved settings can be migrated without invalidating the settings store.
+ */
+val AVAILABLE_THEME_PALETTES: List<ThemePalette> = listOf(
+    ThemePalette.MIDNIGHT_LUXURY,
+    ThemePalette.OBSIDIAN_SPORT,
+    ThemePalette.CHAMPAGNE_TITANIUM,
+    ThemePalette.DAYLIGHT_SILVER
+)
+
+/**
+ * Maps retired palette identities to the closest supported visual family.
+ * CUSTOM_ACCENT remains a color customization of the Midnight design language.
+ */
+fun ThemePalette.toAvailableThemePalette(): ThemePalette = when (this) {
+    ThemePalette.ROYAL_SAPPHIRE -> ThemePalette.MIDNIGHT_LUXURY
+    ThemePalette.CARBON_AMBER -> ThemePalette.OBSIDIAN_SPORT
+    ThemePalette.EMERALD_DRIVE -> ThemePalette.DAYLIGHT_SILVER
+    else -> this
+}
+
 enum class AudioEqPreset(
     val bass: Int,
     val mid: Int,

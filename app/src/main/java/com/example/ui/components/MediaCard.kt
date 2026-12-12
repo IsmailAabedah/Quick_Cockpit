@@ -167,6 +167,7 @@ fun MediaCard(
     BoxWithConstraints(modifier = modifier.testTag("media_card")) {
         val widthDp = maxWidth.value
         val heightDp = maxHeight.value
+        val sourceChipShape = MaterialTheme.shapes.small
         val compact = widthDp < 240f || heightDp < 165f
         val ultraCompact = widthDp < 190f || heightDp < 140f
         val padding = when {
@@ -226,7 +227,7 @@ fun MediaCard(
                             modifier = Modifier
                                 .width(sourceChipWidth)
                                 .height(sourceChipHeight)
-                                .clip(RoundedCornerShape(11.dp))
+                                .clip(sourceChipShape)
                                 .background(
                                     brush = if (selected) {
                                         Brush.verticalGradient(
@@ -248,7 +249,7 @@ fun MediaCard(
                                     if (selected) 1.25.dp else 0.75.dp,
                                     if (selected) primary.copy(alpha = 0.92f)
                                     else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.42f),
-                                    RoundedCornerShape(11.dp)
+                                    sourceChipShape
                                 )
                                 .clickable { onSelectSource(source) }
                                 .testTag("media_source_" + source.name.lowercase()),

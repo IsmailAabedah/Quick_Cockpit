@@ -12,6 +12,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
 import com.example.model.ThemePalette
+import com.example.model.toAvailableThemePalette
 import com.example.ui.theme.LocalCockpitThemeSpec
 import com.example.vehicle.sprite.FloorLightingGlow
 import com.example.vehicle.sprite.VehicleFrameLayout
@@ -50,7 +51,7 @@ fun VehicleShowroomBackdrop(
     val secondary = MaterialTheme.colorScheme.secondary
 
     val stage = resolveShowroomColors(
-        palette = themeSpec.effectivePalette,
+        palette = themeSpec.effectivePalette.toAvailableThemePalette(),
         isDaylight = themeSpec.isDaylight,
         primary = primary,
         secondary = secondary

@@ -226,17 +226,15 @@ class CockpitUiRedesignTest {
         composeTestRule.onNodeWithTag("dashboard_vehicle_tile").assertIsDisplayed()
         composeTestRule.onNodeWithTag("media_play_pause_button").assertIsDisplayed()
         composeTestRule.onNodeWithTag("dashboard_nav_trip_tile").assertIsDisplayed()
-        composeTestRule.onNodeWithTag("dashboard_trip_distance_metric", useUnmergedTree = true).assertIsDisplayed()
-        composeTestRule.onNodeWithTag("dashboard_trip_avg_speed_metric", useUnmergedTree = true).assertIsDisplayed()
-        composeTestRule.onNodeWithTag("dashboard_trip_time_metric", useUnmergedTree = true).assertIsDisplayed()
 
-        val bannerBottom = composeTestRule.onNodeWithTag("vehicle_alert_global_banner")
-            .fetchSemanticsNode().boundsInRoot.bottom
-        val dashboardTop = composeTestRule.onNodeWithTag("dashboard_home_viewport")
-            .fetchSemanticsNode().boundsInRoot.top
-        assertTrue("Dashboard must begin below the reserved alert banner", dashboardTop >= bannerBottom)
-        val viewportBottom = composeTestRule.onNodeWithTag("dashboard_home_viewport")
-            .fetchSemanticsNode().boundsInRoot.bottom
+        val bannerBounds = composeTestRule.onNodeWithTag("vehicle_alert_global_banner")
+            .fetchSemanticsNode().boundsInRoot
+        val viewportBounds = composeTestRule.onNodeWithTag("dashboard_home_viewport")
+            .fetchSemanticsNode().boundsInRoot
+        val dashboardTop = viewportBounds.top
+        assertTrue("Dashboard must begin below the reserved alert banner", dashboardTop >= bannerBounds.bottom)
+        val navigationTileBounds = composeTestRule.onNodeWithTag("dashboard_nav_trip_tile", useUnmergedTree = true)
+            .fetchSemanticsNode().boundsInRoot
         val requiredTags = listOf(
             "dashboard_speed_tile",
             "dashboard_vehicle_tile",
@@ -249,10 +247,19 @@ class CockpitUiRedesignTest {
         requiredTags.forEach { tag ->
             val itemBounds = composeTestRule.onNodeWithTag(tag, useUnmergedTree = true)
                 .fetchSemanticsNode().boundsInRoot
-            val viewportTop = composeTestRule.onNodeWithTag("dashboard_home_viewport")
-                .fetchSemanticsNode().boundsInRoot.top
-            assertTrue("$tag must remain below the dashboard viewport top", itemBounds.top >= viewportTop - 1f)
-            assertTrue("$tag must remain within the measured dashboard viewport", itemBounds.bottom <= viewportBottom + 1f)
+            val containerBounds = if (tag.startsWith("dashboard_trip_")) {
+                navigationTileBounds
+            } else {
+                viewportBounds
+            }
+            assertTrue(
+                "$tag must have non-zero visible bounds inside its container. item=$itemBounds container=$containerBounds viewport=$viewportBounds",
+                itemBounds.width > 0f && itemBounds.height > 0f &&
+                    itemBounds.left >= containerBounds.left - 1f &&
+                    itemBounds.top >= containerBounds.top - 1f &&
+                    itemBounds.right <= containerBounds.right + 1f &&
+                    itemBounds.bottom <= containerBounds.bottom + 1f
+            )
         }
     }
 

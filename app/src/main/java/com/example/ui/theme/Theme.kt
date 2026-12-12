@@ -11,6 +11,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
@@ -54,6 +55,8 @@ data class CockpitDesignTokens(
     val shapeMedium: Dp = 12.dp,
     val shapeLarge: Dp = 15.dp,
     val shapeExtraLarge: Dp = 18.dp,
+    val headlineWeight: FontWeight = FontWeight.Bold,
+    val titleWeight: FontWeight = FontWeight.SemiBold,
     val cardGradientAxis: CockpitCardGradientAxis = CockpitCardGradientAxis.VERTICAL,
     val cardBorderWidth: Dp = 1.dp,
     val cardBorderAlphaDark: Float = 0.60f,
@@ -176,7 +179,8 @@ fun cockpitDesignTokensFor(profile: CockpitDesignProfile): CockpitDesignTokens =
         cardBorderAlphaDark = 0.66f, cardBorderAlphaLight = 0.78f,
         cardAccentBorderAlpha = 0.36f, cardGlowAlphaDark = 0.025f,
         cardGlowAlphaLight = 0.020f, cardHorizontalMiddleAlpha = 0.78f,
-        cardAccentStripeStroke = 3.dp, cardAccentStripeLength = 0.20f,
+        headlineWeight = FontWeight.ExtraBold, titleWeight = FontWeight.Bold,
+        cardAccentStripeStroke = 2.dp, cardAccentStripeLength = 0.20f,
         sectionMarkerWidth = 5.dp, sectionMarkerHeight = 10.dp,
         sectionMarkerRadius = 1.dp, sectionHeaderGap = 6.dp,
         headerBadgeRadius = 3.dp, controlHeight = 36.dp,
@@ -197,6 +201,7 @@ fun cockpitDesignTokensFor(profile: CockpitDesignProfile): CockpitDesignTokens =
     CockpitDesignProfile.CHAMPAGNE_TITANIUM -> CockpitDesignTokens(
         shapeExtraSmall = 5.dp, shapeSmall = 8.dp, shapeMedium = 12.dp,
         shapeLarge = 16.dp, shapeExtraLarge = 20.dp,
+        headlineWeight = FontWeight.SemiBold, titleWeight = FontWeight.Medium,
         cardBorderAlphaDark = 0.64f, cardBorderAlphaLight = 0.76f,
         cardAccentBorderAlpha = 0.42f, cardGlowAlphaDark = 0.045f,
         cardGlowAlphaLight = 0.035f, cardGradientStartAlphaDark = 0.99f,
@@ -226,6 +231,7 @@ fun cockpitDesignTokensFor(profile: CockpitDesignProfile): CockpitDesignTokens =
     CockpitDesignProfile.DAYLIGHT_SILVER -> CockpitDesignTokens(
         shapeExtraSmall = 6.dp, shapeSmall = 9.dp, shapeMedium = 12.dp,
         shapeLarge = 15.dp, shapeExtraLarge = 18.dp,
+        headlineWeight = FontWeight.Bold, titleWeight = FontWeight.Medium,
         cardBorderAlphaDark = 0.58f, cardBorderAlphaLight = 0.76f,
         cardAccentBorderAlpha = 0.34f, cardGlowAlphaDark = 0.012f,
         cardGlowAlphaLight = 0.010f, cardGradientStartAlphaDark = 1f,

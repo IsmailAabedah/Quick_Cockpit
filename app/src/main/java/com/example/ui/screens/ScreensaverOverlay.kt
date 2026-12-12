@@ -20,7 +20,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.DirectionsCar
 import androidx.compose.material.icons.filled.MusicNote
@@ -131,9 +130,9 @@ fun ScreensaverOverlay(
                     Box(
                         modifier = Modifier
                             .size(30.dp)
-                            .clip(RoundedCornerShape(9.dp))
+                            .clip(MaterialTheme.shapes.extraSmall)
                             .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.16f))
-                            .border(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = glow + 0.12f), RoundedCornerShape(9.dp)),
+                            .border(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = glow + 0.12f), MaterialTheme.shapes.extraSmall),
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(Icons.Filled.DirectionsCar, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(17.dp))
@@ -253,9 +252,9 @@ fun ScreensaverOverlay(
                             Column(
                                 modifier = Modifier
                                     .weight(0.88f)
-                                    .clip(RoundedCornerShape(20.dp))
+                                    .clip(MaterialTheme.shapes.large)
                                     .background(Color.White.copy(alpha = 0.055f))
-                                    .border(1.dp, Color.White.copy(alpha = 0.10f), RoundedCornerShape(20.dp))
+                                    .border(1.dp, Color.White.copy(alpha = 0.10f), MaterialTheme.shapes.large)
                                     .padding(horizontal = 14.dp, vertical = 12.dp),
                                 verticalArrangement = Arrangement.spacedBy(9.dp)
                             ) {
@@ -310,9 +309,9 @@ fun ScreensaverOverlay(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(12.dp))
+                        .clip(MaterialTheme.shapes.small)
                         .background(Color.White.copy(alpha = 0.055f))
-                        .border(1.dp, Color.White.copy(alpha = 0.08f), RoundedCornerShape(12.dp))
+                        .border(1.dp, Color.White.copy(alpha = 0.08f), MaterialTheme.shapes.small)
                         .padding(horizontal = 12.dp, vertical = 8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(9.dp)
@@ -342,7 +341,7 @@ private fun ScreensaverChip(
 ) {
     Row(
         modifier = Modifier
-            .clip(RoundedCornerShape(10.dp))
+            .clip(MaterialTheme.shapes.small)
             .background(Color.White.copy(alpha = 0.06f))
             .padding(horizontal = 11.dp, vertical = 7.dp),
         verticalAlignment = Alignment.CenterVertically,

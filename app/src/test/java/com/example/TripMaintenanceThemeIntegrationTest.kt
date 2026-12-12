@@ -6,7 +6,6 @@ import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performScrollTo
 import androidx.lifecycle.ViewModelProvider
 import com.example.model.AppLanguage
 import com.example.model.LauncherSettings
@@ -65,13 +64,13 @@ class TripMaintenanceThemeIntegrationTest {
 
                 val tabTags = listOf("tab_trips", "tab_fuel", "tab_maintenance", "tab_tpms")
                 tabTags.forEachIndexed { index, tabTag ->
-                    composeTestRule.onNodeWithTag(tabTag).performScrollTo().performClick()
+                    composeTestRule.onNodeWithTag(tabTag).performClick()
                     val contentTag = tabContentTags[index]
                     composeTestRule.waitUntil(timeoutMillis = 5_000L) {
                         Shadows.shadowOf(Looper.getMainLooper()).idle()
                         composeTestRule.onAllNodesWithTag(contentTag).fetchSemanticsNodes().isNotEmpty()
                     }
-                    composeTestRule.onNodeWithTag(contentTag).performScrollTo().assertIsDisplayed()
+                    composeTestRule.onNodeWithTag(contentTag).assertIsDisplayed()
                 }
 
                 assertEquals(palette, viewModel.settings.value.palette)

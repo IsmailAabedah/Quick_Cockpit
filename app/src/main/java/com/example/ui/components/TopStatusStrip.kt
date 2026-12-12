@@ -101,6 +101,7 @@ fun TopStatusStrip(
     val primaryColor = MaterialTheme.colorScheme.primary
     val secondaryColor = MaterialTheme.colorScheme.secondary
     val outlineColor = MaterialTheme.colorScheme.outline
+    val outlineVariantColor = MaterialTheme.colorScheme.outlineVariant
     val compact = metrics.isCompactWidth || metrics.isCompactHeight
     val elScale = settings.topBarElementScale.coerceIn(0.80f, 1.15f)
     val maxInnerDp = (metrics.topBarHeight.value - 6f).coerceAtLeast(28f)
@@ -169,7 +170,7 @@ fun TopStatusStrip(
                         )
                     }
                     CockpitDesignProfile.DAYLIGHT_SILVER -> drawLine(
-                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.62f),
+                        color = outlineVariantColor.copy(alpha = 0.62f),
                         start = Offset(12f, size.height - 1f),
                         end = Offset(size.width - 12f, size.height - 1f),
                         strokeWidth = 0.9f

@@ -252,11 +252,13 @@ internal fun PremiumHomeDashboard(
             }
         }
         val gridGaps = ((rowCount - 1).coerceAtLeast(0) * gridGap.value).dp
+        val gridVerticalInsets = metrics.outerPaddingV * 2
         // The dashboard's maxHeight is the actual space left after the top bar and the
-        // optional global alert banner. Shrink compact tiles to that exact budget first.
+        // optional global alert banner. Reserve the visible outer gutters as well before
+        // calculating cell height, so each theme keeps a clean edge and no tile is clipped.
         // Only use an internal scroll fallback when the remaining viewport is genuinely
         // too short to show readable controls; never lay tiles out beyond the viewport.
-        val availableCellHeight = ((maxHeight - gridGaps) / rowCount.coerceAtLeast(1))
+        val availableCellHeight = ((maxHeight - gridGaps - gridVerticalInsets) / rowCount.coerceAtLeast(1))
             .coerceAtLeast(0.dp)
         val minimumCompactCellHeight = if (metrics.isCompactHeadUnit) 108.dp else 132.dp
         val scrollFallbackCellHeight = if (metrics.isCompactHeadUnit) 108.dp else 132.dp
@@ -281,6 +283,10 @@ internal fun PremiumHomeDashboard(
                         columns = GridCells.Fixed(columns),
                         modifier = Modifier
                             .fillMaxSize()
+                            .padding(
+                                horizontal = metrics.outerPaddingH,
+                                vertical = metrics.outerPaddingV
+                            )
                             .testTag("premium_home_module_grid"),
                         horizontalArrangement = Arrangement.spacedBy(gridGap),
                         verticalArrangement = Arrangement.spacedBy(gridGap),

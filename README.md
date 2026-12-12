@@ -5,7 +5,7 @@ Arabic-first native Android (Kotlin + Jetpack Compose) automotive launcher and v
 ## Key Features
 - **6 Distinct Dashboard Layouts:** Sport Digital, Luxury Cockpit, Classic Automotive, Minimal Drive, Information & Trip, and Wide Media — with live Preview before applying.
 - **4 Cockpit Design Themes:** Midnight Luxury, Obsidian Sport, Champagne Titanium, and Daylight Silver, with a separate custom-accent option and backward-compatible visual mapping for legacy saved palettes.
-- **Theme-Aware Secondary Surfaces:** Diagnostics, on-demand simulation controls, global alert banners, and notification cards inherit the active cockpit shape system while preserving semantic warning and critical colors.
+- **Theme-Aware Secondary Surfaces:** Vehicle details, diagnostics, on-demand simulation controls, global alert banners, and notification cards inherit the active cockpit shape system while preserving live/stale, warning, and critical status colors.
 - **Arabic-First RTL + English & Persian:** Switchable inside Settings independent of the head unit's `fa-IR` locale, with Western (`0-9`) or Arabic-Indic (`٠-٩`) numerals and Gregorian / Solar Hijri / Hijri calendars.
 - **Saipa Quick CAN Telemetry (Read-Only):** Speed (with GPS fallback), `P / R / N / D / S1–S6` CVT gear, corroborated engine-running detection, 32-bit BCM & ICM odometer, 5 door/trunk sensors, exterior lighting outputs, TPMS pressure/temperature/alerts, and ambient temperature.
 - **Media & Radio Hub:** ZhongHong Radio (MCU Domain 1/4), USB Music (`com.zhonghong.media`), Bluetooth Audio + EasyConnected / Phone-Link shortcuts, Video/AUX/Pictures factory launches, and moving-locked custom streams.

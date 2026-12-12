@@ -17,7 +17,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material3.FilterChip
@@ -153,7 +152,7 @@ fun VehicleDetailsScreen(
                     modifier = Modifier
                         .weight(1f)
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(12.dp))
+                        .clip(MaterialTheme.shapes.large)
                 )
 
                 // Quick live summary pills under 3D car
@@ -190,7 +189,7 @@ fun VehicleDetailsScreen(
                         modifier = Modifier.weight(1f)
                             .then(
                                 if (notificationFocusKey == "doors") {
-                                    Modifier.border(2.dp, MaterialTheme.colorScheme.primary, RoundedCornerShape(14.dp))
+                                    Modifier.border(2.dp, MaterialTheme.colorScheme.primary, MaterialTheme.shapes.small)
                                         .padding(2.dp)
                                 } else Modifier
                             )
@@ -222,7 +221,7 @@ fun VehicleDetailsScreen(
                         modifier = Modifier.weight(1f)
                             .then(
                                 if (notificationFocusKey == "seatbelt") {
-                                    Modifier.border(2.dp, MaterialTheme.colorScheme.primary, RoundedCornerShape(14.dp))
+                                    Modifier.border(2.dp, MaterialTheme.colorScheme.primary, MaterialTheme.shapes.small)
                                         .padding(2.dp)
                                 } else Modifier
                             )
@@ -238,6 +237,7 @@ fun VehicleDetailsScreen(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     FilterChip(
+                        shape = MaterialTheme.shapes.small,
                         selected = hoodPreviewOpen,
                         onClick = { hoodPreviewOpen = !hoodPreviewOpen },
                         modifier = Modifier.testTag("hood_preview_toggle"),
@@ -257,7 +257,7 @@ fun VehicleDetailsScreen(
                         onClick = { resetCameraToken++ },
                         modifier = Modifier
                             .size(44.dp)
-                            .clip(RoundedCornerShape(10.dp))
+                            .clip(MaterialTheme.shapes.small)
                             .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f))
                             .testTag("reset_camera_btn")
                     ) {
@@ -271,6 +271,7 @@ fun VehicleDetailsScreen(
                         )
                     }
                     OutlinedButton(
+                        shape = MaterialTheme.shapes.small,
                         onClick = onOpenFactoryCarSettings,
                         modifier = Modifier.weight(1f).height(42.dp),
                         contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)
@@ -299,7 +300,7 @@ fun VehicleDetailsScreen(
                         .testTag("vehicle_status_card")
                         .then(
                             if (notificationFocusKey in setOf("doors", "seatbelt", "transmission", "handbrake", "remote_key", "speed")) {
-                                Modifier.border(2.dp, MaterialTheme.colorScheme.primary, RoundedCornerShape(12.dp))
+                                Modifier.border(2.dp, MaterialTheme.colorScheme.primary, MaterialTheme.shapes.medium)
                             } else Modifier
                         ),
                     contentPadding = metrics.cardPadding
@@ -311,7 +312,8 @@ fun VehicleDetailsScreen(
                             AppLanguage.FA -> "وضعیت خودرو"
                         },
                         badge = canBadge,
-                        badgeColor = canBadgeColor
+                        badgeColor = canBadgeColor,
+                        modifier = Modifier.testTag("vehicle_status_header")
                     )
                     Spacer(Modifier.height(6.dp))
 
@@ -401,13 +403,13 @@ fun VehicleDetailsScreen(
                             TelemetryGridTile(
                                 label = when (lang) { AppLanguage.AR -> "وضع التشغيل"; AppLanguage.EN -> "Power"; AppLanguage.FA -> "سوئیچ" },
                                 value = pwrLabel,
-                                modifier = Modifier.weight(1f)
+                                modifier = Modifier.weight(1f).testTag("vehicle_status_power_tile")
                             )
                             TelemetryGridTile(
                                 label = when (lang) { AppLanguage.AR -> "المحرك"; AppLanguage.EN -> "Engine"; AppLanguage.FA -> "موتور" },
                                 value = engineLabel,
                                 valueColor = if (vehicleState.engineRunning.value == EngineRunningState.RUNNING && vehicleState.engineRunning.status == SignalStatus.LIVE) CockpitColors.StatusGood else MaterialTheme.colorScheme.onSurface,
-                                modifier = Modifier.weight(1f)
+                                modifier = Modifier.weight(1f).testTag("vehicle_status_engine_tile")
                             )
                         }
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -536,7 +538,7 @@ fun VehicleDetailsScreen(
                         .testTag("vehicle_tpms_card")
                         .then(
                             if (notificationFocusKey == "tpms") {
-                                Modifier.border(2.dp, MaterialTheme.colorScheme.primary, RoundedCornerShape(12.dp))
+                                Modifier.border(2.dp, MaterialTheme.colorScheme.primary, MaterialTheme.shapes.medium)
                             } else Modifier
                         ),
                     contentPadding = metrics.cardPadding
@@ -596,7 +598,7 @@ fun VehicleDetailsScreen(
                         .testTag("vehicle_lighting_card")
                         .then(
                             if (notificationFocusKey == "lighting") {
-                                Modifier.border(2.dp, MaterialTheme.colorScheme.primary, RoundedCornerShape(12.dp))
+                                Modifier.border(2.dp, MaterialTheme.colorScheme.primary, MaterialTheme.shapes.medium)
                             } else Modifier
                         ),
                     contentPadding = metrics.cardPadding
@@ -761,9 +763,9 @@ private fun TelemetryGridTile(
 ) {
     Column(
         modifier = modifier
-            .clip(RoundedCornerShape(10.dp))
+            .clip(MaterialTheme.shapes.small)
             .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f))
-            .border(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.42f), RoundedCornerShape(10.dp))
+            .border(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.42f), MaterialTheme.shapes.small)
             .padding(horizontal = 9.dp, vertical = 6.dp)
     ) {
         Text(
@@ -833,12 +835,12 @@ private fun TpmsDetailCard(
 
     Column(
         modifier = modifier
-            .clip(RoundedCornerShape(11.dp))
+            .clip(MaterialTheme.shapes.small)
             .background(col.copy(alpha = 0.10f))
             .border(
                 if (highlighted) 2.dp else 1.dp,
                 if (highlighted) MaterialTheme.colorScheme.primary else col.copy(alpha = 0.45f),
-                RoundedCornerShape(11.dp)
+                MaterialTheme.shapes.small
             )
             .padding(horizontal = 9.dp, vertical = 7.dp),
         verticalArrangement = Arrangement.spacedBy(2.dp)
@@ -891,7 +893,7 @@ private fun LightMatrixCell(
     }
     Row(
         modifier = modifier
-            .clip(RoundedCornerShape(10.dp))
+            .clip(MaterialTheme.shapes.small)
             .background(
                 when {
                     !isKnown -> MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.22f)
@@ -907,7 +909,7 @@ private fun LightMatrixCell(
                     active -> activeColor.copy(alpha = 0.55f)
                     else -> MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.38f)
                 },
-                RoundedCornerShape(10.dp)
+                MaterialTheme.shapes.small
             )
             .padding(horizontal = 8.dp, vertical = 6.dp),
         horizontalArrangement = Arrangement.SpaceBetween,

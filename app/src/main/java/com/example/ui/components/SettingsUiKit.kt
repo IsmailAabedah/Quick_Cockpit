@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
@@ -60,6 +61,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.ui.theme.CockpitDesignProfile
+import com.example.ui.theme.LocalCockpitDesignTokens
+import com.example.ui.theme.LocalCockpitThemeSpec
 
 /**
  * Per-category accordion coordinator. SettingsScreen owns the active key so opening one
@@ -297,8 +301,11 @@ fun CockpitModernSlider(
     enabled: Boolean = true
 ) {
     val isDark = MaterialTheme.colorScheme.surface.luminance() < 0.35f
-    val trackBg = if (isDark) Color(0xFF1F2D42) else Color(0xFFD6E0EC)
-    val trackRim = MaterialTheme.colorScheme.outline.copy(alpha = if (isDark) 0.55f else 0.45f)
+    val isMidnight = LocalCockpitThemeSpec.current.designProfile == CockpitDesignProfile.MIDNIGHT_LUXURY
+    val trackBg = if (isMidnight) MaterialTheme.colorScheme.surfaceContainerHighest
+        else if (isDark) Color(0xFF1F2D42) else Color(0xFFD6E0EC)
+    val trackRim = if (isMidnight) MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.78f)
+        else MaterialTheme.colorScheme.outline.copy(alpha = if (isDark) 0.55f else 0.45f)
     val span = (valueRange.endInclusive - valueRange.start).coerceAtLeast(0.0001f)
     val fraction = ((value - valueRange.start) / span).coerceIn(0f, 1f)
 
@@ -440,13 +447,17 @@ fun CockpitSwitchRow(
     enabled: Boolean = true
 ) {
     val isDark = MaterialTheme.colorScheme.surface.luminance() < 0.35f
+    val isMidnight = LocalCockpitThemeSpec.current.designProfile == CockpitDesignProfile.MIDNIGHT_LUXURY
     val switchColors = SwitchDefaults.colors(
-        checkedThumbColor = Color.White,
+        checkedThumbColor = if (isMidnight) MaterialTheme.colorScheme.onPrimary else Color.White,
         checkedTrackColor = accentColor,
         checkedBorderColor = accentColor,
-        uncheckedThumbColor = if (isDark) Color(0xFFE2E8F0) else Color(0xFF475569),
-        uncheckedTrackColor = if (isDark) Color(0xFF283850) else Color(0xFFCBD5E1),
-        uncheckedBorderColor = if (isDark) Color(0xFF64748B) else Color(0xFF64748B)
+        uncheckedThumbColor = if (isMidnight) MaterialTheme.colorScheme.onSurfaceVariant
+            else if (isDark) Color(0xFFE2E8F0) else Color(0xFF475569),
+        uncheckedTrackColor = if (isMidnight) MaterialTheme.colorScheme.surfaceContainerHighest
+            else if (isDark) Color(0xFF283850) else Color(0xFFCBD5E1),
+        uncheckedBorderColor = if (isMidnight) MaterialTheme.colorScheme.outline
+            else if (isDark) Color(0xFF64748B) else Color(0xFF64748B)
     )
 
     Row(
@@ -518,8 +529,11 @@ fun CockpitContrastOutlinedButton(
     tintColor: Color = MaterialTheme.colorScheme.onSurface
 ) {
     val isDark = MaterialTheme.colorScheme.surface.luminance() < 0.35f
-    val bgColor = if (isDark) Color(0xFF202E44) else Color(0xFFE9EFF7)
-    val rimColor = if (isDark) Color(0xFF5D7394) else Color(0xFF64748B)
+    val isMidnight = LocalCockpitThemeSpec.current.designProfile == CockpitDesignProfile.MIDNIGHT_LUXURY
+    val bgColor = if (isMidnight) MaterialTheme.colorScheme.surfaceContainerHigh
+        else if (isDark) Color(0xFF202E44) else Color(0xFFE9EFF7)
+    val rimColor = if (isMidnight) MaterialTheme.colorScheme.outlineVariant
+        else if (isDark) Color(0xFF5D7394) else Color(0xFF64748B)
     OutlinedButton(
         onClick = onClick,
         enabled = enabled,
@@ -566,8 +580,13 @@ fun CockpitModeTile(
     enabled: Boolean = true
 ) {
     val isDark = MaterialTheme.colorScheme.surface.luminance() < 0.35f
-    val unselectedBg = if (isDark) Color(0xFF192436) else Color(0xFFEAF0F7)
-    val unselectedBorder = if (isDark) Color(0xFF475B7A) else Color(0xFF94A3B8)
+    val isMidnight = LocalCockpitThemeSpec.current.designProfile == CockpitDesignProfile.MIDNIGHT_LUXURY
+    val unselectedBg = if (isMidnight) MaterialTheme.colorScheme.surfaceContainerHigh
+        else if (isDark) Color(0xFF192436) else Color(0xFFEAF0F7)
+    val unselectedBorder = if (isMidnight) MaterialTheme.colorScheme.outlineVariant
+        else if (isDark) Color(0xFF475B7A) else Color(0xFF94A3B8)
+    val tileShape = if (isMidnight) RoundedCornerShape(LocalCockpitDesignTokens.current.controlCornerRadius)
+        else MaterialTheme.shapes.medium
     val bg by animateColorAsState(
         targetValue = if (selected) accentColor.copy(alpha = if (isDark) 0.22f else 0.14f) else unselectedBg,
         label = "modeTileBg"
@@ -579,9 +598,9 @@ fun CockpitModeTile(
 
     Column(
         modifier = modifier
-            .clip(MaterialTheme.shapes.medium)
+            .clip(tileShape)
             .background(bg)
-            .border(if (selected) 1.5.dp else 1.dp, border, MaterialTheme.shapes.medium)
+            .border(if (selected) 1.5.dp else 1.dp, border, tileShape)
             .alpha(if (enabled) 1f else 0.56f)
             .clickable(enabled = enabled, onClick = onClick)
             .padding(horizontal = 10.dp, vertical = 8.dp),

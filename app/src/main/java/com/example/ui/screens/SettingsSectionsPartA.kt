@@ -1289,7 +1289,7 @@ private fun paletteLabel(p: ThemePalette, lang: AppLanguage): String = when (lan
 }
 
 private fun paletteSwatchColor(p: ThemePalette): Color = when (p) {
-    ThemePalette.MIDNIGHT_LUXURY -> Color(0xFF38BDF8)
+    ThemePalette.MIDNIGHT_LUXURY -> Color(0xFFE2BD7B)
     ThemePalette.OBSIDIAN_SPORT -> Color(0xFFEF4444)
     ThemePalette.ROYAL_SAPPHIRE -> Color(0xFF60A5FA)
     ThemePalette.CHAMPAGNE_TITANIUM -> Color(0xFFD4AF37)

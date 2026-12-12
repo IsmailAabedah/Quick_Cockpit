@@ -355,18 +355,59 @@ class DashboardThemeIntegrationTest {
                     composeTestRule.onNodeWithTag("dashboard_trip_time_metric").assertIsDisplayed()
                     composeTestRule.onNodeWithTag("dashboard_nav_launch_subtitle", useUnmergedTree = true).assertIsDisplayed()
                     if (layout == DashboardLayoutType.LUXURY_COCKPIT) {
-                        val navigationTop = composeTestRule.onNodeWithTag(
-                            "dashboard_nav_trip_tile",
+                        val navigationBounds = composeTestRule.onNodeWithTag(
+                            navigationTag(layout),
                             useUnmergedTree = true
-                        ).fetchSemanticsNode().boundsInRoot.top
-                        val vehicleTop = composeTestRule.onNodeWithTag(
+                        ).fetchSemanticsNode().boundsInRoot
+                        val vehicleBounds = composeTestRule.onNodeWithTag(
                             "dashboard_vehicle_tile",
                             useUnmergedTree = true
-                        ).fetchSemanticsNode().boundsInRoot.top
-                        assertTrue(
-                            "Combined navigation/trip card must be placed in the first compact row for $palette",
-                            navigationTop < vehicleTop
-                        )
+                        ).fetchSemanticsNode().boundsInRoot
+                        if (palette == ThemePalette.MIDNIGHT_LUXURY) {
+                            val speedBounds = composeTestRule.onNodeWithTag(
+                                "dashboard_speed_tile",
+                                useUnmergedTree = true
+                            ).fetchSemanticsNode().boundsInRoot
+                            val mediaBoundsForQuadrant = composeTestRule.onNodeWithTag(
+                                "media_card",
+                                useUnmergedTree = true
+                            ).fetchSemanticsNode().boundsInRoot
+                            assertTrue(
+                                "Speed must occupy the upper-right quadrant in Arabic RTL",
+                                speedBounds.center.x > vehicleBounds.center.x &&
+                                    speedBounds.center.y < mediaBoundsForQuadrant.center.y
+                            )
+                            assertTrue(
+                                "Vehicle status must occupy the upper-left quadrant",
+                                vehicleBounds.center.x < speedBounds.center.x &&
+                                    vehicleBounds.center.y < navigationBounds.center.y
+                            )
+                            assertTrue(
+                                "Music must occupy the lower-right quadrant",
+                                mediaBoundsForQuadrant.center.x > navigationBounds.center.x &&
+                                    mediaBoundsForQuadrant.center.y > speedBounds.center.y
+                            )
+                            assertTrue(
+                                "All four default-theme quadrants must have equal widths",
+                                kotlin.math.abs(speedBounds.width - vehicleBounds.width) <= 1.5f &&
+                                    kotlin.math.abs(mediaBoundsForQuadrant.width - navigationBounds.width) <= 1.5f &&
+                                    kotlin.math.abs(speedBounds.width - mediaBoundsForQuadrant.width) <= 1.5f
+                            )
+                            assertTrue(
+                                "All four default-theme quadrants must have equal heights. " +
+                                    "speed=$speedBounds vehicle=$vehicleBounds media=$mediaBoundsForQuadrant navigation=$navigationBounds",
+                                kotlin.math.abs(speedBounds.height - vehicleBounds.height) <= 1.5f &&
+                                    kotlin.math.abs(mediaBoundsForQuadrant.height - navigationBounds.height) <= 1.5f &&
+                                    kotlin.math.abs(speedBounds.height - mediaBoundsForQuadrant.height) <= 1.5f &&
+                                    kotlin.math.abs(speedBounds.top - vehicleBounds.top) <= 1.5f &&
+                                    kotlin.math.abs(mediaBoundsForQuadrant.top - navigationBounds.top) <= 1.5f
+                            )
+                        } else {
+                            assertTrue(
+                                "Combined navigation/trip card remains in the first row for $palette",
+                                navigationBounds.top < vehicleBounds.top
+                            )
+                        }
                         composeTestRule.onNodeWithTag("dashboard_nav_launch_row").performClick()
                         composeTestRule.onNodeWithTag("dashboard_nav_settings_button").performClick()
                         assertEquals(palettes.indexOf(palette) + 1, navigationLaunchCount)

@@ -71,6 +71,7 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -290,7 +291,7 @@ class VehicleLogicAndMcuTest {
         // t=13s -> release previous audio & evaluate -> trunk moving plays next without re-playing door prematurely
         audio.releasePlayerAndFocus()
         engine.evaluate(freshAt(13_000L), settings, BtCallPhase.IDLE, nowMs = 13_000L)
-        runBlocking { delay(120L) }
+        runBlocking { awaitRecordedAlertPlayback(audio, 2) }
         assertEquals(2, audio.playClipCalls)
         assertEquals(ArabicAudioClip.DANGER_TRUNK_MOVING.rawResId, audio.lastPlayedRawResId)
 
@@ -301,14 +302,14 @@ class VehicleLogicAndMcuTest {
 
         // t=15s (5s after door at 10s) -> door moving repeats!
         engine.evaluate(freshAt(15_000L), settings, BtCallPhase.IDLE, nowMs = 15_000L)
-        runBlocking { delay(120L) }
+        runBlocking { awaitRecordedAlertPlayback(audio, 3) }
         assertEquals(3, audio.playClipCalls)
         assertEquals(ArabicAudioClip.DANGER_DOOR_MOVING.rawResId, audio.lastPlayedRawResId)
 
         // t=18s (5s after trunk at 13s) -> trunk moving repeats!
         audio.releasePlayerAndFocus()
         engine.evaluate(freshAt(18_000L), settings, BtCallPhase.IDLE, nowMs = 18_000L)
-        runBlocking { delay(120L) }
+        runBlocking { awaitRecordedAlertPlayback(audio, 4) }
         assertEquals(4, audio.playClipCalls)
         assertEquals(ArabicAudioClip.DANGER_TRUNK_MOVING.rawResId, audio.lastPlayedRawResId)
 
@@ -1180,10 +1181,13 @@ class FakeZhonghongMediaProvider : ContentProvider() {
  * requested, not Android's MediaPlayer/TTS internals; those have dedicated audio-manager tests.
  */
 private class RecordingAlertAudioOutput : AlertAudioOutput {
+    @Volatile
     var playClipCalls: Int = 0
         private set
+    @Volatile
     var lastPlayedRawResId: Int? = null
         private set
+    @Volatile
     private var playbackActive: Boolean = false
 
     override fun playAlertClip(
@@ -1192,14 +1196,25 @@ private class RecordingAlertAudioOutput : AlertAudioOutput {
         speechRate: Float,
         voicePersona: AlertVoicePersona
     ) {
-        playClipCalls += 1
         lastPlayedRawResId = clip.rawResIdFor(voicePersona)
         playbackActive = true
+        playClipCalls += 1
     }
 
     override fun isPlaybackActive(): Boolean = playbackActive
 
     fun releasePlayerAndFocus() {
         playbackActive = false
+    }
+}
+
+private suspend fun awaitRecordedAlertPlayback(
+    audio: RecordingAlertAudioOutput,
+    expectedCalls: Int
+) {
+    withTimeout(2_000L) {
+        while (audio.playClipCalls < expectedCalls) {
+            delay(10L)
+        }
     }
 }

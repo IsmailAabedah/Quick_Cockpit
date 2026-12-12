@@ -106,6 +106,8 @@ data class CockpitDesignTokens(
     val headerBadgeFillAlpha: Float = 0.14f,
     val headerBadgeBorderAlpha: Float = 0.35f,
     val controlHeight: Dp = 38.dp,
+    val controlCornerRadius: Dp = 9.dp,
+    val metricPanelContentInset: Dp = 4.dp,
     val controlHorizontalPadding: Dp = 12.dp,
     val controlSelectedFillAlpha: Float = 0.20f,
     val controlSelectedBorderAlpha: Float = 0.82f,
@@ -159,21 +161,28 @@ data class CockpitDesignTokens(
 
 fun cockpitDesignTokensFor(profile: CockpitDesignProfile): CockpitDesignTokens = when (profile) {
     CockpitDesignProfile.MIDNIGHT_LUXURY -> CockpitDesignTokens(
-        shapeExtraSmall = 8.dp, shapeSmall = 11.dp, shapeMedium = 15.dp,
-        shapeLarge = 19.dp, shapeExtraLarge = 23.dp,
-        cardGlowAlphaDark = 0.055f, cardGlowAlphaLight = 0.035f,
-        cardTopSheenAlphaDark = 0.14f, cardTopSheenAlphaLight = 0.50f,
+        shapeExtraSmall = 6.dp, shapeSmall = 10.dp, shapeMedium = 14.dp,
+        shapeLarge = 18.dp, shapeExtraLarge = 22.dp,
+        cardBorderAlphaDark = 0.76f, cardBorderAlphaLight = 0.82f,
+        cardGlowAlphaDark = 0.045f, cardGlowAlphaLight = 0.025f,
+        cardGradientMiddleAlphaDark = 0.97f, cardGradientMiddleAlphaLight = 0.99f,
+        cardGradientEndAlphaDark = 0.88f, cardGradientEndAlphaLight = 0.94f,
+        cardTopSheenAlphaDark = 0.18f, cardTopSheenAlphaLight = 0.52f,
         sectionMarkerWidth = 3.dp, sectionMarkerHeight = 14.dp,
-        sectionMarkerRadius = 2.dp, headerBadgeRadius = 8.dp,
-        iconContainerSize = 38.dp, iconContainerRadius = 11.dp,
-        iconContainerFillAlpha = 0.14f, iconContainerBorderAlpha = 0.30f,
-        metricPanelRadius = 12.dp, metricPanelFillAlpha = 0.70f,
-        metricAccentAlpha = 0.18f, dialTrackAlpha = 0.48f, dialGlowAlpha = 0.25f,
+        sectionMarkerRadius = 2.dp, headerBadgeRadius = 7.dp,
+        controlHeight = 40.dp, controlCornerRadius = 10.dp,
+        controlHorizontalPadding = 12.dp,
+        iconContainerSize = 38.dp, iconContainerRadius = 10.dp,
+        iconContainerFillAlpha = 0.13f, iconContainerBorderAlpha = 0.38f,
+        metricPanelRadius = 10.dp, metricPanelContentInset = 4.dp,
+        metricPanelFillAlpha = 0.86f, metricPanelBorderAlpha = 0.46f,
+        metricAccentAlpha = 0.13f, dialTrackAlpha = 0.48f, dialGlowAlpha = 0.22f,
         dialStartAngle = 135f, dialSweepAngle = 270f, dialStrokeScale = 0.068f,
         dialBezelStroke = 2.5f, dialMajorTickStroke = 3.2f, dialMinorTickStroke = 1.8f
     )
     CockpitDesignProfile.OBSIDIAN_SPORT -> CockpitDesignTokens(
         shapeExtraSmall = 2.dp, shapeSmall = 5.dp, shapeMedium = 8.dp,
+        controlCornerRadius = 5.dp,
         shapeLarge = 11.dp, shapeExtraLarge = 14.dp,
         cardGradientAxis = CockpitCardGradientAxis.HORIZONTAL,
         cardBorderAlphaDark = 0.66f, cardBorderAlphaLight = 0.78f,
@@ -200,6 +209,7 @@ fun cockpitDesignTokensFor(profile: CockpitDesignProfile): CockpitDesignTokens =
     )
     CockpitDesignProfile.CHAMPAGNE_TITANIUM -> CockpitDesignTokens(
         shapeExtraSmall = 5.dp, shapeSmall = 8.dp, shapeMedium = 12.dp,
+        controlCornerRadius = 8.dp,
         shapeLarge = 16.dp, shapeExtraLarge = 20.dp,
         headlineWeight = FontWeight.SemiBold, titleWeight = FontWeight.Medium,
         cardBorderAlphaDark = 0.64f, cardBorderAlphaLight = 0.76f,
@@ -230,6 +240,7 @@ fun cockpitDesignTokensFor(profile: CockpitDesignProfile): CockpitDesignTokens =
     )
     CockpitDesignProfile.DAYLIGHT_SILVER -> CockpitDesignTokens(
         shapeExtraSmall = 6.dp, shapeSmall = 9.dp, shapeMedium = 12.dp,
+        controlCornerRadius = 9.dp,
         shapeLarge = 15.dp, shapeExtraLarge = 18.dp,
         headlineWeight = FontWeight.Bold, titleWeight = FontWeight.Medium,
         cardBorderAlphaDark = 0.58f, cardBorderAlphaLight = 0.76f,
@@ -368,16 +379,16 @@ private fun buildDaylightScheme(palette: ThemePalette, customAccentHex: Long): C
     // Day mode has four genuinely different material families rather than a shared pale background.
     val colors = when (palette.toAvailableThemePalette()) {
         ThemePalette.MIDNIGHT_LUXURY -> DaySchemeColors(
-            primary = Color(0xFF176B83),
-            secondary = Color(0xFFC39A5B),
-            background = Color(0xFFE9EFF5),
-            surface = Color(0xFFF6FAFD),
-            surfaceVariant = Color(0xFFDDE6EF),
-            onBackground = Color(0xFF15283C),
-            outline = Color(0xFF637C90),
-            outlineVariant = Color(0xFF9EAFBD),
-            containerHigh = Color(0xFFD3DFE9),
-            containerHighest = Color(0xFFC7D5E2)
+            primary = Color(0xFF80551F),
+            secondary = Color(0xFF315E73),
+            background = Color(0xFFEEF2F6),
+            surface = Color(0xFFFCFDFE),
+            surfaceVariant = Color(0xFFE0E8EF),
+            onBackground = Color(0xFF172A3B),
+            outline = Color(0xFF5E7385),
+            outlineVariant = Color(0xFFAAB8C4),
+            containerHigh = Color(0xFFE0E8EF),
+            containerHighest = Color(0xFFD1DCE6)
         )
         ThemePalette.OBSIDIAN_SPORT -> DaySchemeColors(
             primary = Color(0xFFC92F36),
@@ -600,9 +611,9 @@ private fun buildNightScheme(palette: ThemePalette, customAccentHex: Long): Colo
         )
         ThemePalette.MIDNIGHT_LUXURY -> darkColorScheme(
             primary = CockpitColors.MidnightPrimary,
-            onPrimary = Color(0xFF041423),
+            onPrimary = Color(0xFF21190E),
             secondary = CockpitColors.MidnightAccent,
-            onSecondary = Color.Black,
+            onSecondary = Color(0xFF142333),
             tertiary = CockpitColors.StatusGood,
             background = CockpitColors.MidnightBg,
             onBackground = Color(0xFFF8FAFC),

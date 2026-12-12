@@ -158,21 +158,14 @@ internal fun PremiumHomeDashboard(
         // Preset themes stay complete; only the custom editor controls per-module visibility.
         unique.ifEmpty { listOf("speed") }
     }
-    // The compact head-unit viewport cannot show both dashboard rows at full height
-    // when a tall navigation/trip tile is placed in row two. Put that combined card
-    // in the first row while preserving all preset modules and their relative order.
+    // Compact compositions are profile-aware: Midnight keeps the exact 2×2 RTL quadrants,
+    // while the other profiles bring the combined navigation/trip module forward.
     val displayModuleOrder = remember(moduleOrder, isCustom, layoutType, profile, metrics.isCompactHeadUnit) {
         if (isCustom || !metrics.isCompactHeadUnit || layoutType != DashboardLayoutType.LUXURY_COCKPIT) {
             moduleOrder
         } else {
             when (profile) {
-                CockpitDesignProfile.MIDNIGHT_LUXURY -> moduleOrder.toMutableList().apply {
-                    val navigationTripIndex = indexOf("navigation_trip")
-                    if (navigationTripIndex >= 0) {
-                        val navigationTrip = removeAt(navigationTripIndex)
-                        add(1.coerceAtMost(size), navigationTrip)
-                    }
-                }
+                CockpitDesignProfile.MIDNIGHT_LUXURY -> moduleOrder
                 CockpitDesignProfile.OBSIDIAN_SPORT,
                 CockpitDesignProfile.CHAMPAGNE_TITANIUM,
                 CockpitDesignProfile.DAYLIGHT_SILVER ->
@@ -295,6 +288,39 @@ internal fun PremiumHomeDashboard(
         val scrollFallbackCellHeight = if (metrics.isCompactHeadUnit) 108.dp else 132.dp
         val gridNeedsScroll = availableCellHeight < minimumCompactCellHeight
         val cellHeight = if (gridNeedsScroll) scrollFallbackCellHeight else availableCellHeight
+        val useEqualMidnightQuadrants =
+            !isCustom &&
+                profile == CockpitDesignProfile.MIDNIGHT_LUXURY &&
+                layoutType == DashboardLayoutType.LUXURY_COCKPIT &&
+                displayModuleOrder.size == 4 &&
+                columns == 2
+
+        @Composable
+        fun renderHomeModule(module: String, tileModifier: Modifier) {
+            HomeModuleTile(
+                module = module,
+                layoutType = layoutType,
+                vehicle = vehicle,
+                media = media,
+                trip = trip,
+                odoKm = odoKm,
+                preferredNavApp = preferredNavApp,
+                connectivity = connectivity,
+                settings = settings,
+                strings = strings,
+                unitLabel = unitLabel,
+                loadAppIcon = loadAppIcon,
+                onSelectMediaSource = onSelectMediaSource,
+                onPlayPause = onPlayPause,
+                onStop = onStop,
+                onNext = onNext,
+                onPrev = onPrev,
+                onOpenFactoryMedia = onOpenFactoryMedia,
+                onLaunchNav = onLaunchNav,
+                onNavigate = onNavigate,
+                modifier = tileModifier
+            )
+        }
 
         Column(
             modifier = Modifier.fillMaxSize(),
@@ -310,6 +336,48 @@ internal fun PremiumHomeDashboard(
                         .fillMaxSize()
                         .testTag("premium_home_grid_rows_$rowCount")
                 ) {
+                    if (useEqualMidnightQuadrants) {
+                        // The default compact cockpit is a true 2×2 composition.
+                        // Weighted rows keep all four panels equal and visible even
+                        // when the global alert banner reduces the dashboard viewport.
+                        Column(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .padding(
+                                    horizontal = metrics.outerPaddingH,
+                                    vertical = metrics.outerPaddingV
+                                )
+                                .testTag("premium_home_module_grid"),
+                            verticalArrangement = Arrangement.spacedBy(gridGap)
+                        ) {
+                            Row(
+                                modifier = Modifier.weight(1f).fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(gridGap)
+                            ) {
+                                renderHomeModule(
+                                    displayModuleOrder[0],
+                                    Modifier.weight(1f).fillMaxHeight()
+                                )
+                                renderHomeModule(
+                                    displayModuleOrder[1],
+                                    Modifier.weight(1f).fillMaxHeight()
+                                )
+                            }
+                            Row(
+                                modifier = Modifier.weight(1f).fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(gridGap)
+                            ) {
+                                renderHomeModule(
+                                    displayModuleOrder[2],
+                                    Modifier.weight(1f).fillMaxHeight()
+                                )
+                                renderHomeModule(
+                                    displayModuleOrder[3],
+                                    Modifier.weight(1f).fillMaxHeight()
+                                )
+                            }
+                        }
+                    } else {
                     LazyVerticalGrid(
                         columns = GridCells.Fixed(columns),
                         modifier = Modifier
@@ -354,6 +422,7 @@ internal fun PremiumHomeDashboard(
                                     .height(cellHeight)
                             )
                         }
+                    }
                     }
                 }
             }
@@ -946,13 +1015,13 @@ private fun NavigationTripHomeTile(
     }
     val tripTimeValue = NumeralFormatter.formatDuration(currentTripElapsedSeconds(trip), settings.numeralStyle)
     val tilePadding = when (profile) {
-        CockpitDesignProfile.MIDNIGHT_LUXURY -> if (compact) 3.dp else 8.dp
+        CockpitDesignProfile.MIDNIGHT_LUXURY -> if (compact) 6.dp else 8.dp
         CockpitDesignProfile.OBSIDIAN_SPORT -> if (compact) 3.dp else 4.dp
         CockpitDesignProfile.CHAMPAGNE_TITANIUM -> if (compact) 3.dp else 9.dp
         CockpitDesignProfile.DAYLIGHT_SILVER -> if (compact) 3.dp else 6.dp
     }
     val sectionSpacing = when (profile) {
-        CockpitDesignProfile.MIDNIGHT_LUXURY -> if (compact) 2.dp else 7.dp
+        CockpitDesignProfile.MIDNIGHT_LUXURY -> if (compact) 3.dp else 7.dp
         CockpitDesignProfile.OBSIDIAN_SPORT -> if (compact) 2.dp else 3.dp
         CockpitDesignProfile.CHAMPAGNE_TITANIUM -> if (compact) 2.dp else 8.dp
         CockpitDesignProfile.DAYLIGHT_SILVER -> if (compact) 2.dp else 6.dp
@@ -967,19 +1036,40 @@ private fun NavigationTripHomeTile(
         CockpitDesignProfile.DAYLIGHT_SILVER ->
             MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.24f)
     }
+    val navigationSettingsShape = if (profile == CockpitDesignProfile.MIDNIGHT_LUXURY) {
+        MaterialTheme.shapes.small
+    } else CircleShape
     val metricRowHeight = when (profile) {
-        CockpitDesignProfile.MIDNIGHT_LUXURY -> if (compact) 32.dp else 44.dp
+        CockpitDesignProfile.MIDNIGHT_LUXURY -> if (compact) 42.dp else 44.dp
         CockpitDesignProfile.OBSIDIAN_SPORT -> if (compact) 32.dp else 40.dp
         CockpitDesignProfile.CHAMPAGNE_TITANIUM -> if (compact) 32.dp else 46.dp
         CockpitDesignProfile.DAYLIGHT_SILVER -> if (compact) 32.dp else 42.dp
     }
 
-    CockpitGlassCard(
-        modifier = modifier.testTag("theme_nav_card"),
-        accentColor = MaterialTheme.colorScheme.secondary,
-        contentPadding = tilePadding
-    ) {
-        Column(
+    BoxWithConstraints(modifier = modifier.testTag("theme_nav_card")) {
+        val ultraCompact = profile == CockpitDesignProfile.MIDNIGHT_LUXURY && maxHeight < 112.dp
+        CockpitGlassCard(
+            modifier = Modifier.fillMaxSize(),
+            accentColor = MaterialTheme.colorScheme.secondary,
+            contentPadding = tilePadding
+        ) {
+            if (ultraCompact) {
+                UltraCompactNavigationTripContent(
+                    trip = trip,
+                    tripTimeValue = tripTimeValue,
+                    icon = icon,
+                    preferredNavApp = preferredNavApp,
+                    connectivity = connectivity,
+                    settings = settings,
+                    strings = strings,
+                    unitLabel = unitLabel,
+                    navigationSurface = navigationSurface,
+                    navigationSettingsShape = navigationSettingsShape,
+                    onLaunchNav = onLaunchNav,
+                    onNavigate = onNavigate
+                )
+            } else {
+                Column(
             modifier = Modifier.fillMaxSize().testTag("dashboard_nav_trip_tile"),
             verticalArrangement = Arrangement.spacedBy(sectionSpacing)
         ) {
@@ -996,7 +1086,7 @@ private fun NavigationTripHomeTile(
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(if (compact) 36.dp else 44.dp)
-                    .clip(MaterialTheme.shapes.extraSmall)
+                    .clip(if (profile == CockpitDesignProfile.MIDNIGHT_LUXURY) MaterialTheme.shapes.small else MaterialTheme.shapes.extraSmall)
                     .background(navigationSurface)
                     .clickable { onLaunchNav() }
                     .padding(horizontal = if (profile == CockpitDesignProfile.OBSIDIAN_SPORT) 4.dp else 6.dp)
@@ -1061,9 +1151,10 @@ private fun NavigationTripHomeTile(
                 }
                 Box(
                     modifier = Modifier
-                        .size(if (compact) 26.dp else 32.dp)
-                        .clip(CircleShape)
-                        .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.38f))
+                        .size(if (compact) 30.dp else 34.dp)
+                        .clip(navigationSettingsShape)
+                        .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                        .border(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.64f), navigationSettingsShape)
                         .clickable { onNavigate(CockpitRoute.NAVIGATION) }
                         .testTag("dashboard_nav_settings_button"),
                     contentAlignment = Alignment.Center
@@ -1116,7 +1207,11 @@ private fun NavigationTripHomeTile(
                     .fillMaxWidth()
                     .height(metricRowHeight)
                     .testTag("dashboard_trip_metrics_row"),
-                horizontalArrangement = Arrangement.spacedBy(if (profile == CockpitDesignProfile.OBSIDIAN_SPORT) 3.dp else 5.dp)
+                horizontalArrangement = Arrangement.spacedBy(when (profile) {
+                    CockpitDesignProfile.MIDNIGHT_LUXURY -> 6.dp
+                    CockpitDesignProfile.OBSIDIAN_SPORT -> 3.dp
+                    else -> 5.dp
+                })
             ) {
                 CompactTripMetric(
                     label = strings.tripDistance,
@@ -1148,6 +1243,193 @@ private fun NavigationTripHomeTile(
                 )
             }
         }
+            }
+        }
+    }
+}
+
+@Composable
+private fun UltraCompactNavigationTripContent(
+    trip: LiveTripMetrics,
+    tripTimeValue: String,
+    icon: Bitmap?,
+    preferredNavApp: AppInfo?,
+    connectivity: ConnectivityState,
+    settings: LauncherSettings,
+    strings: CockpitStrings,
+    unitLabel: String,
+    navigationSurface: Color,
+    navigationSettingsShape: androidx.compose.ui.graphics.Shape,
+    onLaunchNav: () -> Unit,
+    onNavigate: (CockpitRoute) -> Unit
+) {
+    Column(
+        modifier = Modifier.fillMaxSize().testTag("dashboard_nav_trip_tile"),
+        verticalArrangement = Arrangement.SpaceBetween
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth().height(14.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = when (settings.language) {
+                    AppLanguage.AR -> "الملاحة والرحلة"
+                    AppLanguage.FA -> "مسیریابی و سفر"
+                    AppLanguage.EN -> "NAVIGATION & TRIP"
+                },
+                fontSize = 10.sp,
+                lineHeight = 12.sp,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onSurface,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                softWrap = false,
+                modifier = Modifier.weight(1f)
+            )
+            Text(
+                text = if (connectivity.gpsHasFix) "GPS FIX"
+                    else if (connectivity.gpsEnabled) "GPS…"
+                    else "GPS OFF",
+                fontSize = 7.sp,
+                lineHeight = 9.sp,
+                fontWeight = FontWeight.Bold,
+                color = if (connectivity.gpsHasFix) CockpitColors.StatusGood else CockpitColors.StatusWarning,
+                maxLines = 1,
+                softWrap = false
+            )
+        }
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(24.dp)
+                .clip(MaterialTheme.shapes.small)
+                .background(navigationSurface)
+                .clickable { onLaunchNav() }
+                .padding(horizontal = 4.dp)
+                .testTag("dashboard_nav_launch_row"),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            if (icon != null) {
+                Image(
+                    bitmap = icon.asImageBitmap(),
+                    contentDescription = preferredNavApp?.label,
+                    contentScale = ContentScale.Fit,
+                    modifier = Modifier.size(15.dp)
+                )
+            } else {
+                Icon(
+                    Icons.Filled.Navigation,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(15.dp)
+                )
+            }
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.Center
+            ) {
+                Text(
+                    text = preferredNavApp?.label ?: when (settings.language) {
+                        AppLanguage.AR -> "تطبيق الملاحة"
+                        AppLanguage.FA -> "برنامه مسیریابی"
+                        AppLanguage.EN -> "Navigation app"
+                    },
+                    fontSize = 9.sp,
+                    lineHeight = 10.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    softWrap = false
+                )
+                Text(
+                    text = when (settings.language) {
+                        AppLanguage.AR -> "اضغط لبدء التوجيه"
+                        AppLanguage.FA -> "برای شروع مسیریابی لمس کنید"
+                        AppLanguage.EN -> "Tap to start guidance"
+                    },
+                    fontSize = 7.sp,
+                    lineHeight = 8.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    softWrap = false,
+                    modifier = Modifier.testTag("dashboard_nav_launch_subtitle")
+                )
+            }
+            Box(
+                modifier = Modifier
+                    .size(20.dp)
+                    .clip(navigationSettingsShape)
+                    .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                    .border(
+                        1.dp,
+                        MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.64f),
+                        navigationSettingsShape
+                    )
+                    .clickable { onNavigate(CockpitRoute.NAVIGATION) }
+                    .testTag("dashboard_nav_settings_button"),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    Icons.Filled.GpsFixed,
+                    contentDescription = when (settings.language) {
+                        AppLanguage.AR -> "إعدادات الملاحة"
+                        AppLanguage.FA -> "تنظیمات مسیریابی"
+                        AppLanguage.EN -> "Navigation settings"
+                    },
+                    tint = if (connectivity.gpsHasFix) CockpitColors.StatusGood else CockpitColors.StatusWarning,
+                    modifier = Modifier.size(12.dp)
+                )
+            }
+        }
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(30.dp)
+                .testTag("dashboard_trip_metrics_row"),
+            horizontalArrangement = Arrangement.spacedBy(2.dp)
+        ) {
+            CompactTripMetric(
+                label = strings.tripDistance,
+                value = NumeralFormatter.formatDigits(
+                    String.format(Locale.US, "%.1f", trip.distanceKm),
+                    settings.numeralStyle
+                ),
+                suffix = "كم",
+                semanticTag = "dashboard_trip_distance_metric",
+                compact = true,
+                ultraCompact = true,
+                modifier = Modifier.weight(1f).fillMaxHeight()
+            )
+            CompactTripMetric(
+                label = strings.tripAvgSpeed,
+                value = NumeralFormatter.formatDigits(
+                    String.format(Locale.US, "%.0f", trip.averageSpeedKmh),
+                    settings.numeralStyle
+                ),
+                suffix = unitLabel,
+                semanticTag = "dashboard_trip_avg_speed_metric",
+                compact = true,
+                ultraCompact = true,
+                modifier = Modifier.weight(1f).fillMaxHeight()
+            )
+            CompactTripMetric(
+                label = when (settings.language) {
+                    AppLanguage.AR -> "وقت الرحلة"
+                    AppLanguage.FA -> "مدت سفر"
+                    AppLanguage.EN -> "TRIP TIME"
+                },
+                value = tripTimeValue,
+                suffix = null,
+                semanticTag = "dashboard_trip_time_metric",
+                compact = true,
+                ultraCompact = true,
+                modifier = Modifier.weight(1f).fillMaxHeight()
+            )
+        }
     }
 }
 
@@ -1158,6 +1440,7 @@ private fun CompactTripMetric(
     suffix: String?,
     semanticTag: String,
     compact: Boolean = false,
+    ultraCompact: Boolean = false,
     modifier: Modifier = Modifier
 ) {
     val profile = LocalCockpitThemeSpec.current.designProfile
@@ -1169,17 +1452,24 @@ private fun CompactTripMetric(
             CockpitDesignProfile.CHAMPAGNE_TITANIUM -> MaterialTheme.colorScheme.secondary
             CockpitDesignProfile.DAYLIGHT_SILVER -> MaterialTheme.colorScheme.primary
         },
-        contentPadding = if (compact) 2.dp else 4.dp
+        contentPadding = if (ultraCompact) 4.dp
+            else if (compact && profile == CockpitDesignProfile.MIDNIGHT_LUXURY) 4.dp
+            else if (compact) 2.dp else 4.dp
     ) {
         Column(
-            modifier = Modifier.fillMaxSize().padding(horizontal = if (compact) 2.dp else 4.dp),
+            modifier = Modifier.fillMaxSize().padding(
+                horizontal = if (ultraCompact) 1.dp
+                    else if (compact && profile == CockpitDesignProfile.MIDNIGHT_LUXURY) 3.dp
+                    else if (compact) 2.dp else 4.dp,
+                vertical = if (compact && profile == CockpitDesignProfile.MIDNIGHT_LUXURY && !ultraCompact) 2.dp else 0.dp
+            ),
             verticalArrangement = Arrangement.Center
         ) {
             Text(
                 label,
                 style = MaterialTheme.typography.labelSmall,
-                fontSize = if (compact) 9.sp else 10.sp,
-                lineHeight = if (compact) 12.sp else 14.sp,
+                fontSize = if (ultraCompact) 7.sp else if (compact && profile == CockpitDesignProfile.MIDNIGHT_LUXURY) 10.sp else if (compact) 9.sp else 10.sp,
+                lineHeight = if (ultraCompact) 8.sp else if (compact) 12.sp else 14.sp,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
@@ -1188,8 +1478,8 @@ private fun CompactTripMetric(
                 Text(
                     value,
                     style = MaterialTheme.typography.titleSmall,
-                    fontSize = if (compact) 13.sp else 14.sp,
-                    lineHeight = if (compact) 16.sp else 18.sp,
+                    fontSize = if (ultraCompact) 9.sp else if (compact && profile == CockpitDesignProfile.MIDNIGHT_LUXURY) 14.sp else if (compact) 13.sp else 14.sp,
+                    lineHeight = if (ultraCompact) 11.sp else if (compact && profile == CockpitDesignProfile.MIDNIGHT_LUXURY) 17.sp else if (compact) 16.sp else 18.sp,
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.onSurface,
                     maxLines = 1,
@@ -1199,8 +1489,8 @@ private fun CompactTripMetric(
                     Text(
                         suffix,
                         style = MaterialTheme.typography.labelSmall,
-                        fontSize = if (compact) 9.sp else 10.sp,
-                        lineHeight = if (compact) 12.sp else 14.sp,
+                        fontSize = if (ultraCompact) 7.sp else if (compact) 9.sp else 10.sp,
+                        lineHeight = if (ultraCompact) 8.sp else if (compact) 12.sp else 14.sp,
                         color = MaterialTheme.colorScheme.primary,
                         maxLines = 1
                     )
@@ -1216,13 +1506,14 @@ private fun TripFooterMetric(
     value: String,
     modifier: Modifier = Modifier
 ) {
+    val profile = LocalCockpitThemeSpec.current.designProfile
     CockpitMetricSurface(
         modifier = modifier,
         accentColor = MaterialTheme.colorScheme.secondary,
         contentPadding = 3.dp
     ) {
         Column(
-            modifier = Modifier.fillMaxSize().padding(horizontal = 3.dp),
+            modifier = Modifier.fillMaxSize().padding(horizontal = 3.dp, vertical = if (profile == CockpitDesignProfile.MIDNIGHT_LUXURY) 2.dp else 0.dp),
             verticalArrangement = Arrangement.Center
         ) {
             Text(
@@ -1251,13 +1542,14 @@ private fun TripMetric(
     suffix: String,
     modifier: Modifier = Modifier
 ) {
+    val profile = LocalCockpitThemeSpec.current.designProfile
     CockpitMetricSurface(
         modifier = modifier,
         accentColor = MaterialTheme.colorScheme.secondary,
         contentPadding = 5.dp
     ) {
         Column(
-            modifier = Modifier.fillMaxSize().padding(horizontal = 4.dp),
+            modifier = Modifier.fillMaxSize().padding(horizontal = 4.dp, vertical = if (profile == CockpitDesignProfile.MIDNIGHT_LUXURY) 2.dp else 0.dp),
             horizontalAlignment = Alignment.Start,
             verticalArrangement = Arrangement.Center
         ) {

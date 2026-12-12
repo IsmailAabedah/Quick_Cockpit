@@ -132,7 +132,8 @@ fun ScreensaverOverlay(
                             .size(30.dp)
                             .clip(MaterialTheme.shapes.extraSmall)
                             .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.16f))
-                            .border(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = glow + 0.12f), MaterialTheme.shapes.extraSmall),
+                            .border(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = glow + 0.12f), MaterialTheme.shapes.extraSmall)
+                            .testTag("screensaver_brand_icon"),
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(Icons.Filled.DirectionsCar, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(17.dp))
@@ -196,7 +197,11 @@ fun ScreensaverOverlay(
                         Text(dateText, style = MaterialTheme.typography.titleMedium, color = Color.White.copy(alpha = 0.62f))
                         Spacer(Modifier.height(18.dp))
                         if (showVehicle) {
-                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Row(
+                                modifier = Modifier.testTag("screensaver_vehicle_chips"),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
                                 ScreensaverChip(Icons.Filled.Speed, "$speedText $unitLabel")
                                 ScreensaverChip(Icons.Filled.DirectionsCar, gearText)
                                 ScreensaverChip(Icons.Filled.Thermostat, NumeralFormatter.formatTemp(vehicleState.ambientTempC.value, settings.useFahrenheit, settings.numeralStyle))
@@ -255,7 +260,8 @@ fun ScreensaverOverlay(
                                     .clip(MaterialTheme.shapes.large)
                                     .background(Color.White.copy(alpha = 0.055f))
                                     .border(1.dp, Color.White.copy(alpha = 0.10f), MaterialTheme.shapes.large)
-                                    .padding(horizontal = 14.dp, vertical = 12.dp),
+                                    .padding(horizontal = 14.dp, vertical = 12.dp)
+                                    .testTag("screensaver_vehicle_card"),
                                 verticalArrangement = Arrangement.spacedBy(9.dp)
                             ) {
                                 Row(
@@ -312,7 +318,8 @@ fun ScreensaverOverlay(
                         .clip(MaterialTheme.shapes.small)
                         .background(Color.White.copy(alpha = 0.055f))
                         .border(1.dp, Color.White.copy(alpha = 0.08f), MaterialTheme.shapes.small)
-                        .padding(horizontal = 12.dp, vertical = 8.dp),
+                        .padding(horizontal = 12.dp, vertical = 8.dp)
+                        .testTag("screensaver_media_card"),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(9.dp)
                 ) {

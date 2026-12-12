@@ -61,8 +61,12 @@ class ScreensaverThemeIntegrationTest {
     private fun assertTagAbsent(tag: String) {
         assertTrue(
             "Expected screensaver surface '$tag' to be absent",
-            composeTestRule.onAllNodesWithTag(tag).fetchSemanticsNodes().isEmpty()
+            composeTestRule.onAllNodesWithTag(tag, useUnmergedTree = true).fetchSemanticsNodes().isEmpty()
         )
+    }
+
+    private fun assertTagDisplayed(tag: String) {
+        composeTestRule.onNodeWithTag(tag, useUnmergedTree = true).assertIsDisplayed()
     }
 
     @Test
@@ -132,7 +136,7 @@ class ScreensaverThemeIntegrationTest {
                 composeTestRule.mainClock.advanceTimeByFrame()
 
                 composeTestRule.onNodeWithTag("screensaver_overlay").assertIsDisplayed()
-                composeTestRule.onNodeWithTag("screensaver_brand_icon").assertIsDisplayed()
+                assertTagDisplayed("screensaver_brand_icon")
 
                 when (style) {
                     ScreensaverStyle.MINIMAL -> {
@@ -141,13 +145,13 @@ class ScreensaverThemeIntegrationTest {
                         assertTagAbsent("screensaver_media_card")
                     }
                     ScreensaverStyle.DIGITAL -> {
-                        composeTestRule.onNodeWithTag("screensaver_vehicle_chips").assertIsDisplayed()
-                        composeTestRule.onNodeWithTag("screensaver_media_card").assertIsDisplayed()
+                        assertTagDisplayed("screensaver_vehicle_chips")
+                        assertTagDisplayed("screensaver_media_card")
                         assertTagAbsent("screensaver_vehicle_card")
                     }
                     ScreensaverStyle.LUXURY -> {
-                        composeTestRule.onNodeWithTag("screensaver_vehicle_card").assertIsDisplayed()
-                        composeTestRule.onNodeWithTag("screensaver_media_card").assertIsDisplayed()
+                        assertTagDisplayed("screensaver_vehicle_card")
+                        assertTagDisplayed("screensaver_media_card")
                         assertTagAbsent("screensaver_vehicle_chips")
                     }
                 }

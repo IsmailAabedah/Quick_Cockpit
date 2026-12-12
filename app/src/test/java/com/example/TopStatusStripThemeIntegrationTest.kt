@@ -68,7 +68,7 @@ class TopStatusStripThemeIntegrationTest {
                     ) {
                         Box(modifier = Modifier.size(width = 634.dp, height = 54.dp)) {
                             TopStatusStrip(
-                                currentRoute = CockpitRoute.HOME,
+                                currentRoute = CockpitRoute.DASHBOARD,
                                 vehicleState = VehicleState(),
                                 connectivity = ConnectivityState(
                                     wifiEnabled = true,

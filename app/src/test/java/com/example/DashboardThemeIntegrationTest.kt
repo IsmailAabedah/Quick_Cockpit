@@ -394,7 +394,8 @@ class DashboardThemeIntegrationTest {
                                     kotlin.math.abs(speedBounds.width - mediaBoundsForQuadrant.width) <= 1.5f
                             )
                             assertTrue(
-                                "All four default-theme quadrants must have equal heights",
+                                "All four default-theme quadrants must have equal heights. " +
+                                    "speed=$speedBounds vehicle=$vehicleBounds media=$mediaBoundsForQuadrant navigation=$navigationBounds",
                                 kotlin.math.abs(speedBounds.height - vehicleBounds.height) <= 1.5f &&
                                     kotlin.math.abs(mediaBoundsForQuadrant.height - navigationBounds.height) <= 1.5f &&
                                     kotlin.math.abs(speedBounds.height - mediaBoundsForQuadrant.height) <= 1.5f &&

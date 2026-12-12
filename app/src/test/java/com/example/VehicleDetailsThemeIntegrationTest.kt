@@ -12,6 +12,7 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.unit.dp
 import com.example.model.AppLanguage
 import com.example.model.DoorsState
@@ -131,7 +132,10 @@ class VehicleDetailsThemeIntegrationTest {
 
             composeTestRule.waitForIdle()
             composeTestRule.onNodeWithTag("vehicle_details_test_viewport").assertIsDisplayed()
-            composeTestRule.onNodeWithTag("vehicle_information_list").assertIsDisplayed()
+            composeTestRule.onNodeWithTag("vehicle_information_list")
+                .assertIsDisplayed()
+                .performScrollToIndex(0)
+            composeTestRule.waitForIdle()
             // LazyColumn item descendants are checked in the unmerged semantics tree;
             // this keeps the assertions attached to the actual tagged card/content nodes.
             composeTestRule.onNodeWithTag("vehicle_status_card", useUnmergedTree = true).assertExists()

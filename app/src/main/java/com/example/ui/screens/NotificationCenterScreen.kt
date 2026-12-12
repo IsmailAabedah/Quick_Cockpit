@@ -1,5 +1,8 @@
 package com.example.ui.screens
 
+import com.example.ui.components.CockpitGlassCard
+import com.example.ui.components.CockpitIconContainer
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -29,7 +32,6 @@ import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -203,27 +205,24 @@ private fun NotificationEventRow(
         else -> Icons.Filled.Info
     }
 
-    Surface(
-        onClick = onClick,
-        modifier = Modifier.fillMaxWidth().testTag("notification_event_" + event.id),
-        shape = MaterialTheme.shapes.medium,
-        color = if (unread) MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.30f)
-        else MaterialTheme.colorScheme.surface.copy(alpha = 0.78f),
-        border = androidx.compose.foundation.BorderStroke(
-            1.dp,
-            if (unread) MaterialTheme.colorScheme.primary.copy(alpha = 0.28f)
-            else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.42f)
-        )
+    CockpitGlassCard(
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag("notification_event_" + event.id)
+            .clickable(onClick = onClick),
+        accentColor = severityColor,
+        highlighted = unread,
+        contentPadding = 9.dp
     ) {
         Row(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 9.dp, vertical = 8.dp),
+            modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(9.dp)
         ) {
-            Box(
-                modifier = Modifier.size(34.dp).clip(MaterialTheme.shapes.small)
-                    .background(severityColor.copy(alpha = 0.12f)),
-                contentAlignment = Alignment.Center
+            CockpitIconContainer(
+                containerSize = 34.dp,
+                highlighted = unread,
+                contentPadding = 7.dp
             ) {
                 Icon(leadingIcon, contentDescription = null, tint = severityColor, modifier = Modifier.size(18.dp))
             }

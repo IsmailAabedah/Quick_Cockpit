@@ -522,7 +522,7 @@ private fun TripMetricTile(
     modifier: Modifier = Modifier
 ) {
     CockpitMetricSurface(
-        modifier = modifier,
+        modifier = modifier.testTag("trip_metric_tile"),
         contentPadding = 6.dp
     ) {
         Column(

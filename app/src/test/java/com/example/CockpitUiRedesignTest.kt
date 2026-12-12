@@ -226,9 +226,9 @@ class CockpitUiRedesignTest {
         composeTestRule.onNodeWithTag("dashboard_vehicle_tile").assertIsDisplayed()
         composeTestRule.onNodeWithTag("media_play_pause_button").assertIsDisplayed()
         composeTestRule.onNodeWithTag("dashboard_nav_trip_tile").assertIsDisplayed()
-        composeTestRule.onNodeWithTag("dashboard_trip_distance_metric").assertIsDisplayed()
-        composeTestRule.onNodeWithTag("dashboard_trip_avg_speed_metric").assertIsDisplayed()
-        composeTestRule.onNodeWithTag("dashboard_trip_time_metric").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("dashboard_trip_distance_metric", useUnmergedTree = true).assertIsDisplayed()
+        composeTestRule.onNodeWithTag("dashboard_trip_avg_speed_metric", useUnmergedTree = true).assertIsDisplayed()
+        composeTestRule.onNodeWithTag("dashboard_trip_time_metric", useUnmergedTree = true).assertIsDisplayed()
 
         val bannerBottom = composeTestRule.onNodeWithTag("vehicle_alert_global_banner")
             .fetchSemanticsNode().boundsInRoot.bottom

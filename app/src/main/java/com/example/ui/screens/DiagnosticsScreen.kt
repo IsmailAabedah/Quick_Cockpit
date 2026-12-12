@@ -55,6 +55,7 @@ import com.example.model.RawCanFrameDebug
 import com.example.model.SeatbeltState
 import com.example.model.VehicleState
 import com.example.ui.components.CockpitGlassCard
+import com.example.ui.components.CockpitMetricSurface
 import com.example.ui.components.CockpitSectionHeader
 import com.example.ui.components.CockpitStatusPill
 import com.example.ui.components.LocalCockpitMetrics
@@ -149,16 +150,15 @@ fun DiagnosticsScreen(
                         val raw564Text = vehicleState.driverSeatbelt564Raw?.toString() ?: "—"
                         val raw722Text = vehicleState.driverSeatbelt722Raw?.toString() ?: "—"
 
-                        Column(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clip(MaterialTheme.shapes.medium)
-                                .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f))
-                                .border(1.dp, beltColor.copy(alpha = 0.45f), MaterialTheme.shapes.medium)
-                                .padding(if (compact) 8.dp else 10.dp)
-                                .testTag("diag_seatbelt_raw_card"),
-                            verticalArrangement = Arrangement.spacedBy(4.dp)
+                        CockpitMetricSurface(
+                            modifier = Modifier.fillMaxWidth().testTag("diag_seatbelt_raw_card"),
+                            accentColor = beltColor,
+                            contentPadding = if (compact) 8.dp else 10.dp
                         ) {
+                            Column(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -197,6 +197,7 @@ fun DiagnosticsScreen(
                                     modifier = Modifier.testTag("diag_seatbelt_invert_switch")
                                 )
                             }
+                            }
                         }
                     }
                     item {
@@ -218,14 +219,14 @@ fun DiagnosticsScreen(
                             AdapterHealth.CIRCUIT_OPEN,
                             AdapterHealth.UNAVAILABLE -> CockpitColors.StatusCritical
                         }
-                        Column(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clip(MaterialTheme.shapes.small)
-                                .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.42f))
-                                .border(1.dp, color.copy(alpha = 0.35f), MaterialTheme.shapes.small)
-                                .padding(8.dp)
+                        CockpitMetricSurface(
+                            modifier = Modifier.fillMaxWidth(),
+                            accentColor = color,
+                            contentPadding = 8.dp
                         ) {
+                            Column(
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -255,6 +256,7 @@ fun DiagnosticsScreen(
                                     style = MaterialTheme.typography.labelMedium,
                                     color = CockpitColors.StatusCritical
                                 )
+                            }
                             }
                         }
                     }

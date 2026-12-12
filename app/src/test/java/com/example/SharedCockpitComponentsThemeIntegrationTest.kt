@@ -114,18 +114,26 @@ class SharedCockpitComponentsThemeIntegrationTest {
                                     .verticalScroll(rememberScrollState())
                                     .padding(12.dp)
                             ) {
-                                TopStatusStrip(
-                                    currentRoute = CockpitRoute.DASHBOARD,
-                                    vehicleState = VehicleState(providerMode = DataProviderMode.SIMULATION),
-                                    connectivity = ConnectivityState(),
-                                    mediaState = mediaState,
-                                    settings = settings,
-                                    strings = strings,
-                                    onToggleWifi = {},
-                                    onToggleBt = {},
-                                    onNavigate = {},
-                                    onEmergencyExitLongPress = {}
-                                )
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .height(44.dp)
+                                        .testTag("shared_top_status_host")
+                                ) {
+                                    TopStatusStrip(
+                                        currentRoute = CockpitRoute.DASHBOARD,
+                                        vehicleState = VehicleState(providerMode = DataProviderMode.SIMULATION),
+                                        connectivity = ConnectivityState(),
+                                        mediaState = mediaState,
+                                        settings = settings,
+                                        strings = strings,
+                                        onToggleWifi = {},
+                                        onToggleBt = {},
+                                        onNavigate = {},
+                                        onEmergencyExitLongPress = {},
+                                        modifier = Modifier.fillMaxSize()
+                                    )
+                                }
 
                                 CockpitModernSlider(
                                     label = "Shared slider",
@@ -185,7 +193,8 @@ class SharedCockpitComponentsThemeIntegrationTest {
 
             composeTestRule.waitForIdle()
             composeTestRule.onNodeWithTag("shared_components_viewport").assertIsDisplayed()
-            composeTestRule.onNodeWithTag("top_status_strip").assertIsDisplayed()
+            composeTestRule.onNodeWithTag("shared_top_status_host").assertIsDisplayed()
+            composeTestRule.onNodeWithTag("top_clock_time").assertIsDisplayed()
             composeTestRule.onNodeWithTag("demo_banner").assertIsDisplayed()
             composeTestRule.onNodeWithTag("emergency_exit_rail_button").assertIsDisplayed()
 

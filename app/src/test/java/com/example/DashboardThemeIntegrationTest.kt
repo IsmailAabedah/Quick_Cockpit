@@ -165,19 +165,21 @@ class DashboardThemeIntegrationTest {
                             .size(width = 634.67.dp, height = 400.dp)
                             .testTag("dashboard_theme_test_viewport")
                     ) {
-                        Column(modifier = Modifier.fillMaxSize()) {
+                        Column(modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
                             // Reserve the real top-strip and alert-banner budget before
                             // measuring the dashboard's own grid viewport.
                             Box(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .height(32.dp)
+                                    .background(MaterialTheme.colorScheme.surface)
                                     .testTag("dashboard_test_reserved_topbar")
                             )
                             Box(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .height(24.dp)
+                                    .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.32f))
                                     .testTag("dashboard_test_reserved_alert")
                             )
                             DashboardScreen(
@@ -292,6 +294,7 @@ class DashboardThemeIntegrationTest {
                     composeTestRule.onNodeWithTag("dashboard_trip_distance_metric").assertIsDisplayed()
                     composeTestRule.onNodeWithTag("dashboard_trip_avg_speed_metric").assertIsDisplayed()
                     composeTestRule.onNodeWithTag("dashboard_trip_time_metric").assertIsDisplayed()
+                    composeTestRule.onNodeWithTag("dashboard_nav_launch_subtitle").assertIsDisplayed()
                     if (layout == DashboardLayoutType.LUXURY_COCKPIT) {
                         composeTestRule.onNodeWithTag("dashboard_nav_launch_row").performClick()
                         composeTestRule.onNodeWithTag("dashboard_nav_settings_button").performClick()

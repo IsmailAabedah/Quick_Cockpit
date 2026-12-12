@@ -19,7 +19,6 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Apps
 import androidx.compose.material.icons.filled.Search
@@ -217,7 +216,8 @@ private fun AppDrawerList(
                     .combinedClickable(
                         onClick = { onLaunchApp(app) },
                         onLongClick = { onOpenOptions(app) }
-                    ),
+                    )
+                    .testTag("app_list_item"),
                 contentPadding = 8.dp
             ) {
                 Row(
@@ -243,7 +243,10 @@ private fun AppDrawerList(
                         )
                     }
                     Row {
-                        IconButton(onClick = { onToggleFavorite(app) }, modifier = Modifier.size(44.dp)) {
+                        IconButton(
+                            onClick = { onToggleFavorite(app) },
+                            modifier = Modifier.size(44.dp).testTag("app_list_favorite")
+                        ) {
                             Icon(
                                 if (app.isFavorite) Icons.Filled.Star else Icons.Outlined.StarBorder,
                                 contentDescription = strings.favoriteToggle,
@@ -269,13 +272,13 @@ private fun AppDrawerAppIcon(
             bitmap = bitmap.asImageBitmap(),
             contentDescription = app.label,
             contentScale = ContentScale.Fit,
-            modifier = Modifier.size(size).clip(RoundedCornerShape(10.dp))
+            modifier = Modifier.size(size).clip(MaterialTheme.shapes.extraSmall)
         )
     } else {
         Box(
             modifier = Modifier
                 .size(size)
-                .clip(RoundedCornerShape(10.dp))
+                .clip(MaterialTheme.shapes.extraSmall)
                 .background(
                     if (app.isFactoryZhongHong) MaterialTheme.colorScheme.primary.copy(alpha = 0.22f)
                     else MaterialTheme.colorScheme.surfaceVariant

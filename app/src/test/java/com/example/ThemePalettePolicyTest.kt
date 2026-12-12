@@ -41,6 +41,24 @@ class ThemePalettePolicyTest {
     }
 
     @Test
+    fun retiredPaletteSelectionsKeepTheirIdentityWhileUsingFourDesignFamilies() {
+        val mappings = listOf(
+            ThemePalette.ROYAL_SAPPHIRE to CockpitDesignProfile.MIDNIGHT_LUXURY,
+            ThemePalette.CARBON_AMBER to CockpitDesignProfile.OBSIDIAN_SPORT,
+            ThemePalette.EMERALD_DRIVE to CockpitDesignProfile.DAYLIGHT_SILVER
+        )
+
+        mappings.forEach { (savedPalette, expectedProfile) ->
+            val spec = resolveCockpitThemeSpec(
+                settings = LauncherSettings(palette = savedPalette),
+                hourOfDay = 23
+            )
+            assertEquals(savedPalette, spec.effectivePalette)
+            assertEquals(expectedProfile, spec.designProfile)
+        }
+    }
+
+    @Test
     fun customAccentRetainsMidnightDesignIdentity() {
         val spec = resolveCockpitThemeSpec(
             settings = LauncherSettings(palette = ThemePalette.CUSTOM_ACCENT),

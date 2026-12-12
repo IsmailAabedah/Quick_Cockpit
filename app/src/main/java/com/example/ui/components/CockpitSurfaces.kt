@@ -92,6 +92,7 @@ fun CockpitAmbientBackdrop(
     val primary = MaterialTheme.colorScheme.primary
     val secondary = MaterialTheme.colorScheme.secondary
     val profile = LocalCockpitThemeSpec.current.designProfile
+    val tokens = LocalCockpitDesignTokens.current
     val isDark = bg.luminance() < 0.35f
 
     Box(modifier = modifier.background(bg)) {
@@ -100,19 +101,19 @@ fun CockpitAmbientBackdrop(
                 CockpitDesignProfile.MIDNIGHT_LUXURY -> {
                     drawRect(
                         brush = Brush.radialGradient(
-                            colors = listOf(primary.copy(alpha = if (isDark) 0.14f else 0.09f), Color.Transparent),
+                            colors = listOf(primary.copy(alpha = if (isDark) tokens.backdropPrimaryGlowAlphaDark else tokens.backdropPrimaryGlowAlphaLight), Color.Transparent),
                             center = Offset(size.width * 0.16f, size.height * 0.12f),
                             radius = size.maxDimension * 0.62f
                         )
                     )
                     drawRect(
                         brush = Brush.radialGradient(
-                            colors = listOf(secondary.copy(alpha = if (isDark) 0.08f else 0.045f), Color.Transparent),
+                            colors = listOf(secondary.copy(alpha = if (isDark) tokens.backdropSecondaryGlowAlphaDark else tokens.backdropSecondaryGlowAlphaLight), Color.Transparent),
                             center = Offset(size.width * 0.88f, size.height * 0.86f),
                             radius = size.maxDimension * 0.55f
                         )
                     )
-                    val gridAlpha = if (isDark) 0.028f else 0.024f
+                    val gridAlpha = if (isDark) tokens.backdropGridAlphaDark else tokens.backdropGridAlphaLight
                     val stepX = size.width / 12f
                     val stepY = size.height / 8f
                     for (index in 1..11) {
@@ -127,14 +128,14 @@ fun CockpitAmbientBackdrop(
                 CockpitDesignProfile.OBSIDIAN_SPORT -> {
                     drawRect(
                         brush = Brush.horizontalGradient(
-                            colors = listOf(primary.copy(alpha = 0.065f), Color.Transparent, primary.copy(alpha = 0.035f))
+                            colors = listOf(primary.copy(alpha = tokens.backdropSportBandStartAlpha), Color.Transparent, primary.copy(alpha = tokens.backdropSportBandEndAlpha))
                         )
                     )
                     // Slanted technical lanes are the sport signature; the lines stay outside content bounds.
                     for (index in 0..4) {
                         val x = size.width * (0.70f + index * 0.075f)
                         drawLine(
-                            color = primary.copy(alpha = if (index == 0) 0.12f else 0.045f),
+                            color = primary.copy(alpha = if (index == 0) tokens.backdropSportMainLaneAlpha else tokens.backdropSportSecondaryLaneAlpha),
                             start = Offset(x, 0f),
                             end = Offset(x - size.height * 0.18f, size.height),
                             strokeWidth = if (index == 0) 1.7f else 0.8f
@@ -144,7 +145,7 @@ fun CockpitAmbientBackdrop(
                 CockpitDesignProfile.CHAMPAGNE_TITANIUM -> {
                     drawRect(
                         brush = Brush.radialGradient(
-                            colors = listOf(secondary.copy(alpha = if (isDark) 0.11f else 0.07f), Color.Transparent),
+                            colors = listOf(secondary.copy(alpha = if (isDark) tokens.backdropChampagneGlowAlphaDark else tokens.backdropChampagneGlowAlphaLight), Color.Transparent),
                             center = Offset(size.width * 0.52f, size.height * 0.02f),
                             radius = size.maxDimension * 0.76f
                         )
@@ -152,7 +153,7 @@ fun CockpitAmbientBackdrop(
                     for (index in 1..5) {
                         val y = size.height * index / 6f
                         drawLine(
-                            color = secondary.copy(alpha = if (isDark) 0.035f else 0.055f),
+                            color = secondary.copy(alpha = if (isDark) tokens.backdropChampagneLineAlphaDark else tokens.backdropChampagneLineAlphaLight),
                             start = Offset(size.width * 0.08f, y),
                             end = Offset(size.width * 0.92f, y),
                             strokeWidth = 0.8f
@@ -163,14 +164,14 @@ fun CockpitAmbientBackdrop(
                     drawRect(
                         brush = Brush.verticalGradient(
                             colors = listOf(
-                                Color.White.copy(alpha = if (isDark) 0.035f else 0.32f),
-                                primary.copy(alpha = if (isDark) 0.025f else 0.018f),
+                                Color.White.copy(alpha = if (isDark) tokens.backdropSilverWhiteAlphaDark else tokens.backdropSilverWhiteAlphaLight),
+                                primary.copy(alpha = if (isDark) tokens.backdropSilverPrimaryAlphaDark else tokens.backdropSilverPrimaryAlphaLight),
                                 Color.Transparent
                             )
                         )
                     )
                     drawLine(
-                        color = primary.copy(alpha = if (isDark) 0.06f else 0.045f),
+                        color = primary.copy(alpha = if (isDark) tokens.backdropSilverBaselineAlphaDark else tokens.backdropSilverBaselineAlphaLight),
                         start = Offset(0f, size.height * 0.94f),
                         end = Offset(size.width, size.height * 0.94f),
                         strokeWidth = 1f

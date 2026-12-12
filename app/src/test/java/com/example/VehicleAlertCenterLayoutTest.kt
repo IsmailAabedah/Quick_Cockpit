@@ -202,10 +202,8 @@ class VehicleAlertCenterLayoutTest {
 
     private fun viewportMetricsText(): Triple<Float, Float, Float> {
         val value = composeTestRule.onNodeWithTag("page_viewport_metrics")
-            .fetchSemanticsNode().config
-            .getOrNull(androidx.compose.ui.semantics.SemanticsProperties.Text)
-            ?.joinToString("") { it.text }
-            ?: error("Page viewport metrics text was not exposed")
+            .fetchSemanticsNode().config[androidx.compose.ui.semantics.SemanticsProperties.Text]
+            .joinToString("") { it.text }
         val parts = value.split("|")
         return Triple(parts[0].toFloat(), parts[1].toFloat(), parts[2].toFloat())
     }

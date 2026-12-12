@@ -201,6 +201,9 @@ fun CockpitGlassCard(
     val isDark = surface.luminance() < 0.35f
 
     val tokens = LocalCockpitDesignTokens.current
+    val effectiveContentPadding = if (profile == CockpitDesignProfile.MIDNIGHT_LUXURY) {
+        maxOf(contentPadding, 6.dp)
+    } else contentPadding
     val cardShape = shape ?: RoundedCornerShape(tokens.shapeMedium)
     val borderColor = when {
         highlighted && accentColor != null -> accentColor.copy(alpha = tokens.cardHighlightBorderAlpha)
@@ -308,7 +311,7 @@ fun CockpitGlassCard(
                 }
             }
             .border(tokens.cardBorderWidth, borderColor, cardShape)
-            .padding(contentPadding),
+            .padding(effectiveContentPadding),
         content = content
     )
 }
@@ -455,6 +458,10 @@ fun CockpitMetricSurface(
     content: @Composable BoxScope.() -> Unit
 ) {
     val tokens = LocalCockpitDesignTokens.current
+    val profile = LocalCockpitThemeSpec.current.designProfile
+    val effectiveContentPadding = if (profile == CockpitDesignProfile.MIDNIGHT_LUXURY) {
+        maxOf(contentPadding, tokens.metricPanelContentInset)
+    } else contentPadding
     val surface = MaterialTheme.colorScheme.surfaceContainerHigh
     val outline = MaterialTheme.colorScheme.outlineVariant
     val accent = accentColor ?: MaterialTheme.colorScheme.primary
@@ -478,7 +485,7 @@ fun CockpitMetricSurface(
                     )
                 )
             }
-            .padding(contentPadding),
+            .padding(effectiveContentPadding),
         content = content
     )
 }

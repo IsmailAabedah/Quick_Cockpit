@@ -1,16 +1,20 @@
 package com.example.service
 
 import android.content.ComponentName
+import android.content.Context
+import android.os.Handler
+import android.os.Looper
 import android.provider.Settings
 import androidx.test.core.app.ApplicationProvider
-import android.content.Context
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows
 import org.robolectric.annotation.Config
+import java.util.concurrent.TimeUnit
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [25])
@@ -68,6 +72,120 @@ class FloatingReturnGestureTest {
         tracker.cancel()
 
         assertEquals(FloatingReturnGestureOutcome.NONE, tracker.finish())
+    }
+
+
+
+    @Test
+    fun quickTapBeforeLongPressDeadlineRemainsABackTap() {
+        val tracker = FloatingReturnGestureTracker(touchSlopPx = 8f)
+        val scheduler = FloatingReturnLongPressScheduler(
+            Handler(Looper.getMainLooper()),
+            timeoutMs = 500L
+        )
+
+        tracker.begin(100f, 100f)
+        scheduler.schedule { tracker.triggerLongPress() }
+        Shadows.shadowOf(Looper.getMainLooper()).idleFor(250L, TimeUnit.MILLISECONDS)
+        scheduler.cancel()
+
+        assertEquals(FloatingReturnGestureOutcome.TAP, tracker.finish())
+    }
+
+    @Test
+    fun holdingPastTheDeadlineCompletesOnlyTheLongPress() {
+        val tracker = FloatingReturnGestureTracker(touchSlopPx = 8f)
+        val scheduler = FloatingReturnLongPressScheduler(
+            Handler(Looper.getMainLooper()),
+            timeoutMs = 500L
+        )
+        var recognized = false
+
+        tracker.begin(100f, 100f)
+        scheduler.schedule { recognized = tracker.triggerLongPress() }
+        Shadows.shadowOf(Looper.getMainLooper()).idleFor(500L, TimeUnit.MILLISECONDS)
+        scheduler.cancel()
+
+        assertTrue(recognized)
+        assertEquals(FloatingReturnGestureOutcome.LONG_PRESS, tracker.finish())
+    }
+
+    @Test
+    fun draggingCancelsThePendingLongPressDeadline() {
+        val tracker = FloatingReturnGestureTracker(touchSlopPx = 8f)
+        val scheduler = FloatingReturnLongPressScheduler(
+            Handler(Looper.getMainLooper()),
+            timeoutMs = 500L
+        )
+        var longPressRecognized = false
+
+        tracker.begin(100f, 100f)
+        scheduler.schedule { longPressRecognized = tracker.triggerLongPress() }
+        assertTrue(tracker.move(120f, 100f))
+        scheduler.cancel()
+        Shadows.shadowOf(Looper.getMainLooper()).idleFor(600L, TimeUnit.MILLISECONDS)
+
+        assertFalse(longPressRecognized)
+        assertEquals(FloatingReturnGestureOutcome.DRAG, tracker.finish())
+    }
+
+    @Test
+    fun longPressSchedulerWaitsForTheFullSystemTimeout() {
+        val scheduler = FloatingReturnLongPressScheduler(
+            Handler(Looper.getMainLooper()),
+            timeoutMs = 500L
+        )
+        var triggered = 0
+
+        scheduler.schedule { triggered++ }
+        val mainLooper = Shadows.shadowOf(Looper.getMainLooper())
+        mainLooper.idleFor(499L, TimeUnit.MILLISECONDS)
+        assertEquals(0, triggered)
+
+        mainLooper.idleFor(1L, TimeUnit.MILLISECONDS)
+        assertEquals(1, triggered)
+        scheduler.cancel()
+    }
+
+    @Test
+    fun cancelledLongPressNeverRunsItsPendingCallback() {
+        val scheduler = FloatingReturnLongPressScheduler(
+            Handler(Looper.getMainLooper()),
+            timeoutMs = 500L
+        )
+        var triggered = false
+
+        scheduler.schedule { triggered = true }
+        scheduler.cancel()
+        Shadows.shadowOf(Looper.getMainLooper()).idleFor(600L, TimeUnit.MILLISECONDS)
+
+        assertFalse(triggered)
+    }
+
+    @Test
+    fun reschedulingLongPressReplacesThePreviousCallback() {
+        val scheduler = FloatingReturnLongPressScheduler(
+            Handler(Looper.getMainLooper()),
+            timeoutMs = 500L
+        )
+        var firstTriggered = false
+        var secondTriggered = false
+
+        scheduler.schedule { firstTriggered = true }
+        scheduler.schedule { secondTriggered = true }
+        Shadows.shadowOf(Looper.getMainLooper()).idleFor(500L, TimeUnit.MILLISECONDS)
+
+        assertFalse(firstTriggered)
+        assertTrue(secondTriggered)
+        scheduler.cancel()
+    }
+
+    @Test
+    fun draggingUsesPhysicalLeftToRightCoordinatesAndClampsToScreen() {
+        assertEquals(140, calculateFloatingReturnX(100, 40f, 500, 80))
+        assertEquals(60, calculateFloatingReturnX(100, -40f, 500, 80))
+        assertEquals(0, calculateFloatingReturnX(10, -50f, 500, 80))
+        assertEquals(420, calculateFloatingReturnX(400, 80f, 500, 80))
     }
 
     @Test

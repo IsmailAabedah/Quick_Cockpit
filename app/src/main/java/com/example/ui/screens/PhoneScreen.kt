@@ -22,7 +22,6 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
@@ -204,7 +203,7 @@ fun PhoneScreen(
     Column(modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Surface(
             modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(15.dp),
+            shape = MaterialTheme.shapes.medium,
             color = MaterialTheme.colorScheme.surface.copy(alpha = 0.95f),
             tonalElevation = 2.dp
         ) {
@@ -291,7 +290,7 @@ fun PhoneScreen(
         if (confirmedCallActive) {
             Surface(
                 Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(13.dp),
+                shape = MaterialTheme.shapes.medium,
                 color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.72f)
             ) {
                 Row(
@@ -323,7 +322,7 @@ fun PhoneScreen(
         Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
             Surface(
                 Modifier.weight(1.02f).fillMaxHeight(),
-                shape = RoundedCornerShape(16.dp),
+                shape = MaterialTheme.shapes.large,
                 color = MaterialTheme.colorScheme.surface.copy(alpha = 0.95f),
                 tonalElevation = 1.dp
             ) {
@@ -425,7 +424,7 @@ fun PhoneScreen(
                     }
                     Row(
                         Modifier.fillMaxWidth().height(42.dp)
-                            .clip(RoundedCornerShape(9.dp))
+                            .clip(MaterialTheme.shapes.extraSmall)
                             .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.58f))
                             .padding(start = 9.dp, end = 3.dp),
                         verticalAlignment = Alignment.CenterVertically
@@ -475,7 +474,7 @@ fun PhoneScreen(
                                             enabled = canControl,
                                             modifier = Modifier.weight(1f).height(32.dp).testTag("phone_key_${rowIndex}_${columnIndex}"),
                                             contentPadding = PaddingValues(0.dp),
-                                            shape = RoundedCornerShape(9.dp)
+                                            shape = MaterialTheme.shapes.extraSmall
                                         ) { Text(key, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold) }
                                     }
                                 }
@@ -506,15 +505,15 @@ fun PhoneScreen(
 
             Surface(
                 Modifier.weight(1.28f).fillMaxHeight(),
-                shape = RoundedCornerShape(16.dp),
+                shape = MaterialTheme.shapes.large,
                 color = MaterialTheme.colorScheme.surface.copy(alpha = 0.95f),
                 tonalElevation = 1.dp
             ) {
                 Column(Modifier.fillMaxSize().padding(8.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
-                        FilterChip(tab == PhoneLibraryTab.CONTACTS, { tab = PhoneLibraryTab.CONTACTS }, label = { Text(tr("الأسماء", "Contacts", "مخاطبین"), maxLines = 1) }, modifier = Modifier.weight(1f))
-                        FilterChip(tab == PhoneLibraryTab.HISTORY, { tab = PhoneLibraryTab.HISTORY }, label = { Text(tr("السجل", "History", "تماس‌ها"), maxLines = 1) }, modifier = Modifier.weight(1f))
-                        FilterChip(tab == PhoneLibraryTab.FAVORITES, { tab = PhoneLibraryTab.FAVORITES }, label = { Text(tr("المفضلة", "Favorites", "برگزیده"), maxLines = 1) }, modifier = Modifier.weight(1f))
+                        FilterChip(tab == PhoneLibraryTab.CONTACTS, { tab = PhoneLibraryTab.CONTACTS }, label = { Text(tr("الأسماء", "Contacts", "مخاطبین"), maxLines = 1) }, modifier = Modifier.weight(1f).testTag("phone_tab_contacts"))
+                        FilterChip(tab == PhoneLibraryTab.HISTORY, { tab = PhoneLibraryTab.HISTORY }, label = { Text(tr("السجل", "History", "تماس‌ها"), maxLines = 1) }, modifier = Modifier.weight(1f).testTag("phone_tab_history"))
+                        FilterChip(tab == PhoneLibraryTab.FAVORITES, { tab = PhoneLibraryTab.FAVORITES }, label = { Text(tr("المفضلة", "Favorites", "برگزیده"), maxLines = 1) }, modifier = Modifier.weight(1f).testTag("phone_tab_favorites"))
                         IconButton(
                             onClick = onRefreshPhoneData,
                             enabled = phoneConnected && probeSummary.phoneAddressAvailable &&
@@ -565,7 +564,7 @@ fun PhoneScreen(
                                 },
                                 modifier = Modifier.height(38.dp).testTag("phone_favorite_open_add"),
                                 contentPadding = PaddingValues(horizontal = 13.dp, vertical = 0.dp),
-                                shape = RoundedCornerShape(11.dp)
+                                shape = MaterialTheme.shapes.small
                             ) {
                                 Icon(Icons.Filled.Add, null, Modifier.size(17.dp))
                                 Spacer(Modifier.width(4.dp))
@@ -805,9 +804,9 @@ fun PhoneScreen(
                     .border(
                         1.dp,
                         MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f),
-                        RoundedCornerShape(22.dp)
+                        MaterialTheme.shapes.extraLarge
                     ),
-                shape = RoundedCornerShape(22.dp),
+                shape = MaterialTheme.shapes.extraLarge,
                 color = MaterialTheme.colorScheme.surface,
                 tonalElevation = 10.dp
             ) {
@@ -821,7 +820,7 @@ fun PhoneScreen(
                         horizontalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
                         Surface(
-                            shape = RoundedCornerShape(13.dp),
+                            shape = MaterialTheme.shapes.medium,
                             color = MaterialTheme.colorScheme.primaryContainer
                         ) {
                             Box(
@@ -888,7 +887,7 @@ fun PhoneScreen(
                             .heightIn(min = 56.dp)
                             .testTag("phone_favorite_name"),
                         singleLine = true,
-                        shape = RoundedCornerShape(12.dp),
+                        shape = MaterialTheme.shapes.small,
                         textStyle = MaterialTheme.typography.bodyMedium,
                         leadingIcon = {
                             Icon(
@@ -910,7 +909,7 @@ fun PhoneScreen(
                             .heightIn(min = 56.dp)
                             .testTag("phone_favorite_number"),
                         singleLine = true,
-                        shape = RoundedCornerShape(12.dp),
+                        shape = MaterialTheme.shapes.small,
                         textStyle = MaterialTheme.typography.bodyMedium.copy(textDirection = TextDirection.Ltr),
                         leadingIcon = {
                             Icon(
@@ -947,7 +946,7 @@ fun PhoneScreen(
                             onClick = { dismissFavoriteDialog() },
                             modifier = Modifier.weight(1f).height(42.dp),
                             contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
-                            shape = RoundedCornerShape(11.dp)
+                            shape = MaterialTheme.shapes.small
                         ) {
                             Text(tr("إلغاء", "Cancel", "لغو"))
                         }
@@ -968,7 +967,7 @@ fun PhoneScreen(
                                 !favoriteAlreadySaved,
                             modifier = Modifier.weight(1f).height(42.dp).testTag("phone_favorite_add"),
                             contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
-                            shape = RoundedCornerShape(11.dp)
+                            shape = MaterialTheme.shapes.small
                         ) {
                             Icon(
                                 if (editingFavoriteId == null) Icons.Filled.Add else Icons.Filled.Check,
@@ -1190,9 +1189,9 @@ private fun PhoneContactRow(
     onDial: (String) -> Unit
 ) {
     Column(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp))
+        Modifier.fillMaxWidth().clip(MaterialTheme.shapes.small)
             .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f))
-            .border(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.28f), RoundedCornerShape(10.dp))
+            .border(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.28f), MaterialTheme.shapes.small)
             .padding(horizontal = 8.dp, vertical = 5.dp),
         verticalArrangement = Arrangement.spacedBy(3.dp)
     ) {
@@ -1217,7 +1216,7 @@ private fun PhoneContactRow(
                 // separate sibling so adding a favorite can never accidentally place a call.
                 Row(
                     Modifier.weight(1f).heightIn(min = 48.dp)
-                        .clip(RoundedCornerShape(8.dp))
+                        .clip(MaterialTheme.shapes.extraSmall)
                         .clickable(enabled = canDialNumber, role = Role.Button) { onDial(number) }
                         .testTag("phone_contact_number_${contact.id}_$index")
                         .padding(horizontal = 5.dp, vertical = 2.dp),
@@ -1275,7 +1274,7 @@ private fun PhoneFavoriteRow(
     removeDescription: String
 ) {
     Row(
-        Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(RoundedCornerShape(9.dp))
+        Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(MaterialTheme.shapes.extraSmall)
             .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f))
             .clickable(enabled = canControl, role = Role.Button, onClick = onDial)
             .testTag("phone_favorite_row_${favorite.id}")
@@ -1336,7 +1335,7 @@ private fun PhoneCallRow(
         else -> Icons.Filled.CallEnd
     }
     Row(
-        Modifier.fillMaxWidth().heightIn(min = 50.dp).clip(RoundedCornerShape(9.dp))
+        Modifier.fillMaxWidth().heightIn(min = 50.dp).clip(MaterialTheme.shapes.extraSmall)
             .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f))
             .clickable(enabled = canDialEntry, role = Role.Button, onClick = onDial)
             .testTag("phone_call_log_row_${entry.id}")

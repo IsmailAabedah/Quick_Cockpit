@@ -118,7 +118,6 @@ fun SettingsSectionBlock(
     val surface = MaterialTheme.colorScheme.surface
     val surfaceAlt = MaterialTheme.colorScheme.surfaceVariant
     val outline = MaterialTheme.colorScheme.outline
-    val sectionShape = MaterialTheme.shapes.large
     val headerShape = MaterialTheme.shapes.small
     val contentShape = MaterialTheme.shapes.extraLarge
     val isDark = surface.luminance() < 0.35f
@@ -259,7 +258,7 @@ fun SettingsSectionBlock(
                         .border(
                             width = 1.dp,
                             color = outline.copy(alpha = if (isDark) 0.55f else 0.48f),
-                            shape = RoundedCornerShape(16.dp)
+                            shape = contentShape
                         )
                         .padding(horizontal = 12.dp, vertical = 10.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp),

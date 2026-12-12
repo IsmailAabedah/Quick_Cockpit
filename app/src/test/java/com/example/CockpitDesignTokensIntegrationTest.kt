@@ -19,8 +19,10 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.dp
 import com.example.model.AppLanguage
+import com.example.model.DayNightMode
 import com.example.model.LauncherSettings
 import com.example.model.ThemePalette
+import com.example.ui.components.CockpitAmbientBackdrop
 import com.example.ui.components.CockpitGlassCard
 import com.example.ui.components.CockpitIconContainer
 import com.example.ui.components.CockpitMetricSurface
@@ -54,14 +56,22 @@ class CockpitDesignTokensIntegrationTest {
             ThemePalette.DAYLIGHT_SILVER to CockpitDesignProfile.DAYLIGHT_SILVER
         )
         val selectedPalette = mutableStateOf(palettes.first().first)
+        val selectedDayNightMode = mutableStateOf(DayNightMode.NIGHT)
         var tabClicks = 0
 
         composeTestRule.activity.setContent {
             QuickCockpitTheme(
-                settings = LauncherSettings(language = AppLanguage.AR, palette = selectedPalette.value),
+                settings = LauncherSettings(
+                    language = AppLanguage.AR,
+                    palette = selectedPalette.value,
+                    dayNightMode = selectedDayNightMode.value
+                ),
                 hourOfDay = 23
             ) {
-                Column(modifier = Modifier.fillMaxSize().padding(8.dp)) {
+                CockpitAmbientBackdrop(
+                    modifier = Modifier.fillMaxSize().testTag("design_tokens_backdrop")
+                ) {
+                    Column(modifier = Modifier.fillMaxSize().padding(8.dp)) {
                     Text(
                         text = LocalCockpitThemeSpec.current.designProfile.name,
                         modifier = Modifier.testTag("design_tokens_profile")
@@ -99,27 +109,36 @@ class CockpitDesignTokensIntegrationTest {
                         modifier = Modifier.testTag("design_tokens_status")
                     )
                     CockpitSeparator(modifier = Modifier.testTag("design_tokens_separator"))
+                    }
                 }
             }
         }
 
-        palettes.forEachIndexed { index, (palette, profile) ->
-            composeTestRule.runOnUiThread { selectedPalette.value = palette }
-            composeTestRule.waitForIdle()
-            composeTestRule.onNodeWithTag("design_tokens_profile").assertTextEquals(profile.name)
-            listOf(
-                "design_tokens_header",
-                "design_tokens_card",
-                "design_tokens_icon",
-                "design_tokens_metric",
-                "design_tokens_tab",
-                "design_tokens_status",
-                "design_tokens_separator"
-            ).forEach { tag ->
-                composeTestRule.onNodeWithTag(tag).assertIsDisplayed()
+        var expectedClicks = 0
+        listOf(DayNightMode.DAY, DayNightMode.NIGHT).forEach { mode ->
+            palettes.forEach { (palette, profile) ->
+                composeTestRule.runOnUiThread {
+                    selectedPalette.value = palette
+                    selectedDayNightMode.value = mode
+                }
+                composeTestRule.waitForIdle()
+                composeTestRule.onNodeWithTag("design_tokens_backdrop").assertIsDisplayed()
+                composeTestRule.onNodeWithTag("design_tokens_profile").assertTextEquals(profile.name)
+                listOf(
+                    "design_tokens_header",
+                    "design_tokens_card",
+                    "design_tokens_icon",
+                    "design_tokens_metric",
+                    "design_tokens_tab",
+                    "design_tokens_status",
+                    "design_tokens_separator"
+                ).forEach { tag ->
+                    composeTestRule.onNodeWithTag(tag).assertIsDisplayed()
+                }
+                composeTestRule.onNodeWithTag("design_tokens_tab").performClick()
+                expectedClicks++
+                assertEquals(expectedClicks, tabClicks)
             }
-            composeTestRule.onNodeWithTag("design_tokens_tab").performClick()
-            assertEquals(index + 1, tabClicks)
         }
     }
 }

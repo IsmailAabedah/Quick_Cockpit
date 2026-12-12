@@ -51,6 +51,15 @@ import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
 
+internal fun circularSpeedometerReadoutBackground(
+    profile: CockpitDesignProfile,
+    surface: Color
+): Color = if (profile == CockpitDesignProfile.MIDNIGHT_LUXURY) {
+    surface.copy(alpha = 0.86f)
+} else {
+    Color.Transparent
+}
+
 @Composable
 fun AdaptiveSpeedometer(
     gaugeStyle: GaugeStyle,
@@ -265,12 +274,18 @@ fun CircularSpeedometer(
             )
         }
 
-        // Crisp center digital overlay pill below hub
+        // Keep Midnight's existing integrated readout; the other design families
+        // render the digits directly over the dial without the conspicuous square panel.
         Column(
             modifier = Modifier
                 .padding(top = valueOffset)
                 .clip(MaterialTheme.shapes.small)
-                .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.86f))
+                .background(
+                    circularSpeedometerReadoutBackground(
+                        profile = profile,
+                        surface = MaterialTheme.colorScheme.surface
+                    )
+                )
                 .padding(horizontal = 10.dp, vertical = 2.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {

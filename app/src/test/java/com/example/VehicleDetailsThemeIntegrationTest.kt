@@ -1,16 +1,13 @@
 package com.example
 
 import androidx.activity.compose.setContent
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.unit.dp
 import com.example.model.AppLanguage
 import com.example.model.DoorsState
 import com.example.model.DoorOpenState
@@ -106,16 +103,14 @@ class VehicleDetailsThemeIntegrationTest {
                     CompositionLocalProvider(
                         LocalCockpitMetrics provides CockpitViewportMetrics(widthDp = 634f, heightDp = 400f)
                     ) {
-                        Box(modifier = Modifier.size(width = 634.dp, height = 400.dp)) {
-                            VehicleDetailsScreen(
-                                vehicleState = vehicleState,
-                                settings = settings,
-                                strings = LocalizedStrings.get(AppLanguage.AR),
-                                onOpenFactoryCarSettings = {},
-                                notificationTarget = notificationTarget.value,
-                                onNotificationTargetConsumed = { notificationTarget.value = null }
-                            )
-                        }
+                        VehicleDetailsScreen(
+                            vehicleState = vehicleState,
+                            settings = settings,
+                            strings = LocalizedStrings.get(AppLanguage.AR),
+                            onOpenFactoryCarSettings = {},
+                            notificationTarget = notificationTarget.value,
+                            onNotificationTargetConsumed = { notificationTarget.value = null }
+                        )
                     }
                 }
             }

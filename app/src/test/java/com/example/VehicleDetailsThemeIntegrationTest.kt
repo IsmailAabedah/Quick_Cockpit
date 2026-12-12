@@ -130,13 +130,14 @@ class VehicleDetailsThemeIntegrationTest {
             }
 
             composeTestRule.waitForIdle()
+            composeTestRule.onNodeWithTag("vehicle_details_test_viewport").assertIsDisplayed()
             composeTestRule.onNodeWithTag("vehicle_information_list").assertIsDisplayed()
-            // The full status card is a tall scroll item; assert its existence and
-            // verify the visible header and first telemetry row within the compact viewport.
-            composeTestRule.onNodeWithTag("vehicle_status_card").assertExists()
-            composeTestRule.onNodeWithTag("vehicle_status_header").assertIsDisplayed()
-            composeTestRule.onNodeWithTag("vehicle_status_power_tile").assertIsDisplayed()
-            composeTestRule.onNodeWithTag("vehicle_status_engine_tile").assertIsDisplayed()
+            // LazyColumn item descendants are checked in the unmerged semantics tree;
+            // this keeps the assertions attached to the actual tagged card/content nodes.
+            composeTestRule.onNodeWithTag("vehicle_status_card", useUnmergedTree = true).assertExists()
+            composeTestRule.onNodeWithTag("vehicle_status_header", useUnmergedTree = true).assertIsDisplayed()
+            composeTestRule.onNodeWithTag("vehicle_status_power_tile", useUnmergedTree = true).assertIsDisplayed()
+            composeTestRule.onNodeWithTag("vehicle_status_engine_tile", useUnmergedTree = true).assertIsDisplayed()
             composeTestRule.onNodeWithTag("vehicle_doors_summary").assertIsDisplayed()
             composeTestRule.onNodeWithTag("vehicle_seatbelt_summary").assertIsDisplayed()
             composeTestRule.onNodeWithTag("hood_preview_toggle").assertIsDisplayed().performClick()
@@ -151,7 +152,7 @@ class VehicleDetailsThemeIntegrationTest {
                 )
             }
             composeTestRule.waitForIdle()
-            composeTestRule.onNodeWithTag("vehicle_tpms_card").assertIsDisplayed()
+            composeTestRule.onNodeWithTag("vehicle_tpms_card", useUnmergedTree = true).assertIsDisplayed()
 
             composeTestRule.runOnIdle {
                 notificationTarget.value = NotificationNavigationTarget(
@@ -162,7 +163,7 @@ class VehicleDetailsThemeIntegrationTest {
                 )
             }
             composeTestRule.waitForIdle()
-            composeTestRule.onNodeWithTag("vehicle_lighting_card").assertIsDisplayed()
+            composeTestRule.onNodeWithTag("vehicle_lighting_card", useUnmergedTree = true).assertIsDisplayed()
         }
     }
 }

@@ -101,7 +101,7 @@ fun resolveCockpitThemeSpec(
     settings: LauncherSettings,
     hourOfDay: Int = Calendar.getInstance().get(Calendar.HOUR_OF_DAY)
 ): CockpitThemeSpec = CockpitThemeSpec(
-    effectivePalette = settings.palette.toAvailableThemePalette(),
+    effectivePalette = settings.palette,
     designProfile = designProfileFor(settings.palette),
     isDaylight = resolveDaylightState(
         dayNightMode = settings.dayNightMode,
@@ -260,7 +260,7 @@ private fun buildDaylightScheme(palette: ThemePalette, customAccentHex: Long): C
 private fun buildNightScheme(palette: ThemePalette, customAccentHex: Long): ColorScheme {
     // Crisp high-visibility dark outline & switch container tones prevent inactive/off buttons from blending in
     val visibleSlateOutline = Color(0xFF526680)
-    return when (palette) {
+    return when (palette.toAvailableThemePalette()) {
         ThemePalette.OBSIDIAN_SPORT -> darkColorScheme(
             primary = CockpitColors.SportPrimary,
             onPrimary = Color.White,

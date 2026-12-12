@@ -58,7 +58,19 @@ class ScreensaverThemeIntegrationTest {
         ScreensaverStyle.LUXURY
     )
 
+    private fun waitForTagPresence(tag: String, expected: Boolean) {
+        composeTestRule.waitUntil(timeoutMillis = 5_000L) {
+            Shadows.shadowOf(Looper.getMainLooper()).idle()
+            val isPresent = composeTestRule.onAllNodesWithTag(
+                tag,
+                useUnmergedTree = true
+            ).fetchSemanticsNodes().isNotEmpty()
+            isPresent == expected
+        }
+    }
+
     private fun assertTagAbsent(tag: String) {
+        waitForTagPresence(tag, expected = false)
         assertTrue(
             "Expected screensaver surface '$tag' to be absent",
             composeTestRule.onAllNodesWithTag(tag, useUnmergedTree = true).fetchSemanticsNodes().isEmpty()
@@ -66,6 +78,7 @@ class ScreensaverThemeIntegrationTest {
     }
 
     private fun assertTagDisplayed(tag: String) {
+        waitForTagPresence(tag, expected = true)
         composeTestRule.onNodeWithTag(tag, useUnmergedTree = true).assertIsDisplayed()
     }
 

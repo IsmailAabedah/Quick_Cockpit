@@ -158,6 +158,26 @@ internal fun PremiumHomeDashboard(
         // Preset themes stay complete; only the custom editor controls per-module visibility.
         unique.ifEmpty { listOf("speed") }
     }
+    // The compact head-unit viewport cannot show both dashboard rows at full height
+    // when a tall navigation/trip tile is placed in row two. Put that combined card
+    // in the first row while preserving all preset modules and their relative order.
+    val displayModuleOrder = remember(moduleOrder, isCustom, layoutType, profile, metrics.isCompactHeadUnit) {
+        if (isCustom || !metrics.isCompactHeadUnit || layoutType != DashboardLayoutType.LUXURY_COCKPIT) {
+            moduleOrder
+        } else {
+            when (profile) {
+                CockpitDesignProfile.MIDNIGHT_LUXURY -> moduleOrder.toMutableList().apply {
+                    val navigationTrip = remove("navigation_trip")
+                    if (navigationTrip != null) add(1.coerceAtMost(size), navigationTrip)
+                }
+                CockpitDesignProfile.OBSIDIAN_SPORT,
+                CockpitDesignProfile.CHAMPAGNE_TITANIUM,
+                CockpitDesignProfile.DAYLIGHT_SILVER ->
+                    listOf("media", "navigation_trip") +
+                        moduleOrder.filter { it != "media" && it != "navigation_trip" }
+            }
+        }
+    }
 
     BoxWithConstraints(
         modifier = Modifier
@@ -187,6 +207,14 @@ internal fun PremiumHomeDashboard(
 
         val profileSpans = if (isCustom) {
             emptyMap()
+        } else if (
+            metrics.isCompactHeadUnit &&
+            layoutType == DashboardLayoutType.LUXURY_COCKPIT &&
+            profile == CockpitDesignProfile.OBSIDIAN_SPORT
+        ) {
+            // Compact Sport gives the first-row navigation/trip card two lanes;
+            // the vehicle tile fills the final lane pair on row two.
+            mapOf("navigation_trip" to 2, "vehicle" to 2)
         } else {
             when (profile) {
                 CockpitDesignProfile.MIDNIGHT_LUXURY -> when (layoutType) {
@@ -235,12 +263,12 @@ internal fun PremiumHomeDashboard(
                 }
             }
         }
-        val moduleSpans = moduleOrder.associateWith { module ->
+        val moduleSpans = displayModuleOrder.associateWith { module ->
             profileSpans[module]
-                ?: if (isCustom && moduleOrder.size == 5 && module == moduleOrder.last()) 2
+                ?: if (isCustom && displayModuleOrder.size == 5 && module == displayModuleOrder.last()) 2
                 else 1
         }
-        val rowCount = calculateHomeDashboardRowCount(moduleOrder, columns, moduleSpans)
+        val rowCount = calculateHomeDashboardRowCount(displayModuleOrder, columns, moduleSpans)
         val gridGap = if (isCustom) {
             metrics.sectionGap
         } else {
@@ -293,7 +321,7 @@ internal fun PremiumHomeDashboard(
                         userScrollEnabled = gridNeedsScroll
                     ) {
                         items(
-                            items = moduleOrder,
+                            items = displayModuleOrder,
                             key = { it },
                             span = { module -> GridItemSpan(moduleSpans[module] ?: 1) }
                         ) { module ->

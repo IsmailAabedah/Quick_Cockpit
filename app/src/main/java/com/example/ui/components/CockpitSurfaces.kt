@@ -425,6 +425,7 @@ fun CockpitIconContainer(
     modifier: Modifier = Modifier,
     highlighted: Boolean = false,
     containerSize: Dp? = null,
+    contentPadding: Dp = 5.dp,
     content: @Composable BoxScope.() -> Unit
 ) {
     val tokens = LocalCockpitDesignTokens.current
@@ -440,7 +441,7 @@ fun CockpitIconContainer(
                 primary.copy(alpha = if (highlighted) tokens.cardHighlightBorderAlpha else tokens.iconContainerBorderAlpha),
                 shape
             )
-            .padding(5.dp),
+            .padding(contentPadding),
         content = content
     )
 }

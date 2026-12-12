@@ -16,7 +16,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.VolumeUp
 import androidx.compose.material.icons.filled.BrightnessHigh
@@ -137,7 +136,7 @@ internal fun DisplayAppearanceSection(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(12.dp))
+                        .clip(MaterialTheme.shapes.small)
                         .background(
                             if (isActive) primary.copy(alpha = 0.16f)
                             else MaterialTheme.colorScheme.surfaceContainerHigh
@@ -145,7 +144,7 @@ internal fun DisplayAppearanceSection(
                         .border(
                             width = if (isActive) 1.5.dp else 1.dp,
                             color = if (isActive) primary else MaterialTheme.colorScheme.outline.copy(alpha = 0.5f),
-                            shape = RoundedCornerShape(12.dp)
+                            shape = MaterialTheme.shapes.small
                         )
                         .padding(horizontal = 10.dp, vertical = 7.dp),
                     horizontalArrangement = Arrangement.SpaceBetween,
@@ -181,9 +180,9 @@ internal fun DisplayAppearanceSection(
                         if (isActive) {
                             Box(
                                 modifier = Modifier
-                                    .clip(RoundedCornerShape(10.dp))
+                                    .clip(MaterialTheme.shapes.small)
                                     .background(primary.copy(alpha = 0.22f))
-                                    .border(1.dp, primary, RoundedCornerShape(10.dp))
+                                    .border(1.dp, primary, MaterialTheme.shapes.small)
                                     .padding(horizontal = 12.dp, vertical = 6.dp)
                             ) {
                                 Text(
@@ -196,7 +195,7 @@ internal fun DisplayAppearanceSection(
                         } else {
                             Button(
                                 onClick = { onApplyLayout(layout) },
-                                shape = RoundedCornerShape(10.dp),
+                                shape = MaterialTheme.shapes.small,
                                 contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
                             ) {
                                 Text(strings.applyLayout, fontWeight = FontWeight.SemiBold)
@@ -232,7 +231,7 @@ internal fun DisplayAppearanceSection(
                         Row(
                             modifier = Modifier
                                 .weight(1f)
-                                .clip(RoundedCornerShape(11.dp))
+                                .clip(MaterialTheme.shapes.small)
                                 .background(
                                     if (selected) swatch.copy(alpha = 0.20f)
                                     else MaterialTheme.colorScheme.surfaceContainerHigh
@@ -240,7 +239,7 @@ internal fun DisplayAppearanceSection(
                                 .border(
                                     width = if (selected) 1.5.dp else 1.dp,
                                     color = if (selected) swatch else MaterialTheme.colorScheme.outline.copy(alpha = 0.55f),
-                                    shape = RoundedCornerShape(11.dp)
+                                    shape = MaterialTheme.shapes.small
                                 )
                                 .clickable { onUpdateSettings { it.copy(palette = p) } }
                                 .padding(horizontal = 9.dp, vertical = 8.dp),
@@ -271,7 +270,7 @@ internal fun DisplayAppearanceSection(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(10.dp))
+                    .clip(MaterialTheme.shapes.small)
                     .background(
                         if (settings.palette == ThemePalette.CUSTOM_ACCENT) MaterialTheme.colorScheme.primary.copy(alpha = 0.14f)
                         else MaterialTheme.colorScheme.surfaceContainerHigh
@@ -280,7 +279,7 @@ internal fun DisplayAppearanceSection(
                         1.dp,
                         if (settings.palette == ThemePalette.CUSTOM_ACCENT) MaterialTheme.colorScheme.primary
                         else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f),
-                        RoundedCornerShape(10.dp)
+                        MaterialTheme.shapes.small
                     )
                     .clickable { onUpdateSettings { it.copy(palette = ThemePalette.CUSTOM_ACCENT) } }
                     .padding(horizontal = 10.dp, vertical = 7.dp),
@@ -455,9 +454,9 @@ internal fun DisplayAppearanceSection(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(11.dp))
+                        .clip(MaterialTheme.shapes.small)
                         .background(CockpitColors.StatusWarning.copy(alpha = 0.16f))
-                        .border(1.dp, CockpitColors.StatusWarning.copy(alpha = 0.55f), RoundedCornerShape(11.dp))
+                        .border(1.dp, CockpitColors.StatusWarning.copy(alpha = 0.55f), MaterialTheme.shapes.small)
                         .padding(horizontal = 10.dp, vertical = 8.dp),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
@@ -882,12 +881,12 @@ internal fun AlertsVoiceSection(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(11.dp))
+                    .clip(MaterialTheme.shapes.small)
                     .background((if (ttsReady) CockpitColors.StatusGood else CockpitColors.StatusWarning).copy(alpha = 0.14f))
                     .border(
                         1.dp,
                         (if (ttsReady) CockpitColors.StatusGood else CockpitColors.StatusWarning).copy(alpha = 0.45f),
-                        RoundedCornerShape(11.dp)
+                        MaterialTheme.shapes.small
                     )
                     .padding(horizontal = 10.dp, vertical = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -1251,12 +1250,12 @@ internal fun AlertsVoiceSection(
                             Row(
                                 modifier = Modifier
                                     .weight(1f)
-                                    .clip(RoundedCornerShape(10.dp))
+                                    .clip(MaterialTheme.shapes.small)
                                     .background(MaterialTheme.colorScheme.surfaceContainerHigh)
                                     .border(
                                         1.dp,
                                         MaterialTheme.colorScheme.outline.copy(alpha = 0.48f),
-                                        RoundedCornerShape(10.dp)
+                                        MaterialTheme.shapes.small
                                     )
                                     .clickable { onTestArabicClip(clip) }
                                     .padding(horizontal = 10.dp, vertical = 9.dp),

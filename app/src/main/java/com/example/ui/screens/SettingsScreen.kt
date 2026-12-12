@@ -20,7 +20,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.text.BasicTextField
@@ -271,9 +270,9 @@ fun SettingsScreen(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(42.dp)
-                .clip(RoundedCornerShape(14.dp))
+                .clip(MaterialTheme.shapes.medium)
                 .background(MaterialTheme.colorScheme.surface)
-                .border(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.55f), RoundedCornerShape(14.dp))
+                .border(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.55f), MaterialTheme.shapes.medium)
                 .padding(horizontal = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -319,9 +318,9 @@ fun SettingsScreen(
                 modifier = Modifier
                     .fillMaxWidth()
                     .heightIn(max = 132.dp)
-                    .clip(RoundedCornerShape(12.dp))
+                    .clip(MaterialTheme.shapes.small)
                     .background(MaterialTheme.colorScheme.surface)
-                    .border(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.45f), RoundedCornerShape(12.dp))
+                    .border(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.45f), MaterialTheme.shapes.small)
                     .verticalScroll(rememberScrollState())
                     .padding(5.dp),
                 verticalArrangement = Arrangement.spacedBy(3.dp)
@@ -342,7 +341,7 @@ fun SettingsScreen(
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .clip(RoundedCornerShape(8.dp))
+                                .clip(MaterialTheme.shapes.extraSmall)
                                 .clickable {
                                     expandedSectionsByCategory[target.category] = target.sectionKey
                                     if (target.category == selectedCategory) {
@@ -388,12 +387,12 @@ fun SettingsScreen(
                     val active = selectedCategory == idx
                     Row(
                         modifier = Modifier
-                            .clip(RoundedCornerShape(10.dp))
+                            .clip(MaterialTheme.shapes.small)
                             .background(if (active) primary.copy(alpha = if (isDark) 0.20f else 0.14f) else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.52f))
                             .border(
                                 if (active) 1.3.dp else 1.dp,
                                 if (active) primary else MaterialTheme.colorScheme.outline.copy(alpha = 0.28f),
-                                RoundedCornerShape(10.dp)
+                                MaterialTheme.shapes.small
                             )
                             .clickable { selectedCategory = idx; searchQuery = "" }
                             .padding(horizontal = 10.dp, vertical = 7.dp)
@@ -442,12 +441,12 @@ fun SettingsScreen(
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .clip(RoundedCornerShape(11.dp))
+                                .clip(MaterialTheme.shapes.small)
                                 .background(if (active) primary.copy(alpha = if (isDark) 0.20f else 0.14f) else inactiveBg)
                                 .border(
                                     width = if (active) 1.5.dp else 1.dp,
                                     color = if (active) primary else inactiveBorder,
-                                    shape = RoundedCornerShape(11.dp)
+                                    shape = MaterialTheme.shapes.small
                                 )
                                 .clickable { selectedCategory = idx; searchQuery = "" }
                                 .padding(horizontal = 8.dp, vertical = if (compact) 6.dp else 7.dp)
@@ -460,7 +459,7 @@ fun SettingsScreen(
                                     modifier = Modifier
                                         .width(3.dp)
                                         .height(18.dp)
-                                        .clip(RoundedCornerShape(2.dp))
+                                        .clip(CircleShape)
                                         .background(primary)
                                 )
                             }
@@ -693,7 +692,7 @@ private fun HomeCockpitCustomizationCard(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(10.dp))
+                        .clip(MaterialTheme.shapes.small)
                         .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = if (enabled) 0.30f else 0.15f))
                         .padding(start = 8.dp, end = 4.dp, top = 2.dp, bottom = 2.dp),
                     verticalAlignment = Alignment.CenterVertically,

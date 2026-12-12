@@ -317,12 +317,13 @@ internal class FloatingReturnLongPressScheduler(
     private val timeoutMs: Long
 ) {
     private var pendingCallback: Runnable? = null
+    private var generation: Long = 0L
 
     fun schedule(onLongPress: () -> Unit) {
         cancel()
-        lateinit var callback: Runnable
-        callback = Runnable {
-            if (pendingCallback !== callback) return@Runnable
+        val expectedGeneration = generation
+        val callback = Runnable {
+            if (generation != expectedGeneration) return@Runnable
             pendingCallback = null
             onLongPress()
         }
@@ -331,6 +332,7 @@ internal class FloatingReturnLongPressScheduler(
     }
 
     fun cancel() {
+        generation += 1L
         pendingCallback?.let(handler::removeCallbacks)
         pendingCallback = null
     }

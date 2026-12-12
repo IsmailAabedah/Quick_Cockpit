@@ -21,13 +21,14 @@
 - The six dashboard layouts, data paths, CAN semantics, live/stale handling, warning/critical colors, and screen callbacks are outside this phase's change scope.
 - Validation passed on the Phase #96 PR head and post-merge `main` commit: unit/Robolectric tests, Android Lint, Debug APK assembly, APK verification and artifact upload. The merge commit is `876f09213d5235d9f8000faf222f7a8fb11c280c`.
 
-## 1.2 Theme-specific home dashboard — Phase #97 in progress
+## 1.2 Theme-specific home dashboard — Phase #97 completed
 
 - The six preset module orders remain independent of the four theme profiles; the interactive vehicle renderer, speedometer source, media controls, navigation actions and live trip calculations continue to use their existing components and callbacks.
 - The six preset module orders remain unchanged. Midnight Luxury uses a balanced two-lane grid (three lanes only for Sport Digital); Obsidian Sport uses an equal-lane instrument-board mosaic; Champagne Titanium uses alternating warm 2:1 spans; Daylight Silver reverses the lead-module emphasis with an open 2:1 composition. Each profile has its own span map across all six presets.
 - Each preset is budgeted to two grid rows at the 952×600 head-unit viewport. Cell-height calculation accounts for row spans, inter-card gaps and outer display gutters, using the remaining height below the top strip and global alert banner. In compact Luxury Cockpit, the combined navigation/trip tile is moved into the first row so its GPS action and trip metrics remain visible when the lower row is partially scrolled; the same modules and callbacks remain intact. The custom-module editor retains its existing independent path.
 - The Luxury Cockpit and Information & Trip presets retain the combined navigation/trip card with GPS state, launch/settings actions, distance, average speed and trip time. No module, signal, data owner, warning threshold, or action callback was removed or rewritten.
 - The 952×600 landscape Robolectric fixture reserves top-strip and alert-banner space, checks all four themes against all six layouts, asserts the two-row grid budget, validates navigation callbacks, and writes four same-layout comparison PNGs using preview-only live speed/gear/odometer/trip/radio values.
+- All four same-layout previews were inspected at 952×600 after fixing narrow media-source selectors; five source icons and the combined navigation/trip tile remain visible in all profiles. The final PR-head CI passed 329 unit/Robolectric tests, Android Lint, Debug APK assembly/verification, and APK/preview artifact upload. The phase was squash-merged as `d31165c119a4361dd29967091b0b75b0301388aa`; post-merge CI on that exact `main` SHA also passed with artifacts uploaded. Physical head-unit visual/interaction validation remains for the final integration phase.
 
 ## 2. Simulated / Development-Only
 - **Explicit Demo Mode (`SimulationVehicleProvider`):** Available only when manually toggled on in Diagnostics or automatically on standard x86/non-ZhongHong Android emulators where ZhongHong binders do not exist. Displays a persistent `"SIMULATION MODE"` / `"وضع المحاكاة"` badge in `TopStatusStrip` and never activates silently on real ZhongHong hardware.
@@ -40,3 +41,12 @@
 - **Remote-Key Reminder (`ExperimentalRemoteKeyDetector`):** Retained as an optional, default-OFF reminder. It requires the engine to be confirmed running, a fresh side-door open/close cycle, fresh PEPS frame data, and a sustained candidate anomaly. PEPS fields remain heuristic and do not prove that the key is outside the vehicle.
 - **Bluetooth A2DP music acquisition:** The standard, single-handshake acquisition path remains active. The duplicate experimental broadcast/rollback path and its Settings switch were removed; Bluetooth music control and the separate phone-call command path remain intact.
 - **Radio:** Existing FM controls and saved AM-favorite tuning remain. The unused scan toggle and misleading experimental Settings switch were removed; the previous-seek control is now available alongside next-seek.
+
+## 1.3 Four-theme secondary-screen surfaces — Phase #98 implementation
+
+- Replace local generic metric tiles with the central `CockpitMetricSurface` on Vehicle Details telemetry, Trip metrics, and Fuel Analytics. Keep signal status, live/stale semantics, and vehicle warning colors owned by their original screen logic.
+- Use the shared profile-aware `CockpitMetricSurface` for the Navigation GPS/location status card and the radio frequency display; pass the existing GPS/radio accent state without changing GPS freshness, tuning, or launch actions.
+- Use `CockpitIconContainer` for the Radio Hub identity, phone call affordances, and Settings category icons. Preserve each screen's existing click handler, enablement, permission handling, and BT/call state.
+- Use the shared metric shell for the gear selector while retaining the existing per-gear semantic colors (R critical, S warning, D primary), gear values, and Sport step formatting.
+- Existing screen-specific Robolectric tests already iterate through all four supported theme palettes and assert the relevant status/data surfaces and callbacks. The phase PR adds no CAN, GPS, audio/Bluetooth, trip calculation, notification, or persistence logic changes.
+- CI and preview validation for this phase are pending on the dedicated PR; hardware validation remains part of the final integration stage.

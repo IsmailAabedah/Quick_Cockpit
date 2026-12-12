@@ -42,18 +42,9 @@ fun buildCockpitTypography(
         AppLanguage.EN -> InterFamily
     }
     val s = fontScale.coerceIn(0.85f, 1.25f)
-    val headlineWeight = when (profile) {
-        CockpitDesignProfile.MIDNIGHT_LUXURY -> FontWeight.Bold
-        CockpitDesignProfile.OBSIDIAN_SPORT -> FontWeight.ExtraBold
-        CockpitDesignProfile.CHAMPAGNE_TITANIUM -> FontWeight.SemiBold
-        CockpitDesignProfile.DAYLIGHT_SILVER -> FontWeight.Bold
-    }
-    val titleWeight = when (profile) {
-        CockpitDesignProfile.MIDNIGHT_LUXURY -> FontWeight.SemiBold
-        CockpitDesignProfile.OBSIDIAN_SPORT -> FontWeight.Bold
-        CockpitDesignProfile.CHAMPAGNE_TITANIUM -> FontWeight.Medium
-        CockpitDesignProfile.DAYLIGHT_SILVER -> FontWeight.Medium
-    }
+    val designTokens = cockpitDesignTokensFor(profile)
+    val headlineWeight = designTokens.headlineWeight
+    val titleWeight = designTokens.titleWeight
     return Typography(
         displayLarge = TextStyle(
             fontFamily = DigitalSpeedFontFamily,

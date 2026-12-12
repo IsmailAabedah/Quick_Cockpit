@@ -208,7 +208,9 @@ class SharedCockpitComponentsThemeIntegrationTest {
             composeTestRule.waitForIdle()
 
             composeTestRule.onNodeWithTag("shared_components_viewport").assertIsDisplayed()
-            composeTestRule.onNodeWithTag("shared_top_status_host").assertIsDisplayed()
+            // Previous palette checks scroll to the lower media/TPMS controls.
+            // Bring the top status surface back into the viewport for each theme pass.
+            composeTestRule.onNodeWithTag("shared_top_status_host").performScrollTo().assertIsDisplayed()
             composeTestRule.onNodeWithTag("top_clock_time").assertIsDisplayed()
             composeTestRule.onNodeWithTag("demo_banner").assertIsDisplayed()
             composeTestRule.onNodeWithTag("emergency_exit_rail_button").assertIsDisplayed()

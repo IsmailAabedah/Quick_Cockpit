@@ -99,14 +99,7 @@ class VehicleDetailsThemeIntegrationTest {
                 language = AppLanguage.AR,
                 palette = palette
             )
-            val notificationTarget = mutableStateOf<NotificationNavigationTarget?>(
-                NotificationNavigationTarget(
-                    requestId = 1L,
-                    route = CockpitRoute.VEHICLE_DETAILS,
-                    entityId = "tpms",
-                    subId = null
-                )
-            )
+            val notificationTarget = mutableStateOf<NotificationNavigationTarget?>(null)
 
             composeTestRule.activity.setContent {
                 QuickCockpitTheme(settings = settings) {
@@ -135,6 +128,15 @@ class VehicleDetailsThemeIntegrationTest {
             composeTestRule.onNodeWithTag("hood_preview_toggle").assertIsDisplayed().performClick()
             composeTestRule.onNodeWithTag("reset_camera_btn").assertIsDisplayed().performClick()
 
+            composeTestRule.runOnIdle {
+                notificationTarget.value = NotificationNavigationTarget(
+                    requestId = 1L,
+                    route = CockpitRoute.VEHICLE_DETAILS,
+                    entityId = "tpms",
+                    subId = null
+                )
+            }
+            composeTestRule.waitForIdle()
             composeTestRule.onNodeWithTag("vehicle_tpms_card").assertIsDisplayed()
 
             composeTestRule.runOnIdle {

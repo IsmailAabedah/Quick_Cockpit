@@ -300,7 +300,7 @@ fun VehicleDetailsScreen(
                         .testTag("vehicle_status_card")
                         .then(
                             if (notificationFocusKey in setOf("doors", "seatbelt", "transmission", "handbrake", "remote_key", "speed")) {
-                                Modifier.border(2.dp, MaterialTheme.colorScheme.primary, MaterialTheme.shapes.large)
+                                Modifier.border(2.dp, MaterialTheme.colorScheme.primary, MaterialTheme.shapes.medium)
                             } else Modifier
                         ),
                     contentPadding = metrics.cardPadding
@@ -537,7 +537,7 @@ fun VehicleDetailsScreen(
                         .testTag("vehicle_tpms_card")
                         .then(
                             if (notificationFocusKey == "tpms") {
-                                Modifier.border(2.dp, MaterialTheme.colorScheme.primary, MaterialTheme.shapes.large)
+                                Modifier.border(2.dp, MaterialTheme.colorScheme.primary, MaterialTheme.shapes.medium)
                             } else Modifier
                         ),
                     contentPadding = metrics.cardPadding
@@ -597,7 +597,7 @@ fun VehicleDetailsScreen(
                         .testTag("vehicle_lighting_card")
                         .then(
                             if (notificationFocusKey == "lighting") {
-                                Modifier.border(2.dp, MaterialTheme.colorScheme.primary, MaterialTheme.shapes.large)
+                                Modifier.border(2.dp, MaterialTheme.colorScheme.primary, MaterialTheme.shapes.medium)
                             } else Modifier
                         ),
                     contentPadding = metrics.cardPadding

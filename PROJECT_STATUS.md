@@ -24,10 +24,10 @@
 ## 1.2 Theme-specific home dashboard — Phase #97 in progress
 
 - The six preset module orders remain independent of the four theme profiles; the interactive vehicle renderer, speedometer source, media controls, navigation actions and live trip calculations continue to use their existing components and callbacks.
-- Obsidian Sport uses a three-lane dashboard grid with theme/preset-specific spans. Other themes retain the selected preset's established two-/three-column rhythm with distinct spacing, padding, icon and metric-surface treatment.
-- Grid row budgeting now follows the actual sequential module spans before computing cell height from the space remaining below the top strip and global alert banner.
-- The Luxury Cockpit and Information & Trip presets retain the combined navigation/trip card with GPS state, launch/settings actions, distance, average speed and trip time.
-- The 952×600 landscape Robolectric fixture reserves top-strip and alert-banner space, checks all four themes against all six layouts, validates navigation callbacks and writes four same-data theme preview PNGs for comparison. CI validation and preview-artifact review are pending on this branch.
+- The six preset module orders remain unchanged. Midnight Luxury uses a balanced two-lane grid (three lanes only for Sport Digital); Obsidian Sport uses an equal-lane instrument-board mosaic; Champagne Titanium uses alternating warm 2:1 spans; Daylight Silver reverses the lead-module emphasis with an open 2:1 composition. Each profile has its own span map across all six presets.
+- Each preset is budgeted to two grid rows at the 952×600 head-unit viewport. Cell-height calculation accounts for row spans, inter-card gaps and outer display gutters, using the remaining height below the top strip and global alert banner. The custom-module editor retains its existing independent path.
+- The Luxury Cockpit and Information & Trip presets retain the combined navigation/trip card with GPS state, launch/settings actions, distance, average speed and trip time. No module, signal, data owner, warning threshold, or action callback was removed or rewritten.
+- The 952×600 landscape Robolectric fixture reserves top-strip and alert-banner space, checks all four themes against all six layouts, asserts the two-row grid budget, validates navigation callbacks, and writes four same-layout comparison PNGs using preview-only live speed/gear/odometer/trip/radio values.
 
 ## 2. Simulated / Development-Only
 - **Explicit Demo Mode (`SimulationVehicleProvider`):** Available only when manually toggled on in Diagnostics or automatically on standard x86/non-ZhongHong Android emulators where ZhongHong binders do not exist. Displays a persistent `"SIMULATION MODE"` / `"وضع المحاكاة"` badge in `TopStatusStrip` and never activates silently on real ZhongHong hardware.

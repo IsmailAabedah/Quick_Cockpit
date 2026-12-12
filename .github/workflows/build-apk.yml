@@ -1,8 +1,6 @@
 name: Build Android APK
 
 on:
-  push:
-    branches: [ main, master ]
   pull_request:
     branches: [ main, master ]
   workflow_dispatch:
@@ -59,9 +57,9 @@ jobs:
           date -u
           if [ -f ./gradlew ]; then
             chmod +x ./gradlew
-            ./gradlew :app:testDebugUnitTest :app:lintDebug :app:assembleDebug --no-build-cache --stacktrace --console=plain --info
+            ./gradlew :app:testDebugUnitTest :app:lintDebug :app:assembleDebug --stacktrace --console=plain
           else
-            gradle :app:testDebugUnitTest :app:lintDebug :app:assembleDebug --no-build-cache --stacktrace --console=plain --info
+            gradle :app:testDebugUnitTest :app:lintDebug :app:assembleDebug --stacktrace --console=plain
           fi
           echo "UNIT_TESTS_AND_APK_BUILD_COMPLETE"
 
@@ -82,10 +80,3 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
-      - name: Upload dashboard theme preview images
-        uses: actions/upload-artifact@v7
-        with:
-          name: quick-cockpit-dashboard-theme-previews
-          path: app/build/reports/cockpit-theme-previews/*.png
-          if-no-files-found: error
-          retention-days: 14

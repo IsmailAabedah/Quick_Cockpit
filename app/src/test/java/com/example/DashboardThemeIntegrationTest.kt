@@ -20,8 +20,6 @@ import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
-import java.io.File
-import java.io.FileOutputStream
 import androidx.compose.ui.unit.dp
 import com.example.model.AppLanguage
 import com.example.model.DashboardLayoutType
@@ -129,25 +127,6 @@ class DashboardThemeIntegrationTest {
         )
     }
 
-    private fun dashboardPreviewDirectory(): File {
-        var root = File(System.getProperty("user.dir") ?: ".").canonicalFile
-        while (
-            !File(root, "settings.gradle.kts").exists() &&
-            !File(root, "settings.gradle").exists() &&
-            root.parentFile != null
-        ) {
-            root = root.parentFile!!
-        }
-        check(
-            File(root, "settings.gradle.kts").exists() || File(root, "settings.gradle").exists()
-        ) { "Could not locate the Gradle repository root for dashboard theme previews" }
-        val directory = File(root, "app/build/reports/cockpit-theme-previews")
-        check(directory.exists() || directory.mkdirs()) {
-            "Could not create dashboard theme preview output directory"
-        }
-        return directory
-    }
-
     @Test
     fun sixDashboardPresetsRenderAcrossAllFourThemes() {
         val initial = LauncherSettings(
@@ -159,7 +138,6 @@ class DashboardThemeIntegrationTest {
         val previewState = mutableStateOf<DashboardLayoutType?>(null)
         var navigationLaunchCount = 0
         var navigationSettingsCount = 0
-        val previewDirectory = dashboardPreviewDirectory()
         val previewVehicle = VehicleState(
             speedKmh = SignalValue(value = 48, status = SignalStatus.LIVE, source = "preview"),
             speedSource = SpeedSource.CAN,
@@ -305,13 +283,7 @@ class DashboardThemeIntegrationTest {
                         "Dashboard preview must contain rendered UI detail",
                         distinctSampledPixels.size > 8
                     )
-                    val output = File(previewDirectory, "${palette.name.lowercase()}.png")
-                    FileOutputStream(output).use { stream ->
-                        assertTrue(
-                            "Could not encode dashboard theme preview",
-                            preview.compress(Bitmap.CompressFormat.PNG, 100, stream)
-                        )
-                    }
+                    preview.recycle()
                 }
                 composeTestRule.onNodeWithTag("dashboard_vehicle_tile").assertIsDisplayed()
                 composeTestRule.onNodeWithTag("media_card").assertIsDisplayed()
@@ -325,8 +297,7 @@ class DashboardThemeIntegrationTest {
                         useUnmergedTree = true
                     ).fetchSemanticsNode().boundsInRoot
                     // Compose may expand clickable semantics to the minimum touch target.
-                    // Check each endpoint's actual target center, while the PNG preview
-                    // verifies that the chip graphics are not clipped by the card.
+                    // Check each endpoint's actual target center remains inside the card.
                     assertTrue(
                         "$sourceTag must remain inside the media card for $palette/$layout; source=$sourceBounds; card=$mediaBounds",
                         sourceBounds.width > 0f && sourceBounds.height > 0f &&

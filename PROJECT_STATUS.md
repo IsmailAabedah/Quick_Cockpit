@@ -19,7 +19,15 @@
 - Centralized shape radii, all four ambient backdrop layers, card gradients and edge treatment, profile typography weights, header markers/badges, segmented controls, status pills, icon wells, metric surfaces, separators, and circular-dial angles, cap, stroke, bezel, ticks, track and glow. Arabic/Persian/English font families and configured font scaling remain intact.
 - Shared surface components consume the token source; reusable `CockpitIconContainer`, `CockpitMetricSurface`, and `CockpitSeparator` primitives are available for the dashboard and secondary-screen phases.
 - The six dashboard layouts, data paths, CAN semantics, live/stale handling, warning/critical colors, and screen callbacks are outside this phase's change scope.
-- Validation covers distinct token signatures and shared primitive rendering at the 952×600 landscape Robolectric viewport. CI validation for this implementation is pending in the current phase PR; final home-screen visual comparison remains Phase #97.
+- Validation passed on the Phase #96 PR head and post-merge `main` commit: unit/Robolectric tests, Android Lint, Debug APK assembly, APK verification and artifact upload. The merge commit is `876f09213d5235d9f8000faf222f7a8fb11c280c`.
+
+## 1.2 Theme-specific home dashboard — Phase #97 in progress
+
+- The six preset module orders remain independent of the four theme profiles; the interactive vehicle renderer, speedometer source, media controls, navigation actions and live trip calculations continue to use their existing components and callbacks.
+- Obsidian Sport uses a three-lane dashboard grid with theme/preset-specific spans. Other themes retain the selected preset's established two-/three-column rhythm with distinct spacing, padding, icon and metric-surface treatment.
+- Grid row budgeting now follows the actual sequential module spans before computing cell height from the space remaining below the top strip and global alert banner.
+- The Luxury Cockpit and Information & Trip presets retain the combined navigation/trip card with GPS state, launch/settings actions, distance, average speed and trip time.
+- The 952×600 landscape Robolectric fixture reserves top-strip and alert-banner space, checks all four themes against all six layouts, validates navigation callbacks and writes four same-data theme preview PNGs for comparison. CI validation and preview-artifact review are pending on this branch.
 
 ## 2. Simulated / Development-Only
 - **Explicit Demo Mode (`SimulationVehicleProvider`):** Available only when manually toggled on in Diagnostics or automatically on standard x86/non-ZhongHong Android emulators where ZhongHong binders do not exist. Displays a persistent `"SIMULATION MODE"` / `"وضع المحاكاة"` badge in `TopStatusStrip` and never activates silently on real ZhongHong hardware.

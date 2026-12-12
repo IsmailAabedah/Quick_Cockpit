@@ -325,6 +325,47 @@ class DashboardThemeIntegrationTest {
                     composeTestRule.onNodeWithTag("dashboard_trip_avg_speed_metric").assertIsDisplayed()
                     composeTestRule.onNodeWithTag("dashboard_trip_time_metric").assertIsDisplayed()
                     composeTestRule.onNodeWithTag("dashboard_nav_launch_subtitle", useUnmergedTree = true).assertIsDisplayed()
+                if (layout == DashboardLayoutType.LUXURY_COCKPIT) {
+                    listOf(
+                        "dashboard_trip_distance_metric",
+                        "dashboard_trip_avg_speed_metric",
+                        "dashboard_trip_time_metric"
+                    ).forEach { metricTag ->
+                        val metricBounds = composeTestRule.onNodeWithTag(
+                            metricTag,
+                            useUnmergedTree = true
+                        ).fetchSemanticsNode().boundsInRoot
+                        val labelBounds = composeTestRule.onNodeWithTag(
+                            "${metricTag}_label",
+                            useUnmergedTree = true
+                        ).fetchSemanticsNode().boundsInRoot
+                        val valueBounds = composeTestRule.onNodeWithTag(
+                            "${metricTag}_value",
+                            useUnmergedTree = true
+                        ).fetchSemanticsNode().boundsInRoot
+                        val suffixNodes = composeTestRule.onAllNodesWithTag(
+                            "${metricTag}_suffix",
+                            useUnmergedTree = true
+                        ).fetchSemanticsNodes()
+                        val contentLeft = minOf(labelBounds.left, valueBounds.left, suffixNodes.firstOrNull()?.boundsInRoot?.left ?: valueBounds.left)
+                        val contentRight = maxOf(labelBounds.right, valueBounds.right, suffixNodes.firstOrNull()?.boundsInRoot?.right ?: valueBounds.right)
+                        val contentTop = minOf(labelBounds.top, valueBounds.top, suffixNodes.firstOrNull()?.boundsInRoot?.top ?: valueBounds.top)
+                        val contentBottom = maxOf(labelBounds.bottom, valueBounds.bottom, suffixNodes.firstOrNull()?.boundsInRoot?.bottom ?: valueBounds.bottom)
+                        assertTrue(
+                            "$metricTag label must be horizontally centered in its metric rectangle for $palette; label=$labelBounds metric=$metricBounds",
+                            kotlin.math.abs(labelBounds.center.x - metricBounds.center.x) <= 2.5f
+                        )
+                        assertTrue(
+                            "$metricTag value group must be horizontally centered in its metric rectangle for $palette; left=$contentLeft right=$contentRight metric=$metricBounds",
+                            kotlin.math.abs(((contentLeft + contentRight) / 2f) - metricBounds.center.x) <= 2.5f
+                        )
+                        assertTrue(
+                            "$metricTag text group must be vertically centered in its metric rectangle for $palette",
+                            kotlin.math.abs(((contentTop + contentBottom) / 2f) - metricBounds.center.y) <= 2.5f
+                        )
+                    }
+                }
+
                     if (layout == DashboardLayoutType.LUXURY_COCKPIT) {
                         val navigationBounds = composeTestRule.onNodeWithTag(
                             navigationTag(layout),

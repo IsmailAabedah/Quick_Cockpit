@@ -402,7 +402,7 @@ class VehicleLogicAndMcuTest {
             BtCallPhase.IDLE,
             nowMs = 28_000L
         )
-        runBlocking { delay(120L) }
+        runBlocking { awaitRecordedAlertPlayback(audio, 2) }
         assertEquals(2, audio.playClipCalls)
         Shadows.shadowOf(Looper.getMainLooper()).idle()
         scope.cancel()

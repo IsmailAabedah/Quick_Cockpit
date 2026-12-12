@@ -173,38 +173,66 @@ internal fun PremiumHomeDashboard(
                 moduleOrder.size == 4 -> 2
                 else -> 3
             }
-        } else if (profile == CockpitDesignProfile.OBSIDIAN_SPORT) {
-            // The sport profile uses a wider three-lane instrument-board rhythm,
-            // independent of which of the six information presets is selected.
-            3
+        } else if (
+            profile == CockpitDesignProfile.MIDNIGHT_LUXURY &&
+            layoutType != DashboardLayoutType.SPORT_DIGITAL
+        ) {
+            // Midnight keeps the classic balanced two-lane luxury layout.
+            2
         } else {
-            when (layoutType) {
-                DashboardLayoutType.LUXURY_COCKPIT,
-                DashboardLayoutType.INFORMATION_TRIP,
-                DashboardLayoutType.CLASSIC_AUTOMOTIVE,
-                DashboardLayoutType.MINIMAL_DRIVE,
-                DashboardLayoutType.WIDE_MEDIA -> 2
-                DashboardLayoutType.SPORT_DIGITAL -> 3
-            }
+            // The remaining profiles use a three-lane canvas, but each has its
+            // own span rhythm so the visual hierarchy is not just a color change.
+            3
         }
 
         val profileSpans = if (isCustom) {
             emptyMap()
-        } else if (profile == CockpitDesignProfile.OBSIDIAN_SPORT) {
-            when (layoutType) {
-                DashboardLayoutType.LUXURY_COCKPIT -> mapOf("navigation_trip" to 3)
-                DashboardLayoutType.SPORT_DIGITAL -> mapOf("speed" to 2, "media" to 2)
-                DashboardLayoutType.CLASSIC_AUTOMOTIVE -> mapOf("media" to 2)
-                DashboardLayoutType.MINIMAL_DRIVE -> mapOf("media" to 2)
-                DashboardLayoutType.INFORMATION_TRIP -> mapOf("navigation_trip" to 3)
-                DashboardLayoutType.WIDE_MEDIA -> mapOf("media" to 3)
-            }
         } else {
-            when (layoutType) {
-                DashboardLayoutType.SPORT_DIGITAL -> mapOf("speed" to 2, "media" to 2)
-                DashboardLayoutType.INFORMATION_TRIP -> mapOf("navigation_trip" to 2)
-                DashboardLayoutType.WIDE_MEDIA -> mapOf("media" to 2)
-                else -> emptyMap()
+            when (profile) {
+                CockpitDesignProfile.MIDNIGHT_LUXURY -> when (layoutType) {
+                    DashboardLayoutType.SPORT_DIGITAL -> mapOf("speed" to 2, "media" to 2)
+                    DashboardLayoutType.INFORMATION_TRIP -> mapOf("navigation_trip" to 2)
+                    DashboardLayoutType.WIDE_MEDIA -> mapOf("media" to 2)
+                    else -> emptyMap()
+                }
+                CockpitDesignProfile.OBSIDIAN_SPORT -> when (layoutType) {
+                    DashboardLayoutType.LUXURY_COCKPIT -> mapOf("navigation_trip" to 3)
+                    DashboardLayoutType.SPORT_DIGITAL -> mapOf("speed" to 2, "media" to 2)
+                    DashboardLayoutType.CLASSIC_AUTOMOTIVE -> mapOf("media" to 2)
+                    DashboardLayoutType.MINIMAL_DRIVE -> mapOf("media" to 2)
+                    DashboardLayoutType.INFORMATION_TRIP -> mapOf("navigation_trip" to 3)
+                    DashboardLayoutType.WIDE_MEDIA -> mapOf("media" to 3)
+                }
+                CockpitDesignProfile.CHAMPAGNE_TITANIUM -> when (layoutType) {
+                    // Warm, balanced 2:1 split: speed leads, then the trip module.
+                    DashboardLayoutType.LUXURY_COCKPIT ->
+                        mapOf("speed" to 2, "navigation_trip" to 2)
+                    DashboardLayoutType.SPORT_DIGITAL ->
+                        mapOf("vehicle" to 2, "media" to 2)
+                    DashboardLayoutType.CLASSIC_AUTOMOTIVE ->
+                        mapOf("vehicle" to 2, "navigation" to 2)
+                    DashboardLayoutType.MINIMAL_DRIVE ->
+                        mapOf("navigation" to 2, "vehicle" to 2)
+                    DashboardLayoutType.INFORMATION_TRIP ->
+                        mapOf("navigation_trip" to 2, "media" to 3)
+                    DashboardLayoutType.WIDE_MEDIA ->
+                        mapOf("media" to 2, "navigation" to 3)
+                }
+                CockpitDesignProfile.DAYLIGHT_SILVER -> when (layoutType) {
+                    // Open, daylight hierarchy reverses the lead tile from Champagne.
+                    DashboardLayoutType.LUXURY_COCKPIT ->
+                        mapOf("vehicle" to 2, "navigation_trip" to 2)
+                    DashboardLayoutType.SPORT_DIGITAL ->
+                        mapOf("speed" to 2, "navigation" to 2)
+                    DashboardLayoutType.CLASSIC_AUTOMOTIVE ->
+                        mapOf("speed" to 2, "media" to 2)
+                    DashboardLayoutType.MINIMAL_DRIVE ->
+                        mapOf("speed" to 2, "media" to 2)
+                    DashboardLayoutType.INFORMATION_TRIP ->
+                        mapOf("navigation_trip" to 2, "media" to 3)
+                    DashboardLayoutType.WIDE_MEDIA ->
+                        mapOf("media" to 3, "navigation" to 2)
+                }
             }
         }
         val moduleSpans = moduleOrder.associateWith { module ->

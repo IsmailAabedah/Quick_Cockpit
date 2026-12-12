@@ -934,7 +934,8 @@ private fun NavigationTripHomeTile(
                     .clip(MaterialTheme.shapes.extraSmall)
                     .background(navigationSurface)
                     .clickable { onLaunchNav() }
-                    .padding(horizontal = if (profile == CockpitDesignProfile.OBSIDIAN_SPORT) 4.dp else 6.dp),
+                    .padding(horizontal = if (profile == CockpitDesignProfile.OBSIDIAN_SPORT) 4.dp else 6.dp)
+                    .testTag("dashboard_nav_launch_row"),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(if (compact) 6.dp else 8.dp)
             ) {
@@ -997,7 +998,8 @@ private fun NavigationTripHomeTile(
                         .size(if (compact) 26.dp else 32.dp)
                         .clip(CircleShape)
                         .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.38f))
-                        .clickable { onNavigate(CockpitRoute.NAVIGATION) },
+                        .clickable { onNavigate(CockpitRoute.NAVIGATION) }
+                        .testTag("dashboard_nav_settings_button"),
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(

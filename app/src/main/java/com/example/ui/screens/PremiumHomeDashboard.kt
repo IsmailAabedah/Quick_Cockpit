@@ -243,9 +243,13 @@ internal fun PremiumHomeDashboard(
                 modifier = Modifier
                     .fillMaxSize()
                     .testTag("premium_home_grid_columns_$columns")
-                    .testTag("premium_home_grid_rows_$rowCount")
             ) {
-                LazyVerticalGrid(
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .testTag("premium_home_grid_rows_$rowCount")
+                ) {
+                    LazyVerticalGrid(
                     columns = GridCells.Fixed(columns),
                     modifier = Modifier
                         .fillMaxSize()
@@ -284,7 +288,7 @@ internal fun PremiumHomeDashboard(
                             .fillMaxWidth()
                             .height(cellHeight)
                     )
-                }
+                    }
                 }
             }
         }
@@ -378,15 +382,27 @@ private fun SpeedHomeTile(
     modifier: Modifier
 ) {
     val metrics = LocalCockpitMetrics.current
+    val profile = LocalCockpitThemeSpec.current.designProfile
+    val arrangement = when (profile) {
+        CockpitDesignProfile.MIDNIGHT_LUXURY -> Arrangement.SpaceBetween
+        CockpitDesignProfile.OBSIDIAN_SPORT -> Arrangement.spacedBy(3.dp)
+        CockpitDesignProfile.CHAMPAGNE_TITANIUM -> Arrangement.spacedBy(5.dp)
+        CockpitDesignProfile.DAYLIGHT_SILVER -> Arrangement.SpaceBetween
+    }
     CockpitGlassCard(
         modifier = modifier.testTag("dashboard_speed_tile"),
         accentColor = MaterialTheme.colorScheme.primary,
-        contentPadding = if (metrics.isCompactHeadUnit) 8.dp else 12.dp
+        contentPadding = when (profile) {
+            CockpitDesignProfile.MIDNIGHT_LUXURY -> if (metrics.isCompactHeadUnit) 8.dp else 12.dp
+            CockpitDesignProfile.OBSIDIAN_SPORT -> 5.dp
+            CockpitDesignProfile.CHAMPAGNE_TITANIUM -> if (metrics.isCompactHeadUnit) 8.dp else 12.dp
+            CockpitDesignProfile.DAYLIGHT_SILVER -> 7.dp
+        }
     ) {
         Column(
             modifier = Modifier.fillMaxSize(),
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.SpaceBetween
+            verticalArrangement = arrangement
         ) {
             CockpitSectionHeader(
                 title = when (settings.language) {
@@ -433,15 +449,28 @@ private fun VehicleHomeTile(
         (context.applicationContext as? com.example.QuickCockpitApplication)?.diagnostics
     }
     val hasTpmsAlert = vehicle.tpms.hasLowOrAlertTire()
+    val profile = LocalCockpitThemeSpec.current.designProfile
     CockpitGlassCard(
         modifier = modifier.testTag("dashboard_vehicle_tile"),
         accentColor = if (hasTpmsAlert) CockpitColors.StatusCritical else MaterialTheme.colorScheme.primary,
         highlighted = hasTpmsAlert,
-        contentPadding = 6.dp
+        contentPadding = when (profile) {
+            CockpitDesignProfile.MIDNIGHT_LUXURY -> 6.dp
+            CockpitDesignProfile.OBSIDIAN_SPORT -> 4.dp
+            CockpitDesignProfile.CHAMPAGNE_TITANIUM -> 8.dp
+            CockpitDesignProfile.DAYLIGHT_SILVER -> 6.dp
+        }
     ) {
         Column(
             modifier = Modifier.fillMaxSize(),
-            verticalArrangement = Arrangement.spacedBy(3.dp)
+            verticalArrangement = Arrangement.spacedBy(
+                when (profile) {
+                    CockpitDesignProfile.MIDNIGHT_LUXURY -> 3.dp
+                    CockpitDesignProfile.OBSIDIAN_SPORT -> 2.dp
+                    CockpitDesignProfile.CHAMPAGNE_TITANIUM -> 5.dp
+                    CockpitDesignProfile.DAYLIGHT_SILVER -> 3.dp
+                }
+            )
         ) {
             Box(
                 modifier = Modifier
@@ -506,6 +535,7 @@ private fun NavigationHomeTile(
     val icon = remember(preferredNavApp?.packageName, preferredNavApp?.activityName) {
         preferredNavApp?.let { loadAppIcon(it.packageName, it.activityName) }
     }
+    val profile = LocalCockpitThemeSpec.current.designProfile
     val title = when (settings.language) {
         AppLanguage.AR -> "الملاحة"
         AppLanguage.FA -> "مسیریابی"
@@ -532,24 +562,29 @@ private fun NavigationHomeTile(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(9.dp)
             ) {
-                if (icon != null) {
-                    Image(
-                        bitmap = icon.asImageBitmap(),
-                        contentDescription = preferredNavApp?.label,
-                        contentScale = ContentScale.Fit,
-                        modifier = Modifier
-                            .size(42.dp)
-                            .clip(MaterialTheme.shapes.small)
-                    )
-                } else {
-                    Box(
-                        modifier = Modifier
-                            .size(42.dp)
-                            .clip(MaterialTheme.shapes.small)
-                            .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.16f)),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(Icons.Filled.Navigation, null, tint = MaterialTheme.colorScheme.primary)
+                CockpitIconContainer(
+                    containerSize = when (profile) {
+                        CockpitDesignProfile.MIDNIGHT_LUXURY -> 42.dp
+                        CockpitDesignProfile.OBSIDIAN_SPORT -> 36.dp
+                        CockpitDesignProfile.CHAMPAGNE_TITANIUM -> 42.dp
+                        CockpitDesignProfile.DAYLIGHT_SILVER -> 38.dp
+                    },
+                    contentPadding = if (profile == CockpitDesignProfile.OBSIDIAN_SPORT) 2.dp else 4.dp
+                ) {
+                    if (icon != null) {
+                        Image(
+                            bitmap = icon.asImageBitmap(),
+                            contentDescription = preferredNavApp?.label,
+                            contentScale = ContentScale.Fit,
+                            modifier = Modifier.fillMaxSize()
+                        )
+                    } else {
+                        Icon(
+                            Icons.Filled.Navigation,
+                            null,
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.fillMaxSize()
+                        )
                     }
                 }
                 Column(modifier = Modifier.weight(1f)) {

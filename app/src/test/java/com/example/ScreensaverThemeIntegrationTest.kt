@@ -67,7 +67,6 @@ class ScreensaverThemeIntegrationTest {
 
     @Test
     fun allScreensaverStylesRenderAcrossAllFourThemesAndPreserveVisibleSections() {
-        composeTestRule.mainClock.autoAdvance = false
         val initial = LauncherSettings(
             language = AppLanguage.AR,
             dayNightMode = DayNightMode.DAY,
@@ -120,7 +119,8 @@ class ScreensaverThemeIntegrationTest {
             composeTestRule.onAllNodesWithTag("screensaver_overlay")
                 .fetchSemanticsNodes().isNotEmpty()
         }
-        composeTestRule.waitForIdle()
+        composeTestRule.mainClock.autoAdvance = false
+        composeTestRule.mainClock.advanceTimeByFrame()
         composeTestRule.onNodeWithTag("screensaver_theme_test_viewport").assertIsDisplayed()
         composeTestRule.onNodeWithTag("screensaver_overlay").assertIsDisplayed()
 
@@ -129,7 +129,7 @@ class ScreensaverThemeIntegrationTest {
                 composeTestRule.runOnUiThread {
                     settingsState.value = initial.copy(palette = palette, screensaverStyle = style)
                 }
-                composeTestRule.waitForIdle()
+                composeTestRule.mainClock.advanceTimeByFrame()
 
                 composeTestRule.onNodeWithTag("screensaver_overlay").assertIsDisplayed()
                 composeTestRule.onNodeWithTag("screensaver_brand_icon").assertIsDisplayed()

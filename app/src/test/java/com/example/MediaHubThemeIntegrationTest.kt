@@ -97,7 +97,7 @@ class MediaHubThemeIntegrationTest {
                                 onOpenFactoryVideo = {},
                                 onOpenFactoryPicture = {},
                                 onOpenFactoryAux = {},
-                                onLaunchEasyConnected = {},
+                                onLaunchEasyConnected = { _ -> },
                                 mcuAudio = McuAudioSettings(),
                                 onSetMcuSoundKey = { _, _ -> },
                                 onApplyEqPreset = {},

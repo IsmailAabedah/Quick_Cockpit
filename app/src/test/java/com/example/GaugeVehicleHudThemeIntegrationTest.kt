@@ -1,0 +1,129 @@
+package com.example
+
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.unit.dp
+import com.example.model.AppLanguage
+import com.example.model.DayNightMode
+import com.example.model.GaugeStyle
+import com.example.model.GearPosition
+import com.example.model.LauncherSettings
+import com.example.model.NumeralStyle
+import com.example.model.SpeedSource
+import com.example.model.SpeedUnit
+import com.example.model.ThemePalette
+import com.example.ui.components.AdaptiveSpeedometer
+import com.example.ui.components.CockpitViewportMetrics
+import com.example.ui.components.GearSelectorStrip
+import com.example.ui.components.LocalCockpitMetrics
+import com.example.ui.theme.QuickCockpitTheme
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [36], qualifiers = "land-hdpi-952x600")
+class GaugeVehicleHudThemeIntegrationTest {
+
+    @get:Rule
+    val composeTestRule = createComposeRule()
+
+    private val palettes = listOf(
+        ThemePalette.MIDNIGHT_LUXURY,
+        ThemePalette.OBSIDIAN_SPORT,
+        ThemePalette.CHAMPAGNE_TITANIUM,
+        ThemePalette.DAYLIGHT_SILVER
+    )
+
+    @Test
+    fun allGaugeStylesAndGearSelectorRenderAcrossFourThemesInDayAndNight() {
+        val settingsState = mutableStateOf(
+            LauncherSettings(
+                language = AppLanguage.AR,
+                palette = palettes.first(),
+                dayNightMode = DayNightMode.DAY
+            )
+        )
+        val gaugeStyleState = mutableStateOf(GaugeStyle.CIRCULAR)
+
+        composeTestRule.setContent {
+            val settings = settingsState.value
+            val gaugeStyle = gaugeStyleState.value
+            QuickCockpitTheme(settings = settings) {
+                CompositionLocalProvider(
+                    LocalCockpitMetrics provides CockpitViewportMetrics(
+                        widthDp = 634f,
+                        heightDp = 400f
+                    )
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(14.dp)
+                    ) {
+                        AdaptiveSpeedometer(
+                            gaugeStyle = gaugeStyle,
+                            speedKmh = 42,
+                            speedUnit = SpeedUnit.KMH,
+                            speedSource = SpeedSource.CAN,
+                            numeralStyle = NumeralStyle.WESTERN,
+                            unitLabel = "كم/س",
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(220.dp)
+                                .testTag("gauge_speedometer")
+                        )
+
+                        GearSelectorStrip(
+                            gear = GearPosition.D,
+                            sportStep = null,
+                            numeralStyle = NumeralStyle.WESTERN,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(top = 10.dp)
+                        )
+                    }
+                }
+            }
+        }
+
+        val dayNightModes = listOf(DayNightMode.DAY, DayNightMode.NIGHT)
+        val gaugeStyles = listOf(
+            GaugeStyle.CIRCULAR,
+            GaugeStyle.SEGMENTED,
+            GaugeStyle.DIGITAL,
+            GaugeStyle.MINIMALIST
+        )
+
+        for (mode in dayNightModes) {
+            for (palette in palettes) {
+                for (style in gaugeStyles) {
+                    composeTestRule.runOnUiThread {
+                        settingsState.value = settingsState.value.copy(
+                            palette = palette,
+                            dayNightMode = mode
+                        )
+                        gaugeStyleState.value = style
+                    }
+                    composeTestRule.waitForIdle()
+
+                    composeTestRule.onNodeWithTag("gauge_speedometer").assertIsDisplayed()
+                    composeTestRule.onNodeWithTag("speedometer_unit_label").assertIsDisplayed()
+                    composeTestRule.onNodeWithTag("gear_selector_strip").assertIsDisplayed()
+                }
+            }
+        }
+    }
+}

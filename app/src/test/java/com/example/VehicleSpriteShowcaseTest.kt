@@ -351,6 +351,7 @@ class VehicleSpriteShowcaseTest {
                 }
                 composeRule.waitForIdle()
                 composeRule.onNodeWithTag("vehicle_sprite_viewport").assertIsDisplayed()
+                composeRule.onNodeWithTag("vehicle_hud_open_doors_pill").assertIsDisplayed()
                 composeRule.onNodeWithTag("vehicle_canvas_fallback").assertDoesNotExist()
             }
         }

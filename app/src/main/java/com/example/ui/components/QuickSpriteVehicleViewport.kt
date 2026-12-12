@@ -16,7 +16,7 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -442,7 +442,7 @@ private fun VehicleViewportHudOverlay(
                 text = openLabels.joinToString(" • "),
                 bg = CockpitColors.StatusWarning.copy(alpha = 0.90f),
                 fg = Color(0xFF111827),
-                modifier = Modifier.align(Alignment.BottomStart)
+                modifier = Modifier.align(Alignment.BottomStart).testTag("vehicle_hud_open_doors_pill")
             )
         }
     }
@@ -461,9 +461,9 @@ private fun HudPill(
         fontSize = 10.sp,
         fontWeight = FontWeight.Bold,
         modifier = modifier
-            .clip(RoundedCornerShape(6.dp))
+            .clip(MaterialTheme.shapes.extraSmall)
             .background(bg)
-            .border(0.5.dp, Color.White.copy(alpha = 0.25f), RoundedCornerShape(6.dp))
+            .border(0.5.dp, Color.White.copy(alpha = 0.25f), MaterialTheme.shapes.extraSmall)
             .padding(horizontal = 6.dp, vertical = 2.dp)
     )
 }

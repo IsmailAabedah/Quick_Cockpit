@@ -1,22 +1,20 @@
 package com.example.ui.components
 
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Error
+import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -63,8 +61,11 @@ fun VehicleAlertCenterHost(
     AnimatedVisibility(
         visible = topAlert != null,
         modifier = modifier.fillMaxWidth(),
-        enter = fadeIn() + expandVertically(),
-        exit = fadeOut() + shrinkVertically()
+        // Fade only: changing the banner's height over animation frames repeatedly
+        // remeasures every route and causes nested weighted layouts to jump or clip.
+        // The page viewport receives one definitive size change when the banner appears.
+        enter = fadeIn(),
+        exit = fadeOut()
     ) {
         val alert = topAlert ?: return@AnimatedVisibility
         val tint = alertSeverityColor(alert.severity)
@@ -88,40 +89,34 @@ fun VehicleAlertCenterHost(
                 .clickable { onOpenNotificationCenter() },
             accentColor = tint,
             highlighted = alert.severity != AlertSeverity.INFO,
-            contentPadding = 0.dp
+            contentPadding = 0.dp,
+            applyProfileMinimumContentPadding = false
         ) {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
                     .background(tint.copy(alpha = 0.13f))
-                    .border(1.dp, tint.copy(alpha = 0.48f), MaterialTheme.shapes.medium)
-                    .padding(horizontal = 10.dp, vertical = 5.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    // CockpitGlassCard owns the only outer frame; do not draw a second one here.
+                    .padding(horizontal = 9.dp, vertical = 3.dp),
+                horizontalArrangement = Arrangement.spacedBy(7.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Icon(
-                    imageVector = Icons.Filled.Warning,
+                    imageVector = alertSeverityIcon(alert.severity),
                     contentDescription = null,
                     tint = tint,
-                    modifier = Modifier.size(18.dp)
+                    modifier = Modifier.size(18.dp).testTag("vehicle_alert_severity_icon")
                 )
-                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
-                    Text(
-                        text = severityLabel(alert.severity, settings.language),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = tint,
-                        fontWeight = FontWeight.Bold,
-                        maxLines = 1
-                    )
-                    Text(
-                        text = presentation.title,
-                        style = MaterialTheme.typography.labelLarge,
-                        color = MaterialTheme.colorScheme.onSurface,
-                        fontWeight = FontWeight.Bold,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
+                Text(
+                    text = presentation.title,
+                    modifier = Modifier.weight(1f).testTag("vehicle_alert_message"),
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    fontWeight = FontWeight.Bold,
+                    lineHeight = 18.sp,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
+                )
                 if (notificationCount > 1) {
                     Box(
                         modifier = Modifier

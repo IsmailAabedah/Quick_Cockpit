@@ -23,7 +23,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.OpenInNew
 import androidx.compose.material.icons.filled.Bluetooth
@@ -233,9 +232,9 @@ fun MediaHubScreen(
                     onClick = { audioPanelVisible = false },
                     modifier = Modifier
                         .size(36.dp)
-                        .clip(RoundedCornerShape(11.dp))
+                        .clip(MaterialTheme.shapes.small)
                         .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.16f))
-                        .border(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.45f), RoundedCornerShape(11.dp))
+                        .border(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.45f), MaterialTheme.shapes.small)
                         .testTag("media_audio_back_button")
                 ) {
                     Icon(Icons.Filled.ArrowBack, contentDescription = if (lang == AppLanguage.AR) "العودة إلى الوسائط" else "Back to media", tint = MaterialTheme.colorScheme.primary)
@@ -245,9 +244,9 @@ fun MediaHubScreen(
                     onClick = { audioPanelVisible = true },
                     modifier = Modifier
                         .size(36.dp)
-                        .clip(RoundedCornerShape(11.dp))
+                        .clip(MaterialTheme.shapes.small)
                         .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.18f))
-                        .border(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.48f), RoundedCornerShape(11.dp))
+                        .border(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.48f), MaterialTheme.shapes.small)
                         .testTag("media_audio_open_button")
                 ) {
                     Icon(Icons.Filled.Equalizer, contentDescription = if (lang == AppLanguage.AR) "ضبط الصوت" else "Audio controls", tint = MaterialTheme.colorScheme.primary)
@@ -527,7 +526,7 @@ private fun RadioTab(
                     Box(
                         modifier = Modifier
                             .size(if (compact) 29.dp else 38.dp)
-                            .clip(RoundedCornerShape(11.dp))
+                            .clip(MaterialTheme.shapes.small)
                             .background(
                                 Brush.linearGradient(
                                     listOf(
@@ -605,7 +604,7 @@ private fun RadioTab(
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(13.dp))
+                        .clip(MaterialTheme.shapes.medium)
                         .background(
                             Brush.verticalGradient(
                                 listOf(
@@ -617,7 +616,7 @@ private fun RadioTab(
                         .border(
                             1.dp,
                             primary.copy(alpha = 0.16f),
-                            RoundedCornerShape(13.dp)
+                            MaterialTheme.shapes.medium
                         )
                         .padding(horizontal = if (compact) 7.dp else 9.dp, vertical = if (compact) 4.dp else 7.dp),
                     verticalArrangement = Arrangement.spacedBy(1.dp)
@@ -672,9 +671,9 @@ private fun RadioTab(
                             modifier = Modifier
                                 .width(if (compact) 46.dp else 56.dp)
                                 .height(if (compact) 32.dp else 40.dp)
-                                .clip(RoundedCornerShape(10.dp))
+                                .clip(MaterialTheme.shapes.small)
                                 .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.52f))
-                                .border(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.52f), RoundedCornerShape(10.dp))
+                                .border(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.52f), MaterialTheme.shapes.small)
                                 .clickable { tuneBy(-10) }
                                 .testTag("radio_tune_decrease_button"),
                             color = MaterialTheme.colorScheme.onSurface,
@@ -706,9 +705,9 @@ private fun RadioTab(
                             modifier = Modifier
                                 .width(if (compact) 50.dp else 56.dp)
                                 .height(if (compact) 32.dp else 40.dp)
-                                .clip(RoundedCornerShape(10.dp))
+                                .clip(MaterialTheme.shapes.small)
                                 .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.52f))
-                                .border(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.52f), RoundedCornerShape(10.dp))
+                                .border(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.52f), MaterialTheme.shapes.small)
                                 .clickable { tuneBy(10) }
                                 .testTag("radio_tune_increase_button"),
                             color = MaterialTheme.colorScheme.onSurface,
@@ -847,7 +846,7 @@ private fun RadioTab(
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .clip(RoundedCornerShape(12.dp))
+                                    .clip(MaterialTheme.shapes.small)
                                     .background(
                                         if (current) primary.copy(alpha = 0.16f)
                                         else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.42f)
@@ -856,7 +855,7 @@ private fun RadioTab(
                                         1.dp,
                                         if (current) primary.copy(alpha = 0.62f)
                                         else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.34f),
-                                        RoundedCornerShape(12.dp)
+                                        MaterialTheme.shapes.small
                                     )
                                     .clickable {
                                         if (favorite.band == 0) onTuneFm(favorite.frequencyRaw)
@@ -869,7 +868,7 @@ private fun RadioTab(
                                 Box(
                                     modifier = Modifier
                                         .size(29.dp)
-                                        .clip(RoundedCornerShape(9.dp))
+                                        .clip(MaterialTheme.shapes.extraSmall)
                                         .background(if (current) primary.copy(alpha = 0.20f) else primary.copy(alpha = 0.09f)),
                                     contentAlignment = Alignment.Center
                                 ) {
@@ -1135,7 +1134,7 @@ private fun UsbTab(
                                     Row(
                                         modifier = Modifier
                                             .fillMaxWidth()
-                                            .clip(RoundedCornerShape(10.dp))
+                                            .clip(MaterialTheme.shapes.small)
                                             .background(
                                                 if (isCurrent) primary.copy(alpha = 0.16f)
                                                 else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.34f)
@@ -1143,7 +1142,7 @@ private fun UsbTab(
                                             .border(
                                                 width = if (isCurrent) 1.dp else 0.dp,
                                                 color = if (isCurrent) primary.copy(alpha = 0.58f) else Color.Transparent,
-                                                shape = RoundedCornerShape(10.dp)
+                                                shape = MaterialTheme.shapes.small
                                             )
                                             .clickable { onSelectTrack(entry.index, track) }
                                             .testTag("usb_track_item_" + entry.index)
@@ -1243,7 +1242,7 @@ private fun UsbTab(
                             modifier = Modifier
                                 .weight(1f)
                                 .fillMaxWidth()
-                                .clip(RoundedCornerShape(16.dp))
+                                .clip(MaterialTheme.shapes.large)
                                 .background(
                                     Brush.linearGradient(
                                         listOf(
@@ -1256,7 +1255,7 @@ private fun UsbTab(
                                 .border(
                                     1.dp,
                                     MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.56f),
-                                    RoundedCornerShape(16.dp)
+                                    MaterialTheme.shapes.large
                                 )
                                 .padding(if (metrics.isCompactHeadUnit) 9.dp else 12.dp),
                             verticalAlignment = Alignment.CenterVertically,
@@ -1265,7 +1264,7 @@ private fun UsbTab(
                             Box(
                                 modifier = Modifier
                                     .size(if (metrics.isCompactHeadUnit) 64.dp else 76.dp)
-                                    .clip(RoundedCornerShape(17.dp))
+                                    .clip(MaterialTheme.shapes.large)
                                     .background(
                                         Brush.linearGradient(
                                             listOf(
@@ -1278,7 +1277,7 @@ private fun UsbTab(
                                     .border(
                                         1.dp,
                                         Color.White.copy(alpha = 0.16f),
-                                        RoundedCornerShape(17.dp)
+                                        MaterialTheme.shapes.large
                                     ),
                                 contentAlignment = Alignment.Center
                             ) {
@@ -1473,7 +1472,7 @@ private fun BluetoothMusicTab(
                 modifier = Modifier
                     .weight(1f)
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(18.dp))
+                    .clip(MaterialTheme.shapes.large)
                     .background(
                         Brush.linearGradient(
                             listOf(
@@ -1486,7 +1485,7 @@ private fun BluetoothMusicTab(
                     .border(
                         1.dp,
                         MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f),
-                        RoundedCornerShape(18.dp)
+                        MaterialTheme.shapes.large
                     )
                     .padding(if (compact) 11.dp else 16.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -1495,7 +1494,7 @@ private fun BluetoothMusicTab(
                 Box(
                     modifier = Modifier
                         .size(if (compact) 58.dp else 72.dp)
-                        .clip(RoundedCornerShape(19.dp))
+                        .clip(MaterialTheme.shapes.extraLarge)
                         .background(primary.copy(alpha = 0.17f)),
                     contentAlignment = Alignment.Center
                 ) {
@@ -1588,7 +1587,7 @@ private fun AuxTab(
             Box(
                 modifier = Modifier
                     .size(if (compact) 62.dp else 76.dp)
-                    .clip(RoundedCornerShape(18.dp))
+                    .clip(MaterialTheme.shapes.large)
                     .background(MaterialTheme.colorScheme.secondary.copy(alpha = 0.15f)),
                 contentAlignment = Alignment.Center
             ) {
@@ -1683,7 +1682,7 @@ private fun VideoTab(
                     Box(
                         modifier = Modifier
                             .size(if (compact) 44.dp else 54.dp)
-                            .clip(RoundedCornerShape(14.dp))
+                            .clip(MaterialTheme.shapes.medium)
                             .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.16f)),
                         contentAlignment = Alignment.Center
                     ) {

@@ -16,7 +16,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
@@ -216,9 +215,9 @@ internal fun AudioControlScreen(
                     enabled = connected,
                     modifier = Modifier
                         .size(36.dp)
-                        .clip(RoundedCornerShape(11.dp))
+                        .clip(MaterialTheme.shapes.small)
                         .background(primary.copy(alpha = if (mcuAudio.isMuted) 0.24f else 0.12f))
-                        .border(1.dp, primary.copy(alpha = 0.42f), RoundedCornerShape(11.dp))
+                        .border(1.dp, primary.copy(alpha = 0.42f), MaterialTheme.shapes.small)
                         .testTag("audio_master_mute_button")
                 ) {
                     Icon(
@@ -247,7 +246,7 @@ internal fun AudioControlScreen(
                     enabled = connected && masterVolume.toInt() > AudioControlPolicy.MASTER_VOLUME_MIN,
                     modifier = Modifier
                         .size(34.dp)
-                        .clip(RoundedCornerShape(10.dp))
+                        .clip(MaterialTheme.shapes.small)
                         .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f))
                         .testTag("audio_master_volume_down")
                 ) {
@@ -285,7 +284,7 @@ internal fun AudioControlScreen(
                     enabled = connected && masterVolume.toInt() < AudioControlPolicy.MASTER_VOLUME_MAX,
                     modifier = Modifier
                         .size(34.dp)
-                        .clip(RoundedCornerShape(10.dp))
+                        .clip(MaterialTheme.shapes.small)
                         .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f))
                         .testTag("audio_master_volume_up")
                 ) {
@@ -334,9 +333,9 @@ internal fun AudioControlScreen(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(11.dp))
+                    .clip(MaterialTheme.shapes.small)
                     .background(CockpitColors.StatusWarning.copy(alpha = 0.10f))
-                    .border(1.dp, CockpitColors.StatusWarning.copy(alpha = 0.35f), RoundedCornerShape(11.dp))
+                    .border(1.dp, CockpitColors.StatusWarning.copy(alpha = 0.35f), MaterialTheme.shapes.small)
                     .padding(horizontal = 10.dp, vertical = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -524,7 +523,7 @@ internal fun AudioControlScreen(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(10.dp))
+                    .clip(MaterialTheme.shapes.small)
                     .clickable { advancedExpanded = !advancedExpanded }
                     .padding(vertical = 2.dp)
                     .testTag("audio_advanced_toggle"),
@@ -534,7 +533,7 @@ internal fun AudioControlScreen(
                 Box(
                     modifier = Modifier
                         .size(31.dp)
-                        .clip(RoundedCornerShape(9.dp))
+                        .clip(MaterialTheme.shapes.extraSmall)
                         .background(MaterialTheme.colorScheme.secondary.copy(alpha = 0.14f)),
                     contentAlignment = Alignment.Center
                 ) {

@@ -1,5 +1,7 @@
 package com.example.ui.screens
 
+import com.example.ui.components.CockpitMetricSurface
+
 import android.graphics.Bitmap
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -240,14 +242,13 @@ fun NavigationScreen(
                     badgeColor = gpsColor
                 )
 
+                CockpitMetricSurface(
+                    modifier = Modifier.fillMaxWidth().testTag("nav_gps_location_card"),
+                    accentColor = gpsColor,
+                    contentPadding = if (compact) 8.dp else 12.dp
+                ) {
                 Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(MaterialTheme.shapes.medium)
-                        .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.56f))
-                        .border(1.dp, gpsColor.copy(alpha = 0.42f), MaterialTheme.shapes.medium)
-                        .padding(horizontal = 10.dp, vertical = if (compact) 8.dp else 12.dp)
-                        .testTag("nav_gps_location_card"),
+                    modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(9.dp)
                 ) {
@@ -313,6 +314,7 @@ fun NavigationScreen(
                         compact = compact,
                         modifier = Modifier.testTag("nav_direction_compass")
                     )
+                }
                 }
 
                 Row(

@@ -1,5 +1,7 @@
 package com.example.ui.screens
 
+import com.example.ui.components.CockpitIconContainer
+
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -1230,10 +1232,10 @@ private fun PhoneContactRow(
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
-                    Box(
-                        Modifier.size(34.dp).clip(CircleShape)
-                            .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)),
-                        contentAlignment = Alignment.Center
+                    CockpitIconContainer(
+                        containerSize = 34.dp,
+                        highlighted = canDialNumber,
+                        contentPadding = 6.dp
                     ) {
                         Icon(
                             Icons.Filled.Call,
@@ -1295,10 +1297,10 @@ private fun PhoneFavoriteRow(
                 maxLines = 1
             )
         }
-        Box(
-            Modifier.size(34.dp).clip(CircleShape)
-                .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)),
-            contentAlignment = Alignment.Center
+        CockpitIconContainer(
+            containerSize = 34.dp,
+            highlighted = true,
+            contentPadding = 6.dp
         ) {
             Icon(
                 Icons.Filled.Call,
@@ -1371,10 +1373,10 @@ private fun PhoneCallRow(
                 )
             }
         }
-        Box(
-            Modifier.size(34.dp).clip(CircleShape)
-                .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)),
-            contentAlignment = Alignment.Center
+        CockpitIconContainer(
+            containerSize = 34.dp,
+            highlighted = canDialEntry,
+            contentPadding = 6.dp
         ) {
             Icon(
                 Icons.Filled.Call,

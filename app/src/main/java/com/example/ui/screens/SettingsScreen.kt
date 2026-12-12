@@ -1,5 +1,7 @@
 package com.example.ui.screens
 
+import com.example.ui.components.CockpitIconContainer
+
 import com.example.data.backup.BackupUiState
 import com.example.ui.components.CockpitAnimatedContent
 import androidx.compose.foundation.background
@@ -400,7 +402,18 @@ fun SettingsScreen(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
-                        Icon(cat.icon, contentDescription = null, tint = if (active) primary else MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(16.dp))
+                        CockpitIconContainer(
+                            containerSize = 24.dp,
+                            highlighted = active,
+                            contentPadding = 3.dp
+                        ) {
+                            Icon(
+                                cat.icon,
+                                contentDescription = null,
+                                tint = if (active) primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(15.dp)
+                            )
+                        }
                         Text(
                             cat.title,
                             style = MaterialTheme.typography.labelMedium,

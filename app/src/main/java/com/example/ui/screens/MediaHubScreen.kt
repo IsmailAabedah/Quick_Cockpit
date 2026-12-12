@@ -1,5 +1,8 @@
 package com.example.ui.screens
 
+import com.example.ui.components.CockpitIconContainer
+import com.example.ui.components.CockpitMetricSurface
+
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -523,20 +526,10 @@ private fun RadioTab(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    Box(
-                        modifier = Modifier
-                            .size(if (compact) 29.dp else 38.dp)
-                            .clip(MaterialTheme.shapes.small)
-                            .background(
-                                Brush.linearGradient(
-                                    listOf(
-                                        primary.copy(alpha = 0.30f),
-                                        MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.76f),
-                                        primary.copy(alpha = 0.10f)
-                                    )
-                                )
-                            ),
-                        contentAlignment = Alignment.Center
+                    CockpitIconContainer(
+                        containerSize = if (compact) 29.dp else 38.dp,
+                        highlighted = active,
+                        contentPadding = if (compact) 5.dp else 7.dp
                     ) {
                         Icon(
                             Icons.Filled.Radio,
@@ -575,6 +568,11 @@ private fun RadioTab(
                     }
                 }
 
+                CockpitMetricSurface(
+                    modifier = Modifier.fillMaxWidth(),
+                    accentColor = primary,
+                    contentPadding = if (compact) 6.dp else 9.dp
+                ) {
                 Column(
                     modifier = Modifier.fillMaxWidth(),
                     verticalArrangement = Arrangement.spacedBy(0.dp)
@@ -599,6 +597,7 @@ private fun RadioTab(
                             overflow = TextOverflow.Ellipsis
                         )
                     }
+                }
                 }
 
                 Column(

@@ -15,6 +15,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.unit.dp
 import com.example.media.PhoneDataStatus
+import com.example.media.PhoneFavorite
 import com.example.media.PhoneProbeSummary
 import com.example.model.AppLanguage
 import com.example.model.BluetoothConnectionStatus
@@ -79,7 +80,13 @@ class PhoneScreenThemeIntegrationTest {
                             PhoneScreen(
                                 mediaState = MediaState(),
                                 probeSummary = probe,
-                                favorites = emptyList(),
+                                favorites = listOf(
+                                    PhoneFavorite(
+                                        id = 71L,
+                                        name = "Test Favorite",
+                                        number = "09998887766"
+                                    )
+                                ),
                                 settings = settings,
                                 directControlAvailable = false,
                                 directControlProbeComplete = false,
@@ -116,6 +123,8 @@ class PhoneScreenThemeIntegrationTest {
 
             composeTestRule.onNodeWithTag("phone_tab_favorites").performClick()
             composeTestRule.waitForIdle()
+            // The seeded favorite renders the profile-aware call icon container on every theme.
+            composeTestRule.onNodeWithTag("phone_favorite_row_71").assertIsDisplayed()
             composeTestRule.onNodeWithTag("phone_favorite_open_add").assertIsDisplayed()
             composeTestRule.onNodeWithTag("phone_favorite_open_add").performClick()
             composeTestRule.waitForIdle()

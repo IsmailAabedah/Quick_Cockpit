@@ -527,13 +527,12 @@ fun GearSelectorStrip(
     compact: Boolean = false
 ) {
     val items = listOf(GearPosition.P, GearPosition.R, GearPosition.N, GearPosition.D, GearPosition.S)
+    CockpitMetricSurface(
+        modifier = modifier,
+        contentPadding = if (compact) 4.dp else 7.dp
+    ) {
     Row(
-        modifier = modifier
-            .testTag("gear_selector_strip")
-            .clip(MaterialTheme.shapes.medium)
-            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f))
-            .border(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f), MaterialTheme.shapes.medium)
-            .padding(horizontal = if (compact) 5.dp else 8.dp, vertical = if (compact) 3.dp else 6.dp),
+        modifier = Modifier.fillMaxWidth().testTag("gear_selector_strip"),
         horizontalArrangement = Arrangement.spacedBy(if (compact) 4.dp else 6.dp, Alignment.CenterHorizontally),
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -588,5 +587,6 @@ fun GearSelectorStrip(
                 )
             }
         }
+    }
     }
 }

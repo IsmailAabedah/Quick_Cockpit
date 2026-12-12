@@ -1,13 +1,20 @@
 package com.example
 
+import android.os.Looper
 import androidx.activity.compose.setContent
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.unit.dp
 import com.example.model.AppLanguage
 import com.example.model.DayNightMode
 import com.example.model.LauncherSettings
@@ -28,6 +35,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows
 import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
@@ -81,21 +89,40 @@ class ScreensaverThemeIntegrationTest {
                         heightDp = 400f
                     )
                 ) {
-                    ScreensaverOverlay(
-                        vehicleState = VehicleState(),
-                        mediaState = MediaState(
-                            title = "Theme Test Track",
-                            artist = "Quick Cockpit"
-                        ),
-                        liveTrip = LiveTripMetrics(),
-                        weather = WeatherState(temperatureC = 21.0),
-                        settings = settings,
-                        strings = LocalizedStrings.get(AppLanguage.AR),
-                        onDismiss = { dismissCount.value++ }
-                    )
+                    // Give the overlay the same deterministic head-unit viewport used by
+                    // the other screen integration tests. LocalCockpitMetrics affects
+                    // responsive decisions only; it does not size the Android window.
+                    Box(
+                        modifier = Modifier
+                            .size(width = 634.dp, height = 400.dp)
+                            .testTag("screensaver_theme_test_viewport")
+                    ) {
+                        ScreensaverOverlay(
+                            vehicleState = VehicleState(),
+                            mediaState = MediaState(
+                                title = "Theme Test Track",
+                                artist = "Quick Cockpit"
+                            ),
+                            liveTrip = LiveTripMetrics(),
+                            weather = WeatherState(temperatureC = 21.0),
+                            settings = settings,
+                            strings = LocalizedStrings.get(AppLanguage.AR),
+                            onDismiss = { dismissCount.value++ },
+                            modifier = Modifier.fillMaxSize()
+                        )
+                    }
                 }
             }
         }
+
+        composeTestRule.waitUntil(timeoutMillis = 5_000L) {
+            Shadows.shadowOf(Looper.getMainLooper()).idle()
+            composeTestRule.onAllNodesWithTag("screensaver_overlay")
+                .fetchSemanticsNodes().isNotEmpty()
+        }
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("screensaver_theme_test_viewport").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("screensaver_overlay").assertIsDisplayed()
 
         palettes.forEach { palette ->
             styles.forEach { style ->

@@ -72,6 +72,42 @@ class DashboardThemeIntegrationTest {
         layout !in setOf(DashboardLayoutType.INFORMATION_TRIP, DashboardLayoutType.WIDE_MEDIA)
 
     @Test
+    fun gridRowBudgetAccountsForWideItemsAndProfileSpans() {
+        assertEquals(
+            2,
+            calculateHomeDashboardRowCount(
+                modules = listOf("speed", "vehicle", "media", "navigation_trip"),
+                columns = 3,
+                spans = mapOf("navigation_trip" to 3)
+            )
+        )
+        assertEquals(
+            2,
+            calculateHomeDashboardRowCount(
+                modules = listOf("speed", "vehicle", "media", "navigation"),
+                columns = 3,
+                spans = mapOf("speed" to 2, "media" to 2)
+            )
+        )
+        assertEquals(
+            2,
+            calculateHomeDashboardRowCount(
+                modules = listOf("navigation_trip", "vehicle", "media"),
+                columns = 2,
+                spans = mapOf("navigation_trip" to 2)
+            )
+        )
+        assertEquals(
+            3,
+            calculateHomeDashboardRowCount(
+                modules = listOf("speed", "vehicle", "media", "navigation_trip"),
+                columns = 2,
+                spans = mapOf("navigation_trip" to 2)
+            )
+        )
+    }
+
+    @Test
     fun sixDashboardPresetsRenderAcrossAllFourThemes() {
         val initial = LauncherSettings(
             language = AppLanguage.AR,
@@ -153,6 +189,27 @@ class DashboardThemeIntegrationTest {
                 composeTestRule.onNodeWithTag("dashboard_vehicle_tile").assertIsDisplayed()
                 composeTestRule.onNodeWithTag("media_card").assertIsDisplayed()
                 composeTestRule.onNodeWithTag(navigationTag(layout)).assertIsDisplayed()
+
+                val expectedColumns = if (
+                    palette == ThemePalette.OBSIDIAN_SPORT ||
+                    layout == DashboardLayoutType.SPORT_DIGITAL
+                ) 3 else 2
+                composeTestRule.onNodeWithTag("premium_home_grid_columns_$expectedColumns").assertIsDisplayed()
+
+                if (layout == DashboardLayoutType.LUXURY_COCKPIT ||
+                    layout == DashboardLayoutType.INFORMATION_TRIP
+                ) {
+                    composeTestRule.onNodeWithTag("dashboard_nav_trip_tile").assertIsDisplayed()
+                    composeTestRule.onNodeWithTag("dashboard_trip_metrics_row").assertIsDisplayed()
+                    composeTestRule.onNodeWithTag("dashboard_trip_distance_metric").assertIsDisplayed()
+                    composeTestRule.onNodeWithTag("dashboard_trip_avg_speed_metric").assertIsDisplayed()
+                    composeTestRule.onNodeWithTag("dashboard_trip_time_metric").assertIsDisplayed()
+                } else {
+                    assertTrue(
+                        composeTestRule.onAllNodesWithTag("dashboard_nav_trip_tile")
+                            .fetchSemanticsNodes().isEmpty()
+                    )
+                }
 
                 if (includesSpeedTile(layout)) {
                     composeTestRule.onNodeWithTag("dashboard_speed_tile").assertIsDisplayed()

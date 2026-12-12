@@ -2,6 +2,7 @@ package com.example.ui.screens
 
 import com.example.ui.components.CockpitGlassCard
 import com.example.ui.components.CockpitIconContainer
+import com.example.ui.components.CockpitSegmentedTab
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -29,7 +30,6 @@ import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Warning
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -41,6 +41,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -113,36 +114,36 @@ fun NotificationCenterScreen(
             horizontalArrangement = Arrangement.spacedBy(6.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            FilterChip(
-                shape = MaterialTheme.shapes.small,
+            CockpitSegmentedTab(
+                label = label(settings.language, "الكل", "All", "همه") + " " + counts.all,
                 selected = filter == NotificationFilter.ALL,
                 onClick = { onFilterChange(NotificationFilter.ALL) },
-                label = { Text(label(settings.language, "الكل", "All", "همه") + " " + counts.all) }
+                modifier = Modifier.testTag("notification_filter_all")
             )
-            FilterChip(
-                shape = MaterialTheme.shapes.small,
+            CockpitSegmentedTab(
+                label = label(settings.language, "النشطة", "Active", "فعال") + " " + counts.active,
                 selected = filter == NotificationFilter.ACTIVE,
                 onClick = { onFilterChange(NotificationFilter.ACTIVE) },
-                label = { Text(label(settings.language, "النشطة", "Active", "فعال") + " " + counts.active) }
+                modifier = Modifier.testTag("notification_filter_active")
             )
-            FilterChip(
-                shape = MaterialTheme.shapes.small,
+            CockpitSegmentedTab(
+                label = label(settings.language, "غير المقروءة", "Unread", "خوانده‌نشده") + " " + counts.unread,
                 selected = filter == NotificationFilter.UNREAD,
                 onClick = { onFilterChange(NotificationFilter.UNREAD) },
-                label = { Text(label(settings.language, "غير المقروءة", "Unread", "خوانده‌نشده") + " " + counts.unread) }
+                modifier = Modifier.testTag("notification_filter_unread")
             )
-            FilterChip(
-                shape = MaterialTheme.shapes.small,
+            CockpitSegmentedTab(
+                label = label(settings.language, "الصيانة", "Maintenance", "سرویس") + " " + counts.maintenance,
                 selected = filter == NotificationFilter.MAINTENANCE,
                 onClick = { onFilterChange(NotificationFilter.MAINTENANCE) },
-                label = { Text(label(settings.language, "الصيانة", "Maintenance", "سرویس") + " " + counts.maintenance) }
+                modifier = Modifier.testTag("notification_filter_maintenance")
             )
-            FilterChip(
-                shape = MaterialTheme.shapes.small,
+            CockpitSegmentedTab(
+                label = label(settings.language, "السجل", "History", "سوابق") + " " + counts.history,
                 selected = filter == NotificationFilter.HISTORY,
                 onClick = { onFilterChange(NotificationFilter.HISTORY) },
                 leadingIcon = { Icon(Icons.Filled.History, contentDescription = null, modifier = Modifier.size(15.dp)) },
-                label = { Text(label(settings.language, "السجل", "History", "سوابق") + " " + counts.history) }
+                modifier = Modifier.testTag("notification_filter_history")
             )
         }
 
@@ -209,7 +210,7 @@ private fun NotificationEventRow(
         modifier = Modifier
             .fillMaxWidth()
             .testTag("notification_event_" + event.id)
-            .clickable(onClick = onClick),
+            .clickable(role = Role.Button, onClick = onClick),
         accentColor = severityColor,
         highlighted = unread,
         contentPadding = 9.dp

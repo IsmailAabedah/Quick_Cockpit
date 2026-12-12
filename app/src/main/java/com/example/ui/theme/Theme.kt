@@ -108,8 +108,8 @@ data class CockpitDesignTokens(
     val metricAccentAlpha: Float = 0.16f,
     val separatorThickness: Dp = 1.dp,
     val separatorAlpha: Float = 0.24f,
-    val dialTrackAlpha: Float = 0.22f,
-    val dialGlowAlpha: Float = 0.12f
+    val dialTrackAlpha: Float = 0.48f,
+    val dialGlowAlpha: Float = 0.25f
 )
 
 fun cockpitDesignTokensFor(profile: CockpitDesignProfile): CockpitDesignTokens = when (profile) {
@@ -123,7 +123,7 @@ fun cockpitDesignTokensFor(profile: CockpitDesignProfile): CockpitDesignTokens =
         iconContainerSize = 38.dp, iconContainerRadius = 11.dp,
         iconContainerFillAlpha = 0.14f, iconContainerBorderAlpha = 0.30f,
         metricPanelRadius = 12.dp, metricPanelFillAlpha = 0.70f,
-        metricAccentAlpha = 0.18f, dialTrackAlpha = 0.22f, dialGlowAlpha = 0.16f
+        metricAccentAlpha = 0.18f, dialTrackAlpha = 0.48f, dialGlowAlpha = 0.25f
     )
     CockpitDesignProfile.OBSIDIAN_SPORT -> CockpitDesignTokens(
         shapeExtraSmall = 2.dp, shapeSmall = 5.dp, shapeMedium = 8.dp,
@@ -143,7 +143,7 @@ fun cockpitDesignTokensFor(profile: CockpitDesignProfile): CockpitDesignTokens =
         metricPanelRadius = 5.dp, metricPanelFillAlpha = 0.64f,
         metricPanelBorderAlpha = 0.42f, metricAccentAlpha = 0.20f,
         separatorThickness = 1.2.dp, separatorAlpha = 0.32f,
-        dialTrackAlpha = 0.27f, dialGlowAlpha = 0.20f
+        dialTrackAlpha = 0.52f, dialGlowAlpha = 0.30f
     )
     CockpitDesignProfile.CHAMPAGNE_TITANIUM -> CockpitDesignTokens(
         shapeExtraSmall = 5.dp, shapeSmall = 8.dp, shapeMedium = 12.dp,
@@ -165,7 +165,7 @@ fun cockpitDesignTokensFor(profile: CockpitDesignProfile): CockpitDesignTokens =
         metricPanelRadius = 12.dp, metricPanelFillAlpha = 0.76f,
         metricPanelBorderAlpha = 0.38f, metricAccentAlpha = 0.14f,
         separatorThickness = 1.dp, separatorAlpha = 0.30f,
-        dialTrackAlpha = 0.20f, dialGlowAlpha = 0.10f
+        dialTrackAlpha = 0.44f, dialGlowAlpha = 0.18f
     )
     CockpitDesignProfile.DAYLIGHT_SILVER -> CockpitDesignTokens(
         shapeExtraSmall = 6.dp, shapeSmall = 9.dp, shapeMedium = 12.dp,
@@ -190,7 +190,7 @@ fun cockpitDesignTokensFor(profile: CockpitDesignProfile): CockpitDesignTokens =
         iconContainerBorderAlpha = 0.24f, metricPanelRadius = 10.dp,
         metricPanelFillAlpha = 0.90f, metricPanelBorderAlpha = 0.28f,
         metricAccentAlpha = 0.10f, separatorThickness = 1.dp,
-        separatorAlpha = 0.22f, dialTrackAlpha = 0.18f, dialGlowAlpha = 0.06f
+        separatorAlpha = 0.22f, dialTrackAlpha = 0.45f, dialGlowAlpha = 0.10f
     )
 }
 

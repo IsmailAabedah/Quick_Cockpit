@@ -207,6 +207,7 @@ fun DashboardScreen(
                 }
             }
         }
+    }
 }
 
 private fun engineStatusLabel(vehicle: VehicleState, strings: CockpitStrings): Pair<String, Color> {

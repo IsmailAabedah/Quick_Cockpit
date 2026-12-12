@@ -1,5 +1,7 @@
 package com.example.ui.screens
 
+import com.example.ui.components.CockpitIconContainer
+
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
@@ -52,6 +54,8 @@ import com.example.model.SpeedUnit
 import com.example.model.VehicleState
 import com.example.model.WeatherState
 import com.example.ui.strings.CockpitStrings
+import com.example.ui.theme.CockpitDesignProfile
+import com.example.ui.theme.LocalCockpitThemeSpec
 import com.example.ui.theme.DigitalSpeedFontFamily
 import com.example.ui.theme.NumeralFormatter
 import kotlinx.coroutines.delay
@@ -94,19 +98,26 @@ fun ScreensaverOverlay(
     val showVehicle = settings.screensaverShowVehicleInfo && !isMinimal
     val showMedia = settings.screensaverShowMediaInfo && !isMinimal && mediaState.title.isNotBlank()
     val showWeather = settings.screensaverShowWeatherInfo && settings.showWeatherCard && weather.temperatureC != null
+    val profile = LocalCockpitThemeSpec.current.designProfile
+    val (screensaverBase, screensaverMid) = when (profile) {
+        CockpitDesignProfile.MIDNIGHT_LUXURY -> Color(0xFF02060C) to Color(0xFF0B1523)
+        CockpitDesignProfile.OBSIDIAN_SPORT -> Color(0xFF080607) to Color(0xFF210D12)
+        CockpitDesignProfile.CHAMPAGNE_TITANIUM -> Color(0xFF110D08) to Color(0xFF2A2115)
+        CockpitDesignProfile.DAYLIGHT_SILVER -> Color(0xFF071019) to Color(0xFF182A35)
+    }
 
     BoxWithConstraints(
         modifier = modifier
             .fillMaxSize()
             // The glow's center is intentionally translucent; paint an opaque base first
             // so the launcher underneath can never bleed through the screensaver.
-            .background(Color(0xFF02060C))
+            .background(screensaverBase)
             .background(
                 Brush.radialGradient(
                     colors = listOf(
                         MaterialTheme.colorScheme.primary.copy(alpha = glow),
-                        Color(0xFF0B1523),
-                        Color(0xFF02060C)
+                        screensaverMid,
+                        screensaverBase
                     )
                 )
             )
@@ -127,14 +138,11 @@ fun ScreensaverOverlay(
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Box(
-                        modifier = Modifier
-                            .size(30.dp)
-                            .clip(MaterialTheme.shapes.extraSmall)
-                            .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.16f))
-                            .border(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = glow + 0.12f), MaterialTheme.shapes.extraSmall)
-                            .testTag("screensaver_brand_icon"),
-                        contentAlignment = Alignment.Center
+                    CockpitIconContainer(
+                        containerSize = 30.dp,
+                        highlighted = true,
+                        contentPadding = 6.dp,
+                        modifier = Modifier.testTag("screensaver_brand_icon")
                     ) {
                         Icon(Icons.Filled.DirectionsCar, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(17.dp))
                     }
@@ -323,7 +331,12 @@ fun ScreensaverOverlay(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(9.dp)
                 ) {
-                    Icon(Icons.Filled.MusicNote, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(19.dp))
+                    CockpitIconContainer(
+                        containerSize = 30.dp,
+                        contentPadding = 6.dp
+                    ) {
+                        Icon(Icons.Filled.MusicNote, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(18.dp))
+                    }
                     Column(modifier = Modifier.weight(1f)) {
                         Text(mediaState.title, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         if (mediaState.artist.isNotBlank()) {

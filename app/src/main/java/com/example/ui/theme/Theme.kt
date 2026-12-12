@@ -12,6 +12,7 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.example.model.AppLanguage
@@ -38,36 +39,165 @@ data class CockpitThemeSpec(
 
 val LocalCockpitThemeSpec = staticCompositionLocalOf { CockpitThemeSpec() }
 
-private fun cockpitShapes(profile: CockpitDesignProfile) = when (profile) {
-    CockpitDesignProfile.MIDNIGHT_LUXURY -> Shapes(
-        extraSmall = RoundedCornerShape(8.dp),
-        small = RoundedCornerShape(11.dp),
-        medium = RoundedCornerShape(15.dp),
-        large = RoundedCornerShape(19.dp),
-        extraLarge = RoundedCornerShape(23.dp)
+
+enum class CockpitCardGradientAxis { VERTICAL, HORIZONTAL }
+
+/**
+ * Single source of truth for profile-specific geometry and surface treatment.
+ * Keep values lightweight and density-aware: they are consumed by shared Compose
+ * primitives and later dashboard compositions, not by a runtime styling engine.
+ */
+@Immutable
+data class CockpitDesignTokens(
+    val shapeExtraSmall: Dp = 6.dp,
+    val shapeSmall: Dp = 9.dp,
+    val shapeMedium: Dp = 12.dp,
+    val shapeLarge: Dp = 15.dp,
+    val shapeExtraLarge: Dp = 18.dp,
+    val cardGradientAxis: CockpitCardGradientAxis = CockpitCardGradientAxis.VERTICAL,
+    val cardBorderWidth: Dp = 1.dp,
+    val cardBorderAlphaDark: Float = 0.60f,
+    val cardBorderAlphaLight: Float = 0.72f,
+    val cardHighlightBorderAlpha: Float = 0.70f,
+    val cardAccentBorderAlpha: Float = 0.40f,
+    val cardGlowAlphaDark: Float = 0.04f,
+    val cardGlowAlphaLight: Float = 0.02f,
+    val cardHighlightGlowAlpha: Float = 0.16f,
+    val cardGradientStartAlphaDark: Float = 0.98f,
+    val cardGradientStartAlphaLight: Float = 0.995f,
+    val cardGradientMiddleAlphaDark: Float = 0.94f,
+    val cardGradientMiddleAlphaLight: Float = 0.985f,
+    val cardGradientMiddleStop: Float = 0.56f,
+    val cardGradientEndAlphaDark: Float = 0.58f,
+    val cardGradientEndAlphaLight: Float = 0.34f,
+    val cardHorizontalMiddleAlpha: Float = 0.78f,
+    val cardTopSheenAlphaDark: Float = 0.14f,
+    val cardTopSheenAlphaLight: Float = 0.50f,
+    val cardSheenInset: Dp = 16.dp,
+    val cardSheenStroke: Dp = 1.5.dp,
+    val cardAccentStripeStroke: Dp = 3.dp,
+    val cardAccentStripeLength: Float = 0.20f,
+    val cardHighlightStripeAlpha: Float = 0.56f,
+    val sectionMarkerWidth: Dp = 3.dp,
+    val sectionMarkerHeight: Dp = 14.dp,
+    val sectionMarkerRadius: Dp = 2.dp,
+    val sectionHeaderGap: Dp = 6.dp,
+    val headerBadgeRadius: Dp = 8.dp,
+    val headerBadgeFillAlpha: Float = 0.14f,
+    val headerBadgeBorderAlpha: Float = 0.35f,
+    val controlHeight: Dp = 38.dp,
+    val controlHorizontalPadding: Dp = 12.dp,
+    val controlSelectedFillAlpha: Float = 0.20f,
+    val controlSelectedBorderAlpha: Float = 0.82f,
+    val controlIdleFillAlpha: Float = 0.85f,
+    val controlIdleBorderAlpha: Float = 0.52f,
+    val statusPillFillAlpha: Float = 0.15f,
+    val statusPillBorderAlpha: Float = 0.42f,
+    val iconContainerSize: Dp = 36.dp,
+    val iconContainerRadius: Dp = 10.dp,
+    val iconContainerFillAlpha: Float = 0.12f,
+    val iconContainerBorderAlpha: Float = 0.28f,
+    val metricPanelRadius: Dp = 10.dp,
+    val metricPanelFillAlpha: Float = 0.72f,
+    val metricPanelBorderAlpha: Float = 0.34f,
+    val metricAccentAlpha: Float = 0.16f,
+    val separatorThickness: Dp = 1.dp,
+    val separatorAlpha: Float = 0.24f,
+    val dialTrackAlpha: Float = 0.22f,
+    val dialGlowAlpha: Float = 0.12f
+)
+
+fun cockpitDesignTokensFor(profile: CockpitDesignProfile): CockpitDesignTokens = when (profile) {
+    CockpitDesignProfile.MIDNIGHT_LUXURY -> CockpitDesignTokens(
+        shapeExtraSmall = 8.dp, shapeSmall = 11.dp, shapeMedium = 15.dp,
+        shapeLarge = 19.dp, shapeExtraLarge = 23.dp,
+        cardGlowAlphaDark = 0.055f, cardGlowAlphaLight = 0.035f,
+        cardTopSheenAlphaDark = 0.14f, cardTopSheenAlphaLight = 0.50f,
+        sectionMarkerWidth = 3.dp, sectionMarkerHeight = 14.dp,
+        sectionMarkerRadius = 2.dp, headerBadgeRadius = 8.dp,
+        iconContainerSize = 38.dp, iconContainerRadius = 11.dp,
+        iconContainerFillAlpha = 0.14f, iconContainerBorderAlpha = 0.30f,
+        metricPanelRadius = 12.dp, metricPanelFillAlpha = 0.70f,
+        metricAccentAlpha = 0.18f, dialTrackAlpha = 0.22f, dialGlowAlpha = 0.16f
     )
-    CockpitDesignProfile.OBSIDIAN_SPORT -> Shapes(
-        extraSmall = RoundedCornerShape(2.dp),
-        small = RoundedCornerShape(5.dp),
-        medium = RoundedCornerShape(8.dp),
-        large = RoundedCornerShape(11.dp),
-        extraLarge = RoundedCornerShape(14.dp)
+    CockpitDesignProfile.OBSIDIAN_SPORT -> CockpitDesignTokens(
+        shapeExtraSmall = 2.dp, shapeSmall = 5.dp, shapeMedium = 8.dp,
+        shapeLarge = 11.dp, shapeExtraLarge = 14.dp,
+        cardGradientAxis = CockpitCardGradientAxis.HORIZONTAL,
+        cardBorderAlphaDark = 0.66f, cardBorderAlphaLight = 0.78f,
+        cardAccentBorderAlpha = 0.36f, cardGlowAlphaDark = 0.025f,
+        cardGlowAlphaLight = 0.020f, cardHorizontalMiddleAlpha = 0.78f,
+        cardAccentStripeStroke = 3.dp, cardAccentStripeLength = 0.20f,
+        sectionMarkerWidth = 5.dp, sectionMarkerHeight = 10.dp,
+        sectionMarkerRadius = 1.dp, sectionHeaderGap = 6.dp,
+        headerBadgeRadius = 3.dp, controlHeight = 36.dp,
+        controlHorizontalPadding = 10.dp, controlSelectedFillAlpha = 0.24f,
+        controlSelectedBorderAlpha = 0.88f, statusPillFillAlpha = 0.13f,
+        iconContainerSize = 34.dp, iconContainerRadius = 4.dp,
+        iconContainerFillAlpha = 0.10f, iconContainerBorderAlpha = 0.38f,
+        metricPanelRadius = 5.dp, metricPanelFillAlpha = 0.64f,
+        metricPanelBorderAlpha = 0.42f, metricAccentAlpha = 0.20f,
+        separatorThickness = 1.2.dp, separatorAlpha = 0.32f,
+        dialTrackAlpha = 0.27f, dialGlowAlpha = 0.20f
     )
-    CockpitDesignProfile.CHAMPAGNE_TITANIUM -> Shapes(
-        extraSmall = RoundedCornerShape(5.dp),
-        small = RoundedCornerShape(8.dp),
-        medium = RoundedCornerShape(12.dp),
-        large = RoundedCornerShape(16.dp),
-        extraLarge = RoundedCornerShape(20.dp)
+    CockpitDesignProfile.CHAMPAGNE_TITANIUM -> CockpitDesignTokens(
+        shapeExtraSmall = 5.dp, shapeSmall = 8.dp, shapeMedium = 12.dp,
+        shapeLarge = 16.dp, shapeExtraLarge = 20.dp,
+        cardBorderAlphaDark = 0.64f, cardBorderAlphaLight = 0.76f,
+        cardAccentBorderAlpha = 0.42f, cardGlowAlphaDark = 0.045f,
+        cardGlowAlphaLight = 0.035f, cardGradientStartAlphaDark = 0.99f,
+        cardGradientMiddleAlphaDark = 0.60f, cardGradientMiddleStop = 0.56f,
+        cardGradientEndAlphaDark = 0.98f, cardGradientEndAlphaLight = 0.96f,
+        cardTopSheenAlphaDark = 0.32f, cardTopSheenAlphaLight = 0.42f,
+        cardSheenInset = 12.dp, cardSheenStroke = 1.2.dp,
+        sectionMarkerWidth = 2.dp, sectionMarkerHeight = 18.dp,
+        sectionMarkerRadius = 2.dp, headerBadgeRadius = 6.dp,
+        headerBadgeFillAlpha = 0.16f, headerBadgeBorderAlpha = 0.38f,
+        controlHeight = 40.dp, controlHorizontalPadding = 13.dp,
+        iconContainerSize = 38.dp, iconContainerRadius = 10.dp,
+        iconContainerFillAlpha = 0.15f, iconContainerBorderAlpha = 0.34f,
+        metricPanelRadius = 12.dp, metricPanelFillAlpha = 0.76f,
+        metricPanelBorderAlpha = 0.38f, metricAccentAlpha = 0.14f,
+        separatorThickness = 1.dp, separatorAlpha = 0.30f,
+        dialTrackAlpha = 0.20f, dialGlowAlpha = 0.10f
     )
-    CockpitDesignProfile.DAYLIGHT_SILVER -> Shapes(
-        extraSmall = RoundedCornerShape(6.dp),
-        small = RoundedCornerShape(9.dp),
-        medium = RoundedCornerShape(12.dp),
-        large = RoundedCornerShape(15.dp),
-        extraLarge = RoundedCornerShape(18.dp)
+    CockpitDesignProfile.DAYLIGHT_SILVER -> CockpitDesignTokens(
+        shapeExtraSmall = 6.dp, shapeSmall = 9.dp, shapeMedium = 12.dp,
+        shapeLarge = 15.dp, shapeExtraLarge = 18.dp,
+        cardBorderAlphaDark = 0.58f, cardBorderAlphaLight = 0.76f,
+        cardAccentBorderAlpha = 0.34f, cardGlowAlphaDark = 0.012f,
+        cardGlowAlphaLight = 0.010f, cardGradientStartAlphaDark = 1f,
+        cardGradientStartAlphaLight = 1f, cardGradientMiddleAlphaDark = 0.985f,
+        cardGradientMiddleAlphaLight = 0.99f, cardGradientEndAlphaDark = 0.28f,
+        cardGradientEndAlphaLight = 0.28f, cardTopSheenAlphaDark = 0.08f,
+        cardTopSheenAlphaLight = 0.30f, cardSheenInset = 10.dp,
+        cardSheenStroke = 1.dp, sectionMarkerWidth = 2.dp,
+        sectionMarkerHeight = 16.dp, sectionMarkerRadius = 2.dp,
+        headerBadgeRadius = 5.dp, headerBadgeFillAlpha = 0.12f,
+        headerBadgeBorderAlpha = 0.30f, controlHeight = 38.dp,
+        controlHorizontalPadding = 12.dp, controlSelectedFillAlpha = 0.16f,
+        controlSelectedBorderAlpha = 0.72f, controlIdleFillAlpha = 0.96f,
+        controlIdleBorderAlpha = 0.60f, statusPillFillAlpha = 0.12f,
+        statusPillBorderAlpha = 0.34f, iconContainerSize = 36.dp,
+        iconContainerRadius = 9.dp, iconContainerFillAlpha = 0.08f,
+        iconContainerBorderAlpha = 0.24f, metricPanelRadius = 10.dp,
+        metricPanelFillAlpha = 0.90f, metricPanelBorderAlpha = 0.28f,
+        metricAccentAlpha = 0.10f, separatorThickness = 1.dp,
+        separatorAlpha = 0.22f, dialTrackAlpha = 0.18f, dialGlowAlpha = 0.06f
     )
 }
+
+val LocalCockpitDesignTokens = staticCompositionLocalOf {
+    cockpitDesignTokensFor(CockpitDesignProfile.MIDNIGHT_LUXURY)
+}
+
+private fun cockpitShapes(tokens: CockpitDesignTokens) = Shapes(
+    extraSmall = RoundedCornerShape(tokens.shapeExtraSmall),
+    small = RoundedCornerShape(tokens.shapeSmall),
+    medium = RoundedCornerShape(tokens.shapeMedium),
+    large = RoundedCornerShape(tokens.shapeLarge),
+    extraLarge = RoundedCornerShape(tokens.shapeExtraLarge)
+)
 
 private fun designProfileFor(palette: ThemePalette): CockpitDesignProfile = when (palette.toAvailableThemePalette()) {
     ThemePalette.MIDNIGHT_LUXURY, ThemePalette.CUSTOM_ACCENT, ThemePalette.ROYAL_SAPPHIRE ->
@@ -126,16 +256,18 @@ fun QuickCockpitTheme(
     }
 
     val dir = if (settings.language == AppLanguage.EN) LayoutDirection.Ltr else LayoutDirection.Rtl
-    val typography = buildCockpitTypography(settings.language, settings.fontScale)
+    val designTokens = cockpitDesignTokensFor(themeSpec.designProfile)
+    val typography = buildCockpitTypography(settings.language, settings.fontScale, themeSpec.designProfile)
 
     CompositionLocalProvider(
         LocalLayoutDirection provides dir,
-        LocalCockpitThemeSpec provides themeSpec
+        LocalCockpitThemeSpec provides themeSpec,
+        LocalCockpitDesignTokens provides designTokens
     ) {
         MaterialTheme(
             colorScheme = colorScheme,
             typography = typography,
-            shapes = cockpitShapes(themeSpec.designProfile),
+            shapes = cockpitShapes(designTokens),
             content = content
         )
     }

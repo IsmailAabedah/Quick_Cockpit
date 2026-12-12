@@ -10,7 +10,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.test.assertDoesNotExist
+import androidx.compose.ui.test.fetchSemanticsNodes
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
@@ -95,7 +95,12 @@ class VehicleAlertCenterLayoutTest {
                 "vehicle_alert_message",
                 useUnmergedTree = true
             ).assertIsDisplayed()
-            composeTestRule.onNodeWithText("خطر عاجل").assertDoesNotExist()
+            assertTrue(
+                "Severity label text must not be rendered above the alert message.",
+                composeTestRule.onAllNodesWithText("خطر عاجل", useUnmergedTree = true)
+                    .fetchSemanticsNodes()
+                    .isEmpty()
+            )
         }
     }
 

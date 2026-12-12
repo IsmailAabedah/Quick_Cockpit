@@ -18,7 +18,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AirlineSeatReclineNormal
 import androidx.compose.material.icons.filled.DirectionsCar
@@ -161,10 +160,11 @@ fun DashboardScreen(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clip(RoundedCornerShape(12.dp))
+                            .clip(MaterialTheme.shapes.small)
                             .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.16f))
-                            .border(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.45f), RoundedCornerShape(12.dp))
-                            .padding(horizontal = 10.dp, vertical = 4.dp),
+                            .border(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.45f), MaterialTheme.shapes.small)
+                            .padding(horizontal = 10.dp, vertical = 4.dp)
+                            .testTag("dashboard_layout_preview_banner"),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
@@ -326,7 +326,7 @@ private fun LuxuryCockpitLayout(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(10.dp))
+                        .clip(MaterialTheme.shapes.small)
                         .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.42f))
                         .clickable { onNavigate(CockpitRoute.VEHICLE_DETAILS) }
                         .padding(horizontal = 8.dp, vertical = 5.dp),
@@ -386,7 +386,7 @@ private fun LuxuryCockpitLayout(
                         modifier = Modifier
                             .weight(1f)
                             .fillMaxWidth()
-                            .clip(RoundedCornerShape(12.dp))
+                            .clip(MaterialTheme.shapes.small)
                     )
                     if (settings.homeShowSensors) {
                         Row(
@@ -512,9 +512,9 @@ private fun LuxuryCockpitLayout(
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(if (compact) 34.dp else 38.dp)
-                        .clip(RoundedCornerShape(10.dp))
+                        .clip(MaterialTheme.shapes.small)
                         .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.38f))
-                        .border(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.42f), RoundedCornerShape(10.dp))
+                        .border(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.42f), MaterialTheme.shapes.small)
                         .clickable { onNavigate(CockpitRoute.TRIP_MAINTENANCE) }
                         .padding(horizontal = 8.dp),
                     verticalAlignment = Alignment.CenterVertically,
@@ -1191,9 +1191,9 @@ private fun CompactVehicleStatusChip(
 ) {
     Row(
         modifier = modifier
-            .clip(RoundedCornerShape(10.dp))
+            .clip(MaterialTheme.shapes.small)
             .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f))
-            .border(1.dp, valueColor.copy(alpha = 0.35f), RoundedCornerShape(10.dp))
+            .border(1.dp, valueColor.copy(alpha = 0.35f), MaterialTheme.shapes.small)
             .padding(horizontal = 7.dp, vertical = 5.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(5.dp)
@@ -1232,7 +1232,7 @@ private fun MetricTile(
     val compact = LocalCockpitMetrics.current.isCompactHeadUnit
     Row(
         modifier = modifier
-            .clip(RoundedCornerShape(12.dp))
+            .clip(MaterialTheme.shapes.small)
             .background(
                 Brush.verticalGradient(
                     listOf(
@@ -1241,7 +1241,7 @@ private fun MetricTile(
                     )
                 )
             )
-            .border(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f), RoundedCornerShape(12.dp))
+            .border(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f), MaterialTheme.shapes.small)
             .padding(horizontal = if (compact) 8.dp else 10.dp, vertical = if (compact) 6.dp else 8.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(6.dp)
@@ -1313,9 +1313,9 @@ private fun TpmsCell(w: TpmsWheelState, settings: LauncherSettings, strings: Coc
     }
     Row(
         modifier = modifier
-            .clip(RoundedCornerShape(10.dp))
+            .clip(MaterialTheme.shapes.small)
             .background(bg)
-            .border(1.dp, condColor.copy(alpha = 0.35f), RoundedCornerShape(10.dp))
+            .border(1.dp, condColor.copy(alpha = 0.35f), MaterialTheme.shapes.small)
             .padding(horizontal = 8.dp, vertical = 5.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically

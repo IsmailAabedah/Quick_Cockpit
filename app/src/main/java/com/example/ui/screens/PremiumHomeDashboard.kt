@@ -23,7 +23,6 @@ import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AirlineSeatReclineNormal
 import androidx.compose.material.icons.filled.DirectionsCar
@@ -384,7 +383,7 @@ private fun VehicleHomeTile(
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(8.dp))
+                    .clip(MaterialTheme.shapes.extraSmall)
                     .clickable { onNavigate(CockpitRoute.VEHICLE_DETAILS) }
             ) {
                 CockpitSectionHeader(
@@ -425,7 +424,7 @@ private fun VehicleHomeTile(
                 modifier = Modifier
                     .weight(1f)
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(10.dp))
+                    .clip(MaterialTheme.shapes.small)
             )
         }
     }
@@ -477,13 +476,13 @@ private fun NavigationHomeTile(
                         contentScale = ContentScale.Fit,
                         modifier = Modifier
                             .size(42.dp)
-                            .clip(RoundedCornerShape(12.dp))
+                            .clip(MaterialTheme.shapes.small)
                     )
                 } else {
                     Box(
                         modifier = Modifier
                             .size(42.dp)
-                            .clip(RoundedCornerShape(12.dp))
+                            .clip(MaterialTheme.shapes.small)
                             .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.16f)),
                         contentAlignment = Alignment.Center
                     ) {
@@ -646,7 +645,7 @@ private fun SensorStatusRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(9.dp))
+            .clip(MaterialTheme.shapes.extraSmall)
             .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.34f))
             .padding(horizontal = 7.dp, vertical = 5.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -803,7 +802,7 @@ private fun NavigationTripHomeTile(
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(if (compact) 30.dp else 44.dp)
-                    .clip(RoundedCornerShape(9.dp))
+                    .clip(MaterialTheme.shapes.extraSmall)
                     .clickable { onLaunchNav() }
                     .padding(horizontal = 2.dp, vertical = if (compact) 0.dp else 1.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -815,13 +814,13 @@ private fun NavigationTripHomeTile(
                         bitmap = icon.asImageBitmap(),
                         contentDescription = preferredNavApp?.label,
                         contentScale = ContentScale.Fit,
-                        modifier = Modifier.size(iconBoxSize).clip(RoundedCornerShape(9.dp))
+                        modifier = Modifier.size(iconBoxSize).clip(MaterialTheme.shapes.extraSmall)
                     )
                 } else {
                     Box(
                         modifier = Modifier
                             .size(iconBoxSize)
-                            .clip(RoundedCornerShape(9.dp))
+                            .clip(MaterialTheme.shapes.extraSmall)
                             .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.16f)),
                         contentAlignment = Alignment.Center
                     ) {
@@ -949,7 +948,7 @@ private fun CompactTripMetric(
 ) {
     Column(
         modifier = modifier
-            .clip(RoundedCornerShape(9.dp))
+            .clip(MaterialTheme.shapes.extraSmall)
             .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.38f))
             .padding(horizontal = 5.dp, vertical = if (compact) 2.dp else 3.dp)
             .testTag(semanticTag),
@@ -997,7 +996,7 @@ private fun TripFooterMetric(
 ) {
     Column(
         modifier = modifier
-            .clip(RoundedCornerShape(9.dp))
+            .clip(MaterialTheme.shapes.extraSmall)
             .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.38f))
             .padding(horizontal = 7.dp, vertical = 4.dp),
         verticalArrangement = Arrangement.Center
@@ -1016,7 +1015,7 @@ private fun TripMetric(
 ) {
     Column(
         modifier = modifier
-            .clip(RoundedCornerShape(10.dp))
+            .clip(MaterialTheme.shapes.small)
             .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.42f))
             .padding(horizontal = 7.dp, vertical = 6.dp),
         horizontalAlignment = Alignment.Start,

@@ -1,0 +1,167 @@
+package com.example
+
+import androidx.activity.compose.setContent
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.size
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.unit.dp
+import com.example.model.AppLanguage
+import com.example.model.DashboardLayoutType
+import com.example.model.DayNightMode
+import com.example.model.LauncherSettings
+import com.example.model.MediaState
+import com.example.model.ThemePalette
+import com.example.model.VehicleState
+import com.example.model.LiveTripMetrics
+import com.example.ui.components.CockpitViewportMetrics
+import com.example.ui.components.LocalCockpitMetrics
+import com.example.ui.screens.DashboardScreen
+import com.example.ui.strings.LocalizedStrings
+import com.example.ui.theme.QuickCockpitTheme
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows
+import org.robolectric.annotation.Config
+import android.os.Looper
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [36], qualifiers = "land-hdpi-952x600")
+class DashboardThemeIntegrationTest {
+
+    @get:Rule
+    val composeTestRule = createAndroidComposeRule<MainActivity>()
+
+    private val palettes = listOf(
+        ThemePalette.MIDNIGHT_LUXURY,
+        ThemePalette.OBSIDIAN_SPORT,
+        ThemePalette.CHAMPAGNE_TITANIUM,
+        ThemePalette.DAYLIGHT_SILVER
+    )
+
+    private val layouts = listOf(
+        DashboardLayoutType.LUXURY_COCKPIT,
+        DashboardLayoutType.SPORT_DIGITAL,
+        DashboardLayoutType.CLASSIC_AUTOMOTIVE,
+        DashboardLayoutType.MINIMAL_DRIVE,
+        DashboardLayoutType.INFORMATION_TRIP,
+        DashboardLayoutType.WIDE_MEDIA
+    )
+
+    private fun navigationTag(layout: DashboardLayoutType): String = when (layout) {
+        DashboardLayoutType.LUXURY_COCKPIT,
+        DashboardLayoutType.SPORT_DIGITAL,
+        DashboardLayoutType.INFORMATION_TRIP -> "theme_nav_card"
+        DashboardLayoutType.CLASSIC_AUTOMOTIVE -> "classic_nav_button"
+        DashboardLayoutType.MINIMAL_DRIVE -> "minimal_nav_button"
+        DashboardLayoutType.WIDE_MEDIA -> "wide_nav_button"
+    }
+
+    private fun includesSpeedTile(layout: DashboardLayoutType): Boolean =
+        layout !in setOf(DashboardLayoutType.INFORMATION_TRIP, DashboardLayoutType.WIDE_MEDIA)
+
+    @Test
+    fun sixDashboardPresetsRenderAcrossAllFourThemes() {
+        val initial = LauncherSettings(
+            language = AppLanguage.AR,
+            dayNightMode = DayNightMode.DAY,
+            layout = DashboardLayoutType.LUXURY_COCKPIT
+        )
+        val settingsState = mutableStateOf(initial)
+        val previewState = mutableStateOf<DashboardLayoutType?>(null)
+
+        composeTestRule.activity.setContent {
+            val settings = settingsState.value
+            QuickCockpitTheme(settings = settings) {
+                CompositionLocalProvider(
+                    LocalCockpitMetrics provides CockpitViewportMetrics(
+                        widthDp = 634f,
+                        heightDp = 400f
+                    )
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(width = 634.dp, height = 400.dp)
+                            .testTag("dashboard_theme_test_viewport")
+                    ) {
+                        DashboardScreen(
+                            vehicleState = VehicleState(),
+                            mediaState = MediaState(),
+                            liveTrip = LiveTripMetrics(),
+                            settings = settings,
+                            previewLayout = previewState.value,
+                            strings = LocalizedStrings.get(AppLanguage.AR),
+                            loadAppIcon = { _, _ -> null },
+                            onApplyPreview = {},
+                            onCancelPreview = {},
+                            onSelectMediaSource = {},
+                            onPlayPause = {},
+                            onNext = {},
+                            onPrev = {},
+                            onOpenFactoryMedia = {},
+                            onLaunchNav = {},
+                            onLaunchPhoneLink = {},
+                            onNavigate = {},
+                            modifier = Modifier.fillMaxSize()
+                        )
+                    }
+                }
+            }
+        }
+
+        palettes.forEach { palette ->
+            composeTestRule.runOnUiThread {
+                settingsState.value = initial.copy(palette = palette)
+                previewState.value = DashboardLayoutType.SPORT_DIGITAL
+            }
+            composeTestRule.waitUntil(timeoutMillis = 5_000L) {
+                Shadows.shadowOf(Looper.getMainLooper()).idle()
+                composeTestRule.onAllNodesWithTag("dashboard_layout_preview_banner")
+                    .fetchSemanticsNodes().isNotEmpty()
+            }
+            composeTestRule.onNodeWithTag("dashboard_layout_preview_banner").assertIsDisplayed()
+            composeTestRule.runOnUiThread { previewState.value = null }
+            composeTestRule.waitForIdle()
+
+            layouts.forEach { layout ->
+                composeTestRule.runOnUiThread {
+                    settingsState.value = initial.copy(palette = palette, layout = layout)
+                }
+                composeTestRule.waitUntil(timeoutMillis = 5_000L) {
+                    Shadows.shadowOf(Looper.getMainLooper()).idle()
+                    settingsState.value.palette == palette &&
+                        settingsState.value.layout == layout &&
+                        composeTestRule.onAllNodesWithTag("premium_home_module_grid")
+                            .fetchSemanticsNodes().isNotEmpty()
+                }
+                composeTestRule.waitForIdle()
+
+                composeTestRule.onNodeWithTag("dashboard_theme_test_viewport").assertIsDisplayed()
+                composeTestRule.onNodeWithTag("dashboard_home_viewport").assertIsDisplayed()
+                composeTestRule.onNodeWithTag("premium_home_module_grid").assertIsDisplayed()
+                composeTestRule.onNodeWithTag("dashboard_vehicle_tile").assertIsDisplayed()
+                composeTestRule.onNodeWithTag("media_card").assertIsDisplayed()
+                composeTestRule.onNodeWithTag(navigationTag(layout)).assertIsDisplayed()
+
+                if (includesSpeedTile(layout)) {
+                    composeTestRule.onNodeWithTag("dashboard_speed_tile").assertIsDisplayed()
+                } else {
+                    assertTrue(composeTestRule.onAllNodesWithTag("dashboard_speed_tile").fetchSemanticsNodes().isEmpty())
+                }
+                assertEquals(palette, settingsState.value.palette)
+                assertEquals(layout, settingsState.value.layout)
+            }
+        }
+    }
+}

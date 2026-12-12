@@ -1,6 +1,7 @@
 package com.example
 
 import android.os.Looper
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
@@ -71,6 +72,23 @@ class TripMaintenanceThemeIntegrationTest {
                         composeTestRule.onAllNodesWithTag(contentTag).fetchSemanticsNodes().isNotEmpty()
                     }
                     composeTestRule.onNodeWithTag(contentTag).assertIsDisplayed()
+                    when (index) {
+                        0 -> {
+                            composeTestRule.onAllNodesWithTag("trip_metric_tile").assertCountEquals(5)
+                        }
+                        1 -> {
+                            composeTestRule.onNodeWithTag("fuel_analytics_tab").performClick()
+                            composeTestRule.waitUntil(timeoutMillis = 5_000L) {
+                                Shadows.shadowOf(Looper.getMainLooper()).idle()
+                                composeTestRule.onAllNodesWithTag("fuel_analytics_total_cost")
+                                    .fetchSemanticsNodes().isNotEmpty()
+                            }
+                            composeTestRule.onNodeWithTag("fuel_analytics_total_cost").assertIsDisplayed()
+                            composeTestRule.onNodeWithTag("fuel_analytics_total_liters").assertIsDisplayed()
+                            composeTestRule.onNodeWithTag("fuel_analytics_avg_consumption").assertIsDisplayed()
+                            composeTestRule.onNodeWithTag("fuel_analytics_cost_per_km").assertIsDisplayed()
+                        }
+                    }
                 }
 
                 assertEquals(palette, viewModel.settings.value.palette)

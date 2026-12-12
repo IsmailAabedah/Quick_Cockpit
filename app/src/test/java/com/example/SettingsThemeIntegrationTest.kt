@@ -1,10 +1,12 @@
 package com.example
 
 import android.os.Looper
+import androidx.compose.ui.test.assertDoesNotExist
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.lifecycle.ViewModelProvider
@@ -18,6 +20,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows
 import org.robolectric.annotation.Config
+import java.util.Locale
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [36], qualifiers = "land-hdpi-952x600")
@@ -41,6 +44,50 @@ class SettingsThemeIntegrationTest {
         "settings_section_navigation-app",
         "settings_section_vehicle-odometer"
     )
+
+    @Test
+    fun themePickerExposesExactlyFourSelectableThemesWithoutCustomOrRetiredChoices() {
+        val viewModel = ViewModelProvider(composeTestRule.activity)[CockpitViewModel::class.java]
+        val defaultSettings = LauncherSettings()
+
+        try {
+            composeTestRule.runOnUiThread {
+                viewModel.dismissScreensaver()
+                viewModel.updateSettings { it.copy(language = AppLanguage.AR) }
+            }
+            composeTestRule.waitForIdle()
+            composeTestRule.onNodeWithTag("nav_settings").performClick()
+            composeTestRule.waitUntil(timeoutMillis = 5_000L) {
+                Shadows.shadowOf(Looper.getMainLooper()).idle()
+                viewModel.currentRoute.value == CockpitRoute.SETTINGS &&
+                    composeTestRule.onAllNodesWithTag("settings_search_input").fetchSemanticsNodes().isNotEmpty()
+            }
+
+            composeTestRule.onNodeWithTag("settings_cat_0").performScrollTo().performClick()
+            val selectableTags = palettes.map { "theme_palette_${it.name.lowercase(Locale.ROOT)}" }
+            composeTestRule.waitUntil(timeoutMillis = 5_000L) {
+                Shadows.shadowOf(Looper.getMainLooper()).idle()
+                selectableTags.all { tag ->
+                    composeTestRule.onAllNodesWithTag(tag).fetchSemanticsNodes().isNotEmpty()
+                }
+            }
+
+            selectableTags.forEach { tag ->
+                assertEquals(1, composeTestRule.onAllNodesWithTag(tag).fetchSemanticsNodes().size)
+            }
+            composeTestRule.onNodeWithText("لون مخصص ضمن هوية Midnight").assertDoesNotExist()
+            composeTestRule.onNodeWithText("ياقوت ملكي").assertDoesNotExist()
+            composeTestRule.onNodeWithText("كربون كهرماني").assertDoesNotExist()
+            composeTestRule.onNodeWithText("زمردي").assertDoesNotExist()
+        } finally {
+            composeTestRule.runOnUiThread { viewModel.updateSettings { defaultSettings } }
+            composeTestRule.waitUntil(timeoutMillis = 5_000L) {
+                Shadows.shadowOf(Looper.getMainLooper()).idle()
+                viewModel.settings.value.palette == defaultSettings.palette &&
+                    viewModel.settings.value.language == defaultSettings.language
+            }
+        }
+    }
 
     @Test
     fun settingsShellAndAllCategoriesRenderAcrossFourThemes() {

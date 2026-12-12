@@ -12,6 +12,7 @@ import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performImeAction
+import androidx.compose.ui.test.performTextClearance
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.unit.dp
 import com.example.model.AppCategory
@@ -149,6 +150,7 @@ class NavigationThemeIntegrationTest {
             composeTestRule.onNodeWithTag("nav_gps_settings_button")
                 .assertIsDisplayed()
                 .performClick()
+            composeTestRule.onNodeWithTag("nav_destination_search").performTextClearance()
             composeTestRule.onNodeWithTag("nav_destination_search").performTextInput("pharmacy")
             composeTestRule.onNodeWithTag("nav_destination_search").performImeAction()
             composeTestRule.onNodeWithTag("nav_saved_destination_home").assertIsDisplayed()

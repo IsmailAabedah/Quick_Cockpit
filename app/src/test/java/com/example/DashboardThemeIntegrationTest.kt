@@ -43,11 +43,13 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
 import android.os.Looper
 import android.view.ViewGroup
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [36], qualifiers = "land-hdpi-952x600")
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
 class DashboardThemeIntegrationTest {
 
     @get:Rule

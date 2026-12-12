@@ -4,13 +4,12 @@ import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.assertIsDisplayed
-import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.unit.dp
 import com.example.model.AppLanguage
 import com.example.model.DoorsState
@@ -100,6 +99,14 @@ class VehicleDetailsThemeIntegrationTest {
                 language = AppLanguage.AR,
                 palette = palette
             )
+            val notificationTarget = mutableStateOf<NotificationNavigationTarget?>(
+                NotificationNavigationTarget(
+                    requestId = 1L,
+                    route = CockpitRoute.VEHICLE_DETAILS,
+                    entityId = "tpms",
+                    subId = null
+                )
+            )
 
             composeTestRule.activity.setContent {
                 QuickCockpitTheme(settings = settings) {
@@ -111,7 +118,9 @@ class VehicleDetailsThemeIntegrationTest {
                                 vehicleState = vehicleState,
                                 settings = settings,
                                 strings = LocalizedStrings.get(AppLanguage.AR),
-                                onOpenFactoryCarSettings = {}
+                                onOpenFactoryCarSettings = {},
+                                notificationTarget = notificationTarget.value,
+                                onNotificationTargetConsumed = { notificationTarget.value = null }
                             )
                         }
                     }
@@ -126,12 +135,17 @@ class VehicleDetailsThemeIntegrationTest {
             composeTestRule.onNodeWithTag("hood_preview_toggle").assertIsDisplayed().performClick()
             composeTestRule.onNodeWithTag("reset_camera_btn").assertIsDisplayed().performClick()
 
-            composeTestRule.onNodeWithTag("vehicle_information_list")
-                .performScrollToNode(hasTestTag("vehicle_tpms_card"))
             composeTestRule.onNodeWithTag("vehicle_tpms_card").assertIsDisplayed()
 
-            composeTestRule.onNodeWithTag("vehicle_information_list")
-                .performScrollToNode(hasTestTag("vehicle_lighting_card"))
+            composeTestRule.runOnIdle {
+                notificationTarget.value = NotificationNavigationTarget(
+                    requestId = 2L,
+                    route = CockpitRoute.VEHICLE_DETAILS,
+                    entityId = "lighting",
+                    subId = null
+                )
+            }
+            composeTestRule.waitForIdle()
             composeTestRule.onNodeWithTag("vehicle_lighting_card").assertIsDisplayed()
         }
     }

@@ -62,6 +62,7 @@ import com.example.alerts.ArabicAudioClip
 import com.example.alerts.ArabicTtsStatus
 import com.example.model.AlertVoicePersona
 import com.example.model.AVAILABLE_THEME_PALETTES
+import com.example.model.toAvailableThemePalette
 import com.example.model.AnimationIntensity
 import com.example.model.AppLanguage
 import com.example.model.DashboardLayoutType
@@ -216,7 +217,7 @@ internal fun DisplayAppearanceSection(
                 AppLanguage.EN -> "Four distinct cockpit design identities"
                 AppLanguage.FA -> "چهار هویت طراحی مستقل"
             },
-            badge = paletteLabel(settings.palette, lang),
+            badge = paletteLabel(settings.palette.toAvailableThemePalette(), lang),
             icon = Icons.Filled.Palette,
             sectionKey = "display-palette"
         ) {
@@ -226,7 +227,7 @@ internal fun DisplayAppearanceSection(
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     rowPalettes.forEach { p ->
-                        val selected = settings.palette == p
+                        val selected = settings.palette.toAvailableThemePalette() == p
                         val swatch = paletteSwatchColor(p)
                         Row(
                             modifier = Modifier

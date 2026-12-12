@@ -242,7 +242,8 @@ internal fun DisplayAppearanceSection(
                                     shape = MaterialTheme.shapes.small
                                 )
                                 .clickable { onUpdateSettings { it.copy(palette = p) } }
-                                .padding(horizontal = 9.dp, vertical = 8.dp),
+                                .padding(horizontal = 9.dp, vertical = 8.dp)
+                                .testTag("theme_palette_${p.name.lowercase(Locale.ROOT)}"),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(7.dp)
                         ) {
@@ -267,73 +268,7 @@ internal fun DisplayAppearanceSection(
                 }
             }
 
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(MaterialTheme.shapes.small)
-                    .background(
-                        if (settings.palette == ThemePalette.CUSTOM_ACCENT) MaterialTheme.colorScheme.primary.copy(alpha = 0.14f)
-                        else MaterialTheme.colorScheme.surfaceContainerHigh
-                    )
-                    .border(
-                        1.dp,
-                        if (settings.palette == ThemePalette.CUSTOM_ACCENT) MaterialTheme.colorScheme.primary
-                        else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f),
-                        MaterialTheme.shapes.small
-                    )
-                    .clickable { onUpdateSettings { it.copy(palette = ThemePalette.CUSTOM_ACCENT) } }
-                    .padding(horizontal = 10.dp, vertical = 7.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                Box(
-                    modifier = Modifier.size(12.dp).clip(CircleShape).background(Color(settings.customAccentHex))
-                )
-                Text(
-                    text = when (lang) {
-                        AppLanguage.AR -> "لون مخصص ضمن هوية Midnight"
-                        AppLanguage.EN -> "Custom accent on Midnight design"
-                        AppLanguage.FA -> "رنگ دلخواه در طراحی Midnight"
-                    },
-                    style = MaterialTheme.typography.labelLarge,
-                    fontWeight = if (settings.palette == ThemePalette.CUSTOM_ACCENT) FontWeight.Bold else FontWeight.Medium,
-                    color = MaterialTheme.colorScheme.onSurface
-                )
-            }
 
-            if (settings.palette == ThemePalette.CUSTOM_ACCENT) {
-                SettingsItemDivider()
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        text = when (lang) {
-                            AppLanguage.AR -> "اللون المخصص:"
-                            AppLanguage.EN -> "Custom Accent:"
-                            AppLanguage.FA -> "رنگ دلخواه:"
-                        },
-                        style = MaterialTheme.typography.bodyMedium,
-                        fontWeight = FontWeight.SemiBold
-                    )
-                    listOf(0xFF38BDF8L, 0xFFEF4444L, 0xFF10B981L, 0xFFF59E0BL, 0xFFA855F7L, 0xFFEC4899L).forEach { hex ->
-                        val active = settings.customAccentHex == hex
-                        Box(
-                            modifier = Modifier
-                                .size(30.dp)
-                                .clip(CircleShape)
-                                .background(Color(hex))
-                                .border(
-                                    width = if (active) 2.5.dp else 1.dp,
-                                    color = if (active) Color.White else MaterialTheme.colorScheme.outline,
-                                    shape = CircleShape
-                                )
-                                .clickable { onUpdateSettings { it.copy(customAccentHex = hex) } }
-                        )
-                    }
-                }
-            }
         }
 
         // 3. Separated Day / Night Polarity Block
@@ -1462,4 +1397,3 @@ private fun mediaSourceLabel(s: MediaSourceType, lang: AppLanguage): String = wh
         MediaSourceType.UNKNOWN -> "نامشخص"
     }
 }
-

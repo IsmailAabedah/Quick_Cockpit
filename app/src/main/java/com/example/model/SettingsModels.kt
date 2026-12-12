@@ -32,11 +32,13 @@ val AVAILABLE_THEME_PALETTES: List<ThemePalette> = listOf(
 )
 
 /**
- * Maps retired palette identities to the closest supported visual family.
- * CUSTOM_ACCENT remains a color customization of the Midnight design language.
+ * Maps every retired palette identity, including the former custom-accent palette,
+ * to one of the four supported design families. Enum entries stay readable for
+ * settings and backup compatibility; they are not independently selectable themes.
  */
 fun ThemePalette.toAvailableThemePalette(): ThemePalette = when (this) {
-    ThemePalette.ROYAL_SAPPHIRE -> ThemePalette.MIDNIGHT_LUXURY
+    ThemePalette.ROYAL_SAPPHIRE,
+    ThemePalette.CUSTOM_ACCENT -> ThemePalette.MIDNIGHT_LUXURY
     ThemePalette.CARBON_AMBER -> ThemePalette.OBSIDIAN_SPORT
     ThemePalette.EMERALD_DRIVE -> ThemePalette.DAYLIGHT_SILVER
     else -> this

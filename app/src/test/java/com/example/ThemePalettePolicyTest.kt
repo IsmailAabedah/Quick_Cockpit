@@ -59,12 +59,24 @@ class ThemePalettePolicyTest {
     }
 
     @Test
-    fun customAccentRetainsMidnightDesignIdentity() {
+    fun formerCustomAccentSelectionMapsToMidnightWithoutCreatingAFifthTheme() {
+        assertEquals(
+            ThemePalette.MIDNIGHT_LUXURY,
+            ThemePalette.CUSTOM_ACCENT.toAvailableThemePalette()
+        )
+        assertEquals(
+            false,
+            AVAILABLE_THEME_PALETTES.contains(ThemePalette.CUSTOM_ACCENT)
+        )
+
         val spec = resolveCockpitThemeSpec(
             settings = LauncherSettings(palette = ThemePalette.CUSTOM_ACCENT),
             hourOfDay = 22
         )
         assertEquals(CockpitDesignProfile.MIDNIGHT_LUXURY, spec.designProfile)
-        assertEquals(ThemePalette.CUSTOM_ACCENT, spec.effectivePalette)
+        assertEquals(
+            ThemePalette.MIDNIGHT_LUXURY,
+            spec.effectivePalette.toAvailableThemePalette()
+        )
     }
 }

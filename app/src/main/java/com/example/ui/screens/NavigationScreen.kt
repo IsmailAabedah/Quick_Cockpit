@@ -21,7 +21,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
@@ -244,9 +243,9 @@ fun NavigationScreen(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(14.dp))
+                        .clip(MaterialTheme.shapes.medium)
                         .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.56f))
-                        .border(1.dp, gpsColor.copy(alpha = 0.42f), RoundedCornerShape(14.dp))
+                        .border(1.dp, gpsColor.copy(alpha = 0.42f), MaterialTheme.shapes.medium)
                         .padding(horizontal = 10.dp, vertical = if (compact) 8.dp else 12.dp)
                         .testTag("nav_gps_location_card"),
                     verticalAlignment = Alignment.CenterVertically,
@@ -326,7 +325,7 @@ fun NavigationScreen(
                             .weight(1.15f)
                             .height(if (compact) 40.dp else 48.dp)
                             .testTag("nav_hub_launch_btn"),
-                        shape = RoundedCornerShape(12.dp)
+                        shape = MaterialTheme.shapes.small
                     ) {
                         Icon(Icons.Filled.Navigation, contentDescription = null, modifier = Modifier.size(17.dp))
                         Spacer(Modifier.width(5.dp))
@@ -338,7 +337,7 @@ fun NavigationScreen(
                         modifier = Modifier
                             .weight(0.95f)
                             .height(if (compact) 38.dp else 48.dp),
-                        shape = RoundedCornerShape(12.dp),
+                        shape = MaterialTheme.shapes.small,
                         contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 7.dp)
                     ) {
                         Icon(Icons.Filled.LocationOn, contentDescription = null, modifier = Modifier.size(16.dp))
@@ -395,12 +394,12 @@ fun NavigationScreen(
                         .align(Alignment.BottomCenter)
                         .fillMaxWidth()
                         .padding(top = if (compact) 4.dp else 10.dp)
-                        .clip(RoundedCornerShape(14.dp))
+                        .clip(MaterialTheme.shapes.medium)
                         .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.24f))
                         .border(
                             1.dp,
                             MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.34f),
-                            RoundedCornerShape(14.dp)
+                            MaterialTheme.shapes.medium
                         )
                         .padding(horizontal = 5.dp, vertical = if (compact) 2.dp else 3.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -411,7 +410,7 @@ fun NavigationScreen(
                         enabled = locationReady && savedDestinations.size < 16,
                         modifier = Modifier.weight(1f).height(if (compact) 36.dp else 40.dp)
                             .testTag("nav_save_current_location"),
-                        shape = RoundedCornerShape(11.dp),
+                        shape = MaterialTheme.shapes.small,
                         contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp)
                     ) {
                         Icon(Icons.Filled.AddLocationAlt, contentDescription = null, modifier = Modifier.size(16.dp))
@@ -422,7 +421,7 @@ fun NavigationScreen(
                         onClick = onLaunchPhoneLink,
                         modifier = Modifier.size(if (compact) 36.dp else 40.dp)
                             .testTag("nav_phone_link_button"),
-                        shape = RoundedCornerShape(11.dp),
+                        shape = MaterialTheme.shapes.small,
                         contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp)
                     ) {
                         Icon(Icons.Filled.PhoneAndroid, contentDescription = null, modifier = Modifier.size(17.dp))
@@ -434,7 +433,7 @@ fun NavigationScreen(
                         modifier = Modifier
                             .size(if (compact) 38.dp else 40.dp)
                             .testTag("nav_gps_settings_button")
-                            .clip(RoundedCornerShape(11.dp))
+                            .clip(MaterialTheme.shapes.small)
                             .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.62f))
                     ) {
                         Icon(if (hasGpsPermission) Icons.Filled.GpsFixed else Icons.Filled.GpsOff, contentDescription = "GPS settings", tint = gpsColor)
@@ -483,7 +482,7 @@ fun NavigationScreen(
                     modifier = Modifier.fillMaxWidth().testTag("nav_destination_search"),
                     placeholder = { Text(ui.searchHint, maxLines = 1, overflow = TextOverflow.Ellipsis) },
                     singleLine = true,
-                    shape = RoundedCornerShape(13.dp),
+                    shape = MaterialTheme.shapes.small,
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                     keyboardActions = KeyboardActions(onSearch = { launchSearch(searchQuery) }),
                     trailingIcon = {
@@ -616,7 +615,7 @@ private fun NavigationDirectionArrow(
     Box(
         modifier = modifier
             .size(arrowSize)
-            .clip(RoundedCornerShape(12.dp))
+            .clip(MaterialTheme.shapes.small)
             .background(
                 Brush.linearGradient(
                     listOf(
@@ -628,7 +627,7 @@ private fun NavigationDirectionArrow(
             .border(
                 1.dp,
                 primary.copy(alpha = if (bearingDegrees != null) 0.36f else 0.16f),
-                RoundedCornerShape(12.dp)
+                MaterialTheme.shapes.small
             ),
         contentAlignment = Alignment.Center
     ) {
@@ -671,7 +670,7 @@ private fun NavigationAppChoice(
     val primary = MaterialTheme.colorScheme.primary
     Row(
         modifier = Modifier
-            .clip(RoundedCornerShape(10.dp))
+            .clip(MaterialTheme.shapes.small)
             .background(
                 if (selected) primary.copy(alpha = 0.15f)
                 else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.38f)
@@ -679,7 +678,7 @@ private fun NavigationAppChoice(
             .border(
                 1.dp,
                 if (selected) primary.copy(alpha = 0.65f) else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.38f),
-                RoundedCornerShape(10.dp)
+                MaterialTheme.shapes.small
             )
             .clickable(onClick = onClick)
             .padding(horizontal = 7.dp, vertical = if (compact) 5.dp else 7.dp),
@@ -691,7 +690,7 @@ private fun NavigationAppChoice(
                 bitmap = icon.asImageBitmap(),
                 contentDescription = app.label,
                 contentScale = ContentScale.Fit,
-                modifier = Modifier.size(if (compact) 24.dp else 29.dp).clip(RoundedCornerShape(6.dp))
+                modifier = Modifier.size(if (compact) 24.dp else 29.dp).clip(MaterialTheme.shapes.extraSmall)
             )
         } else {
             Icon(Icons.Filled.Explore, null, tint = primary, modifier = Modifier.size(22.dp))
@@ -721,12 +720,12 @@ private fun NearbyCategoryButton(
     Row(
         modifier = modifier
             .height(36.dp)
-            .clip(RoundedCornerShape(10.dp))
+            .clip(MaterialTheme.shapes.small)
             .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = if (enabled) 0.52f else 0.24f))
             .border(
                 1.dp,
                 MaterialTheme.colorScheme.outlineVariant.copy(alpha = if (enabled) 0.42f else 0.18f),
-                RoundedCornerShape(10.dp)
+                MaterialTheme.shapes.small
             )
             .clickable(enabled = enabled, onClick = onClick)
             .padding(horizontal = 4.dp),
@@ -757,9 +756,9 @@ private fun SavedDestinationRow(
         modifier = Modifier
             .fillMaxWidth()
             .testTag("nav_saved_destination_${destination.id}")
-            .clip(RoundedCornerShape(11.dp))
+            .clip(MaterialTheme.shapes.small)
             .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.43f))
-            .border(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.38f), RoundedCornerShape(11.dp))
+            .border(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.38f), MaterialTheme.shapes.small)
             .padding(start = 8.dp, end = 3.dp, top = 3.dp, bottom = 3.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(4.dp)
@@ -828,7 +827,7 @@ fun ThemeNavQuickCard(
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(14.dp))
+            .clip(MaterialTheme.shapes.medium)
             .background(
                 Brush.horizontalGradient(
                     colors = listOf(
@@ -837,7 +836,7 @@ fun ThemeNavQuickCard(
                     )
                 )
             )
-            .border(1.dp, primary.copy(alpha = 0.55f), RoundedCornerShape(14.dp))
+            .border(1.dp, primary.copy(alpha = 0.55f), MaterialTheme.shapes.medium)
             .clickable(onClick = onLaunchNav)
             .padding(horizontal = if (compact) 8.dp else 10.dp, vertical = if (compact) 6.dp else 8.dp)
             .testTag("theme_nav_card"),
@@ -849,13 +848,13 @@ fun ThemeNavQuickCard(
                 bitmap = iconBmp.asImageBitmap(),
                 contentDescription = preferredNavApp?.label ?: strings.navigateNow,
                 contentScale = ContentScale.Fit,
-                modifier = Modifier.size(if (compact) 30.dp else 34.dp).clip(RoundedCornerShape(8.dp))
+                modifier = Modifier.size(if (compact) 30.dp else 34.dp).clip(MaterialTheme.shapes.extraSmall)
             )
         } else {
             Box(
                 modifier = Modifier
                     .size(if (compact) 30.dp else 34.dp)
-                    .clip(RoundedCornerShape(8.dp))
+                    .clip(MaterialTheme.shapes.extraSmall)
                     .background(primary.copy(alpha = 0.20f)),
                 contentAlignment = Alignment.Center
             ) {
@@ -890,7 +889,7 @@ fun ThemeNavQuickCard(
             onClick = onOpenNavHub,
             modifier = Modifier
                 .size(if (compact) 36.dp else 40.dp)
-                .clip(RoundedCornerShape(10.dp))
+                .clip(MaterialTheme.shapes.small)
                 .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f))
                 .testTag("theme_nav_hub_btn")
         ) {

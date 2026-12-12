@@ -20,7 +20,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
@@ -78,7 +77,7 @@ fun VehicleAlertCenterHost(
         val count = NumeralFormatter.formatDigits(notificationCount.toString(), settings.numeralStyle)
         val spokenLabel = "${severityLabel(alert.severity, settings.language)}: ${presentation.title}. $notificationCount"
 
-        Surface(
+        CockpitGlassCard(
             modifier = Modifier
                 .fillMaxWidth()
                 .testTag("vehicle_alert_global_banner")
@@ -87,12 +86,14 @@ fun VehicleAlertCenterHost(
                     contentDescription = spokenLabel
                 }
                 .clickable { onOpenNotificationCenter() },
-            shape = MaterialTheme.shapes.medium,
-            color = tint.copy(alpha = 0.13f),
-            tonalElevation = 0.dp
+            accentColor = tint,
+            highlighted = alert.severity != AlertSeverity.INFO,
+            contentPadding = 0.dp
         ) {
             Row(
                 modifier = Modifier
+                    .fillMaxWidth()
+                    .background(tint.copy(alpha = 0.13f))
                     .border(1.dp, tint.copy(alpha = 0.48f), MaterialTheme.shapes.medium)
                     .padding(horizontal = 10.dp, vertical = 5.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),

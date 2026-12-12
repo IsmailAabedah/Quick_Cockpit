@@ -295,7 +295,7 @@ class DashboardThemeIntegrationTest {
                     composeTestRule.onNodeWithTag("dashboard_trip_distance_metric").assertIsDisplayed()
                     composeTestRule.onNodeWithTag("dashboard_trip_avg_speed_metric").assertIsDisplayed()
                     composeTestRule.onNodeWithTag("dashboard_trip_time_metric").assertIsDisplayed()
-                    composeTestRule.onNodeWithTag("dashboard_nav_launch_subtitle").assertIsDisplayed()
+                    composeTestRule.onNodeWithTag("dashboard_nav_launch_subtitle", useUnmergedTree = true).assertIsDisplayed()
                     if (layout == DashboardLayoutType.LUXURY_COCKPIT) {
                         composeTestRule.onNodeWithTag("dashboard_nav_launch_row").performClick()
                         composeTestRule.onNodeWithTag("dashboard_nav_settings_button").performClick()

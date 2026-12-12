@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.weight
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
@@ -34,6 +33,7 @@ import com.example.model.LiveTripMetrics
 import com.example.ui.components.CockpitViewportMetrics
 import com.example.ui.components.LocalCockpitMetrics
 import com.example.ui.screens.DashboardScreen
+import com.example.ui.screens.calculateHomeDashboardRowCount
 import com.example.ui.strings.LocalizedStrings
 import com.example.ui.theme.QuickCockpitTheme
 import org.junit.Assert.assertEquals

@@ -131,7 +131,12 @@ class VehicleDetailsThemeIntegrationTest {
 
             composeTestRule.waitForIdle()
             composeTestRule.onNodeWithTag("vehicle_information_list").assertIsDisplayed()
-            composeTestRule.onNodeWithTag("vehicle_status_card").assertIsDisplayed()
+            // The full status card is a tall scroll item; assert its existence and
+            // verify the visible header and first telemetry row within the compact viewport.
+            composeTestRule.onNodeWithTag("vehicle_status_card").assertExists()
+            composeTestRule.onNodeWithTag("vehicle_status_header").assertIsDisplayed()
+            composeTestRule.onNodeWithTag("vehicle_status_power_tile").assertIsDisplayed()
+            composeTestRule.onNodeWithTag("vehicle_status_engine_tile").assertIsDisplayed()
             composeTestRule.onNodeWithTag("vehicle_doors_summary").assertIsDisplayed()
             composeTestRule.onNodeWithTag("vehicle_seatbelt_summary").assertIsDisplayed()
             composeTestRule.onNodeWithTag("hood_preview_toggle").assertIsDisplayed().performClick()

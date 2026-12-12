@@ -324,7 +324,7 @@ private fun SpeedHomeTile(
         Column(
             modifier = Modifier.fillMaxSize(),
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(if (compact) 3.dp else 7.dp)
+            verticalArrangement = Arrangement.SpaceBetween
         ) {
             CockpitSectionHeader(
                 title = when (settings.language) {
@@ -788,7 +788,7 @@ private fun NavigationTripHomeTile(
     ) {
         Column(
             modifier = Modifier.fillMaxSize().testTag("dashboard_nav_trip_tile"),
-            verticalArrangement = Arrangement.SpaceBetween
+            verticalArrangement = Arrangement.spacedBy(if (compact) 3.dp else 7.dp)
         ) {
             CockpitSectionHeader(
                 title = when (settings.language) {

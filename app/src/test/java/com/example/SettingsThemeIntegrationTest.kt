@@ -64,6 +64,11 @@ class SettingsThemeIntegrationTest {
             }
 
             composeTestRule.onNodeWithTag("settings_cat_0").performScrollTo().performClick()
+            // Display sections are collapsed by default; expand the palette section before
+            // asserting its selectable theme controls.
+            composeTestRule.onNodeWithTag("settings_section_display-palette")
+                .performScrollTo()
+                .performClick()
             val selectableTags = palettes.map { "theme_palette_${it.name.lowercase(Locale.ROOT)}" }
             composeTestRule.waitUntil(timeoutMillis = 5_000L) {
                 Shadows.shadowOf(Looper.getMainLooper()).idle()

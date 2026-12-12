@@ -121,7 +121,37 @@ data class CockpitDesignTokens(
     val separatorThickness: Dp = 1.dp,
     val separatorAlpha: Float = 0.24f,
     val dialTrackAlpha: Float = 0.48f,
-    val dialGlowAlpha: Float = 0.25f
+    val dialGlowAlpha: Float = 0.25f,
+    val dialStartAngle: Float = 135f,
+    val dialSweepAngle: Float = 270f,
+    val dialStrokeScale: Float = 0.068f,
+    val dialTrackUsesButtCap: Boolean = false,
+    val dialBezelStroke: Float = 2.5f,
+    val dialBezelAlpha: Float = 0.55f,
+    val dialInnerBezelStroke: Float = 0f,
+    val dialInnerBezelAlpha: Float = 0f,
+    val dialMajorTickStroke: Float = 3.2f,
+    val dialMinorTickStroke: Float = 1.8f,
+    val backdropPrimaryGlowAlphaDark: Float = 0.14f,
+    val backdropPrimaryGlowAlphaLight: Float = 0.09f,
+    val backdropSecondaryGlowAlphaDark: Float = 0.08f,
+    val backdropSecondaryGlowAlphaLight: Float = 0.045f,
+    val backdropGridAlphaDark: Float = 0.028f,
+    val backdropGridAlphaLight: Float = 0.024f,
+    val backdropSportBandStartAlpha: Float = 0.065f,
+    val backdropSportBandEndAlpha: Float = 0.035f,
+    val backdropSportMainLaneAlpha: Float = 0.12f,
+    val backdropSportSecondaryLaneAlpha: Float = 0.045f,
+    val backdropChampagneGlowAlphaDark: Float = 0.11f,
+    val backdropChampagneGlowAlphaLight: Float = 0.07f,
+    val backdropChampagneLineAlphaDark: Float = 0.035f,
+    val backdropChampagneLineAlphaLight: Float = 0.055f,
+    val backdropSilverWhiteAlphaDark: Float = 0.035f,
+    val backdropSilverWhiteAlphaLight: Float = 0.32f,
+    val backdropSilverPrimaryAlphaDark: Float = 0.025f,
+    val backdropSilverPrimaryAlphaLight: Float = 0.018f,
+    val backdropSilverBaselineAlphaDark: Float = 0.06f,
+    val backdropSilverBaselineAlphaLight: Float = 0.045f
 )
 
 fun cockpitDesignTokensFor(profile: CockpitDesignProfile): CockpitDesignTokens = when (profile) {
@@ -135,7 +165,9 @@ fun cockpitDesignTokensFor(profile: CockpitDesignProfile): CockpitDesignTokens =
         iconContainerSize = 38.dp, iconContainerRadius = 11.dp,
         iconContainerFillAlpha = 0.14f, iconContainerBorderAlpha = 0.30f,
         metricPanelRadius = 12.dp, metricPanelFillAlpha = 0.70f,
-        metricAccentAlpha = 0.18f, dialTrackAlpha = 0.48f, dialGlowAlpha = 0.25f
+        metricAccentAlpha = 0.18f, dialTrackAlpha = 0.48f, dialGlowAlpha = 0.25f,
+        dialStartAngle = 135f, dialSweepAngle = 270f, dialStrokeScale = 0.068f,
+        dialBezelStroke = 2.5f, dialMajorTickStroke = 3.2f, dialMinorTickStroke = 1.8f
     )
     CockpitDesignProfile.OBSIDIAN_SPORT -> CockpitDesignTokens(
         shapeExtraSmall = 2.dp, shapeSmall = 5.dp, shapeMedium = 8.dp,
@@ -155,7 +187,12 @@ fun cockpitDesignTokensFor(profile: CockpitDesignProfile): CockpitDesignTokens =
         metricPanelRadius = 5.dp, metricPanelFillAlpha = 0.64f,
         metricPanelBorderAlpha = 0.42f, metricAccentAlpha = 0.20f,
         separatorThickness = 1.2.dp, separatorAlpha = 0.32f,
-        dialTrackAlpha = 0.52f, dialGlowAlpha = 0.30f
+        dialTrackAlpha = 0.52f, dialGlowAlpha = 0.30f,
+        dialStartAngle = 120f, dialSweepAngle = 300f, dialStrokeScale = 0.078f,
+        dialTrackUsesButtCap = true, dialBezelStroke = 1.7f,
+        dialMajorTickStroke = 4.0f, dialMinorTickStroke = 2.4f,
+        backdropSportBandStartAlpha = 0.065f, backdropSportBandEndAlpha = 0.035f,
+        backdropSportMainLaneAlpha = 0.12f, backdropSportSecondaryLaneAlpha = 0.045f
     )
     CockpitDesignProfile.CHAMPAGNE_TITANIUM -> CockpitDesignTokens(
         shapeExtraSmall = 5.dp, shapeSmall = 8.dp, shapeMedium = 12.dp,
@@ -178,7 +215,13 @@ fun cockpitDesignTokensFor(profile: CockpitDesignProfile): CockpitDesignTokens =
         metricPanelRadius = 12.dp, metricPanelFillAlpha = 0.76f,
         metricPanelBorderAlpha = 0.38f, metricAccentAlpha = 0.14f,
         separatorThickness = 1.dp, separatorAlpha = 0.30f,
-        dialTrackAlpha = 0.44f, dialGlowAlpha = 0.18f
+        dialTrackAlpha = 0.44f, dialGlowAlpha = 0.18f,
+        dialStartAngle = 138f, dialSweepAngle = 264f, dialStrokeScale = 0.056f,
+        dialBezelStroke = 3.0f, dialBezelAlpha = 0.55f,
+        dialInnerBezelStroke = 1.6f, dialInnerBezelAlpha = 0.42f,
+        dialMajorTickStroke = 2.3f, dialMinorTickStroke = 1.2f,
+        backdropChampagneGlowAlphaDark = 0.11f, backdropChampagneGlowAlphaLight = 0.07f,
+        backdropChampagneLineAlphaDark = 0.035f, backdropChampagneLineAlphaLight = 0.055f
     )
     CockpitDesignProfile.DAYLIGHT_SILVER -> CockpitDesignTokens(
         shapeExtraSmall = 6.dp, shapeSmall = 9.dp, shapeMedium = 12.dp,
@@ -204,7 +247,15 @@ fun cockpitDesignTokensFor(profile: CockpitDesignProfile): CockpitDesignTokens =
         iconContainerBorderAlpha = 0.24f, metricPanelRadius = 10.dp,
         metricPanelFillAlpha = 0.90f, metricPanelBorderAlpha = 0.28f,
         metricAccentAlpha = 0.10f, separatorThickness = 1.dp,
-        separatorAlpha = 0.22f, dialTrackAlpha = 0.45f, dialGlowAlpha = 0.10f
+        separatorAlpha = 0.22f, dialTrackAlpha = 0.45f, dialGlowAlpha = 0.10f,
+        dialStartAngle = 140f, dialSweepAngle = 260f, dialStrokeScale = 0.047f,
+        dialBezelStroke = 1.2f, dialBezelAlpha = 0.86f,
+        dialInnerBezelStroke = 0.9f, dialInnerBezelAlpha = 0.22f,
+        dialMajorTickStroke = 2.0f, dialMinorTickStroke = 1.0f,
+        backdropPrimaryGlowAlphaDark = 0.025f, backdropPrimaryGlowAlphaLight = 0.018f,
+        backdropSilverWhiteAlphaDark = 0.035f, backdropSilverWhiteAlphaLight = 0.32f,
+        backdropSilverPrimaryAlphaDark = 0.025f, backdropSilverPrimaryAlphaLight = 0.018f,
+        backdropSilverBaselineAlphaDark = 0.06f, backdropSilverBaselineAlphaLight = 0.045f
     )
 }
 

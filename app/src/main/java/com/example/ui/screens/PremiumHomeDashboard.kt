@@ -250,44 +250,45 @@ internal fun PremiumHomeDashboard(
                         .testTag("premium_home_grid_rows_$rowCount")
                 ) {
                     LazyVerticalGrid(
-                    columns = GridCells.Fixed(columns),
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .testTag("premium_home_module_grid"),
-                    horizontalArrangement = Arrangement.spacedBy(gridGap),
-                    verticalArrangement = Arrangement.spacedBy(gridGap),
-                    userScrollEnabled = gridNeedsScroll
-                ) {
-                items(
-                    items = moduleOrder,
-                    key = { it },
-                    span = { module -> GridItemSpan(moduleSpans[module] ?: 1) }
-                ) { module ->
-                    HomeModuleTile(
-                        module = module,
-                        layoutType = layoutType,
-                        vehicle = vehicle,
-                        media = media,
-                        trip = trip,
-                        odoKm = odoKm,
-                        preferredNavApp = preferredNavApp,
-                        connectivity = connectivity,
-                        settings = settings,
-                        strings = strings,
-                        unitLabel = unitLabel,
-                        loadAppIcon = loadAppIcon,
-                        onSelectMediaSource = onSelectMediaSource,
-                        onPlayPause = onPlayPause,
-                        onStop = onStop,
-                        onNext = onNext,
-                        onPrev = onPrev,
-                        onOpenFactoryMedia = onOpenFactoryMedia,
-                        onLaunchNav = onLaunchNav,
-                        onNavigate = onNavigate,
+                        columns = GridCells.Fixed(columns),
                         modifier = Modifier
-                            .fillMaxWidth()
-                            .height(cellHeight)
-                    )
+                            .fillMaxSize()
+                            .testTag("premium_home_module_grid"),
+                        horizontalArrangement = Arrangement.spacedBy(gridGap),
+                        verticalArrangement = Arrangement.spacedBy(gridGap),
+                        userScrollEnabled = gridNeedsScroll
+                    ) {
+                        items(
+                            items = moduleOrder,
+                            key = { it },
+                            span = { module -> GridItemSpan(moduleSpans[module] ?: 1) }
+                        ) { module ->
+                            HomeModuleTile(
+                                module = module,
+                                layoutType = layoutType,
+                                vehicle = vehicle,
+                                media = media,
+                                trip = trip,
+                                odoKm = odoKm,
+                                preferredNavApp = preferredNavApp,
+                                connectivity = connectivity,
+                                settings = settings,
+                                strings = strings,
+                                unitLabel = unitLabel,
+                                loadAppIcon = loadAppIcon,
+                                onSelectMediaSource = onSelectMediaSource,
+                                onPlayPause = onPlayPause,
+                                onStop = onStop,
+                                onNext = onNext,
+                                onPrev = onPrev,
+                                onOpenFactoryMedia = onOpenFactoryMedia,
+                                onLaunchNav = onLaunchNav,
+                                onNavigate = onNavigate,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(cellHeight)
+                            )
+                        }
                     }
                 }
             }

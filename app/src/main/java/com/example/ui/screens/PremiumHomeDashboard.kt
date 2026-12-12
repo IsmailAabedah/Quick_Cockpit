@@ -881,16 +881,16 @@ private fun NavigationTripHomeTile(
     }
     val tripTimeValue = NumeralFormatter.formatDuration(currentTripElapsedSeconds(trip), settings.numeralStyle)
     val tilePadding = when (profile) {
-        CockpitDesignProfile.MIDNIGHT_LUXURY -> if (compact) 5.dp else 8.dp
-        CockpitDesignProfile.OBSIDIAN_SPORT -> 4.dp
-        CockpitDesignProfile.CHAMPAGNE_TITANIUM -> if (compact) 6.dp else 9.dp
-        CockpitDesignProfile.DAYLIGHT_SILVER -> 6.dp
+        CockpitDesignProfile.MIDNIGHT_LUXURY -> if (compact) 3.dp else 8.dp
+        CockpitDesignProfile.OBSIDIAN_SPORT -> if (compact) 3.dp else 4.dp
+        CockpitDesignProfile.CHAMPAGNE_TITANIUM -> if (compact) 3.dp else 9.dp
+        CockpitDesignProfile.DAYLIGHT_SILVER -> if (compact) 3.dp else 6.dp
     }
     val sectionSpacing = when (profile) {
-        CockpitDesignProfile.MIDNIGHT_LUXURY -> if (compact) 4.dp else 7.dp
-        CockpitDesignProfile.OBSIDIAN_SPORT -> 3.dp
-        CockpitDesignProfile.CHAMPAGNE_TITANIUM -> if (compact) 5.dp else 8.dp
-        CockpitDesignProfile.DAYLIGHT_SILVER -> if (compact) 4.dp else 6.dp
+        CockpitDesignProfile.MIDNIGHT_LUXURY -> if (compact) 2.dp else 7.dp
+        CockpitDesignProfile.OBSIDIAN_SPORT -> if (compact) 2.dp else 3.dp
+        CockpitDesignProfile.CHAMPAGNE_TITANIUM -> if (compact) 2.dp else 8.dp
+        CockpitDesignProfile.DAYLIGHT_SILVER -> if (compact) 2.dp else 6.dp
     }
     val navigationSurface = when (profile) {
         CockpitDesignProfile.MIDNIGHT_LUXURY ->
@@ -903,10 +903,10 @@ private fun NavigationTripHomeTile(
             MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.24f)
     }
     val metricRowHeight = when (profile) {
-        CockpitDesignProfile.MIDNIGHT_LUXURY -> if (compact) 34.dp else 44.dp
+        CockpitDesignProfile.MIDNIGHT_LUXURY -> if (compact) 32.dp else 44.dp
         CockpitDesignProfile.OBSIDIAN_SPORT -> if (compact) 32.dp else 40.dp
-        CockpitDesignProfile.CHAMPAGNE_TITANIUM -> if (compact) 36.dp else 46.dp
-        CockpitDesignProfile.DAYLIGHT_SILVER -> if (compact) 34.dp else 42.dp
+        CockpitDesignProfile.CHAMPAGNE_TITANIUM -> if (compact) 32.dp else 46.dp
+        CockpitDesignProfile.DAYLIGHT_SILVER -> if (compact) 32.dp else 42.dp
     }
 
     CockpitGlassCard(

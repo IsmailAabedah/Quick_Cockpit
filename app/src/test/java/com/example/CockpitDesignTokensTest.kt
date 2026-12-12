@@ -30,7 +30,16 @@ class CockpitDesignTokensTest {
                 tokens.controlHeight,
                 tokens.iconContainerRadius,
                 tokens.metricPanelRadius,
-                tokens.dialGlowAlpha
+                tokens.dialGlowAlpha,
+                tokens.dialStartAngle,
+                tokens.dialSweepAngle,
+                tokens.dialStrokeScale,
+                tokens.dialBezelStroke,
+                tokens.dialInnerBezelStroke,
+                tokens.dialMajorTickStroke,
+                tokens.dialMinorTickStroke,
+                tokens.backdropGridAlphaDark,
+                tokens.backdropSilverBaselineAlphaLight
             )
         }
 
@@ -77,13 +86,38 @@ class CockpitDesignTokensTest {
                 tokens.metricAccentAlpha,
                 tokens.separatorAlpha,
                 tokens.dialTrackAlpha,
-                tokens.dialGlowAlpha
+                tokens.dialGlowAlpha,
+                tokens.backdropPrimaryGlowAlphaDark,
+                tokens.backdropPrimaryGlowAlphaLight,
+                tokens.backdropSecondaryGlowAlphaDark,
+                tokens.backdropSecondaryGlowAlphaLight,
+                tokens.backdropGridAlphaDark,
+                tokens.backdropGridAlphaLight,
+                tokens.backdropSportBandStartAlpha,
+                tokens.backdropSportBandEndAlpha,
+                tokens.backdropSportMainLaneAlpha,
+                tokens.backdropSportSecondaryLaneAlpha,
+                tokens.backdropChampagneGlowAlphaDark,
+                tokens.backdropChampagneGlowAlphaLight,
+                tokens.backdropChampagneLineAlphaDark,
+                tokens.backdropChampagneLineAlphaLight,
+                tokens.backdropSilverWhiteAlphaDark,
+                tokens.backdropSilverWhiteAlphaLight,
+                tokens.backdropSilverPrimaryAlphaDark,
+                tokens.backdropSilverPrimaryAlphaLight,
+                tokens.backdropSilverBaselineAlphaDark,
+                tokens.backdropSilverBaselineAlphaLight
             )
             assertTrue("$profile contains an invalid alpha", alphas.all { it in 0f..1f })
             assertTrue("$profile card border width must be positive", tokens.cardBorderWidth.value > 0f)
             assertTrue("$profile icon container size must be positive", tokens.iconContainerSize.value > 0f)
             assertTrue("$profile metric radius must be positive", tokens.metricPanelRadius.value > 0f)
             assertTrue("$profile separator thickness must be positive", tokens.separatorThickness.value > 0f)
+            assertTrue("$profile dial sweep must be positive", tokens.dialSweepAngle > 0f)
+            assertTrue("$profile dial stroke scale must be positive", tokens.dialStrokeScale > 0f)
+            assertTrue("$profile dial bezel must be positive", tokens.dialBezelStroke > 0f)
+            assertTrue("$profile major tick stroke must be positive", tokens.dialMajorTickStroke > 0f)
+            assertTrue("$profile minor tick stroke must be positive", tokens.dialMinorTickStroke > 0f)
         }
     }
 }

@@ -13,6 +13,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.assertDoesNotExist
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.unit.dp
@@ -187,8 +188,9 @@ class VehicleAlertCenterLayoutTest {
             alertState.value = listOf(sampleAlert(AlertSeverity.CRITICAL))
         }
         composeTestRule.waitUntil(timeoutMillis = 5_000L) {
-            composeTestRule.onNodeWithTag("vehicle_alert_global_banner")
-                .fetchSemanticsNode().boundsInRoot.height > 0f
+            val bannerNodes = composeTestRule.onAllNodesWithTag("vehicle_alert_global_banner")
+                .fetchSemanticsNodes()
+            bannerNodes.isNotEmpty() && bannerNodes.first().boundsInRoot.height > 0f
         }
         composeTestRule.waitForIdle()
 

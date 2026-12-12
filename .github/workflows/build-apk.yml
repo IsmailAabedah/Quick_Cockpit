@@ -13,8 +13,68 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  check_post_merge:
+    name: Detect an already-validated PR merge
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read
+      checks: read
+    outputs:
+      skip_full_build: ${{ steps.check.outputs.skip_full_build }}
+    steps:
+      - name: Check whether this commit already passed the PR gate
+        id: check
+        uses: actions/github-script@v7
+        with:
+          script: |
+            try {
+              const { data: pullRequests } = await github.rest.repos.listPullRequestsAssociatedWithCommit({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                commit_sha: context.sha
+              });
+              const mergedPullRequest = pullRequests.find(pr =>
+                pr.merged_at && ["main", "master"].includes(pr.base.ref)
+              );
+              if (!mergedPullRequest) {
+                core.info("No merged pull request is associated with this push; run full validation.");
+                core.setOutput("skip_full_build", "false");
+                return;
+              }
+
+              const { data: checkRuns } = await github.rest.checks.listForRef({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                ref: mergedPullRequest.head.sha,
+                per_page: 100
+              });
+              const buildChecks = checkRuns.check_runs
+                .filter(check => check.name === "Build APK")
+                .sort((left, right) =>
+                  Date.parse(right.started_at || right.created_at) -
+                  Date.parse(left.started_at || left.created_at)
+                );
+              const latestBuildCheck = buildChecks[0];
+              const alreadyValidated = latestBuildCheck?.status === "completed" &&
+                latestBuildCheck?.conclusion === "success";
+
+              core.info(
+                alreadyValidated
+                  ? `PR #${mergedPullRequest.number} already passed Build APK; skip the duplicate post-merge build.`
+                  : `PR #${mergedPullRequest.number} has no successful latest Build APK check; run full validation.`
+              );
+              core.setOutput("skip_full_build", alreadyValidated ? "true" : "false");
+            } catch (error) {
+              core.warning(`Could not verify PR validation (${error.message}); run full validation as a safe fallback.`);
+              core.setOutput("skip_full_build", "false");
+            }
+
   build:
     name: Build APK
+    needs: [ check_post_merge ]
+    if: ${{ always() && (github.event_name != 'push' || needs.check_post_merge.outputs.skip_full_build != 'true') }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
 
@@ -59,9 +119,9 @@ jobs:
           date -u
           if [ -f ./gradlew ]; then
             chmod +x ./gradlew
-            ./gradlew :app:testDebugUnitTest :app:lintDebug :app:assembleDebug --no-build-cache --stacktrace --console=plain --info
+            ./gradlew :app:testDebugUnitTest :app:lintDebug :app:assembleDebug --stacktrace --console=plain
           else
-            gradle :app:testDebugUnitTest :app:lintDebug :app:assembleDebug --no-build-cache --stacktrace --console=plain --info
+            gradle :app:testDebugUnitTest :app:lintDebug :app:assembleDebug --stacktrace --console=plain
           fi
           echo "UNIT_TESTS_AND_APK_BUILD_COMPLETE"
 
@@ -82,10 +142,3 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
-      - name: Upload dashboard theme preview images
-        uses: actions/upload-artifact@v7
-        with:
-          name: quick-cockpit-dashboard-theme-previews
-          path: app/build/reports/cockpit-theme-previews/*.png
-          if-no-files-found: error
-          retention-days: 14

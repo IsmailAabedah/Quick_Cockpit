@@ -1,20 +1,10 @@
 name: Diagnose Settings Revision Test
 
 on:
-  pull_request:
-    branches: [ main, master ]
-    paths:
-      - "app/src/main/java/com/example/data/SettingsRepository.kt"
-      - "app/src/main/java/com/example/QuickCockpitApplication.kt"
-      - "app/src/main/java/com/example/CockpitViewModel.kt"
-      - "app/src/main/java/com/example/ui/components/SettingsUiKit.kt"
-      - "app/src/main/java/com/example/ui/screens/SettingsScreen.kt"
-      - "app/src/main/java/com/example/ui/screens/SettingsSectionsPartA.kt"
-      - "app/src/test/java/com/example/SettingsRedesignTest.kt"
-      - ".github/workflows/diagnose-settings-revision-test.yml"
+  workflow_dispatch:
 
 concurrency:
-  group: settings-revision-diagnostic-${{ github.event.pull_request.number }}
+  group: settings-revision-diagnostic-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:

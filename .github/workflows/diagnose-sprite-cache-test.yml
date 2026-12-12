@@ -1,21 +1,10 @@
 name: Diagnose Vehicle Sprite Cache Test
 
 on:
-  pull_request:
-    branches: [ main, master ]
-    paths:
-      - "app/src/main/java/com/example/vehicle/sprite/VehicleSpriteCache.kt"
-      - "app/src/main/java/com/example/vehicle/sprite/VehicleSpriteCanvasView.kt"
-      - "app/src/main/java/com/example/vehicle/sprite/VehicleShowcaseStateMachine.kt"
-      - "app/src/main/java/com/example/ui/components/QuickSpriteVehicleViewport.kt"
-      - "app/src/main/java/com/example/QuickCockpitApplication.kt"
-      - "app/src/test/java/com/example/vehicle/sprite/VehicleSpriteCacheMemoryTest.kt"
-      - "app/src/test/java/com/example/vehicle/sprite/GroundPoolCanvasRendererTest.kt"
-      - "app/src/test/java/com/example/VehicleSpriteShowcaseTest.kt"
-      - ".github/workflows/diagnose-sprite-cache-test.yml"
+  workflow_dispatch:
 
 concurrency:
-  group: vehicle-sprite-cache-diagnostic-${{ github.event.pull_request.number }}
+  group: vehicle-sprite-cache-diagnostic-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:

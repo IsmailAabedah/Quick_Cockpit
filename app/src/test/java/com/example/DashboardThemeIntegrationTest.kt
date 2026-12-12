@@ -2,8 +2,12 @@ package com.example
 
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.weight
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
@@ -122,35 +126,51 @@ class DashboardThemeIntegrationTest {
             QuickCockpitTheme(settings = settings) {
                 CompositionLocalProvider(
                     LocalCockpitMetrics provides CockpitViewportMetrics(
-                        widthDp = 634f,
+                        widthDp = 634.67f,
                         heightDp = 400f
                     )
                 ) {
                     Box(
                         modifier = Modifier
-                            .size(width = 634.dp, height = 400.dp)
+                            .size(width = 634.67.dp, height = 400.dp)
                             .testTag("dashboard_theme_test_viewport")
                     ) {
-                        DashboardScreen(
-                            vehicleState = VehicleState(),
-                            mediaState = MediaState(),
-                            liveTrip = LiveTripMetrics(),
-                            settings = settings,
-                            previewLayout = previewState.value,
-                            strings = LocalizedStrings.get(AppLanguage.AR),
-                            loadAppIcon = { _, _ -> null },
-                            onApplyPreview = {},
-                            onCancelPreview = {},
-                            onSelectMediaSource = {},
-                            onPlayPause = {},
-                            onNext = {},
-                            onPrev = {},
-                            onOpenFactoryMedia = {},
-                            onLaunchNav = {},
-                            onLaunchPhoneLink = {},
-                            onNavigate = {},
-                            modifier = Modifier.fillMaxSize()
-                        )
+                        Column(modifier = Modifier.fillMaxSize()) {
+                            // Reserve the real top-strip and alert-banner budget before
+                            // measuring the dashboard's own grid viewport.
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(32.dp)
+                                    .testTag("dashboard_test_reserved_topbar")
+                            )
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(24.dp)
+                                    .testTag("dashboard_test_reserved_alert")
+                            )
+                            DashboardScreen(
+                                vehicleState = VehicleState(),
+                                mediaState = MediaState(),
+                                liveTrip = LiveTripMetrics(),
+                                settings = settings,
+                                previewLayout = previewState.value,
+                                strings = LocalizedStrings.get(AppLanguage.AR),
+                                loadAppIcon = { _, _ -> null },
+                                onApplyPreview = {},
+                                onCancelPreview = {},
+                                onSelectMediaSource = {},
+                                onPlayPause = {},
+                                onNext = {},
+                                onPrev = {},
+                                onOpenFactoryMedia = {},
+                                onLaunchNav = {},
+                                onLaunchPhoneLink = {},
+                                onNavigate = {},
+                                modifier = Modifier.weight(1f).fillMaxWidth()
+                            )
+                        }
                     }
                 }
             }

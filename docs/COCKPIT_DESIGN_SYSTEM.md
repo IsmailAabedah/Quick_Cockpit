@@ -20,16 +20,16 @@ Day/night polarity changes the Material color scheme, not the selected profile i
 ## Token groups
 
 - **Geometry:** Material shape radii, card and metric corner treatment, header marker dimensions and badge radii.
-- **Cards and surfaces:** Gradient direction and stops, variant-surface placement, border widths/alphas, top sheen, accent stripes, highlight glow and edge lines.
+- **Backgrounds, cards and surfaces:** Ambient backdrop glow/grid/lane alpha, gradient direction and stops, variant-surface placement, border widths/alphas, top sheen, accent stripes, highlight glow and edge lines.
 - **Headers and controls:** Header marker, badge fill/border, segmented-control height/padding/selected and idle states, status-pill fill and border.
 - **Reusable content wells:** Icon-container size/radius/fill/border and metric-surface radius/fill/border/accent.
-- **Instrumentation:** Dial track and center-glow alpha, plus shared separator thickness and contrast.
-- **Typography:** Per-profile headline and title weight, while Arabic, Persian and English retain their existing font families and user-selected font scaling.
+- **Instrumentation:** Dial sweep/start angles, track cap, stroke scale, bezel, tick weights, track and center-glow alpha, plus shared separator thickness and contrast.
+- **Typography:** Per-profile headline and title weights are stored in the same design-token source, while Arabic, Persian and English retain their existing font families and user-selected font scaling.
 
 ## Shared Compose primitives
 
 - `CockpitGlassCard` consumes the central card geometry, gradient and edge tokens.
-- `CockpitSectionHeader`, `CockpitSegmentedTab` and `CockpitStatusPill` consume the central header/control tokens.
+- `CockpitAmbientBackdrop`, `CockpitSectionHeader`, `CockpitSegmentedTab` and `CockpitStatusPill` consume the central background/header/control tokens.
 - `CockpitIconContainer`, `CockpitMetricSurface` and `CockpitSeparator` provide reusable shells for the next screen-redesign phases.
 - Circular and minimalist speedometer tracks consume profile dial tokens. Gauge scale, speed source, animation and warning thresholds remain unchanged.
 

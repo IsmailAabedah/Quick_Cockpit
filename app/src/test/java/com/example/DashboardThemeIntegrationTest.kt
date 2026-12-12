@@ -11,8 +11,8 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.assertDoesNotExist
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
-import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.unit.dp
 import com.example.model.AppLanguage
 import com.example.model.DashboardLayoutType
@@ -151,7 +151,7 @@ class DashboardThemeIntegrationTest {
                 composeTestRule.onNodeWithTag("dashboard_home_viewport").assertIsDisplayed()
                 composeTestRule.onNodeWithTag("premium_home_module_grid").assertIsDisplayed()
                 composeTestRule.onNodeWithTag("dashboard_vehicle_tile").assertIsDisplayed()
-                composeTestRule.onNodeWithTag("media_play_pause_button").assertIsDisplayed()
+                composeTestRule.onNodeWithTag("media_card").assertIsDisplayed()
                 composeTestRule.onNodeWithTag(navigationTag(layout)).assertIsDisplayed()
 
                 if (includesSpeedTile(layout)) {

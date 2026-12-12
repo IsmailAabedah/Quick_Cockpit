@@ -17,7 +17,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
@@ -153,9 +152,9 @@ fun DiagnosticsScreen(
                         Column(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .clip(RoundedCornerShape(11.dp))
+                                .clip(MaterialTheme.shapes.medium)
                                 .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f))
-                                .border(1.dp, beltColor.copy(alpha = 0.45f), RoundedCornerShape(11.dp))
+                                .border(1.dp, beltColor.copy(alpha = 0.45f), MaterialTheme.shapes.medium)
                                 .padding(if (compact) 8.dp else 10.dp)
                                 .testTag("diag_seatbelt_raw_card"),
                             verticalArrangement = Arrangement.spacedBy(4.dp)
@@ -222,9 +221,9 @@ fun DiagnosticsScreen(
                         Column(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .clip(RoundedCornerShape(9.dp))
+                                .clip(MaterialTheme.shapes.small)
                                 .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.42f))
-                                .border(1.dp, color.copy(alpha = 0.35f), RoundedCornerShape(9.dp))
+                                .border(1.dp, color.copy(alpha = 0.35f), MaterialTheme.shapes.small)
                                 .padding(8.dp)
                         ) {
                             Row(
@@ -586,6 +585,7 @@ private fun SimulationModeToolbar(
                 enabled = enabled,
                 onClick = onOpenTools,
                 contentPadding = PaddingValues(horizontal = 9.dp, vertical = 4.dp),
+                shape = MaterialTheme.shapes.small,
                 modifier = Modifier.testTag("diag_open_sim_tools_btn")
             ) {
                 Text(
@@ -706,6 +706,7 @@ private fun SimulationToolsDialog(
                         presets.forEach { preset ->
                             FilterChip(
                                 selected = selectedPreset == preset,
+                                shape = MaterialTheme.shapes.small,
                                 onClick = { onApplyPreset(preset) },
                                 label = {
                                     Text(
@@ -734,6 +735,7 @@ private fun SimulationToolsDialog(
                         row.forEach { door ->
                             FilterChip(
                                 selected = door.state == DoorOpenState.OPEN,
+                                shape = MaterialTheme.shapes.small,
                                 onClick = { onToggleDoor(door.key) },
                                 label = {
                                     Text(
@@ -752,6 +754,7 @@ private fun SimulationToolsDialog(
                 }
                 FilterChip(
                     selected = vehicleState.driverSeatbelt.value == SeatbeltState.UNBUCKLED,
+                    shape = MaterialTheme.shapes.small,
                     onClick = onToggleSeatbelt,
                     label = {
                         Text(
@@ -780,6 +783,7 @@ private fun SimulationToolsDialog(
                         row.forEach { light ->
                             FilterChip(
                                 selected = light.active,
+                                shape = MaterialTheme.shapes.small,
                                 onClick = { onToggleLight(light.key) },
                                 label = {
                                     Text(
@@ -797,6 +801,7 @@ private fun SimulationToolsDialog(
                 }
                 FilterChip(
                     selected = vehicleState.remoteKeyLeftWarningActive,
+                    shape = MaterialTheme.shapes.small,
                     onClick = { onToggleRemoteKeyAnomaly(!vehicleState.remoteKeyLeftWarningActive) },
                     label = {
                         Text(
@@ -835,7 +840,7 @@ private fun SimulationSectionTitle(title: String) {
         text = title,
         style = MaterialTheme.typography.labelLarge,
         fontWeight = FontWeight.Bold,
-        color = CockpitColors.StatusWarning,
+        color = MaterialTheme.colorScheme.secondary,
         modifier = Modifier.padding(top = 2.dp)
     )
 }

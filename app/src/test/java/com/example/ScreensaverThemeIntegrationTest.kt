@@ -60,6 +60,10 @@ class ScreensaverThemeIntegrationTest {
 
     private fun waitForTagPresence(tag: String, expected: Boolean) {
         composeTestRule.waitUntil(timeoutMillis = 5_000L) {
+            // The test freezes auto-advance to keep the screensaver's infinite glow
+            // animation from making the test idle check unstable. Explicitly advance
+            // Compose frames here so state changes are recomposed while waiting.
+            composeTestRule.mainClock.advanceTimeByFrame()
             Shadows.shadowOf(Looper.getMainLooper()).idle()
             val isPresent = composeTestRule.onAllNodesWithTag(
                 tag,

@@ -42,11 +42,11 @@
 - **Bluetooth A2DP music acquisition:** The standard, single-handshake acquisition path remains active. The duplicate experimental broadcast/rollback path and its Settings switch were removed; Bluetooth music control and the separate phone-call command path remain intact.
 - **Radio:** Existing FM controls and saved AM-favorite tuning remain. The unused scan toggle and misleading experimental Settings switch were removed; the previous-seek control is now available alongside next-seek.
 
-## 1.3 Four-theme secondary-screen surfaces — Phase #98 implementation
+## 1.3 Four-theme secondary-screen surfaces — Phase #98 in progress
 
 - Replace local generic metric tiles with the central `CockpitMetricSurface` on Vehicle Details telemetry, Trip metrics, and Fuel Analytics. Keep signal status, live/stale semantics, and vehicle warning colors owned by their original screen logic.
 - Use the shared profile-aware `CockpitMetricSurface` for the Navigation GPS/location status card and the radio frequency display; pass the existing GPS/radio accent state without changing GPS freshness, tuning, or launch actions.
 - Use `CockpitIconContainer` for the Radio Hub identity, phone call affordances, and Settings category icons. Preserve each screen's existing click handler, enablement, permission handling, and BT/call state.
 - Use the shared metric shell for the gear selector while retaining the existing per-gear semantic colors (R critical, S warning, D primary), gear values, and Sport step formatting.
-- Existing screen-specific Robolectric tests already iterate through all four supported theme palettes and assert the relevant status/data surfaces and callbacks. The phase PR adds no CAN, GPS, audio/Bluetooth, trip calculation, notification, or persistence logic changes.
+- Screen-specific Robolectric tests exercise Vehicle Details, Navigation, Media Hub, Phone, Settings, Trips/Maintenance and Gauge/HUD across all four palettes. The phase adds explicit assertions for the radio header/metric, a seeded phone favorite call surface, five trip metric tiles, and four fuel-analytics metric cards. Existing status/data and action-callback assertions remain in place.
 - CI and preview validation for this phase are pending on the dedicated PR; hardware validation remains part of the final integration stage.

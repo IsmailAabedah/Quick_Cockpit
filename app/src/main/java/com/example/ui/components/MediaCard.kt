@@ -196,6 +196,7 @@ fun MediaCard(
         val sourceChipWidth = when {
             widthDp >= 280f && !ultraCompact -> 50.dp
             widthDp >= 250f && !ultraCompact -> 44.dp
+            ultraCompact && widthDp < 240f -> 32.dp
             else -> sourceChipHeight
         }
 

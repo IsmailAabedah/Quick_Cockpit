@@ -248,7 +248,10 @@ class PhoneScreenThemeIntegrationTest {
                     val node = composeTestRule.onNodeWithTag(tag)
                     val bounds = node.fetchSemanticsNode().boundsInRoot
                     assertTrue(
-                        "$tag must remain fully visible inside its panel for $palette (activeCall=$activeCall)",
+                        "$tag must remain fully visible inside its panel for $palette (activeCall=$activeCall); " +
+                            "itemTop=${bounds.top}, itemBottom=${bounds.bottom}, " +
+                            "panelTop=$parentTop, panelBottom=$parentBottom, " +
+                            "itemHeight=${bounds.height}",
                         bounds.top >= parentTop - 1f && bounds.bottom <= parentBottom + 1f
                     )
                     assertTrue(

@@ -36,7 +36,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.example.model.AppDrawerStartTab
 import com.example.model.AppInfo
@@ -60,6 +64,30 @@ fun AppDrawerScreen(
 ) {
     val compact = LocalCockpitMetrics.current.isCompactHeadUnit
     val drawerLabels = appDrawerLabels(language)
+    val filterLabelStyle = MaterialTheme.typography.labelLarge
+    val filterTextMeasurer = rememberTextMeasurer()
+    val density = LocalDensity.current
+    val filterChipWidth = remember(
+        strings.allApps,
+        strings.favorites,
+        filterLabelStyle,
+        filterTextMeasurer,
+        density
+    ) {
+        val widestLabelPx = maxOf(
+            filterTextMeasurer.measure(
+                AnnotatedString(strings.allApps),
+                style = filterLabelStyle
+            ).size.width,
+            filterTextMeasurer.measure(
+                AnnotatedString(strings.favorites),
+                style = filterLabelStyle
+            ).size.width
+        )
+        with(density) {
+            (widestLabelPx.toDp() + 20.dp).coerceAtLeast(68.dp)
+        }
+    }
     var search by remember { mutableStateOf("") }
     var isGrid by remember { mutableStateOf(true) }
     var selectedFilter by remember(defaultStartTab) {
@@ -139,18 +167,42 @@ fun AppDrawerScreen(
             FilterChip(
                 selected = selectedFilter == "ALL",
                 onClick = { selectedFilter = "ALL" },
-                label = { Text(strings.allApps, maxLines = 1) },
+                label = {
+                    Box(
+                        modifier = Modifier.fillMaxWidth().height(24.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = strings.allApps,
+                            maxLines = 1,
+                            textAlign = TextAlign.Center,
+                            modifier = Modifier.testTag("app_filter_all_label")
+                        )
+                    }
+                },
                 modifier = Modifier
-                    .width(96.dp)
+                    .width(filterChipWidth)
                     .height(40.dp)
                     .testTag("app_filter_all")
             )
             FilterChip(
                 selected = selectedFilter == "FAV",
                 onClick = { selectedFilter = "FAV" },
-                label = { Text(strings.favorites, maxLines = 1) },
+                label = {
+                    Box(
+                        modifier = Modifier.fillMaxWidth().height(24.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = strings.favorites,
+                            maxLines = 1,
+                            textAlign = TextAlign.Center,
+                            modifier = Modifier.testTag("app_filter_favorites_label")
+                        )
+                    }
+                },
                 modifier = Modifier
-                    .width(96.dp)
+                    .width(filterChipWidth)
                     .height(40.dp)
                     .testTag("app_filter_favorites")
             )

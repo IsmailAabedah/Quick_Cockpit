@@ -117,10 +117,46 @@ class AppDrawerThemeIntegrationTest {
                 .fetchSemanticsNode().boundsInRoot
             val viewToggleBounds = composeTestRule.onNodeWithTag("app_view_toggle")
                 .fetchSemanticsNode().boundsInRoot
+            val allLabelBounds = composeTestRule.onNodeWithTag(
+                "app_filter_all_label",
+                useUnmergedTree = true
+            ).fetchSemanticsNode().boundsInRoot
+            val favoritesLabelBounds = composeTestRule.onNodeWithTag(
+                "app_filter_favorites_label",
+                useUnmergedTree = true
+            ).fetchSemanticsNode().boundsInRoot
             assertEquals(
                 "All and Favorites filters must have identical widths for $palette",
                 allFilterBounds.width,
                 favoritesFilterBounds.width,
+                0.5f
+            )
+            assertTrue(
+                "Arabic filter chips should be compact and sized around the longer label for $palette",
+                allFilterBounds.width <= with(composeTestRule.density) { 80.dp.toPx() }
+            )
+            assertEquals(
+                "All label must be horizontally centered in its chip for $palette",
+                allFilterBounds.center.x,
+                allLabelBounds.center.x,
+                0.5f
+            )
+            assertEquals(
+                "All label must be vertically centered in its chip for $palette",
+                allFilterBounds.center.y,
+                allLabelBounds.center.y,
+                0.5f
+            )
+            assertEquals(
+                "Favorites label must be horizontally centered in its chip for $palette",
+                favoritesFilterBounds.center.x,
+                favoritesLabelBounds.center.x,
+                0.5f
+            )
+            assertEquals(
+                "Favorites label must be vertically centered in its chip for $palette",
+                favoritesFilterBounds.center.y,
+                favoritesLabelBounds.center.y,
                 0.5f
             )
             val filterToViewGap = maxOf(favoritesFilterBounds.left, viewToggleBounds.left) -

@@ -54,6 +54,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -501,9 +502,11 @@ class CockpitTwelveFixesTest {
         }
     }
 
-    @Test
+    @Test(timeout = 30_000L)
     fun windowFlagKeepScreenOnPreventsTenSecondDimAndThemeFastCachePersistsAcrossRecreation() = runBlocking {
-        composeTestRule.waitForIdle()
+        // This test checks Window attributes and DataStore persistence, not Compose semantics.
+        // Waiting for Compose idle here is unnecessary and can stall on ongoing UI frames.
+        System.out.println("CI_DIAG windowFlag: test started without waiting for Compose idle")
         val window = composeTestRule.activity.window
         composeTestRule.runOnUiThread {
             applyWindowBrightnessLock(
@@ -526,6 +529,7 @@ class CockpitTwelveFixesTest {
             )
         }
         assertTrue((window.attributes.flags and WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) == 0)
+        System.out.println("CI_DIAG windowFlag: window attribute assertions completed")
 
         // Verify fast-cache keeps user palette & dayNightMode synchronously upon SettingsRepository recreation
         val ctx = ApplicationProvider.getApplicationContext<Context>()
@@ -533,17 +537,24 @@ class CockpitTwelveFixesTest {
         val fastCacheName = "quick_cockpit_settings_fast_cache_regression_test"
         val scope1 = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
         val repo1 = SettingsRepository(ctx, scope1, fastCacheName)
+        var scope2: CoroutineScope? = null
         try {
-            repo1.update {
-                it.copy(
-                    palette = ThemePalette.OBSIDIAN_SPORT,
-                    dayNightMode = DayNightMode.NIGHT,
-                    homeCustomLayoutEnabled = true,
-                    homeModuleOrder = "vehicle,media,speed,navigation,sensors,trip"
-                )
+            System.out.println("CI_DIAG windowFlag: first settings write started")
+            withTimeout(10_000L) {
+                repo1.update {
+                    it.copy(
+                        palette = ThemePalette.OBSIDIAN_SPORT,
+                        dayNightMode = DayNightMode.NIGHT,
+                        homeCustomLayoutEnabled = true,
+                        homeModuleOrder = "vehicle,media,speed,navigation,sensors,trip"
+                    )
+                }
             }
-            val scope2 = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
-            val repo2 = SettingsRepository(ctx, scope2, fastCacheName)
+            System.out.println("CI_DIAG windowFlag: first settings write completed")
+            val recreatedScope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
+            scope2 = recreatedScope
+            val repo2 = SettingsRepository(ctx, recreatedScope, fastCacheName)
+            System.out.println("CI_DIAG windowFlag: recreated repository state inspected")
             assertEquals(ThemePalette.OBSIDIAN_SPORT, repo2.settingsState.value.palette)
             assertEquals(DayNightMode.NIGHT, repo2.settingsState.value.dayNightMode)
             assertTrue(repo2.settingsState.value.homeCustomLayoutEnabled)
@@ -553,7 +564,8 @@ class CockpitTwelveFixesTest {
             )
             assertEquals(5, LauncherSettings().dangerRepeatCooldownSec)
             assertEquals(5, repo2.settingsState.value.dangerRepeatCooldownSec)
-            scope2.cancel()
+            recreatedScope.cancel()
+            scope2 = null
 
             // Verify legacy fast-cache value 25 without migration flag upgrades to 5s automatically
             val fastPrefs = ctx.applicationContext.getSharedPreferences(fastCacheName, Context.MODE_PRIVATE)
@@ -563,14 +575,23 @@ class CockpitTwelveFixesTest {
                 .remove("migrated_danger_cooldown_v2")
                 .commit()
             val scope3 = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
-            val repo3 = SettingsRepository(ctx, scope3, fastCacheName)
-            assertEquals(5, repo3.settingsState.value.dangerRepeatCooldownSec)
-            scope3.cancel()
+            try {
+                val repo3 = SettingsRepository(ctx, scope3, fastCacheName)
+                assertEquals(5, repo3.settingsState.value.dangerRepeatCooldownSec)
+            } finally {
+                scope3.cancel()
+            }
         } finally {
-            repo1.resetDefaults()
-            ctx.applicationContext.getSharedPreferences(fastCacheName, Context.MODE_PRIVATE)
-                .edit().clear().commit()
-            scope1.cancel()
+            System.out.println("CI_DIAG windowFlag: cleanup started")
+            try {
+                withTimeout(10_000L) { repo1.resetDefaults() }
+            } finally {
+                ctx.applicationContext.getSharedPreferences(fastCacheName, Context.MODE_PRIVATE)
+                    .edit().clear().commit()
+                scope2?.cancel()
+                scope1.cancel()
+                System.out.println("CI_DIAG windowFlag: cleanup completed")
+            }
         }
     }
 

@@ -137,7 +137,7 @@ class SettingsThemeIntegrationTest {
                         Shadows.shadowOf(Looper.getMainLooper()).idle()
                         composeTestRule.onAllNodesWithTag(sectionTag).fetchSemanticsNodes().isNotEmpty()
                     }
-                    // Existence verifies that the selected category content is composed;
+                    // A count assertion confirms the selected category is composed exactly once;
                     // visibility scrolling is covered by the dedicated Settings UI tests.
                     assertEquals(
                         "Selected category content must be composed exactly once: $sectionTag",

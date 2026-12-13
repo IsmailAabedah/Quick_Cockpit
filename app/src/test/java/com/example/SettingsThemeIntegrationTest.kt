@@ -1,7 +1,6 @@
 package com.example
 
 import android.os.Looper
-import androidx.compose.ui.test.assertExists
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
@@ -140,7 +139,11 @@ class SettingsThemeIntegrationTest {
                     }
                     // Existence verifies that the selected category content is composed;
                     // visibility scrolling is covered by the dedicated Settings UI tests.
-                    composeTestRule.onNodeWithTag(sectionTag).assertExists()
+                    assertEquals(
+                        "Selected category content must be composed exactly once: $sectionTag",
+                        1,
+                        composeTestRule.onAllNodesWithTag(sectionTag).fetchSemanticsNodes().size
+                    )
                 }
 
                 assertEquals(palette, viewModel.settings.value.palette)

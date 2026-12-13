@@ -580,7 +580,14 @@ class DashboardThemeIntegrationTest {
                 useUnmergedTree = true
             ).assertIsDisplayed()
             composeTestRule.onNodeWithTag("dashboard_trip_metrics_row").assertIsDisplayed()
-
+            if (palette == ThemePalette.MIDNIGHT_LUXURY) {
+                // The alert-reduced page is measured before the viewport density
+                // adjustment; the default theme must select the compact tile using
+                // the same host-scale height budget, not the enlarged descendant dp.
+                composeTestRule.onNodeWithTag(
+                    "dashboard_nav_trip_ultra_compact_content"
+                ).assertIsDisplayed()
+            }
 
             val pageBounds = composeTestRule.onNodeWithTag("dashboard_test_alert_page_viewport")
                 .fetchSemanticsNode().boundsInRoot
@@ -607,6 +614,14 @@ class DashboardThemeIntegrationTest {
 
             val metricsRowBounds = composeTestRule.onNodeWithTag("dashboard_trip_metrics_row")
                 .fetchSemanticsNode().boundsInRoot
+            assertTrue(
+                "Trip metrics must remain below the navigation launch row for $palette",
+                metricsRowBounds.top >= navigationRowBounds.bottom - 1f
+            )
+            assertTrue(
+                "Trip metrics must remain inside the navigation card for $palette",
+                metricsRowBounds.bottom <= navigationCardBounds.bottom + 1f
+            )
             listOf(
                 "dashboard_trip_distance_metric_label",
                 "dashboard_trip_distance_metric_value",

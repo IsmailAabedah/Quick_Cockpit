@@ -214,7 +214,8 @@ fun PhoneScreen(
     val dialHeaderHeight = if (alertReducedViewport) 22.dp else if (compactViewport) 24.dp else 26.dp
     val numberFieldHeight = if (alertReducedViewport) 36.dp else if (compactViewport) 39.dp else 42.dp
     val dialKeyHeight = if (alertReducedViewport) 30.dp else if (compactViewport) 31.dp else 32.dp
-    val callActionHeight = if (alertReducedViewport) 32.dp else if (compactViewport) 34.dp else 36.dp
+    // Keep the primary call actions at their original touch height; space is recovered above them.
+    val callActionHeight = 36.dp
 
     Column(
         modifier.fillMaxSize().testTag("phone_screen_content"),
@@ -303,7 +304,7 @@ fun PhoneScreen(
                 ) {
                     Icon(Icons.Filled.PhoneAndroid, tr("لوحة المصنع", "Factory phone", "شماره‌گیر کارخانه"))
                 }
-                IconButton(onClick = onLaunchPhoneLink, enabled = phoneConnected && probeSummary.phoneAddressAvailable, modifier = Modifier.size(if (alertReducedViewport) 34.dp else 38.dp)) {
+                IconButton(onClick = onLaunchPhoneLink, enabled = phoneConnected && probeSummary.phoneAddressAvailable, modifier = Modifier.size(if (alertReducedViewport) 34.dp else 38.dp).testTag("phone_link_button")) {
                     Icon(Icons.Filled.SwapHoriz, "Phone Link")
                 }
             }
@@ -357,7 +358,7 @@ fun PhoneScreen(
                         Box {
                             IconButton(
                                 onClick = { dialOptionsExpanded = true },
-                                modifier = Modifier.size(27.dp)
+                                modifier = Modifier.size(27.dp).testTag("phone_dial_options_button")
                             ) {
                                 Icon(Icons.Filled.MoreVert, tr("خيارات الاتصال", "Dial options", "گزینه‌های شماره‌گیری"), modifier = Modifier.size(18.dp))
                             }
@@ -478,7 +479,7 @@ fun PhoneScreen(
                         IconButton(
                             onClick = { dialNumber = dialNumber.dropLast(1) },
                             enabled = canControl && dialNumber.isNotEmpty(),
-                            modifier = Modifier.size(32.dp)
+                            modifier = Modifier.size(32.dp).testTag("phone_backspace_button")
                         ) {
                             Icon(Icons.Filled.Backspace, contentDescription = tr("حذف", "Delete", "حذف"), modifier = Modifier.size(17.dp))
                         }

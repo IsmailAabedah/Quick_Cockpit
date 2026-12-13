@@ -255,26 +255,38 @@ class VehicleAlertCenterLayoutTest {
                 ) == fullMessage.length
         )
 
-        // Verify that the real Arabic title and complete Arabic event message are still
-        // displayed in the notification center; do not infer Arabic glyph widths from
-        // Robolectric's fallback font metrics.
+
+    }
+    @Test
+    fun notificationCenterPreservesCompleteArabicTitleAndMessage() {
         val arabicFullMessage =
             "اربط حزام الأمان فور توقفك في مكان آمن، وتأكد من تثبيته بصورة صحيحة قبل استئناف القيادة."
-        val arabicEvent = event.copy(message = arabicFullMessage)
-        val arabicSettings = LauncherSettings(language = AppLanguage.AR)
+        val event = NotificationEventEntity(
+            eventType = "DANGEROUS_SEATBELT_WHILE_MOVING",
+            title = "DANGEROUS_SEATBELT_WHILE_MOVING",
+            severity = "CRITICAL",
+            message = arabicFullMessage,
+            createdAtMs = 1_000L,
+            status = "ACTIVE",
+            isRead = false,
+            targetRoute = "VEHICLE_DETAILS",
+            targetEntityId = "seatbelt"
+        )
+        val settings = LauncherSettings(language = AppLanguage.AR)
+
         composeTestRule.setContent {
             val listState = rememberLazyListState()
-            QuickCockpitTheme(settings = arabicSettings) {
+            QuickCockpitTheme(settings = settings) {
                 Box(modifier = Modifier.requiredSize(width = 320.dp, height = 420.dp)) {
                     NotificationCenterScreen(
-                        events = listOf(arabicEvent),
+                        events = listOf(event),
                         filter = NotificationFilter.ALL,
                         onFilterChange = {},
                         listState = listState,
                         anchorEventId = null,
                         anchorScrollOffset = 0,
                         onScrollAnchorChange = { _, _ -> },
-                        settings = arabicSettings,
+                        settings = settings,
                         strings = LocalizedStrings.get(AppLanguage.AR),
                         onOpenEvent = {},
                         modifier = Modifier.fillMaxSize()
@@ -282,6 +294,7 @@ class VehicleAlertCenterLayoutTest {
                 }
             }
         }
+
         composeTestRule.onNodeWithText(
             "حزام السائق غير مربوط أثناء الحركة",
             useUnmergedTree = true
@@ -291,6 +304,7 @@ class VehicleAlertCenterLayoutTest {
             useUnmergedTree = true
         ).assertIsDisplayed()
     }
+
     @Test
     fun explicitCardPaddingIsClampedToTheUltraCompactViewportBudget() {
         val settings = LauncherSettings(language = AppLanguage.AR)

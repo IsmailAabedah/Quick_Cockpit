@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.MaterialTheme
@@ -29,7 +30,6 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.font.FontWeight
@@ -129,7 +129,7 @@ fun CircularSpeedometer(
     val animatedRatio by animateFloatAsState(
         targetValue = rawRatio,
         animationSpec = spring(dampingRatio = 0.85f, stiffness = Spring.StiffnessMediumLow),
-        label = "speedNeedleRatio"
+        label = "speedArcProgressRatio"
     )
     val formatted = NumeralFormatter.formatSpeed(speedKmh, speedUnit, numeralStyle)
 
@@ -220,58 +220,7 @@ fun CircularSpeedometer(
                 )
             }
 
-            // Rotating analog speedometer needle
-            val needleAngleDeg = dialStartAngle + dialSweepAngle * animatedRatio
-            val needleRad = needleAngleDeg * (PI / 180.0)
-            val perpRad = (needleAngleDeg + 90f) * (PI / 180.0)
-            val tipLen = dialRadius - strokeWidth * 0.72f
-            val tailLen = minDim * 0.09f
-            val baseHalfWidth = minDim * 0.018f
 
-            val tip = Offset(
-                center.x + (tipLen * cos(needleRad)).toFloat(),
-                center.y + (tipLen * sin(needleRad)).toFloat()
-            )
-            val tail = Offset(
-                center.x - (tailLen * cos(needleRad)).toFloat(),
-                center.y - (tailLen * sin(needleRad)).toFloat()
-            )
-            val sideL = Offset(
-                center.x + (baseHalfWidth * cos(perpRad)).toFloat(),
-                center.y + (baseHalfWidth * sin(perpRad)).toFloat()
-            )
-            val sideR = Offset(
-                center.x - (baseHalfWidth * cos(perpRad)).toFloat(),
-                center.y - (baseHalfWidth * sin(perpRad)).toFloat()
-            )
-
-            val needlePath = Path().apply {
-                moveTo(tip.x, tip.y)
-                lineTo(sideL.x, sideL.y)
-                lineTo(tail.x, tail.y)
-                lineTo(sideR.x, sideR.y)
-                close()
-            }
-            val themeNeedleColor = when (profile) {
-                CockpitDesignProfile.MIDNIGHT_LUXURY -> Color(0xFFFF5A36)
-                CockpitDesignProfile.OBSIDIAN_SPORT -> primary
-                CockpitDesignProfile.CHAMPAGNE_TITANIUM -> secondary
-                CockpitDesignProfile.DAYLIGHT_SILVER -> primary
-            }
-            val needleColor = if ((speedKmh ?: 0) >= 140) CockpitColors.StatusCritical else themeNeedleColor
-            drawPath(path = needlePath, color = needleColor)
-
-            // Center boss cap behind digital readout pill
-            drawCircle(
-                color = primary.copy(alpha = designTokens.dialGlowAlpha),
-                radius = minDim * 0.055f,
-                center = center
-            )
-            drawCircle(
-                color = needleColor,
-                radius = minDim * 0.032f,
-                center = center
-            )
         }
 
         // Keep Midnight's existing integrated readout; the other design families
@@ -279,6 +228,8 @@ fun CircularSpeedometer(
         Column(
             modifier = Modifier
                 .padding(top = valueOffset)
+                .offset(y = (dialDimension * 0.02f).coerceIn(3.dp, 5.dp))
+                .testTag("circular_speedometer_readout")
                 .clip(MaterialTheme.shapes.small)
                 .background(circularSpeedometerReadoutBackground(profile))
                 .padding(horizontal = 10.dp, vertical = 2.dp),
@@ -286,6 +237,7 @@ fun CircularSpeedometer(
         ) {
             Text(
                 text = formatted,
+                modifier = Modifier.testTag("speedometer_value"),
                 fontFamily = DigitalSpeedFontFamily,
                 fontWeight = FontWeight.Bold,
                 fontSize = valueFontSize,

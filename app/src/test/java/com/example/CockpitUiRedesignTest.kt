@@ -532,13 +532,17 @@ class CockpitUiRedesignTest {
         composeTestRule.onNodeWithTag("nav_apps").performClick()
         composeTestRule.waitForIdle()
         composeTestRule.onNodeWithTag("app_search_input").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("app_filter_all").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("app_filter_favorites").assertIsDisplayed()
         composeTestRule.onNodeWithTag("app_view_toggle").assertIsDisplayed()
-        composeTestRule.onNodeWithTag("app_filter_recent").assertIsDisplayed()
-        composeTestRule.onNodeWithTag("app_more_tools_button").assertIsDisplayed().performClick()
-        composeTestRule.waitForIdle()
-        composeTestRule.onNodeWithTag("app_more_tools_car_settings").assertIsDisplayed()
-        composeTestRule.onNodeWithTag("app_more_tools_android_settings").assertIsDisplayed()
-        composeTestRule.onNodeWithTag("app_more_tools_install_apk").assertIsDisplayed()
+        assertEquals(
+            0,
+            composeTestRule.onAllNodesWithTag("app_filter_recent").fetchSemanticsNodes().size
+        )
+        assertEquals(
+            0,
+            composeTestRule.onAllNodesWithTag("app_more_tools_button").fetchSemanticsNodes().size
+        )
 
     }
     @Test

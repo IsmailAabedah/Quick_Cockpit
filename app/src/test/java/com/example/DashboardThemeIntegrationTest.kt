@@ -373,6 +373,19 @@ class DashboardThemeIntegrationTest {
                                     "expectedCenterY=$expectedTextGroupCenterY",
                                 kotlin.math.abs(((textGroupTop + textGroupBottom) / 2f) - expectedTextGroupCenterY) <= 2.5f
                             )
+                            if (palette == ThemePalette.MIDNIGHT_LUXURY) {
+                                val safeInsetPx = 5f * composeTestRule.density.density
+                                assertTrue(
+                                    "$metricTag text must keep a safe vertical inset instead of touching the clipped metric edge; " +
+                                        "textTop=$textGroupTop textBottom=$textGroupBottom metric=$metricBounds",
+                                    textGroupTop >= metricBounds.top + safeInsetPx &&
+                                        textGroupBottom <= metricBounds.bottom - safeInsetPx
+                                )
+                                assertTrue(
+                                    "$metricTag Midnight metric must reserve at least 50dp for unclipped label/value content; metric=$metricBounds",
+                                    metricBounds.height >= 50f * composeTestRule.density.density - 1f
+                                )
+                            }
                         }
                     }
 

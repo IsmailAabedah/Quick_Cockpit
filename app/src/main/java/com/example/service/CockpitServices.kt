@@ -86,6 +86,12 @@ class CockpitAccessibilityService : AccessibilityService() {
             }
         }
 
+        /** Records the live system binding; shared with the service callback and its tests. */
+        internal fun markConnected(service: CockpitAccessibilityService) {
+            instance = service
+            _connectionState.value = true
+        }
+
         /** Returns false when the system service is not currently connected or rejects Back. */
         fun performBack(): Boolean = runCatching {
             instance?.triggerBack() == true
@@ -101,8 +107,7 @@ class CockpitAccessibilityService : AccessibilityService() {
 
     override fun onServiceConnected() {
         super.onServiceConnected()
-        instance = this
-        _connectionState.value = true
+        markConnected(this)
     }
 
     override fun onUnbind(intent: Intent?): Boolean {

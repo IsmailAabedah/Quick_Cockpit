@@ -232,14 +232,20 @@ interface AppPreferenceDao {
     @Query("SELECT * FROM app_preferences")
     fun observeAll(): Flow<List<AppPreferenceEntity>>
 
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
-    suspend fun upsert(pref: AppPreferenceEntity)
-
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun insertIfMissing(pref: AppPreferenceEntity)
 
+    @Query("UPDATE app_preferences SET isFavorite = :isFavorite WHERE packageAndActivity = :key")
+    suspend fun updateFavorite(key: String, isFavorite: Boolean)
+
     @Query("UPDATE app_preferences SET lastLaunchedMs = :launchedAtMs, launchCount = launchCount + 1 WHERE packageAndActivity = :key")
     suspend fun incrementLaunchCount(key: String, launchedAtMs: Long)
+
+    @androidx.room.Transaction
+    suspend fun setFavorite(key: String, isFavorite: Boolean) {
+        insertIfMissing(AppPreferenceEntity(packageAndActivity = key))
+        updateFavorite(key, isFavorite)
+    }
 
     @androidx.room.Transaction
     suspend fun recordLaunch(key: String, launchedAtMs: Long) {

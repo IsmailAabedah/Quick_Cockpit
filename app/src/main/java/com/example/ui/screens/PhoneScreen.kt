@@ -55,6 +55,7 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LocalMinimumInteractiveComponentSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -352,6 +353,9 @@ fun PhoneScreen(
                 shape = MaterialTheme.shapes.medium,
                 color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.72f)
             ) {
+                CompositionLocalProvider(
+                    LocalMinimumInteractiveComponentSize provides activeCallActionHeight
+                ) {
                 Row(
                     Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = if (alertReducedViewport) 2.dp else 4.dp),
                     verticalAlignment = Alignment.CenterVertically,
@@ -400,6 +404,7 @@ fun PhoneScreen(
                         Icon(Icons.Filled.CallEnd, null, Modifier.size(14.dp)); Text(tr("إنهاء", "End", "پایان"))
                     }
                 }
+                }
             }
         }
 
@@ -410,6 +415,10 @@ fun PhoneScreen(
                 color = MaterialTheme.colorScheme.surface.copy(alpha = 0.95f),
                 tonalElevation = 1.dp
             ) {
+                CompositionLocalProvider(
+                    LocalMinimumInteractiveComponentSize provides
+                        if (activeCallAlertViewport) 0.dp else 48.dp
+                ) {
                 Column(Modifier.fillMaxSize().padding(panelPadding), verticalArrangement = Arrangement.spacedBy(panelGap)) {
                     Row(
                         Modifier.fillMaxWidth().height(dialHeaderHeight),
@@ -584,6 +593,7 @@ fun PhoneScreen(
                             Icon(Icons.Filled.CallMade, null, Modifier.size(15.dp)); Text(tr("إعادة", "Redial", "مجدد"))
                         }
                     }
+                }
                 }
             }
 

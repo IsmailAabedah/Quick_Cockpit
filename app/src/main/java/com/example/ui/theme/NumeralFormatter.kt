@@ -14,12 +14,17 @@ import java.util.TimeZone
 object NumeralFormatter {
 
     fun formatDigits(input: String, style: NumeralStyle): String {
-        if (style == NumeralStyle.WESTERN) return input
-        val map = charArrayOf('٠', '١', '٢', '٣', '٤', '٥', '٦', '٧', '٨', '٩')
+        val arabicIndic = charArrayOf('٠', '١', '٢', '٣', '٤', '٥', '٦', '٧', '٨', '٩')
         val sb = StringBuilder(input.length)
         for (ch in input) {
-            if (ch in '0'..'9') {
-                sb.append(map[ch - '0'])
+            val digit = when (ch) {
+                in '0'..'9' -> ch - '0'
+                in '٠'..'٩' -> ch - '٠'
+                in '۰'..'۹' -> ch - '۰'
+                else -> -1
+            }
+            if (digit in 0..9) {
+                sb.append(if (style == NumeralStyle.WESTERN) ('0' + digit) else arabicIndic[digit])
             } else {
                 sb.append(ch)
             }

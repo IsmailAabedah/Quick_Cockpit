@@ -579,7 +579,7 @@ class CockpitTwelveFixesTest {
             fastPrefs.edit().putBoolean("auto_drive_mode", true).commit()
             val recreatedScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
             scope2 = recreatedScope
-            val repo2 = SettingsRepository(ctx, recreatedScope, fastCacheName)
+            val repo2 = SettingsRepository(ctx, recreatedScope, fastCacheName, isolatedDataStore)
             withTimeout(10_000L) {
                 while (fastPrefs.contains("auto_drive_mode")) delay(25L)
             }
@@ -605,7 +605,7 @@ class CockpitTwelveFixesTest {
                 .commit()
             val scope3 = CoroutineScope(SupervisorJob() + Dispatchers.IO)
             try {
-                val repo3 = SettingsRepository(ctx, scope3, fastCacheName)
+                val repo3 = SettingsRepository(ctx, scope3, fastCacheName, isolatedDataStore)
                 withTimeout(10_000L) {
                     while (fastPrefs.contains("auto_drive_mode")) delay(25L)
                 }

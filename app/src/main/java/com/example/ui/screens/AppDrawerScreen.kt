@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -146,7 +145,7 @@ fun AppDrawerScreen(
             Box(
                 modifier = Modifier
                     .weight(0.16f)
-                    .fillMaxHeight()
+                    .height(40.dp)
                     .testTag("app_filter_view_gap")
             )
             IconButton(

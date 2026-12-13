@@ -31,6 +31,67 @@ class FloatingReturnGestureTest {
     }
 
     @Test
+    fun tapOutcomeDispatchesBackClickExactlyOnce() {
+        var backClicks = 0
+        var dragActions = 0
+
+        dispatchFloatingReturnGestureOutcome(
+            outcome = FloatingReturnGestureOutcome.TAP,
+            onTap = { backClicks++ },
+            onDrag = { dragActions++ }
+        )
+
+        assertEquals(1, backClicks)
+        assertEquals(0, dragActions)
+    }
+
+    @Test
+    fun longPressAndDragOutcomesNeverDispatchTheBackClick() {
+        var backClicks = 0
+        var dragActions = 0
+
+        dispatchFloatingReturnGestureOutcome(
+            outcome = FloatingReturnGestureOutcome.LONG_PRESS,
+            onTap = { backClicks++ },
+            onDrag = { dragActions++ }
+        )
+        dispatchFloatingReturnGestureOutcome(
+            outcome = FloatingReturnGestureOutcome.DRAG,
+            onTap = { backClicks++ },
+            onDrag = { dragActions++ }
+        )
+        dispatchFloatingReturnGestureOutcome(
+            outcome = FloatingReturnGestureOutcome.NONE,
+            onTap = { backClicks++ },
+            onDrag = { dragActions++ }
+        )
+
+        assertEquals(0, backClicks)
+        assertEquals(1, dragActions)
+    }
+
+    @Test
+    fun accessibilityConnectionStateTracksConnectAndUnbindLifecycle() {
+        val controller = org.robolectric.Robolectric
+            .buildService(CockpitAccessibilityService::class.java)
+        val service = controller.create().get()
+
+        try {
+            assertFalse(CockpitAccessibilityService.connectionState.value)
+
+            service.onServiceConnected()
+            assertTrue(CockpitAccessibilityService.connectionState.value)
+            assertTrue(CockpitAccessibilityService.instance === service)
+
+            service.onUnbind(android.content.Intent())
+            assertFalse(CockpitAccessibilityService.connectionState.value)
+            assertEquals(null, CockpitAccessibilityService.instance)
+        } finally {
+            controller.destroy()
+        }
+    }
+
+    @Test
     fun longPressIsRecognizedOnceAndCannotAlsoCompleteAsTap() {
         val tracker = FloatingReturnGestureTracker(touchSlopPx = 8f)
 

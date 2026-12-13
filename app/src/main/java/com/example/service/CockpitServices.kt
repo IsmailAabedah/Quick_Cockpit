@@ -1,7 +1,6 @@
 package com.example.service
 
 import android.accessibilityservice.AccessibilityService
-import android.animation.ValueAnimator
 import android.annotation.SuppressLint
 import android.app.Notification
 import android.app.NotificationChannel
@@ -29,7 +28,6 @@ import android.view.View
 import android.view.ViewConfiguration
 import android.view.WindowManager
 import android.view.accessibility.AccessibilityEvent
-import android.view.animation.DecelerateInterpolator
 import android.widget.ImageView
 import android.widget.Toast
 import androidx.core.content.ContextCompat
@@ -379,14 +377,91 @@ internal class FloatingReturnLongPressScheduler(
 }
 
 /** Keeps drag calculations in physical screen coordinates, independent of layout direction. */
+internal data class FloatingReturnPosition(
+    val x: Int,
+    val y: Int
+)
+
+/** Keep the complete overlay inside the current screen while preserving its chosen position. */
+internal fun clampFloatingReturnPosition(
+    x: Int,
+    y: Int,
+    screenWidthPx: Int,
+    screenHeightPx: Int,
+    buttonSizePx: Int,
+    marginPx: Int
+): FloatingReturnPosition {
+    val safeMargin = marginPx.coerceAtLeast(0)
+    val maxX = (screenWidthPx - buttonSizePx - safeMargin).coerceAtLeast(0)
+    val maxY = (screenHeightPx - buttonSizePx - safeMargin).coerceAtLeast(0)
+    return FloatingReturnPosition(
+        x = x.coerceIn(safeMargin.coerceAtMost(maxX), maxX),
+        y = y.coerceIn(safeMargin.coerceAtMost(maxY), maxY)
+    )
+}
+
 internal fun calculateFloatingReturnX(
     startX: Int,
     fingerDeltaX: Float,
     screenWidthPx: Int,
-    buttonSizePx: Int
+    buttonSizePx: Int,
+    marginPx: Int = 0
 ): Int {
-    val maxX = (screenWidthPx - buttonSizePx).coerceAtLeast(0)
-    return (startX + fingerDeltaX.toInt()).coerceIn(0, maxX)
+    val safeMargin = marginPx.coerceAtLeast(0)
+    val maxX = (screenWidthPx - buttonSizePx - safeMargin).coerceAtLeast(0)
+    return (startX + fingerDeltaX.toInt()).coerceIn(safeMargin.coerceAtMost(maxX), maxX)
+}
+
+internal fun calculateFloatingReturnPosition(
+    startX: Int,
+    startY: Int,
+    fingerDeltaX: Float,
+    fingerDeltaY: Float,
+    screenWidthPx: Int,
+    screenHeightPx: Int,
+    buttonSizePx: Int,
+    marginPx: Int
+): FloatingReturnPosition = clampFloatingReturnPosition(
+    x = startX + fingerDeltaX.toInt(),
+    y = startY + fingerDeltaY.toInt(),
+    screenWidthPx = screenWidthPx,
+    screenHeightPx = screenHeightPx,
+    buttonSizePx = buttonSizePx,
+    marginPx = marginPx
+)
+
+/** Stores the last user-selected position independently from the general launcher settings. */
+internal object FloatingReturnPositionStore {
+    const val PREFERENCES_NAME = "quick_cockpit_floating_return_position"
+    private const val POSITION_X_KEY = "x"
+    private const val POSITION_Y_KEY = "y"
+
+    fun save(context: Context, position: FloatingReturnPosition) {
+        context.getSharedPreferences(PREFERENCES_NAME, Context.MODE_PRIVATE)
+            .edit()
+            .putInt(POSITION_X_KEY, position.x)
+            .putInt(POSITION_Y_KEY, position.y)
+            .apply()
+    }
+
+    fun load(
+        context: Context,
+        defaultPosition: FloatingReturnPosition,
+        screenWidthPx: Int,
+        screenHeightPx: Int,
+        buttonSizePx: Int,
+        marginPx: Int
+    ): FloatingReturnPosition {
+        val preferences = context.getSharedPreferences(PREFERENCES_NAME, Context.MODE_PRIVATE)
+        return clampFloatingReturnPosition(
+            x = preferences.getInt(POSITION_X_KEY, defaultPosition.x),
+            y = preferences.getInt(POSITION_Y_KEY, defaultPosition.y),
+            screenWidthPx = screenWidthPx,
+            screenHeightPx = screenHeightPx,
+            buttonSizePx = buttonSizePx,
+            marginPx = marginPx
+        )
+    }
 }
 
 /**
@@ -402,7 +477,6 @@ class FloatingReturnService : Service() {
 
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private var debounceJob: Job? = null
-    private var snapAnimator: ValueAnimator? = null
     private val longPressScheduler = FloatingReturnLongPressScheduler(
         Handler(Looper.getMainLooper()),
         ViewConfiguration.getLongPressTimeout().toLong()
@@ -461,6 +535,19 @@ class FloatingReturnService : Service() {
         val screenWidth = resources.displayMetrics.widthPixels.coerceAtLeast(sizePx + marginPx * 2)
         val screenHeight = resources.displayMetrics.heightPixels.coerceAtLeast(sizePx + marginPx * 2)
 
+        val defaultPosition = FloatingReturnPosition(
+            x = screenWidth - sizePx - marginPx,
+            y = (screenHeight * 0.24f).toInt()
+        )
+        val initialPosition = FloatingReturnPositionStore.load(
+            context = this,
+            defaultPosition = defaultPosition,
+            screenWidthPx = screenWidth,
+            screenHeightPx = screenHeight,
+            buttonSizePx = sizePx,
+            marginPx = marginPx
+        )
+
         val params = WindowManager.LayoutParams(
             sizePx,
             sizePx,
@@ -468,10 +555,10 @@ class FloatingReturnService : Service() {
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
             PixelFormat.TRANSLUCENT
         ).apply {
-            // x/y are calculated from physical screen coordinates; START reverses x in RTL.
+            // TOP|LEFT keeps saved x/y in physical screen coordinates, regardless of RTL.
             gravity = Gravity.TOP or Gravity.LEFT
-            x = screenWidth - sizePx - marginPx
-            y = (screenHeight * 0.24f).toInt().coerceIn(marginPx, screenHeight - sizePx - marginPx)
+            x = initialPosition.x
+            y = initialPosition.y
         }
         layoutParams = params
 
@@ -479,7 +566,6 @@ class FloatingReturnService : Service() {
             when (event.actionMasked) {
                 MotionEvent.ACTION_DOWN -> {
                     cancelPendingLongPress()
-                    snapAnimator?.cancel()
                     activePointerId = event.getPointerId(0)
                     gestureDownRawX = event.rawX
                     gestureDownRawY = event.rawY
@@ -496,7 +582,7 @@ class FloatingReturnService : Service() {
                     if (pointerIndex < 0) {
                         val wasDragging = gestureTracker?.isDragging == true
                         cancelTouchGesture(img)
-                        if (wasDragging) snapToNearestEdge(img, params, sizePx, marginPx)
+                        if (wasDragging) persistButtonPosition(params)
                         return@setOnTouchListener true
                     }
                     // Only one finger is accepted. The offset keeps raw coordinates correct
@@ -512,14 +598,18 @@ class FloatingReturnService : Service() {
                         img.scaleY = 1f
                         val curW = resources.displayMetrics.widthPixels.coerceAtLeast(sizePx + marginPx * 2)
                         val curH = resources.displayMetrics.heightPixels.coerceAtLeast(sizePx + marginPx * 2)
-                        params.x = calculateFloatingReturnX(
+                        val nextPosition = calculateFloatingReturnPosition(
                             startX = gestureStartLayoutX,
+                            startY = gestureStartLayoutY,
                             fingerDeltaX = rawX - gestureDownRawX,
+                            fingerDeltaY = rawY - gestureDownRawY,
                             screenWidthPx = curW,
-                            buttonSizePx = sizePx
+                            screenHeightPx = curH,
+                            buttonSizePx = sizePx,
+                            marginPx = marginPx
                         )
-                        params.y = (gestureStartLayoutY + (rawY - gestureDownRawY).toInt())
-                            .coerceIn(marginPx, curH - sizePx - marginPx)
+                        params.x = nextPosition.x
+                        params.y = nextPosition.y
                         updateButtonLayout(img, params)
                     }
                     true
@@ -529,7 +619,7 @@ class FloatingReturnService : Service() {
                     // Multi-touch is intentionally ignored to prevent accidental navigation.
                     val wasDragging = gestureTracker?.isDragging == true
                     cancelTouchGesture(img)
-                    if (wasDragging) snapToNearestEdge(img, params, sizePx, marginPx)
+                    if (wasDragging) persistButtonPosition(params)
                     true
                 }
 
@@ -540,7 +630,7 @@ class FloatingReturnService : Service() {
                     dispatchFloatingReturnGestureOutcome(
                         outcome = gestureTracker?.finish() ?: FloatingReturnGestureOutcome.NONE,
                         onTap = { img.performClick() },
-                        onDrag = { snapToNearestEdge(img, params, sizePx, marginPx) }
+                        onDrag = { persistButtonPosition(params) }
                     )
                     activePointerId = MotionEvent.INVALID_POINTER_ID
                     true
@@ -550,7 +640,7 @@ class FloatingReturnService : Service() {
                 MotionEvent.ACTION_POINTER_UP -> {
                     val wasDragging = gestureTracker?.isDragging == true
                     cancelTouchGesture(img)
-                    if (wasDragging) snapToNearestEdge(img, params, sizePx, marginPx)
+                    if (wasDragging) persistButtonPosition(params)
                     true
                 }
 
@@ -647,30 +737,11 @@ class FloatingReturnService : Service() {
         }
     }
 
-    private fun snapToNearestEdge(
-        view: View,
-        params: WindowManager.LayoutParams,
-        sizePx: Int,
-        marginPx: Int
-    ) {
-        val screenWidth = resources.displayMetrics.widthPixels.coerceAtLeast(sizePx + marginPx * 2)
-        val center = params.x + sizePx / 2
-        val targetX = if (center < screenWidth / 2) marginPx else (screenWidth - sizePx - marginPx)
-        snapAnimator?.cancel()
-        snapAnimator = ValueAnimator.ofInt(params.x, targetX).apply {
-            duration = 220L
-            interpolator = DecelerateInterpolator()
-            addUpdateListener { anim ->
-                params.x = anim.animatedValue as Int
-                try {
-                    if (view.isAttachedToWindow) {
-                        windowManager?.updateViewLayout(view, params)
-                    }
-                } catch (_: Throwable) {
-                }
-            }
-            start()
-        }
+    private fun persistButtonPosition(params: WindowManager.LayoutParams) {
+        FloatingReturnPositionStore.save(
+            this,
+            FloatingReturnPosition(x = params.x, y = params.y)
+        )
     }
 
     private fun observeController() {
@@ -703,7 +774,6 @@ class FloatingReturnService : Service() {
         debounceJob?.cancel()
         cancelPendingLongPress()
         gestureTracker?.cancel()
-        snapAnimator?.cancel()
         serviceScope.cancel()
         try {
             buttonView?.let { windowManager?.removeView(it) }

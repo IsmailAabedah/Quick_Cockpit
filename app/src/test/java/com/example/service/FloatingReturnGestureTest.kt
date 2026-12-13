@@ -250,6 +250,87 @@ class FloatingReturnGestureTest {
     }
 
     @Test
+    fun draggingKeepsTheDroppedPositionInsteadOfSnappingToEitherEdge() {
+        val droppedPosition = calculateFloatingReturnPosition(
+            startX = 90,
+            startY = 110,
+            fingerDeltaX = 126f,
+            fingerDeltaY = 74f,
+            screenWidthPx = 800,
+            screenHeightPx = 480,
+            buttonSizePx = 80,
+            marginPx = 12
+        )
+
+        assertEquals(FloatingReturnPosition(x = 216, y = 184), droppedPosition)
+    }
+
+    @Test
+    fun draggedPositionIsClampedOnlyToSafeScreenBounds() {
+        assertEquals(
+            FloatingReturnPosition(x = 12, y = 12),
+            clampFloatingReturnPosition(
+                x = -100,
+                y = -80,
+                screenWidthPx = 800,
+                screenHeightPx = 480,
+                buttonSizePx = 80,
+                marginPx = 12
+            )
+        )
+        assertEquals(
+            FloatingReturnPosition(x = 708, y = 388),
+            clampFloatingReturnPosition(
+                x = 900,
+                y = 900,
+                screenWidthPx = 800,
+                screenHeightPx = 480,
+                buttonSizePx = 80,
+                marginPx = 12
+            )
+        )
+    }
+
+    @Test
+    fun droppedPositionPersistsAcrossServiceRecreationAndAdaptsToScreenSize() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        context.getSharedPreferences(
+            FloatingReturnPositionStore.PREFERENCES_NAME,
+            Context.MODE_PRIVATE
+        ).edit().clear().commit()
+
+        try {
+            val droppedPosition = FloatingReturnPosition(x = 236, y = 174)
+            FloatingReturnPositionStore.save(context, droppedPosition)
+
+            val restoredOnSameScreen = FloatingReturnPositionStore.load(
+                context = context,
+                defaultPosition = FloatingReturnPosition(x = 700, y = 100),
+                screenWidthPx = 800,
+                screenHeightPx = 480,
+                buttonSizePx = 80,
+                marginPx = 12
+            )
+            assertEquals(droppedPosition, restoredOnSameScreen)
+
+            val restoredAfterScreenResize = FloatingReturnPositionStore.load(
+                context = context,
+                defaultPosition = FloatingReturnPosition(x = 700, y = 100),
+                screenWidthPx = 300,
+                screenHeightPx = 200,
+                buttonSizePx = 80,
+                marginPx = 12
+            )
+            assertEquals(FloatingReturnPosition(x = 208, y = 108), restoredAfterScreenResize)
+        } finally {
+            context.getSharedPreferences(
+                FloatingReturnPositionStore.PREFERENCES_NAME,
+                Context.MODE_PRIVATE
+            ).edit().clear().commit()
+        }
+    }
+
+    @Test
     fun accessibilityEnabledCheckMatchesTheExactServiceComponent() {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val settingKey = Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES

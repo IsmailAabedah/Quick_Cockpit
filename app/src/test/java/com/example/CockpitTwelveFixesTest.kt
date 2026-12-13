@@ -22,6 +22,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.unit.dp
+import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.lifecycle.ViewModelProvider
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
@@ -55,6 +56,7 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
+import java.io.File
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -531,14 +533,33 @@ class CockpitTwelveFixesTest {
         assertTrue((window.attributes.flags and WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) == 0)
         System.out.println("CI_DIAG windowFlag: window attribute assertions completed")
 
-        // Verify fast-cache keeps user palette & dayNightMode synchronously upon SettingsRepository recreation
+        // Verify fast-cache keeps user palette & dayNightMode synchronously upon SettingsRepository recreation.
+        // Give this regression its own DataStore file so MainActivity's live settings stream cannot
+        // contend with this test's migration/edit sequence.
         val ctx = ApplicationProvider.getApplicationContext<Context>()
-        // Keep this regression isolated from MainActivity's long-lived settings repository cache.
         val fastCacheName = "quick_cockpit_settings_fast_cache_regression_test"
-        val scope1 = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
-        val repo1 = SettingsRepository(ctx, scope1, fastCacheName)
+        val fastPrefs = ctx.applicationContext.getSharedPreferences(fastCacheName, Context.MODE_PRIVATE)
+        fastPrefs.edit().putBoolean("auto_drive_mode", true).commit()
+
+        val testDataStoreFile = File(
+            ctx.filesDir,
+            "datastore/quick_cockpit_settings_fast_cache_regression_test.preferences_pb"
+        )
+        testDataStoreFile.parentFile?.mkdirs()
+        testDataStoreFile.delete()
+
+        val scope1 = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+        val isolatedDataStore = PreferenceDataStoreFactory.create(
+            scope = scope1,
+            produceFile = { testDataStoreFile }
+        )
+        val repo1 = SettingsRepository(ctx, scope1, fastCacheName, isolatedDataStore)
         var scope2: CoroutineScope? = null
         try {
+            withTimeout(10_000L) {
+                while (fastPrefs.contains("auto_drive_mode")) delay(25L)
+            }
+            System.out.println("CI_DIAG windowFlag: isolated settings repository initialized")
             System.out.println("CI_DIAG windowFlag: first settings write started")
             withTimeout(10_000L) {
                 repo1.update {
@@ -551,15 +572,14 @@ class CockpitTwelveFixesTest {
                 }
             }
             System.out.println("CI_DIAG windowFlag: first settings write completed")
-            val fastPrefs = ctx.applicationContext.getSharedPreferences(fastCacheName, Context.MODE_PRIVATE)
             // Each repository launches a DataStore migration before cleaning its legacy fast-cache
             // keys. Wait for that initialization to finish before cancelling its scope; otherwise
             // a cancelled, still-queued DataStore edit can hold the shared store lock and make the
             // final reset time out intermittently in CI.
             fastPrefs.edit().putBoolean("auto_drive_mode", true).commit()
-            val recreatedScope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
+            val recreatedScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
             scope2 = recreatedScope
-            val repo2 = SettingsRepository(ctx, recreatedScope, fastCacheName)
+            val repo2 = SettingsRepository(ctx, recreatedScope, fastCacheName, isolatedDataStore)
             withTimeout(10_000L) {
                 while (fastPrefs.contains("auto_drive_mode")) delay(25L)
             }
@@ -583,9 +603,9 @@ class CockpitTwelveFixesTest {
                 .putInt("danger_cooldown_sec", 25)
                 .remove("migrated_danger_cooldown_v2")
                 .commit()
-            val scope3 = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
+            val scope3 = CoroutineScope(SupervisorJob() + Dispatchers.IO)
             try {
-                val repo3 = SettingsRepository(ctx, scope3, fastCacheName)
+                val repo3 = SettingsRepository(ctx, scope3, fastCacheName, isolatedDataStore)
                 withTimeout(10_000L) {
                     while (fastPrefs.contains("auto_drive_mode")) delay(25L)
                 }
@@ -602,6 +622,7 @@ class CockpitTwelveFixesTest {
                     .edit().clear().commit()
                 scope2?.cancel()
                 scope1.cancel()
+                testDataStoreFile.delete()
                 System.out.println("CI_DIAG windowFlag: cleanup completed")
             }
         }

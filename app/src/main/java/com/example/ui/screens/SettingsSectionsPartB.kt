@@ -17,6 +17,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ExitToApp
 import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.Cloud
+import androidx.compose.material.icons.filled.Apps
 import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.Explore
 import androidx.compose.material.icons.filled.Language
@@ -47,6 +48,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.model.AppInfo
+import com.example.model.AppDrawerStartTab
 import com.example.model.AppLanguage
 import com.example.model.CalendarType
 import com.example.model.LauncherSettings
@@ -242,7 +244,51 @@ internal fun NavigationAppsSection(
             }
         }
 
-        // 2. Smart Floating Return & Overlay Permission
+        // 2. Apps drawer default page
+        SettingsSectionBlock(
+            title = when (lang) {
+                AppLanguage.AR -> "الصفحة الافتراضية للتطبيقات"
+                AppLanguage.EN -> "Default Apps Page"
+                AppLanguage.FA -> "صفحه پیش‌فرض برنامه‌ها"
+            },
+            subtitle = when (lang) {
+                AppLanguage.AR -> "اختر ما يظهر عند فتح صفحة التطبيقات."
+                AppLanguage.EN -> "Choose which view opens when you enter the apps page."
+                AppLanguage.FA -> "مشخص کنید هنگام ورود به صفحه برنامه‌ها کدام نما باز شود."
+            },
+            icon = Icons.Filled.Apps,
+            sectionKey = "apps-drawer"
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                AppDrawerStartTab.entries.forEach { startTab ->
+                    val title = when (startTab) {
+                        AppDrawerStartTab.ALL -> when (lang) {
+                            AppLanguage.AR -> "الكل"
+                            AppLanguage.EN -> "All"
+                            AppLanguage.FA -> "همه"
+                        }
+                        AppDrawerStartTab.FAVORITES -> when (lang) {
+                            AppLanguage.AR -> "المفضلة"
+                            AppLanguage.EN -> "Favorites"
+                            AppLanguage.FA -> "علاقه‌مندی‌ها"
+                        }
+                    }
+                    CockpitModeTile(
+                        title = title,
+                        selected = settings.appDrawerStartTab == startTab,
+                        onClick = { onUpdateSettings { it.copy(appDrawerStartTab = startTab) } },
+                        modifier = Modifier
+                            .weight(1f)
+                            .testTag("settings_app_drawer_default_${startTab.name.lowercase()}")
+                    )
+                }
+            }
+        }
+
+        // 3. Smart Floating Return & Overlay Permission
         SettingsSectionBlock(
             title = strings.floatingReturnLabel,
             badge = if (hasOverlayPermission) strings.permissionGranted else strings.permissionMissing,

@@ -354,7 +354,8 @@ fun PhoneScreen(
                 color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.72f)
             ) {
                 CompositionLocalProvider(
-                    LocalMinimumInteractiveComponentSize provides activeCallActionHeight
+                    LocalMinimumInteractiveComponentSize provides
+                        if (activeCallAlertViewport) activeCallActionHeight else 48.dp
                 ) {
                 Row(
                     Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = if (alertReducedViewport) 2.dp else 4.dp),

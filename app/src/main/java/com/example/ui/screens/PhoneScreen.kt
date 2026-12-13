@@ -208,14 +208,47 @@ fun PhoneScreen(
     val pageHeightDp = LocalCockpitMetrics.current.heightDp
     val compactViewport = pageHeightDp < 340f
     val alertReducedViewport = pageHeightDp < 320f
-    val screenGap = if (alertReducedViewport) 3.dp else if (compactViewport) 4.dp else 6.dp
-    val panelPadding = if (alertReducedViewport) 5.dp else if (compactViewport) 6.dp else 8.dp
-    val panelGap = if (alertReducedViewport) 3.dp else if (compactViewport) 4.dp else 5.dp
-    val dialHeaderHeight = if (alertReducedViewport) 22.dp else if (compactViewport) 24.dp else 26.dp
-    val numberFieldHeight = if (alertReducedViewport) 36.dp else if (compactViewport) 39.dp else 42.dp
-    val dialKeyHeight = if (alertReducedViewport) 30.dp else if (compactViewport) 31.dp else 32.dp
-    // Keep the primary call actions at their original touch height; space is recovered above them.
-    val callActionHeight = 36.dp
+    // An active call adds a second full-width control bar above the dialer. Tighten
+    // the dial pad one additional step in this combined state so Call/Redial remain
+    // visible without scrolling or dropping any of the keypad controls.
+    val activeCallAlertViewport = alertReducedViewport && confirmedCallActive
+    val screenGap = when {
+        activeCallAlertViewport -> 2.dp
+        alertReducedViewport -> 3.dp
+        compactViewport -> 4.dp
+        else -> 6.dp
+    }
+    val panelPadding = when {
+        activeCallAlertViewport -> 3.dp
+        alertReducedViewport -> 5.dp
+        compactViewport -> 6.dp
+        else -> 8.dp
+    }
+    val panelGap = when {
+        activeCallAlertViewport -> 2.dp
+        alertReducedViewport -> 3.dp
+        compactViewport -> 4.dp
+        else -> 5.dp
+    }
+    val dialHeaderHeight = when {
+        activeCallAlertViewport -> 18.dp
+        alertReducedViewport -> 22.dp
+        compactViewport -> 24.dp
+        else -> 26.dp
+    }
+    val numberFieldHeight = when {
+        activeCallAlertViewport -> 32.dp
+        alertReducedViewport -> 36.dp
+        compactViewport -> 39.dp
+        else -> 42.dp
+    }
+    val dialKeyHeight = when {
+        activeCallAlertViewport -> 28.dp
+        alertReducedViewport -> 30.dp
+        compactViewport -> 31.dp
+        else -> 32.dp
+    }
+    val callActionHeight = if (activeCallAlertViewport) 34.dp else 36.dp
 
     Column(
         modifier.fillMaxSize().testTag("phone_screen_content"),

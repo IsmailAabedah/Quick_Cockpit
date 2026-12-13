@@ -551,10 +551,19 @@ class CockpitTwelveFixesTest {
                 }
             }
             System.out.println("CI_DIAG windowFlag: first settings write completed")
+            val fastPrefs = ctx.applicationContext.getSharedPreferences(fastCacheName, Context.MODE_PRIVATE)
+            // Each repository launches a DataStore migration before cleaning its legacy fast-cache
+            // keys. Wait for that initialization to finish before cancelling its scope; otherwise
+            // a cancelled, still-queued DataStore edit can hold the shared store lock and make the
+            // final reset time out intermittently in CI.
+            fastPrefs.edit().putBoolean("auto_drive_mode", true).commit()
             val recreatedScope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
             scope2 = recreatedScope
             val repo2 = SettingsRepository(ctx, recreatedScope, fastCacheName)
-            System.out.println("CI_DIAG windowFlag: recreated repository state inspected")
+            withTimeout(10_000L) {
+                while (fastPrefs.contains("auto_drive_mode")) delay(25L)
+            }
+            System.out.println("CI_DIAG windowFlag: recreated repository initialization completed")
             assertEquals(ThemePalette.OBSIDIAN_SPORT, repo2.settingsState.value.palette)
             assertEquals(DayNightMode.NIGHT, repo2.settingsState.value.dayNightMode)
             assertTrue(repo2.settingsState.value.homeCustomLayoutEnabled)
@@ -568,8 +577,8 @@ class CockpitTwelveFixesTest {
             scope2 = null
 
             // Verify legacy fast-cache value 25 without migration flag upgrades to 5s automatically
-            val fastPrefs = ctx.applicationContext.getSharedPreferences(fastCacheName, Context.MODE_PRIVATE)
             fastPrefs.edit()
+                .putBoolean("auto_drive_mode", true)
                 .putBoolean("cached_once", true)
                 .putInt("danger_cooldown_sec", 25)
                 .remove("migrated_danger_cooldown_v2")
@@ -577,6 +586,9 @@ class CockpitTwelveFixesTest {
             val scope3 = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
             try {
                 val repo3 = SettingsRepository(ctx, scope3, fastCacheName)
+                withTimeout(10_000L) {
+                    while (fastPrefs.contains("auto_drive_mode")) delay(25L)
+                }
                 assertEquals(5, repo3.settingsState.value.dangerRepeatCooldownSec)
             } finally {
                 scope3.cancel()

@@ -218,19 +218,32 @@ class PhoneScreenThemeIntegrationTest {
 
             val screenBounds = composeTestRule.onNodeWithTag("phone_screen_content")
                 .fetchSemanticsNode().boundsInRoot
-            listOf(
-                "phone_number_display",
-                "phone_key_3_2",
-                "phone_dial_button",
-                "phone_redial_button"
-            ).forEach { tag ->
-                val bounds = composeTestRule.onNodeWithTag(tag).fetchSemanticsNode().boundsInRoot
+            val requiredControls = buildList {
+                addAll(
+                    listOf(
+                        "phone_number_display",
+                        "phone_dial_button",
+                        "phone_redial_button",
+                        "phone_bt_settings",
+                        "open_factory_dialer_btn",
+                        "phone_tab_contacts",
+                        "phone_tab_history",
+                        "phone_tab_favorites"
+                    )
+                )
+                for (row in 0..3) {
+                    for (column in 0..2) add("phone_key_${row}_${column}")
+                }
+            }
+            requiredControls.forEach { tag ->
+                val node = composeTestRule.onNodeWithTag(tag)
+                val bounds = node.fetchSemanticsNode().boundsInRoot
                 assertTrue(
                     "$tag must remain fully visible inside the alert-reduced phone page for $palette",
                     bounds.top >= screenBounds.top - 1f &&
                         bounds.bottom <= screenBounds.bottom + 1f
                 )
-                composeTestRule.onNodeWithTag(tag).assertIsDisplayed()
+                node.assertIsDisplayed()
             }
         }
     }

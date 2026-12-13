@@ -103,7 +103,8 @@ fun VehicleAlertCenterHost(
                 color = MaterialTheme.colorScheme.onSurface,
                 fontWeight = FontWeight.Bold,
                 lineHeight = 18.sp,
-                maxLines = 2,
+                maxLines = 1,
+                softWrap = false,
                 overflow = TextOverflow.Ellipsis
             )
             if (notificationCount > 1) {

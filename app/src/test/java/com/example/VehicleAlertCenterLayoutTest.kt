@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
@@ -16,10 +17,12 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.dp
+import com.example.data.NotificationEventEntity
 import com.example.model.ActiveAlert
 import com.example.model.AlertSeverity
 import com.example.model.AlertType
@@ -32,6 +35,8 @@ import com.example.ui.components.CockpitPageViewport
 import com.example.ui.components.CockpitViewportMetrics
 import com.example.ui.components.LocalCockpitMetrics
 import com.example.ui.components.VehicleAlertCenterHost
+import com.example.ui.screens.NotificationCenterScreen
+import com.example.ui.screens.NotificationFilter
 import com.example.ui.strings.LocalizedStrings
 import com.example.ui.theme.QuickCockpitTheme
 import org.junit.Assert.assertEquals
@@ -109,7 +114,7 @@ class VehicleAlertCenterLayoutTest {
     }
 
     @Test
-    fun longAlertMessageUsesTwoRenderedLinesWhenTheBannerIsNarrow() {
+    fun longAlertMessageStaysOnOneLineAndEllipsizesWhenTheBannerIsNarrow() {
         val alert = sampleAlert(AlertSeverity.CRITICAL)
         val settings = LauncherSettings(language = AppLanguage.AR)
 
@@ -145,13 +150,79 @@ class VehicleAlertCenterLayoutTest {
 
         assertEquals("The banner message must expose one rendered text layout.", 1, layoutResults.size)
         assertEquals(
-            "The 96dp banner must render two lines, respecting the two-line maximum; " +
-                "actual line count was ${layoutResults.single().lineCount}.",
-            2,
+            "The global alert banner must always render exactly one line.",
+            1,
             layoutResults.single().lineCount
+        )
+        assertTrue(
+            "A long message in the narrow banner must be ellipsized, not wrapped or clipped.",
+            layoutResults.single().isLineEllipsized(0)
         )
     }
 
+    @Test
+    fun notificationCenterShowsTheCompleteAlertMessageWithoutEllipsizing() {
+        val fullMessage =
+            "اربط حزام الأمان فور توقفك في مكان آمن، وتأكد من تثبيته بصورة صحيحة قبل استئناف القيادة."
+        val event = NotificationEventEntity(
+            eventType = "DANGEROUS_SEATBELT_WHILE_MOVING",
+            title = "DANGEROUS_SEATBELT_WHILE_MOVING",
+            severity = "CRITICAL",
+            message = fullMessage,
+            createdAtMs = 1_000L,
+            status = "ACTIVE",
+            isRead = false,
+            targetRoute = "VEHICLE_DETAILS",
+            targetEntityId = "seatbelt"
+        )
+        val settings = LauncherSettings(language = AppLanguage.AR)
+
+        composeTestRule.setContent {
+            val listState = rememberLazyListState()
+            QuickCockpitTheme(settings = settings) {
+                Box(modifier = Modifier.requiredSize(width = 320.dp, height = 420.dp)) {
+                    NotificationCenterScreen(
+                        events = listOf(event),
+                        filter = NotificationFilter.ALL,
+                        onFilterChange = {},
+                        listState = listState,
+                        anchorEventId = null,
+                        anchorScrollOffset = 0,
+                        onScrollAnchorChange = { _, _ -> },
+                        settings = settings,
+                        strings = LocalizedStrings.get(AppLanguage.AR),
+                        onOpenEvent = {},
+                        modifier = Modifier.fillMaxSize()
+                    )
+                }
+            }
+        }
+
+        composeTestRule.onNodeWithTag("notification_event_title_${event.id}")
+            .assertIsDisplayed()
+        composeTestRule.onNodeWithText(
+            "حزام السائق غير مربوط أثناء الحركة",
+            useUnmergedTree = true
+        ).assertIsDisplayed()
+        composeTestRule.onNodeWithTag("notification_event_message_${event.id}")
+            .assertIsDisplayed()
+        composeTestRule.onNodeWithText(fullMessage, useUnmergedTree = true).assertIsDisplayed()
+
+        val layoutResults = mutableListOf<TextLayoutResult>()
+        composeTestRule.onNodeWithTag(
+            "notification_event_message_${event.id}",
+            useUnmergedTree = true
+        ).performSemanticsAction(SemanticsActions.GetTextLayoutResult) { getLayout ->
+            getLayout(layoutResults)
+        }
+
+        assertEquals("The full event message must expose one text layout.", 1, layoutResults.size)
+        assertTrue(
+            "Long event descriptions in the notification center must wrap instead of being ellipsized.",
+            layoutResults.single().lineCount > 1 &&
+                !layoutResults.single().isLineEllipsized(layoutResults.single().lineCount - 1)
+        )
+    }
     @Test
     fun explicitCardPaddingIsClampedToTheUltraCompactViewportBudget() {
         val settings = LauncherSettings(language = AppLanguage.AR)

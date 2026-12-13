@@ -234,12 +234,13 @@ private fun NotificationEventRow(
                     horizontalArrangement = Arrangement.spacedBy(5.dp)
                 ) {
                     Text(
-                        title,
-                        modifier = Modifier.weight(1f),
+                        text = title,
+                        modifier = Modifier
+                            .weight(1f)
+                            .testTag("notification_event_title_${event.id}"),
                         style = MaterialTheme.typography.labelLarge,
                         fontWeight = if (unread) FontWeight.Bold else FontWeight.SemiBold,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
+                        softWrap = true
                     )
                     if (unread) {
                         Box(
@@ -250,11 +251,11 @@ private fun NotificationEventRow(
                 }
                 if (subtitle.isNotBlank()) {
                     Text(
-                        subtitle,
+                        text = subtitle,
+                        modifier = Modifier.testTag("notification_event_message_${event.id}"),
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
+                        softWrap = true
                     )
                 }
                 Row(
@@ -338,7 +339,8 @@ private fun notificationTitle(
         "TRUNK_OPEN" -> label(language, "صندوق الأمتعة مفتوح", "Trunk open", "صندوق عقب باز است")
         "DANGEROUS_DOOR_WHILE_MOVING" -> label(language, "باب مفتوح أثناء الحركة", "Door open while moving", "در هنگام حرکت باز است")
         "DANGEROUS_TRUNK_WHILE_MOVING" -> label(language, "صندوق الأمتعة مفتوح أثناء الحركة", "Trunk open while moving", "صندوق عقب هنگام حرکت باز است")
-        "DRIVER_SEATBELT_UNBUCKLED", "DANGEROUS_SEATBELT_WHILE_MOVING" -> label(language, "حزام أمان السائق غير مربوط", "Driver seatbelt unfastened", "کمربند راننده بسته نیست")
+        "DRIVER_SEATBELT_UNBUCKLED" -> label(language, "حزام أمان السائق غير مربوط", "Driver seatbelt unfastened", "کمربند راننده بسته نیست")
+        "DANGEROUS_SEATBELT_WHILE_MOVING" -> label(language, "حزام السائق غير مربوط أثناء الحركة", "Seat belt is unfastened while moving", "کمربند راننده هنگام حرکت بسته نیست")
         "HANDBRAKE_WHILE_MOVING" -> label(language, "فرامل اليد مفعّلة أثناء الحركة", "Handbrake engaged while moving", "ترمز دستی هنگام حرکت فعال است")
         "ENGINE_RUNNING_DOOR_OPEN" -> label(language, "المحرك يعمل وأحد الأبواب مفتوح", "Engine running with a door open", "موتور روشن است و یک در باز است")
         "TPMS_LOW_PRESSURE" -> label(language, "انخفاض ضغط إطار", "Tyre pressure low", "فشار تایر پایین است")

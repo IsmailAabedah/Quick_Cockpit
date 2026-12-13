@@ -259,7 +259,18 @@ class PhoneScreenThemeIntegrationTest {
                 }
 
                 if (activeCall) {
+                    val activeCallBounds = composeTestRule.onNodeWithTag("phone_active_call_bar")
+                        .fetchSemanticsNode().boundsInRoot
                     assertInside("phone_active_call_bar", screenBounds.top, screenBounds.bottom)
+                    listOf(
+                        "phone_call_mute_button",
+                        "phone_call_unmute_button",
+                        "phone_call_audio_phone_button",
+                        "phone_call_audio_car_button",
+                        "phone_call_end_button"
+                    ).forEach {
+                        assertInside(it, activeCallBounds.top, activeCallBounds.bottom)
+                    }
                 }
 
                 listOf(

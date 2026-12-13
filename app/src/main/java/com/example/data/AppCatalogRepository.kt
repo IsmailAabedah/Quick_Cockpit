@@ -78,7 +78,8 @@ class AppCatalogRepository(
                     if (pref != null) {
                         app.copy(
                             isFavorite = pref.isFavorite,
-                            lastLaunchedMs = pref.lastLaunchedMs
+                            lastLaunchedMs = pref.lastLaunchedMs,
+                            launchCount = pref.launchCount
                         )
                     } else app
                 }
@@ -175,13 +176,9 @@ class AppCatalogRepository(
 
     suspend fun toggleFavorite(app: AppInfo) {
         val key = "${app.packageName}/${app.activityName}"
-        appPreferenceDao.upsert(
-            AppPreferenceEntity(
-                packageAndActivity = key,
-                isFavorite = !app.isFavorite,
-                isPinned = false,
-                lastLaunchedMs = app.lastLaunchedMs
-            )
+        appPreferenceDao.setFavorite(
+            key = key,
+            isFavorite = !app.isFavorite
         )
     }
 
@@ -190,13 +187,9 @@ class AppCatalogRepository(
         if (ok) {
             scope.launch(ioDispatcher) {
                 val key = "${app.packageName}/${app.activityName}"
-                appPreferenceDao.upsert(
-                    AppPreferenceEntity(
-                        packageAndActivity = key,
-                        isFavorite = app.isFavorite,
-                        isPinned = false,
-                        lastLaunchedMs = System.currentTimeMillis()
-                    )
+                appPreferenceDao.recordLaunch(
+                    key = key,
+                    launchedAtMs = System.currentTimeMillis()
                 )
             }
         }

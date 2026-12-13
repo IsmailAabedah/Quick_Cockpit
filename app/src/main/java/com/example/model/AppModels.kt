@@ -19,7 +19,8 @@ data class AppInfo(
     val isPhoneLink: Boolean = false,
     val isNavigation: Boolean = false,
     val isFavorite: Boolean = false,
-    val lastLaunchedMs: Long = 0L
+    val lastLaunchedMs: Long = 0L,
+    val launchCount: Long = 0L
 )
 
 data class ConnectivityState(

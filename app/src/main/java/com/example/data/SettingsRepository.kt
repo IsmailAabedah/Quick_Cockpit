@@ -15,6 +15,7 @@ import androidx.datastore.preferences.preferencesDataStore
 import com.example.model.AlertVoicePersona
 import com.example.model.AnimationIntensity
 import com.example.model.AppLanguage
+import com.example.model.AppDrawerStartTab
 import com.example.model.AudioEqPreset
 import com.example.model.BtControlRoute
 import com.example.model.CalendarType
@@ -120,6 +121,7 @@ class SettingsRepository(
         val MIGRATED_DANGER_COOLDOWN_V2 = booleanPreferencesKey("migrated_danger_cooldown_v2")
         val DIAG_FILE_LOGGING = booleanPreferencesKey("diag_file_logging")
         val PREFERRED_NAV = stringPreferencesKey("preferred_nav")
+        val APP_DRAWER_START_TAB = stringPreferencesKey("app_drawer_start_tab")
         val SAVE_GPS_TRIPS = booleanPreferencesKey("save_gps_trips")
         val ODO_PREF = stringPreferencesKey("odo_pref")
         val FLOATING_RETURN = booleanPreferencesKey("floating_return")
@@ -246,6 +248,7 @@ class SettingsRepository(
         },
         diagnosticFileLoggingEnabled = p[Keys.DIAG_FILE_LOGGING] ?: true,
         preferredNavPackage = p[Keys.PREFERRED_NAV] ?: "",
+        appDrawerStartTab = enumOrDefault(p[Keys.APP_DRAWER_START_TAB], AppDrawerStartTab.ALL),
         saveGpsTripLocations = p[Keys.SAVE_GPS_TRIPS] ?: false,
         odometerPreference = enumOrDefault(p[Keys.ODO_PREF], OdometerPreference.AUTO_ICM_FIRST),
         floatingReturnEnabled = p[Keys.FLOATING_RETURN] ?: true,
@@ -381,6 +384,7 @@ class SettingsRepository(
             prefs[Keys.MIGRATED_DANGER_COOLDOWN_V2] = true
             prefs[Keys.DIAG_FILE_LOGGING] = next.diagnosticFileLoggingEnabled
             prefs[Keys.PREFERRED_NAV] = next.preferredNavPackage
+            prefs[Keys.APP_DRAWER_START_TAB] = next.appDrawerStartTab.name
             prefs[Keys.SAVE_GPS_TRIPS] = next.saveGpsTripLocations
             prefs[Keys.ODO_PREF] = next.odometerPreference.name
             prefs[Keys.FLOATING_RETURN] = next.floatingReturnEnabled
@@ -479,7 +483,9 @@ class SettingsRepository(
                 "write_seq",
                 "custom_bg_uri",
                 "saved_brightness",
-                "saved_initial_brightness"
+                "saved_initial_brightness",
+                // Older settings archives predate this optional apps-page preference.
+                "app_drawer_start_tab"
             )
             val missing = expectedTypes.keys.filterNot { key ->
                 key.startsWith("migrated_") || key in excludedKeys || key in seenKeys
@@ -594,6 +600,7 @@ class SettingsRepository(
             gaugeStyle = enumOrDefault(sp.getString("gauge_style", null), defaults.gaugeStyle),
             numeralStyle = enumOrDefault(sp.getString("numeral_style", null), defaults.numeralStyle),
             language = enumOrDefault(sp.getString("language", null), defaults.language),
+            appDrawerStartTab = enumOrDefault(sp.getString("app_drawer_start_tab", null), defaults.appDrawerStartTab),
             calendarType = enumOrDefault(sp.getString("calendar_type", null), defaults.calendarType),
             use24HourClock = sp.getBoolean("use_24h", defaults.use24HourClock),
             animationIntensity = enumOrDefault(sp.getString("anim_intensity", null), defaults.animationIntensity),
@@ -646,6 +653,7 @@ class SettingsRepository(
                 .putString("gauge_style", s.gaugeStyle.name)
                 .putString("numeral_style", s.numeralStyle.name)
                 .putString("language", s.language.name)
+                .putString("app_drawer_start_tab", s.appDrawerStartTab.name)
                 .putString("calendar_type", s.calendarType.name)
                 .putBoolean("use_24h", s.use24HourClock)
                 .putString("anim_intensity", s.animationIntensity.name)

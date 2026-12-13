@@ -30,6 +30,7 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.lifecycle.ViewModelProvider
 import com.example.model.AppCategory
 import com.example.model.AppInfo
+import com.example.model.AppDrawerStartTab
 import com.example.model.AppLanguage
 import com.example.model.ActiveAlert
 import com.example.model.AlertSeverity
@@ -79,18 +80,13 @@ class CockpitUiRedesignTest {
                 AppDrawerScreen(
                     apps = listOf(testApp),
                     language = AppLanguage.AR,
+                    defaultStartTab = AppDrawerStartTab.ALL,
                     strings = LocalizedStrings.get(AppLanguage.AR),
                     loadAppIcon = { _, _ -> null },
                     onLaunchApp = {},
                     onToggleFavorite = {},
                     onOpenAppInfo = {},
-                    onRequestUninstall = {},
-                    onOpenFileManager = {},
-                    onOpenBrowser = {},
-                    onOpenAndroidSettings = {},
-                    onOpenFactoryCarSettings = {},
-                    onLaunchPhoneLink = {},
-                    onPickApkToInstall = {}
+                    onRequestUninstall = {}
                 )
             }
         }
@@ -536,13 +532,11 @@ class CockpitUiRedesignTest {
         composeTestRule.onNodeWithTag("nav_apps").performClick()
         composeTestRule.waitForIdle()
         composeTestRule.onNodeWithTag("app_search_input").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("app_filter_all").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("app_filter_favorites").assertIsDisplayed()
         composeTestRule.onNodeWithTag("app_view_toggle").assertIsDisplayed()
-        composeTestRule.onNodeWithTag("app_filter_recent").assertIsDisplayed()
-        composeTestRule.onNodeWithTag("app_more_tools_button").assertIsDisplayed().performClick()
-        composeTestRule.waitForIdle()
-        composeTestRule.onNodeWithTag("app_more_tools_car_settings").assertIsDisplayed()
-        composeTestRule.onNodeWithTag("app_more_tools_android_settings").assertIsDisplayed()
-        composeTestRule.onNodeWithTag("app_more_tools_install_apk").assertIsDisplayed()
+        composeTestRule.onAllNodesWithTag("app_filter_recent").assertCountEquals(0)
+        composeTestRule.onAllNodesWithTag("app_more_tools_button").assertCountEquals(0)
 
     }
     @Test

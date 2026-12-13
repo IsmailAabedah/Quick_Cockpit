@@ -3,7 +3,6 @@ package com.example.ui.screens
 import android.graphics.Bitmap
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -13,15 +12,12 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Apps
-import androidx.compose.material.icons.filled.GridView
 import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.History
+import androidx.compose.material.icons.filled.GridView
 import androidx.compose.material.icons.filled.Info
-import androidx.compose.material.icons.filled.List
+import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.FilterChip
@@ -40,14 +36,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.example.model.AppCategory
+import com.example.model.AppDrawerStartTab
 import com.example.model.AppInfo
 import com.example.model.AppLanguage
-import com.example.ui.components.CockpitSegmentedTab
 import com.example.ui.components.LocalCockpitMetrics
-import com.example.ui.strings.AppDrawerLabels
 import com.example.ui.strings.appDrawerLabels
 import com.example.ui.strings.CockpitStrings
 
@@ -55,40 +48,42 @@ import com.example.ui.strings.CockpitStrings
 fun AppDrawerScreen(
     apps: List<AppInfo>,
     language: AppLanguage,
+    defaultStartTab: AppDrawerStartTab,
     strings: CockpitStrings,
     loadAppIcon: (String, String) -> Bitmap?,
     onLaunchApp: (AppInfo) -> Unit,
     onToggleFavorite: (AppInfo) -> Unit,
     onOpenAppInfo: (String) -> Unit,
     onRequestUninstall: (String) -> Unit,
-    onOpenFileManager: () -> Unit,
-    onOpenBrowser: () -> Unit,
-    onOpenAndroidSettings: () -> Unit,
-    onOpenFactoryCarSettings: () -> Unit,
-    onLaunchPhoneLink: () -> Unit,
-    onPickApkToInstall: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val compact = LocalCockpitMetrics.current.isCompactHeadUnit
     val drawerLabels = appDrawerLabels(language)
     var search by remember { mutableStateOf("") }
     var isGrid by remember { mutableStateOf(true) }
-    var showFactoryApps by remember { mutableStateOf(true) }
-    var selectedFilter by remember { mutableStateOf("ALL") }
+    var selectedFilter by remember(defaultStartTab) {
+        mutableStateOf(
+            when (defaultStartTab) {
+                AppDrawerStartTab.ALL -> "ALL"
+                AppDrawerStartTab.FAVORITES -> "FAV"
+            }
+        )
+    }
     var actionTarget by remember { mutableStateOf<AppInfo?>(null) }
 
-    val filtered = remember(apps, search, showFactoryApps, selectedFilter) {
-        filterAppsForDrawer(apps, search, showFactoryApps, selectedFilter)
+    val filtered = remember(apps, search, selectedFilter) {
+        filterAppsForDrawer(apps, search, selectedFilter)
     }
 
     Column(
         modifier = modifier.fillMaxSize(),
         verticalArrangement = Arrangement.spacedBy(if (compact) 5.dp else 7.dp)
     ) {
+        // One compact control row: search, the only two useful filters, and view mode.
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
+            horizontalArrangement = Arrangement.spacedBy(if (compact) 5.dp else 7.dp)
         ) {
             Row(
                 modifier = Modifier
@@ -101,9 +96,9 @@ fun AppDrawerScreen(
                         MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f),
                         MaterialTheme.shapes.medium
                     )
-                    .padding(horizontal = 12.dp),
+                    .padding(horizontal = 10.dp),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                horizontalArrangement = Arrangement.spacedBy(7.dp)
             ) {
                 Icon(
                     Icons.Filled.Search,
@@ -133,9 +128,16 @@ fun AppDrawerScreen(
                 }
             }
             FilterChip(
-                selected = showFactoryApps,
-                onClick = { showFactoryApps = !showFactoryApps },
-                label = { Text(strings.openFactoryApp, maxLines = 1) }
+                selected = selectedFilter == "ALL",
+                onClick = { selectedFilter = "ALL" },
+                label = { Text(strings.allApps, maxLines = 1) },
+                modifier = Modifier.testTag("app_filter_all")
+            )
+            FilterChip(
+                selected = selectedFilter == "FAV",
+                onClick = { selectedFilter = "FAV" },
+                label = { Text(strings.favorites, maxLines = 1) },
+                modifier = Modifier.testTag("app_filter_favorites")
             )
             IconButton(
                 onClick = { isGrid = !isGrid },
@@ -151,54 +153,11 @@ fun AppDrawerScreen(
                     .testTag("app_view_toggle")
             ) {
                 Icon(
-                    if (isGrid) Icons.Filled.List else Icons.Filled.GridView,
+                    if (isGrid) Icons.AutoMirrored.Filled.List else Icons.Filled.GridView,
                     contentDescription = strings.navApps
                 )
             }
         }
-
-        Row(
-            modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-            horizontalArrangement = Arrangement.spacedBy(6.dp)
-        ) {
-            CockpitSegmentedTab(
-                label = strings.allApps,
-                selected = selectedFilter == "ALL",
-                onClick = { selectedFilter = "ALL" }
-            )
-            CockpitSegmentedTab(
-                label = strings.favorites,
-                selected = selectedFilter == "FAV",
-                onClick = { selectedFilter = "FAV" }
-            )
-            CockpitSegmentedTab(
-                label = drawerLabels.recentApps,
-                selected = selectedFilter == "RECENT",
-                onClick = { selectedFilter = "RECENT" },
-                modifier = Modifier.testTag("app_filter_recent"),
-                leadingIcon = {
-                    Icon(Icons.Filled.History, contentDescription = null, modifier = Modifier.size(14.dp))
-                }
-            )
-            AppCategory.entries.forEach { category ->
-                CockpitSegmentedTab(
-                    label = localizedCategory(category, language),
-                    selected = selectedFilter == category.name,
-                    onClick = { selectedFilter = category.name }
-                )
-            }
-        }
-
-        AppDrawerToolsRow(
-            strings = strings,
-            labels = drawerLabels,
-            onLaunchPhoneLink = onLaunchPhoneLink,
-            onOpenFileManager = onOpenFileManager,
-            onOpenBrowser = onOpenBrowser,
-            onOpenFactoryCarSettings = onOpenFactoryCarSettings,
-            onOpenAndroidSettings = onOpenAndroidSettings,
-            onPickApkToInstall = onPickApkToInstall
-        )
 
         AppDrawerAppsContent(
             apps = filtered,
@@ -215,7 +174,6 @@ fun AppDrawerScreen(
             onResetFilters = {
                 search = ""
                 selectedFilter = "ALL"
-                showFactoryApps = true
             },
             modifier = Modifier.weight(1f).fillMaxWidth()
         )

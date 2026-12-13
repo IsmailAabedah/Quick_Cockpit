@@ -15,7 +15,8 @@ class AppDrawerFilterTest {
             category = AppCategory.USER_APPS,
             isSystemApp = false,
             isFactoryZhongHong = false,
-            lastLaunchedMs = 100L
+            lastLaunchedMs = 100L,
+            launchCount = 2L
         ),
         AppInfo(
             packageName = "com.example.new",
@@ -24,7 +25,8 @@ class AppDrawerFilterTest {
             category = AppCategory.USER_APPS,
             isSystemApp = false,
             isFactoryZhongHong = false,
-            lastLaunchedMs = 300L
+            lastLaunchedMs = 300L,
+            launchCount = 5L
         ),
         AppInfo(
             packageName = "com.example.never",
@@ -32,8 +34,7 @@ class AppDrawerFilterTest {
             label = "Never launched",
             category = AppCategory.USER_APPS,
             isSystemApp = false,
-            isFactoryZhongHong = false,
-            lastLaunchedMs = 0L
+            isFactoryZhongHong = false
         ),
         AppInfo(
             packageName = "com.zhonghong.factory",
@@ -42,41 +43,55 @@ class AppDrawerFilterTest {
             category = AppCategory.SYSTEM,
             isSystemApp = true,
             isFactoryZhongHong = true,
-            lastLaunchedMs = 200L
+            lastLaunchedMs = 200L,
+            launchCount = 3L
         )
     )
 
     @Test
-    fun recentFilterShowsOnlyLaunchedAppsInMostRecentOrder() {
+    fun allAppsAreSortedByLaunchFrequencyThenLastUse() {
         val result = filterAppsForDrawer(
             apps = apps,
             search = "",
-            showFactoryApps = true,
-            selectedFilter = "RECENT"
+            selectedFilter = "ALL"
         )
-        assertEquals(listOf("Newest app", "Factory app", "Older app"), result.map { it.label })
+        assertEquals(
+            listOf("Newest app", "Factory app", "Older app", "Never launched"),
+            result.map { it.label }
+        )
     }
 
     @Test
-    fun recentFilterRespectsSearchAndFactoryVisibility() {
-        val result = filterAppsForDrawer(
-            apps = apps,
-            search = "app",
-            showFactoryApps = false,
-            selectedFilter = "RECENT"
+    fun searchKeepsPopularityOrderingAndMatchesLabelsOrPackages() {
+        val byLabel = filterAppsForDrawer(apps, search = "app", selectedFilter = "ALL")
+        assertEquals(
+            listOf("Newest app", "Factory app", "Older app"),
+            byLabel.map { it.label }
         )
-        assertEquals(listOf("Newest app", "Older app"), result.map { it.label })
+
+        val byPackage = filterAppsForDrawer(apps, search = "com.example.old", selectedFilter = "ALL")
+        assertEquals(listOf("Older app"), byPackage.map { it.label })
     }
 
     @Test
-    fun favoritesAndCategoryFiltersRemainAvailable() {
-        val favorite = apps[0].copy(isFavorite = true)
+    fun favoritesFilterUsesTheSamePopularityOrderAndAllIncludesFactoryApps() {
+        val favorites = listOf(
+            apps[0].copy(isFavorite = true),
+            apps[1].copy(isFavorite = true),
+            apps[3].copy(isFavorite = true)
+        )
         val result = filterAppsForDrawer(
-            apps = listOf(favorite, apps[1]),
+            apps = favorites + apps[2],
             search = "",
-            showFactoryApps = true,
             selectedFilter = "FAV"
         )
-        assertEquals(listOf("Older app"), result.map { it.label })
+        assertEquals(
+            listOf("Newest app", "Factory app", "Older app"),
+            result.map { it.label }
+        )
+
+        val all = filterAppsForDrawer(apps, search = "", selectedFilter = "ALL")
+        assertEquals(4, all.size)
+        assertEquals("Factory app", all[1].label)
     }
 }

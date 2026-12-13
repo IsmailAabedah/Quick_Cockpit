@@ -347,11 +347,6 @@ fun CockpitRoot(viewModel: CockpitViewModel) {
         }
     }
 
-    val apkPickerLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.OpenDocument()
-    ) { uri ->
-        if (uri != null) viewModel.installApkFromUri(uri)
-    }
     val centralBackupCreateLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.CreateDocument("application/octet-stream")
     ) { uri ->
@@ -533,20 +528,13 @@ fun CockpitRoot(viewModel: CockpitViewModel) {
                                 CockpitRoute.APP_DRAWER -> AppDrawerScreen(
                                     apps = apps,
                                     language = settings.language,
+                                    defaultStartTab = settings.appDrawerStartTab,
                                     strings = strings,
                                     loadAppIcon = { pkg, act -> viewModel.loadAppIconBitmap(pkg, act) },
                                     onLaunchApp = { viewModel.launchApp(it) },
                                     onToggleFavorite = { viewModel.toggleAppFavorite(it) },
                                     onOpenAppInfo = { viewModel.openAppInfo(it) },
-                                    onRequestUninstall = { viewModel.requestUninstall(it) },
-                                    onOpenFileManager = { viewModel.openFileManager() },
-                                    onOpenBrowser = { viewModel.openBrowser() },
-                                    onOpenAndroidSettings = { viewModel.openAndroidSettings() },
-                                    onOpenFactoryCarSettings = { viewModel.openFactoryCarSettings() },
-                                    onLaunchPhoneLink = { viewModel.launchEasyConnected(7) },
-                                    onPickApkToInstall = {
-                                        apkPickerLauncher.launch(arrayOf("application/vnd.android.package-archive", "*/*"))
-                                    }
+                                    onRequestUninstall = { viewModel.requestUninstall(it) }
                                 )
 
                                 CockpitRoute.MEDIA -> MediaHubScreen(

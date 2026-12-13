@@ -232,8 +232,26 @@ interface AppPreferenceDao {
     @Query("SELECT * FROM app_preferences")
     fun observeAll(): Flow<List<AppPreferenceEntity>>
 
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
-    suspend fun upsert(pref: AppPreferenceEntity)
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insertIfMissing(pref: AppPreferenceEntity)
+
+    @Query("UPDATE app_preferences SET isFavorite = :isFavorite WHERE packageAndActivity = :key")
+    suspend fun updateFavorite(key: String, isFavorite: Boolean)
+
+    @Query("UPDATE app_preferences SET lastLaunchedMs = :launchedAtMs, launchCount = launchCount + 1 WHERE packageAndActivity = :key")
+    suspend fun incrementLaunchCount(key: String, launchedAtMs: Long)
+
+    @androidx.room.Transaction
+    suspend fun setFavorite(key: String, isFavorite: Boolean) {
+        insertIfMissing(AppPreferenceEntity(packageAndActivity = key))
+        updateFavorite(key, isFavorite)
+    }
+
+    @androidx.room.Transaction
+    suspend fun recordLaunch(key: String, launchedAtMs: Long) {
+        insertIfMissing(AppPreferenceEntity(packageAndActivity = key))
+        incrementLaunchCount(key, launchedAtMs)
+    }
 }
 
 @Database(
@@ -249,7 +267,7 @@ interface AppPreferenceDao {
         AppPreferenceEntity::class,
         TpmsHistoryEntity::class
     ],
-    version = 7,
+    version = 8,
     exportSchema = false
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -394,6 +412,12 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        val MIGRATION_7_8 = object : androidx.room.migration.Migration(7, 8) {
+            override fun migrate(db: androidx.sqlite.db.SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE app_preferences ADD COLUMN launchCount INTEGER NOT NULL DEFAULT 0")
+            }
+        }
+
         fun getInstance(context: Context): AppDatabase {
             return INSTANCE ?: synchronized(this) {
                 INSTANCE ?: Room.databaseBuilder(
@@ -401,7 +425,7 @@ abstract class AppDatabase : RoomDatabase() {
                     AppDatabase::class.java,
                     "quick_cockpit.db"
                 )
-                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7)
+                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8)
                     .fallbackToDestructiveMigration(false)
                     .build()
                     .also { INSTANCE = it }

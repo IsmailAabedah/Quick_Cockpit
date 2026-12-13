@@ -11,7 +11,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
@@ -19,11 +19,13 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Apps
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.outlined.StarBorder
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -72,7 +74,6 @@ internal fun AppDrawerAppsContent(
         val emptyHint = when {
             search.isNotBlank() -> labels.noSearchResultsHint
             selectedFilter == "FAV" -> labels.noFavoriteAppsHint
-            selectedFilter == "RECENT" -> labels.noRecentAppsHint
             else -> labels.noMatchingAppsHint
         }
         CockpitGlassCard(modifier = modifier.testTag("app_empty_state")) {
@@ -113,6 +114,7 @@ internal fun AppDrawerAppsContent(
     } else {
         AppDrawerList(
             apps = apps,
+            compact = compact,
             strings = strings,
             loadAppIcon = loadAppIcon,
             onLaunchApp = onLaunchApp,
@@ -135,10 +137,10 @@ private fun AppDrawerGrid(
     modifier: Modifier
 ) {
     LazyVerticalGrid(
-        columns = GridCells.Adaptive(minSize = if (compact) 94.dp else 112.dp),
-        modifier = modifier,
-        verticalArrangement = Arrangement.spacedBy(if (compact) 6.dp else 8.dp),
-        horizontalArrangement = Arrangement.spacedBy(if (compact) 6.dp else 8.dp)
+        columns = GridCells.Adaptive(minSize = 92.dp),
+        modifier = modifier.testTag("app_grid"),
+        verticalArrangement = Arrangement.spacedBy(if (compact) 7.dp else 9.dp),
+        horizontalArrangement = Arrangement.spacedBy(if (compact) 5.dp else 7.dp)
     ) {
         items(apps, key = { "${it.packageName}/${it.activityName}" }) { app ->
             val iconBmp by produceState<Bitmap?>(null, app.packageName, app.activityName) {
@@ -146,47 +148,49 @@ private fun AppDrawerGrid(
                     runCatching { loadAppIcon(app.packageName, app.activityName) }.getOrNull()
                 }
             }
-            CockpitGlassCard(
+            Column(
                 modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 78.dp)
                     .combinedClickable(
                         onClick = { onLaunchApp(app) },
                         onLongClick = { onOpenOptions(app) }
                     )
-                    .testTag("app_grid_item"),
-                contentPadding = if (compact) 7.dp else 9.dp
+                    .testTag("app_grid_item")
+                    .padding(vertical = 3.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(4.dp)
             ) {
-                Column(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(5.dp)
+                Box(
+                    modifier = Modifier
+                        .size(if (compact) 50.dp else 54.dp)
+                        .clip(MaterialTheme.shapes.medium)
+                        .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.30f)),
+                    contentAlignment = Alignment.Center
                 ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth().height(16.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(4.dp)
-                    ) {
-                        if (app.isFavorite) {
-                            Icon(
-                                Icons.Filled.Star,
-                                contentDescription = strings.favoriteToggle,
-                                tint = CockpitColors.StatusWarning,
-                                modifier = Modifier.size(12.dp)
-                            )
-                        }
-                    }
                     AppDrawerAppIcon(
                         app = app,
                         bitmap = iconBmp,
-                        size = if (compact) 38.dp else 44.dp
+                        size = if (compact) 42.dp else 46.dp
                     )
-                    Text(
-                        text = app.label,
-                        style = MaterialTheme.typography.bodyMedium,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        textAlign = TextAlign.Center
-                    )
+                    if (app.isFavorite) {
+                        Icon(
+                            imageVector = Icons.Filled.Star,
+                            contentDescription = strings.favoriteToggle,
+                            tint = CockpitColors.StatusWarning,
+                            modifier = Modifier
+                                .align(Alignment.TopEnd)
+                                .size(14.dp)
+                        )
+                    }
                 }
+                Text(
+                    text = app.label,
+                    style = MaterialTheme.typography.labelMedium,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    textAlign = TextAlign.Center
+                )
             }
         }
     }
@@ -196,6 +200,7 @@ private fun AppDrawerGrid(
 @Composable
 private fun AppDrawerList(
     apps: List<AppInfo>,
+    compact: Boolean,
     strings: CockpitStrings,
     loadAppIcon: (String, String) -> Bitmap?,
     onLaunchApp: (AppInfo) -> Unit,
@@ -203,59 +208,64 @@ private fun AppDrawerList(
     onOpenOptions: (AppInfo) -> Unit,
     modifier: Modifier
 ) {
-    LazyColumn(modifier = modifier, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+    LazyColumn(modifier = modifier, verticalArrangement = Arrangement.spacedBy(1.dp)) {
         items(apps, key = { "${it.packageName}/${it.activityName}" }) { app ->
             val iconBmp by produceState<Bitmap?>(null, app.packageName, app.activityName) {
                 value = withContext(Dispatchers.IO) {
                     runCatching { loadAppIcon(app.packageName, app.activityName) }.getOrNull()
                 }
             }
-            CockpitGlassCard(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .combinedClickable(
-                        onClick = { onLaunchApp(app) },
-                        onLongClick = { onOpenOptions(app) }
-                    )
-                    .testTag("app_list_item"),
-                contentPadding = 8.dp
-            ) {
+            Column {
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .combinedClickable(
+                            onClick = { onLaunchApp(app) },
+                            onLongClick = { onOpenOptions(app) }
+                        )
+                        .testTag("app_list_item")
+                        .padding(horizontal = 6.dp, vertical = if (compact) 4.dp else 6.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    AppDrawerAppIcon(app = app, bitmap = iconBmp, size = 36.dp)
+                    Box(
+                        modifier = Modifier
+                            .size(46.dp)
+                            .clip(MaterialTheme.shapes.medium)
+                            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.28f)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        AppDrawerAppIcon(app = app, bitmap = iconBmp, size = 38.dp)
+                    }
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
                             app.label,
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Bold,
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.SemiBold,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
                         Text(
                             app.packageName,
-                            style = MaterialTheme.typography.labelMedium,
+                            style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
                     }
-                    Row {
-                        IconButton(
-                            onClick = { onToggleFavorite(app) },
-                            modifier = Modifier.size(44.dp).testTag("app_list_favorite")
-                        ) {
-                            Icon(
-                                if (app.isFavorite) Icons.Filled.Star else Icons.Outlined.StarBorder,
-                                contentDescription = strings.favoriteToggle,
-                                tint = if (app.isFavorite) CockpitColors.StatusWarning
-                                else MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
+                    IconButton(
+                        onClick = { onToggleFavorite(app) },
+                        modifier = Modifier.size(38.dp).testTag("app_list_favorite")
+                    ) {
+                        Icon(
+                            if (app.isFavorite) Icons.Filled.Star else Icons.Outlined.StarBorder,
+                            contentDescription = strings.favoriteToggle,
+                            tint = if (app.isFavorite) CockpitColors.StatusWarning
+                            else MaterialTheme.colorScheme.onSurfaceVariant
+                        )
                     }
                 }
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f))
             }
         }
     }
@@ -278,11 +288,8 @@ private fun AppDrawerAppIcon(
         Box(
             modifier = Modifier
                 .size(size)
-                .clip(MaterialTheme.shapes.extraSmall)
-                .background(
-                    if (app.isFactoryZhongHong) MaterialTheme.colorScheme.primary.copy(alpha = 0.22f)
-                    else MaterialTheme.colorScheme.surfaceVariant
-                ),
+                .clip(CircleShape)
+                .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.10f)),
             contentAlignment = Alignment.Center
         ) {
             Text(

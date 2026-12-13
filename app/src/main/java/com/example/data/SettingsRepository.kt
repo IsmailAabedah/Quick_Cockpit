@@ -49,7 +49,8 @@ private val Context.cockpitDataStore: DataStore<Preferences> by preferencesDataS
 class SettingsRepository(
     private val context: Context,
     private val scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.IO),
-    private val fastCacheName: String = "quick_cockpit_settings_fast_cache"
+    private val fastCacheName: String = "quick_cockpit_settings_fast_cache",
+    private val settingsDataStore: DataStore<Preferences> = settingsDataStore
 ) {
 
     private val fastCache: SharedPreferences by lazy {
@@ -266,7 +267,7 @@ class SettingsRepository(
         customBackgroundUri = p[Keys.CUSTOM_BG_URI] ?: ""
     )
 
-    val settings: Flow<LauncherSettings> = context.cockpitDataStore.data
+    val settings: Flow<LauncherSettings> = settingsDataStore.data
         .map { p -> (p[Keys.WRITE_SEQ] ?: 0L) to readFromPreferences(p) }
         .onEach { (seq, synced) -> publishSnapshot(synced, seq) }
         .map { (_, synced) -> synced }
@@ -274,7 +275,7 @@ class SettingsRepository(
     init {
         scope.launch {
             // Remove preferences belonging to the retired automatic driving/stopped profile feature.
-            context.cockpitDataStore.edit { prefs ->
+            settingsDataStore.edit { prefs ->
                 if (prefs[Keys.MIGRATED_FLOATING_RETURN_DEFAULT_V1] != true) {
                     prefs[Keys.FLOATING_RETURN] = true
                     prefs[Keys.MIGRATED_FLOATING_RETURN_DEFAULT_V1] = true
@@ -306,7 +307,7 @@ class SettingsRepository(
     suspend fun update(transform: (LauncherSettings) -> LauncherSettings) {
         var nextSnapshot: LauncherSettings? = null
         var nextSeq = 0L
-        context.cockpitDataStore.edit { prefs ->
+        settingsDataStore.edit { prefs ->
             val cur = readFromPreferences(prefs)
             val next = transform(cur)
             nextSnapshot = next
@@ -410,7 +411,7 @@ class SettingsRepository(
     suspend fun exportBackupJson(): String {
         // Materialize defaults too, so a fresh install can produce a complete backup.
         update { it }
-        val preferences = context.cockpitDataStore.data.first()
+        val preferences = settingsDataStore.data.first()
         val entries = JSONArray()
         preferences.asMap().entries.sortedBy { it.key.name }.forEach { (key, value) ->
             val type = when (value) {
@@ -449,7 +450,7 @@ class SettingsRepository(
         val entries = root.optJSONArray("entries") ?: throw IllegalArgumentException("Missing settings")
         require(entries.length() in 1..200) { "Invalid settings entry count" }
         update { it }
-        val expectedTypes = context.cockpitDataStore.data.first().asMap().entries
+        val expectedTypes = settingsDataStore.data.first().asMap().entries
             .associate { (key, value) -> key.name to backupValueType(value) }
         val seenKeys = HashSet<String>()
         var compatibleCount = 0
@@ -506,7 +507,7 @@ class SettingsRepository(
         // Ensure every supported key has a persisted typed default; this gives us a strict
         // name-to-type allowlist and rejects edited or mismatched backup values safely.
         update { it }
-        val expectedTypes: Map<String, String> = context.cockpitDataStore.data.first().asMap()
+        val expectedTypes: Map<String, String> = settingsDataStore.data.first().asMap()
             .entries
             .associate { (key, value) -> key.name to backupValueType(value) }
         val parsed = mutableListOf<Pair<String, Pair<String, String>>>()
@@ -538,7 +539,7 @@ class SettingsRepository(
         require(parsed.isNotEmpty()) { "No compatible settings found" }
 
         var newSequence = 0L
-        context.cockpitDataStore.edit { prefs ->
+        settingsDataStore.edit { prefs ->
             newSequence = nextSettingsWriteSequence(prefs[Keys.WRITE_SEQ] ?: 0L)
             // Do not clear the complete DataStore: omitted keys may belong to a newer app
             // version or to device-local state that is intentionally outside this archive.
@@ -562,7 +563,7 @@ class SettingsRepository(
             prefs[Keys.WRITE_SEQ] = newSequence
         }
 
-        val restoredPreferences = context.cockpitDataStore.data.first()
+        val restoredPreferences = settingsDataStore.data.first()
         val restored = readFromPreferences(restoredPreferences)
         val restoredSequence = restoredPreferences[Keys.WRITE_SEQ] ?: newSequence
         publishSnapshot(restored, restoredSequence)
@@ -580,7 +581,7 @@ class SettingsRepository(
 
     suspend fun resetDefaults() {
         var resetSequence = 0L
-        context.cockpitDataStore.edit { prefs ->
+        settingsDataStore.edit { prefs ->
             resetSequence = nextSettingsWriteSequence(prefs[Keys.WRITE_SEQ] ?: 0L)
             prefs.clear()
             prefs[Keys.WRITE_SEQ] = resetSequence
@@ -697,14 +698,14 @@ class SettingsRepository(
     }
 
     suspend fun saveInitialBrightness(value: Int) {
-        context.cockpitDataStore.edit { prefs ->
+        settingsDataStore.edit { prefs ->
             if (!prefs.contains(Keys.SAVED_BRIGHTNESS)) {
                 prefs[Keys.SAVED_BRIGHTNESS] = value
             }
         }
     }
 
-    val savedInitialBrightness: Flow<Int?> = context.cockpitDataStore.data.map { it[Keys.SAVED_BRIGHTNESS] }
+    val savedInitialBrightness: Flow<Int?> = settingsDataStore.data.map { it[Keys.SAVED_BRIGHTNESS] }
 
     private inline fun <reified T : Enum<T>> enumOrDefault(raw: String?, default: T): T {
         if (raw == null) return default

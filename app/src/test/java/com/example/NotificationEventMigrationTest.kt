@@ -24,8 +24,8 @@ class NotificationEventMigrationTest {
         val databaseName = "notification_migration_test.db"
         context.deleteDatabase(databaseName)
 
-        // Start with a fully valid Room database so all unrelated v6 tables and the Room master
-        // identity table are present. Then replace only the notification table with its v5 shape.
+        // Start with a valid Room database so all unrelated tables and the Room master identity
+        // are present. Rewind the changed tables and columns to their actual v5 shape.
         val current = Room.databaseBuilder(context, AppDatabase::class.java, databaseName)
             .allowMainThreadQueries()
             .build()
@@ -47,6 +47,7 @@ class NotificationEventMigrationTest {
             )
             // Recreate the exact v5 trip-table shape before applying the full 5->6->7 path.
             legacy.execSQL("ALTER TABLE trips DROP COLUMN isInterrupted")
+            legacy.execSQL("ALTER TABLE app_preferences DROP COLUMN launchCount")
             legacy.execSQL(
                 "INSERT INTO alert_history (timestampMs, alertType, severity, message, sourceSignal) " +
                     "VALUES " +

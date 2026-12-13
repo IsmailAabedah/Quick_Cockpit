@@ -243,10 +243,13 @@ class AppDrawerThemeIntegrationTest {
                     maxOf(allBoldWidth, allSemiBoldWidth),
                     maxOf(favoritesBoldWidth, favoritesSemiBoldWidth)
                 )
-                expectedAllLabelWidthPx = allBoldWidth
-                expectedFavoritesLabelWidthPx = favoritesSemiBoldWidth
-                expectedChipWidthPx = requiredChipWidth +
+                val measuredChipWidth = requiredChipWidth +
                     with(LocalDensity.current) { 36.dp.toPx() }
+                SideEffect {
+                    expectedAllLabelWidthPx = allBoldWidth
+                    expectedFavoritesLabelWidthPx = favoritesSemiBoldWidth
+                    expectedChipWidthPx = measuredChipWidth
+                }
 
                 CompositionLocalProvider(
                     LocalCockpitMetrics provides CockpitViewportMetrics(

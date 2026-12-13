@@ -1113,148 +1113,148 @@ private fun NavigationTripHomeTile(
                             .testTag("dashboard_nav_section"),
                         verticalArrangement = Arrangement.spacedBy(sectionSpacing)
                     ) {
-            CockpitSectionHeader(
-                title = when (settings.language) {
-                    AppLanguage.AR -> "الملاحة والرحلة"
-                    AppLanguage.FA -> "مسیریابی و سفر"
-                    AppLanguage.EN -> "NAVIGATION & TRIP"
-                },
-                badge = if (connectivity.gpsHasFix) "GPS FIX" else if (connectivity.gpsEnabled) "GPS…" else "GPS OFF",
-                badgeColor = if (connectivity.gpsHasFix) CockpitColors.StatusGood else CockpitColors.StatusWarning
-            )
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(if (compact) 36.dp else 44.dp)
-                    .clip(if (profile == CockpitDesignProfile.MIDNIGHT_LUXURY) MaterialTheme.shapes.small else MaterialTheme.shapes.extraSmall)
-                    .background(navigationSurface)
-                    .clickable { onLaunchNav() }
-                    .padding(horizontal = if (profile == CockpitDesignProfile.OBSIDIAN_SPORT) 4.dp else 6.dp)
-                    .testTag("dashboard_nav_launch_row"),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(if (compact) 6.dp else 8.dp)
-            ) {
-                val iconBoxSize = when (profile) {
-                    CockpitDesignProfile.MIDNIGHT_LUXURY -> if (compact) 26.dp else 34.dp
-                    CockpitDesignProfile.OBSIDIAN_SPORT -> if (compact) 24.dp else 30.dp
-                    CockpitDesignProfile.CHAMPAGNE_TITANIUM -> if (compact) 28.dp else 36.dp
-                    CockpitDesignProfile.DAYLIGHT_SILVER -> if (compact) 26.dp else 32.dp
-                }
-                CockpitIconContainer(
-                    containerSize = iconBoxSize,
-                    contentPadding = if (compact) 2.dp else 3.dp
-                ) {
-                    if (icon != null) {
-                        Image(
-                            bitmap = icon.asImageBitmap(),
-                            contentDescription = preferredNavApp?.label,
-                            contentScale = ContentScale.Fit,
-                            modifier = Modifier.fillMaxSize()
+                        CockpitSectionHeader(
+                            title = when (settings.language) {
+                                AppLanguage.AR -> "الملاحة والرحلة"
+                                AppLanguage.FA -> "مسیریابی و سفر"
+                                AppLanguage.EN -> "NAVIGATION & TRIP"
+                            },
+                            badge = if (connectivity.gpsHasFix) "GPS FIX" else if (connectivity.gpsEnabled) "GPS…" else "GPS OFF",
+                            badgeColor = if (connectivity.gpsHasFix) CockpitColors.StatusGood else CockpitColors.StatusWarning
                         )
-                    } else {
-                        Icon(
-                            Icons.Filled.Navigation,
-                            null,
-                            tint = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.fillMaxSize()
-                        )
-                    }
-                }
-                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.Center) {
-                    Text(
-                        text = preferredNavApp?.label ?: when (settings.language) {
-                            AppLanguage.AR -> "تطبيق الملاحة"
-                            AppLanguage.FA -> "برنامه مسیریابی"
-                            AppLanguage.EN -> "Navigation app"
-                        },
-                        style = MaterialTheme.typography.titleSmall,
-                        fontSize = if (compact) 12.sp else 14.sp,
-                        lineHeight = if (compact) 14.sp else 18.sp,
-                        fontWeight = FontWeight.Bold,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.testTag("dashboard_nav_app_label")
-                    )
-                    Text(
-                        text = when (settings.language) {
-                            AppLanguage.AR -> "اضغط لبدء التوجيه"
-                            AppLanguage.FA -> "برای شروع مسیریابی لمس کنید"
-                            AppLanguage.EN -> "Tap to start guidance"
-                        },
-                        style = MaterialTheme.typography.labelSmall,
-                        fontSize = if (compact) 10.sp else 11.sp,
-                        lineHeight = if (compact) 12.sp else 15.sp,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.testTag("dashboard_nav_launch_subtitle")
-                    )
-                }
-                Box(
-                    modifier = Modifier
-                        .size(if (compact) 30.dp else 34.dp)
-                        .clip(navigationSettingsShape)
-                        .background(MaterialTheme.colorScheme.surfaceContainerHigh)
-                        .border(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.64f), navigationSettingsShape)
-                        .clickable { onNavigate(CockpitRoute.NAVIGATION) }
-                        .testTag("dashboard_nav_settings_button"),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(
-                        Icons.Filled.GpsFixed,
-                        contentDescription = when (settings.language) {
-                            AppLanguage.AR -> "إعدادات الملاحة"
-                            AppLanguage.FA -> "تنظیمات مسیریابی"
-                            AppLanguage.EN -> "Navigation settings"
-                        },
-                        tint = if (connectivity.gpsHasFix) CockpitColors.StatusGood else CockpitColors.StatusWarning,
-                        modifier = Modifier.size(if (compact) 16.dp else 18.dp)
-                    )
-                }
-            }
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(if (compact) 36.dp else 44.dp)
+                                .clip(if (profile == CockpitDesignProfile.MIDNIGHT_LUXURY) MaterialTheme.shapes.small else MaterialTheme.shapes.extraSmall)
+                                .background(navigationSurface)
+                                .clickable { onLaunchNav() }
+                                .padding(horizontal = if (profile == CockpitDesignProfile.OBSIDIAN_SPORT) 4.dp else 6.dp)
+                                .testTag("dashboard_nav_launch_row"),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(if (compact) 6.dp else 8.dp)
+                        ) {
+                            val iconBoxSize = when (profile) {
+                                CockpitDesignProfile.MIDNIGHT_LUXURY -> if (compact) 26.dp else 34.dp
+                                CockpitDesignProfile.OBSIDIAN_SPORT -> if (compact) 24.dp else 30.dp
+                                CockpitDesignProfile.CHAMPAGNE_TITANIUM -> if (compact) 28.dp else 36.dp
+                                CockpitDesignProfile.DAYLIGHT_SILVER -> if (compact) 26.dp else 32.dp
+                            }
+                            CockpitIconContainer(
+                                containerSize = iconBoxSize,
+                                contentPadding = if (compact) 2.dp else 3.dp
+                            ) {
+                                if (icon != null) {
+                                    Image(
+                                        bitmap = icon.asImageBitmap(),
+                                        contentDescription = preferredNavApp?.label,
+                                        contentScale = ContentScale.Fit,
+                                        modifier = Modifier.fillMaxSize()
+                                    )
+                                } else {
+                                    Icon(
+                                        Icons.Filled.Navigation,
+                                        null,
+                                        tint = MaterialTheme.colorScheme.primary,
+                                        modifier = Modifier.fillMaxSize()
+                                    )
+                                }
+                            }
+                            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.Center) {
+                                Text(
+                                    text = preferredNavApp?.label ?: when (settings.language) {
+                                        AppLanguage.AR -> "تطبيق الملاحة"
+                                        AppLanguage.FA -> "برنامه مسیریابی"
+                                        AppLanguage.EN -> "Navigation app"
+                                    },
+                                    style = MaterialTheme.typography.titleSmall,
+                                    fontSize = if (compact) 12.sp else 14.sp,
+                                    lineHeight = if (compact) 14.sp else 18.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.testTag("dashboard_nav_app_label")
+                                )
+                                Text(
+                                    text = when (settings.language) {
+                                        AppLanguage.AR -> "اضغط لبدء التوجيه"
+                                        AppLanguage.FA -> "برای شروع مسیریابی لمس کنید"
+                                        AppLanguage.EN -> "Tap to start guidance"
+                                    },
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontSize = if (compact) 10.sp else 11.sp,
+                                    lineHeight = if (compact) 12.sp else 15.sp,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.testTag("dashboard_nav_launch_subtitle")
+                                )
+                            }
+                            Box(
+                                modifier = Modifier
+                                    .size(if (compact) 30.dp else 34.dp)
+                                    .clip(navigationSettingsShape)
+                                    .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                                    .border(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.64f), navigationSettingsShape)
+                                    .clickable { onNavigate(CockpitRoute.NAVIGATION) }
+                                    .testTag("dashboard_nav_settings_button"),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    Icons.Filled.GpsFixed,
+                                    contentDescription = when (settings.language) {
+                                        AppLanguage.AR -> "إعدادات الملاحة"
+                                        AppLanguage.FA -> "تنظیمات مسیریابی"
+                                        AppLanguage.EN -> "Navigation settings"
+                                    },
+                                    tint = if (connectivity.gpsHasFix) CockpitColors.StatusGood else CockpitColors.StatusWarning,
+                                    modifier = Modifier.size(if (compact) 16.dp else 18.dp)
+                                )
+                            }
+                        }
                     }
                     NavigationTripDivider(profile)
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(metricRowHeight)
-                    .testTag("dashboard_trip_metrics_row"),
-                horizontalArrangement = Arrangement.spacedBy(when (profile) {
-                    CockpitDesignProfile.MIDNIGHT_LUXURY -> 6.dp
-                    CockpitDesignProfile.OBSIDIAN_SPORT -> 3.dp
-                    else -> 5.dp
-                })
-            ) {
-                CompactTripMetric(
-                    label = strings.tripDistance,
-                    value = NumeralFormatter.formatDigits(String.format(Locale.US, "%.1f", trip.distanceKm), settings.numeralStyle),
-                    suffix = "كم",
-                    semanticTag = "dashboard_trip_distance_metric",
-                    compact = compact,
-                    modifier = Modifier.weight(1f).fillMaxHeight()
-                )
-                CompactTripMetric(
-                    label = strings.tripAvgSpeed,
-                    value = NumeralFormatter.formatDigits(String.format(Locale.US, "%.0f", trip.averageSpeedKmh), settings.numeralStyle),
-                    suffix = unitLabel,
-                    semanticTag = "dashboard_trip_avg_speed_metric",
-                    compact = compact,
-                    modifier = Modifier.weight(1f).fillMaxHeight()
-                )
-                CompactTripMetric(
-                    label = when (settings.language) {
-                        AppLanguage.AR -> "وقت الرحلة"
-                        AppLanguage.FA -> "مدت سفر"
-                        AppLanguage.EN -> "TRIP TIME"
-                    },
-                    value = tripTimeValue,
-                    suffix = null,
-                    semanticTag = "dashboard_trip_time_metric",
-                    compact = compact,
-                    modifier = Modifier.weight(1f).fillMaxHeight()
-                )
-            }
-        }
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(metricRowHeight)
+                            .testTag("dashboard_trip_metrics_row"),
+                        horizontalArrangement = Arrangement.spacedBy(when (profile) {
+                            CockpitDesignProfile.MIDNIGHT_LUXURY -> 6.dp
+                            CockpitDesignProfile.OBSIDIAN_SPORT -> 3.dp
+                            else -> 5.dp
+                        })
+                    ) {
+                        CompactTripMetric(
+                            label = strings.tripDistance,
+                            value = NumeralFormatter.formatDigits(String.format(Locale.US, "%.1f", trip.distanceKm), settings.numeralStyle),
+                            suffix = "كم",
+                            semanticTag = "dashboard_trip_distance_metric",
+                            compact = compact,
+                            modifier = Modifier.weight(1f).fillMaxHeight()
+                        )
+                        CompactTripMetric(
+                            label = strings.tripAvgSpeed,
+                            value = NumeralFormatter.formatDigits(String.format(Locale.US, "%.0f", trip.averageSpeedKmh), settings.numeralStyle),
+                            suffix = unitLabel,
+                            semanticTag = "dashboard_trip_avg_speed_metric",
+                            compact = compact,
+                            modifier = Modifier.weight(1f).fillMaxHeight()
+                        )
+                        CompactTripMetric(
+                            label = when (settings.language) {
+                                AppLanguage.AR -> "وقت الرحلة"
+                                AppLanguage.FA -> "مدت سفر"
+                                AppLanguage.EN -> "TRIP TIME"
+                            },
+                            value = tripTimeValue,
+                            suffix = null,
+                            semanticTag = "dashboard_trip_time_metric",
+                            compact = compact,
+                            modifier = Modifier.weight(1f).fillMaxHeight()
+                        )
+                    }
+                }
             }
         }
     }
@@ -1322,126 +1322,126 @@ private fun UltraCompactNavigationTripContent(
                 .testTag("dashboard_nav_section"),
             verticalArrangement = Arrangement.spacedBy(2.dp)
         ) {
-        Row(
-            modifier = Modifier.fillMaxWidth().height(14.dp)
-                .testTag("dashboard_nav_trip_ultra_compact_content"),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text(
-                text = when (settings.language) {
-                    AppLanguage.AR -> "الملاحة والرحلة"
-                    AppLanguage.FA -> "مسیریابی و سفر"
-                    AppLanguage.EN -> "NAVIGATION & TRIP"
-                },
-                fontSize = 10.sp,
-                lineHeight = 12.sp,
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.onSurface,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                softWrap = false,
-                modifier = Modifier.weight(1f)
-            )
-            Text(
-                text = if (connectivity.gpsHasFix) "GPS FIX"
-                    else if (connectivity.gpsEnabled) "GPS…"
-                    else "GPS OFF",
-                fontSize = 7.sp,
-                lineHeight = 9.sp,
-                fontWeight = FontWeight.Bold,
-                color = if (connectivity.gpsHasFix) CockpitColors.StatusGood else CockpitColors.StatusWarning,
-                maxLines = 1,
-                softWrap = false
-            )
-        }
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(24.dp)
-                .clip(MaterialTheme.shapes.small)
-                .background(navigationSurface)
-                .clickable { onLaunchNav() }
-                .padding(horizontal = 4.dp)
-                .testTag("dashboard_nav_launch_row"),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(4.dp)
-        ) {
-            if (icon != null) {
-                Image(
-                    bitmap = icon.asImageBitmap(),
-                    contentDescription = preferredNavApp?.label,
-                    contentScale = ContentScale.Fit,
-                    modifier = Modifier.size(15.dp)
-                )
-            } else {
-                Icon(
-                    Icons.Filled.Navigation,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.size(15.dp)
-                )
-            }
-            Column(
-                modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.Center
+            Row(
+                modifier = Modifier.fillMaxWidth().height(14.dp)
+                    .testTag("dashboard_nav_trip_ultra_compact_content"),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = preferredNavApp?.label ?: when (settings.language) {
-                        AppLanguage.AR -> "تطبيق الملاحة"
-                        AppLanguage.FA -> "برنامه مسیریابی"
-                        AppLanguage.EN -> "Navigation app"
+                    text = when (settings.language) {
+                        AppLanguage.AR -> "الملاحة والرحلة"
+                        AppLanguage.FA -> "مسیریابی و سفر"
+                        AppLanguage.EN -> "NAVIGATION & TRIP"
                     },
-                    fontSize = 9.sp,
-                    modifier = Modifier.testTag("dashboard_nav_app_label"),
-                    lineHeight = 10.sp,
+                    fontSize = 10.sp,
+                    lineHeight = 12.sp,
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.onSurface,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
-                    softWrap = false
+                    softWrap = false,
+                    modifier = Modifier.weight(1f)
                 )
                 Text(
-                    text = when (settings.language) {
-                        AppLanguage.AR -> "اضغط لبدء التوجيه"
-                        AppLanguage.FA -> "برای شروع مسیریابی لمس کنید"
-                        AppLanguage.EN -> "Tap to start guidance"
-                    },
+                    text = if (connectivity.gpsHasFix) "GPS FIX"
+                        else if (connectivity.gpsEnabled) "GPS…"
+                        else "GPS OFF",
                     fontSize = 7.sp,
-                    lineHeight = 8.sp,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    lineHeight = 9.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = if (connectivity.gpsHasFix) CockpitColors.StatusGood else CockpitColors.StatusWarning,
                     maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    softWrap = false,
-                    modifier = Modifier.testTag("dashboard_nav_launch_subtitle")
+                    softWrap = false
                 )
             }
-            Box(
+            Row(
                 modifier = Modifier
-                    .size(20.dp)
-                    .clip(navigationSettingsShape)
-                    .background(MaterialTheme.colorScheme.surfaceContainerHigh)
-                    .border(
-                        1.dp,
-                        MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.64f),
-                        navigationSettingsShape
-                    )
-                    .clickable { onNavigate(CockpitRoute.NAVIGATION) }
-                    .testTag("dashboard_nav_settings_button"),
-                contentAlignment = Alignment.Center
+                    .fillMaxWidth()
+                    .height(24.dp)
+                    .clip(MaterialTheme.shapes.small)
+                    .background(navigationSurface)
+                    .clickable { onLaunchNav() }
+                    .padding(horizontal = 4.dp)
+                    .testTag("dashboard_nav_launch_row"),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(4.dp)
             ) {
-                Icon(
-                    Icons.Filled.GpsFixed,
-                    contentDescription = when (settings.language) {
-                        AppLanguage.AR -> "إعدادات الملاحة"
-                        AppLanguage.FA -> "تنظیمات مسیریابی"
-                        AppLanguage.EN -> "Navigation settings"
-                    },
-                    tint = if (connectivity.gpsHasFix) CockpitColors.StatusGood else CockpitColors.StatusWarning,
-                    modifier = Modifier.size(12.dp)
-                )
+                if (icon != null) {
+                    Image(
+                        bitmap = icon.asImageBitmap(),
+                        contentDescription = preferredNavApp?.label,
+                        contentScale = ContentScale.Fit,
+                        modifier = Modifier.size(15.dp)
+                    )
+                } else {
+                    Icon(
+                        Icons.Filled.Navigation,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(15.dp)
+                    )
+                }
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.Center
+                ) {
+                    Text(
+                        text = preferredNavApp?.label ?: when (settings.language) {
+                            AppLanguage.AR -> "تطبيق الملاحة"
+                            AppLanguage.FA -> "برنامه مسیریابی"
+                            AppLanguage.EN -> "Navigation app"
+                        },
+                        fontSize = 9.sp,
+                        modifier = Modifier.testTag("dashboard_nav_app_label"),
+                        lineHeight = 10.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        softWrap = false
+                    )
+                    Text(
+                        text = when (settings.language) {
+                            AppLanguage.AR -> "اضغط لبدء التوجيه"
+                            AppLanguage.FA -> "برای شروع مسیریابی لمس کنید"
+                            AppLanguage.EN -> "Tap to start guidance"
+                        },
+                        fontSize = 7.sp,
+                        lineHeight = 8.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        softWrap = false,
+                        modifier = Modifier.testTag("dashboard_nav_launch_subtitle")
+                    )
+                }
+                Box(
+                    modifier = Modifier
+                        .size(20.dp)
+                        .clip(navigationSettingsShape)
+                        .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                        .border(
+                            1.dp,
+                            MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.64f),
+                            navigationSettingsShape
+                        )
+                        .clickable { onNavigate(CockpitRoute.NAVIGATION) }
+                        .testTag("dashboard_nav_settings_button"),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        Icons.Filled.GpsFixed,
+                        contentDescription = when (settings.language) {
+                            AppLanguage.AR -> "إعدادات الملاحة"
+                            AppLanguage.FA -> "تنظیمات مسیریابی"
+                            AppLanguage.EN -> "Navigation settings"
+                        },
+                        tint = if (connectivity.gpsHasFix) CockpitColors.StatusGood else CockpitColors.StatusWarning,
+                        modifier = Modifier.size(12.dp)
+                    )
+                }
             }
-        }
         }
         NavigationTripDivider(profile)
         Row(

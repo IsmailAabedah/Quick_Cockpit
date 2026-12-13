@@ -919,6 +919,10 @@ class CockpitViewModel(application: Application) : AndroidViewModel(application)
         app.backupScheduler.scheduleAfterImportantChange(app.backupSettingsStore)
     }
 
+    fun deleteTrip(id: Long) = viewModelScope.launch {
+        app.tripRepository.deleteTrip(id)
+    }
+
     fun addFuelLog(liters: Double, cost: Double?, odoKm: Double, fullTank: Boolean, note: String) {
         viewModelScope.launch {
             app.tripRepository.addFuelLog(liters, cost, odoKm, fullTank, note)

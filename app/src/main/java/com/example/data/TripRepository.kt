@@ -64,7 +64,7 @@ class TripRepository(
     private val fuelLogDao: FuelLogDao,
     private val scope: CoroutineScope,
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
-    private val onTripEnded: (() -> Unit)? = null
+    private val onTripDataChanged: (() -> Unit)? = null
 ) {
     val tripHistory: Flow<List<TripEntity>> = tripDao.observeAll()
     val fuelLogs: Flow<List<FuelLogEntity>> = fuelLogDao.observeAll()
@@ -302,6 +302,22 @@ class TripRepository(
         tripDao.deleteAll()
     }
 
+    /**
+     * Deletes one completed trip without disturbing the currently tracked trip.
+     *
+     * The DAO also enforces isActive = 0 so a stale UI action cannot remove a live trip.
+     */
+    suspend fun deleteTrip(id: Long): Boolean = archiveRestoreMutex.withLock {
+        if (archiveRestoreInProgress || id <= 0L || activeTripEntity?.id == id) {
+            return@withLock false
+        }
+        val deleted = tripDao.deleteCompletedById(id) > 0
+        if (deleted) {
+            runCatching { onTripDataChanged?.invoke() }
+        }
+        deleted
+    }
+
     private suspend fun tickOneSecond() = archiveRestoreMutex.withLock {
         if (archiveRestoreInProgress) return@withLock
         val now = System.currentTimeMillis()
@@ -463,7 +479,7 @@ class TripRepository(
             isActive = false
         )
         tripDao.update(closed)
-        runCatching { onTripEnded?.invoke() }
+        runCatching { onTripDataChanged?.invoke() }
         activeTripEntity = null
         _liveTrip.value = _liveTrip.value.copy(isActive = false)
     }

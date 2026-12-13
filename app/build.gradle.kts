@@ -75,7 +75,7 @@ android {
           org.gradle.api.tasks.testing.logging.TestLogEvent.SKIPPED,
           org.gradle.api.tasks.testing.logging.TestLogEvent.FAILED
         )
-        it.testLogging.showStandardStreams = true
+        it.testLogging.showStandardStreams = System.getenv("GITHUB_ACTIONS") == "true"
         it.systemProperty(
           "robolectric.dependency.repo.url",
           "https://maven-central.storage-download.googleapis.com/maven2"

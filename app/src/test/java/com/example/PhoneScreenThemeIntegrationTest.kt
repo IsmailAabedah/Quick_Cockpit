@@ -228,37 +228,52 @@ class PhoneScreenThemeIntegrationTest {
 
             val screenBounds = composeTestRule.onNodeWithTag("phone_screen_content")
                 .fetchSemanticsNode().boundsInRoot
-            val requiredControls = buildList {
-                addAll(
-                    listOf(
-                        "phone_number_display",
-                        "phone_dial_button",
-                        "phone_redial_button",
-                        "phone_backspace_button",
-                        "phone_dial_options_button",
-                        "phone_bt_settings",
-                        "open_factory_dialer_btn",
-                        "phone_link_button",
-                        "phone_refresh_data",
-                        "phone_tab_contacts",
-                        "phone_tab_history",
-                        "phone_tab_favorites"
-                    )
-                )
-                for (row in 0..3) {
-                    for (column in 0..2) add("phone_key_${row}_${column}")
-                }
-            }
-            requiredControls.forEach { tag ->
+            val dialPanelBounds = composeTestRule.onNodeWithTag("phone_dialpad_panel")
+                .fetchSemanticsNode().boundsInRoot
+            val libraryPanelBounds = composeTestRule.onNodeWithTag("phone_library_panel")
+                .fetchSemanticsNode().boundsInRoot
+
+            fun assertInside(tag: String, parentTop: Float, parentBottom: Float) {
                 val node = composeTestRule.onNodeWithTag(tag)
                 val bounds = node.fetchSemanticsNode().boundsInRoot
                 assertTrue(
-                    "$tag must remain fully visible inside the alert-reduced phone page for $palette",
-                    bounds.top >= screenBounds.top - 1f &&
-                        bounds.bottom <= screenBounds.bottom + 1f
+                    "$tag must remain fully visible inside its panel for $palette",
+                    bounds.top >= parentTop - 1f && bounds.bottom <= parentBottom + 1f
+                )
+                assertTrue(
+                    "$tag must remain inside the alert-reduced phone page for $palette",
+                    bounds.top >= screenBounds.top - 1f && bounds.bottom <= screenBounds.bottom + 1f
                 )
                 node.assertIsDisplayed()
             }
+
+            listOf(
+                "phone_number_display",
+                "phone_dial_button",
+                "phone_redial_button",
+                "phone_backspace_button",
+                "phone_dial_options_button"
+            ).forEach { assertInside(it, dialPanelBounds.top, dialPanelBounds.bottom) }
+            for (row in 0..3) {
+                for (column in 0..2) {
+                    assertInside(
+                        "phone_key_${row}_${column}",
+                        dialPanelBounds.top,
+                        dialPanelBounds.bottom
+                    )
+                }
+            }
+            listOf(
+                "phone_refresh_data",
+                "phone_tab_contacts",
+                "phone_tab_history",
+                "phone_tab_favorites"
+            ).forEach { assertInside(it, libraryPanelBounds.top, libraryPanelBounds.bottom) }
+            listOf(
+                "phone_bt_settings",
+                "open_factory_dialer_btn",
+                "phone_link_button"
+            ).forEach { assertInside(it, screenBounds.top, screenBounds.bottom) }
         }
     }
 

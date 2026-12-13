@@ -31,6 +31,7 @@ import com.example.ui.components.LocalCockpitMetrics
 import com.example.ui.theme.CockpitDesignProfile
 import com.example.ui.theme.QuickCockpitTheme
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -146,4 +147,70 @@ class GaugeVehicleHudThemeIntegrationTest {
             }
         }
     }
+
+    @Test
+    fun circularSpeedReadoutSitsSlightlyBelowDialCenterAcrossThemesAndLighting() {
+        val settingsState = mutableStateOf(
+            LauncherSettings(
+                language = AppLanguage.AR,
+                palette = palettes.first(),
+                dayNightMode = DayNightMode.DAY
+            )
+        )
+
+        composeTestRule.setContent {
+            QuickCockpitTheme(settings = settingsState.value) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(14.dp)
+                ) {
+                    AdaptiveSpeedometer(
+                        gaugeStyle = GaugeStyle.CIRCULAR,
+                        speedKmh = 86,
+                        speedUnit = SpeedUnit.KMH,
+                        speedSource = SpeedSource.CAN,
+                        numeralStyle = NumeralStyle.WESTERN,
+                        unitLabel = "كم/س",
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(220.dp)
+                            .testTag("gauge_speedometer")
+                    )
+                }
+            }
+        }
+
+        val density = composeTestRule.activity.resources.displayMetrics.density
+        for (mode in listOf(DayNightMode.DAY, DayNightMode.NIGHT)) {
+            for (palette in palettes) {
+                composeTestRule.runOnUiThread {
+                    settingsState.value = settingsState.value.copy(
+                        palette = palette,
+                        dayNightMode = mode
+                    )
+                }
+                composeTestRule.waitForIdle()
+
+                composeTestRule.onNodeWithTag("gauge_speedometer").assertIsDisplayed()
+                composeTestRule.onNodeWithTag("circular_speedometer_readout").assertIsDisplayed()
+                composeTestRule.onNodeWithTag("speedometer_value").assertIsDisplayed()
+                composeTestRule.onNodeWithTag("speedometer_unit_label").assertIsDisplayed()
+
+                val dialBounds = composeTestRule.onNodeWithTag("gauge_speedometer")
+                    .fetchSemanticsNode().boundsInRoot
+                val readoutBounds = composeTestRule.onNodeWithTag("circular_speedometer_readout")
+                    .fetchSemanticsNode().boundsInRoot
+                val downwardOffsetDp =
+                    (readoutBounds.center.y - dialBounds.center.y) / density
+
+                assertTrue(
+                    "Circular readout must sit modestly below the dial center for $palette / $mode; " +
+                        "actual offset=$downwardOffsetDp dp",
+                    downwardOffsetDp in 8f..25f
+                )
+            }
+        }
+    }
+
 }

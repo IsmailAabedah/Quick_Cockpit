@@ -1393,7 +1393,9 @@ private fun UltraCompactNavigationTripContent(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(30.dp)
+                // Keep the compact fallback readable: three metrics still need enough
+                // height for a centered label and value without touching clipped edges.
+                .height(50.dp)
                 .testTag("dashboard_trip_metrics_row"),
             horizontalArrangement = Arrangement.spacedBy(2.dp)
         ) {
@@ -1406,7 +1408,6 @@ private fun UltraCompactNavigationTripContent(
                 suffix = "كم",
                 semanticTag = "dashboard_trip_distance_metric",
                 compact = true,
-                ultraCompact = true,
                 modifier = Modifier.weight(1f).fillMaxHeight()
             )
             CompactTripMetric(
@@ -1418,7 +1419,6 @@ private fun UltraCompactNavigationTripContent(
                 suffix = unitLabel,
                 semanticTag = "dashboard_trip_avg_speed_metric",
                 compact = true,
-                ultraCompact = true,
                 modifier = Modifier.weight(1f).fillMaxHeight()
             )
             CompactTripMetric(
@@ -1431,7 +1431,6 @@ private fun UltraCompactNavigationTripContent(
                 suffix = null,
                 semanticTag = "dashboard_trip_time_metric",
                 compact = true,
-                ultraCompact = true,
                 modifier = Modifier.weight(1f).fillMaxHeight()
             )
         }

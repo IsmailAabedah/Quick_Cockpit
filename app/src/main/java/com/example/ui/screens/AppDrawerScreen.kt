@@ -17,7 +17,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.GridView
 import androidx.compose.material.icons.filled.Info
-import androidx.compose.material.icons.filled.List
+import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.FilterChip
@@ -153,7 +153,7 @@ fun AppDrawerScreen(
                     .testTag("app_view_toggle")
             ) {
                 Icon(
-                    if (isGrid) Icons.Filled.List else Icons.Filled.GridView,
+                    if (isGrid) Icons.AutoMirrored.Filled.List else Icons.Filled.GridView,
                     contentDescription = strings.navApps
                 )
             }

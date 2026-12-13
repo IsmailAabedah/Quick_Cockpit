@@ -571,8 +571,14 @@ class DashboardThemeIntegrationTest {
             composeTestRule.waitForIdle()
             composeTestRule.onNodeWithTag("dashboard_test_global_alert_banner").assertIsDisplayed()
             composeTestRule.onNodeWithTag("dashboard_nav_launch_row").assertIsDisplayed()
-            composeTestRule.onNodeWithTag("dashboard_nav_app_label").assertIsDisplayed()
-            composeTestRule.onNodeWithTag("dashboard_nav_launch_subtitle").assertIsDisplayed()
+            composeTestRule.onNodeWithTag(
+                "dashboard_nav_app_label",
+                useUnmergedTree = true
+            ).assertIsDisplayed()
+            composeTestRule.onNodeWithTag(
+                "dashboard_nav_launch_subtitle",
+                useUnmergedTree = true
+            ).assertIsDisplayed()
             composeTestRule.onNodeWithTag("dashboard_trip_metrics_row").assertIsDisplayed()
 
 
@@ -584,7 +590,10 @@ class DashboardThemeIntegrationTest {
             val navigationRowBounds = composeTestRule.onNodeWithTag("dashboard_nav_launch_row")
                 .fetchSemanticsNode().boundsInRoot
             listOf("dashboard_nav_app_label", "dashboard_nav_launch_subtitle").forEach { tag ->
-                val bounds = composeTestRule.onNodeWithTag(tag).fetchSemanticsNode().boundsInRoot
+                val bounds = composeTestRule.onNodeWithTag(
+                    tag,
+                    useUnmergedTree = true
+                ).fetchSemanticsNode().boundsInRoot
                 assertTrue(
                     "$tag must remain fully visible inside the navigation launch row for $palette",
                     bounds.top >= navigationRowBounds.top - 1f &&

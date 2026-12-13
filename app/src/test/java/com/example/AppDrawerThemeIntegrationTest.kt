@@ -26,6 +26,7 @@ import com.example.model.ThemePalette
 import com.example.ui.components.CockpitViewportMetrics
 import com.example.ui.components.LocalCockpitMetrics
 import com.example.ui.screens.AppDrawerScreen
+import com.example.ui.screens.NavigationAppsSection
 import com.example.ui.strings.LocalizedStrings
 import com.example.ui.theme.QuickCockpitTheme
 import org.junit.Assert.assertEquals
@@ -174,4 +175,37 @@ class AppDrawerThemeIntegrationTest {
         composeTestRule.onNodeWithText("Favorite Player").assertIsDisplayed()
         composeTestRule.onNodeWithText("Other Player").assertDoesNotExist()
     }
+    @Test
+    fun settingsExposeAllAndFavoritesAsTheOnlyDefaultAppsPageChoices() {
+        var selectedSettings = LauncherSettings(language = AppLanguage.AR)
+
+        composeTestRule.activity.setContent {
+            QuickCockpitTheme(settings = selectedSettings) {
+                Box(Modifier.size(width = 634.dp, height = 700.dp)) {
+                    NavigationAppsSection(
+                        settings = selectedSettings,
+                        navApps = emptyList(),
+                        hasOverlayPermission = true,
+                        hasAccessibilityServiceConnected = true,
+                        strings = LocalizedStrings.get(AppLanguage.AR),
+                        onUpdateSettings = { transform ->
+                            selectedSettings = transform(selectedSettings)
+                        },
+                        onSetFloatingReturn = {},
+                        onRequestOverlayPermission = {},
+                        onOpenAccessibilitySettings = {}
+                    )
+                }
+            }
+        }
+
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("settings_section_apps-drawer").performClick()
+        composeTestRule.onNodeWithTag("settings_app_drawer_default_favorites").assertIsDisplayed().performClick()
+        assertEquals(AppDrawerStartTab.FAVORITES, selectedSettings.appDrawerStartTab)
+
+        composeTestRule.onNodeWithTag("settings_app_drawer_default_all").performClick()
+        assertEquals(AppDrawerStartTab.ALL, selectedSettings.appDrawerStartTab)
+    }
+
 }

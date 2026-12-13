@@ -483,7 +483,9 @@ class SettingsRepository(
                 "write_seq",
                 "custom_bg_uri",
                 "saved_brightness",
-                "saved_initial_brightness"
+                "saved_initial_brightness",
+                // Older settings archives predate this optional apps-page preference.
+                "app_drawer_start_tab"
             )
             val missing = expectedTypes.keys.filterNot { key ->
                 key.startsWith("migrated_") || key in excludedKeys || key in seenKeys

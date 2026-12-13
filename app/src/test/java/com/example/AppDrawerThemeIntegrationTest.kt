@@ -127,7 +127,9 @@ class AppDrawerThemeIntegrationTest {
                 minOf(favoritesFilterBounds.right, viewToggleBounds.right)
             assertTrue(
                 "Filters must sit close to, but not touch, the view toggle for $palette",
-                filterToViewGap in (composeTestRule.density * 12f)..(composeTestRule.density * 24f)
+                filterToViewGap in with(composeTestRule.density) {
+                    12.dp.toPx()..24.dp.toPx()
+                }
             )
             assertEquals(0, composeTestRule.onAllNodesWithTag("app_filter_recent").fetchSemanticsNodes().size)
             assertEquals(0, composeTestRule.onAllNodesWithTag("app_more_tools_button").fetchSemanticsNodes().size)

@@ -4,12 +4,16 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableStateOf
@@ -21,7 +25,10 @@ import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.dp
+import com.example.model.AppCategory
+import com.example.model.AppInfo
 import com.example.model.AppLanguage
+import com.example.model.ConnectivityState
 import com.example.model.DashboardLayoutType
 import com.example.model.DayNightMode
 import com.example.model.LauncherSettings
@@ -37,6 +44,7 @@ import com.example.model.PowerMode
 import com.example.model.ThemePalette
 import com.example.model.VehicleState
 import com.example.model.LiveTripMetrics
+import com.example.ui.components.CockpitPageViewport
 import com.example.ui.components.CockpitViewportMetrics
 import com.example.ui.components.LocalCockpitMetrics
 import com.example.ui.screens.DashboardScreen
@@ -465,4 +473,138 @@ class DashboardThemeIntegrationTest {
             }
         }
     }
+
+    @Test
+    fun navigationTripTextAndMetricsStayInsideTheirCardsWithGlobalAlertAcrossThemes() {
+        val navigationApp = AppInfo(
+            packageName = "org.rajman.neshan.traffic.tehran.navigator",
+            activityName = "org.rajman.neshan.ui.MainActivity",
+            label = "Neshan",
+            category = AppCategory.NAVIGATION,
+            isSystemApp = false,
+            isFactoryZhongHong = false,
+            isNavigation = true
+        )
+        val vehicle = VehicleState(
+            speedKmh = SignalValue(value = 48, status = SignalStatus.LIVE, source = "preview"),
+            speedSource = SpeedSource.CAN,
+            gear = SignalValue(value = GearPosition.D, status = SignalStatus.LIVE, source = "preview"),
+            odometerIcmKm = SignalValue(value = 53_342.0, status = SignalStatus.LIVE, source = "preview"),
+            engineRunning = SignalValue(value = EngineRunningState.RUNNING, status = SignalStatus.LIVE, source = "preview"),
+            powerMode = PowerMode.IGNITION_ON
+        )
+        val trip = LiveTripMetrics(
+            isActive = true,
+            ignitionElapsedSec = 1_350L,
+            distanceKm = 12.6,
+            averageSpeedKmh = 36.0,
+            maxSpeedKmh = 72
+        )
+
+        palettes.forEach { palette ->
+            val settings = LauncherSettings(
+                language = AppLanguage.AR,
+                dayNightMode = DayNightMode.DAY,
+                layout = DashboardLayoutType.LUXURY_COCKPIT,
+                palette = palette
+            )
+            var launchCount = 0
+            composeTestRule.activity.setContent {
+                QuickCockpitTheme(settings = settings) {
+                    Box(
+                        modifier = Modifier
+                            .size(width = 634.67.dp, height = 400.dp)
+                            .testTag("dashboard_alert_test_root")
+                    ) {
+                        Column(
+                            modifier = Modifier.fillMaxSize().padding(vertical = 4.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Spacer(Modifier.fillMaxWidth().height(44.dp))
+                            Spacer(
+                                Modifier.fillMaxWidth()
+                                    .height(32.dp)
+                                    .testTag("dashboard_test_global_alert_banner")
+                            )
+                            CockpitPageViewport(
+                                modifier = Modifier.weight(1f).fillMaxWidth()
+                            ) {
+                                Row(
+                                    modifier = Modifier.fillMaxSize(),
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    Spacer(Modifier.width(54.dp).fillMaxHeight())
+                                    DashboardScreen(
+                                        vehicleState = vehicle,
+                                        mediaState = MediaState(),
+                                        liveTrip = trip,
+                                        settings = settings,
+                                        previewLayout = null,
+                                        strings = LocalizedStrings.get(AppLanguage.AR),
+                                        loadAppIcon = { _, _ -> null },
+                                        onApplyPreview = {},
+                                        onCancelPreview = {},
+                                        onSelectMediaSource = {},
+                                        onPlayPause = {},
+                                        onNext = {},
+                                        onPrev = {},
+                                        onOpenFactoryMedia = {},
+                                        onLaunchNav = { launchCount++ },
+                                        onLaunchPhoneLink = {},
+                                        onNavigate = {},
+                                        modifier = Modifier.weight(1f).fillMaxHeight(),
+                                        preferredNavApp = navigationApp,
+                                        connectivity = ConnectivityState(
+                                            gpsEnabled = true,
+                                            gpsHasFix = true
+                                        )
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            composeTestRule.waitForIdle()
+            composeTestRule.onNodeWithTag("dashboard_test_global_alert_banner").assertIsDisplayed()
+            composeTestRule.onNodeWithTag("dashboard_nav_launch_row").assertIsDisplayed()
+            composeTestRule.onNodeWithTag("dashboard_nav_app_label").assertIsDisplayed()
+            composeTestRule.onNodeWithTag("dashboard_nav_launch_subtitle").assertIsDisplayed()
+            composeTestRule.onNodeWithTag("dashboard_trip_metrics_row").assertIsDisplayed()
+
+            val navigationRowBounds = composeTestRule.onNodeWithTag("dashboard_nav_launch_row")
+                .fetchSemanticsNode().boundsInRoot
+            listOf("dashboard_nav_app_label", "dashboard_nav_launch_subtitle").forEach { tag ->
+                val bounds = composeTestRule.onNodeWithTag(tag).fetchSemanticsNode().boundsInRoot
+                assertTrue(
+                    "$tag must remain fully visible inside the navigation launch row for $palette",
+                    bounds.top >= navigationRowBounds.top - 1f &&
+                        bounds.bottom <= navigationRowBounds.bottom + 1f
+                )
+            }
+
+            val metricsRowBounds = composeTestRule.onNodeWithTag("dashboard_trip_metrics_row")
+                .fetchSemanticsNode().boundsInRoot
+            listOf(
+                "dashboard_trip_distance_metric_label",
+                "dashboard_trip_distance_metric_value",
+                "dashboard_trip_avg_speed_metric_label",
+                "dashboard_trip_avg_speed_metric_value",
+                "dashboard_trip_time_metric_label",
+                "dashboard_trip_time_metric_value"
+            ).forEach { tag ->
+                val bounds = composeTestRule.onNodeWithTag(tag).fetchSemanticsNode().boundsInRoot
+                assertTrue(
+                    "$tag must remain fully visible inside the trip metric row for $palette",
+                    bounds.top >= metricsRowBounds.top - 1f &&
+                        bounds.bottom <= metricsRowBounds.bottom + 1f
+                )
+            }
+
+            composeTestRule.onNodeWithTag("dashboard_nav_launch_row").performClick()
+            assertTrue("Navigation launch action must remain active for $palette", launchCount > 0)
+        }
+    }
+
 }

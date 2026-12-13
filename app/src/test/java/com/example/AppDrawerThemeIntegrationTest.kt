@@ -8,11 +8,10 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.toPixelMap
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.assertIsDisplayed
-import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
@@ -33,18 +32,17 @@ import com.example.model.AppLanguage
 import com.example.model.LauncherSettings
 import com.example.model.ThemePalette
 import com.example.ui.components.CockpitViewportMetrics
+import com.example.ui.components.cockpitSelectableSurfaceTargets
 import com.example.ui.components.LocalCockpitMetrics
 import com.example.ui.screens.AppDrawerScreen
 import com.example.ui.screens.NavigationAppsSection
 import com.example.ui.strings.LocalizedStrings
 import com.example.ui.theme.QuickCockpitTheme
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
-import kotlin.math.roundToInt
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
@@ -313,33 +311,60 @@ class AppDrawerThemeIntegrationTest {
                 assertEquals("Favorites label vertical center must match its chip for $palette / $language",
                     favoritesBounds.center.y, favoritesLabelBounds.center.y, 0.5f)
 
-                if (language == AppLanguage.AR) {
-                    // Sample the empty inner edge, away from the text, to verify the
-                    // selected surface visibly changes in each of the four themes.
-                    val density = composeTestRule.density
-                    val sampleX = (favoritesBounds.width -
-                        with(density) { 4.dp.toPx() }).roundToInt()
-                    val sampleY = with(density) { 20.dp.toPx() }.roundToInt()
-                    val idlePixel = composeTestRule.onNodeWithTag("app_filter_favorites")
-                        .captureToImage().toPixelMap()[sampleX, sampleY]
-
-                    composeTestRule.onNodeWithTag("app_filter_favorites")
-                        .performClick().assertIsSelected()
-                    composeTestRule.waitForIdle()
-                    val selectedPixel = composeTestRule.onNodeWithTag("app_filter_favorites")
-                        .captureToImage().toPixelMap()[sampleX, sampleY]
-                    assertNotEquals(
-                        "Selecting Favorites must visibly change its themed surface for $palette",
-                        idlePixel,
-                        selectedPixel
-                    )
-                } else {
-                    composeTestRule.onNodeWithTag("app_filter_favorites")
-                        .performClick().assertIsSelected()
-                }
+                composeTestRule.onNodeWithTag("app_filter_favorites")
+                    .performClick().assertIsSelected()
 
                 composeTestRule.onNodeWithTag("app_filter_all")
                     .performClick().assertIsSelected()
+            }
+        }
+    }
+
+    @Test
+    fun selectableControlsShareThemeSelectedSurfacePolicy() {
+        val accents = listOf(
+            Color(0xFFB68A43),
+            Color(0xFFE23A42),
+            Color(0xFFB58B55),
+            Color(0xFF477D91)
+        )
+        val idleBackgrounds = listOf(
+            Color(0xFF243247),
+            Color(0xFF192436),
+            Color(0xFF302B25),
+            Color(0xFFEAF0F7)
+        )
+        val idleBorders = listOf(
+            Color(0xFF71839B),
+            Color(0xFF475B7A),
+            Color(0xFF8D806D),
+            Color(0xFF94A3B8)
+        )
+
+        listOf(true, false).forEach { isDark ->
+            accents.indices.forEach { themeIndex ->
+                val idle = cockpitSelectableSurfaceTargets(
+                    selected = false,
+                    isDark = isDark,
+                    accentColor = accents[themeIndex],
+                    unselectedBackground = idleBackgrounds[themeIndex],
+                    unselectedBorder = idleBorders[themeIndex]
+                )
+                val selected = cockpitSelectableSurfaceTargets(
+                    selected = true,
+                    isDark = isDark,
+                    accentColor = accents[themeIndex],
+                    unselectedBackground = idleBackgrounds[themeIndex],
+                    unselectedBorder = idleBorders[themeIndex]
+                )
+
+                assertEquals(idleBackgrounds[themeIndex], idle.background)
+                assertEquals(idleBorders[themeIndex], idle.border)
+                assertEquals(
+                    accents[themeIndex].copy(alpha = if (isDark) 0.22f else 0.14f),
+                    selected.background
+                )
+                assertEquals(accents[themeIndex], selected.border)
             }
         }
     }

@@ -192,7 +192,7 @@ internal fun NavigationAppsSection(
     settings: LauncherSettings,
     navApps: List<AppInfo>,
     hasOverlayPermission: Boolean,
-    hasAccessibilityServiceEnabled: Boolean,
+    hasAccessibilityServiceConnected: Boolean,
     strings: CockpitStrings,
     onUpdateSettings: ((LauncherSettings) -> LauncherSettings) -> Unit,
     onSetFloatingReturn: (Boolean) -> Unit,
@@ -293,12 +293,12 @@ internal fun NavigationAppsSection(
                         .fillMaxWidth()
                         .clip(MaterialTheme.shapes.small)
                         .background(
-                            (if (hasAccessibilityServiceEnabled) CockpitColors.StatusGood else CockpitColors.StatusWarning)
+                            (if (hasAccessibilityServiceConnected) CockpitColors.StatusGood else CockpitColors.StatusWarning)
                                 .copy(alpha = 0.12f)
                         )
                         .border(
                             1.dp,
-                            (if (hasAccessibilityServiceEnabled) CockpitColors.StatusGood else CockpitColors.StatusWarning)
+                            (if (hasAccessibilityServiceConnected) CockpitColors.StatusGood else CockpitColors.StatusWarning)
                                 .copy(alpha = 0.42f),
                             MaterialTheme.shapes.small
                         )
@@ -309,31 +309,31 @@ internal fun NavigationAppsSection(
                     Icon(
                         imageVector = Icons.Filled.Security,
                         contentDescription = null,
-                        tint = if (hasAccessibilityServiceEnabled) CockpitColors.StatusGood else CockpitColors.StatusWarning,
+                        tint = if (hasAccessibilityServiceConnected) CockpitColors.StatusGood else CockpitColors.StatusWarning,
                         modifier = Modifier.size(19.dp)
                     )
                     Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                         Text(
                             text = when (lang) {
-                                AppLanguage.AR -> if (hasAccessibilityServiceEnabled) "خدمة الرجوع مفعّلة" else "يلزم تفعيل خدمة الرجوع"
-                                AppLanguage.EN -> if (hasAccessibilityServiceEnabled) "Back service enabled" else "Back service required"
-                                AppLanguage.FA -> if (hasAccessibilityServiceEnabled) "سرویس بازگشت فعال است" else "فعال‌سازی سرویس بازگشت لازم است"
+                                AppLanguage.AR -> if (hasAccessibilityServiceConnected) "خدمة الرجوع متصلة" else "خدمة الرجوع غير متصلة"
+                                AppLanguage.EN -> if (hasAccessibilityServiceConnected) "Back service connected" else "Back service not connected"
+                                AppLanguage.FA -> if (hasAccessibilityServiceConnected) "سرویس بازگشت متصل است" else "سرویس بازگشت متصل نیست"
                             },
                             style = MaterialTheme.typography.bodySmall,
                             fontWeight = FontWeight.SemiBold,
-                            color = if (hasAccessibilityServiceEnabled) CockpitColors.StatusGood else CockpitColors.StatusWarning
+                            color = if (hasAccessibilityServiceConnected) CockpitColors.StatusGood else CockpitColors.StatusWarning
                         )
                         Text(
                             text = when (lang) {
-                                AppLanguage.AR -> "تُستخدم خدمة إمكانية الوصول لتنفيذ الرجوع داخل التطبيقات."
-                                AppLanguage.EN -> "Accessibility is used to send Back inside other apps."
-                                AppLanguage.FA -> "برای اجرای بازگشت در برنامه‌های دیگر از دسترس‌پذیری استفاده می‌شود."
+                                AppLanguage.AR -> "لن يعمل الرجوع إلا عندما تكون خدمة إمكانية الوصول متصلة فعليًا."
+                                AppLanguage.EN -> "Back works only while the Accessibility service is actively connected."
+                                AppLanguage.FA -> "بازگشت فقط هنگام اتصال فعال سرویس دسترس‌پذیری کار می‌کند."
                             },
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
-                    if (!hasAccessibilityServiceEnabled) {
+                    if (!hasAccessibilityServiceConnected) {
                         CockpitContrastOutlinedButton(
                             text = when (lang) {
                                 AppLanguage.AR -> "تفعيل"

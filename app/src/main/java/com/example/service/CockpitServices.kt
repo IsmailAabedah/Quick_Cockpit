@@ -65,6 +65,9 @@ class CockpitAccessibilityService : AccessibilityService() {
         var instance: CockpitAccessibilityService? = null
             private set
 
+        private val _connectionState = MutableStateFlow(false)
+        val connectionState = _connectionState.asStateFlow()
+
         /**
          * Checks the persisted Android accessibility setting, not just the current binding.
          * A service can be enabled but temporarily not connected while Android is starting it.
@@ -83,13 +86,33 @@ class CockpitAccessibilityService : AccessibilityService() {
             }
         }
 
-        /** Returns false when the system service is not currently connected. */
-        fun performBack(): Boolean = instance?.triggerBack() == true
+        /** Records the live system binding; shared with the service callback and its tests. */
+        internal fun markConnected(service: CockpitAccessibilityService) {
+            instance = service
+            _connectionState.value = true
+        }
+
+        /** Returns false when the system service is not currently connected or rejects Back. */
+        fun performBack(): Boolean = runCatching {
+            instance?.triggerBack() == true
+        }.getOrDefault(false)
+
+        private fun clearConnection(service: CockpitAccessibilityService) {
+            if (instance === service) {
+                instance = null
+                _connectionState.value = false
+            }
+        }
     }
 
     override fun onServiceConnected() {
         super.onServiceConnected()
-        instance = this
+        markConnected(this)
+    }
+
+    override fun onUnbind(intent: Intent?): Boolean {
+        clearConnection(this)
+        return super.onUnbind(intent)
     }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
@@ -126,7 +149,7 @@ class CockpitAccessibilityService : AccessibilityService() {
     override fun onInterrupt() {}
 
     override fun onDestroy() {
-        instance = null
+        clearConnection(this)
         super.onDestroy()
     }
 
@@ -242,6 +265,23 @@ internal enum class FloatingReturnGestureOutcome {
     TAP,
     LONG_PRESS,
     DRAG
+}
+
+/**
+ * Keeps gesture classification and its side effects separate and deterministic.
+ * Long press is dispatched when its timeout expires; its ACTION_UP must not dispatch it again.
+ */
+internal fun dispatchFloatingReturnGestureOutcome(
+    outcome: FloatingReturnGestureOutcome,
+    onTap: () -> Unit,
+    onDrag: () -> Unit
+) {
+    when (outcome) {
+        FloatingReturnGestureOutcome.TAP -> onTap()
+        FloatingReturnGestureOutcome.DRAG -> onDrag()
+        FloatingReturnGestureOutcome.LONG_PRESS,
+        FloatingReturnGestureOutcome.NONE -> Unit
+    }
 }
 
 /**
@@ -497,13 +537,11 @@ class FloatingReturnService : Service() {
                     cancelPendingLongPress()
                     img.alpha = 0.92f
                     restoreButtonScale(img)
-                    when (gestureTracker?.finish() ?: FloatingReturnGestureOutcome.NONE) {
-                        FloatingReturnGestureOutcome.TAP -> img.performClick()
-                        FloatingReturnGestureOutcome.DRAG ->
-                            snapToNearestEdge(img, params, sizePx, marginPx)
-                        FloatingReturnGestureOutcome.LONG_PRESS,
-                        FloatingReturnGestureOutcome.NONE -> Unit
-                    }
+                    dispatchFloatingReturnGestureOutcome(
+                        outcome = gestureTracker?.finish() ?: FloatingReturnGestureOutcome.NONE,
+                        onTap = { img.performClick() },
+                        onDrag = { snapToNearestEdge(img, params, sizePx, marginPx) }
+                    )
                     activePointerId = MotionEvent.INVALID_POINTER_ID
                     true
                 }
@@ -568,17 +606,24 @@ class FloatingReturnService : Service() {
     }
 
     private fun performBackAction() {
+        val wasConnected = CockpitAccessibilityService.connectionState.value
         if (!CockpitAccessibilityService.performBack()) {
+            val reason = if (wasConnected) {
+                "Accessibility service is connected but Android rejected GLOBAL_ACTION_BACK"
+            } else {
+                "Accessibility service is not connected; GLOBAL_ACTION_BACK cannot be sent"
+            }
             (application as? QuickCockpitApplication)?.diagnostics?.log(
                 "FloatingReturnService",
                 "WARN",
-                "Back action unavailable: CockpitAccessibilityService is not connected"
+                reason
             )
-            Toast.makeText(
-                this,
-                "خدمة الرجوع غير متاحة. فعّل خدمة Quick Cockpit من إعدادات إمكانية الوصول.",
-                Toast.LENGTH_LONG
-            ).show()
+            val message = if (wasConnected) {
+                "تعذر تنفيذ الرجوع بواسطة Android. تحقق من خدمة Quick Cockpit في إعدادات إمكانية الوصول."
+            } else {
+                "خدمة الرجوع غير متصلة. افتح إعدادات إمكانية الوصول وفعّل خدمة Quick Cockpit."
+            }
+            Toast.makeText(this, message, Toast.LENGTH_LONG).show()
         }
     }
 

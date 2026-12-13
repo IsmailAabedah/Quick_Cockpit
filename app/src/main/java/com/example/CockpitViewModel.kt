@@ -149,9 +149,9 @@ class CockpitViewModel(application: Application) : AndroidViewModel(application)
     private val _lockedBrightnessOverride = MutableStateFlow<Float?>(null)
     val lockedBrightnessOverride: StateFlow<Float?> = _lockedBrightnessOverride.asStateFlow()
 
-    private val _accessibilityServiceEnabled =
-        MutableStateFlow(CockpitAccessibilityService.isEnabled(app))
-    val accessibilityServiceEnabled: StateFlow<Boolean> = _accessibilityServiceEnabled.asStateFlow()
+    // The floating Back action needs a live AccessibilityService binding, not just an
+    // enabled-services settings entry. Reflect the actual connection state in the UI.
+    val accessibilityServiceConnected: StateFlow<Boolean> = CockpitAccessibilityService.connectionState
 
     private var lastTouchMs = System.currentTimeMillis()
     private var floatingReturnServiceStarted: Boolean = false
@@ -445,7 +445,6 @@ class CockpitViewModel(application: Application) : AndroidViewModel(application)
     }
 
     fun onResume() {
-        _accessibilityServiceEnabled.value = CockpitAccessibilityService.isEnabled(app)
         if (_currentRoute.value == CockpitRoute.PHONE) {
             viewModelScope.launch { app.phoneIntegrationRepository.probeProviders() }
         }

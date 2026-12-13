@@ -249,6 +249,9 @@ fun PhoneScreen(
         else -> 32.dp
     }
     val callActionHeight = if (activeCallAlertViewport) 34.dp else 36.dp
+    // Active-call tools use less vertical chrome only when the alert has already
+    // reduced the viewport; this returns room to the full dial keypad below.
+    val activeCallActionHeight = if (activeCallAlertViewport) 30.dp else 40.dp
 
     Column(
         modifier.fillMaxSize().testTag("phone_screen_content"),
@@ -356,19 +359,44 @@ fun PhoneScreen(
                 ) {
                     Icon(Icons.Filled.Call, null, tint = MaterialTheme.colorScheme.primary)
                     Text("${tr("مكالمة جارية", "Call in progress", "تماس در حال انجام")} · $formattedCallDuration", Modifier.weight(1f), fontWeight = FontWeight.Bold, maxLines = 1)
-                    OutlinedButton(onClick = { onCallCommand(PhoneSerialCommand.MUTE_MICROPHONE) }, enabled = canControl, contentPadding = PaddingValues(horizontal = 6.dp, vertical = 0.dp)) {
+                    OutlinedButton(
+                        onClick = { onCallCommand(PhoneSerialCommand.MUTE_MICROPHONE) },
+                        enabled = canControl,
+                        modifier = Modifier.height(activeCallActionHeight).testTag("phone_call_mute_button"),
+                        contentPadding = PaddingValues(horizontal = 6.dp, vertical = 0.dp)
+                    ) {
                         Icon(Icons.Filled.MicOff, null, Modifier.size(14.dp)); Text(tr("كتم", "Mute", "قطع"))
                     }
-                    OutlinedButton(onClick = { onCallCommand(PhoneSerialCommand.UNMUTE_MICROPHONE) }, enabled = canControl, contentPadding = PaddingValues(horizontal = 6.dp, vertical = 0.dp)) {
+                    OutlinedButton(
+                        onClick = { onCallCommand(PhoneSerialCommand.UNMUTE_MICROPHONE) },
+                        enabled = canControl,
+                        modifier = Modifier.height(activeCallActionHeight).testTag("phone_call_unmute_button"),
+                        contentPadding = PaddingValues(horizontal = 6.dp, vertical = 0.dp)
+                    ) {
                         Icon(Icons.Filled.Mic, null, Modifier.size(14.dp)); Text(tr("فتح", "Unmute", "وصل"))
                     }
-                    OutlinedButton(onClick = { onCallCommand(PhoneSerialCommand.AUDIO_TO_PHONE) }, enabled = canControl, contentPadding = PaddingValues(horizontal = 6.dp, vertical = 0.dp)) {
+                    OutlinedButton(
+                        onClick = { onCallCommand(PhoneSerialCommand.AUDIO_TO_PHONE) },
+                        enabled = canControl,
+                        modifier = Modifier.height(activeCallActionHeight).testTag("phone_call_audio_phone_button"),
+                        contentPadding = PaddingValues(horizontal = 6.dp, vertical = 0.dp)
+                    ) {
                         Text(tr("الهاتف", "Phone", "تلفن"))
                     }
-                    OutlinedButton(onClick = { onCallCommand(PhoneSerialCommand.AUDIO_TO_CAR) }, enabled = canControl, contentPadding = PaddingValues(horizontal = 6.dp, vertical = 0.dp)) {
+                    OutlinedButton(
+                        onClick = { onCallCommand(PhoneSerialCommand.AUDIO_TO_CAR) },
+                        enabled = canControl,
+                        modifier = Modifier.height(activeCallActionHeight).testTag("phone_call_audio_car_button"),
+                        contentPadding = PaddingValues(horizontal = 6.dp, vertical = 0.dp)
+                    ) {
                         Text(tr("السيارة", "Car", "خودرو"))
                     }
-                    Button(onClick = { onCallCommand(PhoneSerialCommand.END_CALL) }, enabled = canControl, contentPadding = PaddingValues(horizontal = 7.dp, vertical = 0.dp)) {
+                    Button(
+                        onClick = { onCallCommand(PhoneSerialCommand.END_CALL) },
+                        enabled = canControl,
+                        modifier = Modifier.height(activeCallActionHeight).testTag("phone_call_end_button"),
+                        contentPadding = PaddingValues(horizontal = 7.dp, vertical = 0.dp)
+                    ) {
                         Icon(Icons.Filled.CallEnd, null, Modifier.size(14.dp)); Text(tr("إنهاء", "End", "پایان"))
                     }
                 }

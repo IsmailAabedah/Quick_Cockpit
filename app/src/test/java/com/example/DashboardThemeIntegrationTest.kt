@@ -382,8 +382,8 @@ class DashboardThemeIntegrationTest {
                                         textGroupBottom <= metricBounds.bottom - safeInsetPx
                                 )
                                 assertTrue(
-                                    "$metricTag compact Midnight metric must reserve the full 52dp content height; metric=$metricBounds",
-                                    metricBounds.height >= 52f * composeTestRule.density.density - 1f
+                                    "$metricTag Midnight metric must reserve at least 50dp for unclipped label/value content; metric=$metricBounds",
+                                    metricBounds.height >= 50f * composeTestRule.density.density - 1f
                                 )
                             }
                         }

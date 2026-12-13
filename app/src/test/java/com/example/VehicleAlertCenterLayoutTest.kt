@@ -16,6 +16,9 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.dp
 import com.example.model.ActiveAlert
 import com.example.model.AlertSeverity
@@ -106,7 +109,7 @@ class VehicleAlertCenterLayoutTest {
     }
 
     @Test
-    fun longAlertMessageWrapsWhenTheAvailableBannerWidthShrinks() {
+    fun longAlertMessageUsesTwoRenderedLinesWhenTheBannerIsNarrow() {
         val alert = sampleAlert(AlertSeverity.CRITICAL)
         val settings = LauncherSettings(language = AppLanguage.AR)
 
@@ -114,48 +117,37 @@ class VehicleAlertCenterLayoutTest {
             QuickCockpitTheme(settings = settings) {
                 CompositionLocalProvider(
                     LocalCockpitMetrics provides CockpitViewportMetrics(
-                        widthDp = 340f,
+                        widthDp = 120f,
                         heightDp = 300f
                     )
                 ) {
-                    Column {
-                        Box(modifier = Modifier.size(width = 320.dp, height = 100.dp)) {
-                            VehicleAlertCenterHost(
-                                activeAlerts = listOf(alert),
-                                vehicleState = VehicleState(),
-                                settings = settings,
-                                strings = LocalizedStrings.get(AppLanguage.AR),
-                                onOpenNotificationCenter = {}
-                            )
-                        }
-                        Box(modifier = Modifier.size(width = 100.dp, height = 100.dp)) {
-                            VehicleAlertCenterHost(
-                                activeAlerts = listOf(alert),
-                                vehicleState = VehicleState(),
-                                settings = settings,
-                                strings = LocalizedStrings.get(AppLanguage.AR),
-                                onOpenNotificationCenter = {}
-                            )
-                        }
+                    Box(modifier = Modifier.size(width = 120.dp, height = 110.dp)) {
+                        VehicleAlertCenterHost(
+                            activeAlerts = listOf(alert),
+                            vehicleState = VehicleState(),
+                            settings = settings,
+                            strings = LocalizedStrings.get(AppLanguage.AR),
+                            onOpenNotificationCenter = {}
+                        )
                     }
                 }
             }
         }
 
-        val messageNodes = composeTestRule.onAllNodesWithTag(
+        composeTestRule.onNodeWithTag("vehicle_alert_global_banner").assertIsDisplayed()
+        val layoutResults = mutableListOf<TextLayoutResult>()
+        composeTestRule.onNodeWithTag(
             "vehicle_alert_message",
             useUnmergedTree = true
-        ).fetchSemanticsNodes()
-        assertEquals("Both width fixtures must render an alert message.", 2, messageNodes.size)
+        ).performSemanticsAction(SemanticsActions.GetTextLayoutResult) { getLayout ->
+            getLayout(layoutResults)
+        }
 
-        val wideHeight = messageNodes[0].boundsInRoot.height
-        val narrowHeight = messageNodes[1].boundsInRoot.height
-        val minimumWrapGrowth = with(composeTestRule.density) { 2.dp.toPx() }
-
-        assertTrue(
-            "The narrow banner must grow vertically when the same alert title is constrained. " +
-                "Wide height was $wideHeight px; narrow height was $narrowHeight px.",
-            narrowHeight > wideHeight + minimumWrapGrowth
+        assertEquals("The banner message must expose one rendered text layout.", 1, layoutResults.size)
+        assertEquals(
+            "The narrow banner must render two lines, respecting the two-line maximum.",
+            2,
+            layoutResults.single().lineCount
         )
     }
 
@@ -225,7 +217,13 @@ class VehicleAlertCenterLayoutTest {
                             .testTag("cockpit_page_viewport")
                     ) {
                         val pageMetrics = LocalCockpitMetrics.current
-                        Box(modifier = Modifier.fillMaxSize()) {
+                        Column(modifier = Modifier.fillMaxSize()) {
+                            Box(
+                                modifier = Modifier
+                                    .height(42.dp)
+                                    .fillMaxWidth()
+                                    .testTag("fixed_control_height")
+                            )
                             androidx.compose.material3.Text(
                                 text = "${pageMetrics.heightDp}|${pageMetrics.sectionGap.value}|${pageMetrics.cardPadding.value}",
                                 modifier = Modifier.testTag("page_viewport_metrics")
@@ -239,6 +237,7 @@ class VehicleAlertCenterLayoutTest {
         composeTestRule.waitForIdle()
         val initialMetrics = viewportMetricsText()
         val initialPageHeight = pageViewportHeightDp()
+        val initialControlHeightPx = controlHeightPx()
         assertTrue("The test fixture must begin with more than 320dp of route height; measured $initialPageHeight dp.", initialPageHeight > 320f)
         assertEquals(6f, initialMetrics.second, 0.01f)
         assertEquals(8f, initialMetrics.third, 0.01f)
@@ -255,11 +254,20 @@ class VehicleAlertCenterLayoutTest {
 
         val alertMetrics = viewportMetricsText()
         val alertPageHeight = pageViewportHeightDp()
+        val alertControlHeightPx = controlHeightPx()
         assertTrue("The banner must consume only its own measured height.", alertPageHeight < initialPageHeight)
         assertEquals(alertPageHeight, alertMetrics.first, 1.2f)
         assertTrue("Short route viewport (${alertMetrics.first}dp) must use ultra-compact spacing; got ${alertMetrics.second}dp.", alertMetrics.second <= 3f)
         assertTrue("Short route viewport (${alertMetrics.first}dp) must use reduced card padding; got ${alertMetrics.third}dp.", alertMetrics.third <= 5f)
+        assertTrue(
+            "Fixed dp-based controls must shrink in physical size when the alert reduces the route height.",
+            alertControlHeightPx < initialControlHeightPx
+        )
     }
+
+    private fun controlHeightPx(): Float =
+        composeTestRule.onNodeWithTag("fixed_control_height")
+            .fetchSemanticsNode().boundsInRoot.height
 
     private fun viewportMetricsText(): Triple<Float, Float, Float> {
         val value = composeTestRule.onNodeWithTag("page_viewport_metrics")

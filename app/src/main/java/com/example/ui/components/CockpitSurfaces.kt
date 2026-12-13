@@ -38,6 +38,8 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.example.model.TpmsState
@@ -99,10 +101,27 @@ fun CockpitPageViewport(
     content: @Composable BoxScope.() -> Unit
 ) {
     BoxWithConstraints(modifier) {
+        // Capture the real remaining viewport using the host density before
+        // applying any compression to descendant dp-based geometry.
         val pageMetrics = remember(maxWidth, maxHeight) {
             CockpitViewportMetrics(widthDp = maxWidth.value, heightDp = maxHeight.value)
         }
-        CompositionLocalProvider(LocalCockpitMetrics provides pageMetrics) {
+        // Scale geometry continuously as the alert/top-bar stack consumes height.
+        // Counter-scale fontScale so sp text remains the same physical size.
+        val compactLayoutScale = remember(pageMetrics.heightDp) {
+            (pageMetrics.heightDp / 340f).coerceIn(0.88f, 1f)
+        }
+        val hostDensity = LocalDensity.current
+        val routeDensity = remember(hostDensity, compactLayoutScale) {
+            Density(
+                density = hostDensity.density * compactLayoutScale,
+                fontScale = hostDensity.fontScale / compactLayoutScale
+            )
+        }
+        CompositionLocalProvider(
+            LocalCockpitMetrics provides pageMetrics,
+            LocalDensity provides routeDensity
+        ) {
             Box(modifier = Modifier.fillMaxSize(), content = content)
         }
     }

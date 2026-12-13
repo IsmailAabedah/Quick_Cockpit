@@ -1042,14 +1042,17 @@ private fun NavigationTripHomeTile(
         MaterialTheme.shapes.small
     } else CircleShape
     val metricRowHeight = when (profile) {
-        CockpitDesignProfile.MIDNIGHT_LUXURY -> if (compact) 42.dp else 44.dp
+        CockpitDesignProfile.MIDNIGHT_LUXURY -> if (compact) 52.dp else 44.dp
         CockpitDesignProfile.OBSIDIAN_SPORT -> if (compact) 32.dp else 40.dp
         CockpitDesignProfile.CHAMPAGNE_TITANIUM -> if (compact) 32.dp else 46.dp
         CockpitDesignProfile.DAYLIGHT_SILVER -> if (compact) 32.dp else 42.dp
     }
 
     BoxWithConstraints(modifier = modifier.testTag("theme_nav_card")) {
-        val ultraCompact = profile == CockpitDesignProfile.MIDNIGHT_LUXURY && maxHeight < 112.dp
+        // Keep the full navigation/trip composition only when its measured height can contain
+        // the header, launch control, separators, and a fully padded 52dp metrics row.
+        // Below this boundary use the dedicated compact composition before any child can clip.
+        val ultraCompact = profile == CockpitDesignProfile.MIDNIGHT_LUXURY && maxHeight < 144.dp
         CockpitGlassCard(
             modifier = Modifier.fillMaxSize(),
             accentColor = MaterialTheme.colorScheme.secondary,

@@ -571,6 +571,26 @@ fun CockpitContrastOutlinedButton(
 /**
  * Tactile selectable mode card (used for Day/Night, Gauge Style, Language, Persona, etc.).
  */
+internal data class CockpitSelectableSurfaceTargets(
+    val background: Color,
+    val border: Color
+)
+
+internal fun cockpitSelectableSurfaceTargets(
+    selected: Boolean,
+    isDark: Boolean,
+    accentColor: Color,
+    unselectedBackground: Color,
+    unselectedBorder: Color
+): CockpitSelectableSurfaceTargets = CockpitSelectableSurfaceTargets(
+    background = if (selected) {
+        accentColor.copy(alpha = if (isDark) 0.22f else 0.14f)
+    } else {
+        unselectedBackground
+    },
+    border = if (selected) accentColor else unselectedBorder
+)
+
 @Composable
 fun CockpitModeTile(
     title: String,
@@ -590,12 +610,19 @@ fun CockpitModeTile(
         else if (isDark) Color(0xFF475B7A) else Color(0xFF94A3B8)
     val tileShape = if (isMidnight) RoundedCornerShape(LocalCockpitDesignTokens.current.controlCornerRadius)
         else MaterialTheme.shapes.medium
+    val surfaceTargets = cockpitSelectableSurfaceTargets(
+        selected = selected,
+        isDark = isDark,
+        accentColor = accentColor,
+        unselectedBackground = unselectedBg,
+        unselectedBorder = unselectedBorder
+    )
     val bg by animateColorAsState(
-        targetValue = if (selected) accentColor.copy(alpha = if (isDark) 0.22f else 0.14f) else unselectedBg,
+        targetValue = surfaceTargets.background,
         label = "modeTileBg"
     )
     val border by animateColorAsState(
-        targetValue = if (selected) accentColor else unselectedBorder,
+        targetValue = surfaceTargets.border,
         label = "modeTileBorder"
     )
 
@@ -662,16 +689,19 @@ fun CockpitSelectableFilterChip(
     } else {
         MaterialTheme.shapes.medium
     }
+    val surfaceTargets = cockpitSelectableSurfaceTargets(
+        selected = selected,
+        isDark = isDark,
+        accentColor = MaterialTheme.colorScheme.primary,
+        unselectedBackground = unselectedBg,
+        unselectedBorder = unselectedBorder
+    )
     val background by animateColorAsState(
-        targetValue = if (selected) {
-            MaterialTheme.colorScheme.primary.copy(alpha = if (isDark) 0.22f else 0.14f)
-        } else {
-            unselectedBg
-        },
+        targetValue = surfaceTargets.background,
         label = "filterChipBackground"
     )
     val border by animateColorAsState(
-        targetValue = if (selected) MaterialTheme.colorScheme.primary else unselectedBorder,
+        targetValue = surfaceTargets.border,
         label = "filterChipBorder"
     )
 

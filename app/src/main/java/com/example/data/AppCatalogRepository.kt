@@ -176,14 +176,9 @@ class AppCatalogRepository(
 
     suspend fun toggleFavorite(app: AppInfo) {
         val key = "${app.packageName}/${app.activityName}"
-        appPreferenceDao.upsert(
-            AppPreferenceEntity(
-                packageAndActivity = key,
-                isFavorite = !app.isFavorite,
-                isPinned = false,
-                lastLaunchedMs = app.lastLaunchedMs,
-                launchCount = app.launchCount
-            )
+        appPreferenceDao.setFavorite(
+            key = key,
+            isFavorite = !app.isFavorite
         )
     }
 

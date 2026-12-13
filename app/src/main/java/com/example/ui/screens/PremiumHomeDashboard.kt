@@ -1299,14 +1299,12 @@ private fun UltraCompactNavigationTripContent(
     onNavigate: (CockpitRoute) -> Unit
 ) {
     Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .testTag("dashboard_nav_trip_tile")
-            .testTag("dashboard_nav_trip_ultra_compact_content"),
+        modifier = Modifier.fillMaxSize().testTag("dashboard_nav_trip_tile"),
         verticalArrangement = Arrangement.SpaceBetween
     ) {
         Row(
-            modifier = Modifier.fillMaxWidth().height(14.dp),
+            modifier = Modifier.fillMaxWidth().height(14.dp)
+                .testTag("dashboard_nav_trip_ultra_compact_content"),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {

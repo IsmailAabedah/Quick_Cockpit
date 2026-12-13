@@ -109,6 +109,11 @@ enum class ScreensaverStyle {
     MINIMAL
 }
 
+enum class AppDrawerStartTab {
+    ALL,
+    FAVORITES
+}
+
 enum class OdometerPreference {
     AUTO_ICM_FIRST,
     ICM_ONLY,
@@ -198,6 +203,7 @@ data class LauncherSettings(
     val dangerRepeatCooldownSec: Int = 5,
     val diagnosticFileLoggingEnabled: Boolean = true,
     val preferredNavPackage: String = "",
+    val appDrawerStartTab: AppDrawerStartTab = AppDrawerStartTab.ALL,
     val saveGpsTripLocations: Boolean = false,
     val odometerPreference: OdometerPreference = OdometerPreference.AUTO_ICM_FIRST,
     val floatingReturnEnabled: Boolean = true,

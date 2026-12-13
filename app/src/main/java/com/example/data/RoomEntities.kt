@@ -131,7 +131,7 @@ data class AppPreferenceEntity(
     val isFavorite: Boolean = false,
     val isPinned: Boolean = false,
     val lastLaunchedMs: Long = 0L,
-    val launchCount: Long = 0L
+    @ColumnInfo(defaultValue = "0") val launchCount: Long = 0L
 )
 
 

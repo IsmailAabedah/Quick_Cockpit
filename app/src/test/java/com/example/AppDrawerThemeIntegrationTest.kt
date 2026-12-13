@@ -7,11 +7,11 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.test.assertDoesNotExist
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
@@ -107,8 +107,8 @@ class AppDrawerThemeIntegrationTest {
             composeTestRule.onNodeWithTag("app_filter_all").assertIsDisplayed().assertIsSelected()
             composeTestRule.onNodeWithTag("app_filter_favorites").assertIsDisplayed()
             composeTestRule.onNodeWithTag("app_view_toggle").assertIsDisplayed()
-            composeTestRule.onNodeWithTag("app_filter_recent").assertDoesNotExist()
-            composeTestRule.onNodeWithTag("app_more_tools_button").assertDoesNotExist()
+            assertEquals(0, composeTestRule.onAllNodesWithTag("app_filter_recent").fetchSemanticsNodes().size)
+            assertEquals(0, composeTestRule.onAllNodesWithTag("app_more_tools_button").fetchSemanticsNodes().size)
             composeTestRule.onNodeWithTag("app_grid_item", useUnmergedTree = true).assertIsDisplayed()
 
             composeTestRule.onNodeWithTag("app_filter_favorites").performClick()

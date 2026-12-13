@@ -60,6 +60,11 @@ data class CockpitViewportMetrics(
 ) {
     val isCompactHeight: Boolean get() = heightDp < 460f
     val isUltraCompactHeight: Boolean get() = heightDp < 320f
+
+    // CockpitPageViewport uses this factor for geometry while compensating fontScale,
+    // so descendants retain a host-scale reference for physical layout thresholds.
+    val compactLayoutScale: Float get() = (heightDp / 340f).coerceIn(0.88f, 1f)
+
     val isCompactWidth: Boolean get() = widthDp < 740f
     val isCompactHeadUnit: Boolean get() = isCompactHeight || isCompactWidth
 
@@ -109,7 +114,7 @@ fun CockpitPageViewport(
         // Scale geometry continuously as the alert/top-bar stack consumes height.
         // Counter-scale fontScale so sp text remains the same physical size.
         val compactLayoutScale = remember(pageMetrics.heightDp) {
-            (pageMetrics.heightDp / 340f).coerceIn(0.88f, 1f)
+            pageMetrics.compactLayoutScale
         }
         val hostDensity = LocalDensity.current
         val routeDensity = remember(hostDensity, compactLayoutScale) {

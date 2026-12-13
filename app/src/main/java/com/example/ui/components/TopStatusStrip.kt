@@ -108,7 +108,17 @@ fun TopStatusStrip(
     val iconBtnSize = ((if (compact) 30f else 34f) * elScale).coerceIn(24f, maxInnerDp).dp
     val iconSize = ((if (compact) 15.5f else 17f) * elScale).coerceIn(12f, 21f).dp
     val smallIconSize = (13.5f * elScale).coerceIn(10f, 18f).dp
-    val readoutFontSize = ((if (compact) 19f else 21f) * elScale).coerceIn(14f, 24f).sp
+    // Give the clock priority without increasing the compact 44dp status-strip height.
+    // The scale setting remains respected, while hard limits prevent clipping on head units.
+    val clockFontSize = ((if (compact) 26f else 29f) * elScale)
+        .coerceIn(if (compact) 20f else 23f, if (compact) 29f else 32f).sp
+    val dateFontSize = ((if (compact) 15.5f else 16.5f) * elScale)
+        .coerceIn(13f, 18f).sp
+    val temperatureFontSize = ((if (compact) 16f else 17.5f) * elScale)
+        .coerceIn(13f, 19f).sp
+    val clockFrameShape = MaterialTheme.shapes.small
+    val clockFrameFillAlpha = if (LocalCockpitThemeSpec.current.isDaylight) 0.075f else 0.12f
+    val clockFrameBorderAlpha = if (profile == CockpitDesignProfile.OBSIDIAN_SPORT) 0.50f else 0.42f
 
     LaunchedEffect(Unit) {
         while (true) {
@@ -195,16 +205,31 @@ fun TopStatusStrip(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(if (compact) 5.dp else 7.dp)
                 ) {
-                    Text(
-                        text = NumeralFormatter.formatTime(nowMs, settings.use24HourClock, settings.numeralStyle),
-                        fontFamily = DigitalSpeedFontFamily,
-                        fontSize = readoutFontSize,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onSurface,
-                        maxLines = 1,
-                        softWrap = false,
-                        modifier = Modifier.testTag("top_clock_time")
-                    )
+                    Box(
+                        modifier = Modifier
+                            .clip(clockFrameShape)
+                            .background(primaryColor.copy(alpha = clockFrameFillAlpha))
+                            .border(
+                                1.dp,
+                                primaryColor.copy(alpha = clockFrameBorderAlpha),
+                                clockFrameShape
+                            )
+                            .padding(horizontal = if (compact) 5.dp else 6.dp, vertical = 1.dp)
+                            .testTag("top_clock_readout_frame"),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = NumeralFormatter.formatTime(nowMs, settings.use24HourClock, settings.numeralStyle),
+                            fontFamily = DigitalSpeedFontFamily,
+                            fontSize = clockFontSize,
+                            lineHeight = (clockFontSize.value * 1.12f).sp,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            maxLines = 1,
+                            softWrap = false,
+                            modifier = Modifier.testTag("top_clock_time")
+                        )
+                    }
                     TopStatusVerticalDivider(
                         modifier = Modifier.testTag("top_clock_date_separator"),
                         compact = compact
@@ -212,7 +237,7 @@ fun TopStatusStrip(
                     Text(
                         text = NumeralFormatter.formatDate(nowMs, settings.calendarType, settings.language, NumeralStyle.WESTERN),
                         style = MaterialTheme.typography.bodyMedium,
-                        fontSize = readoutFontSize,
+                        fontSize = dateFontSize,
                         fontWeight = FontWeight.SemiBold,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 1,
@@ -249,7 +274,7 @@ fun TopStatusStrip(
                             settings.numeralStyle
                         ),
                         fontFamily = DigitalSpeedFontFamily,
-                        fontSize = readoutFontSize,
+                        fontSize = temperatureFontSize,
                         fontWeight = FontWeight.SemiBold,
                         color = MaterialTheme.colorScheme.onSurface,
                         maxLines = 1,

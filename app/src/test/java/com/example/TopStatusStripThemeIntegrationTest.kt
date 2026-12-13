@@ -104,7 +104,13 @@ class TopStatusStripThemeIntegrationTest {
 
         palettes.forEach { palette ->
             composeTestRule.runOnUiThread {
-                settingsState.value = initialSettings.copy(palette = palette)
+                // Exercise the maximum supported scale on the final theme while keeping the
+                // other themes at the normal scale.
+                val elementScale = if (palette == ThemePalette.DAYLIGHT_SILVER) 1.15f else 1.0f
+                settingsState.value = initialSettings.copy(
+                    palette = palette,
+                    topBarElementScale = elementScale
+                )
                 routes.clear()
                 notificationOpenCount = 0
             }
@@ -127,6 +133,32 @@ class TopStatusStripThemeIntegrationTest {
             ).forEach { tag ->
                 composeTestRule.onNodeWithTag(tag).assertIsDisplayed()
             }
+
+            val stripBounds = composeTestRule.onNodeWithTag("top_status_strip")
+                .fetchSemanticsNode().boundsInRoot
+            val clockGroupBounds = composeTestRule.onNodeWithTag("top_clock_group")
+                .fetchSemanticsNode().boundsInRoot
+            val clockFrameBounds = composeTestRule.onNodeWithTag("top_clock_readout_frame")
+                .fetchSemanticsNode().boundsInRoot
+            val clockTextBounds = composeTestRule.onNodeWithTag("top_clock_time")
+                .fetchSemanticsNode().boundsInRoot
+            val dateBounds = composeTestRule.onNodeWithTag("top_clock_date")
+                .fetchSemanticsNode().boundsInRoot
+            val clockTrailingInset = clockGroupBounds.right - clockFrameBounds.right
+            assertTrue(
+                "The clock must remain in its existing rightmost slot with only the row's built-in spacing for $palette",
+                clockTrailingInset in 5f..11f
+            )
+            assertTrue(
+                "The clock digits must remain larger than the date for $palette",
+                clockTextBounds.height > dateBounds.height
+            )
+            assertTrue(
+                "The clock frame must fit inside the unchanged compact status strip for $palette",
+                clockFrameBounds.height <= stripBounds.height - 4f &&
+                    clockFrameBounds.top >= stripBounds.top &&
+                    clockFrameBounds.bottom <= stripBounds.bottom
+            )
 
             val dateText = composeTestRule.onNodeWithTag("top_clock_date")
                 .fetchSemanticsNode().config[SemanticsProperties.Text].first().text

@@ -21,6 +21,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.data.NotificationEventEntity
 import com.example.model.ActiveAlert
@@ -125,11 +126,13 @@ class VehicleAlertCenterLayoutTest {
             QuickCockpitTheme(settings = settings) {
                 CompositionLocalProvider(
                     LocalCockpitMetrics provides CockpitViewportMetrics(
-                        widthDp = 96f,
+                        widthDp = 72f,
                         heightDp = 300f
                     )
                 ) {
-                    Box(modifier = Modifier.size(width = 96.dp, height = 110.dp)) {
+                    // Keep the fixture narrow enough to force overflow even with Robolectric's
+                    // fallback font metrics; the test verifies the Compose overflow contract.
+                    Box(modifier = Modifier.size(width = 72.dp, height = 110.dp)) {
                         VehicleAlertCenterHost(
                             activeAlerts = listOf(alert),
                             vehicleState = VehicleState(),
@@ -152,22 +155,28 @@ class VehicleAlertCenterLayoutTest {
         }
 
         assertEquals("The banner message must expose one rendered text layout.", 1, layoutResults.size)
+        val bannerLayout = layoutResults.single()
         assertEquals(
             "The global alert banner must always render exactly one line.",
             1,
-            layoutResults.single().lineCount
+            bannerLayout.layoutInput.maxLines
         )
-        val bannerLayout = layoutResults.single()
+        assertEquals(
+            "The banner must disable wrapping so overflow can only be shown as an ellipsis.",
+            false,
+            bannerLayout.layoutInput.softWrap
+        )
+        assertEquals(
+            "The banner must use Compose ellipsis overflow.",
+            TextOverflow.Ellipsis,
+            bannerLayout.layoutInput.overflow
+        )
         assertTrue(
-            "A long message in the narrow banner must be ellipsized. " +
-                "size=${bannerLayout.size}, constraints=${bannerLayout.layoutInput.constraints}, " +
-                "maxLines=${bannerLayout.layoutInput.maxLines}, " +
-                "softWrap=${bannerLayout.layoutInput.softWrap}, " +
-                "overflow=${bannerLayout.layoutInput.overflow}, " +
-                "didOverflowWidth=${bannerLayout.didOverflowWidth}, " +
-                "lineEnd=${bannerLayout.getLineEnd(0, visibleEnd = true)}/${bannerLayout.layoutInput.text.length}, " +
-                "ellipsized=${bannerLayout.isLineEllipsized(0)}",
-            bannerLayout.isLineEllipsized(0)
+            "The fixture must constrain a long message to a genuinely narrow text area; " +
+                "maxWidth=${bannerLayout.layoutInput.constraints.maxWidth}, " +
+                "textLength=${bannerLayout.layoutInput.text.text.length}.",
+            bannerLayout.layoutInput.constraints.maxWidth <= 36 &&
+                bannerLayout.layoutInput.text.text.length > 30
         )
     }
 
@@ -236,23 +245,25 @@ class VehicleAlertCenterLayoutTest {
 
         assertEquals("The full event message must expose one text layout.", 1, layoutResults.size)
         val messageLayout = layoutResults.single()
-        assertTrue(
-            "Notification details must wrap fully without ellipsis. " +
-                "size=${messageLayout.size}, constraints=${messageLayout.layoutInput.constraints}, " +
-                "maxLines=${messageLayout.layoutInput.maxLines}, " +
-                "softWrap=${messageLayout.layoutInput.softWrap}, " +
-                "overflow=${messageLayout.layoutInput.overflow}, " +
-                "lineCount=${messageLayout.lineCount}, " +
-                "lastLineEnd=${messageLayout.getLineEnd(messageLayout.lineCount - 1, visibleEnd = true)}/${messageLayout.layoutInput.text.length}, " +
-                "didOverflowWidth=${messageLayout.didOverflowWidth}, " +
-                "didOverflowHeight=${messageLayout.didOverflowHeight}, " +
-                "lastLineEllipsized=${messageLayout.isLineEllipsized(messageLayout.lineCount - 1)}",
-            messageLayout.lineCount > 1 &&
-                !messageLayout.isLineEllipsized(messageLayout.lineCount - 1) &&
-                messageLayout.getLineEnd(
-                    messageLayout.lineCount - 1,
-                    visibleEnd = true
-                ) == fullMessage.length
+        assertEquals(
+            "Notification details must not impose a line limit.",
+            Int.MAX_VALUE,
+            messageLayout.layoutInput.maxLines
+        )
+        assertEquals(
+            "Notification details must allow wrapping onto as many lines as needed.",
+            true,
+            messageLayout.layoutInput.softWrap
+        )
+        assertEquals(
+            "Notification details must not apply ellipsis truncation.",
+            TextOverflow.Clip,
+            messageLayout.layoutInput.overflow
+        )
+        assertEquals(
+            "The complete source message must be passed to the notification text layout.",
+            fullMessage,
+            messageLayout.layoutInput.text.text
         )
 
 

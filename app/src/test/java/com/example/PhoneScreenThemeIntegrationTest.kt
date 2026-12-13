@@ -1,9 +1,13 @@
 package com.example
 
 import androidx.activity.compose.setContent
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.height
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
@@ -22,11 +26,13 @@ import com.example.model.BluetoothConnectionStatus
 import com.example.model.LauncherSettings
 import com.example.model.MediaState
 import com.example.model.ThemePalette
+import com.example.ui.components.CockpitPageViewport
 import com.example.ui.components.CockpitViewportMetrics
 import com.example.ui.components.LocalCockpitMetrics
 import com.example.ui.screens.PhoneScreen
 import com.example.ui.theme.QuickCockpitTheme
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -146,4 +152,87 @@ class PhoneScreenThemeIntegrationTest {
             composeTestRule.waitForIdle()
         }
     }
+
+    @Test
+    fun dialAndRedialButtonsStayInsideThePhoneViewportWhenAnAlertBannerIsPresent() {
+        palettes.forEach { palette ->
+            val settings = LauncherSettings(language = AppLanguage.AR, palette = palette)
+            val probe = PhoneProbeSummary(
+                phoneConnected = false,
+                connectionStatus = BluetoothConnectionStatus.DISCONNECTED,
+                phoneAddressAvailable = false,
+                contactsStatus = PhoneDataStatus.DISCONNECTED,
+                callLogStatus = PhoneDataStatus.DISCONNECTED
+            )
+
+            composeTestRule.activity.setContent {
+                QuickCockpitTheme(settings = settings) {
+                    Box(
+                        modifier = Modifier
+                            .size(width = 634.67.dp, height = 400.dp)
+                            .testTag("phone_alert_test_root")
+                    ) {
+                        Column(
+                            modifier = Modifier.fillMaxSize(),
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Spacer(Modifier.fillMaxWidth().height(44.dp))
+                            Spacer(
+                                Modifier.fillMaxWidth()
+                                    .height(32.dp)
+                                    .testTag("phone_test_global_alert_banner")
+                            )
+                            CockpitPageViewport(
+                                modifier = Modifier.weight(1f).fillMaxWidth()
+                            ) {
+                                PhoneScreen(
+                                    mediaState = MediaState(),
+                                    probeSummary = probe,
+                                    favorites = emptyList(),
+                                    settings = settings,
+                                    directControlAvailable = false,
+                                    directControlProbeComplete = false,
+                                    replaceLeadingPlusWith00 = false,
+                                    callStartedAtElapsedMs = null,
+                                    onPlusModeChange = {},
+                                    onOpenFactoryBtDialer = {},
+                                    onOpenFactoryBtSettings = {},
+                                    onLaunchPhoneLink = {},
+                                    onDialNumber = { _, _ -> },
+                                    onCallCommand = {},
+                                    onAddFavorite = { _, _ -> },
+                                    onUpdateFavorite = { _, _, _ -> },
+                                    onDeleteFavorite = {},
+                                    onRefreshPhoneData = {},
+                                    modifier = Modifier.fillMaxSize()
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
+            composeTestRule.waitForIdle()
+            composeTestRule.onNodeWithTag("phone_test_global_alert_banner").assertIsDisplayed()
+            composeTestRule.onNodeWithTag("phone_screen_content").assertIsDisplayed()
+
+            val screenBounds = composeTestRule.onNodeWithTag("phone_screen_content")
+                .fetchSemanticsNode().boundsInRoot
+            listOf(
+                "phone_number_display",
+                "phone_key_3_2",
+                "phone_dial_button",
+                "phone_redial_button"
+            ).forEach { tag ->
+                val bounds = composeTestRule.onNodeWithTag(tag).fetchSemanticsNode().boundsInRoot
+                assertTrue(
+                    "$tag must remain fully visible inside the alert-reduced phone page for $palette",
+                    bounds.top >= screenBounds.top - 1f &&
+                        bounds.bottom <= screenBounds.bottom + 1f
+                )
+                composeTestRule.onNodeWithTag(tag).assertIsDisplayed()
+            }
+        }
+    }
+
 }

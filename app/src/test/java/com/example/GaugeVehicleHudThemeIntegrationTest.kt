@@ -181,7 +181,8 @@ class GaugeVehicleHudThemeIntegrationTest {
             }
         }
 
-        val density = composeTestRule.activity.resources.displayMetrics.density
+        // The Robolectric qualifier is land-hdpi, which fixes the test density at 1.5x.
+        val density = 1.5f
         for (mode in listOf(DayNightMode.DAY, DayNightMode.NIGHT)) {
             for (palette in palettes) {
                 composeTestRule.runOnUiThread {

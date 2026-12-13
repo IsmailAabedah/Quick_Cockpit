@@ -312,7 +312,7 @@ fun PhoneScreen(
 
         if (confirmedCallActive) {
             Surface(
-                Modifier.fillMaxWidth(),
+                Modifier.fillMaxWidth().testTag("phone_active_call_bar"),
                 shape = MaterialTheme.shapes.medium,
                 color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.72f)
             ) {

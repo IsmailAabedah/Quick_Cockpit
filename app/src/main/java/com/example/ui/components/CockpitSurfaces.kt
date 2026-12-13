@@ -520,6 +520,7 @@ fun CockpitIconContainer(
                 shape
             )
             .padding(contentPadding),
+        contentAlignment = Alignment.Center,
         content = content
     )
 }

@@ -1,9 +1,9 @@
 package com.example
 
+import android.app.Application
 import androidx.room.Room
 import com.example.data.AppDatabase
 import com.example.data.TripEntity
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -14,8 +14,10 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
+import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
+@Config(application = Application::class, sdk = [25])
 class TripDaoDeletionTest {
 
     private lateinit var database: AppDatabase
@@ -42,11 +44,11 @@ class TripDaoDeletionTest {
 
         assertEquals(1, dao.deleteCompletedById(firstId))
 
-        val remaining = dao.observeAll().first()
-        assertEquals(setOf(secondId, activeId), remaining.map { it.id }.toSet())
-        assertEquals(1, remaining.count { it.isActive })
-        assertTrue(remaining.any { it.id == activeId && it.isActive })
-        assertFalse(remaining.any { it.id == firstId })
+        val remaining = readTrips()
+        assertEquals(setOf(secondId, activeId), remaining.keys)
+        assertEquals(1, remaining.values.count { it })
+        assertTrue(remaining[activeId] == true)
+        assertFalse(firstId in remaining)
     }
 
     @Test
@@ -56,7 +58,20 @@ class TripDaoDeletionTest {
 
         assertEquals(0, dao.deleteCompletedById(activeId))
         assertEquals(0, dao.deleteCompletedById(-1L))
-        assertEquals(listOf(activeId), dao.observeAll().first().map { it.id })
+        assertEquals(mapOf(activeId to true), readTrips())
+    }
+
+    private fun readTrips(): Map<Long, Boolean> {
+        val cursor = database.openHelper.readableDatabase.query(
+            "SELECT id, isActive FROM trips ORDER BY id"
+        )
+        return cursor.use { rows ->
+            buildMap {
+                while (rows.moveToNext()) {
+                    put(rows.getLong(0), rows.getInt(1) != 0)
+                }
+            }
+        }
     }
 
     private fun trip(

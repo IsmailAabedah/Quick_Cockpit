@@ -83,11 +83,11 @@ fun AppDrawerScreen(
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(if (compact) 5.dp else 7.dp)
+            horizontalArrangement = Arrangement.spacedBy(if (compact) 6.dp else 8.dp)
         ) {
             Row(
                 modifier = Modifier
-                    .weight(1f)
+                    .weight(0.84f)
                     .height(40.dp)
                     .clip(MaterialTheme.shapes.medium)
                     .background(MaterialTheme.colorScheme.surface)
@@ -138,6 +138,15 @@ fun AppDrawerScreen(
                 onClick = { selectedFilter = "FAV" },
                 label = { Text(strings.favorites, maxLines = 1) },
                 modifier = Modifier.testTag("app_filter_favorites")
+            )
+            // Reserve a flexible breathing zone between the filters and the view switch.
+            // This simultaneously keeps the filters away from the far-left control and
+            // gives the search field a more balanced, intentionally shorter width.
+            Box(
+                modifier = Modifier
+                    .weight(0.16f)
+                    .height(40.dp)
+                    .testTag("app_filter_view_gap")
             )
             IconButton(
                 onClick = { isGrid = !isGrid },

@@ -107,6 +107,7 @@ class AppDrawerThemeIntegrationTest {
             composeTestRule.onNodeWithTag("app_filter_all").assertIsDisplayed().assertIsSelected()
             composeTestRule.onNodeWithTag("app_filter_favorites").assertIsDisplayed()
             composeTestRule.onNodeWithTag("app_view_toggle").assertIsDisplayed()
+            composeTestRule.onNodeWithTag("app_filter_view_gap").assertIsDisplayed()
             assertEquals(0, composeTestRule.onAllNodesWithTag("app_filter_recent").fetchSemanticsNodes().size)
             assertEquals(0, composeTestRule.onAllNodesWithTag("app_more_tools_button").fetchSemanticsNodes().size)
             composeTestRule.onNodeWithTag("app_grid_item", useUnmergedTree = true).assertIsDisplayed()

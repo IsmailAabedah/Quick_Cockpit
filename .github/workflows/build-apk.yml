@@ -9,7 +9,7 @@ on:
 
 # Supersede older runs for the same PR/branch when a newer commit arrives.
 concurrency:
-  group: quick-cockpit-android-${{ github.workflow }}-${{ github.ref }}-floating-back-validation-v1
+  group: quick-cockpit-android-${{ github.workflow }}-${{ github.ref }}-floating-back-validation-v2
   cancel-in-progress: true
 
 jobs:
@@ -110,7 +110,8 @@ jobs:
           fi
 
       - name: Run unit tests
-        timeout-minutes: 25
+        # The full suite normally finishes in about 2.5–3 minutes; cap stalls without delaying lint/APK checks.
+        timeout-minutes: 7
         env:
           JAVA_TOOL_OPTIONS: -Djava.awt.headless=true
         run: |

@@ -9,7 +9,7 @@ on:
 
 # Supersede older runs for the same PR/branch when a newer commit arrives.
 concurrency:
-  group: quick-cockpit-android-${{ github.workflow }}-${{ github.ref }}
+  group: quick-cockpit-android-${{ github.workflow }}-${{ github.ref }}-validation-v2
   cancel-in-progress: true
 
 jobs:

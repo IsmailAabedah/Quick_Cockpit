@@ -407,6 +407,7 @@ fun MediaTransportDeck(
     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
         Row(
             modifier = modifier
+                .testTag("${tagPrefix}_transport_deck")
                 .fillMaxWidth()
                 .height(if (compact) 44.dp else 52.dp)
                 .clip(MaterialTheme.shapes.medium)

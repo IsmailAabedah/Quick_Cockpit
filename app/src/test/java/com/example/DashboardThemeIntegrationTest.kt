@@ -101,6 +101,51 @@ class DashboardThemeIntegrationTest {
     private fun includesSpeedTile(layout: DashboardLayoutType): Boolean =
         layout !in setOf(DashboardLayoutType.INFORMATION_TRIP, DashboardLayoutType.WIDE_MEDIA)
 
+    private fun assertNavigationTripVisualBalance() {
+        val metricsBounds = composeTestRule.onNodeWithTag("dashboard_trip_metrics_row")
+            .fetchSemanticsNode().boundsInRoot
+        val mediaDeckBounds = composeTestRule.onNodeWithTag("media_transport_deck")
+            .fetchSemanticsNode().boundsInRoot
+        val navigationSectionBounds = composeTestRule.onNodeWithTag("dashboard_nav_section")
+            .fetchSemanticsNode().boundsInRoot
+        val navigationRowBounds = composeTestRule.onNodeWithTag("dashboard_nav_launch_row")
+            .fetchSemanticsNode().boundsInRoot
+        val dividerBounds = composeTestRule.onNodeWithTag("dashboard_nav_trip_divider")
+            .fetchSemanticsNode().boundsInRoot
+        val appLabelBounds = composeTestRule.onNodeWithTag(
+            "dashboard_nav_app_label",
+            useUnmergedTree = true
+        ).fetchSemanticsNode().boundsInRoot
+        val subtitleBounds = composeTestRule.onNodeWithTag(
+            "dashboard_nav_launch_subtitle",
+            useUnmergedTree = true
+        ).fetchSemanticsNode().boundsInRoot
+
+        val alignmentTolerancePx = 4f * composeTestRule.density.density
+        assertTrue(
+            "Trip metric rectangles must align with the bottom edge of the music transport deck; " +
+                "trip=$metricsBounds music=$mediaDeckBounds",
+            kotlin.math.abs(metricsBounds.bottom - mediaDeckBounds.bottom) <= alignmentTolerancePx
+        )
+
+        val expectedDividerCenterY = (navigationSectionBounds.bottom + metricsBounds.top) / 2f
+        assertTrue(
+            "The navigation/trip divider must sit midway between the two sections; " +
+                "navigation=$navigationSectionBounds divider=$dividerBounds trip=$metricsBounds",
+            kotlin.math.abs(dividerBounds.center.y - expectedDividerCenterY) <= 3f
+        )
+
+        val navigationTextCenterY = (
+            minOf(appLabelBounds.top, subtitleBounds.top) +
+                maxOf(appLabelBounds.bottom, subtitleBounds.bottom)
+            ) / 2f
+        assertTrue(
+            "Navigation app title and subtitle must remain vertically centered in their launch rectangle; " +
+                "row=$navigationRowBounds label=$appLabelBounds subtitle=$subtitleBounds",
+            kotlin.math.abs(navigationTextCenterY - navigationRowBounds.center.y) <= 3f
+        )
+    }
+
     @Test
     fun gridRowBudgetAccountsForWideItemsAndProfileSpans() {
         assertEquals(
@@ -331,6 +376,10 @@ class DashboardThemeIntegrationTest {
                 ) {
                     composeTestRule.onNodeWithTag("dashboard_nav_trip_tile").assertIsDisplayed()
                     composeTestRule.onNodeWithTag("dashboard_trip_metrics_row").assertIsDisplayed()
+                    composeTestRule.onNodeWithTag("dashboard_nav_trip_divider").assertIsDisplayed()
+                    if (layout == DashboardLayoutType.LUXURY_COCKPIT) {
+                        assertNavigationTripVisualBalance()
+                    }
                     composeTestRule.onNodeWithTag("dashboard_trip_distance_metric").assertIsDisplayed()
                     composeTestRule.onNodeWithTag("dashboard_trip_avg_speed_metric").assertIsDisplayed()
                     composeTestRule.onNodeWithTag("dashboard_trip_time_metric").assertIsDisplayed()
@@ -580,6 +629,8 @@ class DashboardThemeIntegrationTest {
                 useUnmergedTree = true
             ).assertIsDisplayed()
             composeTestRule.onNodeWithTag("dashboard_trip_metrics_row").assertIsDisplayed()
+            composeTestRule.onNodeWithTag("dashboard_nav_trip_divider").assertIsDisplayed()
+            assertNavigationTripVisualBalance()
             if (palette == ThemePalette.MIDNIGHT_LUXURY) {
                 // The alert-reduced page is measured before the viewport density
                 // adjustment; the default theme must select the compact tile using

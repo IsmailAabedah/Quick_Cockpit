@@ -430,6 +430,40 @@ internal fun calculateFloatingReturnPosition(
     marginPx = marginPx
 )
 
+/** Stores the last user-selected position independently from the general launcher settings. */
+internal object FloatingReturnPositionStore {
+    const val PREFERENCES_NAME = "quick_cockpit_floating_return_position"
+    private const val POSITION_X_KEY = "x"
+    private const val POSITION_Y_KEY = "y"
+
+    fun save(context: Context, position: FloatingReturnPosition) {
+        context.getSharedPreferences(PREFERENCES_NAME, Context.MODE_PRIVATE)
+            .edit()
+            .putInt(POSITION_X_KEY, position.x)
+            .putInt(POSITION_Y_KEY, position.y)
+            .apply()
+    }
+
+    fun load(
+        context: Context,
+        defaultPosition: FloatingReturnPosition,
+        screenWidthPx: Int,
+        screenHeightPx: Int,
+        buttonSizePx: Int,
+        marginPx: Int
+    ): FloatingReturnPosition {
+        val preferences = context.getSharedPreferences(PREFERENCES_NAME, Context.MODE_PRIVATE)
+        return clampFloatingReturnPosition(
+            x = preferences.getInt(POSITION_X_KEY, defaultPosition.x),
+            y = preferences.getInt(POSITION_Y_KEY, defaultPosition.y),
+            screenWidthPx = screenWidthPx,
+            screenHeightPx = screenHeightPx,
+            buttonSizePx = buttonSizePx,
+            marginPx = marginPx
+        )
+    }
+}
+
 /**
  * Smart floating navigation button.
  * It appears only after the launcher leaves the foreground and remains suppressed during
@@ -439,9 +473,6 @@ internal fun calculateFloatingReturnPosition(
 class FloatingReturnService : Service() {
     companion object {
         private const val SHOW_DEBOUNCE_MS = 500L
-        private const val POSITION_PREFERENCES = "quick_cockpit_floating_return_position"
-        private const val POSITION_X_KEY = "x"
-        private const val POSITION_Y_KEY = "y"
     }
 
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
@@ -504,14 +535,13 @@ class FloatingReturnService : Service() {
         val screenWidth = resources.displayMetrics.widthPixels.coerceAtLeast(sizePx + marginPx * 2)
         val screenHeight = resources.displayMetrics.heightPixels.coerceAtLeast(sizePx + marginPx * 2)
 
-        val positionPreferences = getSharedPreferences(POSITION_PREFERENCES, Context.MODE_PRIVATE)
         val defaultPosition = FloatingReturnPosition(
             x = screenWidth - sizePx - marginPx,
             y = (screenHeight * 0.24f).toInt()
         )
-        val initialPosition = clampFloatingReturnPosition(
-            x = positionPreferences.getInt(POSITION_X_KEY, defaultPosition.x),
-            y = positionPreferences.getInt(POSITION_Y_KEY, defaultPosition.y),
+        val initialPosition = FloatingReturnPositionStore.load(
+            context = this,
+            defaultPosition = defaultPosition,
             screenWidthPx = screenWidth,
             screenHeightPx = screenHeight,
             buttonSizePx = sizePx,
@@ -708,11 +738,10 @@ class FloatingReturnService : Service() {
     }
 
     private fun persistButtonPosition(params: WindowManager.LayoutParams) {
-        getSharedPreferences(POSITION_PREFERENCES, Context.MODE_PRIVATE)
-            .edit()
-            .putInt(POSITION_X_KEY, params.x)
-            .putInt(POSITION_Y_KEY, params.y)
-            .apply()
+        FloatingReturnPositionStore.save(
+            this,
+            FloatingReturnPosition(x = params.x, y = params.y)
+        )
     }
 
     private fun observeController() {

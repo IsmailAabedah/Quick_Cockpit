@@ -128,6 +128,37 @@ class TopStatusStripThemeIntegrationTest {
                 composeTestRule.onNodeWithTag(tag).assertIsDisplayed()
             }
 
+            val stripBounds = composeTestRule.onNodeWithTag("top_status_strip")
+                .fetchSemanticsNode().boundsInRoot
+            val clockGroupBounds = composeTestRule.onNodeWithTag("top_clock_group")
+                .fetchSemanticsNode().boundsInRoot
+            val clockFrameBounds = composeTestRule.onNodeWithTag("top_clock_readout_frame")
+                .fetchSemanticsNode().boundsInRoot
+            val clockTextBounds = composeTestRule.onNodeWithTag("top_clock_time")
+                .fetchSemanticsNode().boundsInRoot
+            val dateBounds = composeTestRule.onNodeWithTag("top_clock_date")
+                .fetchSemanticsNode().boundsInRoot
+            assertEquals(
+                "The clock must remain anchored at the same right edge of its existing readout group for $palette",
+                clockGroupBounds.right,
+                clockFrameBounds.right,
+                1f
+            )
+            assertTrue(
+                "The clock digits must remain larger than the date for $palette",
+                clockTextBounds.height > dateBounds.height
+            )
+            assertTrue(
+                "The clock frame must add a visible inset around the digits for $palette",
+                clockFrameBounds.height > clockTextBounds.height
+            )
+            assertTrue(
+                "The clock frame must fit inside the unchanged compact status strip for $palette",
+                clockFrameBounds.height <= stripBounds.height - 4f &&
+                    clockFrameBounds.top >= stripBounds.top &&
+                    clockFrameBounds.bottom <= stripBounds.bottom
+            )
+
             val dateText = composeTestRule.onNodeWithTag("top_clock_date")
                 .fetchSemanticsNode().config[SemanticsProperties.Text].first().text
             assertTrue("Top-bar date must contain Western digits", dateText.any { it in '0'..'9' })

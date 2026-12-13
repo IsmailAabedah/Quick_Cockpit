@@ -579,7 +579,7 @@ class DashboardThemeIntegrationTest {
             val pageBounds = composeTestRule.onNodeWithTag("dashboard_test_alert_page_viewport")
                 .fetchSemanticsNode().boundsInRoot
 
-            val navigationCardBounds = composeTestRule.onNodeWithTag("theme_nav_card")
+            val navigationCardBounds = composeTestRule.onNodeWithTag("dashboard_nav_trip_tile")
                 .fetchSemanticsNode().boundsInRoot
             val navigationRowBounds = composeTestRule.onNodeWithTag("dashboard_nav_launch_row")
                 .fetchSemanticsNode().boundsInRoot

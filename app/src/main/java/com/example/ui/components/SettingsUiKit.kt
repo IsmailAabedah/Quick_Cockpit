@@ -9,6 +9,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -58,7 +59,9 @@ import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.ui.theme.CockpitDesignProfile
@@ -568,6 +571,26 @@ fun CockpitContrastOutlinedButton(
 /**
  * Tactile selectable mode card (used for Day/Night, Gauge Style, Language, Persona, etc.).
  */
+internal data class CockpitSelectableSurfaceTargets(
+    val background: Color,
+    val border: Color
+)
+
+internal fun cockpitSelectableSurfaceTargets(
+    selected: Boolean,
+    isDark: Boolean,
+    accentColor: Color,
+    unselectedBackground: Color,
+    unselectedBorder: Color
+): CockpitSelectableSurfaceTargets = CockpitSelectableSurfaceTargets(
+    background = if (selected) {
+        accentColor.copy(alpha = if (isDark) 0.22f else 0.14f)
+    } else {
+        unselectedBackground
+    },
+    border = if (selected) accentColor else unselectedBorder
+)
+
 @Composable
 fun CockpitModeTile(
     title: String,
@@ -587,12 +610,19 @@ fun CockpitModeTile(
         else if (isDark) Color(0xFF475B7A) else Color(0xFF94A3B8)
     val tileShape = if (isMidnight) RoundedCornerShape(LocalCockpitDesignTokens.current.controlCornerRadius)
         else MaterialTheme.shapes.medium
+    val surfaceTargets = cockpitSelectableSurfaceTargets(
+        selected = selected,
+        isDark = isDark,
+        accentColor = accentColor,
+        unselectedBackground = unselectedBg,
+        unselectedBorder = unselectedBorder
+    )
     val bg by animateColorAsState(
-        targetValue = if (selected) accentColor.copy(alpha = if (isDark) 0.22f else 0.14f) else unselectedBg,
+        targetValue = surfaceTargets.background,
         label = "modeTileBg"
     )
     val border by animateColorAsState(
-        targetValue = if (selected) accentColor else unselectedBorder,
+        targetValue = surfaceTargets.border,
         label = "modeTileBorder"
     )
 
@@ -635,3 +665,72 @@ fun CockpitModeTile(
         }
     }
 }
+
+/**
+ * Compact single-line selectable control that follows the same per-theme selected
+ * surface, accent border, shape, and color treatment as [CockpitModeTile].
+ */
+@Composable
+fun CockpitSelectableFilterChip(
+    text: String,
+    selected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    labelTestTag: String? = null
+) {
+    val isDark = MaterialTheme.colorScheme.surface.luminance() < 0.35f
+    val isMidnight = LocalCockpitThemeSpec.current.designProfile == CockpitDesignProfile.MIDNIGHT_LUXURY
+    val unselectedBg = if (isMidnight) MaterialTheme.colorScheme.surfaceContainerHigh
+        else if (isDark) Color(0xFF192436) else Color(0xFFEAF0F7)
+    val unselectedBorder = if (isMidnight) MaterialTheme.colorScheme.outlineVariant
+        else if (isDark) Color(0xFF475B7A) else Color(0xFF94A3B8)
+    val chipShape = if (isMidnight) {
+        RoundedCornerShape(LocalCockpitDesignTokens.current.controlCornerRadius)
+    } else {
+        MaterialTheme.shapes.medium
+    }
+    val surfaceTargets = cockpitSelectableSurfaceTargets(
+        selected = selected,
+        isDark = isDark,
+        accentColor = MaterialTheme.colorScheme.primary,
+        unselectedBackground = unselectedBg,
+        unselectedBorder = unselectedBorder
+    )
+    val background by animateColorAsState(
+        targetValue = surfaceTargets.background,
+        label = "filterChipBackground"
+    )
+    val border by animateColorAsState(
+        targetValue = surfaceTargets.border,
+        label = "filterChipBorder"
+    )
+
+    Box(
+        modifier = modifier
+            .height(40.dp)
+            .clip(chipShape)
+            .background(background)
+            .border(if (selected) 1.5.dp else 1.dp, border, chipShape)
+            .selectable(
+                selected = selected,
+                onClick = onClick,
+                role = Role.Tab
+            )
+            .padding(horizontal = 8.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(
+            text = text,
+            style = MaterialTheme.typography.labelLarge,
+            fontWeight = if (selected) FontWeight.Bold else FontWeight.SemiBold,
+            color = if (selected) MaterialTheme.colorScheme.primary
+            else MaterialTheme.colorScheme.onSurface,
+            textAlign = TextAlign.Center,
+            maxLines = 1,
+            softWrap = false,
+            overflow = TextOverflow.Clip,
+            modifier = if (labelTestTag != null) Modifier.testTag(labelTestTag) else Modifier
+        )
+    }
+}
+

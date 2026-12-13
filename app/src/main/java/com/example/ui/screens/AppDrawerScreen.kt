@@ -21,7 +21,6 @@ import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -39,12 +38,13 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.example.model.AppDrawerStartTab
 import com.example.model.AppInfo
 import com.example.model.AppLanguage
+import com.example.ui.components.CockpitSelectableFilterChip
 import com.example.ui.components.LocalCockpitMetrics
 import com.example.ui.strings.appDrawerLabels
 import com.example.ui.strings.CockpitStrings
@@ -74,18 +74,24 @@ fun AppDrawerScreen(
         filterTextMeasurer,
         density
     ) {
-        val widestLabelPx = maxOf(
-            filterTextMeasurer.measure(
-                AnnotatedString(strings.allApps),
-                style = filterLabelStyle
-            ).size.width,
-            filterTextMeasurer.measure(
-                AnnotatedString(strings.favorites),
-                style = filterLabelStyle
-            ).size.width
-        )
+        // Measure both labels at both weights used by the selected and idle states.
+        // The chip then keeps 8dp of content inset on each side plus 10dp of visible
+        // breathing room per side, avoiding the clipping caused by FilterChip's
+        // internal content padding on long RTL labels.
+        val widestLabelPx = listOf(strings.allApps, strings.favorites).maxOf { label ->
+            maxOf(
+                filterTextMeasurer.measure(
+                    AnnotatedString(label),
+                    style = filterLabelStyle.copy(fontWeight = FontWeight.Bold)
+                ).size.width,
+                filterTextMeasurer.measure(
+                    AnnotatedString(label),
+                    style = filterLabelStyle.copy(fontWeight = FontWeight.SemiBold)
+                ).size.width
+            )
+        }
         with(density) {
-            (widestLabelPx.toDp() + 20.dp).coerceAtLeast(68.dp)
+            (widestLabelPx.toDp() + 36.dp).coerceAtLeast(72.dp)
         }
     }
     var search by remember { mutableStateOf("") }
@@ -164,47 +170,23 @@ fun AppDrawerScreen(
                     .height(40.dp)
                     .testTag("app_search_filter_gap")
             )
-            FilterChip(
+            CockpitSelectableFilterChip(
+                text = strings.allApps,
                 selected = selectedFilter == "ALL",
                 onClick = { selectedFilter = "ALL" },
-                label = {
-                    Box(
-                        modifier = Modifier.fillMaxWidth().height(24.dp),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text(
-                            text = strings.allApps,
-                            maxLines = 1,
-                            textAlign = TextAlign.Center,
-                            modifier = Modifier.testTag("app_filter_all_label")
-                        )
-                    }
-                },
                 modifier = Modifier
                     .width(filterChipWidth)
-                    .height(40.dp)
-                    .testTag("app_filter_all")
+                    .testTag("app_filter_all"),
+                labelTestTag = "app_filter_all_label"
             )
-            FilterChip(
+            CockpitSelectableFilterChip(
+                text = strings.favorites,
                 selected = selectedFilter == "FAV",
                 onClick = { selectedFilter = "FAV" },
-                label = {
-                    Box(
-                        modifier = Modifier.fillMaxWidth().height(24.dp),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text(
-                            text = strings.favorites,
-                            maxLines = 1,
-                            textAlign = TextAlign.Center,
-                            modifier = Modifier.testTag("app_filter_favorites_label")
-                        )
-                    }
-                },
                 modifier = Modifier
                     .width(filterChipWidth)
-                    .height(40.dp)
-                    .testTag("app_filter_favorites")
+                    .testTag("app_filter_favorites"),
+                labelTestTag = "app_filter_favorites_label"
             )
             // A short fixed gap prevents the filter chips from touching the view toggle.
             Box(

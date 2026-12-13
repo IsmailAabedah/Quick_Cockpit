@@ -117,11 +117,11 @@ class VehicleAlertCenterLayoutTest {
             QuickCockpitTheme(settings = settings) {
                 CompositionLocalProvider(
                     LocalCockpitMetrics provides CockpitViewportMetrics(
-                        widthDp = 120f,
+                        widthDp = 96f,
                         heightDp = 300f
                     )
                 ) {
-                    Box(modifier = Modifier.size(width = 120.dp, height = 110.dp)) {
+                    Box(modifier = Modifier.size(width = 96.dp, height = 110.dp)) {
                         VehicleAlertCenterHost(
                             activeAlerts = listOf(alert),
                             vehicleState = VehicleState(),
@@ -145,7 +145,8 @@ class VehicleAlertCenterLayoutTest {
 
         assertEquals("The banner message must expose one rendered text layout.", 1, layoutResults.size)
         assertEquals(
-            "The narrow banner must render two lines, respecting the two-line maximum.",
+            "The 96dp banner must render two lines, respecting the two-line maximum; " +
+                "actual line count was ${layoutResults.single().lineCount}.",
             2,
             layoutResults.single().lineCount
         )

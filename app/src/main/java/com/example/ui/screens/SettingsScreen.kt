@@ -216,6 +216,7 @@ fun SettingsScreen(
             SettingsSearchTarget(label("الأرقام والتقويم والساعة", "Numerals, calendar and clock", "اعداد، تقویم و ساعت"), 3, "language-time", "أرقام عربية تقويم هجري ميلادي 24 ساعة clock calendar"),
             SettingsSearchTarget(label("وحدات القياس", "Measurement units", "واحدهای اندازه‌گیری"), 3, "language-units", "كم ميل BAR PSI فهرنهايت حرارة units"),
             SettingsSearchTarget(label("تطبيق الملاحة", "Navigation app", "برنامه مسیریابی"), 4, "navigation-app", "خرائط ملاحة نيشان تطبيق navigation maps"),
+            SettingsSearchTarget(label("الصفحة الافتراضية للتطبيقات", "Default apps page", "صفحه پیش‌فرض برنامه‌ها"), 4, "apps-drawer", "التطبيقات درج التطبيقات الكل المفضلة الصفحة الافتراضية app drawer all favorites default page"),
             SettingsSearchTarget(label("زر العودة العائم", "Floating navigation button", "دکمه شناور ناوبری"), 4, "navigation-floating-return", "زر عائم نقرة رجوع ضغط مطول الرئيسية إمكانية الوصول صلاحية الظهور فوق التطبيقات overlay accessibility back home long press"),
             SettingsSearchTarget(label("مصدر عداد المسافات", "Odometer source", "منبع کیلومترشمار"), 5, "vehicle-odometer", "عداد المسافات ICM BCM"),
             SettingsSearchTarget(label("الخصوصية ومواقع الرحلات", "Privacy and trip locations", "حریم خصوصی و موقعیت سفر"), 5, "vehicle-privacy", "GPS مواقع الرحلات حفظ الخصوصية"),

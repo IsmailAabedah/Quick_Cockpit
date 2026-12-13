@@ -214,7 +214,7 @@ class AppDrawerThemeIntegrationTest {
 
         // Keep one Compose tree alive for all 12 combinations. Only theme/language
         // state changes between assertions, avoiding repeated Activity/content setup.
-        composeTestRule.setContent {
+        composeTestRule.activity.setContent {
             val settings = settingsState.value
             val language = languageState.value
             val strings = LocalizedStrings.get(language)

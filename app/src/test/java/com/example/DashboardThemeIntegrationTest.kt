@@ -491,7 +491,7 @@ class DashboardThemeIntegrationTest {
             gear = SignalValue(value = GearPosition.D, status = SignalStatus.LIVE, source = "preview"),
             odometerIcmKm = SignalValue(value = 53_342.0, status = SignalStatus.LIVE, source = "preview"),
             engineRunning = SignalValue(value = EngineRunningState.RUNNING, status = SignalStatus.LIVE, source = "preview"),
-            powerMode = PowerMode.IGNITION_ON
+            powerMode = SignalValue(value = PowerMode.IGNITION_ON, status = SignalStatus.LIVE, source = "preview")
         )
         val trip = LiveTripMetrics(
             isActive = true,

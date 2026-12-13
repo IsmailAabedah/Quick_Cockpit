@@ -579,6 +579,8 @@ class DashboardThemeIntegrationTest {
             val pageBounds = composeTestRule.onNodeWithTag("dashboard_test_alert_page_viewport")
                 .fetchSemanticsNode().boundsInRoot
 
+            val navigationCardBounds = composeTestRule.onNodeWithTag("theme_nav_card")
+                .fetchSemanticsNode().boundsInRoot
             val navigationRowBounds = composeTestRule.onNodeWithTag("dashboard_nav_launch_row")
                 .fetchSemanticsNode().boundsInRoot
             listOf("dashboard_nav_app_label", "dashboard_nav_launch_subtitle").forEach { tag ->
@@ -587,6 +589,8 @@ class DashboardThemeIntegrationTest {
                     "$tag must remain fully visible inside the navigation launch row for $palette",
                     bounds.top >= navigationRowBounds.top - 1f &&
                         bounds.bottom <= navigationRowBounds.bottom + 1f &&
+                        bounds.top >= navigationCardBounds.top - 1f &&
+                        bounds.bottom <= navigationCardBounds.bottom + 1f &&
                         bounds.top >= pageBounds.top - 1f &&
                         bounds.bottom <= pageBounds.bottom + 1f
                 )
@@ -607,6 +611,8 @@ class DashboardThemeIntegrationTest {
                     "$tag must remain fully visible inside the trip metric row for $palette",
                     bounds.top >= metricsRowBounds.top - 1f &&
                         bounds.bottom <= metricsRowBounds.bottom + 1f &&
+                        bounds.top >= navigationCardBounds.top - 1f &&
+                        bounds.bottom <= navigationCardBounds.bottom + 1f &&
                         bounds.top >= pageBounds.top - 1f &&
                         bounds.bottom <= pageBounds.bottom + 1f
                 )

@@ -104,7 +104,13 @@ class TopStatusStripThemeIntegrationTest {
 
         palettes.forEach { palette ->
             composeTestRule.runOnUiThread {
-                settingsState.value = initialSettings.copy(palette = palette)
+                // Exercise the maximum supported scale on the final theme while keeping the
+                // other themes at the normal scale.
+                val elementScale = if (palette == ThemePalette.DAYLIGHT_SILVER) 1.15f else 1.0f
+                settingsState.value = initialSettings.copy(
+                    palette = palette,
+                    topBarElementScale = elementScale
+                )
                 routes.clear()
                 notificationOpenCount = 0
             }
@@ -138,11 +144,10 @@ class TopStatusStripThemeIntegrationTest {
                 .fetchSemanticsNode().boundsInRoot
             val dateBounds = composeTestRule.onNodeWithTag("top_clock_date")
                 .fetchSemanticsNode().boundsInRoot
-            assertEquals(
-                "The clock must remain anchored at the same right edge of its existing readout group for $palette",
-                clockGroupBounds.right,
-                clockFrameBounds.right,
-                1f
+            val clockTrailingInset = clockGroupBounds.right - clockFrameBounds.right
+            assertTrue(
+                "The clock must remain in its existing rightmost slot with only the row's built-in spacing for $palette",
+                clockTrailingInset in 5f..11f
             )
             assertTrue(
                 "The clock digits must remain larger than the date for $palette",

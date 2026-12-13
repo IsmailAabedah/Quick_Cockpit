@@ -30,6 +30,7 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.lifecycle.ViewModelProvider
 import com.example.model.AppCategory
 import com.example.model.AppInfo
+import com.example.model.AppDrawerStartTab
 import com.example.model.AppLanguage
 import com.example.model.ActiveAlert
 import com.example.model.AlertSeverity
@@ -79,18 +80,13 @@ class CockpitUiRedesignTest {
                 AppDrawerScreen(
                     apps = listOf(testApp),
                     language = AppLanguage.AR,
+                    defaultStartTab = AppDrawerStartTab.ALL,
                     strings = LocalizedStrings.get(AppLanguage.AR),
                     loadAppIcon = { _, _ -> null },
                     onLaunchApp = {},
                     onToggleFavorite = {},
                     onOpenAppInfo = {},
-                    onRequestUninstall = {},
-                    onOpenFileManager = {},
-                    onOpenBrowser = {},
-                    onOpenAndroidSettings = {},
-                    onOpenFactoryCarSettings = {},
-                    onLaunchPhoneLink = {},
-                    onPickApkToInstall = {}
+                    onRequestUninstall = {}
                 )
             }
         }

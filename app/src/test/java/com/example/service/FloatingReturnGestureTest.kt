@@ -79,7 +79,7 @@ class FloatingReturnGestureTest {
         try {
             assertFalse(CockpitAccessibilityService.connectionState.value)
 
-            service.onServiceConnected()
+            CockpitAccessibilityService.markConnected(service)
             assertTrue(CockpitAccessibilityService.connectionState.value)
             assertTrue(CockpitAccessibilityService.instance === service)
 

@@ -535,14 +535,8 @@ class CockpitUiRedesignTest {
         composeTestRule.onNodeWithTag("app_filter_all").assertIsDisplayed()
         composeTestRule.onNodeWithTag("app_filter_favorites").assertIsDisplayed()
         composeTestRule.onNodeWithTag("app_view_toggle").assertIsDisplayed()
-        assertEquals(
-            0,
-            composeTestRule.onAllNodesWithTag("app_filter_recent").fetchSemanticsNodes().size
-        )
-        assertEquals(
-            0,
-            composeTestRule.onAllNodesWithTag("app_more_tools_button").fetchSemanticsNodes().size
-        )
+        composeTestRule.onAllNodesWithTag("app_filter_recent").assertCountEquals(0)
+        composeTestRule.onAllNodesWithTag("app_more_tools_button").assertCountEquals(0)
 
     }
     @Test

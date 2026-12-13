@@ -187,7 +187,7 @@ class TopStatusStripThemeIntegrationTest {
     private fun assertGlyphCentered(containerTag: String, glyphTag: String) {
         val container = composeTestRule.onNodeWithTag(containerTag)
             .fetchSemanticsNode().boundsInRoot.center
-        val glyph = composeTestRule.onNodeWithTag(glyphTag)
+        val glyph = composeTestRule.onNodeWithTag(glyphTag, useUnmergedTree = true)
             .fetchSemanticsNode().boundsInRoot.center
         assertEquals("$glyphTag must be horizontally centered", container.x, glyph.x, 1.5f)
         assertEquals("$glyphTag must be vertically centered", container.y, glyph.y, 1.5f)

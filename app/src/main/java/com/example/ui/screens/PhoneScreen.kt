@@ -1,6 +1,7 @@
 package com.example.ui.screens
 
 import com.example.ui.components.CockpitIconContainer
+import com.example.ui.components.LocalCockpitMetrics
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -18,6 +19,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.requiredHeight
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
@@ -54,6 +56,7 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LocalMinimumInteractiveComponentSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -202,7 +205,60 @@ fun PhoneScreen(
         }
     }
 
-    Column(modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+    // The global vehicle-alert banner reduces the route viewport. Compress only
+    // decorative spacing and fixed control chrome so the dial actions stay visible.
+    val pageHeightDp = LocalCockpitMetrics.current.heightDp
+    val compactViewport = pageHeightDp < 340f
+    val alertReducedViewport = pageHeightDp < 320f
+    // An active call adds a second full-width control bar above the dialer. Tighten
+    // the dial pad one additional step in this combined state so Call/Redial remain
+    // visible without scrolling or dropping any of the keypad controls.
+    val activeCallAlertViewport = alertReducedViewport && confirmedCallActive
+    val screenGap = when {
+        activeCallAlertViewport -> 2.dp
+        alertReducedViewport -> 3.dp
+        compactViewport -> 4.dp
+        else -> 6.dp
+    }
+    val panelPadding = when {
+        activeCallAlertViewport -> 3.dp
+        alertReducedViewport -> 5.dp
+        compactViewport -> 6.dp
+        else -> 8.dp
+    }
+    val panelGap = when {
+        activeCallAlertViewport -> 2.dp
+        alertReducedViewport -> 3.dp
+        compactViewport -> 4.dp
+        else -> 5.dp
+    }
+    val dialHeaderHeight = when {
+        activeCallAlertViewport -> 18.dp
+        alertReducedViewport -> 22.dp
+        compactViewport -> 24.dp
+        else -> 26.dp
+    }
+    val numberFieldHeight = when {
+        activeCallAlertViewport -> 32.dp
+        alertReducedViewport -> 36.dp
+        compactViewport -> 39.dp
+        else -> 42.dp
+    }
+    val dialKeyHeight = when {
+        activeCallAlertViewport -> 26.dp
+        alertReducedViewport -> 30.dp
+        compactViewport -> 31.dp
+        else -> 32.dp
+    }
+    val callActionHeight = if (activeCallAlertViewport) 32.dp else 36.dp
+    // Active-call tools use less vertical chrome only when the alert has already
+    // reduced the viewport; this returns room to the full dial keypad below.
+    val activeCallActionHeight = if (activeCallAlertViewport) 24.dp else 40.dp
+
+    Column(
+        modifier.fillMaxSize().testTag("phone_screen_content"),
+        verticalArrangement = Arrangement.spacedBy(screenGap)
+    ) {
         Surface(
             modifier = Modifier.fillMaxWidth(),
             shape = MaterialTheme.shapes.medium,
@@ -210,12 +266,15 @@ fun PhoneScreen(
             tonalElevation = 2.dp
         ) {
             Row(
-                Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 6.dp),
+                Modifier.fillMaxWidth().padding(
+                    horizontal = if (alertReducedViewport) 8.dp else 10.dp,
+                    vertical = if (alertReducedViewport) 3.dp else if (compactViewport) 5.dp else 6.dp
+                ),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 Box(
-                    Modifier.size(34.dp).clip(CircleShape).background(
+                    Modifier.size(if (alertReducedViewport) 30.dp else 34.dp).clip(CircleShape).background(
                         when {
                             phoneConnected -> MaterialTheme.colorScheme.primary.copy(alpha = 0.16f)
                             phoneDisconnected -> MaterialTheme.colorScheme.error.copy(alpha = 0.12f)
@@ -273,17 +332,17 @@ fun PhoneScreen(
                     }
                 }
                 // This recovery shortcut remains enabled so a disconnected phone can be reconnected.
-                IconButton(onClick = onOpenFactoryBtSettings, modifier = Modifier.size(38.dp).testTag("phone_bt_settings")) {
+                IconButton(onClick = onOpenFactoryBtSettings, modifier = Modifier.size(if (alertReducedViewport) 34.dp else 38.dp).testTag("phone_bt_settings")) {
                     Icon(Icons.Filled.Bluetooth, tr("إعدادات البلوتوث", "Bluetooth settings", "تنظیمات بلوتوث"))
                 }
                 IconButton(
                     onClick = onOpenFactoryBtDialer,
                     enabled = canControl,
-                    modifier = Modifier.size(38.dp).testTag("open_factory_dialer_btn")
+                    modifier = Modifier.size(if (alertReducedViewport) 34.dp else 38.dp).testTag("open_factory_dialer_btn")
                 ) {
                     Icon(Icons.Filled.PhoneAndroid, tr("لوحة المصنع", "Factory phone", "شماره‌گیر کارخانه"))
                 }
-                IconButton(onClick = onLaunchPhoneLink, enabled = phoneConnected && probeSummary.phoneAddressAvailable, modifier = Modifier.size(38.dp)) {
+                IconButton(onClick = onLaunchPhoneLink, enabled = phoneConnected && probeSummary.phoneAddressAvailable, modifier = Modifier.size(if (alertReducedViewport) 34.dp else 38.dp).testTag("phone_link_button")) {
                     Icon(Icons.Filled.SwapHoriz, "Phone Link")
                 }
             }
@@ -291,53 +350,87 @@ fun PhoneScreen(
 
         if (confirmedCallActive) {
             Surface(
-                Modifier.fillMaxWidth(),
+                Modifier.fillMaxWidth().testTag("phone_active_call_bar"),
                 shape = MaterialTheme.shapes.medium,
                 color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.72f)
             ) {
+                CompositionLocalProvider(
+                    LocalMinimumInteractiveComponentSize provides
+                        if (activeCallAlertViewport) activeCallActionHeight else 48.dp
+                ) {
                 Row(
-                    Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp),
+                    Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = if (alertReducedViewport) 2.dp else 4.dp),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(5.dp)
+                    horizontalArrangement = Arrangement.spacedBy(if (alertReducedViewport) 3.dp else 5.dp)
                 ) {
                     Icon(Icons.Filled.Call, null, tint = MaterialTheme.colorScheme.primary)
                     Text("${tr("مكالمة جارية", "Call in progress", "تماس در حال انجام")} · $formattedCallDuration", Modifier.weight(1f), fontWeight = FontWeight.Bold, maxLines = 1)
-                    OutlinedButton(onClick = { onCallCommand(PhoneSerialCommand.MUTE_MICROPHONE) }, enabled = canControl, contentPadding = PaddingValues(horizontal = 6.dp, vertical = 0.dp)) {
+                    OutlinedButton(
+                        onClick = { onCallCommand(PhoneSerialCommand.MUTE_MICROPHONE) },
+                        enabled = canControl,
+                        modifier = Modifier.requiredHeight(activeCallActionHeight).testTag("phone_call_mute_button"),
+                        contentPadding = PaddingValues(horizontal = 6.dp, vertical = 0.dp)
+                    ) {
                         Icon(Icons.Filled.MicOff, null, Modifier.size(14.dp)); Text(tr("كتم", "Mute", "قطع"))
                     }
-                    OutlinedButton(onClick = { onCallCommand(PhoneSerialCommand.UNMUTE_MICROPHONE) }, enabled = canControl, contentPadding = PaddingValues(horizontal = 6.dp, vertical = 0.dp)) {
+                    OutlinedButton(
+                        onClick = { onCallCommand(PhoneSerialCommand.UNMUTE_MICROPHONE) },
+                        enabled = canControl,
+                        modifier = Modifier.requiredHeight(activeCallActionHeight).testTag("phone_call_unmute_button"),
+                        contentPadding = PaddingValues(horizontal = 6.dp, vertical = 0.dp)
+                    ) {
                         Icon(Icons.Filled.Mic, null, Modifier.size(14.dp)); Text(tr("فتح", "Unmute", "وصل"))
                     }
-                    OutlinedButton(onClick = { onCallCommand(PhoneSerialCommand.AUDIO_TO_PHONE) }, enabled = canControl, contentPadding = PaddingValues(horizontal = 6.dp, vertical = 0.dp)) {
+                    OutlinedButton(
+                        onClick = { onCallCommand(PhoneSerialCommand.AUDIO_TO_PHONE) },
+                        enabled = canControl,
+                        modifier = Modifier.requiredHeight(activeCallActionHeight).testTag("phone_call_audio_phone_button"),
+                        contentPadding = PaddingValues(horizontal = 6.dp, vertical = 0.dp)
+                    ) {
                         Text(tr("الهاتف", "Phone", "تلفن"))
                     }
-                    OutlinedButton(onClick = { onCallCommand(PhoneSerialCommand.AUDIO_TO_CAR) }, enabled = canControl, contentPadding = PaddingValues(horizontal = 6.dp, vertical = 0.dp)) {
+                    OutlinedButton(
+                        onClick = { onCallCommand(PhoneSerialCommand.AUDIO_TO_CAR) },
+                        enabled = canControl,
+                        modifier = Modifier.requiredHeight(activeCallActionHeight).testTag("phone_call_audio_car_button"),
+                        contentPadding = PaddingValues(horizontal = 6.dp, vertical = 0.dp)
+                    ) {
                         Text(tr("السيارة", "Car", "خودرو"))
                     }
-                    Button(onClick = { onCallCommand(PhoneSerialCommand.END_CALL) }, enabled = canControl, contentPadding = PaddingValues(horizontal = 7.dp, vertical = 0.dp)) {
+                    Button(
+                        onClick = { onCallCommand(PhoneSerialCommand.END_CALL) },
+                        enabled = canControl,
+                        modifier = Modifier.requiredHeight(activeCallActionHeight).testTag("phone_call_end_button"),
+                        contentPadding = PaddingValues(horizontal = 7.dp, vertical = 0.dp)
+                    ) {
                         Icon(Icons.Filled.CallEnd, null, Modifier.size(14.dp)); Text(tr("إنهاء", "End", "پایان"))
                     }
+                }
                 }
             }
         }
 
-        Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+        Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(if (alertReducedViewport) 5.dp else 7.dp)) {
             Surface(
-                Modifier.weight(1.02f).fillMaxHeight(),
+                Modifier.weight(1.02f).fillMaxHeight().testTag("phone_dialpad_panel"),
                 shape = MaterialTheme.shapes.large,
                 color = MaterialTheme.colorScheme.surface.copy(alpha = 0.95f),
                 tonalElevation = 1.dp
             ) {
-                Column(Modifier.fillMaxSize().padding(8.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                CompositionLocalProvider(
+                    LocalMinimumInteractiveComponentSize provides
+                        if (activeCallAlertViewport) 0.dp else 48.dp
+                ) {
+                Column(Modifier.fillMaxSize().padding(panelPadding), verticalArrangement = Arrangement.spacedBy(panelGap)) {
                     Row(
-                        Modifier.fillMaxWidth().height(26.dp),
+                        Modifier.fillMaxWidth().height(dialHeaderHeight),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Spacer(Modifier.weight(1f))
                         Box {
                             IconButton(
                                 onClick = { dialOptionsExpanded = true },
-                                modifier = Modifier.size(27.dp)
+                                modifier = Modifier.size(27.dp).testTag("phone_dial_options_button")
                             ) {
                                 Icon(Icons.Filled.MoreVert, tr("خيارات الاتصال", "Dial options", "گزینه‌های شماره‌گیری"), modifier = Modifier.size(18.dp))
                             }
@@ -425,7 +518,7 @@ fun PhoneScreen(
                         }
                     }
                     Row(
-                        Modifier.fillMaxWidth().height(42.dp)
+                        Modifier.fillMaxWidth().height(numberFieldHeight)
                             .clip(MaterialTheme.shapes.extraSmall)
                             .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.58f))
                             .padding(start = 9.dp, end = 3.dp),
@@ -458,15 +551,15 @@ fun PhoneScreen(
                         IconButton(
                             onClick = { dialNumber = dialNumber.dropLast(1) },
                             enabled = canControl && dialNumber.isNotEmpty(),
-                            modifier = Modifier.size(32.dp)
+                            modifier = Modifier.size(32.dp).testTag("phone_backspace_button")
                         ) {
                             Icon(Icons.Filled.Backspace, contentDescription = tr("حذف", "Delete", "حذف"), modifier = Modifier.size(17.dp))
                         }
                     }
                     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
-                        Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                        Column(verticalArrangement = Arrangement.spacedBy(panelGap)) {
                             PHONE_DIAL_PAD_ROWS.forEachIndexed { rowIndex, row ->
-                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(if (alertReducedViewport) 5.dp else 7.dp)) {
                                     row.forEachIndexed { columnIndex, key ->
                                         OutlinedButton(
                                             onClick = {
@@ -474,7 +567,7 @@ fun PhoneScreen(
                                                 else if (dialNumber.length < 24 && (key != "+" || dialNumber.isEmpty())) dialNumber += key
                                             },
                                             enabled = canControl,
-                                            modifier = Modifier.weight(1f).height(32.dp).testTag("phone_key_${rowIndex}_${columnIndex}"),
+                                            modifier = Modifier.weight(1f).requiredHeight(dialKeyHeight).testTag("phone_key_${rowIndex}_${columnIndex}"),
                                             contentPadding = PaddingValues(0.dp),
                                             shape = MaterialTheme.shapes.extraSmall
                                         ) { Text(key, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold) }
@@ -483,11 +576,11 @@ fun PhoneScreen(
                             }
                         }
                     }
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(if (alertReducedViewport) 6.dp else 8.dp)) {
                         Button(
                             onClick = { dial(dialNumber) },
                             enabled = canControl && dialNumber.isNotBlank(),
-                            modifier = Modifier.weight(1.35f).height(36.dp).testTag("phone_dial_button"),
+                            modifier = Modifier.weight(1.35f).requiredHeight(callActionHeight).testTag("phone_dial_button"),
                             contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp)
                         ) {
                             Icon(Icons.Filled.Call, null, Modifier.size(16.dp)); Spacer(Modifier.width(3.dp))
@@ -496,22 +589,23 @@ fun PhoneScreen(
                         OutlinedButton(
                             onClick = { pendingConfirmedCommand = PhoneSerialCommand.REDIAL_LAST },
                             enabled = canControl,
-                            modifier = Modifier.weight(1f).height(36.dp),
+                            modifier = Modifier.weight(1f).requiredHeight(callActionHeight).testTag("phone_redial_button"),
                             contentPadding = PaddingValues(horizontal = 6.dp, vertical = 0.dp)
                         ) {
                             Icon(Icons.Filled.CallMade, null, Modifier.size(15.dp)); Text(tr("إعادة", "Redial", "مجدد"))
                         }
                     }
                 }
+                }
             }
 
             Surface(
-                Modifier.weight(1.28f).fillMaxHeight(),
+                Modifier.weight(1.28f).fillMaxHeight().testTag("phone_library_panel"),
                 shape = MaterialTheme.shapes.large,
                 color = MaterialTheme.colorScheme.surface.copy(alpha = 0.95f),
                 tonalElevation = 1.dp
             ) {
-                Column(Modifier.fillMaxSize().padding(8.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                Column(Modifier.fillMaxSize().padding(panelPadding), verticalArrangement = Arrangement.spacedBy(panelGap)) {
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
                         FilterChip(tab == PhoneLibraryTab.CONTACTS, { tab = PhoneLibraryTab.CONTACTS }, label = { Text(tr("الأسماء", "Contacts", "مخاطبین"), maxLines = 1) }, modifier = Modifier.weight(1f).testTag("phone_tab_contacts"))
                         FilterChip(tab == PhoneLibraryTab.HISTORY, { tab = PhoneLibraryTab.HISTORY }, label = { Text(tr("السجل", "History", "تماس‌ها"), maxLines = 1) }, modifier = Modifier.weight(1f).testTag("phone_tab_history"))

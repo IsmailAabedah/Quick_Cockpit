@@ -286,8 +286,18 @@ internal fun PremiumHomeDashboard(
         // too short to show readable controls; never lay tiles out beyond the viewport.
         val availableCellHeight = ((maxHeight - gridGaps - gridVerticalInsets) / rowCount.coerceAtLeast(1))
             .coerceAtLeast(0.dp)
-        val minimumCompactCellHeight = if (metrics.isCompactHeadUnit) 108.dp else 132.dp
-        val scrollFallbackCellHeight = if (metrics.isCompactHeadUnit) 108.dp else 132.dp
+        val navigationTripNeedsReadableHeight = metrics.isUltraCompactHeight &&
+            "navigation_trip" in displayModuleOrder
+        val minimumCompactCellHeight = when {
+            navigationTripNeedsReadableHeight && metrics.isCompactHeadUnit -> 150.dp
+            metrics.isCompactHeadUnit -> 108.dp
+            else -> 132.dp
+        }
+        val scrollFallbackCellHeight = when {
+            navigationTripNeedsReadableHeight && metrics.isCompactHeadUnit -> 150.dp
+            metrics.isCompactHeadUnit -> 108.dp
+            else -> 132.dp
+        }
         val gridNeedsScroll = availableCellHeight < minimumCompactCellHeight
         val cellHeight = if (gridNeedsScroll) scrollFallbackCellHeight else availableCellHeight
         val useEqualMidnightQuadrants =
@@ -1041,18 +1051,35 @@ private fun NavigationTripHomeTile(
     val navigationSettingsShape = if (profile == CockpitDesignProfile.MIDNIGHT_LUXURY) {
         MaterialTheme.shapes.small
     } else CircleShape
+    val compactMetricNeedsTextRoom = compact && LocalCockpitMetrics.current.isUltraCompactHeight &&
+        profile != CockpitDesignProfile.MIDNIGHT_LUXURY
     val metricRowHeight = when (profile) {
         CockpitDesignProfile.MIDNIGHT_LUXURY -> if (compact) 52.dp else 44.dp
-        CockpitDesignProfile.OBSIDIAN_SPORT -> if (compact) 32.dp else 40.dp
-        CockpitDesignProfile.CHAMPAGNE_TITANIUM -> if (compact) 32.dp else 46.dp
-        CockpitDesignProfile.DAYLIGHT_SILVER -> if (compact) 32.dp else 42.dp
+        CockpitDesignProfile.OBSIDIAN_SPORT -> when {
+            compactMetricNeedsTextRoom -> 38.dp
+            compact -> 32.dp
+            else -> 40.dp
+        }
+        CockpitDesignProfile.CHAMPAGNE_TITANIUM -> when {
+            compactMetricNeedsTextRoom -> 38.dp
+            compact -> 32.dp
+            else -> 46.dp
+        }
+        CockpitDesignProfile.DAYLIGHT_SILVER -> when {
+            compactMetricNeedsTextRoom -> 38.dp
+            compact -> 32.dp
+            else -> 42.dp
+        }
     }
 
     BoxWithConstraints(modifier = modifier.testTag("theme_nav_card")) {
         // Keep the full navigation/trip composition only when its measured height can contain
         // the header, launch control, separators, and a fully padded 52dp metrics row.
         // Below this boundary use the dedicated compact composition before any child can clip.
-        val ultraCompact = profile == CockpitDesignProfile.MIDNIGHT_LUXURY && maxHeight < 144.dp
+        // The page viewport may apply a small geometry compression while keeping
+        // sp text at its normal physical size. Switch to the safe compact content
+        // before the full-height metric row reaches its clipping boundary.
+        val ultraCompact = profile == CockpitDesignProfile.MIDNIGHT_LUXURY && maxHeight < 156.dp
         CockpitGlassCard(
             modifier = Modifier.fillMaxSize(),
             accentColor = MaterialTheme.colorScheme.secondary,
@@ -1134,10 +1161,11 @@ private fun NavigationTripHomeTile(
                         },
                         style = MaterialTheme.typography.titleSmall,
                         fontSize = if (compact) 12.sp else 14.sp,
-                        lineHeight = if (compact) 15.sp else 18.sp,
+                        lineHeight = if (compact) 14.sp else 18.sp,
                         fontWeight = FontWeight.Bold,
                         maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.testTag("dashboard_nav_app_label")
                     )
                     Text(
                         text = when (settings.language) {
@@ -1147,7 +1175,7 @@ private fun NavigationTripHomeTile(
                         },
                         style = MaterialTheme.typography.labelSmall,
                         fontSize = if (compact) 10.sp else 11.sp,
-                        lineHeight = if (compact) 13.sp else 15.sp,
+                        lineHeight = if (compact) 12.sp else 15.sp,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
@@ -1342,6 +1370,7 @@ private fun UltraCompactNavigationTripContent(
                         AppLanguage.EN -> "Navigation app"
                     },
                     fontSize = 9.sp,
+                    modifier = Modifier.testTag("dashboard_nav_app_label"),
                     lineHeight = 10.sp,
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.onSurface,
@@ -1448,6 +1477,7 @@ private fun CompactTripMetric(
     modifier: Modifier = Modifier
 ) {
     val profile = LocalCockpitThemeSpec.current.designProfile
+    val alertReducedViewport = LocalCockpitMetrics.current.isUltraCompactHeight
     // Arabic glyphs in the default theme sit optically low inside their line boxes.
     // Lift the compact default-theme text cluster slightly so its visible ink, not
     // only its Compose layout bounds, reads as vertically centered in the metric panel.
@@ -1464,6 +1494,7 @@ private fun CompactTripMetric(
         },
         contentPadding = if (ultraCompact) 4.dp
             else if (compact && profile == CockpitDesignProfile.MIDNIGHT_LUXURY) 4.dp
+            else if (compact && alertReducedViewport) 1.dp
             else if (compact) 2.dp else 4.dp
     ) {
         Column(

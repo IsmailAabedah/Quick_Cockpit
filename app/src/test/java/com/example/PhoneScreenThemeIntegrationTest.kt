@@ -234,8 +234,12 @@ class PhoneScreenThemeIntegrationTest {
                         "phone_number_display",
                         "phone_dial_button",
                         "phone_redial_button",
+                        "phone_backspace_button",
+                        "phone_dial_options_button",
                         "phone_bt_settings",
                         "open_factory_dialer_btn",
+                        "phone_link_button",
+                        "phone_refresh_data",
                         "phone_tab_contacts",
                         "phone_tab_history",
                         "phone_tab_favorites"

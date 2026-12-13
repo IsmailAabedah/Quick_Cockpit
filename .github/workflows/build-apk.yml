@@ -110,7 +110,8 @@ jobs:
           fi
 
       - name: Run unit tests
-        timeout-minutes: 25
+        # The full suite normally finishes in about 2.5–3 minutes; cap stalls without delaying lint/APK checks.
+        timeout-minutes: 7
         env:
           JAVA_TOOL_OPTIONS: -Djava.awt.headless=true
         run: |

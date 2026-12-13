@@ -57,6 +57,7 @@ import com.example.model.DataProviderMode
 import com.example.ui.components.CockpitAmbientBackdrop
 import com.example.ui.components.CockpitAnimatedContent
 import com.example.ui.components.CockpitNavRail
+import com.example.ui.components.CockpitPageViewport
 import com.example.ui.components.CockpitViewportMetrics
 import com.example.ui.components.LocalCockpitMetrics
 import com.example.ui.components.TopStatusStrip
@@ -418,27 +419,33 @@ fun CockpitRoot(viewModel: CockpitViewModel) {
                                 unreadNotificationCount = NotificationCenterPolicy.counts(notificationEvents).unread
                             )
 
-                            VehicleAlertCenterHost(
-                                activeAlerts = activeAlerts,
-                                vehicleState = vehicleState,
-                                settings = settings,
-                                strings = strings,
-                                onOpenNotificationCenter = {
-                                    notificationFilter = NotificationFilter.ALL
-                                    notificationAnchorEventId = NotificationCenterPolicy
-                                        .visibleEvents(notificationEvents, NotificationFilter.ALL)
-                                        .firstOrNull()
-                                        ?.id
-                                    notificationAnchorScrollOffset = 0
-                                    notificationScrollRequestId++
-                                    viewModel.handleNotificationBellClick()
-                                }
-                            )
+                            if (activeAlerts.isNotEmpty()) {
+                                VehicleAlertCenterHost(
+                                    activeAlerts = activeAlerts,
+                                    vehicleState = vehicleState,
+                                    settings = settings,
+                                    strings = strings,
+                                    onOpenNotificationCenter = {
+                                        notificationFilter = NotificationFilter.ALL
+                                        notificationAnchorEventId = NotificationCenterPolicy
+                                            .visibleEvents(notificationEvents, NotificationFilter.ALL)
+                                            .firstOrNull()
+                                            ?.id
+                                        notificationAnchorScrollOffset = 0
+                                        notificationScrollRequestId++
+                                        viewModel.handleNotificationBellClick()
+                                    }
+                                )
+                            }
 
-                            Row(
-                                modifier = Modifier.weight(1f).fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(metrics.sectionGap)
+                            CockpitPageViewport(
+                                modifier = Modifier.weight(1f).fillMaxWidth()
                             ) {
+                                val pageMetrics = LocalCockpitMetrics.current
+                                Row(
+                                    modifier = Modifier.fillMaxSize(),
+                                    horizontalArrangement = Arrangement.spacedBy(pageMetrics.sectionGap)
+                                ) {
                                 CockpitNavRail(
                                     currentRoute = currentRoute,
                                     strings = strings,
@@ -732,6 +739,7 @@ fun CockpitRoot(viewModel: CockpitViewModel) {
                             }
                         }
                     }
+                }
                 }
                     }
                 }

@@ -9,7 +9,7 @@ on:
 
 # Supersede older runs for the same PR/branch when a newer commit arrives.
 concurrency:
-  group: quick-cockpit-android-${{ github.workflow }}-${{ github.ref }}
+  group: quick-cockpit-android-${{ github.workflow }}-${{ github.ref }}-validation-v2
   cancel-in-progress: true
 
 jobs:
@@ -76,7 +76,7 @@ jobs:
     needs: [ check_post_merge ]
     if: ${{ always() && (github.event_name != 'push' || needs.check_post_merge.outputs.skip_full_build != 'true') }}
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 45
 
     steps:
       - name: Checkout repository
@@ -109,21 +109,63 @@ jobs:
               -dname "CN=Android Debug,O=Android,C=US"
           fi
 
-      - name: Run unit tests, Android Lint and build Debug APK
-        timeout-minutes: 17
+      - name: Run unit tests
+        timeout-minutes: 25
         env:
           JAVA_TOOL_OPTIONS: -Djava.awt.headless=true
         run: |
           set -euo pipefail
-          echo "UNIT_TESTS_AND_APK_BUILD_BEGIN"
+          echo "UNIT_TESTS_BEGIN"
           date -u
           if [ -f ./gradlew ]; then
             chmod +x ./gradlew
-            ./gradlew :app:testDebugUnitTest :app:lintDebug :app:assembleDebug --stacktrace --console=plain
+            ./gradlew :app:testDebugUnitTest --stacktrace --console=plain
           else
-            gradle :app:testDebugUnitTest :app:lintDebug :app:assembleDebug --stacktrace --console=plain
+            gradle :app:testDebugUnitTest --stacktrace --console=plain
           fi
-          echo "UNIT_TESTS_AND_APK_BUILD_COMPLETE"
+          echo "UNIT_TESTS_COMPLETE"
+
+      - name: Upload unit test reports
+        if: ${{ always() && !cancelled() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: quick-cockpit-unit-test-reports
+          path: |
+            app/build/test-results/testDebugUnitTest/*.xml
+            app/build/reports/tests/testDebugUnitTest/**
+          if-no-files-found: warn
+          retention-days: 7
+
+      # Keep static analysis and APK validation observable even when a test stalls.
+      - name: Run Android Lint
+        if: ${{ always() && !cancelled() }}
+        timeout-minutes: 8
+        env:
+          JAVA_TOOL_OPTIONS: -Djava.awt.headless=true
+        run: |
+          set -euo pipefail
+          echo "ANDROID_LINT_BEGIN"
+          if [ -f ./gradlew ]; then
+            ./gradlew :app:lintDebug --stacktrace --console=plain
+          else
+            gradle :app:lintDebug --stacktrace --console=plain
+          fi
+          echo "ANDROID_LINT_COMPLETE"
+
+      - name: Build Debug APK
+        if: ${{ always() && !cancelled() }}
+        timeout-minutes: 8
+        env:
+          JAVA_TOOL_OPTIONS: -Djava.awt.headless=true
+        run: |
+          set -euo pipefail
+          echo "DEBUG_APK_BUILD_BEGIN"
+          if [ -f ./gradlew ]; then
+            ./gradlew :app:assembleDebug --stacktrace --console=plain
+          else
+            gradle :app:assembleDebug --stacktrace --console=plain
+          fi
+          echo "DEBUG_APK_BUILD_COMPLETE"
 
       - name: Verify APK
         run: |

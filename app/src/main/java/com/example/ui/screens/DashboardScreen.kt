@@ -7,7 +7,6 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -35,7 +34,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
@@ -79,7 +77,6 @@ import com.example.ui.components.CockpitGlassCard
 import com.example.ui.components.CockpitSectionHeader
 import com.example.ui.components.CockpitStatusPill
 import com.example.ui.components.GearSelectorStrip
-import com.example.ui.components.CockpitViewportMetrics
 import com.example.ui.components.LocalCockpitMetrics
 import com.example.ui.components.MediaCard
 import com.example.ui.components.QuickSpriteVehicleViewport
@@ -126,17 +123,14 @@ fun DashboardScreen(
         OdometerPreference.AUTO_ICM_FIRST -> vehicleState.odometerIcmKm.value ?: vehicleState.odometerBcmKm.value
     }
 
-    // Measure the dashboard after the global alert banner and top status strip have taken
-    // their space. These constraints are the real remaining viewport, not the full screen.
-    BoxWithConstraints(modifier = modifier.fillMaxSize().testTag("dashboard_home_viewport")) {
-        val dashboardMetrics = remember(maxWidth, maxHeight) {
-            CockpitViewportMetrics(widthDp = maxWidth.value, heightDp = maxHeight.value)
-        }
-        CompositionLocalProvider(LocalCockpitMetrics provides dashboardMetrics) {
-            Column(
-                modifier = Modifier.fillMaxSize(),
-                verticalArrangement = Arrangement.spacedBy(dashboardMetrics.sectionGap)
-            ) {
+    // Consume the single canonical viewport measured by CockpitPageViewport.
+    // Re-measuring here would use a descendant density and could classify the same
+    // physical route height differently from every other screen.
+    val dashboardMetrics = LocalCockpitMetrics.current
+    Column(
+        modifier = modifier.fillMaxSize().testTag("dashboard_home_viewport"),
+        verticalArrangement = Arrangement.spacedBy(dashboardMetrics.sectionGap)
+    ) {
                 if (previewLayout != null) {
                     val previewName = when (settings.language) {
                         AppLanguage.AR -> when (previewLayout) {
@@ -205,8 +199,6 @@ fun DashboardScreen(
                     )
         
                 }
-            }
-        }
     }
 }
 

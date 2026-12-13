@@ -7,6 +7,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
@@ -22,7 +23,9 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -35,6 +38,8 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.example.model.TpmsState
@@ -54,18 +59,73 @@ data class CockpitViewportMetrics(
     val heightDp: Float = 600f
 ) {
     val isCompactHeight: Boolean get() = heightDp < 460f
+    val isUltraCompactHeight: Boolean get() = heightDp < 320f
     val isCompactWidth: Boolean get() = widthDp < 740f
     val isCompactHeadUnit: Boolean get() = isCompactHeight || isCompactWidth
 
     val outerPaddingH: Dp get() = if (isCompactHeadUnit) 6.dp else 10.dp
-    val outerPaddingV: Dp get() = if (isCompactHeight) 4.dp else 8.dp
-    val sectionGap: Dp get() = if (isCompactHeadUnit) 6.dp else 10.dp
-    val cardPadding: Dp get() = if (isCompactHeadUnit) 8.dp else 12.dp
+    val outerPaddingV: Dp get() = when {
+        isUltraCompactHeight -> 3.dp
+        isCompactHeight -> 4.dp
+        else -> 8.dp
+    }
+    val sectionGap: Dp get() = when {
+        isUltraCompactHeight -> 3.dp
+        isCompactHeadUnit -> 6.dp
+        else -> 10.dp
+    }
+    val cardPadding: Dp get() = when {
+        isUltraCompactHeight -> 5.dp
+        isCompactHeadUnit -> 8.dp
+        else -> 10.dp
+    }
     val topBarHeight: Dp get() = if (isCompactHeight) 44.dp else 50.dp
-    val navRailWidth: Dp get() = if (isCompactWidth) 54.dp else 64.dp
+    val navRailWidth: Dp get() = when {
+        isUltraCompactHeight -> 48.dp
+        isCompactHeadUnit -> 54.dp
+        else -> 64.dp
+    }
 }
 
 val LocalCockpitMetrics = staticCompositionLocalOf { CockpitViewportMetrics() }
+
+/**
+ * Provides every route with metrics measured from its actual remaining viewport,
+ * after the top status strip and optional global alert banner have been laid out.
+ * This keeps compact-height decisions and shared spacing tokens in sync with the
+ * space a screen can really use, rather than the full physical display height.
+ */
+@Composable
+fun CockpitPageViewport(
+    modifier: Modifier = Modifier,
+    content: @Composable BoxScope.() -> Unit
+) {
+    BoxWithConstraints(modifier) {
+        // Capture the real remaining viewport using the host density before
+        // applying any compression to descendant dp-based geometry.
+        val pageMetrics = remember(maxWidth, maxHeight) {
+            CockpitViewportMetrics(widthDp = maxWidth.value, heightDp = maxHeight.value)
+        }
+        // Scale geometry continuously as the alert/top-bar stack consumes height.
+        // Counter-scale fontScale so sp text remains the same physical size.
+        val compactLayoutScale = remember(pageMetrics.heightDp) {
+            (pageMetrics.heightDp / 340f).coerceIn(0.88f, 1f)
+        }
+        val hostDensity = LocalDensity.current
+        val routeDensity = remember(hostDensity, compactLayoutScale) {
+            Density(
+                density = hostDensity.density * compactLayoutScale,
+                fontScale = hostDensity.fontScale / compactLayoutScale
+            )
+        }
+        CompositionLocalProvider(
+            LocalCockpitMetrics provides pageMetrics,
+            LocalDensity provides routeDensity
+        ) {
+            Box(modifier = Modifier.fillMaxSize(), content = content)
+        }
+    }
+}
 
 /**
  * True ONLY when at least one tire reports a low/high pressure alert, leak, sensor fault,
@@ -189,7 +249,8 @@ fun CockpitGlassCard(
     shape: Shape? = null,
     accentColor: Color? = null,
     highlighted: Boolean = false,
-    contentPadding: Dp = 10.dp,
+    contentPadding: Dp = LocalCockpitMetrics.current.cardPadding,
+    applyProfileMinimumContentPadding: Boolean = true,
     content: @Composable ColumnScope.() -> Unit
 ) {
     val surface = MaterialTheme.colorScheme.surface
@@ -201,9 +262,23 @@ fun CockpitGlassCard(
     val isDark = surface.luminance() < 0.35f
 
     val tokens = LocalCockpitDesignTokens.current
-    val effectiveContentPadding = if (profile == CockpitDesignProfile.MIDNIGHT_LUXURY) {
-        maxOf(contentPadding, 6.dp)
-    } else contentPadding
+    val viewportMetrics = LocalCockpitMetrics.current
+
+    // Explicit per-screen card padding used to bypass the shared compact viewport
+    // metrics. Once a global alert banner reduces the usable route height, clamp
+    // every card (including cards with an explicit padding argument) to the
+    // ultra-compact budget. Preserve smaller intentional values such as 0.dp.
+    val viewportContentPadding = if (viewportMetrics.isUltraCompactHeight) {
+        minOf(contentPadding, viewportMetrics.cardPadding)
+    } else {
+        contentPadding
+    }
+    val minimumProfilePadding = if (viewportMetrics.isUltraCompactHeight) 4.dp else 6.dp
+    val effectiveContentPadding = if (
+        applyProfileMinimumContentPadding && profile == CockpitDesignProfile.MIDNIGHT_LUXURY
+    ) {
+        maxOf(viewportContentPadding, minimumProfilePadding)
+    } else viewportContentPadding
     val cardShape = shape ?: RoundedCornerShape(tokens.shapeMedium)
     val borderColor = when {
         highlighted && accentColor != null -> accentColor.copy(alpha = tokens.cardHighlightBorderAlpha)

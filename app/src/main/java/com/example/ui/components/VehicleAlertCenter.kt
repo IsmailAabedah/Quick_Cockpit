@@ -1,22 +1,17 @@
 package com.example.ui.components
 
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.expandVertically
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Error
+import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -58,96 +53,93 @@ fun VehicleAlertCenterHost(
     modifier: Modifier = Modifier
 ) {
     val orderedAlerts = remember(activeAlerts) { sortActiveAlertsForDisplay(activeAlerts) }
-    val topAlert = orderedAlerts.firstOrNull()
+    val alert = orderedAlerts.firstOrNull() ?: return
 
-    AnimatedVisibility(
-        visible = topAlert != null,
-        modifier = modifier.fillMaxWidth(),
-        enter = fadeIn() + expandVertically(),
-        exit = fadeOut() + shrinkVertically()
+    // Structural insertion is intentional: there is no expanding/shrinking animation.
+    // A route gets one stable measurement change when an alert starts or clears.
+    val tint = alertSeverityColor(alert.severity)
+    val presentation = remember(alert, vehicleState, settings, strings) {
+        presentVehicleAlert(alert, vehicleState, settings, strings)
+    }
+    val notificationCount = remember(orderedAlerts) {
+        VehicleNotificationAlertPolicy.countForBanner(orderedAlerts)
+    }
+    val count = NumeralFormatter.formatDigits(notificationCount.toString(), settings.numeralStyle)
+    val spokenLabel = "${severityLabel(alert.severity, settings.language)}: ${presentation.title}. $notificationCount"
+
+    CockpitGlassCard(
+        modifier = modifier
+            .fillMaxWidth()
+            .testTag("vehicle_alert_global_banner")
+            .semantics {
+                role = Role.Button
+                contentDescription = spokenLabel
+            }
+            .clickable { onOpenNotificationCenter() },
+        accentColor = tint,
+        highlighted = alert.severity != AlertSeverity.INFO,
+        contentPadding = 0.dp,
+        applyProfileMinimumContentPadding = false
     ) {
-        val alert = topAlert ?: return@AnimatedVisibility
-        val tint = alertSeverityColor(alert.severity)
-        val presentation = remember(alert, vehicleState, settings, strings) {
-            presentVehicleAlert(alert, vehicleState, settings, strings)
-        }
-        val notificationCount = remember(orderedAlerts) {
-            VehicleNotificationAlertPolicy.countForBanner(orderedAlerts)
-        }
-        val count = NumeralFormatter.formatDigits(notificationCount.toString(), settings.numeralStyle)
-        val spokenLabel = "${severityLabel(alert.severity, settings.language)}: ${presentation.title}. $notificationCount"
-
-        CockpitGlassCard(
+        Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .testTag("vehicle_alert_global_banner")
-                .semantics {
-                    role = Role.Button
-                    contentDescription = spokenLabel
-                }
-                .clickable { onOpenNotificationCenter() },
-            accentColor = tint,
-            highlighted = alert.severity != AlertSeverity.INFO,
-            contentPadding = 0.dp
+                .background(tint.copy(alpha = 0.13f))
+                // CockpitGlassCard owns the only outer frame.
+                .padding(horizontal = 9.dp, vertical = 3.dp),
+            horizontalArrangement = Arrangement.spacedBy(7.dp),
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .background(tint.copy(alpha = 0.13f))
-                    .border(1.dp, tint.copy(alpha = 0.48f), MaterialTheme.shapes.medium)
-                    .padding(horizontal = 10.dp, vertical = 5.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Icon(
-                    imageVector = Icons.Filled.Warning,
-                    contentDescription = null,
-                    tint = tint,
-                    modifier = Modifier.size(18.dp)
-                )
-                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
+            Icon(
+                imageVector = alertSeverityIcon(alert.severity),
+                contentDescription = null,
+                tint = tint,
+                modifier = Modifier.size(18.dp).testTag("vehicle_alert_severity_icon")
+            )
+            Text(
+                text = presentation.title,
+                modifier = Modifier.weight(1f).testTag("vehicle_alert_message"),
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.onSurface,
+                fontWeight = FontWeight.Bold,
+                lineHeight = 18.sp,
+                maxLines = 1,
+                // Never wrap the global banner message: overflow is represented by
+                // an ellipsis on this same line, while the notification center keeps full text.
+                softWrap = false,
+                overflow = TextOverflow.Ellipsis
+            )
+            if (notificationCount > 1) {
+                Box(
+                    modifier = Modifier
+                        .clip(CircleShape)
+                        .background(tint.copy(alpha = 0.18f))
+                        .padding(horizontal = 9.dp, vertical = 4.dp),
+                    contentAlignment = Alignment.Center
+                ) {
                     Text(
-                        text = severityLabel(alert.severity, settings.language),
-                        style = MaterialTheme.typography.labelSmall,
+                        text = count,
                         color = tint,
-                        fontWeight = FontWeight.Bold,
-                        maxLines = 1
-                    )
-                    Text(
-                        text = presentation.title,
-                        style = MaterialTheme.typography.labelLarge,
-                        color = MaterialTheme.colorScheme.onSurface,
-                        fontWeight = FontWeight.Bold,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.Bold
                     )
                 }
-                if (notificationCount > 1) {
-                    Box(
-                        modifier = Modifier
-                            .clip(CircleShape)
-                            .background(tint.copy(alpha = 0.18f))
-                            .padding(horizontal = 9.dp, vertical = 4.dp),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text(
-                            text = count,
-                            color = tint,
-                            style = MaterialTheme.typography.labelMedium,
-                            fontWeight = FontWeight.Bold
-                        )
-                    }
-                }
-                Text(
-                    text = "›",
-                    color = tint,
-                    fontSize = 25.sp,
-                    lineHeight = 25.sp,
-                    fontWeight = FontWeight.Light
-                )
             }
+            Text(
+                text = "›",
+                color = tint,
+                fontSize = 25.sp,
+                lineHeight = 25.sp,
+                fontWeight = FontWeight.Light
+            )
         }
     }
+}
+
+private fun alertSeverityIcon(severity: AlertSeverity) = when (severity) {
+    AlertSeverity.CRITICAL -> Icons.Filled.Error
+    AlertSeverity.WARNING -> Icons.Filled.Warning
+    AlertSeverity.INFO -> Icons.Filled.Info
 }
 
 private fun alertSeverityColor(severity: AlertSeverity): Color = when (severity) {

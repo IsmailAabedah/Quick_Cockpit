@@ -68,6 +68,7 @@ android {
       isIncludeAndroidResources = true
       all {
         // Emit each test lifecycle event so a stalled test is visible in Actions logs.
+        it.testLogging.exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL
         it.testLogging.events = setOf(
           org.gradle.api.tasks.testing.logging.TestLogEvent.STARTED,
           org.gradle.api.tasks.testing.logging.TestLogEvent.PASSED,

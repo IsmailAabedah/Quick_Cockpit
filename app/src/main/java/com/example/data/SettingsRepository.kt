@@ -50,7 +50,7 @@ class SettingsRepository(
     private val context: Context,
     private val scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.IO),
     private val fastCacheName: String = "quick_cockpit_settings_fast_cache",
-    private val settingsDataStore: DataStore<Preferences> = settingsDataStore
+    private val settingsDataStore: DataStore<Preferences> = context.cockpitDataStore
 ) {
 
     private val fastCache: SharedPreferences by lazy {

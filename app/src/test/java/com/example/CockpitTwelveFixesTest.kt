@@ -542,12 +542,13 @@ class CockpitTwelveFixesTest {
             System.out.println("CI_DIAG windowFlag: first settings write started")
             withTimeout(10_000L) {
                 repo1.update {
-                it.copy(
-                    palette = ThemePalette.OBSIDIAN_SPORT,
-                    dayNightMode = DayNightMode.NIGHT,
-                    homeCustomLayoutEnabled = true,
-                    homeModuleOrder = "vehicle,media,speed,navigation,sensors,trip"
-                )
+                    it.copy(
+                        palette = ThemePalette.OBSIDIAN_SPORT,
+                        dayNightMode = DayNightMode.NIGHT,
+                        homeCustomLayoutEnabled = true,
+                        homeModuleOrder = "vehicle,media,speed,navigation,sensors,trip"
+                    )
+                }
             }
             System.out.println("CI_DIAG windowFlag: first settings write completed")
             val recreatedScope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)

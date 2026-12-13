@@ -347,11 +347,6 @@ fun CockpitRoot(viewModel: CockpitViewModel) {
         }
     }
 
-    val apkPickerLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.OpenDocument()
-    ) { uri ->
-        if (uri != null) viewModel.installApkFromUri(uri)
-    }
     val centralBackupCreateLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.CreateDocument("application/octet-stream")
     ) { uri ->

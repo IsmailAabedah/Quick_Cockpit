@@ -1108,7 +1108,9 @@ private fun NavigationTripHomeTile(
                     verticalArrangement = Arrangement.SpaceBetween
                 ) {
                     Column(
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("dashboard_nav_section"),
                         verticalArrangement = Arrangement.spacedBy(sectionSpacing)
                     ) {
             CockpitSectionHeader(
@@ -1315,7 +1317,9 @@ private fun UltraCompactNavigationTripContent(
         verticalArrangement = Arrangement.SpaceBetween
     ) {
         Column(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier
+                .fillMaxWidth()
+                .testTag("dashboard_nav_section"),
             verticalArrangement = Arrangement.spacedBy(2.dp)
         ) {
         Row(

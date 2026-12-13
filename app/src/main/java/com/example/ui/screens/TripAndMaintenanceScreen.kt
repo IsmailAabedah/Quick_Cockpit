@@ -129,6 +129,7 @@ fun TripAndMaintenanceScreen(
     onArmZeroToHundred: () -> Unit,
     onCancelZeroToHundred: () -> Unit,
     onClearTrips: () -> Unit,
+    onDeleteTrip: (Long) -> Unit,
     onAddFuelLog: (Double, Double?, Double, Boolean, String) -> Unit,
     onUpdateFuelLogFullTank: (Long, Boolean) -> Unit,
     onDeleteFuelLog: (Long) -> Unit,
@@ -201,7 +202,8 @@ fun TripAndMaintenanceScreen(
                     onResetTrip = onResetTrip,
                     onArmZeroToHundred = onArmZeroToHundred,
                     onCancelZeroToHundred = onCancelZeroToHundred,
-                    onClearTrips = onClearTrips
+                    onClearTrips = onClearTrips,
+                    onDeleteTrip = onDeleteTrip
                 )
                 1 -> FuelLogTab(
                     currentOdoKm = currentOdoKm,
@@ -271,13 +273,15 @@ private fun TripsTab(
     onResetTrip: () -> Unit,
     onArmZeroToHundred: () -> Unit,
     onCancelZeroToHundred: () -> Unit,
-    onClearTrips: () -> Unit
+    onClearTrips: () -> Unit,
+    onDeleteTrip: (Long) -> Unit
 ) {
     val lang = settings.language
     val metrics = LocalCockpitMetrics.current
     val compact = metrics.isCompactHeadUnit
     val primary = MaterialTheme.colorScheme.primary
     var showClearHistoryDialog by remember { mutableStateOf(false) }
+    var tripPendingDelete by remember { mutableStateOf<TripEntity?>(null) }
 
     Row(modifier = Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(metrics.sectionGap)) {
         CockpitGlassCard(
@@ -478,12 +482,84 @@ private fun TripsTab(
                                     style = MaterialTheme.typography.labelMedium
                                 )
                             }
+                            if (!trip.isActive) {
+                                IconButton(
+                                    onClick = { tripPendingDelete = trip },
+                                    modifier = Modifier.size(36.dp).testTag("trip_delete_${trip.id}")
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Filled.Delete,
+                                        contentDescription = when (lang) {
+                                            AppLanguage.AR -> "حذف هذه الرحلة"
+                                            AppLanguage.EN -> "Delete this trip"
+                                            AppLanguage.FA -> "حذف این سفر"
+                                        },
+                                        tint = MaterialTheme.colorScheme.error,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                }
+                            }
                         }
                     }
                 }
             }
         }
     }
+    tripPendingDelete?.let { trip ->
+        val tripDate = NumeralFormatter.formatDate(
+            trip.startTimeMs,
+            settings.calendarType,
+            settings.language,
+            settings.numeralStyle
+        )
+        val tripDistance = NumeralFormatter.formatDigits(
+            String.format(Locale.US, "%.1f km", trip.distanceKm),
+            settings.numeralStyle
+        )
+        AlertDialog(
+            modifier = Modifier.testTag("trip_delete_dialog"),
+            onDismissRequest = { tripPendingDelete = null },
+            title = {
+                Text(when (lang) {
+                    AppLanguage.AR -> "حذف الرحلة؟"
+                    AppLanguage.EN -> "Delete trip?"
+                    AppLanguage.FA -> "حذف سفر؟"
+                })
+            },
+            text = {
+                Text(when (lang) {
+                    AppLanguage.AR -> "هل تريد حذف رحلة $tripDate؟ المسافة المسجلة: $tripDistance. لا يمكن التراجع عن هذا الإجراء."
+                    AppLanguage.EN -> "Delete the trip from $tripDate? Recorded distance: $tripDistance. This action cannot be undone."
+                    AppLanguage.FA -> "سفر مورخ $tripDate حذف شود؟ مسافت ثبت‌شده: $tripDistance. این عملیات قابل بازگشت نیست."
+                })
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        val tripId = trip.id
+                        tripPendingDelete = null
+                        onDeleteTrip(tripId)
+                    },
+                    modifier = Modifier.testTag("trip_delete_confirm")
+                ) {
+                    Text(when (lang) {
+                        AppLanguage.AR -> "حذف"
+                        AppLanguage.EN -> "Delete"
+                        AppLanguage.FA -> "حذف"
+                    })
+                }
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = { tripPendingDelete = null },
+                    modifier = Modifier.testTag("trip_delete_cancel")
+                ) {
+                    Text(strings.cancelPreview)
+                }
+            }
+        )
+    }
+
     if (showClearHistoryDialog) {
         AlertDialog(
             onDismissRequest = { showClearHistoryDialog = false },

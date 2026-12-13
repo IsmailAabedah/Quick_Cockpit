@@ -134,7 +134,7 @@ class QuickCockpitApplication : Application() {
             database.tripDao(),
             database.fuelLogDao(),
             appScope,
-            onTripEnded = { backupScheduler.scheduleAfterImportantChange(backupSettingsStore) }
+            onTripDataChanged = { backupScheduler.scheduleAfterImportantChange(backupSettingsStore) }
         )
     }
     val notificationEventRepository by lazy {

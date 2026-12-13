@@ -25,6 +25,9 @@ interface TripDao {
     @Update
     suspend fun update(trip: TripEntity)
 
+    @Query("DELETE FROM trips WHERE id = :id AND isActive = 0")
+    suspend fun deleteCompletedById(id: Long): Int
+
     @Query("DELETE FROM trips")
     suspend fun deleteAll()
 }

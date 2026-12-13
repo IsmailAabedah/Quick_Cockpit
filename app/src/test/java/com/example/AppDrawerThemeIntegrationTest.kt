@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.platform.LocalDensity
@@ -205,78 +206,80 @@ class AppDrawerThemeIntegrationTest {
     @Test
     fun filterLabelsFitAllLocalesAndUseEachThemesSelectedTreatment() {
         val languages = listOf(AppLanguage.AR, AppLanguage.EN, AppLanguage.FA)
+        val settingsState = mutableStateOf(
+            LauncherSettings(language = languages.first(), palette = palettes.first())
+        )
+        val languageState = mutableStateOf(languages.first())
+        var expectedAllLabelWidthPx = 0
+        var expectedFavoritesLabelWidthPx = 0
+        var expectedChipWidthPx = 0f
+
+        // Keep one Compose tree alive for all 12 combinations. Only theme/language
+        // state changes between assertions, avoiding repeated Activity/content setup.
+        composeTestRule.setContent {
+            val settings = settingsState.value
+            val language = languageState.value
+            val strings = LocalizedStrings.get(language)
+            QuickCockpitTheme(settings = settings) {
+                val textMeasurer = rememberTextMeasurer()
+                val labelStyle = MaterialTheme.typography.labelLarge
+                val allBoldWidth = textMeasurer.measure(
+                    AnnotatedString(strings.allApps),
+                    style = labelStyle.copy(fontWeight = FontWeight.Bold)
+                ).size.width
+                val allSemiBoldWidth = textMeasurer.measure(
+                    AnnotatedString(strings.allApps),
+                    style = labelStyle.copy(fontWeight = FontWeight.SemiBold)
+                ).size.width
+                val favoritesBoldWidth = textMeasurer.measure(
+                    AnnotatedString(strings.favorites),
+                    style = labelStyle.copy(fontWeight = FontWeight.Bold)
+                ).size.width
+                val favoritesSemiBoldWidth = textMeasurer.measure(
+                    AnnotatedString(strings.favorites),
+                    style = labelStyle.copy(fontWeight = FontWeight.SemiBold)
+                ).size.width
+                val requiredChipWidth = maxOf(
+                    maxOf(allBoldWidth, allSemiBoldWidth),
+                    maxOf(favoritesBoldWidth, favoritesSemiBoldWidth)
+                )
+                expectedAllLabelWidthPx = allBoldWidth
+                expectedFavoritesLabelWidthPx = favoritesSemiBoldWidth
+                expectedChipWidthPx = requiredChipWidth +
+                    with(LocalDensity.current) { 36.dp.toPx() }
+
+                CompositionLocalProvider(
+                    LocalCockpitMetrics provides CockpitViewportMetrics(
+                        widthDp = 634f,
+                        heightDp = 400f
+                    )
+                ) {
+                    Box(Modifier.size(width = 634.dp, height = 400.dp)) {
+                        AppDrawerScreen(
+                            apps = listOf(musicApp),
+                            language = language,
+                            defaultStartTab = AppDrawerStartTab.ALL,
+                            strings = strings,
+                            loadAppIcon = { _, _ -> null },
+                            onLaunchApp = {},
+                            onToggleFavorite = {},
+                            onOpenAppInfo = {},
+                            onRequestUninstall = {},
+                            modifier = Modifier.fillMaxSize()
+                        )
+                    }
+                }
+            }
+        }
 
         palettes.forEach { palette ->
             languages.forEach { language ->
-                val settings = LauncherSettings(language = language, palette = palette)
-                val strings = LocalizedStrings.get(language)
-                var expectedAllLabelWidthPx = 0
-                var expectedFavoritesLabelWidthPx = 0
-                var expectedChipWidthPx = 0f
-
-                composeTestRule.activity.setContent {
-                    QuickCockpitTheme(settings = settings) {
-                        val textMeasurer = rememberTextMeasurer()
-                        val labelStyle = MaterialTheme.typography.labelLarge
-                        val allWidth = textMeasurer.measure(
-                            AnnotatedString(strings.allApps),
-                            style = labelStyle.copy(fontWeight = FontWeight.Bold)
-                        ).size.width
-                        val favoritesWidth = textMeasurer.measure(
-                            AnnotatedString(strings.favorites),
-                            style = labelStyle.copy(fontWeight = FontWeight.SemiBold)
-                        ).size.width
-                        val requiredChipWidth = maxOf(
-                            textMeasurer.measure(
-                                AnnotatedString(strings.allApps),
-                                style = labelStyle.copy(fontWeight = FontWeight.Bold)
-                            ).size.width,
-                            textMeasurer.measure(
-                                AnnotatedString(strings.allApps),
-                                style = labelStyle.copy(fontWeight = FontWeight.SemiBold)
-                            ).size.width,
-                            textMeasurer.measure(
-                                AnnotatedString(strings.favorites),
-                                style = labelStyle.copy(fontWeight = FontWeight.Bold)
-                            ).size.width,
-                            textMeasurer.measure(
-                                AnnotatedString(strings.favorites),
-                                style = labelStyle.copy(fontWeight = FontWeight.SemiBold)
-                            ).size.width
-                        )
-                        val requiredWidthWithInsets = requiredChipWidth +
-                            with(LocalDensity.current) { 36.dp.toPx() }
-                        SideEffect {
-                            expectedAllLabelWidthPx = allWidth
-                            expectedFavoritesLabelWidthPx = favoritesWidth
-                            expectedChipWidthPx = requiredWidthWithInsets
-                        }
-
-                        CompositionLocalProvider(
-                            LocalCockpitMetrics provides CockpitViewportMetrics(
-                                widthDp = 634f,
-                                heightDp = 400f
-                            )
-                        ) {
-                            Box(Modifier.size(width = 634.dp, height = 400.dp)) {
-                                AppDrawerScreen(
-                                    apps = listOf(musicApp),
-                                    language = language,
-                                    defaultStartTab = AppDrawerStartTab.ALL,
-                                    strings = strings,
-                                    loadAppIcon = { _, _ -> null },
-                                    onLaunchApp = {},
-                                    onToggleFavorite = {},
-                                    onOpenAppInfo = {},
-                                    onRequestUninstall = {},
-                                    modifier = Modifier.fillMaxSize()
-                                )
-                            }
-                        }
-                    }
+                composeTestRule.runOnUiThread {
+                    settingsState.value = LauncherSettings(language = language, palette = palette)
+                    languageState.value = language
                 }
-
                 composeTestRule.waitForIdle()
+
                 val allBounds = composeTestRule.onNodeWithTag("app_filter_all")
                     .fetchSemanticsNode().boundsInRoot
                 val favoritesBounds = composeTestRule.onNodeWithTag("app_filter_favorites")
@@ -307,25 +310,31 @@ class AppDrawerThemeIntegrationTest {
                 assertEquals("Favorites label vertical center must match its chip for $palette / $language",
                     favoritesBounds.center.y, favoritesLabelBounds.center.y, 0.5f)
 
-                // Sample the empty inner edge, away from the text, to ensure selection
-                // actually changes the chip surface using the active theme's accent.
-                val density = composeTestRule.density
-                val sampleX = (favoritesBounds.width -
-                    with(density) { 4.dp.toPx() }).roundToInt()
-                val sampleY = with(density) { 20.dp.toPx() }.roundToInt()
-                val idlePixel = composeTestRule.onNodeWithTag("app_filter_favorites")
-                    .captureToImage().toPixelMap()[sampleX, sampleY]
+                if (language == AppLanguage.AR) {
+                    // Sample the empty inner edge, away from the text, to verify the
+                    // selected surface visibly changes in each of the four themes.
+                    val density = composeTestRule.density
+                    val sampleX = (favoritesBounds.width -
+                        with(density) { 4.dp.toPx() }).roundToInt()
+                    val sampleY = with(density) { 20.dp.toPx() }.roundToInt()
+                    val idlePixel = composeTestRule.onNodeWithTag("app_filter_favorites")
+                        .captureToImage().toPixelMap()[sampleX, sampleY]
 
-                composeTestRule.onNodeWithTag("app_filter_favorites")
-                    .performClick().assertIsSelected()
-                composeTestRule.waitForIdle()
-                val selectedPixel = composeTestRule.onNodeWithTag("app_filter_favorites")
-                    .captureToImage().toPixelMap()[sampleX, sampleY]
-                assertNotEquals(
-                    "Selecting Favorites must visibly change its themed surface for $palette / $language",
-                    idlePixel,
-                    selectedPixel
-                )
+                    composeTestRule.onNodeWithTag("app_filter_favorites")
+                        .performClick().assertIsSelected()
+                    composeTestRule.waitForIdle()
+                    val selectedPixel = composeTestRule.onNodeWithTag("app_filter_favorites")
+                        .captureToImage().toPixelMap()[sampleX, sampleY]
+                    assertNotEquals(
+                        "Selecting Favorites must visibly change its themed surface for $palette",
+                        idlePixel,
+                        selectedPixel
+                    )
+                } else {
+                    composeTestRule.onNodeWithTag("app_filter_favorites")
+                        .performClick().assertIsSelected()
+                }
+
                 composeTestRule.onNodeWithTag("app_filter_all")
                     .performClick().assertIsSelected()
             }

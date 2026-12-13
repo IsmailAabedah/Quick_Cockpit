@@ -245,17 +245,21 @@ class PhoneScreenThemeIntegrationTest {
                     .fetchSemanticsNode().boundsInRoot
                 val libraryPanelBounds = composeTestRule.onNodeWithTag("phone_library_panel")
                     .fetchSemanticsNode().boundsInRoot
-                val measuredTags = listOf(
-                    "phone_active_call_bar",
-                    "phone_number_display",
-                    "phone_dial_options_button",
-                    "phone_key_0_0",
-                    "phone_key_1_0",
-                    "phone_key_2_0",
-                    "phone_key_3_0",
-                    "phone_dial_button",
-                    "phone_redial_button"
-                )
+                val measuredTags = buildList {
+                    if (activeCall) add("phone_active_call_bar")
+                    addAll(
+                        listOf(
+                            "phone_number_display",
+                            "phone_dial_options_button",
+                            "phone_key_0_0",
+                            "phone_key_1_0",
+                            "phone_key_2_0",
+                            "phone_key_3_0",
+                            "phone_dial_button",
+                            "phone_redial_button"
+                        )
+                    )
+                }
                 val measuredBounds = measuredTags.joinToString("; ") { measuredTag ->
                     val bounds = composeTestRule.onNodeWithTag(measuredTag)
                         .fetchSemanticsNode().boundsInRoot

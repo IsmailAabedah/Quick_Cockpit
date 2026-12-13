@@ -65,6 +65,9 @@ class CockpitAccessibilityService : AccessibilityService() {
         var instance: CockpitAccessibilityService? = null
             private set
 
+        private val _connectionState = MutableStateFlow(false)
+        val connectionState = _connectionState.asStateFlow()
+
         /**
          * Checks the persisted Android accessibility setting, not just the current binding.
          * A service can be enabled but temporarily not connected while Android is starting it.
@@ -83,13 +86,28 @@ class CockpitAccessibilityService : AccessibilityService() {
             }
         }
 
-        /** Returns false when the system service is not currently connected. */
-        fun performBack(): Boolean = instance?.triggerBack() == true
+        /** Returns false when the system service is not currently connected or rejects Back. */
+        fun performBack(): Boolean = runCatching {
+            instance?.triggerBack() == true
+        }.getOrDefault(false)
+
+        private fun clearConnection(service: CockpitAccessibilityService) {
+            if (instance === service) {
+                instance = null
+                _connectionState.value = false
+            }
+        }
     }
 
     override fun onServiceConnected() {
         super.onServiceConnected()
         instance = this
+        _connectionState.value = true
+    }
+
+    override fun onUnbind(intent: Intent?): Boolean {
+        clearConnection(this)
+        return super.onUnbind(intent)
     }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
@@ -126,7 +144,7 @@ class CockpitAccessibilityService : AccessibilityService() {
     override fun onInterrupt() {}
 
     override fun onDestroy() {
-        instance = null
+        clearConnection(this)
         super.onDestroy()
     }
 

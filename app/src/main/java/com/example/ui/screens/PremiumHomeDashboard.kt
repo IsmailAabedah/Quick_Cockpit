@@ -1104,9 +1104,13 @@ private fun NavigationTripHomeTile(
                 )
             } else {
                 Column(
-            modifier = Modifier.fillMaxSize().testTag("dashboard_nav_trip_tile"),
-            verticalArrangement = Arrangement.spacedBy(sectionSpacing)
-        ) {
+                    modifier = Modifier.fillMaxSize().testTag("dashboard_nav_trip_tile"),
+                    verticalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Column(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalArrangement = Arrangement.spacedBy(sectionSpacing)
+                    ) {
             CockpitSectionHeader(
                 title = when (settings.language) {
                     AppLanguage.AR -> "الملاحة والرحلة"
@@ -1206,37 +1210,8 @@ private fun NavigationTripHomeTile(
                     )
                 }
             }
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .testTag("dashboard_nav_trip_divider")
-            ) {
-                when (profile) {
-                    CockpitDesignProfile.CHAMPAGNE_TITANIUM,
-                    CockpitDesignProfile.DAYLIGHT_SILVER -> CockpitSeparator()
-                    CockpitDesignProfile.MIDNIGHT_LUXURY,
-                    CockpitDesignProfile.OBSIDIAN_SPORT -> Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(1.dp)
-                            .background(
-                                Brush.horizontalGradient(
-                                    colors = listOf(
-                                        Color.Transparent,
-                                        MaterialTheme.colorScheme.secondary.copy(
-                                            alpha = if (profile == CockpitDesignProfile.OBSIDIAN_SPORT) 0.72f else 0.58f
-                                        ),
-                                        MaterialTheme.colorScheme.onSurface.copy(alpha = 0.14f),
-                                        MaterialTheme.colorScheme.secondary.copy(
-                                            alpha = if (profile == CockpitDesignProfile.OBSIDIAN_SPORT) 0.72f else 0.58f
-                                        ),
-                                        Color.Transparent
-                                    )
-                                )
-                            )
-                    )
-                }
-            }
+                    }
+                    NavigationTripDivider(profile)
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -1284,6 +1259,42 @@ private fun NavigationTripHomeTile(
 }
 
 @Composable
+private fun NavigationTripDivider(profile: CockpitDesignProfile) {
+    when (profile) {
+        CockpitDesignProfile.CHAMPAGNE_TITANIUM,
+        CockpitDesignProfile.DAYLIGHT_SILVER -> {
+            CockpitSeparator(
+                modifier = Modifier.testTag("dashboard_nav_trip_divider")
+            )
+        }
+        CockpitDesignProfile.MIDNIGHT_LUXURY,
+        CockpitDesignProfile.OBSIDIAN_SPORT -> {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(1.dp)
+                    .testTag("dashboard_nav_trip_divider")
+                    .background(
+                        Brush.horizontalGradient(
+                            colors = listOf(
+                                Color.Transparent,
+                                MaterialTheme.colorScheme.secondary.copy(
+                                    alpha = if (profile == CockpitDesignProfile.OBSIDIAN_SPORT) 0.72f else 0.58f
+                                ),
+                                MaterialTheme.colorScheme.onSurface.copy(alpha = 0.14f),
+                                MaterialTheme.colorScheme.secondary.copy(
+                                    alpha = if (profile == CockpitDesignProfile.OBSIDIAN_SPORT) 0.72f else 0.58f
+                                ),
+                                Color.Transparent
+                            )
+                        )
+                    )
+            )
+        }
+    }
+}
+
+@Composable
 private fun UltraCompactNavigationTripContent(
     trip: LiveTripMetrics,
     tripTimeValue: String,
@@ -1298,10 +1309,15 @@ private fun UltraCompactNavigationTripContent(
     onLaunchNav: () -> Unit,
     onNavigate: (CockpitRoute) -> Unit
 ) {
+    val profile = LocalCockpitThemeSpec.current.designProfile
     Column(
         modifier = Modifier.fillMaxSize().testTag("dashboard_nav_trip_tile"),
         verticalArrangement = Arrangement.SpaceBetween
     ) {
+        Column(
+            modifier = Modifier.fillMaxWidth(),
+            verticalArrangement = Arrangement.spacedBy(2.dp)
+        ) {
         Row(
             modifier = Modifier.fillMaxWidth().height(14.dp)
                 .testTag("dashboard_nav_trip_ultra_compact_content"),
@@ -1422,6 +1438,8 @@ private fun UltraCompactNavigationTripContent(
                 )
             }
         }
+        }
+        NavigationTripDivider(profile)
         Row(
             modifier = Modifier
                 .fillMaxWidth()

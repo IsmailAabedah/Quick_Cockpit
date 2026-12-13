@@ -519,7 +519,7 @@ class DashboardThemeIntegrationTest {
                             .testTag("dashboard_alert_test_root")
                     ) {
                         Column(
-                            modifier = Modifier.fillMaxSize().padding(vertical = 4.dp),
+                            modifier = Modifier.fillMaxSize().padding(horizontal = 6.dp, vertical = 4.dp),
                             verticalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
                             Spacer(Modifier.fillMaxWidth().height(44.dp))
@@ -529,7 +529,7 @@ class DashboardThemeIntegrationTest {
                                     .testTag("dashboard_test_global_alert_banner")
                             )
                             CockpitPageViewport(
-                                modifier = Modifier.weight(1f).fillMaxWidth()
+                                modifier = Modifier.weight(1f).fillMaxWidth().testTag("dashboard_test_alert_page_viewport")
                             ) {
                                 Row(
                                     modifier = Modifier.fillMaxSize(),
@@ -575,6 +575,10 @@ class DashboardThemeIntegrationTest {
             composeTestRule.onNodeWithTag("dashboard_nav_launch_subtitle").assertIsDisplayed()
             composeTestRule.onNodeWithTag("dashboard_trip_metrics_row").assertIsDisplayed()
 
+
+            val pageBounds = composeTestRule.onNodeWithTag("dashboard_test_alert_page_viewport")
+                .fetchSemanticsNode().boundsInRoot
+
             val navigationRowBounds = composeTestRule.onNodeWithTag("dashboard_nav_launch_row")
                 .fetchSemanticsNode().boundsInRoot
             listOf("dashboard_nav_app_label", "dashboard_nav_launch_subtitle").forEach { tag ->
@@ -582,7 +586,9 @@ class DashboardThemeIntegrationTest {
                 assertTrue(
                     "$tag must remain fully visible inside the navigation launch row for $palette",
                     bounds.top >= navigationRowBounds.top - 1f &&
-                        bounds.bottom <= navigationRowBounds.bottom + 1f
+                        bounds.bottom <= navigationRowBounds.bottom + 1f &&
+                        bounds.top >= pageBounds.top - 1f &&
+                        bounds.bottom <= pageBounds.bottom + 1f
                 )
             }
 
@@ -600,7 +606,9 @@ class DashboardThemeIntegrationTest {
                 assertTrue(
                     "$tag must remain fully visible inside the trip metric row for $palette",
                     bounds.top >= metricsRowBounds.top - 1f &&
-                        bounds.bottom <= metricsRowBounds.bottom + 1f
+                        bounds.bottom <= metricsRowBounds.bottom + 1f &&
+                        bounds.top >= pageBounds.top - 1f &&
+                        bounds.bottom <= pageBounds.bottom + 1f
                 )
             }
 

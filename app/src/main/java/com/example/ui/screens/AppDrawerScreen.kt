@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Delete
@@ -127,24 +128,36 @@ fun AppDrawerScreen(
                     )
                 }
             }
+            // Keep the flexible breathing zone beside the shortened search field,
+            // so the two filters stay grouped with the view switch at the far left.
+            Box(
+                modifier = Modifier
+                    .weight(0.16f)
+                    .height(40.dp)
+                    .testTag("app_search_filter_gap")
+            )
             FilterChip(
                 selected = selectedFilter == "ALL",
                 onClick = { selectedFilter = "ALL" },
                 label = { Text(strings.allApps, maxLines = 1) },
-                modifier = Modifier.testTag("app_filter_all")
+                modifier = Modifier
+                    .width(96.dp)
+                    .height(40.dp)
+                    .testTag("app_filter_all")
             )
             FilterChip(
                 selected = selectedFilter == "FAV",
                 onClick = { selectedFilter = "FAV" },
                 label = { Text(strings.favorites, maxLines = 1) },
-                modifier = Modifier.testTag("app_filter_favorites")
+                modifier = Modifier
+                    .width(96.dp)
+                    .height(40.dp)
+                    .testTag("app_filter_favorites")
             )
-            // Reserve a flexible breathing zone between the filters and the view switch.
-            // This simultaneously keeps the filters away from the far-left control and
-            // gives the search field a more balanced, intentionally shorter width.
+            // A short fixed gap prevents the filter chips from touching the view toggle.
             Box(
                 modifier = Modifier
-                    .weight(0.16f)
+                    .width(4.dp)
                     .height(40.dp)
                     .testTag("app_filter_view_gap")
             )

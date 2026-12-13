@@ -30,6 +30,7 @@ import com.example.ui.screens.NavigationAppsSection
 import com.example.ui.strings.LocalizedStrings
 import com.example.ui.theme.QuickCockpitTheme
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -107,7 +108,29 @@ class AppDrawerThemeIntegrationTest {
             composeTestRule.onNodeWithTag("app_filter_all").assertIsDisplayed().assertIsSelected()
             composeTestRule.onNodeWithTag("app_filter_favorites").assertIsDisplayed()
             composeTestRule.onNodeWithTag("app_view_toggle").assertIsDisplayed()
+            composeTestRule.onNodeWithTag("app_search_filter_gap").assertIsDisplayed()
             composeTestRule.onNodeWithTag("app_filter_view_gap").assertIsDisplayed()
+
+            val allFilterBounds = composeTestRule.onNodeWithTag("app_filter_all")
+                .fetchSemanticsNode().boundsInRoot
+            val favoritesFilterBounds = composeTestRule.onNodeWithTag("app_filter_favorites")
+                .fetchSemanticsNode().boundsInRoot
+            val viewToggleBounds = composeTestRule.onNodeWithTag("app_view_toggle")
+                .fetchSemanticsNode().boundsInRoot
+            assertEquals(
+                "All and Favorites filters must have identical widths for $palette",
+                allFilterBounds.width,
+                favoritesFilterBounds.width,
+                0.5f
+            )
+            val filterToViewGap = maxOf(favoritesFilterBounds.left, viewToggleBounds.left) -
+                minOf(favoritesFilterBounds.right, viewToggleBounds.right)
+            assertTrue(
+                "Filters must sit close to, but not touch, the view toggle for $palette",
+                filterToViewGap in with(composeTestRule.density) {
+                    12.dp.toPx()..24.dp.toPx()
+                }
+            )
             assertEquals(0, composeTestRule.onAllNodesWithTag("app_filter_recent").fetchSemanticsNodes().size)
             assertEquals(0, composeTestRule.onAllNodesWithTag("app_more_tools_button").fetchSemanticsNodes().size)
             composeTestRule.onNodeWithTag("app_grid_item", useUnmergedTree = true).assertIsDisplayed()

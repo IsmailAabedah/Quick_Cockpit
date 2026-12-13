@@ -4,10 +4,14 @@ import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
@@ -173,7 +177,7 @@ class PhoneScreenThemeIntegrationTest {
                             .testTag("phone_alert_test_root")
                     ) {
                         Column(
-                            modifier = Modifier.fillMaxSize(),
+                            modifier = Modifier.fillMaxSize().padding(horizontal = 6.dp, vertical = 4.dp),
                             verticalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
                             Spacer(Modifier.fillMaxWidth().height(44.dp))
@@ -185,7 +189,12 @@ class PhoneScreenThemeIntegrationTest {
                             CockpitPageViewport(
                                 modifier = Modifier.weight(1f).fillMaxWidth()
                             ) {
-                                PhoneScreen(
+                                Row(
+                                    modifier = Modifier.fillMaxSize(),
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    Spacer(Modifier.width(54.dp).fillMaxHeight())
+                                    PhoneScreen(
                                     mediaState = MediaState(),
                                     probeSummary = probe,
                                     favorites = emptyList(),
@@ -204,8 +213,9 @@ class PhoneScreenThemeIntegrationTest {
                                     onUpdateFavorite = { _, _, _ -> },
                                     onDeleteFavorite = {},
                                     onRefreshPhoneData = {},
-                                    modifier = Modifier.fillMaxSize()
+                                    modifier = Modifier.weight(1f).fillMaxHeight()
                                 )
+                                }
                             }
                         }
                     }

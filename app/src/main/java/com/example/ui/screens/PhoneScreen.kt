@@ -344,7 +344,7 @@ fun PhoneScreen(
 
         Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(if (alertReducedViewport) 5.dp else 7.dp)) {
             Surface(
-                Modifier.weight(1.02f).fillMaxHeight(),
+                Modifier.weight(1.02f).fillMaxHeight().testTag("phone_dialpad_panel"),
                 shape = MaterialTheme.shapes.large,
                 color = MaterialTheme.colorScheme.surface.copy(alpha = 0.95f),
                 tonalElevation = 1.dp
@@ -527,7 +527,7 @@ fun PhoneScreen(
             }
 
             Surface(
-                Modifier.weight(1.28f).fillMaxHeight(),
+                Modifier.weight(1.28f).fillMaxHeight().testTag("phone_library_panel"),
                 shape = MaterialTheme.shapes.large,
                 color = MaterialTheme.colorScheme.surface.copy(alpha = 0.95f),
                 tonalElevation = 1.dp

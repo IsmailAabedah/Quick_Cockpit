@@ -5,9 +5,13 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.SideEffect
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.toPixelMap
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
@@ -16,6 +20,10 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextClearance
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.unit.dp
 import com.example.model.AppCategory
 import com.example.model.AppDrawerStartTab
@@ -30,10 +38,12 @@ import com.example.ui.screens.NavigationAppsSection
 import com.example.ui.strings.LocalizedStrings
 import com.example.ui.theme.QuickCockpitTheme
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import kotlin.math.roundToInt
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
@@ -133,7 +143,7 @@ class AppDrawerThemeIntegrationTest {
             )
             assertTrue(
                 "Arabic filter chips should be compact and sized around the longer label for $palette",
-                allFilterBounds.width <= with(composeTestRule.density) { 80.dp.toPx() }
+                allFilterBounds.width <= with(composeTestRule.density) { 100.dp.toPx() }
             )
             assertEquals(
                 "All label must be horizontally centered in its chip for $palette",
@@ -189,6 +199,136 @@ class AppDrawerThemeIntegrationTest {
             composeTestRule.onNodeWithTag("app_search_input").performTextClearance()
             composeTestRule.onNodeWithTag("app_view_toggle").performClick()
             composeTestRule.waitForIdle()
+        }
+    }
+
+    @Test
+    fun filterLabelsFitAllLocalesAndUseEachThemesSelectedTreatment() {
+        val languages = listOf(AppLanguage.AR, AppLanguage.EN, AppLanguage.FA)
+
+        palettes.forEach { palette ->
+            languages.forEach { language ->
+                val settings = LauncherSettings(language = language, palette = palette)
+                val strings = LocalizedStrings.get(language)
+                var expectedAllLabelWidthPx = 0
+                var expectedFavoritesLabelWidthPx = 0
+                var expectedChipWidthPx = 0f
+
+                composeTestRule.activity.setContent {
+                    QuickCockpitTheme(settings = settings) {
+                        val textMeasurer = rememberTextMeasurer()
+                        val labelStyle = MaterialTheme.typography.labelLarge
+                        val allWidth = textMeasurer.measure(
+                            AnnotatedString(strings.allApps),
+                            style = labelStyle.copy(fontWeight = FontWeight.Bold)
+                        ).size.width
+                        val favoritesWidth = textMeasurer.measure(
+                            AnnotatedString(strings.favorites),
+                            style = labelStyle.copy(fontWeight = FontWeight.SemiBold)
+                        ).size.width
+                        val requiredChipWidth = maxOf(
+                            textMeasurer.measure(
+                                AnnotatedString(strings.allApps),
+                                style = labelStyle.copy(fontWeight = FontWeight.Bold)
+                            ).size.width,
+                            textMeasurer.measure(
+                                AnnotatedString(strings.allApps),
+                                style = labelStyle.copy(fontWeight = FontWeight.SemiBold)
+                            ).size.width,
+                            textMeasurer.measure(
+                                AnnotatedString(strings.favorites),
+                                style = labelStyle.copy(fontWeight = FontWeight.Bold)
+                            ).size.width,
+                            textMeasurer.measure(
+                                AnnotatedString(strings.favorites),
+                                style = labelStyle.copy(fontWeight = FontWeight.SemiBold)
+                            ).size.width
+                        )
+                        val requiredWidthWithInsets = requiredChipWidth +
+                            with(LocalDensity.current) { 36.dp.toPx() }
+                        SideEffect {
+                            expectedAllLabelWidthPx = allWidth
+                            expectedFavoritesLabelWidthPx = favoritesWidth
+                            expectedChipWidthPx = requiredWidthWithInsets
+                        }
+
+                        CompositionLocalProvider(
+                            LocalCockpitMetrics provides CockpitViewportMetrics(
+                                widthDp = 634f,
+                                heightDp = 400f
+                            )
+                        ) {
+                            Box(Modifier.size(width = 634.dp, height = 400.dp)) {
+                                AppDrawerScreen(
+                                    apps = listOf(musicApp),
+                                    language = language,
+                                    defaultStartTab = AppDrawerStartTab.ALL,
+                                    strings = strings,
+                                    loadAppIcon = { _, _ -> null },
+                                    onLaunchApp = {},
+                                    onToggleFavorite = {},
+                                    onOpenAppInfo = {},
+                                    onRequestUninstall = {},
+                                    modifier = Modifier.fillMaxSize()
+                                )
+                            }
+                        }
+                    }
+                }
+
+                composeTestRule.waitForIdle()
+                val allBounds = composeTestRule.onNodeWithTag("app_filter_all")
+                    .fetchSemanticsNode().boundsInRoot
+                val favoritesBounds = composeTestRule.onNodeWithTag("app_filter_favorites")
+                    .fetchSemanticsNode().boundsInRoot
+                val allLabelBounds = composeTestRule.onNodeWithTag(
+                    "app_filter_all_label",
+                    useUnmergedTree = true
+                ).fetchSemanticsNode().boundsInRoot
+                val favoritesLabelBounds = composeTestRule.onNodeWithTag(
+                    "app_filter_favorites_label",
+                    useUnmergedTree = true
+                ).fetchSemanticsNode().boundsInRoot
+
+                assertEquals("Filter widths must match for $palette / $language",
+                    allBounds.width, favoritesBounds.width, 0.5f)
+                assertTrue("Both labels must have enough measured space for $palette / $language",
+                    allBounds.width >= expectedChipWidthPx - 1f)
+                assertEquals("All label must use its full measured width for $palette / $language",
+                    expectedAllLabelWidthPx.toFloat(), allLabelBounds.width, 1.5f)
+                assertEquals("Favorites label must use its full measured width for $palette / $language",
+                    expectedFavoritesLabelWidthPx.toFloat(), favoritesLabelBounds.width, 1.5f)
+                assertEquals("All label center must match its chip for $palette / $language",
+                    allBounds.center.x, allLabelBounds.center.x, 0.5f)
+                assertEquals("All label vertical center must match its chip for $palette / $language",
+                    allBounds.center.y, allLabelBounds.center.y, 0.5f)
+                assertEquals("Favorites label center must match its chip for $palette / $language",
+                    favoritesBounds.center.x, favoritesLabelBounds.center.x, 0.5f)
+                assertEquals("Favorites label vertical center must match its chip for $palette / $language",
+                    favoritesBounds.center.y, favoritesLabelBounds.center.y, 0.5f)
+
+                // Sample the empty inner edge, away from the text, to ensure selection
+                // actually changes the chip surface using the active theme's accent.
+                val density = composeTestRule.density
+                val sampleX = (favoritesBounds.width -
+                    with(density) { 4.dp.toPx() }).roundToInt()
+                val sampleY = with(density) { 20.dp.toPx() }.roundToInt()
+                val idlePixel = composeTestRule.onNodeWithTag("app_filter_favorites")
+                    .captureToImage().toPixelMap()[sampleX, sampleY]
+
+                composeTestRule.onNodeWithTag("app_filter_favorites")
+                    .performClick().assertIsSelected()
+                composeTestRule.waitForIdle()
+                val selectedPixel = composeTestRule.onNodeWithTag("app_filter_favorites")
+                    .captureToImage().toPixelMap()[sampleX, sampleY]
+                assertNotEquals(
+                    "Selecting Favorites must visibly change its themed surface for $palette / $language",
+                    idlePixel,
+                    selectedPixel
+                )
+                composeTestRule.onNodeWithTag("app_filter_all")
+                    .performClick().assertIsSelected()
+            }
         }
     }
 

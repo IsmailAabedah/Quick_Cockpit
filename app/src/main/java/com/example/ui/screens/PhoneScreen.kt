@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.requiredHeight
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
@@ -244,15 +245,15 @@ fun PhoneScreen(
         else -> 42.dp
     }
     val dialKeyHeight = when {
-        activeCallAlertViewport -> 28.dp
+        activeCallAlertViewport -> 26.dp
         alertReducedViewport -> 30.dp
         compactViewport -> 31.dp
         else -> 32.dp
     }
-    val callActionHeight = if (activeCallAlertViewport) 34.dp else 36.dp
+    val callActionHeight = if (activeCallAlertViewport) 32.dp else 36.dp
     // Active-call tools use less vertical chrome only when the alert has already
     // reduced the viewport; this returns room to the full dial keypad below.
-    val activeCallActionHeight = if (activeCallAlertViewport) 30.dp else 40.dp
+    val activeCallActionHeight = if (activeCallAlertViewport) 24.dp else 40.dp
 
     Column(
         modifier.fillMaxSize().testTag("phone_screen_content"),
@@ -367,7 +368,7 @@ fun PhoneScreen(
                     OutlinedButton(
                         onClick = { onCallCommand(PhoneSerialCommand.MUTE_MICROPHONE) },
                         enabled = canControl,
-                        modifier = Modifier.height(activeCallActionHeight).testTag("phone_call_mute_button"),
+                        modifier = Modifier.requiredHeight(activeCallActionHeight).testTag("phone_call_mute_button"),
                         contentPadding = PaddingValues(horizontal = 6.dp, vertical = 0.dp)
                     ) {
                         Icon(Icons.Filled.MicOff, null, Modifier.size(14.dp)); Text(tr("كتم", "Mute", "قطع"))
@@ -375,7 +376,7 @@ fun PhoneScreen(
                     OutlinedButton(
                         onClick = { onCallCommand(PhoneSerialCommand.UNMUTE_MICROPHONE) },
                         enabled = canControl,
-                        modifier = Modifier.height(activeCallActionHeight).testTag("phone_call_unmute_button"),
+                        modifier = Modifier.requiredHeight(activeCallActionHeight).testTag("phone_call_unmute_button"),
                         contentPadding = PaddingValues(horizontal = 6.dp, vertical = 0.dp)
                     ) {
                         Icon(Icons.Filled.Mic, null, Modifier.size(14.dp)); Text(tr("فتح", "Unmute", "وصل"))
@@ -383,7 +384,7 @@ fun PhoneScreen(
                     OutlinedButton(
                         onClick = { onCallCommand(PhoneSerialCommand.AUDIO_TO_PHONE) },
                         enabled = canControl,
-                        modifier = Modifier.height(activeCallActionHeight).testTag("phone_call_audio_phone_button"),
+                        modifier = Modifier.requiredHeight(activeCallActionHeight).testTag("phone_call_audio_phone_button"),
                         contentPadding = PaddingValues(horizontal = 6.dp, vertical = 0.dp)
                     ) {
                         Text(tr("الهاتف", "Phone", "تلفن"))
@@ -391,7 +392,7 @@ fun PhoneScreen(
                     OutlinedButton(
                         onClick = { onCallCommand(PhoneSerialCommand.AUDIO_TO_CAR) },
                         enabled = canControl,
-                        modifier = Modifier.height(activeCallActionHeight).testTag("phone_call_audio_car_button"),
+                        modifier = Modifier.requiredHeight(activeCallActionHeight).testTag("phone_call_audio_car_button"),
                         contentPadding = PaddingValues(horizontal = 6.dp, vertical = 0.dp)
                     ) {
                         Text(tr("السيارة", "Car", "خودرو"))
@@ -399,7 +400,7 @@ fun PhoneScreen(
                     Button(
                         onClick = { onCallCommand(PhoneSerialCommand.END_CALL) },
                         enabled = canControl,
-                        modifier = Modifier.height(activeCallActionHeight).testTag("phone_call_end_button"),
+                        modifier = Modifier.requiredHeight(activeCallActionHeight).testTag("phone_call_end_button"),
                         contentPadding = PaddingValues(horizontal = 7.dp, vertical = 0.dp)
                     ) {
                         Icon(Icons.Filled.CallEnd, null, Modifier.size(14.dp)); Text(tr("إنهاء", "End", "پایان"))
@@ -566,7 +567,7 @@ fun PhoneScreen(
                                                 else if (dialNumber.length < 24 && (key != "+" || dialNumber.isEmpty())) dialNumber += key
                                             },
                                             enabled = canControl,
-                                            modifier = Modifier.weight(1f).height(dialKeyHeight).testTag("phone_key_${rowIndex}_${columnIndex}"),
+                                            modifier = Modifier.weight(1f).requiredHeight(dialKeyHeight).testTag("phone_key_${rowIndex}_${columnIndex}"),
                                             contentPadding = PaddingValues(0.dp),
                                             shape = MaterialTheme.shapes.extraSmall
                                         ) { Text(key, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold) }
@@ -579,7 +580,7 @@ fun PhoneScreen(
                         Button(
                             onClick = { dial(dialNumber) },
                             enabled = canControl && dialNumber.isNotBlank(),
-                            modifier = Modifier.weight(1.35f).height(callActionHeight).testTag("phone_dial_button"),
+                            modifier = Modifier.weight(1.35f).requiredHeight(callActionHeight).testTag("phone_dial_button"),
                             contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp)
                         ) {
                             Icon(Icons.Filled.Call, null, Modifier.size(16.dp)); Spacer(Modifier.width(3.dp))
@@ -588,7 +589,7 @@ fun PhoneScreen(
                         OutlinedButton(
                             onClick = { pendingConfirmedCommand = PhoneSerialCommand.REDIAL_LAST },
                             enabled = canControl,
-                            modifier = Modifier.weight(1f).height(callActionHeight).testTag("phone_redial_button"),
+                            modifier = Modifier.weight(1f).requiredHeight(callActionHeight).testTag("phone_redial_button"),
                             contentPadding = PaddingValues(horizontal = 6.dp, vertical = 0.dp)
                         ) {
                             Icon(Icons.Filled.CallMade, null, Modifier.size(15.dp)); Text(tr("إعادة", "Redial", "مجدد"))

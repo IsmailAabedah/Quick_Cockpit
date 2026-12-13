@@ -1073,13 +1073,15 @@ private fun NavigationTripHomeTile(
     }
 
     BoxWithConstraints(modifier = modifier.testTag("theme_nav_card")) {
-        // Keep the full navigation/trip composition only when its measured height can contain
-        // the header, launch control, separators, and a fully padded 52dp metrics row.
-        // Below this boundary use the dedicated compact composition before any child can clip.
-        // The page viewport may apply a small geometry compression while keeping
-        // sp text at its normal physical size. Switch to the safe compact content
-        // before the full-height metric row reaches its clipping boundary.
-        val ultraCompact = profile == CockpitDesignProfile.MIDNIGHT_LUXURY && maxHeight < 156.dp
+        // The page viewport compresses dp geometry but counter-scales fontScale.
+        // Therefore maxHeight is expressed in enlarged route-dp units while the
+        // 156dp content budget represents the host's physical design scale. Convert
+        // the measured tile height back before deciding whether the full composition
+        // can fit; comparing these two different density spaces caused trip metrics
+        // to intrude into the navigation row when the global alert reduced the viewport.
+        val tileHeightAtHostScale = maxHeight * LocalCockpitMetrics.current.compactLayoutScale
+        val ultraCompact = profile == CockpitDesignProfile.MIDNIGHT_LUXURY &&
+            tileHeightAtHostScale < 156.dp
         CockpitGlassCard(
             modifier = Modifier.fillMaxSize(),
             accentColor = MaterialTheme.colorScheme.secondary,
@@ -1297,7 +1299,10 @@ private fun UltraCompactNavigationTripContent(
     onNavigate: (CockpitRoute) -> Unit
 ) {
     Column(
-        modifier = Modifier.fillMaxSize().testTag("dashboard_nav_trip_tile"),
+        modifier = Modifier
+            .fillMaxSize()
+            .testTag("dashboard_nav_trip_tile")
+            .testTag("dashboard_nav_trip_ultra_compact_content"),
         verticalArrangement = Arrangement.SpaceBetween
     ) {
         Row(

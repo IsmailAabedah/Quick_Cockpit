@@ -392,8 +392,8 @@ internal fun clampFloatingReturnPosition(
     marginPx: Int
 ): FloatingReturnPosition {
     val safeMargin = marginPx.coerceAtLeast(0)
-    val maxX = (screenWidthPx - buttonSizePx - safeMargin).coerceAtLeast(safeMargin)
-    val maxY = (screenHeightPx - buttonSizePx - safeMargin).coerceAtLeast(safeMargin)
+    val maxX = (screenWidthPx - buttonSizePx - safeMargin).coerceAtLeast(0)
+    val maxY = (screenHeightPx - buttonSizePx - safeMargin).coerceAtLeast(0)
     return FloatingReturnPosition(
         x = x.coerceIn(safeMargin.coerceAtMost(maxX), maxX),
         y = y.coerceIn(safeMargin.coerceAtMost(maxY), maxY)
@@ -408,7 +408,7 @@ internal fun calculateFloatingReturnX(
     marginPx: Int = 0
 ): Int {
     val safeMargin = marginPx.coerceAtLeast(0)
-    val maxX = (screenWidthPx - buttonSizePx - safeMargin).coerceAtLeast(safeMargin)
+    val maxX = (screenWidthPx - buttonSizePx - safeMargin).coerceAtLeast(0)
     return (startX + fingerDeltaX.toInt()).coerceIn(safeMargin.coerceAtMost(maxX), maxX)
 }
 

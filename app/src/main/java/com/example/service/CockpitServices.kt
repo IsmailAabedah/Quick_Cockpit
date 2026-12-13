@@ -263,6 +263,23 @@ internal enum class FloatingReturnGestureOutcome {
 }
 
 /**
+ * Keeps gesture classification and its side effects separate and deterministic.
+ * Long press is dispatched when its timeout expires; its ACTION_UP must not dispatch it again.
+ */
+internal fun dispatchFloatingReturnGestureOutcome(
+    outcome: FloatingReturnGestureOutcome,
+    onTap: () -> Unit,
+    onDrag: () -> Unit
+) {
+    when (outcome) {
+        FloatingReturnGestureOutcome.TAP -> onTap()
+        FloatingReturnGestureOutcome.DRAG -> onDrag()
+        FloatingReturnGestureOutcome.LONG_PRESS,
+        FloatingReturnGestureOutcome.NONE -> Unit
+    }
+}
+
+/**
  * Deterministic state machine for the floating button's one-finger gestures.
  * Movement is classified using Android's scaled touch slop; a long press and a drag can never
  * also complete as a tap.
@@ -515,13 +532,11 @@ class FloatingReturnService : Service() {
                     cancelPendingLongPress()
                     img.alpha = 0.92f
                     restoreButtonScale(img)
-                    when (gestureTracker?.finish() ?: FloatingReturnGestureOutcome.NONE) {
-                        FloatingReturnGestureOutcome.TAP -> img.performClick()
-                        FloatingReturnGestureOutcome.DRAG ->
-                            snapToNearestEdge(img, params, sizePx, marginPx)
-                        FloatingReturnGestureOutcome.LONG_PRESS,
-                        FloatingReturnGestureOutcome.NONE -> Unit
-                    }
+                    dispatchFloatingReturnGestureOutcome(
+                        outcome = gestureTracker?.finish() ?: FloatingReturnGestureOutcome.NONE,
+                        onTap = { img.performClick() },
+                        onDrag = { snapToNearestEdge(img, params, sizePx, marginPx) }
+                    )
                     activePointerId = MotionEvent.INVALID_POINTER_ID
                     true
                 }
@@ -586,17 +601,24 @@ class FloatingReturnService : Service() {
     }
 
     private fun performBackAction() {
+        val wasConnected = CockpitAccessibilityService.connectionState.value
         if (!CockpitAccessibilityService.performBack()) {
+            val reason = if (wasConnected) {
+                "Accessibility service is connected but Android rejected GLOBAL_ACTION_BACK"
+            } else {
+                "Accessibility service is not connected; GLOBAL_ACTION_BACK cannot be sent"
+            }
             (application as? QuickCockpitApplication)?.diagnostics?.log(
                 "FloatingReturnService",
                 "WARN",
-                "Back action unavailable: CockpitAccessibilityService is not connected"
+                reason
             )
-            Toast.makeText(
-                this,
-                "خدمة الرجوع غير متاحة. فعّل خدمة Quick Cockpit من إعدادات إمكانية الوصول.",
-                Toast.LENGTH_LONG
-            ).show()
+            val message = if (wasConnected) {
+                "تعذر تنفيذ الرجوع بواسطة Android. تحقق من خدمة Quick Cockpit في إعدادات إمكانية الوصول."
+            } else {
+                "خدمة الرجوع غير متصلة. افتح إعدادات إمكانية الوصول وفعّل خدمة Quick Cockpit."
+            }
+            Toast.makeText(this, message, Toast.LENGTH_LONG).show()
         }
     }
 

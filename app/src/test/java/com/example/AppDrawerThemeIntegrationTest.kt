@@ -7,14 +7,18 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.test.assertDoesNotExist
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextClearance
 import androidx.compose.ui.unit.dp
 import com.example.model.AppCategory
+import com.example.model.AppDrawerStartTab
 import com.example.model.AppInfo
 import com.example.model.AppLanguage
 import com.example.model.LauncherSettings
@@ -52,11 +56,12 @@ class AppDrawerThemeIntegrationTest {
         category = AppCategory.MEDIA,
         isSystemApp = false,
         isFactoryZhongHong = false,
-        lastLaunchedMs = 1_000L
+        lastLaunchedMs = 1_000L,
+        launchCount = 2L
     )
 
     @Test
-    fun drawerSurfacesRenderAndPreserveSearchViewAndFavoriteActionsAcrossThemes() {
+    fun drawerHeaderAndCompactTilesRenderAcrossAllThemes() {
         palettes.forEach { palette ->
             val settings = LauncherSettings(
                 language = AppLanguage.AR,
@@ -81,18 +86,13 @@ class AppDrawerThemeIntegrationTest {
                             AppDrawerScreen(
                                 apps = listOf(musicApp),
                                 language = AppLanguage.AR,
+                                defaultStartTab = AppDrawerStartTab.ALL,
                                 strings = LocalizedStrings.get(AppLanguage.AR),
                                 loadAppIcon = { _, _ -> null },
                                 onLaunchApp = { launchedPackage = it.packageName },
                                 onToggleFavorite = { favoriteToggleCount++ },
                                 onOpenAppInfo = {},
                                 onRequestUninstall = {},
-                                onOpenFileManager = {},
-                                onOpenBrowser = {},
-                                onOpenAndroidSettings = {},
-                                onOpenFactoryCarSettings = {},
-                                onLaunchPhoneLink = {},
-                                onPickApkToInstall = {},
                                 modifier = Modifier.fillMaxSize()
                             )
                         }
@@ -103,8 +103,16 @@ class AppDrawerThemeIntegrationTest {
             composeTestRule.waitForIdle()
             composeTestRule.onNodeWithTag("app_drawer_test_viewport").assertIsDisplayed()
             composeTestRule.onNodeWithTag("app_search_input").assertIsDisplayed()
+            composeTestRule.onNodeWithTag("app_filter_all").assertIsDisplayed().assertIsSelected()
+            composeTestRule.onNodeWithTag("app_filter_favorites").assertIsDisplayed()
             composeTestRule.onNodeWithTag("app_view_toggle").assertIsDisplayed()
+            composeTestRule.onNodeWithTag("app_filter_recent").assertDoesNotExist()
+            composeTestRule.onNodeWithTag("app_more_tools_button").assertDoesNotExist()
+            composeTestRule.onNodeWithTag("app_grid_item", useUnmergedTree = true).assertIsDisplayed()
 
+            composeTestRule.onNodeWithTag("app_filter_favorites").performClick()
+            composeTestRule.onNodeWithTag("app_empty_state").assertIsDisplayed()
+            composeTestRule.onNodeWithTag("app_filter_all").performClick()
             composeTestRule.onNodeWithTag("app_search_input").performTextInput("Music")
             composeTestRule.onNodeWithTag("app_grid_item", useUnmergedTree = true).assertIsDisplayed()
 
@@ -117,11 +125,53 @@ class AppDrawerThemeIntegrationTest {
             assertEquals("App launch callback must remain connected for $palette", musicApp.packageName, launchedPackage)
             assertEquals("Favorite callback must remain connected for $palette", 1, favoriteToggleCount)
 
-            // AppDrawerScreen remembers its search and view mode across setContent calls.
-            // Restore the initial state so each palette is tested independently.
             composeTestRule.onNodeWithTag("app_search_input").performTextClearance()
             composeTestRule.onNodeWithTag("app_view_toggle").performClick()
             composeTestRule.waitForIdle()
         }
+    }
+
+    @Test
+    fun favoritesCanBeConfiguredAsTheInitialAppsPage() {
+        val favoriteApp = musicApp.copy(label = "Favorite Player", isFavorite = true)
+        val otherApp = musicApp.copy(
+            packageName = "com.example.other",
+            activityName = "com.example.other.MainActivity",
+            label = "Other Player",
+            lastLaunchedMs = 900L,
+            isFavorite = false
+        )
+        val settings = LauncherSettings(language = AppLanguage.AR)
+
+        composeTestRule.activity.setContent {
+            QuickCockpitTheme(settings = settings) {
+                CompositionLocalProvider(
+                    LocalCockpitMetrics provides CockpitViewportMetrics(
+                        widthDp = 634f,
+                        heightDp = 400f
+                    )
+                ) {
+                    Box(Modifier.size(width = 634.dp, height = 400.dp)) {
+                        AppDrawerScreen(
+                            apps = listOf(otherApp, favoriteApp),
+                            language = AppLanguage.AR,
+                            defaultStartTab = AppDrawerStartTab.FAVORITES,
+                            strings = LocalizedStrings.get(AppLanguage.AR),
+                            loadAppIcon = { _, _ -> null },
+                            onLaunchApp = {},
+                            onToggleFavorite = {},
+                            onOpenAppInfo = {},
+                            onRequestUninstall = {},
+                            modifier = Modifier.fillMaxSize()
+                        )
+                    }
+                }
+            }
+        }
+
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("app_filter_favorites").assertIsSelected()
+        composeTestRule.onNodeWithText("Favorite Player").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Other Player").assertDoesNotExist()
     }
 }

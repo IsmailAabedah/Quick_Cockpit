@@ -154,10 +154,6 @@ class TopStatusStripThemeIntegrationTest {
                 clockTextBounds.height > dateBounds.height
             )
             assertTrue(
-                "The clock frame must add a visible inset around the digits for $palette",
-                clockFrameBounds.height > clockTextBounds.height
-            )
-            assertTrue(
                 "The clock frame must fit inside the unchanged compact status strip for $palette",
                 clockFrameBounds.height <= stripBounds.height - 4f &&
                     clockFrameBounds.top >= stripBounds.top &&

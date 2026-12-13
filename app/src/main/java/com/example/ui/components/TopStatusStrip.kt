@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
@@ -61,7 +62,7 @@ import com.example.model.ConnectivityState
 import com.example.model.DataProviderMode
 import com.example.model.LauncherSettings
 import com.example.model.MediaState
-import com.example.model.PowerMode
+import com.example.model.NumeralStyle
 import com.example.model.VehicleState
 import com.example.ui.strings.CockpitStrings
 import com.example.ui.theme.CockpitColors
@@ -107,6 +108,7 @@ fun TopStatusStrip(
     val iconBtnSize = ((if (compact) 30f else 34f) * elScale).coerceIn(24f, maxInnerDp).dp
     val iconSize = ((if (compact) 15.5f else 17f) * elScale).coerceIn(12f, 21f).dp
     val smallIconSize = (13.5f * elScale).coerceIn(10f, 18f).dp
+    val readoutFontSize = ((if (compact) 19f else 21f) * elScale).coerceIn(14f, 24f).sp
 
     LaunchedEffect(Unit) {
         while (true) {
@@ -181,60 +183,80 @@ fun TopStatusStrip(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(if (compact) 4.dp else 8.dp)
     ) {
-        // Start + Center: ACC Status LED, Enlarged Clock, Date, Demo badge
+        // Right-side readouts: clock, date and ambient temperature share one visual baseline.
         Row(
             modifier = Modifier.weight(1f),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(if (compact) 6.dp else 8.dp)
         ) {
-            val accColor = when (vehicleState.powerMode.value) {
-                PowerMode.IGNITION_ON, PowerMode.CRANKING -> CockpitColors.StatusGood
-                PowerMode.ACC -> CockpitColors.StatusWarning
-                PowerMode.OFF -> CockpitColors.StatusCritical
-                else -> CockpitColors.StatusMuted
-            }
             if (settings.topBarShowClock) {
                 Row(
                     modifier = Modifier.testTag("top_clock_group"),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(if (compact) 5.dp else 7.dp)
                 ) {
-                    Box(
-                        modifier = Modifier
-                            .size((8f * elScale).coerceIn(6f, 10f).dp)
-                            .clip(CircleShape)
-                            .background(accColor)
-                    )
                     Text(
                         text = NumeralFormatter.formatTime(nowMs, settings.use24HourClock, settings.numeralStyle),
                         fontFamily = DigitalSpeedFontFamily,
-                        fontSize = ((if (compact) 19f else 21f) * elScale).coerceIn(14f, 24f).sp,
+                        fontSize = readoutFontSize,
                         fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.onSurface,
                         maxLines = 1,
                         softWrap = false,
                         modifier = Modifier.testTag("top_clock_time")
                     )
+                    TopStatusVerticalDivider(
+                        modifier = Modifier.testTag("top_clock_date_separator"),
+                        compact = compact
+                    )
                     Text(
-                        text = NumeralFormatter.formatDate(nowMs, settings.calendarType, settings.language, settings.numeralStyle),
+                        text = NumeralFormatter.formatDate(nowMs, settings.calendarType, settings.language, NumeralStyle.WESTERN),
                         style = MaterialTheme.typography.bodyMedium,
-                        fontSize = ((if (compact) 11f else 12f) * elScale).coerceIn(9f, 14f).sp,
+                        fontSize = readoutFontSize,
                         fontWeight = FontWeight.SemiBold,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier
-                            .widthIn(max = 120.dp)
+                            .widthIn(max = if (compact) 170.dp else 192.dp)
                             .testTag("top_clock_date")
                     )
                 }
-            } else {
-                Box(
-                    modifier = Modifier
-                        .size((8f * elScale).coerceIn(6f, 10f).dp)
-                        .clip(CircleShape)
-                        .background(accColor)
-                )
+            }
+
+            if (settings.topBarShowAmbientTemp) {
+                if (settings.topBarShowClock) {
+                    TopStatusVerticalDivider(
+                        modifier = Modifier.testTag("top_date_temp_separator"),
+                        compact = compact
+                    )
+                }
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    modifier = Modifier.testTag("top_ambient_temp")
+                ) {
+                    Icon(
+                        Icons.Filled.Thermostat,
+                        contentDescription = strings.ambientTemp,
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(iconSize).testTag("top_ambient_temp_glyph")
+                    )
+                    Text(
+                        text = NumeralFormatter.formatTemp(
+                            vehicleState.ambientTempC.value,
+                            settings.useFahrenheit,
+                            settings.numeralStyle
+                        ),
+                        fontFamily = DigitalSpeedFontFamily,
+                        fontSize = readoutFontSize,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        maxLines = 1,
+                        softWrap = false,
+                        modifier = Modifier.testTag("top_ambient_temp_value")
+                    )
+                }
             }
 
             if (vehicleState.providerMode == DataProviderMode.SIMULATION) {
@@ -272,23 +294,6 @@ fun TopStatusStrip(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(if (compact) 2.dp else 4.dp)
         ) {
-            if (settings.topBarShowAmbientTemp) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier.padding(end = 2.dp).testTag("top_ambient_temp")
-                ) {
-                    Icon(Icons.Filled.Thermostat, contentDescription = strings.ambientTemp, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(smallIconSize))
-                    Text(
-                        text = NumeralFormatter.formatTemp(vehicleState.ambientTempC.value, settings.useFahrenheit, settings.numeralStyle),
-                        style = MaterialTheme.typography.labelMedium,
-                        fontSize = ((if (compact) 10f else 11f) * elScale).coerceIn(8.5f, 13f).sp,
-                        color = MaterialTheme.colorScheme.onSurface,
-                        maxLines = 1,
-                        softWrap = false
-                    )
-                }
-            }
-
             if (settings.topBarShowUsb && (connectivity.usbMounted || mediaState.usbMounted)) {
                 Icon(
                     Icons.Filled.Usb,
@@ -306,7 +311,7 @@ fun TopStatusStrip(
                                 if (connectivity.wifiEnabled) Icons.Filled.Wifi else Icons.Filled.WifiOff,
                                 contentDescription = strings.wifiSettingsLabel,
                                 tint = if (connectivity.wifiConnected) CockpitColors.StatusGood else if (connectivity.wifiEnabled) MaterialTheme.colorScheme.primary else CockpitColors.StatusMuted,
-                                modifier = Modifier.size(iconSize)
+                                modifier = Modifier.size(iconSize).testTag("top_wifi_glyph")
                             )
                         }
                     }
@@ -364,7 +369,7 @@ fun TopStatusStrip(
                                 btIcon,
                                 contentDescription = strings.btSettingsBtn,
                                 tint = btTint,
-                                modifier = Modifier.size(iconSize)
+                                modifier = Modifier.size(iconSize).testTag("top_bt_glyph")
                             )
                         }
                     }
@@ -413,7 +418,7 @@ fun TopStatusStrip(
                             Icons.Filled.Build,
                             contentDescription = strings.navDiagnostics,
                             tint = if (currentRoute == CockpitRoute.DIAGNOSTICS) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.size(iconSize)
+                            modifier = Modifier.size(iconSize).testTag("nav_diagnostics_glyph")
                         )
                     }
                 }
@@ -433,7 +438,7 @@ fun TopStatusStrip(
                             Icons.Filled.Settings,
                             contentDescription = strings.navSettings,
                             tint = if (currentRoute == CockpitRoute.SETTINGS) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.size(iconSize)
+                            modifier = Modifier.size(iconSize).testTag("nav_settings_glyph")
                         )
                     }
                 }
@@ -461,7 +466,7 @@ fun TopStatusStrip(
                             com.example.model.AppLanguage.FA -> "مرکز اعلان‌ها"
                         },
                             tint = if (currentRoute == CockpitRoute.NOTIFICATION_CENTER) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.size(iconSize)
+                            modifier = Modifier.size(iconSize).testTag("nav_notification_glyph")
                         )
                     }
                 }
@@ -479,8 +484,13 @@ fun TopStatusStrip(
                     }
                 }
             }
-            // Tap confirms the factory return; long-press keeps the immediate exit behavior.
+            // The themed divider creates a clear, safe touch gap before the factory-exit target.
             if (settings.topBarShowFactoryExit) {
+                TopStatusVerticalDivider(
+                    modifier = Modifier.testTag("top_exit_separator"),
+                    compact = compact
+                )
+                // Tap confirms the factory return; long-press keeps the immediate exit behavior.
                 Box(
                     modifier = Modifier
                         .size(iconBtnSize)
@@ -504,7 +514,7 @@ fun TopStatusStrip(
                             Icons.AutoMirrored.Filled.ExitToApp,
                             contentDescription = strings.emergencyExitHold,
                             tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.size(iconSize)
+                            modifier = Modifier.size(iconSize).testTag("emergency_exit_glyph")
                         )
                     }
                 }
@@ -532,4 +542,19 @@ fun TopStatusStrip(
             }
         )
     }
+}
+
+@Composable
+private fun TopStatusVerticalDivider(
+    modifier: Modifier = Modifier,
+    compact: Boolean
+) {
+    Box(
+        modifier = modifier
+            .padding(horizontal = 3.dp)
+            .width(1.5.dp)
+            .height(if (compact) 15.dp else 18.dp)
+            .clip(CircleShape)
+            .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.72f))
+    )
 }

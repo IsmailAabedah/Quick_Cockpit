@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
@@ -15,6 +16,7 @@ import com.example.model.AppLanguage
 import com.example.model.ConnectivityState
 import com.example.model.LauncherSettings
 import com.example.model.MediaState
+import com.example.model.NumeralStyle
 import com.example.model.ThemePalette
 import com.example.model.VehicleState
 import com.example.ui.components.CockpitViewportMetrics
@@ -23,6 +25,8 @@ import com.example.ui.components.TopStatusStrip
 import com.example.ui.strings.LocalizedStrings
 import com.example.ui.theme.QuickCockpitTheme
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -48,7 +52,9 @@ class TopStatusStripThemeIntegrationTest {
         val initialSettings = LauncherSettings(
             language = AppLanguage.AR,
             palette = palettes.first(),
+            numeralStyle = NumeralStyle.ARABIC_INDIC,
             topBarShowClock = true,
+            topBarShowAmbientTemp = true,
             topBarShowWifi = true,
             topBarShowBluetooth = true,
             topBarShowDiagnostics = true,
@@ -105,6 +111,13 @@ class TopStatusStripThemeIntegrationTest {
             composeTestRule.waitForIdle()
             listOf(
                 "top_status_strip",
+                "top_clock_group",
+                "top_clock_time",
+                "top_clock_date",
+                "top_clock_date_separator",
+                "top_date_temp_separator",
+                "top_ambient_temp",
+                "top_exit_separator",
                 "top_wifi_button",
                 "top_bt_button",
                 "nav_diagnostics",
@@ -114,6 +127,42 @@ class TopStatusStripThemeIntegrationTest {
             ).forEach { tag ->
                 composeTestRule.onNodeWithTag(tag).assertIsDisplayed()
             }
+
+            val dateText = composeTestRule.onNodeWithTag("top_clock_date")
+                .fetchSemanticsNode().config[SemanticsProperties.Text].first().text
+            assertTrue("Top-bar date must contain Western digits", dateText.any { it in '0'..'9' })
+            assertFalse(
+                "Top-bar date must not contain Arabic-Indic or Persian numerals",
+                dateText.any { it in '\u0660'..'\u0669' || it in '\u06F0'..'\u06F9' }
+            )
+
+            val clockX = nodeCenterX("top_clock_time")
+            val dateX = nodeCenterX("top_clock_date")
+            val clockDateDividerX = nodeCenterX("top_clock_date_separator")
+            val dateTempDividerX = nodeCenterX("top_date_temp_separator")
+            val tempX = nodeCenterX("top_ambient_temp")
+            assertTrue("In RTL, date should sit left of the clock", dateX < clockX)
+            assertTrue("Clock/date divider must sit between both readouts", dateX < clockDateDividerX && clockDateDividerX < clockX)
+            assertTrue("Ambient temperature should sit immediately left of the date", tempX < dateTempDividerX && dateTempDividerX < dateX)
+
+            listOf(
+                "top_wifi_button" to "top_wifi_glyph",
+                "top_bt_button" to "top_bt_glyph",
+                "nav_diagnostics" to "nav_diagnostics_glyph",
+                "nav_settings" to "nav_settings_glyph",
+                "nav_notification_center" to "nav_notification_glyph",
+                "emergency_exit_rail_button" to "emergency_exit_glyph"
+            ).forEach { (containerTag, glyphTag) ->
+                assertGlyphCentered(containerTag, glyphTag)
+            }
+
+            val notificationX = nodeCenterX("nav_notification_center")
+            val exitDividerX = nodeCenterX("top_exit_separator")
+            val exitX = nodeCenterX("emergency_exit_rail_button")
+            assertTrue(
+                "Exit divider must separate the exit touch target from the other toolbar controls",
+                exitX < exitDividerX && exitDividerX < notificationX
+            )
 
             composeTestRule.onNodeWithTag("nav_diagnostics").performClick()
             composeTestRule.onNodeWithTag("nav_settings").performClick()
@@ -130,5 +179,17 @@ class TopStatusStripThemeIntegrationTest {
                 notificationOpenCount
             )
         }
+    }
+
+    private fun nodeCenterX(tag: String): Float =
+        composeTestRule.onNodeWithTag(tag).fetchSemanticsNode().boundsInRoot.center.x
+
+    private fun assertGlyphCentered(containerTag: String, glyphTag: String) {
+        val container = composeTestRule.onNodeWithTag(containerTag)
+            .fetchSemanticsNode().boundsInRoot.center
+        val glyph = composeTestRule.onNodeWithTag(glyphTag, useUnmergedTree = true)
+            .fetchSemanticsNode().boundsInRoot.center
+        assertEquals("$glyphTag must be horizontally centered", container.x, glyph.x, 1.5f)
+        assertEquals("$glyphTag must be vertically centered", container.y, glyph.y, 1.5f)
     }
 }

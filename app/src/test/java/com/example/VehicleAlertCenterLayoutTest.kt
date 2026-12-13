@@ -154,9 +154,17 @@ class VehicleAlertCenterLayoutTest {
             1,
             layoutResults.single().lineCount
         )
+        val bannerLayout = layoutResults.single()
         assertTrue(
-            "A long message in the narrow banner must be ellipsized, not wrapped or clipped.",
-            layoutResults.single().isLineEllipsized(0)
+            "A long message in the narrow banner must be ellipsized. " +
+                "size=${bannerLayout.size}, constraints=${bannerLayout.layoutInput.constraints}, " +
+                "maxLines=${bannerLayout.layoutInput.maxLines}, " +
+                "softWrap=${bannerLayout.layoutInput.softWrap}, " +
+                "overflow=${bannerLayout.layoutInput.overflow}, " +
+                "didOverflowWidth=${bannerLayout.didOverflowWidth}, " +
+                "lineEnd=${bannerLayout.getLineEnd(0, visibleEnd = true)}/${bannerLayout.layoutInput.text.length}, " +
+                "ellipsized=${bannerLayout.isLineEllipsized(0)}",
+            bannerLayout.isLineEllipsized(0)
         )
     }
 
@@ -221,10 +229,20 @@ class VehicleAlertCenterLayoutTest {
         }
 
         assertEquals("The full event message must expose one text layout.", 1, layoutResults.size)
+        val messageLayout = layoutResults.single()
         assertTrue(
-            "Long event descriptions in the notification center must wrap instead of being ellipsized.",
-            layoutResults.single().lineCount > 1 &&
-                !layoutResults.single().isLineEllipsized(layoutResults.single().lineCount - 1)
+            "Notification details must wrap fully without ellipsis. " +
+                "size=${messageLayout.size}, constraints=${messageLayout.layoutInput.constraints}, " +
+                "maxLines=${messageLayout.layoutInput.maxLines}, " +
+                "softWrap=${messageLayout.layoutInput.softWrap}, " +
+                "overflow=${messageLayout.layoutInput.overflow}, " +
+                "lineCount=${messageLayout.lineCount}, " +
+                "lastLineEnd=${messageLayout.getLineEnd(messageLayout.lineCount - 1, visibleEnd = true)}/${messageLayout.layoutInput.text.length}, " +
+                "didOverflowWidth=${messageLayout.didOverflowWidth}, " +
+                "didOverflowHeight=${messageLayout.didOverflowHeight}, " +
+                "lastLineEllipsized=${messageLayout.isLineEllipsized(messageLayout.lineCount - 1)}",
+            messageLayout.lineCount > 1 &&
+                !messageLayout.isLineEllipsized(messageLayout.lineCount - 1)
         )
     }
     @Test

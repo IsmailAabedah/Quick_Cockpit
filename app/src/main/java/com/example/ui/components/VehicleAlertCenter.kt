@@ -104,7 +104,9 @@ fun VehicleAlertCenterHost(
                 fontWeight = FontWeight.Bold,
                 lineHeight = 18.sp,
                 maxLines = 1,
-                softWrap = false,
+                // maxLines enforces one line; normal wrapping constraints allow Compose
+                // to calculate width overflow and place the ellipsis reliably.
+                softWrap = true,
                 overflow = TextOverflow.Ellipsis
             )
             if (notificationCount > 1) {

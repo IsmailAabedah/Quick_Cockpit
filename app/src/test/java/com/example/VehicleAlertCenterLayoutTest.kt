@@ -198,14 +198,18 @@ class VehicleAlertCenterLayoutTest {
             }
         }
 
-        composeTestRule.onNodeWithTag("notification_event_title_${event.id}")
-            .assertIsDisplayed()
+        composeTestRule.onNodeWithTag(
+            "notification_event_title_${event.id}",
+            useUnmergedTree = true
+        ).assertIsDisplayed()
         composeTestRule.onNodeWithText(
             "حزام السائق غير مربوط أثناء الحركة",
             useUnmergedTree = true
         ).assertIsDisplayed()
-        composeTestRule.onNodeWithTag("notification_event_message_${event.id}")
-            .assertIsDisplayed()
+        composeTestRule.onNodeWithTag(
+            "notification_event_message_${event.id}",
+            useUnmergedTree = true
+        ).assertIsDisplayed()
         composeTestRule.onNodeWithText(fullMessage, useUnmergedTree = true).assertIsDisplayed()
 
         val layoutResults = mutableListOf<TextLayoutResult>()

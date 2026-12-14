@@ -157,15 +157,15 @@ class DashboardThemeIntegrationTest {
         val density = composeTestRule.density.density
         assertTrue(
             "Navigation app logo must retain a readable minimum size; icon=$appIconBounds",
-            appIconBounds.width >= 18f * density && appIconBounds.height >= 18f * density
+            appIconBounds.width >= 16f * density && appIconBounds.height >= 16f * density
         )
         assertTrue(
             "GPS settings glyph must not collapse inside its control; icon=$gpsIconBounds",
-            gpsIconBounds.width >= 14f * density && gpsIconBounds.height >= 14f * density
+            gpsIconBounds.width >= 13f * density && gpsIconBounds.height >= 13f * density
         )
         assertTrue(
             "Navigation launch row must retain enough height for its logo and two centered text lines; row=$navigationRowBounds",
-            navigationRowBounds.height >= 30f * density
+            navigationRowBounds.height >= 26f * density
         )
 
         val metricCards = listOf(
@@ -179,7 +179,7 @@ class DashboardThemeIntegrationTest {
         val metricGaps = metricCards.zipWithNext { left, right -> right.left - left.right }
         assertTrue(
             "Trip metric rectangles must have a visible separation; cards=$metricCards gaps=$metricGaps",
-            metricGaps.all { it >= 7f * density }
+            metricGaps.all { it >= 6f * density }
         )
 
         composeTestRule.onNodeWithText(

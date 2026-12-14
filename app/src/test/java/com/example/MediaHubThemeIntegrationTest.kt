@@ -172,7 +172,7 @@ class MediaHubThemeIntegrationTest {
             )
             assertTrue(
                 "Source tabs should use the enlarged tab controls for $palette; measured=${radioTabBounds.height}px",
-                radioTabBounds.height >= with(composeTestRule.density) { 54.dp.toPx() }
+                radioTabBounds.height >= with(composeTestRule.density) { 62.dp.toPx() }
             )
             assertTrue("Audio action should fill the enlarged toolbar for $palette", audioBounds.height >= with(composeTestRule.density) { 60.dp.toPx() })
             assertTrue("Phone action should fill the enlarged toolbar for $palette", phoneBounds.height >= with(composeTestRule.density) { 60.dp.toPx() })
@@ -205,7 +205,7 @@ class MediaHubThemeIntegrationTest {
                 .fetchSemanticsNode().boundsInRoot
             assertTrue(
                 "Radio controls should have a full transport-strip height for $palette",
-                radioDeckBounds.height >= with(composeTestRule.density) { 50.dp.toPx() }
+                radioDeckBounds.height >= with(composeTestRule.density) { 54.dp.toPx() }
             )
             assertTrue(
                 "The radio transport strip must be visually separated from the tuner for $palette",
@@ -213,9 +213,31 @@ class MediaHubThemeIntegrationTest {
             )
             assertTrue(
                 "Previous, play and next controls must fill the strip height for $palette",
-                radioPreviousBounds.height >= with(composeTestRule.density) { 44.dp.toPx() } &&
-                    radioPlayBounds.height >= with(composeTestRule.density) { 44.dp.toPx() } &&
-                    radioNextBounds.height >= with(composeTestRule.density) { 44.dp.toPx() }
+                radioPreviousBounds.height >= with(composeTestRule.density) { 48.dp.toPx() } &&
+                    radioPlayBounds.height >= with(composeTestRule.density) { 48.dp.toPx() } &&
+                    radioNextBounds.height >= with(composeTestRule.density) { 48.dp.toPx() }
+            )
+            val radioPreviousIcon = composeTestRule.onNodeWithTag("radio_transport_previous_icon")
+                .fetchSemanticsNode().boundsInRoot
+            val radioPreviousLabel = composeTestRule.onNodeWithTag("radio_transport_previous_label")
+                .fetchSemanticsNode().boundsInRoot
+            val radioPlayIcon = composeTestRule.onNodeWithTag("radio_transport_play_icon")
+                .fetchSemanticsNode().boundsInRoot
+            val radioPlayLabel = composeTestRule.onNodeWithTag("radio_transport_play_label")
+                .fetchSemanticsNode().boundsInRoot
+            val radioNextIcon = composeTestRule.onNodeWithTag("radio_transport_next_icon")
+                .fetchSemanticsNode().boundsInRoot
+            val radioNextLabel = composeTestRule.onNodeWithTag("radio_transport_next_label")
+                .fetchSemanticsNode().boundsInRoot
+            val radioContentInset = with(composeTestRule.density) { 2.dp.toPx() }
+            assertTrue(
+                "Radio transport icons and labels must stay clear of their button borders for $palette",
+                radioPreviousIcon.top >= radioPreviousBounds.top + radioContentInset &&
+                    radioPreviousLabel.bottom <= radioPreviousBounds.bottom - radioContentInset &&
+                    radioPlayIcon.top >= radioPlayBounds.top + radioContentInset &&
+                    radioPlayLabel.bottom <= radioPlayBounds.bottom - radioContentInset &&
+                    radioNextIcon.top >= radioNextBounds.top + radioContentInset &&
+                    radioNextLabel.bottom <= radioNextBounds.bottom - radioContentInset
             )
             assertTrue(
                 "Save favorite button must be comfortably tappable for $palette",
@@ -331,7 +353,7 @@ class MediaHubThemeIntegrationTest {
                 .fetchSemanticsNode().boundsInRoot
             assertTrue(
                 "Radio transport strip must remain tappable with the global alert visible for $palette",
-                compressedRadioDeck.height >= with(composeTestRule.density) { 38.dp.toPx() }
+                compressedRadioDeck.height >= with(composeTestRule.density) { 41.dp.toPx() }
             )
 
             composeTestRule.onNodeWithTag("media_tab_usb").performClick()
@@ -381,6 +403,10 @@ class MediaHubThemeIntegrationTest {
             .fetchSemanticsNode().boundsInRoot
         val galleryStatusBadge = composeTestRule.onNodeWithTag("video_gallery_status_badge")
             .fetchSemanticsNode().boundsInRoot
+        val playerStatusLabel = composeTestRule.onNodeWithTag("video_player_status_label")
+            .fetchSemanticsNode().boundsInRoot
+        val galleryStatusLabel = composeTestRule.onNodeWithTag("video_gallery_status_label")
+            .fetchSemanticsNode().boundsInRoot
         val playerButton = composeTestRule.onNodeWithTag("video_factory_button")
             .fetchSemanticsNode().boundsInRoot
         val galleryButton = composeTestRule.onNodeWithTag("picture_factory_button")
@@ -396,10 +422,12 @@ class MediaHubThemeIntegrationTest {
         assertEquals("Video and gallery title heights must match for $palette", playerTitle.height, galleryTitle.height, 1f)
         assertEquals("Status slots must align for $palette", playerStatus.top, galleryStatus.top, 1f)
         assertEquals("Status slot heights must match for $palette", playerStatus.height, galleryStatus.height, 1f)
-        assertEquals("Video lock badge must be centered horizontally in its frame for $palette", (playerStatus.left + playerStatus.right) / 2f, (playerStatusBadge.left + playerStatusBadge.right) / 2f, 1f)
-        assertEquals("Video lock badge must be centered vertically in its frame for $palette", (playerStatus.top + playerStatus.bottom) / 2f, (playerStatusBadge.top + playerStatusBadge.bottom) / 2f, 1f)
-        assertEquals("Gallery lock badge must be centered horizontally in its frame for $palette", (galleryStatus.left + galleryStatus.right) / 2f, (galleryStatusBadge.left + galleryStatusBadge.right) / 2f, 1f)
-        assertEquals("Gallery lock badge must be centered vertically in its frame for $palette", (galleryStatus.top + galleryStatus.bottom) / 2f, (galleryStatusBadge.top + galleryStatusBadge.bottom) / 2f, 1f)
+        assertEquals("Video status text must be centered horizontally inside its own badge for $palette", (playerStatusBadge.left + playerStatusBadge.right) / 2f, (playerStatusLabel.left + playerStatusLabel.right) / 2f, 1f)
+        assertEquals("Video status text must be centered vertically inside its own badge for $palette", (playerStatusBadge.top + playerStatusBadge.bottom) / 2f, (playerStatusLabel.top + playerStatusLabel.bottom) / 2f, 1f)
+        assertEquals("Gallery status text must be centered horizontally inside its own badge for $palette", (galleryStatusBadge.left + galleryStatusBadge.right) / 2f, (galleryStatusLabel.left + galleryStatusLabel.right) / 2f, 1f)
+        assertEquals("Gallery status text must be centered vertically inside its own badge for $palette", (galleryStatusBadge.top + galleryStatusBadge.bottom) / 2f, (galleryStatusLabel.top + galleryStatusLabel.bottom) / 2f, 1f)
+        assertTrue("Video status badge must remain inside its status slot for $palette", playerStatusBadge.left >= playerStatus.left - 1f && playerStatusBadge.right <= playerStatus.right + 1f)
+        assertTrue("Gallery status badge must remain inside its status slot for $palette", galleryStatusBadge.left >= galleryStatus.left - 1f && galleryStatusBadge.right <= galleryStatus.right + 1f)
         assertEquals("Open-player and open-gallery buttons must align for $palette", playerButton.top, galleryButton.top, 1f)
         assertEquals("Open-player and open-gallery button heights must match for $palette", playerButton.height, galleryButton.height, 1f)
         assertEquals("Open-player and open-gallery button widths must match for $palette", playerButton.width, galleryButton.width, 1f)

@@ -25,6 +25,7 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.dp
 import com.example.model.AppCategory
@@ -144,6 +145,47 @@ class DashboardThemeIntegrationTest {
                 "row=$navigationRowBounds label=$appLabelBounds subtitle=$subtitleBounds",
             kotlin.math.abs(navigationTextCenterY - navigationRowBounds.center.y) <= 3f
         )
+
+        val appIconBounds = composeTestRule.onNodeWithTag(
+            "dashboard_nav_app_icon",
+            useUnmergedTree = true
+        ).fetchSemanticsNode().boundsInRoot
+        val gpsIconBounds = composeTestRule.onNodeWithTag(
+            "dashboard_nav_settings_icon",
+            useUnmergedTree = true
+        ).fetchSemanticsNode().boundsInRoot
+        val density = composeTestRule.density.density
+        assertTrue(
+            "Navigation app logo must retain a readable minimum size; icon=$appIconBounds",
+            appIconBounds.width >= 16f * density && appIconBounds.height >= 16f * density
+        )
+        assertTrue(
+            "GPS settings glyph must not collapse inside its control; icon=$gpsIconBounds",
+            gpsIconBounds.width >= 13f * density && gpsIconBounds.height >= 13f * density
+        )
+        assertTrue(
+            "Navigation launch row must retain enough height for its logo and two centered text lines; row=$navigationRowBounds",
+            navigationRowBounds.height >= 26f * density
+        )
+
+        val metricCards = listOf(
+            "dashboard_trip_distance_metric",
+            "dashboard_trip_avg_speed_metric",
+            "dashboard_trip_time_metric"
+        ).map { tag ->
+            composeTestRule.onNodeWithTag(tag, useUnmergedTree = true)
+                .fetchSemanticsNode().boundsInRoot
+        }.sortedBy { it.left }
+        val metricGaps = metricCards.zipWithNext { left, right -> right.left - left.right }
+        assertTrue(
+            "Trip metric rectangles must have a visible separation; cards=$metricCards gaps=$metricGaps",
+            metricGaps.all { it >= 6f * density }
+        )
+
+        composeTestRule.onNodeWithText(
+            "الموقع جاهز",
+            useUnmergedTree = true
+        ).assertIsDisplayed()
     }
 
     @Test
@@ -271,7 +313,11 @@ class DashboardThemeIntegrationTest {
                                 onLaunchNav = { navigationLaunchCount++ },
                                 onLaunchPhoneLink = {},
                                 onNavigate = { navigationSettingsCount++ },
-                                modifier = Modifier.weight(1f).fillMaxWidth()
+                                modifier = Modifier.weight(1f).fillMaxWidth(),
+                                connectivity = ConnectivityState(
+                                    gpsEnabled = true,
+                                    gpsHasFix = true
+                                )
                             )
                         }
                     }
@@ -631,14 +677,7 @@ class DashboardThemeIntegrationTest {
             composeTestRule.onNodeWithTag("dashboard_trip_metrics_row").assertIsDisplayed()
             composeTestRule.onNodeWithTag("dashboard_nav_trip_divider").assertIsDisplayed()
             assertNavigationTripVisualBalance()
-            if (palette == ThemePalette.MIDNIGHT_LUXURY) {
-                // The alert-reduced page is measured before the viewport density
-                // adjustment; the default theme must select the compact tile using
-                // the same host-scale height budget, not the enlarged descendant dp.
-                composeTestRule.onNodeWithTag(
-                    "dashboard_nav_trip_ultra_compact_content"
-                ).assertIsDisplayed()
-            }
+            composeTestRule.onNodeWithTag("dashboard_nav_section").assertIsDisplayed()
 
             val pageBounds = composeTestRule.onNodeWithTag("dashboard_test_alert_page_viewport")
                 .fetchSemanticsNode().boundsInRoot

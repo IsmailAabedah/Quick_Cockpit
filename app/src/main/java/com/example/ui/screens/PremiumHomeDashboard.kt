@@ -1020,7 +1020,8 @@ private fun NavigationTripHomeTile(
     onNavigate: (CockpitRoute) -> Unit,
     modifier: Modifier
 ) {
-    val compact = LocalCockpitMetrics.current.isCompactHeight
+    // Compact controls only when the remaining route viewport is genuinely ultra-compact.
+    val compact = LocalCockpitMetrics.current.isUltraCompactHeight
     val profile = LocalCockpitThemeSpec.current.designProfile
     val icon = remember(preferredNavApp?.packageName, preferredNavApp?.activityName) {
         preferredNavApp?.let { loadAppIcon(it.packageName, it.activityName) }
@@ -1073,15 +1074,12 @@ private fun NavigationTripHomeTile(
     }
 
     BoxWithConstraints(modifier = modifier.testTag("theme_nav_card")) {
-        // The page viewport compresses dp geometry but counter-scales fontScale.
-        // Therefore maxHeight is expressed in enlarged route-dp units while the
-        // 156dp content budget represents the host's physical design scale. Convert
-        // the measured tile height back before deciding whether the full composition
-        // can fit; comparing these two different density spaces caused trip metrics
-        // to intrude into the navigation row when the global alert reduced the viewport.
+        // The route viewport adjusts geometry density when the alert banner
+        // reduces available height. Convert the measured tile back to host-scale dp
+        // before selecting the fallback so normal navigation controls remain readable.
         val tileHeightAtHostScale = maxHeight * LocalCockpitMetrics.current.compactLayoutScale
         val ultraCompact = profile == CockpitDesignProfile.MIDNIGHT_LUXURY &&
-            tileHeightAtHostScale < 156.dp
+            tileHeightAtHostScale < 132.dp
         CockpitGlassCard(
             modifier = Modifier.fillMaxSize(),
             accentColor = MaterialTheme.colorScheme.secondary,
@@ -1119,13 +1117,13 @@ private fun NavigationTripHomeTile(
                                 AppLanguage.FA -> "مسیریابی و سفر"
                                 AppLanguage.EN -> "NAVIGATION & TRIP"
                             },
-                            badge = if (connectivity.gpsHasFix) "GPS FIX" else if (connectivity.gpsEnabled) "GPS…" else "GPS OFF",
+                            badge = navigationGpsStatusLabel(settings.language, connectivity),
                             badgeColor = if (connectivity.gpsHasFix) CockpitColors.StatusGood else CockpitColors.StatusWarning
                         )
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .height(if (compact) 36.dp else 44.dp)
+                                .height(if (compact) 40.dp else 44.dp)
                                 .clip(if (profile == CockpitDesignProfile.MIDNIGHT_LUXURY) MaterialTheme.shapes.small else MaterialTheme.shapes.extraSmall)
                                 .background(navigationSurface)
                                 .clickable { onLaunchNav() }
@@ -1135,10 +1133,10 @@ private fun NavigationTripHomeTile(
                             horizontalArrangement = Arrangement.spacedBy(if (compact) 6.dp else 8.dp)
                         ) {
                             val iconBoxSize = when (profile) {
-                                CockpitDesignProfile.MIDNIGHT_LUXURY -> if (compact) 26.dp else 34.dp
-                                CockpitDesignProfile.OBSIDIAN_SPORT -> if (compact) 24.dp else 30.dp
-                                CockpitDesignProfile.CHAMPAGNE_TITANIUM -> if (compact) 28.dp else 36.dp
-                                CockpitDesignProfile.DAYLIGHT_SILVER -> if (compact) 26.dp else 32.dp
+                                CockpitDesignProfile.MIDNIGHT_LUXURY -> if (compact) 30.dp else 34.dp
+                                CockpitDesignProfile.OBSIDIAN_SPORT -> if (compact) 28.dp else 30.dp
+                                CockpitDesignProfile.CHAMPAGNE_TITANIUM -> if (compact) 32.dp else 36.dp
+                                CockpitDesignProfile.DAYLIGHT_SILVER -> if (compact) 30.dp else 32.dp
                             }
                             CockpitIconContainer(
                                 containerSize = iconBoxSize,
@@ -1149,14 +1147,14 @@ private fun NavigationTripHomeTile(
                                         bitmap = icon.asImageBitmap(),
                                         contentDescription = preferredNavApp?.label,
                                         contentScale = ContentScale.Fit,
-                                        modifier = Modifier.fillMaxSize()
+                                        modifier = Modifier.fillMaxSize().testTag("dashboard_nav_app_icon")
                                     )
                                 } else {
                                     Icon(
                                         Icons.Filled.Navigation,
                                         null,
                                         tint = MaterialTheme.colorScheme.primary,
-                                        modifier = Modifier.fillMaxSize()
+                                        modifier = Modifier.fillMaxSize().testTag("dashboard_nav_app_icon")
                                     )
                                 }
                             }
@@ -1168,8 +1166,8 @@ private fun NavigationTripHomeTile(
                                         AppLanguage.EN -> "Navigation app"
                                     },
                                     style = MaterialTheme.typography.titleSmall,
-                                    fontSize = if (compact) 12.sp else 14.sp,
-                                    lineHeight = if (compact) 14.sp else 18.sp,
+                                    fontSize = if (compact) 13.sp else 14.sp,
+                                    lineHeight = if (compact) 15.sp else 18.sp,
                                     fontWeight = FontWeight.Bold,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis,
@@ -1182,8 +1180,8 @@ private fun NavigationTripHomeTile(
                                         AppLanguage.EN -> "Tap to start guidance"
                                     },
                                     style = MaterialTheme.typography.labelSmall,
-                                    fontSize = if (compact) 10.sp else 11.sp,
-                                    lineHeight = if (compact) 12.sp else 15.sp,
+                                    fontSize = 11.sp,
+                                    lineHeight = if (compact) 13.sp else 15.sp,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis,
@@ -1192,7 +1190,7 @@ private fun NavigationTripHomeTile(
                             }
                             Box(
                                 modifier = Modifier
-                                    .size(if (compact) 30.dp else 34.dp)
+                                    .size(if (compact) 32.dp else 34.dp)
                                     .clip(navigationSettingsShape)
                                     .background(MaterialTheme.colorScheme.surfaceContainerHigh)
                                     .border(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.64f), navigationSettingsShape)
@@ -1208,7 +1206,7 @@ private fun NavigationTripHomeTile(
                                         AppLanguage.EN -> "Navigation settings"
                                     },
                                     tint = if (connectivity.gpsHasFix) CockpitColors.StatusGood else CockpitColors.StatusWarning,
-                                    modifier = Modifier.size(if (compact) 16.dp else 18.dp)
+                                    modifier = Modifier.size(if (compact) 18.dp else 20.dp).testTag("dashboard_nav_settings_icon")
                                 )
                             }
                         }
@@ -1219,11 +1217,7 @@ private fun NavigationTripHomeTile(
                             .fillMaxWidth()
                             .height(metricRowHeight)
                             .testTag("dashboard_trip_metrics_row"),
-                        horizontalArrangement = Arrangement.spacedBy(when (profile) {
-                            CockpitDesignProfile.MIDNIGHT_LUXURY -> 6.dp
-                            CockpitDesignProfile.OBSIDIAN_SPORT -> 3.dp
-                            else -> 5.dp
-                        })
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         CompactTripMetric(
                             label = strings.tripDistance,
@@ -1256,6 +1250,29 @@ private fun NavigationTripHomeTile(
                     }
                 }
             }
+        }
+    }
+}
+
+private fun navigationGpsStatusLabel(
+    language: AppLanguage,
+    connectivity: ConnectivityState
+): String {
+    return when (language) {
+        AppLanguage.AR -> when {
+            connectivity.gpsHasFix -> "الموقع جاهز"
+            connectivity.gpsEnabled -> "جارٍ البحث"
+            else -> "غير مفعّل"
+        }
+        AppLanguage.FA -> when {
+            connectivity.gpsHasFix -> "موقعیت آماده"
+            connectivity.gpsEnabled -> "در حال جست‌وجو"
+            else -> "غیرفعال"
+        }
+        AppLanguage.EN -> when {
+            connectivity.gpsHasFix -> "GPS FIX"
+            connectivity.gpsEnabled -> "GPS…"
+            else -> "GPS OFF"
         }
     }
 }
@@ -1323,7 +1340,7 @@ private fun UltraCompactNavigationTripContent(
             verticalArrangement = Arrangement.spacedBy(2.dp)
         ) {
             Row(
-                modifier = Modifier.fillMaxWidth().height(14.dp)
+                modifier = Modifier.fillMaxWidth().height(18.dp)
                     .testTag("dashboard_nav_trip_ultra_compact_content"),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
@@ -1344,11 +1361,9 @@ private fun UltraCompactNavigationTripContent(
                     modifier = Modifier.weight(1f)
                 )
                 Text(
-                    text = if (connectivity.gpsHasFix) "GPS FIX"
-                        else if (connectivity.gpsEnabled) "GPS…"
-                        else "GPS OFF",
-                    fontSize = 7.sp,
-                    lineHeight = 9.sp,
+                    text = navigationGpsStatusLabel(settings.language, connectivity),
+                    fontSize = 9.sp,
+                    lineHeight = 11.sp,
                     fontWeight = FontWeight.Bold,
                     color = if (connectivity.gpsHasFix) CockpitColors.StatusGood else CockpitColors.StatusWarning,
                     maxLines = 1,
@@ -1358,7 +1373,7 @@ private fun UltraCompactNavigationTripContent(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(24.dp)
+                    .height(32.dp)
                     .clip(MaterialTheme.shapes.small)
                     .background(navigationSurface)
                     .clickable { onLaunchNav() }
@@ -1372,14 +1387,14 @@ private fun UltraCompactNavigationTripContent(
                         bitmap = icon.asImageBitmap(),
                         contentDescription = preferredNavApp?.label,
                         contentScale = ContentScale.Fit,
-                        modifier = Modifier.size(15.dp)
+                        modifier = Modifier.size(20.dp).testTag("dashboard_nav_app_icon")
                     )
                 } else {
                     Icon(
                         Icons.Filled.Navigation,
                         contentDescription = null,
                         tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(15.dp)
+                        modifier = Modifier.size(20.dp).testTag("dashboard_nav_app_icon")
                     )
                 }
                 Column(
@@ -1392,9 +1407,9 @@ private fun UltraCompactNavigationTripContent(
                             AppLanguage.FA -> "برنامه مسیریابی"
                             AppLanguage.EN -> "Navigation app"
                         },
-                        fontSize = 9.sp,
+                        fontSize = 10.sp,
                         modifier = Modifier.testTag("dashboard_nav_app_label"),
-                        lineHeight = 10.sp,
+                        lineHeight = 12.sp,
                         fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.onSurface,
                         maxLines = 1,
@@ -1407,8 +1422,8 @@ private fun UltraCompactNavigationTripContent(
                             AppLanguage.FA -> "برای شروع مسیریابی لمس کنید"
                             AppLanguage.EN -> "Tap to start guidance"
                         },
-                        fontSize = 7.sp,
-                        lineHeight = 8.sp,
+                        fontSize = 8.sp,
+                        lineHeight = 10.sp,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
@@ -1418,7 +1433,7 @@ private fun UltraCompactNavigationTripContent(
                 }
                 Box(
                     modifier = Modifier
-                        .size(20.dp)
+                        .size(24.dp)
                         .clip(navigationSettingsShape)
                         .background(MaterialTheme.colorScheme.surfaceContainerHigh)
                         .border(
@@ -1438,7 +1453,7 @@ private fun UltraCompactNavigationTripContent(
                             AppLanguage.EN -> "Navigation settings"
                         },
                         tint = if (connectivity.gpsHasFix) CockpitColors.StatusGood else CockpitColors.StatusWarning,
-                        modifier = Modifier.size(12.dp)
+                        modifier = Modifier.size(16.dp).testTag("dashboard_nav_settings_icon")
                     )
                 }
             }
@@ -1451,7 +1466,7 @@ private fun UltraCompactNavigationTripContent(
                 // height for a centered label and value without touching clipped edges.
                 .height(50.dp)
                 .testTag("dashboard_trip_metrics_row"),
-            horizontalArrangement = Arrangement.spacedBy(2.dp)
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             CompactTripMetric(
                 label = strings.tripDistance,

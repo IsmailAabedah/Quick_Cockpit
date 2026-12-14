@@ -68,7 +68,8 @@ fun AdaptiveSpeedometer(
     speedSource: SpeedSource,
     numeralStyle: NumeralStyle,
     unitLabel: String,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    dashboardEmphasis: Boolean = false
 ) {
     when (gaugeStyle) {
         GaugeStyle.CIRCULAR -> CircularSpeedometer(
@@ -77,7 +78,8 @@ fun AdaptiveSpeedometer(
             speedSource = speedSource,
             numeralStyle = numeralStyle,
             unitLabel = unitLabel,
-            modifier = modifier
+            modifier = modifier,
+            dashboardEmphasis = dashboardEmphasis
         )
         GaugeStyle.SEGMENTED -> SegmentedDigitalSpeedometer(
             speedKmh = speedKmh,
@@ -113,7 +115,8 @@ fun CircularSpeedometer(
     speedSource: SpeedSource,
     numeralStyle: NumeralStyle,
     unitLabel: String,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    dashboardEmphasis: Boolean = false
 ) {
     val primary = MaterialTheme.colorScheme.primary
     val secondary = MaterialTheme.colorScheme.secondary
@@ -136,9 +139,17 @@ fun CircularSpeedometer(
 
     BoxWithConstraints(modifier = modifier, contentAlignment = Alignment.Center) {
         val dialDimension = minOf(maxWidth, maxHeight)
-        val valueFontSize = (dialDimension.value * 0.235f).coerceIn(20f, 35f).sp
+        val valueFontSize = (
+            dialDimension.value * if (dashboardEmphasis) 0.27f else 0.235f
+        ).coerceIn(20f, if (dashboardEmphasis) 42f else 35f).sp
         val valueOffset = (dialDimension * 0.13f).coerceIn(10.dp, 28.dp)
-        Canvas(modifier = Modifier.fillMaxSize().padding(6.dp)) {
+        val dialInset = if (dashboardEmphasis) 2.dp else 6.dp
+        Canvas(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(dialInset)
+                .testTag("circular_speedometer_dial_canvas")
+        ) {
             val minDim = size.minDimension
             val center = Offset(size.width / 2f, size.height / 2f)
             val strokeWidth = minDim * strokeScale
@@ -242,7 +253,9 @@ fun CircularSpeedometer(
                 fontFamily = DigitalSpeedFontFamily,
                 fontWeight = FontWeight.Bold,
                 fontSize = valueFontSize,
-                color = MaterialTheme.colorScheme.onSurface
+                color = MaterialTheme.colorScheme.onSurface,
+                maxLines = 1,
+                softWrap = false
             )
             Text(
                 text = if (speedSource == SpeedSource.GPS) "$unitLabel • GPS" else unitLabel,

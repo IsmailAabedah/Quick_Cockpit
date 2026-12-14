@@ -683,7 +683,8 @@ private fun RadioTab(
                             primary.copy(alpha = 0.16f),
                             MaterialTheme.shapes.medium
                         )
-                        .padding(horizontal = if (compact) 7.dp else 9.dp, vertical = if (compact) 4.dp else 7.dp),
+                        .padding(horizontal = if (compact) 7.dp else 9.dp, vertical = if (compact) 4.dp else 7.dp)
+                        .testTag("radio_tuning_controls"),
                     verticalArrangement = Arrangement.spacedBy(1.dp)
                 ) {
                     Row(
@@ -1943,8 +1944,8 @@ private fun RadioTransportDeck(
                 .clip(MaterialTheme.shapes.medium)
                 .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.34f))
                 .border(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.52f), MaterialTheme.shapes.medium)
-                .padding(3.dp)
-                .testTag("radio_transport_deck"),
+                .testTag("radio_transport_deck")
+                .padding(3.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(4.dp)
         ) {

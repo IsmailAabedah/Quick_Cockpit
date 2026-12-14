@@ -1,0 +1,204 @@
+# Quick Cockpit — Project Map
+
+_Last mapped from `main` at commit `2fb5843717fee950acdae3151832cb05657255ff` (2026-12-15). This is an orientation map, not a substitute for inspecting the current source before a change._
+
+## 1. Product and runtime profile
+
+Quick Cockpit is an Arabic-first native Android launcher and vehicle dashboard for a Saipa Quick Automatic Full Plus (1402, CVT), designed around a ZhongHong `zh_dragon` head unit.
+
+| Item | Current repository / device fact |
+|---|---|
+| Android app module | `:app` |
+| Kotlin namespace | `com.example` |
+| Installed application ID | `com.aistudio.quickcockpit.sxqdrv` |
+| Physical head unit | ZhongHong `zh_dragon`, Android 7.1.2 / API 25, 32-bit ARM |
+| Physical display | 952×600 px, landscape; approximately 634×400 dp at density 1.5 |
+| Gradle SDK configuration | `minSdk = 23`, `targetSdk = 36`; read `app/build.gradle.kts` before changing |
+| UI framework | Kotlin + Jetpack Compose / Material 3 |
+| Languages and direction | Arabic-first RTL; Arabic, Persian and English are supported |
+
+**Important configuration distinction:** the device OS/API and the app's configured target SDK are different facts. The checked-in Gradle file currently says target SDK 36. Do not silently replace that value with the device API level or change it as part of an unrelated task.
+
+## 2. Runtime architecture at a glance
+
+```text
+Android lifecycle
+  MainActivity
+    └── CockpitRoot (Compose application shell)
+          ├── collects StateFlows from CockpitViewModel
+          ├── QuickCockpitTheme + responsive CockpitViewportMetrics
+          ├── TopStatusStrip
+          ├── VehicleAlertCenterHost (only while active alerts exist)
+          └── CockpitPageViewport (remaining weighted height)
+                ├── CockpitNavRail
+                └── CockpitAnimatedContent(currentRoute)
+                      └── one route screen
+
+QuickCockpitApplication (lazy application-level dependency container)
+  ├── repositories / Room database / DataStore / diagnostics
+  ├── VehicleDataCoordinator
+  ├── MediaSourceCoordinator
+  └── AlertEngine + audio output
+
+CockpitViewModel
+  ├── exposes repository/service StateFlows to the UI
+  ├── owns route and transient UI state
+  └── forwards user actions to repositories and platform services
+```
+
+There is no separate navigation framework at the root-shell call site: `MainActivity.CockpitRoot` routes through `CockpitAnimatedContent` and a `when (route)` block. Preserve that current structure unless a task explicitly calls for a navigation redesign.
+
+## 3. Main screen shell — critical layout relationship
+
+The current composition order in `MainActivity.kt` is:
+
+1. `QuickCockpitTheme`.
+2. `Scaffold` and `CockpitAmbientBackdrop`.
+3. `BoxWithConstraints` measures the available viewport and provides `CockpitViewportMetrics` through `LocalCockpitMetrics`.
+4. A `Column` lays out, in order:
+   - `TopStatusStrip`.
+   - `VehicleAlertCenterHost`, conditionally inserted while `activeAlerts` is non-empty.
+   - `CockpitPageViewport`, given the remaining height with `Modifier.weight(1f)`.
+5. Inside the page viewport, a `Row` holds the existing `CockpitNavRail` and the weighted route content.
+6. The optional screensaver is composed above the page when its explicit state is active.
+
+### Global vehicle-alert banner
+
+This is a structural part of the screen layout, not a floating overlay. It is inserted between the top strip and the page viewport. When it appears, the weighted page receives less vertical space; when it clears, that space returns. It displays the first alert in the sorted active-alert list, shows the banner count when applicable, and routes a tap to the notification center.
+
+Consequences for every UI change:
+
+- Never position dashboard or page content as though the banner were absent.
+- Never cover, clip, overlap, remove, duplicate, or move the banner to another layer as an incidental layout fix.
+- Preserve the page's measured remaining height and its compact-viewport behavior.
+- Treat banner-visible and banner-hidden states as distinct layout conditions whenever a change can affect vertical sizing.
+
+The durable event history is a separate concern: `NotificationEventRepository` persists notification events downstream from the live `AlertEngine`. It must not be mistaken for the live alert source or made responsible for live banner visibility/audio.
+
+### Existing navigation rail
+
+`CockpitNavRail` is already part of the page shell. It is not a proposal to add another sidebar. Preserve its current route set, dimensions, compact behavior and placement. Do not add extra right-side items or a second rail to solve a layout problem without an explicit request.
+
+## 4. Route-level screens
+
+The current `MainActivity.CockpitRoot` route switch composes these screens:
+
+| Route | Main screen |
+|---|---|
+| `DASHBOARD` | `DashboardScreen` |
+| `NAVIGATION` | `NavigationScreen` |
+| `APP_DRAWER` | `AppDrawerScreen` |
+| `MEDIA` | `MediaHubScreen` |
+| `VEHICLE_DETAILS` | `VehicleDetailsScreen` |
+| `TRIP_MAINTENANCE` | `TripAndMaintenanceScreen` |
+| `PHONE` | `PhoneScreen` |
+| `SETTINGS` | `SettingsScreen` |
+| `DIAGNOSTICS` | `DiagnosticsScreen` |
+| `NOTIFICATION_CENTER` | `NotificationCenterScreen` |
+
+The dashboard route is further divided in `DashboardScreen.kt`; it selects one of six dashboard layout presets and delegates the active home composition to `PremiumHomeDashboard`. The six presets are preferences, not six design themes.
+
+## 5. Source tree by responsibility
+
+### `app/src/main/java/com/example/`
+
+- `MainActivity.kt` — Android activity lifecycle, Compose root shell, route composition, permission launchers, top-level layout and overlays.
+- `CockpitViewModel.kt` — UI-facing state flows, route state, user commands, and coordination calls.
+- `QuickCockpitApplication.kt` — application scope and lazy dependency/repository construction.
+
+| Package | Responsibility / representative files |
+|---|---|
+| `alerts/` | Live alert audio output/queue/engine and alert policy. |
+| `data/` | Room database/entities, DataStore-backed settings and repositories for trips, maintenance, navigation, connectivity, weather, app catalogue, TPMS history, notifications and backups. |
+| `data/backup/` | Backup archive codec, modules, scheduling, import, preview and restore coordination. |
+| `media/` | Bluetooth A2DP acquisition/control, USB media, radio, phone integration, and media source coordination. |
+| `model/` | Shared state/data models and pure policies for vehicle, settings, media, navigation, trips, GPS freshness and audio. |
+| `service/` | Android services/receivers, floating return button, accessibility bridge, USB eject guard and lights-exit reminder. |
+| `ui/alerts/` | Conversion of active alert state into localized presentation. |
+| `ui/components/` | Shared Compose building blocks: top strip, navigation rail, surfaces, gauges, vehicle graphic/viewport, alert center and TPMS history. |
+| `ui/screens/` | Route-level screens and dashboard compositions. |
+| `ui/strings/` | Localized labels and string selection. |
+| `ui/theme/` | Theme palettes, four design profiles, typography, numeral formatting and design tokens. |
+| `vehicle/` | ZhongHong vehicle adapters, CAN decoder, polling, signal freshness/evaluation, simulation and vehicle-state coordination. |
+| `vehicle/sprite/` | Sprite manifest/cache/canvas renderer and vehicle showcase state machine. |
+
+### Assets and resources
+
+- `app/src/main/assets/vehicle/quick_pack_3/` — current vehicle sprite pack. Do not remove or replace assets until all code and manifest references have been checked.
+- `app/src/main/res/` — localized Android resources, fonts, launcher icons, raw audio and XML configuration.
+- `docs/vehicle/` — vehicle-model integration and validation material.
+- `public/aistudio/` — imported AI Studio briefs/specification files. Treat these as supporting history/reference; verify every instruction against current source and newer project decisions before applying it.
+
+## 6. Important data and event flows
+
+### Vehicle telemetry
+
+```text
+CanRepository + LogicRepository + McuRepository + SystemStateRepository
+                         + SimulationVehicleProvider
+                                  ↓
+                         VehicleDataCoordinator
+                                  ↓
+                         VehicleState (StateFlow)
+                                  ↓
+                       CockpitViewModel / Compose
+```
+
+- `CanRepository` is the read-only ZhongHong CAN Binder adapter and supplies frame snapshots/timestamps.
+- `CanSignalDecoder` owns byte/bit decoding; `VehicleStateEvaluator` owns freshness, corroboration and derived-state policies.
+- `VehicleDataCoordinator` composes CAN, logic, MCU, system-state and permitted simulation inputs into `VehicleState`.
+- Diagnostics exposes adapters, raw frames and logs for investigation.
+- Signal values, raw polarities, frame IDs, timestamps, freshness limits and warning thresholds are behavior-critical. Verify current source and tests before changing them; do not alter the CAN parser or signal semantics during a visual task.
+
+### Media and phone
+
+`MediaSourceCoordinator` joins USB, Bluetooth and Radio repositories with the existing Logic/MCU/SystemState integrations. Phone integration and connection state have their own repository/policy paths. Existing factory-app launches, source-selection logic, command pacing, call safeguards and vehicle-motion gating must be traced before changes.
+
+### Alerts and notification history
+
+- `AlertEngine` owns the active alert stream and audio lifecycle.
+- `VehicleAlertCenterHost` presents the global banner from active alerts.
+- `NotificationEventRepository` is a durable event inbox/history; it reconciles active and terminal events and exposes them to `NotificationCenterScreen`.
+- Banner visibility, event read state, handled/resolved state, badge count and audio are related but not interchangeable state machines. Trace each owner before modifying alert behavior.
+
+### Persistence and backup
+
+Room is created by `AppDatabase`; feature repositories own their queries and policies. Settings use `SettingsRepository` / DataStore. Backup code is isolated under `data/backup/` and is coordinated with maintenance/notification repositories. A screen should not bypass its owning repository with ad hoc persistence.
+
+## 7. UI design and responsive system
+
+- The code exposes exactly four cockpit design profiles: Midnight Luxury, Obsidian Sport, Champagne Titanium and Daylight Silver.
+- Day/night polarity is separate from the selected design profile.
+- Six dashboard layout presets are separate from those four themes.
+- `QuickCockpitTheme` provides the design-token composition locals; shared surfaces and gauges consume those tokens.
+- `CockpitViewportMetrics` / `LocalCockpitMetrics` provide responsive sizing from the measured viewport. Use the canonical measured page height; avoid a second independent measurement that classifies the same area differently.
+- Arabic RTL, numeral formatting, text scaling and compact sizing are part of the layout contract.
+
+The four-theme design language is documented in [COCKPIT_DESIGN_SYSTEM.md](COCKPIT_DESIGN_SYSTEM.md). Home-grid structure and its six preset arrangements are documented in [HOME_DASHBOARD_THEME_COMPOSITIONS.md](HOME_DASHBOARD_THEME_COMPOSITIONS.md). The final hardware checklist is in [FOUR_THEME_FINAL_VALIDATION.md](FOUR_THEME_FINAL_VALIDATION.md).
+
+## 8. Tests, build and CI
+
+- Main JVM/unit/Robolectric tests live in `app/src/test/java/`.
+- Android instrumentation tests live in `app/src/androidTest/java/`.
+- Run the normal JVM suite with `./gradlew :app:testDebugUnitTest`.
+- Run static analysis with `./gradlew :app:lintDebug`.
+- Build the debug APK with `./gradlew :app:assembleDebug`.
+- `.github/workflows/build-apk.yml` is the normal pull-request validation workflow: tests, lint, Debug APK, APK verification and artifact upload.
+- The settings-revision and sprite-cache diagnostic workflows are manual/targeted investigations, not substitutes for the normal PR gate.
+- See [CI_AND_MERGE_POLICY.md](CI_AND_MERGE_POLICY.md) for the existing CI/merge policy.
+
+## 9. Documentation map and authority
+
+| Document | Use it for |
+|---|---|
+| `README.md` | Product overview and entry links. |
+| `PROJECT_STATUS.md` | Cumulative feature/status record; some entries are phase history, not proof of current runtime behavior. |
+| `docs/PROJECT_MAP.md` | Architecture, package ownership and cross-feature flow orientation. |
+| `docs/WORKING_RULES.md` | Maintainer agreement, fixed constraints and change workflow. |
+| `docs/CHANGE_RECORD_TEMPLATE.md` | Required after-task record for each substantive implementation task. |
+| `docs/CI_AND_MERGE_POLICY.md` | Build, test, CI and merge requirements. |
+| `docs/COCKPIT_DESIGN_SYSTEM.md` | Four themes and shared visual tokens. |
+| `docs/HOME_DASHBOARD_THEME_COMPOSITIONS.md` | Six dashboard layouts, theme-specific arrangement and combined navigation/trip tile. |
+| `docs/FOUR_THEME_FINAL_VALIDATION.md` | Automated coverage and pending physical-device checklist. |
+
+**Authority when sources disagree:** current code and its callers/tests; current Gradle/manifest/workflow configuration for build behavior; explicitly verified hardware facts and current user-approved constraints; then project documentation. Older AI Studio briefs and historical phase notes never override current source or newer approved decisions.

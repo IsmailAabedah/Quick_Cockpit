@@ -246,6 +246,8 @@ class MediaHubThemeIntegrationTest {
             composeTestRule.onNodeWithTag("media_tab_video").assertIsDisplayed()
             composeTestRule.onNodeWithTag("media_audio_open_button").assertIsDisplayed()
             composeTestRule.onNodeWithTag("media_phone_link_button").assertIsDisplayed()
+            composeTestRule.onNodeWithTag("media_tab_radio").assertIsDisplayed().performClick()
+            composeTestRule.waitForIdle()
             val frequencyBounds = composeTestRule.onNodeWithTag("radio_frequency_display")
                 .fetchSemanticsNode().boundsInRoot
             assertTrue(

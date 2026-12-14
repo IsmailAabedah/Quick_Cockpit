@@ -257,6 +257,14 @@ class CockpitUiRedesignTest {
             speedGearBounds.top >= speedGaugeBounds.bottom - 1f &&
                 speedGearBounds.bottom <= speedTileBounds.bottom + 1f
         )
+        val speedToGearClearanceDp =
+            (speedGearBounds.top - speedGaugeBounds.bottom) /
+                composeTestRule.activity.resources.displayMetrics.density
+        assertTrue(
+            "The speedometer and gearbox strip must retain a deliberate 8–9 dp visual clearance; " +
+                "actual=$speedToGearClearanceDp dp gauge=$speedGaugeBounds gear=$speedGearBounds",
+            speedToGearClearanceDp in 7.5f..9.5f
+        )
         val requiredTags = listOf(
             "dashboard_speed_tile",
             "dashboard_vehicle_tile",

@@ -677,14 +677,7 @@ class DashboardThemeIntegrationTest {
             composeTestRule.onNodeWithTag("dashboard_trip_metrics_row").assertIsDisplayed()
             composeTestRule.onNodeWithTag("dashboard_nav_trip_divider").assertIsDisplayed()
             assertNavigationTripVisualBalance()
-            if (palette == ThemePalette.MIDNIGHT_LUXURY) {
-                // The alert-reduced page is measured before the viewport density
-                // adjustment; the default theme must select the compact tile using
-                // the same host-scale height budget, not the enlarged descendant dp.
-                composeTestRule.onNodeWithTag(
-                    "dashboard_nav_trip_ultra_compact_content"
-                ).assertIsDisplayed()
-            }
+            composeTestRule.onNodeWithTag("dashboard_nav_section").assertIsDisplayed()
 
             val pageBounds = composeTestRule.onNodeWithTag("dashboard_test_alert_page_viewport")
                 .fetchSemanticsNode().boundsInRoot

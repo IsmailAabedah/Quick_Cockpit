@@ -466,7 +466,7 @@ fun CockpitSegmentedTab(
         modifier = modifier
             .height(
                 when {
-                    expanded -> 54.dp
+                    expanded -> 60.dp
                     compact -> minOf(tokens.controlHeight, 35.dp)
                     else -> tokens.controlHeight
                 }
@@ -484,12 +484,12 @@ fun CockpitSegmentedTab(
             )
             .clickable(onClick = onClick)
             .padding(horizontal = when {
-                expanded -> 12.dp
+                expanded -> 14.dp
                 compact -> 8.dp
                 else -> tokens.controlHorizontalPadding
             }),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(if (expanded) 6.dp else if (compact) 4.dp else 6.dp)
+        horizontalArrangement = Arrangement.spacedBy(if (expanded) 7.dp else if (compact) 4.dp else 6.dp)
     ) {
         if (leadingIcon != null) {
             leadingIcon()
@@ -503,7 +503,7 @@ fun CockpitSegmentedTab(
         }
         Text(
             text = label,
-            style = if (expanded) MaterialTheme.typography.labelLarge else if (compact) MaterialTheme.typography.labelMedium else MaterialTheme.typography.labelLarge,
+            style = if (expanded) MaterialTheme.typography.titleMedium else if (compact) MaterialTheme.typography.labelMedium else MaterialTheme.typography.labelLarge,
             fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
             color = if (selected) primary else MaterialTheme.colorScheme.onSurfaceVariant,
             maxLines = 1,

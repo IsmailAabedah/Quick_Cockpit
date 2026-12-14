@@ -190,6 +190,26 @@ class DashboardThemeIntegrationTest {
         ).assertIsDisplayed()
     }
 
+    /**
+     * CockpitPageViewport scales descendant LocalDensity from the remaining page height.
+     * Convert the 32 dp gear-surface contract with that route scale rather than the
+     * Compose test root density, which intentionally remains the host density.
+     */
+    private fun expectedSpeedGearSurfaceHeightPx(contentHeightPx: Float): Float {
+        val routeViewportBounds = composeTestRule.onAllNodesWithTag(
+            "dashboard_test_alert_page_viewport",
+            useUnmergedTree = true
+        ).fetchSemanticsNodes().firstOrNull()?.boundsInRoot
+        val routeDensityScale = routeViewportBounds?.let { bounds ->
+            val routeHeightDp = bounds.height / composeTestRule.density.density
+            (routeHeightDp / 340f).coerceIn(0.88f, 1f)
+        } ?: 1f
+        return minOf(
+            32f * composeTestRule.density.density * routeDensityScale,
+            contentHeightPx
+        )
+    }
+
     private fun assertSpeedTileGeometry(
         palette: ThemePalette,
         layout: DashboardLayoutType,
@@ -251,10 +271,7 @@ class DashboardThemeIntegrationTest {
                 badge.left >= tile.left - 1f &&
                 badge.right <= tile.right + 1f
         )
-        val expectedGearSurfaceHeightPx = minOf(
-            32f * composeTestRule.density.density,
-            content.height
-        )
+        val expectedGearSurfaceHeightPx = expectedSpeedGearSurfaceHeightPx(content.height)
         assertTrue(
             "Gear surface must expose its fixed measured height for $palette/$layout; " +
                 "gear=$gear content=$content expectedHeight=$expectedGearSurfaceHeightPx",
@@ -371,7 +388,7 @@ class DashboardThemeIntegrationTest {
         assertTrue(
             "A narrow tile must retain the complete measured gearbox surface; gear=$gear tile=$tile",
             gear.width > 0f &&
-                kotlin.math.abs(gear.height - 32f * composeTestRule.density.density) <= 1.5f &&
+                kotlin.math.abs(gear.height - expectedSpeedGearSurfaceHeightPx(tile.height)) <= 1.5f &&
                 gear.top >= tile.top - 1f &&
                 gear.bottom <= tile.bottom + 1f
         )

@@ -1935,7 +1935,7 @@ private fun RadioTransportDeck(
         else -> 60.dp
     }
     val iconSize = if (ultraCompact) 15.dp else if (compact) 18.dp else 20.dp
-    val labelSize = if (ultraCompact) 9.sp else if (compact) 11.sp else 12.sp
+    val labelSize = if (ultraCompact) 10.sp else if (compact) 12.sp else 13.sp
     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
         Row(
             modifier = Modifier

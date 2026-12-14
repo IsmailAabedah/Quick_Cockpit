@@ -25,6 +25,7 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.dp
 import com.example.model.AppCategory
@@ -144,6 +145,47 @@ class DashboardThemeIntegrationTest {
                 "row=$navigationRowBounds label=$appLabelBounds subtitle=$subtitleBounds",
             kotlin.math.abs(navigationTextCenterY - navigationRowBounds.center.y) <= 3f
         )
+
+        val appIconBounds = composeTestRule.onNodeWithTag(
+            "dashboard_nav_app_icon",
+            useUnmergedTree = true
+        ).fetchSemanticsNode().boundsInRoot
+        val gpsIconBounds = composeTestRule.onNodeWithTag(
+            "dashboard_nav_settings_icon",
+            useUnmergedTree = true
+        ).fetchSemanticsNode().boundsInRoot
+        val density = composeTestRule.density.density
+        assertTrue(
+            "Navigation app logo must retain a readable minimum size; icon=$appIconBounds",
+            appIconBounds.width >= 18f * density && appIconBounds.height >= 18f * density
+        )
+        assertTrue(
+            "GPS settings glyph must not collapse inside its control; icon=$gpsIconBounds",
+            gpsIconBounds.width >= 14f * density && gpsIconBounds.height >= 14f * density
+        )
+        assertTrue(
+            "Navigation launch row must retain enough height for its logo and two centered text lines; row=$navigationRowBounds",
+            navigationRowBounds.height >= 30f * density
+        )
+
+        val metricCards = listOf(
+            "dashboard_trip_distance_metric",
+            "dashboard_trip_avg_speed_metric",
+            "dashboard_trip_time_metric"
+        ).map { tag ->
+            composeTestRule.onNodeWithTag(tag, useUnmergedTree = true)
+                .fetchSemanticsNode().boundsInRoot
+        }.sortedBy { it.left }
+        val metricGaps = metricCards.zipWithNext { left, right -> right.left - left.right }
+        assertTrue(
+            "Trip metric rectangles must have a visible separation; cards=$metricCards gaps=$metricGaps",
+            metricGaps.all { it >= 7f * density }
+        )
+
+        composeTestRule.onNodeWithText(
+            "موقع جاهز",
+            useUnmergedTree = true
+        ).assertIsDisplayed()
     }
 
     @Test
@@ -271,7 +313,11 @@ class DashboardThemeIntegrationTest {
                                 onLaunchNav = { navigationLaunchCount++ },
                                 onLaunchPhoneLink = {},
                                 onNavigate = { navigationSettingsCount++ },
-                                modifier = Modifier.weight(1f).fillMaxWidth()
+                                modifier = Modifier.weight(1f).fillMaxWidth(),
+                                connectivity = ConnectivityState(
+                                    gpsEnabled = true,
+                                    gpsHasFix = true
+                                )
                             )
                         }
                     }

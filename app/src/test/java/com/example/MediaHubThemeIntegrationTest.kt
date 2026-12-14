@@ -171,8 +171,8 @@ class MediaHubThemeIntegrationTest {
                 toolbarBounds.height >= with(composeTestRule.density) { 60.dp.toPx() }
             )
             assertTrue(
-                "Source tabs should use the enlarged tab controls for $palette",
-                radioTabBounds.height >= with(composeTestRule.density) { 50.dp.toPx() }
+                "Source tabs should use the enlarged tab controls for $palette; measured=${radioTabBounds.height}px",
+                radioTabBounds.height >= with(composeTestRule.density) { 54.dp.toPx() }
             )
             assertTrue("Audio action should fill the enlarged toolbar for $palette", audioBounds.height >= with(composeTestRule.density) { 60.dp.toPx() })
             assertTrue("Phone action should fill the enlarged toolbar for $palette", phoneBounds.height >= with(composeTestRule.density) { 60.dp.toPx() })
@@ -209,7 +209,7 @@ class MediaHubThemeIntegrationTest {
             )
             assertTrue(
                 "The radio transport strip must be visually separated from the tuner for $palette",
-                radioDeckBounds.top - radioTuningBounds.bottom >= with(composeTestRule.density) { 4.dp.toPx() }
+                radioDeckBounds.top - radioTuningBounds.bottom >= with(composeTestRule.density) { 10.dp.toPx() }
             )
             assertTrue(
                 "Previous, play and next controls must fill the strip height for $palette",
@@ -377,6 +377,10 @@ class MediaHubThemeIntegrationTest {
             .fetchSemanticsNode().boundsInRoot
         val galleryStatus = composeTestRule.onNodeWithTag("video_gallery_status_slot")
             .fetchSemanticsNode().boundsInRoot
+        val playerStatusBadge = composeTestRule.onNodeWithTag("video_player_status_badge")
+            .fetchSemanticsNode().boundsInRoot
+        val galleryStatusBadge = composeTestRule.onNodeWithTag("video_gallery_status_badge")
+            .fetchSemanticsNode().boundsInRoot
         val playerButton = composeTestRule.onNodeWithTag("video_factory_button")
             .fetchSemanticsNode().boundsInRoot
         val galleryButton = composeTestRule.onNodeWithTag("picture_factory_button")
@@ -392,6 +396,10 @@ class MediaHubThemeIntegrationTest {
         assertEquals("Video and gallery title heights must match for $palette", playerTitle.height, galleryTitle.height, 1f)
         assertEquals("Status slots must align for $palette", playerStatus.top, galleryStatus.top, 1f)
         assertEquals("Status slot heights must match for $palette", playerStatus.height, galleryStatus.height, 1f)
+        assertEquals("Video lock badge must be centered horizontally in its frame for $palette", (playerStatus.left + playerStatus.right) / 2f, (playerStatusBadge.left + playerStatusBadge.right) / 2f, 1f)
+        assertEquals("Video lock badge must be centered vertically in its frame for $palette", (playerStatus.top + playerStatus.bottom) / 2f, (playerStatusBadge.top + playerStatusBadge.bottom) / 2f, 1f)
+        assertEquals("Gallery lock badge must be centered horizontally in its frame for $palette", (galleryStatus.left + galleryStatus.right) / 2f, (galleryStatusBadge.left + galleryStatusBadge.right) / 2f, 1f)
+        assertEquals("Gallery lock badge must be centered vertically in its frame for $palette", (galleryStatus.top + galleryStatus.bottom) / 2f, (galleryStatusBadge.top + galleryStatusBadge.bottom) / 2f, 1f)
         assertEquals("Open-player and open-gallery buttons must align for $palette", playerButton.top, galleryButton.top, 1f)
         assertEquals("Open-player and open-gallery button heights must match for $palette", playerButton.height, galleryButton.height, 1f)
         assertEquals("Open-player and open-gallery button widths must match for $palette", playerButton.width, galleryButton.width, 1f)

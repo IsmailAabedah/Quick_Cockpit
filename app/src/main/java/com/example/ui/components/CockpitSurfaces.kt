@@ -457,7 +457,10 @@ fun CockpitSegmentedTab(
     modifier: Modifier = Modifier,
     leadingIcon: (@Composable () -> Unit)? = null,
     compact: Boolean = false,
-    expanded: Boolean = false
+    expanded: Boolean = false,
+    expandedHeight: Dp = 60.dp,
+    expandedHorizontalPadding: Dp = 14.dp,
+    expandedSpacing: Dp = 7.dp
 ) {
     val primary = MaterialTheme.colorScheme.primary
     val tokens = LocalCockpitDesignTokens.current
@@ -466,7 +469,7 @@ fun CockpitSegmentedTab(
         modifier = modifier
             .height(
                 when {
-                    expanded -> 60.dp
+                    expanded -> expandedHeight
                     compact -> minOf(tokens.controlHeight, 35.dp)
                     else -> tokens.controlHeight
                 }
@@ -484,12 +487,12 @@ fun CockpitSegmentedTab(
             )
             .clickable(onClick = onClick)
             .padding(horizontal = when {
-                expanded -> 14.dp
+                expanded -> expandedHorizontalPadding
                 compact -> 8.dp
                 else -> tokens.controlHorizontalPadding
             }),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(if (expanded) 7.dp else if (compact) 4.dp else 6.dp)
+        horizontalArrangement = Arrangement.spacedBy(if (expanded) expandedSpacing else if (compact) 4.dp else 6.dp)
     ) {
         if (leadingIcon != null) {
             leadingIcon()

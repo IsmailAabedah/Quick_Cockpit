@@ -3,14 +3,14 @@ package com.example.ui.theme
 import androidx.compose.ui.graphics.Color
 
 object CockpitColors {
-    // Midnight Luxury: deep blue-black, luminous champagne and restrained cool titanium.
-    val MidnightBg = Color(0xFF080D16)
-    val MidnightSurface = Color(0xFF111D2B)
-    val MidnightSurfaceAlt = Color(0xFF1D2D40)
-    val MidnightPrimary = Color(0xFFE2BD7B)
-    val MidnightSecondary = Color(0xFFB4C8D6)
-    val MidnightAccent = Color(0xFFB4C8D6)
-    val MidnightBorder = Color(0xFF3B5065)
+    // Midnight Luxury: deep sapphire-obsidian, luminous satin gold and crisp ice-titanium.
+    val MidnightBg = Color(0xFF070C15)
+    val MidnightSurface = Color(0xFF101C2C)
+    val MidnightSurfaceAlt = Color(0xFF1B2C42)
+    val MidnightPrimary = Color(0xFFEAC578)
+    val MidnightSecondary = Color(0xFF8BC4E6)
+    val MidnightAccent = Color(0xFF8BC4E6)
+    val MidnightBorder = Color(0xFF3E5670)
 
     // Obsidian Sport: graphite, race red and cool steel.
     val SportBg = Color(0xFF080A0E)

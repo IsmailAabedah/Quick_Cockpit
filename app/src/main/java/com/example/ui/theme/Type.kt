@@ -64,11 +64,29 @@ fun buildCockpitTypography(
             fontSize = (18f * s).sp,
             lineHeight = (24f * s).sp
         ),
+        headlineSmall = TextStyle(
+            fontFamily = bodyFamily,
+            fontWeight = headlineWeight,
+            fontSize = (16f * s).sp,
+            lineHeight = (22f * s).sp
+        ),
+        titleLarge = TextStyle(
+            fontFamily = bodyFamily,
+            fontWeight = headlineWeight,
+            fontSize = (17f * s).sp,
+            lineHeight = (23f * s).sp
+        ),
         titleMedium = TextStyle(
             fontFamily = bodyFamily,
             fontWeight = titleWeight,
             fontSize = (15f * s).sp,
             lineHeight = (20f * s).sp
+        ),
+        titleSmall = TextStyle(
+            fontFamily = bodyFamily,
+            fontWeight = FontWeight.SemiBold,
+            fontSize = (13.5f * s).sp,
+            lineHeight = (18f * s).sp
         ),
         bodyLarge = TextStyle(
             fontFamily = bodyFamily,
@@ -79,13 +97,31 @@ fun buildCockpitTypography(
         bodyMedium = TextStyle(
             fontFamily = bodyFamily,
             fontWeight = FontWeight.Normal,
-            fontSize = (12f * s).sp,
+            fontSize = (12.5f * s).sp,
+            lineHeight = (17f * s).sp
+        ),
+        bodySmall = TextStyle(
+            fontFamily = bodyFamily,
+            fontWeight = FontWeight.Normal,
+            fontSize = (11.5f * s).sp,
+            lineHeight = (16f * s).sp
+        ),
+        labelLarge = TextStyle(
+            fontFamily = bodyFamily,
+            fontWeight = FontWeight.SemiBold,
+            fontSize = (12.5f * s).sp,
             lineHeight = (16f * s).sp
         ),
         labelMedium = TextStyle(
             fontFamily = bodyFamily,
             fontWeight = FontWeight.Medium,
             fontSize = (11f * s).sp,
+            lineHeight = (15f * s).sp
+        ),
+        labelSmall = TextStyle(
+            fontFamily = bodyFamily,
+            fontWeight = FontWeight.Medium,
+            fontSize = (10.5f * s).sp,
             lineHeight = (14f * s).sp
         )
     )

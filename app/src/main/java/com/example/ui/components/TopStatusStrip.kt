@@ -147,7 +147,7 @@ fun TopStatusStrip(
                 when (profile) {
                     CockpitDesignProfile.MIDNIGHT_LUXURY -> drawLine(
                         brush = Brush.horizontalGradient(
-                            listOf(Color.Transparent, Color.White.copy(alpha = 0.15f), Color.Transparent)
+                            listOf(Color.Transparent, Color.White.copy(alpha = 0.22f), Color.Transparent)
                         ),
                         start = Offset(20f, 1.5f),
                         end = Offset(size.width - 20f, 1.5f),
@@ -499,12 +499,14 @@ fun TopStatusStrip(
                 if (unreadNotificationCount > 0) {
                     Badge(
                         modifier = Modifier.align(Alignment.TopEnd),
-                        containerColor = MaterialTheme.colorScheme.error
+                        containerColor = MaterialTheme.colorScheme.error,
+                        contentColor = semantic.onCritical
                     ) {
                         Text(
                             text = if (unreadNotificationCount > 99) "99+" else unreadNotificationCount.toString(),
-                            fontSize = 8.sp,
-                            lineHeight = 8.sp,
+                            fontSize = 9.sp,
+                            lineHeight = 9.sp,
+                            fontWeight = FontWeight.Bold,
                             maxLines = 1
                         )
                     }

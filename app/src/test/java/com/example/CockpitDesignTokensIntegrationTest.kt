@@ -23,9 +23,12 @@ import com.example.model.DayNightMode
 import com.example.model.LauncherSettings
 import com.example.model.ThemePalette
 import com.example.ui.components.CockpitAmbientBackdrop
+import com.example.ui.components.CockpitFilterChip
 import com.example.ui.components.CockpitGlassCard
 import com.example.ui.components.CockpitIconContainer
 import com.example.ui.components.CockpitMetricSurface
+import com.example.ui.components.CockpitPrimaryButton
+import com.example.ui.components.CockpitSecondaryButton
 import com.example.ui.components.CockpitSectionHeader
 import com.example.ui.components.CockpitSegmentedTab
 import com.example.ui.components.CockpitSeparator
@@ -97,12 +100,31 @@ class CockpitDesignTokensIntegrationTest {
                             }
                         }
                     }
-                    CockpitSegmentedTab(
-                        label = "عرض",
-                        selected = true,
-                        onClick = { tabClicks++ },
-                        modifier = Modifier.testTag("design_tokens_tab")
-                    )
+                    Row {
+                        CockpitSegmentedTab(
+                            label = "عرض",
+                            selected = true,
+                            onClick = { tabClicks++ },
+                            modifier = Modifier.testTag("design_tokens_tab")
+                        )
+                        CockpitPrimaryButton(
+                            text = "تشغيل",
+                            onClick = {},
+                            modifier = Modifier.testTag("design_tokens_primary_btn")
+                        )
+                        CockpitSecondaryButton(
+                            onClick = {},
+                            modifier = Modifier.testTag("design_tokens_secondary_btn")
+                        ) {
+                            Text("خيار")
+                        }
+                        CockpitFilterChip(
+                            label = "الكل",
+                            selected = true,
+                            onClick = {},
+                            modifier = Modifier.testTag("design_tokens_filter_chip")
+                        )
+                    }
                     CockpitStatusPill(
                         label = "جاهز",
                         color = androidx.compose.material3.MaterialTheme.colorScheme.primary,
@@ -130,6 +152,9 @@ class CockpitDesignTokensIntegrationTest {
                     "design_tokens_icon",
                     "design_tokens_metric",
                     "design_tokens_tab",
+                    "design_tokens_primary_btn",
+                    "design_tokens_secondary_btn",
+                    "design_tokens_filter_chip",
                     "design_tokens_status",
                     "design_tokens_separator"
                 ).forEach { tag ->

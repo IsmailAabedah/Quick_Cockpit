@@ -203,20 +203,23 @@ fun cockpitDesignTokensFor(profile: CockpitDesignProfile): CockpitDesignTokens =
     CockpitDesignProfile.MIDNIGHT_LUXURY -> CockpitDesignTokens(
         shapeExtraSmall = 6.dp, shapeSmall = 10.dp, shapeMedium = 14.dp,
         shapeLarge = 18.dp, shapeExtraLarge = 22.dp,
-        cardBorderAlphaDark = 0.76f, cardBorderAlphaLight = 0.82f,
-        cardGlowAlphaDark = 0.045f, cardGlowAlphaLight = 0.025f,
-        cardGradientMiddleAlphaDark = 0.97f, cardGradientMiddleAlphaLight = 0.99f,
+        headlineWeight = FontWeight.Bold, titleWeight = FontWeight.SemiBold,
+        cardBorderAlphaDark = 0.82f, cardBorderAlphaLight = 0.84f,
+        cardGlowAlphaDark = 0.055f, cardGlowAlphaLight = 0.028f,
+        cardGradientMiddleAlphaDark = 0.96f, cardGradientMiddleAlphaLight = 0.99f,
         cardGradientEndAlphaDark = 0.88f, cardGradientEndAlphaLight = 0.94f,
-        cardTopSheenAlphaDark = 0.18f, cardTopSheenAlphaLight = 0.52f,
-        sectionMarkerWidth = 3.dp, sectionMarkerHeight = 14.dp,
+        cardTopSheenAlphaDark = 0.22f, cardTopSheenAlphaLight = 0.54f,
+        sectionMarkerWidth = 3.5.dp, sectionMarkerHeight = 15.dp,
         sectionMarkerRadius = 2.dp, headerBadgeRadius = 7.dp,
         controlHeight = 40.dp, controlCornerRadius = 10.dp,
         controlHorizontalPadding = 12.dp,
+        controlSelectedFillAlpha = 0.22f, controlSelectedBorderAlpha = 0.86f,
+        controlIdleFillAlpha = 0.90f, controlIdleBorderAlpha = 0.56f,
         iconContainerSize = 38.dp, iconContainerRadius = 10.dp,
-        iconContainerFillAlpha = 0.13f, iconContainerBorderAlpha = 0.38f,
+        iconContainerFillAlpha = 0.14f, iconContainerBorderAlpha = 0.42f,
         metricPanelRadius = 10.dp, metricPanelContentInset = 4.dp,
-        metricPanelFillAlpha = 0.86f, metricPanelBorderAlpha = 0.46f,
-        metricAccentAlpha = 0.13f, dialTrackAlpha = 0.48f, dialGlowAlpha = 0.22f,
+        metricPanelFillAlpha = 0.88f, metricPanelBorderAlpha = 0.50f,
+        metricAccentAlpha = 0.14f, dialTrackAlpha = 0.48f, dialGlowAlpha = 0.24f,
         dialStartAngle = 135f, dialSweepAngle = 270f, dialStrokeScale = 0.068f,
         dialBezelStroke = 2.5f, dialMajorTickStroke = 3.2f, dialMinorTickStroke = 1.8f
     )
@@ -425,16 +428,16 @@ private fun buildDaylightScheme(
     // Day mode has four genuinely different material families rather than a shared pale background.
     val colors = when (palette.toAvailableThemePalette()) {
         ThemePalette.MIDNIGHT_LUXURY -> DaySchemeColors(
-            primary = Color(0xFF80551F),
-            secondary = Color(0xFF315E73),
-            background = Color(0xFFEEF2F6),
-            surface = Color(0xFFFCFDFE),
-            surfaceVariant = Color(0xFFE0E8EF),
-            onBackground = Color(0xFF172A3B),
-            outline = Color(0xFF5E7385),
-            outlineVariant = Color(0xFFAAB8C4),
-            containerHigh = Color(0xFFE0E8EF),
-            containerHighest = Color(0xFFD1DCE6)
+            primary = Color(0xFF8C530D),
+            secondary = Color(0xFF1C5E80),
+            background = Color(0xFFEDF2F7),
+            surface = Color(0xFFFFFFFF),
+            surfaceVariant = Color(0xFFDCE5EE),
+            onBackground = Color(0xFF112233),
+            outline = Color(0xFF586E82),
+            outlineVariant = Color(0xFFA3B5C6),
+            containerHigh = Color(0xFFE3EBF2),
+            containerHighest = Color(0xFFD0DCE7)
         )
         ThemePalette.OBSIDIAN_SPORT -> DaySchemeColors(
             primary = Color(0xFFC92F36),
@@ -661,19 +664,19 @@ private fun buildNightScheme(
         )
         ThemePalette.MIDNIGHT_LUXURY -> darkColorScheme(
             primary = CockpitColors.MidnightPrimary,
-            onPrimary = Color(0xFF21190E),
+            onPrimary = Color(0xFF1E1508),
             secondary = CockpitColors.MidnightAccent,
-            onSecondary = Color(0xFF142333),
+            onSecondary = Color(0xFF0A1D2E),
             tertiary = semanticColors.good,
             background = CockpitColors.MidnightBg,
             onBackground = Color(0xFFF8FAFC),
             surface = CockpitColors.MidnightSurface,
             onSurface = Color(0xFFF8FAFC),
             surfaceVariant = CockpitColors.MidnightSurfaceAlt,
-            surfaceContainerHighest = Color(0xFF24344E),
-            surfaceContainerHigh = Color(0xFF1D2B42),
-            onSurfaceVariant = Color(0xFFCBD5E1),
-            outline = visibleSlateOutline,
+            surfaceContainerHighest = Color(0xFF213450),
+            surfaceContainerHigh = Color(0xFF18283E),
+            onSurfaceVariant = Color(0xFFD2DEE9),
+            outline = Color(0xFF5D7694),
             outlineVariant = CockpitColors.MidnightBorder,
             error = semanticColors.critical
         )

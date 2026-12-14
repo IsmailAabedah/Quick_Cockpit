@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -99,20 +98,23 @@ fun TpmsHistoryCard(
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                FilterChip(
+                CockpitFilterChip(
+                    label = strings.tpmsRange24h,
                     selected = selectedRangeDays == 1,
                     onClick = { selectedRangeDays = 1 },
-                    label = { Text(strings.tpmsRange24h, maxLines = 1) }
+                    compact = true
                 )
-                FilterChip(
+                CockpitFilterChip(
+                    label = strings.tpmsRange7d,
                     selected = selectedRangeDays == 7,
                     onClick = { selectedRangeDays = 7 },
-                    label = { Text(strings.tpmsRange7d, maxLines = 1) }
+                    compact = true
                 )
-                FilterChip(
+                CockpitFilterChip(
+                    label = strings.tpmsRange30d,
                     selected = selectedRangeDays == 30,
                     onClick = { selectedRangeDays = 30 },
-                    label = { Text(strings.tpmsRange30d, maxLines = 1) }
+                    compact = true
                 )
             }
 

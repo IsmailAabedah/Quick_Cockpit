@@ -75,6 +75,7 @@ import com.example.ui.components.SettingsAccordionController
 import com.example.ui.components.SettingsSectionBlock
 import com.example.ui.strings.CockpitStrings
 import com.example.ui.strings.LocalizedStrings
+import com.example.ui.theme.LocalCockpitDesignTokens
 
 private data class SettingsSearchTarget(
     val title: String,
@@ -137,9 +138,10 @@ fun SettingsScreen(
     var searchQuery by remember { mutableStateOf("") }
     var showBackupManager by remember { mutableStateOf(false) }
     val metrics = LocalCockpitMetrics.current
+    val tokens = LocalCockpitDesignTokens.current
     val compact = metrics.isCompactHeadUnit
     val primary = MaterialTheme.colorScheme.primary
-    val isDark = MaterialTheme.colorScheme.surface.luminance() < 0.35f
+    val controlShape = androidx.compose.foundation.shape.RoundedCornerShape(tokens.controlCornerRadius)
     val sidebarScrollState = rememberScrollState()
     val contentScrollState = rememberScrollState()
     val sStrings = remember(settings.language) { LocalizedStrings.settings(settings.language) }
@@ -390,15 +392,20 @@ fun SettingsScreen(
                     val active = selectedCategory == idx
                     Row(
                         modifier = Modifier
-                            .clip(MaterialTheme.shapes.small)
-                            .background(if (active) primary.copy(alpha = if (isDark) 0.20f else 0.14f) else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.52f))
+                            .height(36.dp)
+                            .clip(controlShape)
+                            .background(
+                                if (active) primary.copy(alpha = tokens.controlSelectedFillAlpha)
+                                else MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = tokens.controlIdleFillAlpha)
+                            )
                             .border(
-                                if (active) 1.3.dp else 1.dp,
-                                if (active) primary else MaterialTheme.colorScheme.outline.copy(alpha = 0.28f),
-                                MaterialTheme.shapes.small
+                                if (active) 1.25.dp else tokens.cardBorderWidth,
+                                if (active) primary.copy(alpha = tokens.controlSelectedBorderAlpha)
+                                else MaterialTheme.colorScheme.outlineVariant.copy(alpha = tokens.controlIdleBorderAlpha),
+                                controlShape
                             )
                             .clickable { selectedCategory = idx; searchQuery = "" }
-                            .padding(horizontal = 10.dp, vertical = 7.dp)
+                            .padding(horizontal = 10.dp, vertical = 5.dp)
                             .testTag("settings_cat_$idx"),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(6.dp)
@@ -419,7 +426,7 @@ fun SettingsScreen(
                             cat.title,
                             style = MaterialTheme.typography.labelMedium,
                             color = if (active) primary else MaterialTheme.colorScheme.onSurface,
-                            fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
+                            fontWeight = if (active) FontWeight.Bold else FontWeight.SemiBold,
                             maxLines = 1,
                             softWrap = false
                         )
@@ -450,20 +457,20 @@ fun SettingsScreen(
                 ) {
                     categories.forEachIndexed { idx, cat ->
                         val active = selectedCategory == idx
-                        val inactiveBg = if (isDark) Color(0xFF141E30) else Color(0xFFF1F5F9)
-                        val inactiveBorder = MaterialTheme.colorScheme.outline.copy(alpha = 0.25f)
+                        val inactiveBg = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = tokens.controlIdleFillAlpha)
+                        val inactiveBorder = MaterialTheme.colorScheme.outlineVariant.copy(alpha = tokens.controlIdleBorderAlpha)
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .clip(MaterialTheme.shapes.small)
-                                .background(if (active) primary.copy(alpha = if (isDark) 0.20f else 0.14f) else inactiveBg)
+                                .clip(controlShape)
+                                .background(if (active) primary.copy(alpha = tokens.controlSelectedFillAlpha) else inactiveBg)
                                 .border(
-                                    width = if (active) 1.5.dp else 1.dp,
-                                    color = if (active) primary else inactiveBorder,
-                                    shape = MaterialTheme.shapes.small
+                                    width = if (active) 1.25.dp else tokens.cardBorderWidth,
+                                    color = if (active) primary.copy(alpha = tokens.controlSelectedBorderAlpha) else inactiveBorder,
+                                    shape = controlShape
                                 )
                                 .clickable { selectedCategory = idx; searchQuery = "" }
-                                .padding(horizontal = 8.dp, vertical = if (compact) 6.dp else 7.dp)
+                                .padding(horizontal = 8.dp, vertical = if (compact) 6.dp else 8.dp)
                                 .testTag("settings_cat_$idx"),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -471,7 +478,7 @@ fun SettingsScreen(
                             if (active) {
                                 Box(
                                     modifier = Modifier
-                                        .width(3.dp)
+                                        .width(tokens.sectionMarkerWidth)
                                         .height(18.dp)
                                         .clip(CircleShape)
                                         .background(primary)
@@ -486,7 +493,7 @@ fun SettingsScreen(
                             Text(
                                 text = cat.title,
                                 style = MaterialTheme.typography.bodyMedium,
-                                fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
+                                fontWeight = if (active) FontWeight.Bold else FontWeight.SemiBold,
                                 color = if (active) primary else MaterialTheme.colorScheme.onSurface,
                                 maxLines = 2,
                                 softWrap = true,

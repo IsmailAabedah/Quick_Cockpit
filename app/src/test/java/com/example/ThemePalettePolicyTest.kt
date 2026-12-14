@@ -141,6 +141,28 @@ class ThemePalettePolicyTest {
         assertTrue(contrastRatio(nightSemantic.onCritical, nightSemantic.critical) >= 4.5f)
     }
 
+    @Test
+    fun defaultMidnightLuxuryPaletteContrastIsCrispAcrossDayAndNight() {
+        // Night mode: satin champagne gold & ice-titanium over obsidian-navy surface & background
+        assertTrue(contrastRatio(CockpitColors.MidnightPrimary, CockpitColors.MidnightSurface) >= 8.5f)
+        assertTrue(contrastRatio(CockpitColors.MidnightSecondary, CockpitColors.MidnightSurface) >= 7.5f)
+        assertTrue(contrastRatio(Color(0xFF1E1508), CockpitColors.MidnightPrimary) >= 7.0f)
+        assertTrue(contrastRatio(Color(0xFF0A1D2E), CockpitColors.MidnightSecondary) >= 7.0f)
+        assertTrue(contrastRatio(Color(0xFFD2DEE9), CockpitColors.MidnightSurface) >= 9.0f)
+
+        // Day mode: deep bronze-amber & deep steel sapphire over bright porcelain surface & surfaceVariant
+        val dayPrimary = Color(0xFF8C530D)
+        val daySecondary = Color(0xFF1C5E80)
+        val daySurface = Color(0xFFFFFFFF)
+        val daySurfaceVariant = Color(0xFFDCE5EE)
+        assertTrue(contrastRatio(dayPrimary, daySurface) >= 6.0f)
+        assertTrue(contrastRatio(dayPrimary, daySurfaceVariant) >= 4.5f)
+        assertTrue(contrastRatio(daySecondary, daySurface) >= 6.0f)
+        assertTrue(contrastRatio(daySecondary, daySurfaceVariant) >= 4.5f)
+        assertTrue(contrastRatio(Color.White, dayPrimary) >= 6.0f)
+        assertTrue(contrastRatio(Color.White, daySecondary) >= 6.0f)
+    }
+
     private fun contrastRatio(first: Color, second: Color): Float {
         val l1 = first.luminance() + 0.05f
         val l2 = second.luminance() + 0.05f

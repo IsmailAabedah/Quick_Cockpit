@@ -10,16 +10,22 @@ import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -36,6 +42,8 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -44,6 +52,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.draw.alpha
 import com.example.model.TpmsState
 import com.example.model.TpmsWheelState
 import com.example.ui.theme.CockpitCardGradientAxis
@@ -335,6 +344,14 @@ fun CockpitGlassCard(
                             end = Offset(size.width - tokens.cardSheenInset.toPx(), tokens.cardSheenTopOffset.toPx()),
                             strokeWidth = tokens.cardSheenStroke.toPx()
                         )
+                        drawLine(
+                            brush = Brush.horizontalGradient(
+                                colors = listOf(Color.Transparent, secondary.copy(alpha = if (isDark) tokens.cardBottomLineAlphaDark else tokens.cardBottomLineAlphaLight), Color.Transparent)
+                            ),
+                            start = Offset(tokens.cardBottomLineInset.toPx(), size.height - tokens.cardBottomLineOffset.toPx()),
+                            end = Offset(size.width - tokens.cardBottomLineInset.toPx(), size.height - tokens.cardBottomLineOffset.toPx()),
+                            strokeWidth = tokens.cardBottomLineStroke.toPx()
+                        )
                     }
                     CockpitDesignProfile.OBSIDIAN_SPORT -> {
                         drawLine(
@@ -469,7 +486,7 @@ fun CockpitSegmentedTab(
 ) {
     val primary = MaterialTheme.colorScheme.primary
     val tokens = LocalCockpitDesignTokens.current
-    val shape = MaterialTheme.shapes.small
+    val shape = RoundedCornerShape(tokens.controlCornerRadius)
     val containerHeight = when {
         expanded -> expandedHeight
         compact -> minOf(tokens.controlHeight, 35.dp)
@@ -485,72 +502,238 @@ fun CockpitSegmentedTab(
         compact -> compactTextStyle ?: MaterialTheme.typography.labelMedium
         else -> MaterialTheme.typography.labelLarge
     }
+    val contentColor = if (selected) primary else MaterialTheme.colorScheme.onSurfaceVariant
     val containerModifier = modifier
         .height(containerHeight)
         .clip(shape)
         .background(
             if (selected) primary.copy(alpha = tokens.controlSelectedFillAlpha)
-            else MaterialTheme.colorScheme.surface.copy(alpha = tokens.controlIdleFillAlpha)
+            else MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = tokens.controlIdleFillAlpha)
         )
         .border(
-            width = tokens.cardBorderWidth,
+            width = if (selected) 1.25.dp else tokens.cardBorderWidth,
             color = if (selected) primary.copy(alpha = tokens.controlSelectedBorderAlpha)
             else MaterialTheme.colorScheme.outlineVariant.copy(alpha = tokens.controlIdleBorderAlpha),
             shape = shape
         )
         .clickable(onClick = onClick)
 
-    if (verticalLayout) {
-        Column(
-            modifier = containerModifier.padding(horizontal = horizontalPad, vertical = 4.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(expandedSpacing, Alignment.CenterVertically)
-        ) {
-            if (leadingIcon != null) {
-                leadingIcon()
-            } else if (selected) {
-                Box(
-                    modifier = Modifier
-                        .size(6.dp)
-                        .clip(CircleShape)
-                        .background(primary)
+    CompositionLocalProvider(LocalContentColor provides contentColor) {
+        if (verticalLayout) {
+            Column(
+                modifier = containerModifier.padding(horizontal = horizontalPad, vertical = 4.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(expandedSpacing, Alignment.CenterVertically)
+            ) {
+                if (leadingIcon != null) {
+                    leadingIcon()
+                } else if (selected) {
+                    Box(
+                        modifier = Modifier
+                            .size(6.dp)
+                            .clip(CircleShape)
+                            .background(primary)
+                    )
+                }
+                Text(
+                    text = label,
+                    style = resolvedTextStyle,
+                    fontWeight = if (selected) FontWeight.Bold else FontWeight.SemiBold,
+                    color = contentColor,
+                    maxLines = 1,
+                    softWrap = false,
+                    textAlign = TextAlign.Center,
+                    overflow = TextOverflow.Ellipsis
                 )
             }
-            Text(
-                text = label,
-                style = resolvedTextStyle,
-                fontWeight = if (selected) FontWeight.Bold else FontWeight.SemiBold,
-                color = if (selected) primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
-                softWrap = false,
-                textAlign = TextAlign.Center,
-                overflow = TextOverflow.Ellipsis
+        } else {
+            Row(
+                modifier = containerModifier.padding(horizontal = horizontalPad),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(
+                    space = if (expanded) expandedSpacing else if (compact) 4.dp else 6.dp,
+                    alignment = Alignment.CenterHorizontally
+                )
+            ) {
+                if (leadingIcon != null) {
+                    leadingIcon()
+                } else if (selected) {
+                    Box(
+                        modifier = Modifier
+                            .size(6.dp)
+                            .clip(CircleShape)
+                            .background(primary)
+                    )
+                }
+                Text(
+                    text = label,
+                    style = resolvedTextStyle,
+                    fontWeight = if (selected) FontWeight.Bold else FontWeight.SemiBold,
+                    color = contentColor,
+                    textAlign = TextAlign.Center,
+                    maxLines = 1,
+                    softWrap = false,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+        }
+    }
+}
+
+/**
+ * Unified primary cockpit action button aligned with [CockpitSegmentedTab] corner geometry,
+ * vertical centering, and head-unit clarity.
+ */
+@Composable
+fun CockpitPrimaryButton(
+    text: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    icon: ImageVector? = null,
+    enabled: Boolean = true,
+    accentColor: Color = MaterialTheme.colorScheme.primary,
+    contentColor: Color = MaterialTheme.colorScheme.onPrimary,
+    contentPadding: PaddingValues? = null,
+    textStyle: TextStyle? = null
+) {
+    val tokens = LocalCockpitDesignTokens.current
+    val shape = RoundedCornerShape(tokens.controlCornerRadius)
+    val bg = if (enabled) accentColor else accentColor.copy(alpha = 0.36f)
+    val fg = if (enabled) contentColor else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.48f)
+    val resolvedPadding = contentPadding ?: PaddingValues(horizontal = tokens.controlHorizontalPadding, vertical = 4.dp)
+
+    Row(
+        modifier = modifier
+            .defaultMinSize(minHeight = tokens.controlHeight)
+            .clip(shape)
+            .background(bg)
+            .border(
+                width = 1.dp,
+                color = if (enabled) Color.White.copy(alpha = 0.22f) else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f),
+                shape = shape
+            )
+            .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
+            .padding(resolvedPadding),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally)
+    ) {
+        if (icon != null) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = fg,
+                modifier = Modifier.size(16.dp)
             )
         }
-    } else {
+        Text(
+            text = text,
+            style = textStyle ?: MaterialTheme.typography.labelLarge,
+            fontWeight = FontWeight.Bold,
+            color = fg,
+            textAlign = TextAlign.Center,
+            maxLines = 1,
+            softWrap = false,
+            overflow = TextOverflow.Ellipsis
+        )
+    }
+}
+
+/**
+ * Unified secondary cockpit button matching the control radius, border rim, and surface
+ * depth of [CockpitSegmentedTab] across every screen.
+ */
+@Composable
+fun CockpitSecondaryButton(
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    highlighted: Boolean = false,
+    accentColor: Color = MaterialTheme.colorScheme.primary,
+    contentColor: Color? = null,
+    contentPadding: PaddingValues? = null,
+    content: @Composable RowScope.() -> Unit
+) {
+    val tokens = LocalCockpitDesignTokens.current
+    val shape = RoundedCornerShape(tokens.controlCornerRadius)
+    val bg = when {
+        highlighted -> accentColor.copy(alpha = tokens.controlSelectedFillAlpha)
+        else -> MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = tokens.controlIdleFillAlpha)
+    }
+    val border = when {
+        highlighted -> accentColor.copy(alpha = tokens.controlSelectedBorderAlpha)
+        else -> MaterialTheme.colorScheme.outlineVariant.copy(alpha = tokens.controlIdleBorderAlpha.coerceAtLeast(0.64f))
+    }
+    val resolvedFg = contentColor ?: if (highlighted) accentColor else MaterialTheme.colorScheme.onSurface
+    val resolvedPadding = contentPadding ?: PaddingValues(horizontal = tokens.controlHorizontalPadding, vertical = 4.dp)
+
+    CompositionLocalProvider(LocalContentColor provides resolvedFg) {
         Row(
-            modifier = containerModifier.padding(horizontal = horizontalPad),
+            modifier = modifier
+                .defaultMinSize(minHeight = tokens.controlHeight)
+                .clip(shape)
+                .background(bg)
+                .border(if (highlighted) 1.25.dp else tokens.cardBorderWidth, border, shape)
+                .alpha(if (enabled) 1f else 0.48f)
+                .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
+                .padding(resolvedPadding),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(
-                space = if (expanded) expandedSpacing else if (compact) 4.dp else 6.dp,
-                alignment = Alignment.CenterHorizontally
-            )
+            horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
+            content = content
+        )
+    }
+}
+
+/**
+ * Unified filter/toggle chip replacing default M3 FilterChips so every selectable pill across
+ * Media Hub, Phone, Vehicle Details, and TPMS History shares identical geometry & borders.
+ */
+@Composable
+fun CockpitFilterChip(
+    label: String,
+    selected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    compact: Boolean = false,
+    accentColor: Color = MaterialTheme.colorScheme.primary,
+    leadingIcon: (@Composable () -> Unit)? = null,
+    labelStyle: TextStyle? = null
+) {
+    val tokens = LocalCockpitDesignTokens.current
+    val shape = RoundedCornerShape(tokens.controlCornerRadius)
+    val targetHeight = if (compact) minOf(tokens.controlHeight, 34.dp) else tokens.controlHeight
+    val bg = if (selected) {
+        accentColor.copy(alpha = tokens.controlSelectedFillAlpha)
+    } else {
+        MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = tokens.controlIdleFillAlpha)
+    }
+    val border = if (selected) {
+        accentColor.copy(alpha = tokens.controlSelectedBorderAlpha)
+    } else {
+        MaterialTheme.colorScheme.outlineVariant.copy(alpha = tokens.controlIdleBorderAlpha)
+    }
+    val fg = if (selected) accentColor else MaterialTheme.colorScheme.onSurface
+
+    CompositionLocalProvider(LocalContentColor provides fg) {
+        Row(
+            modifier = modifier
+                .defaultMinSize(minHeight = targetHeight)
+                .clip(shape)
+                .background(bg)
+                .border(if (selected) 1.25.dp else tokens.cardBorderWidth, border, shape)
+                .selectable(selected = selected, onClick = onClick, role = Role.Tab)
+                .padding(horizontal = if (compact) 9.dp else 11.dp, vertical = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(5.dp, Alignment.CenterHorizontally)
         ) {
             if (leadingIcon != null) {
                 leadingIcon()
-            } else if (selected) {
-                Box(
-                    modifier = Modifier
-                        .size(6.dp)
-                        .clip(CircleShape)
-                        .background(primary)
-                )
             }
             Text(
                 text = label,
-                style = resolvedTextStyle,
-                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                color = if (selected) primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                style = labelStyle ?: MaterialTheme.typography.labelLarge,
+                fontWeight = if (selected) FontWeight.Bold else FontWeight.SemiBold,
+                color = fg,
+                textAlign = TextAlign.Center,
                 maxLines = 1,
                 softWrap = false,
                 overflow = TextOverflow.Ellipsis

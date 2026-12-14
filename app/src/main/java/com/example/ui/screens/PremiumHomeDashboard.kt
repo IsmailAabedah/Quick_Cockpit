@@ -48,6 +48,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.PlatformTextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -1558,10 +1559,12 @@ private fun CompactTripMetric(
             Text(
                 label,
                 modifier = Modifier.testTag("${semanticTag}_label"),
-                style = MaterialTheme.typography.labelSmall,
+                style = MaterialTheme.typography.labelSmall.copy(
+                    platformStyle = PlatformTextStyle(includeFontPadding = false)
+                ),
                 textAlign = TextAlign.Center,
-                fontSize = if (ultraCompact) 7.sp else if (compact && profile == CockpitDesignProfile.MIDNIGHT_LUXURY) 10.sp else if (compact) 9.sp else 10.sp,
-                lineHeight = if (ultraCompact) 8.sp else if (compact) 12.sp else 14.sp,
+                fontSize = if (ultraCompact) 7.sp else if (compact && profile == CockpitDesignProfile.MIDNIGHT_LUXURY) 9.sp else if (compact) 9.sp else 10.sp,
+                lineHeight = if (ultraCompact) 8.sp else if (compact) 11.sp else 14.sp,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
@@ -1574,9 +1577,11 @@ private fun CompactTripMetric(
                 Text(
                     value,
                     modifier = Modifier.testTag("${semanticTag}_value"),
-                    style = MaterialTheme.typography.titleSmall,
-                    fontSize = if (ultraCompact) 9.sp else if (compact && profile == CockpitDesignProfile.MIDNIGHT_LUXURY) 14.sp else if (compact) 13.sp else 14.sp,
-                    lineHeight = if (ultraCompact) 11.sp else if (compact && profile == CockpitDesignProfile.MIDNIGHT_LUXURY) 17.sp else if (compact) 16.sp else 18.sp,
+                    style = MaterialTheme.typography.titleSmall.copy(
+                        platformStyle = PlatformTextStyle(includeFontPadding = false)
+                    ),
+                    fontSize = if (ultraCompact) 9.sp else if (compact && profile == CockpitDesignProfile.MIDNIGHT_LUXURY) 12.5.sp else if (compact) 12.5.sp else 14.sp,
+                    lineHeight = if (ultraCompact) 11.sp else if (compact) 15.sp else 18.sp,
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.onSurface,
                     maxLines = 1,
@@ -1585,9 +1590,11 @@ private fun CompactTripMetric(
                 if (suffix != null) {
                     Text(
                         suffix,
-                        style = MaterialTheme.typography.labelSmall,
-                        fontSize = if (ultraCompact) 7.sp else if (compact) 9.sp else 10.sp,
-                        lineHeight = if (ultraCompact) 8.sp else if (compact) 12.sp else 14.sp,
+                        style = MaterialTheme.typography.labelSmall.copy(
+                            platformStyle = PlatformTextStyle(includeFontPadding = false)
+                        ),
+                        fontSize = if (ultraCompact) 7.sp else if (compact) 8.5.sp else 10.sp,
+                        lineHeight = if (ultraCompact) 8.sp else if (compact) 11.sp else 14.sp,
                         color = MaterialTheme.colorScheme.primary,
                         maxLines = 1,
                         modifier = Modifier.testTag("${semanticTag}_suffix")

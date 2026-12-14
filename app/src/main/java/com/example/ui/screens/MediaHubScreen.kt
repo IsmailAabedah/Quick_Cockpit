@@ -29,9 +29,9 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.OpenInNew
 import androidx.compose.material.icons.filled.Bluetooth
-import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.Equalizer
 import androidx.compose.material.icons.filled.Image
 import androidx.compose.material.icons.filled.Delete
@@ -46,10 +46,8 @@ import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.Usb
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
@@ -87,7 +85,9 @@ import com.example.model.McuAudioSettings
 import com.example.model.UsbTrackItem
 import com.example.model.VehicleState
 import com.example.ui.components.CockpitAnimatedContent
+import com.example.ui.components.CockpitFilterChip
 import com.example.ui.components.CockpitGlassCard
+import com.example.ui.components.CockpitSecondaryButton
 import com.example.ui.components.CockpitSectionHeader
 import com.example.ui.components.CockpitSegmentedTab
 import com.example.ui.components.CockpitStatusPill
@@ -262,7 +262,7 @@ fun MediaHubScreen(
                         .testTag("media_audio_back_button")
                 ) {
                     Icon(
-                        Icons.Filled.ArrowBack,
+                        Icons.AutoMirrored.Filled.ArrowBack,
                         contentDescription = if (lang == AppLanguage.AR) "العودة إلى الوسائط" else "Back to media",
                         tint = MaterialTheme.colorScheme.primary
                     )
@@ -427,28 +427,36 @@ fun MediaHubScreen(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(6.dp)
             ) {
-                OutlinedButton(
+                CockpitSecondaryButton(
                     onClick = { audioPanelVisible = true },
                     modifier = Modifier.height(toolbarHeight).testTag("media_audio_open_button"),
-                    shape = MaterialTheme.shapes.small,
-                    contentPadding = PaddingValues(horizontal = if (compactWidth) 8.dp else 10.dp, vertical = 0.dp)
+                    contentPadding = PaddingValues(horizontal = if (compactWidth) 8.dp else 11.dp, vertical = 0.dp)
                 ) {
                     Icon(
                         Icons.Filled.Equalizer,
                         contentDescription = if (lang == AppLanguage.AR) "ضبط الصوت" else "Audio controls",
+                        tint = MaterialTheme.colorScheme.primary,
                         modifier = Modifier.size(if (ultraCompact) 17.dp else 21.dp)
                     )
-                    Spacer(Modifier.width(5.dp))
-                    Text(audioActionLabel, fontSize = if (ultraCompact) 11.sp else 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                    Text(
+                        audioActionLabel,
+                        fontSize = if (ultraCompact) 11.sp else 13.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1
+                    )
                 }
-                OutlinedButton(
+                CockpitSecondaryButton(
                     onClick = { onLaunchEasyConnected(7) },
+                    highlighted = linkActive,
                     modifier = Modifier.height(toolbarHeight).testTag("media_phone_link_button"),
-                    shape = MaterialTheme.shapes.small,
-                    contentPadding = PaddingValues(horizontal = if (compactWidth) 8.dp else 10.dp, vertical = 0.dp)
+                    contentPadding = PaddingValues(horizontal = if (compactWidth) 8.dp else 11.dp, vertical = 0.dp)
                 ) {
-                    Icon(Icons.Filled.PhoneAndroid, contentDescription = null, modifier = Modifier.size(if (ultraCompact) 17.dp else 20.dp))
-                    Spacer(Modifier.width(5.dp))
+                    Icon(
+                        Icons.Filled.PhoneAndroid,
+                        contentDescription = null,
+                        tint = if (linkActive) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(if (ultraCompact) 17.dp else 20.dp)
+                    )
                     Text(
                         phoneLinkLabel,
                         fontSize = if (ultraCompact) 10.sp else 12.sp,
@@ -456,7 +464,6 @@ fun MediaHubScreen(
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
-                    Spacer(Modifier.width(4.dp))
                     Box(
                         modifier = Modifier
                             .size(6.dp)
@@ -876,7 +883,7 @@ private fun RadioTab(
                     title = favoritesTitle,
                     badge = favorites.size.toString()
                 )
-                OutlinedButton(
+                CockpitSecondaryButton(
                     onClick = {
                         val frequency = ((sliderFm.toInt() + 5) / 10) * 10
                         onSaveFav(0, frequency, String.format(java.util.Locale.US, "%.1f FM", frequency / 100.0))
@@ -893,9 +900,9 @@ private fun RadioTab(
                     Icon(
                         Icons.Filled.Star,
                         contentDescription = strings.favorites,
+                        tint = primary,
                         modifier = Modifier.size(if (metrics.isUltraCompactHeight) 16.dp else 19.dp)
                     )
-                    Spacer(Modifier.width(6.dp))
                     Text(
                         saveLabel,
                         fontSize = if (metrics.isUltraCompactHeight) 10.sp else if (compact) 12.sp else 13.sp,
@@ -1167,30 +1174,20 @@ private fun UsbTab(
                                 horizontalArrangement = Arrangement.spacedBy(6.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                FilterChip(
+                                CockpitFilterChip(
+                                    label = allFilesLabel,
                                     selected = selectedFolderPath == null,
                                     onClick = { selectFolder(null) },
-                                    label = {
-                                        Text(
-                                            text = allFilesLabel,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis
-                                        )
-                                    },
+                                    compact = true,
                                     modifier = Modifier.testTag("usb_folder_all")
                                 )
                                 folderPaths.forEachIndexed { index, folderPath ->
                                     val label = usbFolderChipLabel(folderPath, folderPaths, rootFolderLabel)
-                                    FilterChip(
+                                    CockpitFilterChip(
+                                        label = label,
                                         selected = selectedFolderPath == folderPath,
                                         onClick = { selectFolder(folderPath) },
-                                        label = {
-                                            Text(
-                                                text = label,
-                                                maxLines = 1,
-                                                overflow = TextOverflow.Ellipsis
-                                            )
-                                        },
+                                        compact = true,
                                         modifier = Modifier.testTag("usb_folder_" + index)
                                     )
                                 }

@@ -93,6 +93,8 @@ import com.example.model.OdometerPreference
 import com.example.model.VehicleState
 import com.example.ui.components.CockpitAnimatedContent
 import com.example.ui.components.CockpitGlassCard
+import com.example.ui.components.CockpitPrimaryButton
+import com.example.ui.components.CockpitSecondaryButton
 import com.example.ui.components.CockpitSectionHeader
 import com.example.ui.components.CockpitSegmentedTab
 import com.example.ui.components.CockpitStatusPill
@@ -334,11 +336,26 @@ private fun TripsTab(
 
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     if (!liveTrip.isActive) {
-                        Button(onClick = onStartTrip, modifier = Modifier.weight(1f).height(42.dp)) { Text(strings.startTripBtn, maxLines = 1) }
+                        CockpitPrimaryButton(
+                            text = strings.startTripBtn,
+                            onClick = onStartTrip,
+                            modifier = Modifier.weight(1f).height(40.dp)
+                        )
                     } else {
-                        OutlinedButton(onClick = onEndTrip, modifier = Modifier.weight(1f).height(42.dp)) { Text(strings.endTripBtn, maxLines = 1) }
+                        CockpitSecondaryButton(
+                            onClick = onEndTrip,
+                            highlighted = true,
+                            modifier = Modifier.weight(1f).height(40.dp)
+                        ) {
+                            Text(strings.endTripBtn, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, maxLines = 1)
+                        }
                     }
-                    OutlinedButton(onClick = onResetTrip, modifier = Modifier.weight(1f).height(42.dp)) { Text(strings.resetTripBtn, maxLines = 1) }
+                    CockpitSecondaryButton(
+                        onClick = onResetTrip,
+                        modifier = Modifier.weight(1f).height(40.dp)
+                    ) {
+                        Text(strings.resetTripBtn, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                    }
                 }
 
                 val isStopped = isZeroToHundredReady(vehicleState, System.currentTimeMillis())
@@ -389,13 +406,14 @@ private fun TripsTab(
                             maxLines = 1
                         )
                     }
-                    OutlinedButton(
+                    CockpitSecondaryButton(
                         onClick = if (isAccelerationTestActive) onCancelZeroToHundred else onArmZeroToHundred,
                         enabled = isAccelerationTestActive || isStopped,
+                        highlighted = isAccelerationTestActive,
+                        modifier = Modifier.height(38.dp),
                         contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp)
                     ) {
                         Icon(Icons.Filled.Timer, null, Modifier.size(16.dp))
-                        Spacer(Modifier.width(4.dp))
                         Text(
                             text = if (isAccelerationTestActive) {
                                 when (lang) {
@@ -404,6 +422,8 @@ private fun TripsTab(
                                     AppLanguage.FA -> "لغو"
                                 }
                             } else strings.armZeroToHundredBtn,
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.SemiBold,
                             maxLines = 1
                         )
                     }

@@ -1,7 +1,12 @@
 package com.example.ui.screens
 
+import com.example.ui.components.CockpitFilterChip
+import com.example.ui.components.CockpitGlassCard
 import com.example.ui.components.CockpitIconContainer
+import com.example.ui.components.CockpitPrimaryButton
+import com.example.ui.components.CockpitSecondaryButton
 import com.example.ui.components.LocalCockpitMetrics
+import com.example.ui.theme.LocalCockpitSemanticColors
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -259,11 +264,10 @@ fun PhoneScreen(
         modifier.fillMaxSize().testTag("phone_screen_content"),
         verticalArrangement = Arrangement.spacedBy(screenGap)
     ) {
-        Surface(
+        CockpitGlassCard(
             modifier = Modifier.fillMaxWidth(),
-            shape = MaterialTheme.shapes.medium,
-            color = MaterialTheme.colorScheme.surface.copy(alpha = 0.95f),
-            tonalElevation = 2.dp
+            contentPadding = 0.dp,
+            applyProfileMinimumContentPadding = false
         ) {
             Row(
                 Modifier.fillMaxWidth().padding(
@@ -365,63 +369,67 @@ fun PhoneScreen(
                 ) {
                     Icon(Icons.Filled.Call, null, tint = MaterialTheme.colorScheme.primary)
                     Text("${tr("مكالمة جارية", "Call in progress", "تماس در حال انجام")} · $formattedCallDuration", Modifier.weight(1f), fontWeight = FontWeight.Bold, maxLines = 1)
-                    OutlinedButton(
+                    CockpitSecondaryButton(
                         onClick = { onCallCommand(PhoneSerialCommand.MUTE_MICROPHONE) },
                         enabled = canControl,
                         modifier = Modifier.requiredHeight(activeCallActionHeight).testTag("phone_call_mute_button"),
-                        contentPadding = PaddingValues(horizontal = 6.dp, vertical = 0.dp)
+                        contentPadding = PaddingValues(horizontal = 7.dp, vertical = 0.dp)
                     ) {
-                        Icon(Icons.Filled.MicOff, null, Modifier.size(14.dp)); Text(tr("كتم", "Mute", "قطع"))
+                        Icon(Icons.Filled.MicOff, null, Modifier.size(14.dp))
+                        Text(tr("كتم", "Mute", "قطع"), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold, maxLines = 1)
                     }
-                    OutlinedButton(
+                    CockpitSecondaryButton(
                         onClick = { onCallCommand(PhoneSerialCommand.UNMUTE_MICROPHONE) },
                         enabled = canControl,
                         modifier = Modifier.requiredHeight(activeCallActionHeight).testTag("phone_call_unmute_button"),
-                        contentPadding = PaddingValues(horizontal = 6.dp, vertical = 0.dp)
+                        contentPadding = PaddingValues(horizontal = 7.dp, vertical = 0.dp)
                     ) {
-                        Icon(Icons.Filled.Mic, null, Modifier.size(14.dp)); Text(tr("فتح", "Unmute", "وصل"))
+                        Icon(Icons.Filled.Mic, null, Modifier.size(14.dp))
+                        Text(tr("فتح", "Unmute", "وصل"), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold, maxLines = 1)
                     }
-                    OutlinedButton(
+                    CockpitSecondaryButton(
                         onClick = { onCallCommand(PhoneSerialCommand.AUDIO_TO_PHONE) },
                         enabled = canControl,
                         modifier = Modifier.requiredHeight(activeCallActionHeight).testTag("phone_call_audio_phone_button"),
-                        contentPadding = PaddingValues(horizontal = 6.dp, vertical = 0.dp)
+                        contentPadding = PaddingValues(horizontal = 7.dp, vertical = 0.dp)
                     ) {
-                        Text(tr("الهاتف", "Phone", "تلفن"))
+                        Text(tr("الهاتف", "Phone", "تلفن"), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold, maxLines = 1)
                     }
-                    OutlinedButton(
+                    CockpitSecondaryButton(
                         onClick = { onCallCommand(PhoneSerialCommand.AUDIO_TO_CAR) },
                         enabled = canControl,
                         modifier = Modifier.requiredHeight(activeCallActionHeight).testTag("phone_call_audio_car_button"),
-                        contentPadding = PaddingValues(horizontal = 6.dp, vertical = 0.dp)
-                    ) {
-                        Text(tr("السيارة", "Car", "خودرو"))
-                    }
-                    Button(
-                        onClick = { onCallCommand(PhoneSerialCommand.END_CALL) },
-                        enabled = canControl,
-                        modifier = Modifier.requiredHeight(activeCallActionHeight).testTag("phone_call_end_button"),
                         contentPadding = PaddingValues(horizontal = 7.dp, vertical = 0.dp)
                     ) {
-                        Icon(Icons.Filled.CallEnd, null, Modifier.size(14.dp)); Text(tr("إنهاء", "End", "پایان"))
+                        Text(tr("السيارة", "Car", "خودرو"), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold, maxLines = 1)
                     }
+                    val semantic = LocalCockpitSemanticColors.current
+                    CockpitPrimaryButton(
+                        text = tr("إنهاء", "End", "پایان"),
+                        icon = Icons.Filled.CallEnd,
+                        onClick = { onCallCommand(PhoneSerialCommand.END_CALL) },
+                        enabled = canControl,
+                        accentColor = semantic.critical,
+                        contentColor = semantic.onCritical,
+                        modifier = Modifier.requiredHeight(activeCallActionHeight).testTag("phone_call_end_button"),
+                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp)
+                    )
                 }
                 }
             }
         }
 
         Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(if (alertReducedViewport) 5.dp else 7.dp)) {
-            Surface(
-                Modifier.weight(1.02f).fillMaxHeight().testTag("phone_dialpad_panel"),
-                shape = MaterialTheme.shapes.large,
-                color = MaterialTheme.colorScheme.surface.copy(alpha = 0.95f),
-                tonalElevation = 1.dp
+            CockpitGlassCard(
+                modifier = Modifier.weight(1.02f).fillMaxHeight().testTag("phone_dialpad_panel"),
+                contentPadding = panelPadding,
+                applyProfileMinimumContentPadding = false
             ) {
                 CompositionLocalProvider(
                     LocalMinimumInteractiveComponentSize provides
                         if (activeCallAlertViewport) 0.dp else 48.dp
                 ) {
-                Column(Modifier.fillMaxSize().padding(panelPadding), verticalArrangement = Arrangement.spacedBy(panelGap)) {
+                Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(panelGap)) {
                     Row(
                         Modifier.fillMaxWidth().height(dialHeaderHeight),
                         verticalAlignment = Alignment.CenterVertically
@@ -577,45 +585,69 @@ fun PhoneScreen(
                         }
                     }
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(if (alertReducedViewport) 6.dp else 8.dp)) {
-                        Button(
+                        val semantic = LocalCockpitSemanticColors.current
+                        CockpitPrimaryButton(
+                            text = tr("اتصال", "Call", "تماس"),
+                            icon = Icons.Filled.Call,
                             onClick = { dial(dialNumber) },
                             enabled = canControl && dialNumber.isNotBlank(),
+                            accentColor = semantic.good,
+                            contentColor = semantic.onGood,
                             modifier = Modifier.weight(1.35f).requiredHeight(callActionHeight).testTag("phone_dial_button"),
-                            contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp)
-                        ) {
-                            Icon(Icons.Filled.Call, null, Modifier.size(16.dp)); Spacer(Modifier.width(3.dp))
-                            Text(tr("اتصال", "Call", "تماس"))
-                        }
-                        OutlinedButton(
+                            contentPadding = PaddingValues(horizontal = 6.dp, vertical = 0.dp)
+                        )
+                        CockpitSecondaryButton(
                             onClick = { pendingConfirmedCommand = PhoneSerialCommand.REDIAL_LAST },
                             enabled = canControl,
                             modifier = Modifier.weight(1f).requiredHeight(callActionHeight).testTag("phone_redial_button"),
                             contentPadding = PaddingValues(horizontal = 6.dp, vertical = 0.dp)
                         ) {
-                            Icon(Icons.Filled.CallMade, null, Modifier.size(15.dp)); Text(tr("إعادة", "Redial", "مجدد"))
+                            Icon(Icons.Filled.CallMade, null, Modifier.size(15.dp))
+                            Text(tr("إعادة", "Redial", "مجدد"), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold, maxLines = 1)
                         }
                     }
                 }
                 }
             }
 
-            Surface(
-                Modifier.weight(1.28f).fillMaxHeight().testTag("phone_library_panel"),
-                shape = MaterialTheme.shapes.large,
-                color = MaterialTheme.colorScheme.surface.copy(alpha = 0.95f),
-                tonalElevation = 1.dp
+            CockpitGlassCard(
+                modifier = Modifier.weight(1.28f).fillMaxHeight().testTag("phone_library_panel"),
+                contentPadding = panelPadding,
+                applyProfileMinimumContentPadding = false
             ) {
-                Column(Modifier.fillMaxSize().padding(panelPadding), verticalArrangement = Arrangement.spacedBy(panelGap)) {
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
-                        FilterChip(tab == PhoneLibraryTab.CONTACTS, { tab = PhoneLibraryTab.CONTACTS }, label = { Text(tr("الأسماء", "Contacts", "مخاطبین"), maxLines = 1) }, modifier = Modifier.weight(1f).testTag("phone_tab_contacts"))
-                        FilterChip(tab == PhoneLibraryTab.HISTORY, { tab = PhoneLibraryTab.HISTORY }, label = { Text(tr("السجل", "History", "تماس‌ها"), maxLines = 1) }, modifier = Modifier.weight(1f).testTag("phone_tab_history"))
-                        FilterChip(tab == PhoneLibraryTab.FAVORITES, { tab = PhoneLibraryTab.FAVORITES }, label = { Text(tr("المفضلة", "Favorites", "برگزیده"), maxLines = 1) }, modifier = Modifier.weight(1f).testTag("phone_tab_favorites"))
+                val tabHeight = if (alertReducedViewport) 30.dp else 34.dp
+                Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(panelGap)) {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) {
+                        CockpitFilterChip(
+                            label = tr("الأسماء", "Contacts", "مخاطبین"),
+                            selected = tab == PhoneLibraryTab.CONTACTS,
+                            onClick = { tab = PhoneLibraryTab.CONTACTS },
+                            compact = true,
+                            labelStyle = MaterialTheme.typography.labelMedium,
+                            modifier = Modifier.weight(1f).height(tabHeight).testTag("phone_tab_contacts")
+                        )
+                        CockpitFilterChip(
+                            label = tr("السجل", "History", "تماس‌ها"),
+                            selected = tab == PhoneLibraryTab.HISTORY,
+                            onClick = { tab = PhoneLibraryTab.HISTORY },
+                            compact = true,
+                            labelStyle = MaterialTheme.typography.labelMedium,
+                            modifier = Modifier.weight(1f).height(tabHeight).testTag("phone_tab_history")
+                        )
+                        CockpitFilterChip(
+                            label = tr("المفضلة", "Favorites", "برگزیده"),
+                            selected = tab == PhoneLibraryTab.FAVORITES,
+                            onClick = { tab = PhoneLibraryTab.FAVORITES },
+                            compact = true,
+                            labelStyle = MaterialTheme.typography.labelMedium,
+                            modifier = Modifier.weight(1f).height(tabHeight).testTag("phone_tab_favorites")
+                        )
                         IconButton(
                             onClick = onRefreshPhoneData,
                             enabled = phoneConnected && probeSummary.phoneAddressAvailable &&
                                 probeSummary.contactsStatus != PhoneDataStatus.LOADING &&
                                 probeSummary.callLogStatus != PhoneDataStatus.LOADING,
-                            modifier = Modifier.size(34.dp).testTag("phone_refresh_data")
+                            modifier = Modifier.size(tabHeight).testTag("phone_refresh_data")
                         ) {
                             Icon(
                                 Icons.Filled.Refresh,

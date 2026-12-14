@@ -21,11 +21,9 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Refresh
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -59,13 +57,16 @@ import com.example.model.SignalValue
 import com.example.model.TpmsWheelState
 import com.example.model.VehicleState
 import com.example.model.WheelPosition
+import com.example.ui.components.CockpitFilterChip
 import com.example.ui.components.CockpitGlassCard
+import com.example.ui.components.CockpitSecondaryButton
 import com.example.ui.components.CockpitSectionHeader
 import com.example.ui.components.CockpitStatusPill
 import com.example.ui.components.LocalCockpitMetrics
 import com.example.ui.components.QuickSpriteVehicleViewport
 import com.example.ui.strings.CockpitStrings
 import com.example.ui.theme.DigitalSpeedFontFamily
+import com.example.ui.theme.LocalCockpitDesignTokens
 import com.example.ui.theme.LocalCockpitSemanticColors
 import com.example.ui.theme.NumeralFormatter
 
@@ -234,38 +235,37 @@ fun VehicleDetailsScreen(
                 }
 
                 // Controls: Hood Preview & Reset Camera + Factory Car Settings
+                val controlHeight = if (compact) 38.dp else 40.dp
+                val controlShape = androidx.compose.foundation.shape.RoundedCornerShape(LocalCockpitDesignTokens.current.controlCornerRadius)
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    FilterChip(
-                        shape = MaterialTheme.shapes.small,
+                    CockpitFilterChip(
+                        label = when (lang) {
+                            AppLanguage.AR -> "معاينة الكبوت"
+                            AppLanguage.EN -> "Hood Preview"
+                            AppLanguage.FA -> "پیش‌نمایش کاپوت"
+                        },
                         selected = hoodPreviewOpen,
                         onClick = { hoodPreviewOpen = !hoodPreviewOpen },
-                        modifier = Modifier.testTag("hood_preview_toggle"),
-                        label = {
-                            Text(
-                                text = when (lang) {
-                                    AppLanguage.AR -> "معاينة الكبوت"
-                                    AppLanguage.EN -> "Hood Preview"
-                                    AppLanguage.FA -> "پیش‌نمایش کاپوت"
-                                },
-                                style = MaterialTheme.typography.labelMedium,
-                                maxLines = 1
-                            )
-                        }
+                        compact = compact,
+                        labelStyle = MaterialTheme.typography.labelMedium,
+                        modifier = Modifier.height(controlHeight).testTag("hood_preview_toggle")
                     )
                     IconButton(
                         onClick = { resetCameraToken++ },
                         modifier = Modifier
-                            .size(44.dp)
-                            .clip(MaterialTheme.shapes.small)
-                            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f))
+                            .size(controlHeight)
+                            .clip(controlShape)
+                            .background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.90f))
+                            .border(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.60f), controlShape)
                             .testTag("reset_camera_btn")
                     ) {
                         Icon(
                             imageVector = Icons.Rounded.Refresh,
+                            tint = MaterialTheme.colorScheme.onSurface,
                             contentDescription = when (lang) {
                                 AppLanguage.AR -> "إعادة زاوية الكاميرا"
                                 AppLanguage.EN -> "Reset Camera View"
@@ -273,13 +273,12 @@ fun VehicleDetailsScreen(
                             }
                         )
                     }
-                    OutlinedButton(
-                        shape = MaterialTheme.shapes.small,
+                    CockpitSecondaryButton(
                         onClick = onOpenFactoryCarSettings,
-                        modifier = Modifier.weight(1f).height(42.dp),
+                        modifier = Modifier.weight(1f).height(controlHeight),
                         contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)
                     ) {
-                        Text(strings.carSettingsLabel, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(strings.carSettingsLabel, style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                 }
             }

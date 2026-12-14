@@ -45,6 +45,7 @@ import androidx.compose.ui.unit.sp
 import com.example.CockpitRoute
 import com.example.ui.strings.CockpitStrings
 import com.example.ui.theme.CockpitDesignProfile
+import com.example.ui.theme.LocalCockpitDesignTokens
 import com.example.ui.theme.LocalCockpitThemeSpec
 
 @Composable
@@ -133,7 +134,8 @@ private fun RailItem(
 ) {
     val primary = MaterialTheme.colorScheme.primary
     val profile = LocalCockpitThemeSpec.current.designProfile
-    val itemShape = MaterialTheme.shapes.medium
+    val tokens = LocalCockpitDesignTokens.current
+    val itemShape = RoundedCornerShape(tokens.controlCornerRadius)
     val markerWidth = if (profile == CockpitDesignProfile.OBSIDIAN_SPORT) 4.dp else 3.dp
 
     Box(
@@ -185,8 +187,8 @@ private fun RailItem(
                 )
                 Text(
                     text = label,
-                    fontSize = 9.sp,
-                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
+                    fontWeight = if (selected) FontWeight.Bold else FontWeight.SemiBold,
                     color = if (selected) primary else MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis

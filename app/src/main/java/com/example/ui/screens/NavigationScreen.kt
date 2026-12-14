@@ -75,6 +75,8 @@ import com.example.model.ConnectivityState
 import com.example.model.LauncherSettings
 import com.example.model.SavedNavigationDestination
 import com.example.ui.components.CockpitGlassCard
+import com.example.ui.components.CockpitPrimaryButton
+import com.example.ui.components.CockpitSecondaryButton
 import com.example.ui.components.CockpitSectionHeader
 import com.example.ui.components.CockpitStatusPill
 import com.example.ui.components.LocalCockpitMetrics
@@ -322,31 +324,27 @@ fun NavigationScreen(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
-                    Button(
+                    CockpitPrimaryButton(
+                        text = strings.navStartGuidance,
+                        icon = Icons.Filled.Navigation,
                         onClick = onLaunchPreferredNav,
                         modifier = Modifier
                             .weight(1.15f)
-                            .height(if (compact) 40.dp else 48.dp)
+                            .height(if (compact) 40.dp else 44.dp)
                             .testTag("nav_hub_launch_btn"),
-                        shape = MaterialTheme.shapes.small
-                    ) {
-                        Icon(Icons.Filled.Navigation, contentDescription = null, modifier = Modifier.size(17.dp))
-                        Spacer(Modifier.width(5.dp))
-                        Text(strings.navStartGuidance, maxLines = 1, overflow = TextOverflow.Ellipsis, fontSize = 12.sp)
-                    }
-                    OutlinedButton(
+                        textStyle = MaterialTheme.typography.labelLarge
+                    )
+                    CockpitSecondaryButton(
                         onClick = onLaunchCurrentLocation,
                         enabled = locationReady,
                         modifier = Modifier
                             .weight(0.95f)
-                            .height(if (compact) 38.dp else 48.dp)
+                            .height(if (compact) 40.dp else 44.dp)
                             .testTag("nav_current_location_btn"),
-                        shape = MaterialTheme.shapes.small,
-                        contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 7.dp)
+                        contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp)
                     ) {
                         Icon(Icons.Filled.LocationOn, contentDescription = null, modifier = Modifier.size(16.dp))
-                        Spacer(Modifier.width(3.dp))
-                        Text(ui.currentPosition, maxLines = 1, overflow = TextOverflow.Ellipsis, fontSize = 11.sp)
+                        Text(ui.currentPosition, style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                 }
 
@@ -409,23 +407,20 @@ fun NavigationScreen(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    OutlinedButton(
+                    CockpitSecondaryButton(
                         onClick = { showSaveDialog = true },
                         enabled = locationReady && savedDestinations.size < 16,
                         modifier = Modifier.weight(1f).height(if (compact) 36.dp else 40.dp)
                             .testTag("nav_save_current_location"),
-                        shape = MaterialTheme.shapes.small,
                         contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp)
                     ) {
                         Icon(Icons.Filled.AddLocationAlt, contentDescription = null, modifier = Modifier.size(16.dp))
-                        Spacer(Modifier.width(5.dp))
-                        Text(ui.saveCurrentPlace, maxLines = 1, overflow = TextOverflow.Ellipsis, fontSize = 11.sp)
+                        Text(ui.saveCurrentPlace, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
-                    OutlinedButton(
+                    CockpitSecondaryButton(
                         onClick = onLaunchPhoneLink,
                         modifier = Modifier.size(if (compact) 36.dp else 40.dp)
                             .testTag("nav_phone_link_button"),
-                        shape = MaterialTheme.shapes.small,
                         contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp)
                     ) {
                         Icon(Icons.Filled.PhoneAndroid, contentDescription = null, modifier = Modifier.size(17.dp))

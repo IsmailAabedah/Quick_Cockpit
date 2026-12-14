@@ -56,6 +56,7 @@ import com.example.model.SeatbeltState
 import com.example.model.VehicleState
 import com.example.ui.components.CockpitGlassCard
 import com.example.ui.components.CockpitMetricSurface
+import com.example.ui.components.CockpitSecondaryButton
 import com.example.ui.components.CockpitSectionHeader
 import com.example.ui.components.CockpitStatusPill
 import com.example.ui.components.LocalCockpitMetrics
@@ -585,15 +586,17 @@ private fun SimulationModeToolbar(
 
             // Keep the toolbar's measured height identical in both modes.
             // The action is visible but disabled until simulation is explicitly enabled.
-            OutlinedButton(
+            CockpitSecondaryButton(
                 enabled = enabled,
+                highlighted = enabled,
                 onClick = onOpenTools,
-                contentPadding = PaddingValues(horizontal = 9.dp, vertical = 4.dp),
-                shape = MaterialTheme.shapes.small,
-                modifier = Modifier.testTag("diag_open_sim_tools_btn")
+                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+                modifier = Modifier.height(36.dp).testTag("diag_open_sim_tools_btn")
             ) {
                 Text(
                     localized(language, "أدوات الاختبار", "Test Tools", "ابزار آزمون"),
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.SemiBold,
                     maxLines = 1
                 )
             }

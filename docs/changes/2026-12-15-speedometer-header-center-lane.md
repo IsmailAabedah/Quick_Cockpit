@@ -43,19 +43,19 @@
 
 | Check | Exact command / workflow | Result |
 |---|---|---|
-| Focused test | `speedGaugeOverlayWidthUsesTheWidestMeasuredHeaderSide`; `narrowSpeedTileUsesStackedGaugeWithoutHeaderOverlap`; Compose geometry assertions across themes | The narrow-tile fallback test passed in Run #865. The all-theme geometry test still failed because the bounds tag was on an intermediate Box that reported zero bounds in Obsidian Sport; moved the tag onto the actual `CockpitMetricSurface` through `GearSelectorStrip`'s modifier. Retest pending. |
-| Unit/Robolectric suite | `:app:testDebugUnitTest` via PR workflow | Run #860 failed test-source compilation because `when (palette)` omitted other enum values; the exhaustive fallback was added. Run #864 executed 365 tests but failed two geometry tests. Run #865 confirmed the direct narrow-tile test passes, but the Obsidian Sport all-theme bounds assertion still failed on the zero-bounds wrapper tag. The tag is now moved to the actual surface; a final run is pending. |
-| Android Lint | `:app:lintDebug` via PR workflow | Passed on Run #865 head `bbb12d0698976ad7583535143e4876727a8e4b81`. |
-| Debug APK build | `:app:assembleDebug` via PR workflow | Passed on Run #865 head `bbb12d0698976ad7583535143e4876727a8e4b81`. |
-| APK verification / upload | PR workflow | Skipped because unit tests failed in Run #865; pending on the corrected head. |
-| PR CI | [Run #860](https://github.com/IsmailAabedah/Quick_Cockpit/actions/runs/49405251606), [Run #864](https://github.com/IsmailAabedah/Quick_Cockpit/actions/runs/49406172087), [Run #865](https://github.com/IsmailAabedah/Quick_Cockpit/actions/runs/49408569390) | #860: test-source compilation failure; #864: two geometry test failures; #865: the direct narrow fallback passed but the all-theme wrapper-bounds assertion failed. Lint and Debug APK assembly passed on #865; APK verification/upload skipped because unit tests failed. No overall success claimed. |
+| Focused test | `speedGaugeOverlayWidthUsesTheWidestMeasuredHeaderSide`; `narrowSpeedTileUsesStackedGaugeWithoutHeaderOverlap`; Compose geometry assertions across themes | The narrow-tile fallback test passed in Run #865. The cross-theme test still failed in Run #866: the gearbox slot reported zero measured bounds and the gauge ended at the card bottom. The corrective batch now gives the gearbox slot an explicit fixed 32 dp measured height and asserts that exact surface height; validation is pending. |
+| Unit/Robolectric suite | `:app:testDebugUnitTest` via PR workflow | Run #860 failed test-source compilation because `when (palette)` omitted other enum values; the exhaustive fallback was added. Run #864 executed 365 tests but failed two geometry tests. Run #865 confirmed the direct narrow fallback passed but the Obsidian Sport bounds assertion still failed. Run #866 executed 365 tests and failed only `navigationTripTextAndMetricsStayInsideTheirCardsWithGlobalAlertAcrossThemes` in Obsidian Sport: `gear=Rect(0,0,0,0)`, with the gauge bottom coinciding with the tile bottom. The explicit-size correction and stronger geometry assertions are pending validation. |
+| Android Lint | `:app:lintDebug` via PR workflow | Passed on Run #866 head `537ffb9480fb609f6da64fba30bc35533f9b157e`. |
+| Debug APK build | `:app:assembleDebug` via PR workflow | Passed on Run #866 head `537ffb9480fb609f6da64fba30bc35533f9b157e`. |
+| APK verification / upload | PR workflow | Skipped in Run #866 because the unit-test step failed; pending on the corrective head. |
+| PR CI | [Run #860](https://github.com/IsmailAabedah/Quick_Cockpit/actions/runs/49405251606), [Run #864](https://github.com/IsmailAabedah/Quick_Cockpit/actions/runs/49406172087), [Run #865](https://github.com/IsmailAabedah/Quick_Cockpit/actions/runs/49408569390), [Run #866](https://github.com/IsmailAabedah/Quick_Cockpit/actions/runs/49411410883) | #860: test-source compilation failure; #864: two geometry failures; #865: direct narrow fallback passed but all-theme gearbox measurement failed; #866: one remaining zero-height gearbox-slot failure. Lint and Debug APK assembly passed on #866, but APK verification/upload were skipped. No overall success claimed. |
 | Physical head unit | Visual/runtime check on the 952×600 device | Not performed |
 
 ## Delivery
 
 - Branch: `speedometer-header-center-lane-20261215`
 - PR: [#137 — Center speedometer across tile height and use safe header lane](https://github.com/IsmailAabedah/Quick_Cockpit/pull/137)
-- Latest pre-correction PR head SHA: `bbb12d0698976ad7583535143e4876727a8e4b81`
+- Latest pre-correction PR head SHA: `537ffb9480fb609f6da64fba30bc35533f9b157e`
 - Merge commit SHA: Pending
 - Final main SHA verified: Pending
 
@@ -63,5 +63,6 @@
 
 - Untested behavior: actual physical-device appearance and touch interaction.
 - Device-specific uncertainty: the visual result on the head unit remains unverified; CI only covers the automated Compose/test runtime.
-- Known follow-up: update this record with the consolidated head SHA, final passing CI run (or precise remaining failure), and merge SHA before delivery.
+- Corrective implementation: give the subcomposed gear surface a fixed 32 dp size and measure it with fixed constraints; the gauge now uses that exact measured surface as its vertical boundary.
+- Known follow-up: update this record with the corrective head SHA, final passing CI run (or precise remaining failure), and merge SHA before delivery.
 - Reusable failure lessons: QL-001 to QL-004 in `docs/QUALITY_LESSONS.md`.

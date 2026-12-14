@@ -251,6 +251,18 @@ class DashboardThemeIntegrationTest {
                 badge.left >= tile.left - 1f &&
                 badge.right <= tile.right + 1f
         )
+        val expectedGearSurfaceHeightPx = minOf(
+            32f * composeTestRule.density.density,
+            content.height
+        )
+        assertTrue(
+            "Gear surface must expose its fixed measured height for $palette/$layout; " +
+                "gear=$gear content=$content expectedHeight=$expectedGearSurfaceHeightPx",
+            gear.width > 0f &&
+                kotlin.math.abs(gear.height - expectedGearSurfaceHeightPx) <= 1.5f &&
+                gear.top >= tile.top - 1f &&
+                gear.bottom <= tile.bottom + 1f
+        )
         assertTrue(
             "Gauge must remain inside tile and above gear surface for $palette/$layout; " +
                 "gauge=$gauge tile=$tile gear=$gear",
@@ -355,6 +367,13 @@ class DashboardThemeIntegrationTest {
                 "gauge=$gauge title=$title badge=$badge",
             gauge.top >= maxOf(title.bottom, badge.bottom) - 1f &&
                 !overlapsTitle && !overlapsBadge
+        )
+        assertTrue(
+            "A narrow tile must retain the complete measured gearbox surface; gear=$gear tile=$tile",
+            gear.width > 0f &&
+                kotlin.math.abs(gear.height - 32f * composeTestRule.density.density) <= 1.5f &&
+                gear.top >= tile.top - 1f &&
+                gear.bottom <= tile.bottom + 1f
         )
         assertTrue(
             "A narrow tile must keep the complete gauge above the gearbox surface and inside its card; " +

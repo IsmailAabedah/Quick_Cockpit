@@ -15,7 +15,6 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -625,25 +624,26 @@ internal fun SpeedHomeTile(
                 Constraints(maxWidth = titleMaxWidth, maxHeight = contentHeight)
             )
 
-            val gear = subcompose(SpeedHomeTileSlot.Gear) {
+            // The gear panel is a placement boundary for the gauge, so its
+            // subcomposed slot must have a real measured height. A 32 dp panel
+            // covers the compact label row plus its vertical surface insets.
+            val gearSurfaceHeightPx = minOf(32.dp.roundToPx(), contentHeight)
+            val gearSurface = subcompose(SpeedHomeTileSlot.Gear) {
                 GearSelectorStrip(
                     gear = vehicle.gear.value ?: GearPosition.UNKNOWN,
                     sportStep = vehicle.sportStep,
                     numeralStyle = settings.numeralStyle,
-                    // GearSelectorStrip forwards this modifier to its actual
-                    // CockpitMetricSurface, so the tag reports the visible panel
-                    // bounds rather than an intermediate Box wrapper.
                     modifier = Modifier
                         .fillMaxWidth()
-                        .heightIn(min = 22.dp)
+                        .height(gearSurfaceHeightPx.toDp())
                         .testTag("dashboard_speed_gear_surface"),
                     compact = true
                 )
             }.first().measure(
-                Constraints(maxWidth = contentWidth, maxHeight = contentHeight)
+                Constraints.fixed(contentWidth, gearSurfaceHeightPx)
             )
 
-            val gearTop = (contentHeight - gear.height).coerceAtLeast(0)
+            val gearTop = (contentHeight - gearSurface.height).coerceAtLeast(0)
             val overlayGaugeWidth = calculateSpeedGaugeOverlayWidthPx(
                 availableWidthPx = contentWidth,
                 leadingHeaderWidthPx = titlePlaceable.width,
@@ -722,7 +722,7 @@ internal fun SpeedHomeTile(
                     x = contentWidth - badge.width,
                     y = ((headerHeight - badge.height) / 2).coerceAtLeast(0)
                 )
-                gear.placeRelative(x = 0, y = gearTop)
+                gearSurface.placeRelative(x = 0, y = gearTop)
             }
         }
     }

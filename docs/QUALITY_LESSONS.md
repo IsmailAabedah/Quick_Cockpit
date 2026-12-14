@@ -20,13 +20,13 @@ Before starting a task, scan the rules relevant to its dependency graph. Add a n
 - **Regression check:** Replaced the full-dashboard fixture with a direct `SpeedHomeTile` fixture at 150×180 dp and explicit bounds/overlap assertions. `narrowSpeedTileUsesStackedGaugeWithoutHeaderOverlap` passed in Run #865.
 - **Status:** Corrective test passed in Run #865.
 
-## QL-003 — Measure the actual Compose surface, not an intermediate wrapper
+## QL-003 — Give subcomposed geometry anchors an explicit measured size
 
-- **Observed:** PR #137, CI runs #864 and #865, `DashboardThemeIntegrationTest.navigationTripTextAndMetricsStayInsideTheirCardsWithGlobalAlertAcrossThemes`, Obsidian Sport. The `dashboard_speed_gear_surface` semantics bounds remained `Rect(0, 0, 0, 0)` even after a minimum height was placed on an outer Box.
-- **Verified cause:** The test tag was on a wrapper Box around `GearSelectorStrip`, not on the visible `CockpitMetricSurface` that owns the gearbox panel. That wrapper did not provide reliable measured bounds in the subcomposed layout test.
-- **Prevention:** When geometry depends on a component's measured surface, attach the measurement/test tag to the actual layout owner. Follow modifier forwarding through shared components; do not assume a surrounding Box has the same bounds as the visible surface.
-- **Regression check:** Move `dashboard_speed_gear_surface` onto the modifier passed into `GearSelectorStrip`, which forwards it to `CockpitMetricSurface`; retain the 22 dp minimum surface height and cross-theme geometry assertions. Retest is pending.
-- **Status:** Corrective measurement target updated; validation pending on the consolidated PR head.
+- **Observed:** PR #137, CI runs #864–#866, `DashboardThemeIntegrationTest.navigationTripTextAndMetricsStayInsideTheirCardsWithGlobalAlertAcrossThemes`, Obsidian Sport. Runs #864–#866 returned zero bounds for `dashboard_speed_gear_surface`; in #866 the gauge's lower edge coincided with the speed tile's lower edge.
+- **Verified cause:** `SpeedHomeTile` positions the gauge using the measured gearbox placeable height. The failing geometry (`gauge.bottom == tile.bottom`) and zero gearbox semantics bounds show that the subcomposed gear slot did not expose a usable measured height to this layout/test path. Moving the tag onto the forwarded `CockpitMetricSurface` modifier and applying `heightIn(min = 22.dp)` did not fix it.
+- **Prevention:** When a subcomposed child determines another child's placement, give the measured slot an explicit finite size and measure it with fixed constraints. Do not rely on a minimum-height modifier alone as the anchor for sibling geometry.
+- **Regression check:** The corrective speed tile gives the gearbox surface a fixed 32 dp height and measures it with `Constraints.fixed`. The all-theme and narrow-tile tests assert the actual surface's nonzero 32 dp bounds before checking that the gauge stops at its top edge. Validation is pending on the corrective PR head.
+- **Status:** Root cause localized to the unusable measured gear anchor; explicit fixed-size correction pending CI verification.
 
 ## QL-004 — Respect PR workflow concurrency; never push while its CI is active
 

@@ -43,19 +43,19 @@
 
 | Check | Exact command / workflow | Result |
 |---|---|---|
-| Focused test | `speedGaugeOverlayWidthUsesTheWidestMeasuredHeaderSide`; `narrowSpeedTileUsesStackedGaugeWithoutHeaderOverlap`; Compose geometry assertions across themes; alert-banner dashboard geometry | Run #872 left one geometry failure: in Obsidian Sport the gauge bounds were `Rect(422,394,602,470)` while the fixed gear boundary was expected at `y=427.76`. The failure showed the content region was not consuming the card's finite padded height. The direct child of `CockpitGlassCard`'s Column is now weighted; tests assert positive top/bottom content insets and gauge alignment. Validation pending. |
-| Unit/Robolectric suite | `:app:testDebugUnitTest` via PR workflow | Run #860: enum test-compilation failure, corrected. Run #864: two geometry failures. Run #865: narrow fallback passed, gearbox bounds failed. Run #866: zero-height gearbox slot remained. Run #867: 365 tests, one host-density expectation failure. Run #868: 365 tests, one Obsidian Sport zero-bounds failure. Run #869: same zero-semantics-bounds failure persisted after a tagged wrapper was added. Run #870: 365 tests, two stale semantics assertions; both were corrected. Run #871: 365 tests, one Obsidian Sport geometry failure remained. Run #872: 365 tests, one Obsidian Sport geometry failure remained; exact bounds were `gauge=Rect(422,394,602,470)`, expected gear top `427.76`. Source review traced it to the unweighted Column child; the weighted-content correction and padding regression checks are pending. |
-| Android Lint | `:app:lintDebug` via PR workflow | Passed on Run #872 head `c42aef6b45c23b65adec9a53803966a6895ab5e4`. |
-| Debug APK build | `:app:assembleDebug` via PR workflow | Passed on Run #872 head `c42aef6b45c23b65adec9a53803966a6895ab5e4`. |
-| APK verification / upload | PR workflow | Skipped in Run #872 because unit tests failed; pending on the next corrected head. |
-| PR CI | [Run #860](https://github.com/IsmailAabedah/Quick_Cockpit/actions/runs/49405251606), [Run #864](https://github.com/IsmailAabedah/Quick_Cockpit/actions/runs/49406172087), [Run #865](https://github.com/IsmailAabedah/Quick_Cockpit/actions/runs/49408569390), [Run #866](https://github.com/IsmailAabedah/Quick_Cockpit/actions/runs/49411410883), [Run #867](https://github.com/IsmailAabedah/Quick_Cockpit/actions/runs/49414596091), [Run #868](https://github.com/IsmailAabedah/Quick_Cockpit/actions/runs/49415679601), [Run #869](https://github.com/IsmailAabedah/Quick_Cockpit/actions/runs/49416718126), [Run #870](https://github.com/IsmailAabedah/Quick_Cockpit/actions/runs/49418007379), [Run #871](https://github.com/IsmailAabedah/Quick_Cockpit/actions/runs/49419029711), [Run #872](https://github.com/IsmailAabedah/Quick_Cockpit/actions/runs/49420052393) | #872: 365 tests, one Obsidian Sport geometry failure; Lint and Debug APK assembly passed; APK verification/upload skipped. Overall CI failed. |
+| Focused test | `speedGaugeOverlayWidthUsesTheWidestMeasuredHeaderSide`; `narrowSpeedTileUsesStackedGaugeWithoutHeaderOverlap`; cross-theme padding and gauge/gear geometry assertions | Run #872 left one Obsidian Sport geometry failure: gauge bounds `Rect(422,394,602,470)` ended at the card bottom instead of expected gear top `427.76`. Source review found the content `SubcomposeLayout` was an unweighted child of CockpitGlassCard's Column. Run #873 did not execute tests: compilation failed because of a top-level `weight` import. The import is removed; runtime validation remains pending. |
+| Unit/Robolectric suite | `:app:testDebugUnitTest` via PR workflow | Run #872: 365 tests, 364 passed and one Obsidian Sport geometry failure. Run #873 failed at `:app:compileDebugKotlin` before tests started: `Cannot access 'val RowColumnParentData?.weight: Float': it is internal in file` at `PremiumHomeDashboard.kt:22`. No test count/pass claim applies to #873. |
+| Android Lint | `:app:lintDebug` via PR workflow | Failed on #873 because the Kotlin compilation error prevented task compilation. |
+| Debug APK build | `:app:assembleDebug` via PR workflow | Failed on #873 because the same Kotlin compilation error prevented task compilation. |
+| APK verification / upload | PR workflow | Skipped on #873 because earlier compile steps failed. |
+| PR CI | [Run #872](https://github.com/IsmailAabedah/Quick_Cockpit/actions/runs/49420052393), [Run #873](https://github.com/IsmailAabedah/Quick_Cockpit/actions/runs/49422209682) | #872: 365 tests, one geometry failure; Lint/build passed. #873: Kotlin compile failure from invalid weight import; tests/Lint/APK did not complete. |
 | Physical head unit | Visual/runtime check on the 952×600 device | Not performed |
 
 ## Delivery
 
 - Branch: `speedometer-header-center-lane-20261215`
 - PR: [#137 — Center speedometer across tile height and use safe header lane](https://github.com/IsmailAabedah/Quick_Cockpit/pull/137)
-- Latest pre-correction PR head SHA: `c42aef6b45c23b65adec9a53803966a6895ab5e4`
+- Latest pre-correction PR head SHA: `778e065fdaf1378ce977ae0d7d2523a9252e5976`
 - Merge commit SHA: Pending
 - Final main SHA verified: Pending
 
@@ -65,4 +65,4 @@
 - Device-specific uncertainty: the visual result on the head unit remains unverified; CI only covers the automated Compose/test runtime.
 - Corrective implementation: the gear slot remains a fixed 32 dp measured child, and the content SubcomposeLayout now uses `.weight(1f).fillMaxWidth()` inside CockpitGlassCard's Column so it receives the finite height remaining after card padding. Tests explicitly assert both vertical insets and gauge/gear alignment.
 - Known follow-up: validate the weighted bounded-content correction on the next PR head, then update the record with final passing CI and merge SHAs before delivery.
-- Reusable failure lessons: QL-001 to QL-006 in `docs/QUALITY_LESSONS.md`.
+- Reusable failure lessons: QL-001 to QL-007 in `docs/QUALITY_LESSONS.md`.

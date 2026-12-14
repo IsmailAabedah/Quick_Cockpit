@@ -50,7 +50,15 @@ Before starting a task, scan the rules relevant to its dependency graph. Add a n
 - **Verified cause:** The `SubcomposeLayout` was the direct content child of `CockpitGlassCard`'s `Column`, with `fillMaxSize()` but no `weight`. Column measures non-weighted children with unbounded main-axis constraints; fillMaxSize does not make that child consume the remaining finite card height/padding.
 - **Prevention:** In a `ColumnScope`, use `Modifier.weight(1f)` for a content region intended to consume the remaining height. Use `fillMaxWidth()` for the cross-axis dimension. Verify the resulting child bounds remain inset within its padded parent.
 - **Regression check:** The dashboard theme test asserts positive top and bottom card insets around `dashboard_speed_content_region` across all profiles; the narrow-tile test repeats the inset check.
-- **Status:** Code and regression assertions prepared; validation pending on the corrective PR head.
+- **Status:** Weighted layout and regression assertions are in place, but Run #873 did not compile because of an incorrect top-level import of the ColumnScope member extension; the import has been removed. Runtime geometry validation remains pending.
+
+## QL-007 — Do not import ColumnScope.weight as a top-level function
+
+- **Observed:** PR #137, CI run #873. Kotlin compilation failed at `PremiumHomeDashboard.kt:22` with `Cannot access 'val RowColumnParentData?.weight: Float': it is internal in file`. Unit tests, Android Lint and APK assembly all stopped at the same compile error.
+- **Verified cause:** `Modifier.weight(1f)` was used inside the `ColumnScope` receiver supplied by `CockpitGlassCard`'s content lambda, but a top-level `androidx.compose.foundation.layout.weight` import was added. Compose exposes this API as a `ColumnScope` member extension; the import resolves to an internal parent-data property instead.
+- **Prevention:** Inside a `ColumnScope` or `RowScope` receiver, call the scope's `Modifier.weight(...)` member extension without adding a top-level import. Confirm the receiver type before importing scope-specific layout modifiers.
+- **Regression check:** Keep the `weight(1f)` call inside the `CockpitGlassCard` `ColumnScope` content lambda; verify production Kotlin compilation and full PR CI.
+- **Status:** Incorrect import removed; compile and geometry validation pending on the next PR head.
 
 ## Adding a lesson
 

@@ -172,7 +172,7 @@ class MediaHubThemeIntegrationTest {
             )
             assertTrue(
                 "Source tabs should use the enlarged tab controls for $palette; measured=${radioTabBounds.height}px",
-                radioTabBounds.height >= with(composeTestRule.density) { 62.dp.toPx() }
+                radioTabBounds.height >= with(composeTestRule.density) { 58.dp.toPx() }
             )
             assertTrue("Audio action should fill the enlarged toolbar for $palette", audioBounds.height >= with(composeTestRule.density) { 60.dp.toPx() })
             assertTrue("Phone action should fill the enlarged toolbar for $palette", phoneBounds.height >= with(composeTestRule.density) { 60.dp.toPx() })

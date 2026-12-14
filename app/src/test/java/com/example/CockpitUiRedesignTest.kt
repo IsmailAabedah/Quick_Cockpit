@@ -36,6 +36,7 @@ import com.example.model.ActiveAlert
 import com.example.model.AlertSeverity
 import com.example.model.AlertType
 import com.example.model.DashboardLayoutType
+import com.example.model.GaugeStyle
 import com.example.model.LauncherSettings
 import com.example.model.VehicleState
 import com.example.ui.components.CockpitViewportMetrics
@@ -187,6 +188,7 @@ class CockpitUiRedesignTest {
                                 liveTrip = com.example.model.LiveTripMetrics(),
                                 settings = LauncherSettings(
                                     layout = DashboardLayoutType.LUXURY_COCKPIT,
+                                    gaugeStyle = GaugeStyle.CIRCULAR,
                                     homeCustomLayoutEnabled = false,
                                     showVehicleGraphic = true,
                                     showMediaCard = true,
@@ -220,6 +222,8 @@ class CockpitUiRedesignTest {
         composeTestRule.onNodeWithTag("dashboard_home_viewport").assertIsDisplayed()
         composeTestRule.onNodeWithTag("dashboard_speed_tile").assertIsDisplayed()
         composeTestRule.onNodeWithTag("dashboard_vehicle_tile").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("dashboard_speed_gauge", useUnmergedTree = true).assertIsDisplayed()
+        composeTestRule.onNodeWithTag("gear_selector_strip", useUnmergedTree = true).assertIsDisplayed()
         composeTestRule.onNodeWithTag("media_play_pause_button").assertIsDisplayed()
         composeTestRule.onNodeWithTag("dashboard_nav_trip_tile").assertIsDisplayed()
 
@@ -231,6 +235,28 @@ class CockpitUiRedesignTest {
         assertTrue("Dashboard must begin below the reserved alert banner", dashboardTop >= bannerBounds.bottom)
         val navigationTileBounds = composeTestRule.onNodeWithTag("dashboard_nav_trip_tile", useUnmergedTree = true)
             .fetchSemanticsNode().boundsInRoot
+        val speedTileBounds = composeTestRule.onNodeWithTag("dashboard_speed_tile", useUnmergedTree = true)
+            .fetchSemanticsNode().boundsInRoot
+        val speedGaugeBounds = composeTestRule.onNodeWithTag("dashboard_speed_gauge", useUnmergedTree = true)
+            .fetchSemanticsNode().boundsInRoot
+        val speedGearBounds = composeTestRule.onNodeWithTag("gear_selector_strip", useUnmergedTree = true)
+            .fetchSemanticsNode().boundsInRoot
+        assertTrue(
+            "Enlarged speedometer must remain between the tile header and gearbox strip; " +
+                "tile=$speedTileBounds gauge=$speedGaugeBounds gear=$speedGearBounds",
+            speedGaugeBounds.width > 0f &&
+                speedGaugeBounds.height > 0f &&
+                speedGaugeBounds.left >= speedTileBounds.left - 1f &&
+                speedGaugeBounds.right <= speedTileBounds.right + 1f &&
+                speedGaugeBounds.top >= speedTileBounds.top - 1f &&
+                speedGaugeBounds.bottom <= speedGearBounds.top + 1f
+        )
+        assertTrue(
+            "Gearbox strip must remain fully inside the speed tile after enlargement; " +
+                "tile=$speedTileBounds gear=$speedGearBounds",
+            speedGearBounds.top >= speedGaugeBounds.bottom - 1f &&
+                speedGearBounds.bottom <= speedTileBounds.bottom + 1f
+        )
         val requiredTags = listOf(
             "dashboard_speed_tile",
             "dashboard_vehicle_tile",

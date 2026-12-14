@@ -172,10 +172,18 @@ class GaugeVehicleHudThemeIntegrationTest {
                         speedSource = SpeedSource.CAN,
                         numeralStyle = NumeralStyle.WESTERN,
                         unitLabel = "كم/س",
+                        dashboardEmphasis = true,
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(220.dp)
                             .testTag("gauge_speedometer")
+                    )
+                    GearSelectorStrip(
+                        gear = GearPosition.D,
+                        sportStep = null,
+                        numeralStyle = NumeralStyle.WESTERN,
+                        modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+                        compact = true
                     )
                 }
             }
@@ -197,13 +205,39 @@ class GaugeVehicleHudThemeIntegrationTest {
                 composeTestRule.onNodeWithTag("circular_speedometer_readout").assertIsDisplayed()
                 composeTestRule.onNodeWithTag("speedometer_value").assertIsDisplayed()
                 composeTestRule.onNodeWithTag("speedometer_unit_label").assertIsDisplayed()
+                composeTestRule.onNodeWithTag("circular_speedometer_dial_canvas").assertIsDisplayed()
+                composeTestRule.onNodeWithTag("gear_selector_strip").assertIsDisplayed()
 
+                val dialCanvasBounds = composeTestRule.onNodeWithTag("circular_speedometer_dial_canvas")
+                    .fetchSemanticsNode().boundsInRoot
+                val speedValueBounds = composeTestRule.onNodeWithTag("speedometer_value")
+                    .fetchSemanticsNode().boundsInRoot
+                val gearBounds = composeTestRule.onNodeWithTag("gear_selector_strip")
+                    .fetchSemanticsNode().boundsInRoot
                 val dialBounds = composeTestRule.onNodeWithTag("gauge_speedometer")
                     .fetchSemanticsNode().boundsInRoot
                 val readoutBounds = composeTestRule.onNodeWithTag("circular_speedometer_readout")
                     .fetchSemanticsNode().boundsInRoot
                 val downwardOffsetDp =
                     (readoutBounds.center.y - dialBounds.center.y) / density
+                val dialTopInsetDp = (dialCanvasBounds.top - dialBounds.top) / density
+                val dialBottomInsetDp = (dialBounds.bottom - dialCanvasBounds.bottom) / density
+                val speedValueHeightDp = speedValueBounds.height / density
+
+                assertTrue(
+                    "Dashboard-emphasized dial must use the reduced safe inset for $palette / $mode; " +
+                        "top=$dialTopInsetDp dp bottom=$dialBottomInsetDp dp",
+                    dialTopInsetDp in 1f..3.5f && dialBottomInsetDp in 1f..3.5f
+                )
+                assertTrue(
+                    "Dashboard speed digits must be visibly larger for $palette / $mode; " +
+                        "measured text height=$speedValueHeightDp dp",
+                    speedValueHeightDp >= 23f
+                )
+                assertTrue(
+                    "Gear selector must remain below the speedometer without overlap for $palette / $mode",
+                    gearBounds.top >= dialBounds.bottom - 1f
+                )
 
                 assertTrue(
                     "Circular readout must sit modestly below the dial center for $palette / $mode; " +

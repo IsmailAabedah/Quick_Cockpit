@@ -567,6 +567,7 @@ private fun SpeedHomeTile(
                 speedSource = vehicle.speedSource,
                 numeralStyle = settings.numeralStyle,
                 unitLabel = unitLabel,
+                dashboardEmphasis = true,
                 modifier = Modifier
                     .weight(1f)
                     .fillMaxWidth()

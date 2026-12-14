@@ -20,13 +20,13 @@ Before starting a task, scan the rules relevant to its dependency graph. Add a n
 - **Regression check:** Replaced the full-dashboard fixture with a direct `SpeedHomeTile` fixture at 150×180 dp and explicit bounds/overlap assertions. `narrowSpeedTileUsesStackedGaugeWithoutHeaderOverlap` passed in Run #865.
 - **Status:** Corrective test passed in Run #865.
 
-## QL-003 — Measure subcomposed geometry anchors with fixed constraints
+## QL-003 — Give subcomposed geometry anchors an explicit measured size and stable bounds
 
-- **Observed:** PR #137, CI runs #864–#867. Runs #864–#866 returned zero bounds for `dashboard_speed_gear_surface`, and the gauge reached the card bottom. In #867, the fixed-size slot produced real bounds (`Rect(322,255,602,297)`, 42 px high), but the exact-height assertion failed.
-- **Verified cause:** The original minimum-only modifier did not provide a reliable measured anchor in the manually measured `SubcomposeLayout`. Measuring the gear slot with `Constraints.fixed` and an explicit 32 dp height produced a nonzero surface and a real gauge boundary.
-- **Prevention:** When one subcomposed child determines a sibling's placement, measure the anchor with explicit finite fixed constraints; do not rely only on a minimum-height modifier.
-- **Regression check:** Cross-theme and narrow-tile tests assert the actual gear surface has a nonzero 32 dp measured height and that the gauge ends at its top. Run #867 exposed that the assertion must account for the route's scaled `LocalDensity`; the test now derives the route scale from the page viewport's measured height.
-- **Status:** Fixed-size production measurement now produces real bounds in #867; the density-aware regression assertion and final CI validation are pending.
+- **Observed:** PR #137, CI runs #864–#868. Runs #864–#866 returned zero bounds for `dashboard_speed_gear_surface`, with the gauge reaching the card bottom. Run #867 showed the fixed-size slot had real bounds in Midnight Luxury, but its test expectation used the host density rather than the page's scaled density. Run #868 confirmed the density-aware expected value, but the tag on the inner `GearSelectorStrip` root still returned zero bounds in Obsidian Sport.
+- **Verified cause:** A minimum-only modifier did not provide a reliable anchor in the manually measured `SubcomposeLayout`. Fixed constraints corrected the slot's measured height and positioning. The remaining #868 failure shows that the semantics bounds on the themed inner component root are not a stable test anchor in every profile, even when the containing subcompose slot itself is measured.
+- **Prevention:** When a subcomposed child controls sibling placement, measure its slot with fixed finite constraints and put the geometry/test anchor on a dedicated wrapper that fills the measured slot. Do not depend on semantics bounds attached to a nested themed component root.
+- **Regression check:** The speed tile now tags a dedicated outer `Box` measured at the fixed 32 dp slot size; `GearSelectorStrip` fills that box. The all-theme and narrow-tile tests also convert dp to px using the nested `CockpitPageViewport` density when present, then assert a nonzero surface and gauge alignment.
+- **Status:** Fixed constraints and route-density expectation are in place; stable wrapper-bound correction awaits CI validation.
 
 ## QL-004 — Respect PR workflow concurrency; never push while its CI is active
 

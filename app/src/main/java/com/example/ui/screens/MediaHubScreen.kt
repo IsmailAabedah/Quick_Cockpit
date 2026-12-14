@@ -1773,7 +1773,7 @@ private fun VideoTab(
         ) {
             Column(
                 modifier = Modifier.fillMaxSize(),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
+                verticalArrangement = Arrangement.SpaceEvenly
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(9.dp)) {
                     Box(
@@ -1793,7 +1793,6 @@ private fun VideoTab(
                     label = if (canPlay) readyLabel else lockedLabel,
                     color = if (canPlay) CockpitColors.StatusGood else CockpitColors.StatusWarning
                 )
-                Spacer(Modifier.weight(1f))
                 Button(
                     onClick = onOpenFactoryVideo,
                     enabled = canPlay,
@@ -1812,7 +1811,7 @@ private fun VideoTab(
         ) {
             Column(
                 modifier = Modifier.fillMaxSize(),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
+                verticalArrangement = Arrangement.SpaceEvenly
             ) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
@@ -1840,7 +1839,6 @@ private fun VideoTab(
                         overflow = TextOverflow.Ellipsis
                     )
                 }
-                Spacer(Modifier.weight(1f))
                 OutlinedButton(
                     onClick = onOpenFactoryPicture,
                     enabled = canPlay,

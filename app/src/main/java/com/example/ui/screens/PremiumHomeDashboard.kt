@@ -558,7 +558,8 @@ private fun SpeedHomeTile(
                     AppLanguage.FA -> "سرعت"
                     AppLanguage.EN -> "SPEED"
                 },
-                badge = vehicle.speedSource.name
+                badge = vehicle.speedSource.name,
+                modifier = Modifier.testTag("dashboard_speed_section_header")
             )
             AdaptiveSpeedometer(
                 gaugeStyle = settings.gaugeStyle,
@@ -572,6 +573,10 @@ private fun SpeedHomeTile(
                     .weight(1f)
                     .fillMaxWidth()
                     .clickable { onNavigate(CockpitRoute.VEHICLE_DETAILS) }
+                    // Balance the dial between the section header and the gearbox labels.
+                    // The gauge canvas adds 2 dp on each edge; the gearbox surface adds
+                    // 4 dp above its labels, so a 4 dp top inset equalizes both clearances.
+                    .padding(top = 4.dp)
                     .testTag("dashboard_speed_gauge")
             )
             GearSelectorStrip(

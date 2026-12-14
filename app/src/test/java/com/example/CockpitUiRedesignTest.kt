@@ -257,6 +257,26 @@ class CockpitUiRedesignTest {
             speedGearBounds.top >= speedGaugeBounds.bottom - 1f &&
                 speedGearBounds.bottom <= speedTileBounds.bottom + 1f
         )
+        val speedHeaderBounds = composeTestRule.onNodeWithTag(
+            "dashboard_speed_section_header",
+            useUnmergedTree = true
+        ).fetchSemanticsNode().boundsInRoot
+        val dialCanvasBounds = composeTestRule.onNodeWithTag(
+            "circular_speedometer_dial_canvas",
+            useUnmergedTree = true
+        ).fetchSemanticsNode().boundsInRoot
+        val dialRadius = minOf(dialCanvasBounds.width, dialCanvasBounds.height) / 2f
+        val visibleDialTop = dialCanvasBounds.center.y - dialRadius
+        val visibleDialBottom = dialCanvasBounds.center.y + dialRadius
+        val density = composeTestRule.activity.resources.displayMetrics.density
+        val headerToDialClearanceDp = (visibleDialTop - speedHeaderBounds.bottom) / density
+        val dialToGearClearanceDp = (speedGearBounds.top - visibleDialBottom) / density
+        assertTrue(
+            "The visible dial must be vertically balanced between its section header and gearbox labels; " +
+                "top=$headerToDialClearanceDp dp bottom=$dialToGearClearanceDp dp " +
+                "header=$speedHeaderBounds dial=$dialCanvasBounds gear=$speedGearBounds",
+            kotlin.math.abs(headerToDialClearanceDp - dialToGearClearanceDp) <= 1f
+        )
         val requiredTags = listOf(
             "dashboard_speed_tile",
             "dashboard_vehicle_tile",

@@ -1892,7 +1892,6 @@ private fun VideoTab(
                 }
             }
         }
-        }
 
         if (!canPlay) {
             CockpitGlassCard(

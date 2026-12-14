@@ -53,7 +53,9 @@ class MediaHubThemeIntegrationTest {
         viewportHeight: Dp,
         selectedSources: MutableList<MediaSourceType> = mutableListOf(),
         tunedFrequencies: MutableList<Int> = mutableListOf(),
-        phoneLaunches: MutableList<Int> = mutableListOf()
+        phoneLaunches: MutableList<Int> = mutableListOf(),
+        radioActions: MutableList<String> = mutableListOf(),
+        savedRadioFrequencies: MutableList<Int> = mutableListOf()
     ) {
         composeTestRule.activity.setContent {
             QuickCockpitTheme(settings = settings) {
@@ -78,12 +80,12 @@ class MediaHubThemeIntegrationTest {
                             radioFavorites = emptyList(),
                             strings = LocalizedStrings.get(AppLanguage.AR),
                             onSelectSource = { selectedSources += it },
-                            onPlayPause = {},
-                            onNext = {},
-                            onPrev = {},
+                            onPlayPause = { radioActions += "play" },
+                            onNext = { radioActions += "next" },
+                            onPrev = { radioActions += "previous" },
                             onTuneFm = { tunedFrequencies += it },
                             onTuneAm = { _ -> },
-                            onSaveRadioFavorite = { _, _, _ -> },
+                            onSaveRadioFavorite = { _, frequency, _ -> savedRadioFrequencies += frequency },
                             onDeleteRadioFavorite = { _ -> },
                             onOpenFactoryRadio = {},
                             onOpenFactoryUsbMusic = {},
@@ -120,13 +122,17 @@ class MediaHubThemeIntegrationTest {
             val selectedSources = mutableListOf<MediaSourceType>()
             val tunedFrequencies = mutableListOf<Int>()
             val phoneLaunches = mutableListOf<Int>()
+            val radioActions = mutableListOf<String>()
+            val savedRadioFrequencies = mutableListOf<Int>()
 
             renderMediaHub(
                 settings = settings,
                 viewportHeight = 342.dp,
                 selectedSources = selectedSources,
                 tunedFrequencies = tunedFrequencies,
-                phoneLaunches = phoneLaunches
+                phoneLaunches = phoneLaunches,
+                radioActions = radioActions,
+                savedRadioFrequencies = savedRadioFrequencies
             )
 
             composeTestRule.waitForIdle()
@@ -158,6 +164,14 @@ class MediaHubThemeIntegrationTest {
             assertEquals("Tabs must share the toolbar row for $palette", toolbarBounds.top, tabsBounds.top, 1f)
             assertEquals("Audio must share the toolbar row for $palette", toolbarBounds.top, audioBounds.top, 1f)
             assertEquals("Phone link must share the toolbar row for $palette", toolbarBounds.top, phoneBounds.top, 1f)
+            assertTrue(
+                "The enlarged source toolbar should be about 60dp or taller for $palette",
+                toolbarBounds.height >= with(composeTestRule.density) { 60.dp.toPx() }
+            )
+            assertTrue(
+                "Source tabs should use the enlarged tab controls for $palette",
+                tabsBounds.height >= with(composeTestRule.density) { 50.dp.toPx() }
+            )
             assertTrue("Phone link belongs at the far-left end for $palette", phoneBounds.left < audioBounds.left)
             assertTrue("Source tabs remain to the right of toolbar actions for $palette", tabsBounds.left > audioBounds.right)
 
@@ -173,11 +187,45 @@ class MediaHubThemeIntegrationTest {
                 9800,
                 tunedFrequencies.last()
             )
+            val radioDeckBounds = composeTestRule.onNodeWithTag("radio_transport_deck")
+                .fetchSemanticsNode().boundsInRoot
+            val radioPreviousBounds = composeTestRule.onNodeWithTag("radio_seek_previous_button")
+                .fetchSemanticsNode().boundsInRoot
+            val radioPlayBounds = composeTestRule.onNodeWithTag("radio_play_pause_button")
+                .fetchSemanticsNode().boundsInRoot
+            val radioNextBounds = composeTestRule.onNodeWithTag("radio_seek_next_button")
+                .fetchSemanticsNode().boundsInRoot
+            val saveFavoriteBounds = composeTestRule.onNodeWithTag("radio_save_favorite_button")
+                .fetchSemanticsNode().boundsInRoot
+            assertTrue(
+                "Radio controls should have a full transport-strip height for $palette",
+                radioDeckBounds.height >= with(composeTestRule.density) { 50.dp.toPx() }
+            )
+            assertTrue(
+                "Previous, play and next controls must fill the strip height for $palette",
+                radioPreviousBounds.height >= with(composeTestRule.density) { 48.dp.toPx() } &&
+                    radioPlayBounds.height >= with(composeTestRule.density) { 48.dp.toPx() } &&
+                    radioNextBounds.height >= with(composeTestRule.density) { 48.dp.toPx() }
+            )
+            assertTrue(
+                "Save favorite button must be comfortably tappable for $palette",
+                saveFavoriteBounds.height >= with(composeTestRule.density) { 44.dp.toPx() }
+            )
+            composeTestRule.onNodeWithTag("radio_seek_previous_button").performClick()
+            composeTestRule.onNodeWithTag("radio_play_pause_button").performClick()
+            composeTestRule.onNodeWithTag("radio_seek_next_button").performClick()
+            composeTestRule.onNodeWithTag("radio_save_favorite_button").performClick()
+            assertEquals("Radio transport actions must retain their callbacks for $palette", listOf("previous", "play", "next"), radioActions)
+            assertEquals("Save favorite must preserve the selected FM value for $palette", listOf(9800), savedRadioFrequencies)
 
             composeTestRule.onNodeWithTag("media_tab_usb").performClick()
             composeTestRule.waitForIdle()
             composeTestRule.onNodeWithTag("usb_file_browser_panel").assertIsDisplayed()
             composeTestRule.onNodeWithTag("usb_player_panel").assertIsDisplayed()
+            assertTrue(
+                "The redundant USB AUDIO subheading must be removed for $palette",
+                composeTestRule.onAllNodesWithText("USB AUDIO").fetchSemanticsNodes().isEmpty()
+            )
 
             composeTestRule.onNodeWithTag("media_tab_bt").performClick()
             composeTestRule.waitForIdle()
@@ -194,6 +242,7 @@ class MediaHubThemeIntegrationTest {
             composeTestRule.onNodeWithTag("video_player_panel").assertIsDisplayed()
             composeTestRule.onNodeWithTag("video_gallery_panel").assertIsDisplayed()
             composeTestRule.onNodeWithTag("video_blocked_notice").assertIsDisplayed()
+            assertVideoCardsBalanced(palette)
 
             composeTestRule.onNodeWithTag("media_audio_open_button").performClick()
             composeTestRule.waitForIdle()
@@ -243,6 +292,10 @@ class MediaHubThemeIntegrationTest {
             assertTrue("Toolbar must stay inside the remaining viewport for $palette", toolbarBounds.bottom <= viewportBounds.bottom + 1f)
             assertTrue("Source content must start below the toolbar for $palette", contentBounds.top >= toolbarBounds.bottom - 1f)
             assertTrue("Source content must not extend beyond the alert-compressed viewport for $palette", contentBounds.bottom <= viewportBounds.bottom + 1f)
+            assertTrue(
+                "The ultra-compact toolbar must retain a usable minimum height for $palette",
+                toolbarBounds.height >= with(composeTestRule.density) { 38.dp.toPx() }
+            )
             composeTestRule.onNodeWithTag("media_tab_video").assertIsDisplayed()
             composeTestRule.onNodeWithTag("media_audio_open_button").assertIsDisplayed()
             composeTestRule.onNodeWithTag("media_phone_link_button").assertIsDisplayed()
@@ -260,12 +313,25 @@ class MediaHubThemeIntegrationTest {
                     frequencyBounds.top >= contentBounds.top - 1f &&
                     frequencyBounds.bottom <= contentBounds.bottom + 1f
             )
+            composeTestRule.onNodeWithTag("radio_transport_deck").assertIsDisplayed()
             composeTestRule.onNodeWithTag("radio_seek_previous_button").assertIsDisplayed()
+            composeTestRule.onNodeWithTag("radio_play_pause_button").assertIsDisplayed()
+            composeTestRule.onNodeWithTag("radio_seek_next_button").assertIsDisplayed()
+            val compressedRadioDeck = composeTestRule.onNodeWithTag("radio_transport_deck")
+                .fetchSemanticsNode().boundsInRoot
+            assertTrue(
+                "Radio transport strip must remain tappable with the global alert visible for $palette",
+                compressedRadioDeck.height >= with(composeTestRule.density) { 38.dp.toPx() }
+            )
 
             composeTestRule.onNodeWithTag("media_tab_usb").performClick()
             composeTestRule.waitForIdle()
             composeTestRule.onNodeWithTag("usb_file_browser_panel").assertIsDisplayed()
             composeTestRule.onNodeWithTag("usb_player_panel").assertIsDisplayed()
+            assertTrue(
+                "The redundant USB AUDIO subheading must be removed for $palette",
+                composeTestRule.onAllNodesWithText("USB AUDIO").fetchSemanticsNodes().isEmpty()
+            )
 
             composeTestRule.onNodeWithTag("media_tab_bt").performClick()
             composeTestRule.waitForIdle()
@@ -284,6 +350,43 @@ class MediaHubThemeIntegrationTest {
             composeTestRule.onNodeWithTag("video_blocked_notice").assertIsDisplayed()
             composeTestRule.onNodeWithTag("video_factory_button").assertIsDisplayed()
             composeTestRule.onNodeWithTag("picture_factory_button").assertIsDisplayed()
+            assertVideoCardsBalanced(palette)
         }
+    }
+
+    private fun assertVideoCardsBalanced(palette: ThemePalette) {
+        val playerHeader = composeTestRule.onNodeWithTag("video_player_header")
+            .fetchSemanticsNode().boundsInRoot
+        val galleryHeader = composeTestRule.onNodeWithTag("video_gallery_header")
+            .fetchSemanticsNode().boundsInRoot
+        val playerTitle = composeTestRule.onNodeWithTag("video_player_title")
+            .fetchSemanticsNode().boundsInRoot
+        val galleryTitle = composeTestRule.onNodeWithTag("video_gallery_title")
+            .fetchSemanticsNode().boundsInRoot
+        val playerStatus = composeTestRule.onNodeWithTag("video_player_status_slot")
+            .fetchSemanticsNode().boundsInRoot
+        val galleryStatus = composeTestRule.onNodeWithTag("video_gallery_status_slot")
+            .fetchSemanticsNode().boundsInRoot
+        val playerButton = composeTestRule.onNodeWithTag("video_factory_button")
+            .fetchSemanticsNode().boundsInRoot
+        val galleryButton = composeTestRule.onNodeWithTag("picture_factory_button")
+            .fetchSemanticsNode().boundsInRoot
+        val playerCard = composeTestRule.onNodeWithTag("video_player_panel")
+            .fetchSemanticsNode().boundsInRoot
+        val galleryCard = composeTestRule.onNodeWithTag("video_gallery_panel")
+            .fetchSemanticsNode().boundsInRoot
+
+        assertEquals("Video and gallery headers must start at the same height for $palette", playerHeader.top, galleryHeader.top, 1f)
+        assertEquals("Video and gallery header heights must match for $palette", playerHeader.height, galleryHeader.height, 1f)
+        assertEquals("Video and gallery titles must align vertically for $palette", playerTitle.top, galleryTitle.top, 1f)
+        assertEquals("Video and gallery title heights must match for $palette", playerTitle.height, galleryTitle.height, 1f)
+        assertEquals("Status slots must align for $palette", playerStatus.top, galleryStatus.top, 1f)
+        assertEquals("Status slot heights must match for $palette", playerStatus.height, galleryStatus.height, 1f)
+        assertEquals("Open-player and open-gallery buttons must align for $palette", playerButton.top, galleryButton.top, 1f)
+        assertEquals("Open-player and open-gallery button heights must match for $palette", playerButton.height, galleryButton.height, 1f)
+        assertEquals("Open-player and open-gallery button widths must match for $palette", playerButton.width, galleryButton.width, 1f)
+        assertEquals("Video and gallery cards must have matching widths for $palette", playerCard.width, galleryCard.width, 1f)
+        assertTrue("Player button must remain inside its card for $palette", playerButton.left >= playerCard.left && playerButton.right <= playerCard.right && playerButton.bottom <= playerCard.bottom + 1f)
+        assertTrue("Gallery button must remain inside its card for $palette", galleryButton.left >= galleryCard.left && galleryButton.right <= galleryCard.right && galleryButton.bottom <= galleryCard.bottom + 1f)
     }
 }

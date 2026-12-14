@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.weight
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
@@ -594,13 +595,18 @@ internal fun SpeedHomeTile(
         applyProfileMinimumContentPadding = false
     ) {
         /*
+         * CockpitGlassCard hosts this content in a Column. The weighted child
+         * receives the finite height remaining after the card's content padding;
+         * fillMaxSize alone leaves an unweighted Column child vertically unbounded.
+         *
          * The title and source badge occupy only the two ends of the header row.
          * Measure those real widths before deciding whether the gauge can safely
          * use the otherwise empty centre of that row.
          */
         SubcomposeLayout(
             modifier = Modifier
-                .fillMaxSize()
+                .weight(1f)
+                .fillMaxWidth()
                 .testTag("dashboard_speed_content_region")
         ) { constraints ->
             val contentWidth = constraints.maxWidth

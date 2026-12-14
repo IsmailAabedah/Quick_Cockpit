@@ -22,11 +22,11 @@ Before starting a task, scan the rules relevant to its dependency graph. Add a n
 
 ## QL-003 — Give subcomposed geometry anchors their own fixed-size layout owner
 
-- **Observed:** PR #137, CI runs #864–#871. Runs #864–#866 returned zero bounds for the gearbox tag with a minimum-only slot. Run #867 confirmed that a fixed 32 dp slot produced a real measured height in Midnight Luxury but exposed a host-versus-route density expectation error. Runs #868–#869 showed that semantics bounds on the nested gearbox child/wrapper were unreliable in Obsidian Sport. Run #870 exposed the same issue in a child `assertIsDisplayed` assertion. After those semantics checks were removed, Run #871 measured the gauge ending at the content-region bottom (`470 px`) instead of the expected gearbox boundary (`427.76 px`) in Obsidian Sport.
-- **Verified cause:** The gauge placement depends on the measured gearbox placeable height. Removing the nested wrapper while removing its unstable semantics tag left the direct themed `GearSelectorStrip` as the measured anchor; in Obsidian Sport that child did not reserve the required 32 dp boundary for its sibling gauge. The evidence is the gauge ending exactly at `content.bottom` despite the fixed-height contract.
-- **Prevention:** In a manual `SubcomposeLayout`, keep a dedicated outer layout owner with an explicit finite height for any child that defines a sibling's placement. Remove an unreliable semantics tag without removing the geometry-owning wrapper. Measure that wrapper with fixed constraints and make the themed child fill it.
-- **Regression check:** `SpeedHomeTile` now measures a dedicated `Box` whose width fills the content region and whose height is the explicit 32 dp slot; `GearSelectorStrip` fills that box. The tests derive the expected top as `content.bottom - expectedSpeedGearSurfaceHeightPx(content.height)` and assert the actual gauge bottom/centre against it. The default alert-banner fixture separately checks the gear row's visible bounds.
-- **Status:** Fixed-size wrapper restored; validation pending on the corrective PR head.
+- **Observed:** PR #137, CI runs #864–#872. Runs #864–#866 returned zero bounds for the gearbox tag with a minimum-only slot. Runs #867–#870 exposed density and unstable nested semantics assertions. Run #871 still showed the gauge reaching the content-region bottom in Obsidian Sport. Run #872 confirmed the same real geometry failure after the fixed 32 dp gear slot and semantics-independent assertions were introduced: the gauge ended at the card/content bottom (`470 px`) instead of the expected gearbox boundary (`427.76 px`).
+- **Verified cause:** `SpeedHomeTile` passes its `SubcomposeLayout` directly as a child of `CockpitGlassCard`'s `ColumnScope`. The child used `fillMaxSize()` without `weight`; a non-weighted Column child is measured with unbounded main-axis constraints, so fillMaxSize does not consume the finite remaining height after card padding. The subcompose layout therefore behaved as if its content extended to the card bottom, defeating the measured gear boundary.
+- **Prevention:** When a child inside a `ColumnScope` must consume the remaining vertical viewport, apply `Modifier.weight(1f)` and constrain its width. Do not assume `fillMaxSize()` alone allocates the remaining height to an unweighted Column child. For any sibling placement inside the resulting bounded layout, keep the geometry anchor as its own fixed-size measured slot.
+- **Regression check:** `SpeedHomeTile` now uses `.weight(1f).fillMaxWidth()` for the content `SubcomposeLayout`, so it receives the card's finite padded height. Cross-theme tests assert positive top and bottom card insets and verify the gauge ends above the 32 dp gearbox boundary; the narrow-tile fixture checks the same padded-content contract.
+- **Status:** Root cause identified from the Column measurement contract and corrected in code; full CI validation pending.
 
 ## QL-004 — Respect PR workflow concurrency; never push while its CI is active
 
@@ -43,6 +43,14 @@ Before starting a task, scan the rules relevant to its dependency graph. Add a n
 - **Prevention:** Before removing, renaming or moving a `testTag`, search the whole repository for the exact tag string and update every caller/assertion in the same batch. Re-run the search against the final tree and require zero stale references.
 - **Regression check:** The old tag is removed from both production and test sources. The affected alert-banner test now derives the gearbox boundary from `dashboard_speed_content_region` plus the fixed 32 dp slot height; the cross-theme test uses the same geometry contract.
 - **Status:** The stale lookup was removed and did not recur in Run #871; final full-suite validation is still pending.
+
+## QL-006 — A Column child that must fill remaining height needs weight
+
+- **Observed:** PR #137, CI run #872. In `DashboardThemeIntegrationTest.navigationTripTextAndMetricsStayInsideTheirCardsWithGlobalAlertAcrossThemes`, the gauge extended to the bottom of the speed tile although the code reserved a 32 dp gear slot.
+- **Verified cause:** The `SubcomposeLayout` was the direct content child of `CockpitGlassCard`'s `Column`, with `fillMaxSize()` but no `weight`. Column measures non-weighted children with unbounded main-axis constraints; fillMaxSize does not make that child consume the remaining finite card height/padding.
+- **Prevention:** In a `ColumnScope`, use `Modifier.weight(1f)` for a content region intended to consume the remaining height. Use `fillMaxWidth()` for the cross-axis dimension. Verify the resulting child bounds remain inset within its padded parent.
+- **Regression check:** The dashboard theme test asserts positive top and bottom card insets around `dashboard_speed_content_region` across all profiles; the narrow-tile test repeats the inset check.
+- **Status:** Code and regression assertions prepared; validation pending on the corrective PR head.
 
 ## Adding a lesson
 

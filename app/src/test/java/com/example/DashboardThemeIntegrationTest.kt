@@ -259,6 +259,13 @@ class DashboardThemeIntegrationTest {
                 content.top >= tile.top - 1f &&
                 content.bottom <= tile.bottom + 1f
         )
+        val topContentInsetPx = content.top - tile.top
+        val bottomContentInsetPx = tile.bottom - content.bottom
+        assertTrue(
+            "The weighted speed content must honour CockpitGlassCard's vertical padding for $palette/$layout; " +
+                "tile=$tile content=$content topInset=$topContentInsetPx bottomInset=$bottomContentInsetPx",
+            topContentInsetPx > 1f && bottomContentInsetPx > 1f
+        )
         assertTrue(
             "Header title and source badge must remain inside the card for $palette/$layout; " +
                 "title=$title badge=$badge tile=$tile",
@@ -372,6 +379,11 @@ class DashboardThemeIntegrationTest {
             "dashboard_speed_content_region",
             useUnmergedTree = true
         ).fetchSemanticsNode().boundsInRoot
+        assertTrue(
+            "A narrow speed tile must keep its content region inside both vertical card insets; " +
+                "tile=$tile content=$content",
+            content.top > tile.top + 1f && content.bottom < tile.bottom - 1f
+        )
 
         val overlapsTitle =
             gauge.left < title.right && gauge.right > title.left &&

@@ -13,13 +13,29 @@ Arabic-first native Android (Kotlin + Jetpack Compose) automotive launcher and v
 - **Trips, Fuel & Saipa Maintenance:** Automatic trip tracking (ignition vs engine time), manual refuel log (`L/100 km`), 26-item editable Saipa Quick maintenance book, and ZhongHong factory `Settings.System` reminder reader.
 - **Steering Wheel Keys & Safety Controls:** 8-button MCU Domain 4 mapper, MCU 3-band EQ & audio restore, screen brightness slider, idle screensaver, and 2-second Emergency Factory UI exit (`com.zhonghong.launcher`).
 
+## Project Documentation
+Start with these documents before making a change:
+
+- [Project map](docs/PROJECT_MAP.md) — entry points, package ownership, route composition and data flows.
+- [Working rules](docs/WORKING_RULES.md) — fixed device/UI constraints, protected behavior and the agreed change/review process.
+- [Change record template](docs/CHANGE_RECORD_TEMPLATE.md) — required notes for each substantive implementation task.
+- [Project status](PROJECT_STATUS.md) — cumulative feature and validation history.
+- [CI and merge policy](docs/CI_AND_MERGE_POLICY.md) — existing build gate and merge rules.
+- [Cockpit design system](docs/COCKPIT_DESIGN_SYSTEM.md) — themes and shared visual tokens.
+- [Home dashboard compositions](docs/HOME_DASHBOARD_THEME_COMPOSITIONS.md) — six presets and theme-specific layouts.
+- [Four-theme final validation](docs/FOUR_THEME_FINAL_VALIDATION.md) — automated coverage and physical-device checklist.
+
 ## Build & Test Commands
 ```bash
 # Run unit & Robolectric JVM tests
-gradle :app:testDebugUnitTest
+./gradlew :app:testDebugUnitTest
 
-# Build Debug APK (minSdk 23 for Android 7.1.2 ZhongHong / targetSdk 36 for modern Android)
-gradle :app:assembleDebug
+# Run Android Lint
+./gradlew :app:lintDebug
+
+# Build Debug APK
+./gradlew :app:assembleDebug
 ```
 - **Debug APK Output:** `app/build/outputs/apk/debug/app-debug.apk`
-- **Build & Architecture Details:** See `PROJECT_STATUS.md`.
+- **Current Gradle SDK configuration:** `minSdk 23`, `targetSdk 36` (see `app/build.gradle.kts`).
+- **Build & Architecture Details:** See [Project Map](docs/PROJECT_MAP.md) and [Project Status](PROJECT_STATUS.md).

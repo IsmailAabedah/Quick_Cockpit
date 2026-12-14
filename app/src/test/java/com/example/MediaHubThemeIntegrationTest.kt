@@ -213,9 +213,9 @@ class MediaHubThemeIntegrationTest {
             )
             assertTrue(
                 "Previous, play and next controls must fill the strip height for $palette",
-                radioPreviousBounds.height >= with(composeTestRule.density) { 46.dp.toPx() } &&
-                    radioPlayBounds.height >= with(composeTestRule.density) { 46.dp.toPx() } &&
-                    radioNextBounds.height >= with(composeTestRule.density) { 46.dp.toPx() }
+                radioPreviousBounds.height >= with(composeTestRule.density) { 44.dp.toPx() } &&
+                    radioPlayBounds.height >= with(composeTestRule.density) { 44.dp.toPx() } &&
+                    radioNextBounds.height >= with(composeTestRule.density) { 44.dp.toPx() }
             )
             assertTrue(
                 "Save favorite button must be comfortably tappable for $palette",

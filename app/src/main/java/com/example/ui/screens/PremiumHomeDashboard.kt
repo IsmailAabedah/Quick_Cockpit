@@ -1074,11 +1074,9 @@ private fun NavigationTripHomeTile(
     }
 
     BoxWithConstraints(modifier = modifier.testTag("theme_nav_card")) {
-        // The page viewport compresses dp geometry but counter-scales fontScale.
-        // Therefore maxHeight is expressed in enlarged route-dp units while the
-        // Evaluate the measured tile in host-scale dp before switching to the
-        // reduced composition; readable navigation controls remain in use while
-        // the card still has enough physical height for both sections.
+        // The route viewport adjusts geometry density when the alert banner
+        // reduces available height. Convert the measured tile back to host-scale dp
+        // before selecting the fallback so normal navigation controls remain readable.
         val tileHeightAtHostScale = maxHeight * LocalCockpitMetrics.current.compactLayoutScale
         val ultraCompact = profile == CockpitDesignProfile.MIDNIGHT_LUXURY &&
             tileHeightAtHostScale < 132.dp
@@ -1182,7 +1180,7 @@ private fun NavigationTripHomeTile(
                                         AppLanguage.EN -> "Tap to start guidance"
                                     },
                                     style = MaterialTheme.typography.labelSmall,
-                                    fontSize = if (compact) 11.sp else 11.sp,
+                                    fontSize = 11.sp,
                                     lineHeight = if (compact) 13.sp else 15.sp,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     maxLines = 1,
@@ -1262,7 +1260,7 @@ private fun navigationGpsStatusLabel(
 ): String {
     return when (language) {
         AppLanguage.AR -> when {
-            connectivity.gpsHasFix -> "موقع جاهز"
+            connectivity.gpsHasFix -> "الموقع جاهز"
             connectivity.gpsEnabled -> "جارٍ البحث"
             else -> "غير مفعّل"
         }

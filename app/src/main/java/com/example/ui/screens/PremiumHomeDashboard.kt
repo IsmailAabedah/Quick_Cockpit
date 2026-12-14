@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -24,6 +25,7 @@ import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AirlineSeatReclineNormal
 import androidx.compose.material.icons.filled.DirectionsCar
@@ -48,10 +50,12 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.layout.SubcomposeLayout
 import androidx.compose.ui.text.PlatformTextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.CockpitRoute
@@ -81,6 +85,7 @@ import com.example.ui.components.MediaCard
 import com.example.ui.components.QuickSpriteVehicleViewport
 import com.example.ui.components.hasLowOrAlertTire
 import com.example.ui.strings.CockpitStrings
+import com.example.ui.theme.LocalCockpitDesignTokens
 import com.example.ui.theme.LocalCockpitSemanticColors
 import com.example.ui.theme.DigitalSpeedFontFamily
 import com.example.ui.theme.CockpitDesignProfile
@@ -89,6 +94,33 @@ import com.example.ui.theme.NumeralFormatter
 import java.util.Locale
 
 private val DEFAULT_HOME_MODULES = listOf("speed", "vehicle", "media", "navigation", "sensors", "trip")
+
+/**
+ * Returns the width of a centered gauge lane that cannot overlap either side
+ * of the speed header. A null result selects the non-overlapping stacked layout.
+ */
+internal fun calculateSpeedGaugeOverlayWidthPx(
+    availableWidthPx: Int,
+    leadingHeaderWidthPx: Int,
+    trailingHeaderWidthPx: Int,
+    sideClearancePx: Int,
+    minimumGaugeWidthPx: Int
+): Int? {
+    val widestHeaderSide = maxOf(
+        leadingHeaderWidthPx.coerceAtLeast(0),
+        trailingHeaderWidthPx.coerceAtLeast(0)
+    )
+    val clearance = sideClearancePx.coerceAtLeast(0)
+    val candidateWidth = availableWidthPx.coerceAtLeast(0) - widestHeaderSide * 2 - clearance * 2
+    return candidateWidth.takeIf { it >= minimumGaugeWidthPx.coerceAtLeast(0) }
+}
+
+private enum class SpeedHomeTileSlot {
+    Title,
+    Badge,
+    Gauge,
+    Gear
+}
 
 /**
  * Simulates LazyVerticalGrid's sequential span packing so tile height is
@@ -521,7 +553,7 @@ private fun HomeModuleTile(
 }
 
 @Composable
-private fun SpeedHomeTile(
+internal fun SpeedHomeTile(
     vehicle: VehicleState,
     settings: LauncherSettings,
     unitLabel: String,
@@ -531,63 +563,223 @@ private fun SpeedHomeTile(
 ) {
     val metrics = LocalCockpitMetrics.current
     val profile = LocalCockpitThemeSpec.current.designProfile
-    val arrangement = when (profile) {
-        CockpitDesignProfile.MIDNIGHT_LUXURY -> Arrangement.SpaceBetween
-        CockpitDesignProfile.OBSIDIAN_SPORT -> Arrangement.spacedBy(3.dp)
-        CockpitDesignProfile.CHAMPAGNE_TITANIUM -> Arrangement.spacedBy(5.dp)
-        CockpitDesignProfile.DAYLIGHT_SILVER -> Arrangement.SpaceBetween
+    val requestedContentPadding = when (profile) {
+        CockpitDesignProfile.MIDNIGHT_LUXURY -> if (metrics.isCompactHeadUnit) 8.dp else 12.dp
+        CockpitDesignProfile.OBSIDIAN_SPORT -> 5.dp
+        CockpitDesignProfile.CHAMPAGNE_TITANIUM -> if (metrics.isCompactHeadUnit) 8.dp else 12.dp
+        CockpitDesignProfile.DAYLIGHT_SILVER -> 7.dp
     }
+    // Match CockpitGlassCard's viewport clamp exactly so the overlay can reach
+    // the real outer tile edge without guessing the card's effective inset.
+    val viewportContentPadding = if (metrics.isUltraCompactHeight) {
+        minOf(requestedContentPadding, metrics.cardPadding)
+    } else {
+        requestedContentPadding
+    }
+    val minimumProfilePadding = if (metrics.isUltraCompactHeight) 4.dp else 6.dp
+    val effectiveContentPadding = if (profile == CockpitDesignProfile.MIDNIGHT_LUXURY) {
+        maxOf(viewportContentPadding, minimumProfilePadding)
+    } else {
+        viewportContentPadding
+    }
+    val title = when (settings.language) {
+        AppLanguage.AR -> "السرعة"
+        AppLanguage.FA -> "سرعت"
+        AppLanguage.EN -> "SPEED"
+    }
+
     CockpitGlassCard(
         modifier = modifier.testTag("dashboard_speed_tile"),
         accentColor = MaterialTheme.colorScheme.primary,
-        contentPadding = when (profile) {
-            CockpitDesignProfile.MIDNIGHT_LUXURY -> if (metrics.isCompactHeadUnit) 8.dp else 12.dp
-            CockpitDesignProfile.OBSIDIAN_SPORT -> 5.dp
-            CockpitDesignProfile.CHAMPAGNE_TITANIUM -> if (metrics.isCompactHeadUnit) 8.dp else 12.dp
-            CockpitDesignProfile.DAYLIGHT_SILVER -> 7.dp
-        }
+        contentPadding = effectiveContentPadding,
+        applyProfileMinimumContentPadding = false
     ) {
-        Column(
-            modifier = Modifier.fillMaxSize(),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = arrangement
-        ) {
-            CockpitSectionHeader(
-                title = when (settings.language) {
-                    AppLanguage.AR -> "السرعة"
-                    AppLanguage.FA -> "سرعت"
-                    AppLanguage.EN -> "SPEED"
-                },
-                badge = vehicle.speedSource.name,
-                modifier = Modifier.testTag("dashboard_speed_section_header")
+        /*
+         * The title and source badge occupy only the two ends of the header row.
+         * Measure those real widths before deciding whether the gauge can safely
+         * use the otherwise empty centre of that row.
+         */
+        SubcomposeLayout(
+            modifier = Modifier
+                .fillMaxSize()
+                .testTag("dashboard_speed_content_region")
+        ) { constraints ->
+            val contentWidth = constraints.maxWidth
+            val contentHeight = constraints.maxHeight
+            val topContentInsetPx = effectiveContentPadding.roundToPx()
+
+            val badge = subcompose(SpeedHomeTileSlot.Badge) {
+                SpeedHomeTileHeaderBadge(
+                    badge = vehicle.speedSource.name,
+                    badgeColor = MaterialTheme.colorScheme.primary
+                )
+            }.first().measure(
+                Constraints(maxWidth = contentWidth, maxHeight = contentHeight)
             )
-            AdaptiveSpeedometer(
-                gaugeStyle = settings.gaugeStyle,
-                speedKmh = vehicle.speedKmh.value,
-                speedUnit = settings.speedUnit,
-                speedSource = vehicle.speedSource,
-                numeralStyle = settings.numeralStyle,
-                unitLabel = unitLabel,
-                dashboardEmphasis = true,
-                modifier = Modifier
-                    .weight(1f)
-                    .fillMaxWidth()
-                    .clickable { onNavigate(CockpitRoute.VEHICLE_DETAILS) }
-                    // Balance the dial between the section header and the gearbox labels.
-                    // The gauge canvas adds 2 dp on each edge; the gearbox surface adds
-                    // 4 dp above its labels, so a 4 dp top inset equalizes both clearances.
-                    .padding(top = 4.dp)
-                    .testTag("dashboard_speed_gauge")
+
+            val headerGapPx = 8.dp.roundToPx()
+            val titleMaxWidth = (contentWidth - badge.width - headerGapPx).coerceAtLeast(0)
+            val titlePlaceable = subcompose(SpeedHomeTileSlot.Title) {
+                SpeedHomeTileHeaderTitle(title = title)
+            }.first().measure(
+                Constraints(maxWidth = titleMaxWidth, maxHeight = contentHeight)
             )
-            GearSelectorStrip(
-                gear = vehicle.gear.value ?: GearPosition.UNKNOWN,
-                sportStep = vehicle.sportStep,
-                numeralStyle = settings.numeralStyle,
-                modifier = Modifier.fillMaxWidth(),
-                compact = true
+
+            val gear = subcompose(SpeedHomeTileSlot.Gear) {
+                GearSelectorStrip(
+                    gear = vehicle.gear.value ?: GearPosition.UNKNOWN,
+                    sportStep = vehicle.sportStep,
+                    numeralStyle = settings.numeralStyle,
+                    // GearSelectorStrip forwards this modifier to its actual
+                    // CockpitMetricSurface, so the tag reports the visible panel
+                    // bounds rather than an intermediate Box wrapper.
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 22.dp)
+                        .testTag("dashboard_speed_gear_surface"),
+                    compact = true
+                )
+            }.first().measure(
+                Constraints(maxWidth = contentWidth, maxHeight = contentHeight)
             )
+
+            val gearTop = (contentHeight - gear.height).coerceAtLeast(0)
+            val overlayGaugeWidth = calculateSpeedGaugeOverlayWidthPx(
+                availableWidthPx = contentWidth,
+                leadingHeaderWidthPx = titlePlaceable.width,
+                trailingHeaderWidthPx = badge.width,
+                sideClearancePx = 8.dp.roundToPx(),
+                minimumGaugeWidthPx = when (settings.gaugeStyle) {
+                    // The segmented renderer needs room for all eighteen bars
+                    // without forcing their minimum widths to overflow the lane.
+                    com.example.model.GaugeStyle.SEGMENTED -> 92.dp.roundToPx()
+                    else -> 64.dp.roundToPx()
+                }
+            )
+            val useHeaderCenterLane = overlayGaugeWidth != null
+
+            val headerHeight = maxOf(titlePlaceable.height, badge.height)
+            val fallbackGapRequested = when (profile) {
+                CockpitDesignProfile.OBSIDIAN_SPORT -> 3.dp.roundToPx()
+                CockpitDesignProfile.CHAMPAGNE_TITANIUM -> 5.dp.roundToPx()
+                CockpitDesignProfile.MIDNIGHT_LUXURY,
+                CockpitDesignProfile.DAYLIGHT_SILVER -> 0
+            }
+            val fallbackGap = minOf(
+                fallbackGapRequested,
+                ((gearTop - headerHeight).coerceAtLeast(0)) / 2
+            )
+            val gaugeWidth = overlayGaugeWidth ?: contentWidth
+            // In overlay mode the gauge bounds extend from the tile's outer top
+            // edge (above this padded content region) to the gearbox surface.
+            // Thus its vertical centre is the midpoint of those two real edges.
+            val gaugeTop = if (useHeaderCenterLane) -topContentInsetPx else headerHeight + fallbackGap
+            val gaugeHeight = if (useHeaderCenterLane) {
+                gearTop + topContentInsetPx
+            } else {
+                (gearTop - headerHeight - fallbackGap * 2).coerceAtLeast(0)
+            }
+            val gauge = subcompose(SpeedHomeTileSlot.Gauge) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .testTag(
+                            if (useHeaderCenterLane) {
+                                "dashboard_speed_gauge_overlay_region"
+                            } else {
+                                "dashboard_speed_gauge_stacked_region"
+                            }
+                        )
+                ) {
+                    AdaptiveSpeedometer(
+                        gaugeStyle = settings.gaugeStyle,
+                        speedKmh = vehicle.speedKmh.value,
+                        speedUnit = settings.speedUnit,
+                        speedSource = vehicle.speedSource,
+                        numeralStyle = settings.numeralStyle,
+                        unitLabel = unitLabel,
+                        dashboardEmphasis = true,
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .clickable { onNavigate(CockpitRoute.VEHICLE_DETAILS) }
+                            .testTag("dashboard_speed_gauge")
+                    )
+                }
+            }.first().measure(
+                Constraints.fixed(gaugeWidth, gaugeHeight)
+            )
+
+            layout(contentWidth, contentHeight) {
+                gauge.placeRelative(
+                    x = (contentWidth - gaugeWidth) / 2,
+                    y = gaugeTop
+                )
+                titlePlaceable.placeRelative(
+                    x = 0,
+                    y = ((headerHeight - titlePlaceable.height) / 2).coerceAtLeast(0)
+                )
+                badge.placeRelative(
+                    x = contentWidth - badge.width,
+                    y = ((headerHeight - badge.height) / 2).coerceAtLeast(0)
+                )
+                gear.placeRelative(x = 0, y = gearTop)
+            }
         }
     }
+}
+
+/**
+ * These two small pieces mirror CockpitSectionHeader's established typography
+ * and theme tokens, but remain independently measurable so the centre lane can
+ * be sized against the actual text widths in Arabic, Persian and English.
+ */
+@Composable
+private fun SpeedHomeTileHeaderTitle(title: String) {
+    val tokens = LocalCockpitDesignTokens.current
+    val markerShape = RoundedCornerShape(tokens.sectionMarkerRadius)
+    Row(
+        modifier = Modifier.testTag("dashboard_speed_header_title"),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(tokens.sectionHeaderGap)
+    ) {
+        Box(
+            modifier = Modifier
+                .width(tokens.sectionMarkerWidth)
+                .height(tokens.sectionMarkerHeight)
+                .clip(markerShape)
+                .background(MaterialTheme.colorScheme.primary)
+        )
+        Text(
+            text = title,
+            style = MaterialTheme.typography.titleMedium,
+            fontWeight = MaterialTheme.typography.titleMedium.fontWeight ?: FontWeight.Bold,
+            color = MaterialTheme.colorScheme.onSurface,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
+    }
+}
+
+@Composable
+private fun SpeedHomeTileHeaderBadge(
+    badge: String,
+    badgeColor: Color
+) {
+    val tokens = LocalCockpitDesignTokens.current
+    val badgeShape = RoundedCornerShape(tokens.headerBadgeRadius)
+    Text(
+        text = badge,
+        style = MaterialTheme.typography.labelMedium,
+        fontWeight = FontWeight.SemiBold,
+        color = badgeColor,
+        maxLines = 1,
+        modifier = Modifier
+            .testTag("dashboard_speed_header_badge")
+            .clip(badgeShape)
+            .background(badgeColor.copy(alpha = tokens.headerBadgeFillAlpha))
+            .border(tokens.cardBorderWidth, badgeColor.copy(alpha = tokens.headerBadgeBorderAlpha), badgeShape)
+            .padding(horizontal = 7.dp, vertical = 2.dp)
+    )
 }
 
 @Composable

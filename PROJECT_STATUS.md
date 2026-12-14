@@ -1,6 +1,6 @@
 # Quick Cockpit — Project Status
 
-> **Maintainer documentation:** Start with [Project Map](docs/PROJECT_MAP.md) for architecture, [Working Rules](docs/WORKING_RULES.md) for permanent constraints and the change process, and [Change Record Template](docs/CHANGE_RECORD_TEMPLATE.md) for per-task implementation notes. This file is a cumulative implementation/status history; individual phase entries should not be treated as proof of current runtime behavior without checking the current source and CI evidence.
+> **Maintainer documentation:** Start with [Project Map](docs/PROJECT_MAP.md) for architecture, [Working Rules](docs/WORKING_RULES.md) for permanent constraints and the change process, and [Change Record Template](docs/CHANGE_RECORD_TEMPLATE.md) for per-task implementation notes, and [Quality Lessons](docs/QUALITY_LESSONS.md) for reusable cross-project failure-prevention rules. This file is a cumulative implementation/status history; individual phase entries should not be treated as proof of current runtime behavior without checking the current source and CI evidence.
 >
 > **Build configuration source of truth:** `app/build.gradle.kts` currently sets `minSdk = 23` and `targetSdk = 36`. The physical head unit is Android 7.1.2 / API 25; do not confuse its OS API with the app's target SDK.
 

@@ -20,7 +20,8 @@ Start with these documents before making a change:
 - [Working rules](docs/WORKING_RULES.md) — fixed device/UI constraints, protected behavior and the agreed change/review process.
 - [Change record template](docs/CHANGE_RECORD_TEMPLATE.md) — required notes for each substantive implementation task.
 - [Project status](PROJECT_STATUS.md) — cumulative feature and validation history.
-- [CI and merge policy](docs/CI_AND_MERGE_POLICY.md) — existing build gate and merge rules.
+- [CI and merge policy](docs/CI_AND_MERGE_POLICY.md) — build gate, batched commits and safe CI concurrency.
+- [Quality lessons](docs/QUALITY_LESSONS.md) — verified failures and prevention rules that apply across the project.
 - [Cockpit design system](docs/COCKPIT_DESIGN_SYSTEM.md) — themes and shared visual tokens.
 - [Home dashboard compositions](docs/HOME_DASHBOARD_THEME_COMPOSITIONS.md) — six presets and theme-specific layouts.
 - [Four-theme final validation](docs/FOUR_THEME_FINAL_VALIDATION.md) — automated coverage and physical-device checklist.

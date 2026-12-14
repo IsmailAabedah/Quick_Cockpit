@@ -99,14 +99,26 @@ Before creating the implementation commit or launching the full test suite:
 4. Check that tests assert the real requirement and do not merely validate an implementation detail.
 5. Correct any issue found at this stage. Do not use a long test run as a substitute for this review.
 
+### E. Batch implementation, commits and CI
+
+- Treat a task as one complete implementation batch. Finish tracing and editing all relevant production files, callers, tests and required documentation before publishing the branch.
+- Run the smallest useful focused checks locally/in the available development environment first. Review the complete final diff and fix obvious issues before the first GitHub commit.
+- Prefer one cohesive Git tree update and one implementation commit for the complete batch. Do not publish a sequence of micro-commits for individual files or small trial adjustments.
+- Open or update the PR once the batch is ready. Do not push another commit to that PR branch while its CI run is queued or active: `.github/workflows/build-apk.yml` uses `cancel-in-progress: true`, so a newer run on the same PR can cancel the one already running.
+- Do not close/reopen a PR, edit PR metadata, or create dummy commits to provoke another validation run. These actions create avoidable workflow events and can cause cancellations or extra queued runs.
+- If CI fails, let the current workflow finish and become terminal first. Inspect the exact failing step, logs and uploaded test reports; identify the verified root cause; then combine all related fixes, tests and documentation updates into one corrective commit. Only then allow one new PR validation run.
+- When code is already correct and a completed run failed for a confirmed transient infrastructure reason, use the repository's supported GitHub Actions rerun action once after the original run is terminal; do not manufacture a new commit just to rerun the same code.
+- Do not start overlapping diagnostic or duplicate full-suite workflows. A focused local check is useful during investigation; the PR workflow is the single complete pre-merge gate.
+
 ## 4. Validation and delivery
 
 - Start with the smallest focused test relevant to the changed feature when practical.
 - For normal implementation PRs, the existing `Build Android APK` workflow is the pre-merge gate: `:app:testDebugUnitTest`, Android Lint, Debug APK assembly, APK verification and artifact upload.
 - Run broader test combinations when the changed dependency graph or risk warrants them; do not indiscriminately run unrelated diagnostic workflows.
 - A green unit test or CI run proves only what the test/build actually covers. It does not prove physical Binder, MCU, tuner, Bluetooth factory-app or head-unit behavior.
-- Use a task branch based on the verified latest `main`; prefer one cohesive commit/tree update for related files and open a PR.
-- Verify that the latest successful PR check belongs to the exact current PR head SHA. Do not merge a newer, unvalidated head.
+- Use a task branch based on the verified latest `main`. Publish one cohesive commit/tree update for the finished initial batch, then open one PR.
+- Keep the PR branch unchanged while its CI run is queued or active. If a correction is needed, wait for the prior run to become terminal, then publish one consolidated corrective commit; allow that commit to trigger one new full PR validation.
+- Verify that the successful PR check belongs to the exact current PR head SHA. Do not merge a newer, unvalidated head.
 - Squash-merge only after the required gate passes; use the expected head SHA when merging. Confirm the merge commit and refreshed `main` afterward.
 - Never claim a test, build, artifact upload, screenshot inspection or physical-device check that was not actually completed.
 - Keep the owner informed with durable findings, not generic progress messages. Do not promise background work.
@@ -122,9 +134,18 @@ For every substantive task that changes application code, UI, behavior, build co
 - tests/build/CI actually run, with pass/fail and exact PR/head/merge SHA;
 - physical-device checks not performed and remaining uncertainty.
 
-Record important rejected approaches or reversions when they explain a decision and prevent the same mistake. Update the record after the task's final outcome; do not leave it claiming a planned test or merge already happened.
+Record important rejected approaches or reversions when they explain a decision and prevent the same mistake. If a build/test/CI failure reveals a reusable prevention lesson, link its lesson ID from [QUALITY_LESSONS.md](QUALITY_LESSONS.md) and record exact failing/corrected heads and runs. Update the record after the task's final outcome; do not leave it claiming a planned test or merge already happened.
 
-## 6. Documentation and conflict resolution
+## 6. Project-wide quality lessons
+
+- Maintain [QUALITY_LESSONS.md](QUALITY_LESSONS.md) as an append-only, project-wide prevention log. It is not limited to the screen or component that exposed the failure; lessons from test fixtures, Kotlin/API compatibility, Compose measurement, build configuration, CI concurrency and cross-feature interactions apply wherever relevant.
+- Add an entry when an actual failure exposes a reusable rule or a regression risk. Record the observed symptom, verified root cause, preventive rule and the regression check that guards it.
+- Keep entries concise and actionable. Do not copy entire logs, speculate about an unverified cause, log secrets, or add trivial failures that have no transferable lesson.
+- Before implementing or testing a task, scan the relevant lessons even when they came from another feature area. Apply any general testing/process rule that fits the current change.
+- Mark a lesson as guarded only after the corrective test/check has actually passed; keep pending validation explicit.
+
+
+## 7. Documentation and conflict resolution
 
 - Keep this file and `PROJECT_MAP.md` current when architecture or permanent constraints change.
 - Treat the current source and tests as the implementation truth; use the map to find owners and call paths, not as permission to skip code review.

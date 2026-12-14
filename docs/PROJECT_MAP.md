@@ -1,6 +1,6 @@
 # Quick Cockpit — Project Map
 
-_Last mapped from `main` at commit `2fb5843717fee950acdae3151832cb05657255ff` (2026-12-15). This is an orientation map, not a substitute for inspecting the current source before a change._
+_Last mapped from `main` at commit `57508c3fec91e4010e62778ba480c91dcbee7c53` (2026-12-15). This is an orientation map, not a substitute for inspecting the current source before a change._
 
 ## 1. Product and runtime profile
 
@@ -196,7 +196,8 @@ The four-theme design language is documented in [COCKPIT_DESIGN_SYSTEM.md](COCKP
 | `docs/PROJECT_MAP.md` | Architecture, package ownership and cross-feature flow orientation. |
 | `docs/WORKING_RULES.md` | Maintainer agreement, fixed constraints and change workflow. |
 | `docs/CHANGE_RECORD_TEMPLATE.md` | Required after-task record for each substantive implementation task. |
-| `docs/CI_AND_MERGE_POLICY.md` | Build, test, CI and merge requirements. |
+| `docs/CI_AND_MERGE_POLICY.md` | Build, test, CI and merge requirements, including batched commits and run-concurrency discipline. |
+| `docs/QUALITY_LESSONS.md` | Cross-project, append-only record of verified failure causes and reusable prevention rules. |
 | `docs/COCKPIT_DESIGN_SYSTEM.md` | Four themes and shared visual tokens. |
 | `docs/HOME_DASHBOARD_THEME_COMPOSITIONS.md` | Six dashboard layouts, theme-specific arrangement and combined navigation/trip tile. |
 | `docs/FOUR_THEME_FINAL_VALIDATION.md` | Automated coverage and pending physical-device checklist. |

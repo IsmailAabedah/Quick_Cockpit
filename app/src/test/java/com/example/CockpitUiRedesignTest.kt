@@ -45,11 +45,14 @@ import com.example.ui.components.LocalCockpitMetrics
 import com.example.ui.components.VehicleAlertCenterHost
 import com.example.ui.screens.AppDrawerScreen
 import com.example.ui.screens.DashboardScreen
+import com.example.ui.screens.calculateSpeedGaugeOverlayWidthPx
 import com.example.ui.screens.VehicleDetailsScreen
 import com.example.ui.screens.selectDashboardAlert
 import com.example.ui.strings.LocalizedStrings
 import com.example.vehicle.SimulationPreset
 import org.junit.Assert.assertTrue
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -223,6 +226,7 @@ class CockpitUiRedesignTest {
         composeTestRule.onNodeWithTag("dashboard_speed_tile").assertIsDisplayed()
         composeTestRule.onNodeWithTag("dashboard_vehicle_tile").assertIsDisplayed()
         composeTestRule.onNodeWithTag("dashboard_speed_gauge", useUnmergedTree = true).assertIsDisplayed()
+        composeTestRule.onNodeWithTag("dashboard_speed_gauge_overlay_region", useUnmergedTree = true).assertIsDisplayed()
         composeTestRule.onNodeWithTag("gear_selector_strip", useUnmergedTree = true).assertIsDisplayed()
         composeTestRule.onNodeWithTag("media_play_pause_button").assertIsDisplayed()
         composeTestRule.onNodeWithTag("dashboard_nav_trip_tile").assertIsDisplayed()
@@ -257,25 +261,43 @@ class CockpitUiRedesignTest {
             speedGearBounds.top >= speedGaugeBounds.bottom - 1f &&
                 speedGearBounds.bottom <= speedTileBounds.bottom + 1f
         )
-        val speedHeaderBounds = composeTestRule.onNodeWithTag(
-            "dashboard_speed_section_header",
+        val speedTitleBounds = composeTestRule.onNodeWithTag(
+            "dashboard_speed_header_title",
             useUnmergedTree = true
         ).fetchSemanticsNode().boundsInRoot
-        val dialCanvasBounds = composeTestRule.onNodeWithTag(
-            "circular_speedometer_dial_canvas",
+        val speedBadgeBounds = composeTestRule.onNodeWithTag(
+            "dashboard_speed_header_badge",
             useUnmergedTree = true
         ).fetchSemanticsNode().boundsInRoot
-        val dialRadius = minOf(dialCanvasBounds.width, dialCanvasBounds.height) / 2f
-        val visibleDialTop = dialCanvasBounds.center.y - dialRadius
-        val visibleDialBottom = dialCanvasBounds.center.y + dialRadius
-        val density = composeTestRule.activity.resources.displayMetrics.density
-        val headerToDialClearanceDp = (visibleDialTop - speedHeaderBounds.bottom) / density
-        val dialToGearClearanceDp = (speedGearBounds.top - visibleDialBottom) / density
+        val speedGearSurfaceBounds = composeTestRule.onNodeWithTag(
+            "dashboard_speed_gear_surface",
+            useUnmergedTree = true
+        ).fetchSemanticsNode().boundsInRoot
+        val expectedDialCenterY = (speedTileBounds.top + speedGearSurfaceBounds.top) / 2f
         assertTrue(
-            "The visible dial must be vertically balanced between its section header and gearbox labels; " +
-                "top=$headerToDialClearanceDp dp bottom=$dialToGearClearanceDp dp " +
-                "header=$speedHeaderBounds dial=$dialCanvasBounds gear=$speedGearBounds",
-            kotlin.math.abs(headerToDialClearanceDp - dialToGearClearanceDp) <= 1f
+            "Dial centre must use the tile's outer top edge and the gearbox surface top; " +
+                "gauge=$speedGaugeBounds tile=$speedTileBounds gearSurface=$speedGearSurfaceBounds " +
+                "expectedCenterY=$expectedDialCenterY",
+            kotlin.math.abs(speedGaugeBounds.center.y - expectedDialCenterY) <= 1.5f
+        )
+        val gaugeOverlapsTitle =
+            speedGaugeBounds.left < speedTitleBounds.right &&
+                speedGaugeBounds.right > speedTitleBounds.left &&
+                speedGaugeBounds.top < speedTitleBounds.bottom &&
+                speedGaugeBounds.bottom > speedTitleBounds.top
+        val gaugeOverlapsBadge =
+            speedGaugeBounds.left < speedBadgeBounds.right &&
+                speedGaugeBounds.right > speedBadgeBounds.left &&
+                speedGaugeBounds.top < speedBadgeBounds.bottom &&
+                speedGaugeBounds.bottom > speedBadgeBounds.top
+        assertTrue(
+            "Gauge may use the empty centre of the header but must not cover either side label; " +
+                "gauge=$speedGaugeBounds title=$speedTitleBounds badge=$speedBadgeBounds",
+            !gaugeOverlapsTitle && !gaugeOverlapsBadge
+        )
+        assertTrue(
+            "Gauge must stop at the gearbox surface top; gauge=$speedGaugeBounds gear=$speedGearSurfaceBounds",
+            speedGaugeBounds.bottom <= speedGearSurfaceBounds.top + 1f
         )
         val requiredTags = listOf(
             "dashboard_speed_tile",
@@ -303,6 +325,29 @@ class CockpitUiRedesignTest {
                     itemBounds.bottom <= containerBounds.bottom + 1f
             )
         }
+    }
+
+    @Test
+    fun speedGaugeOverlayWidthUsesTheWidestMeasuredHeaderSide() {
+        assertEquals(
+            124,
+            calculateSpeedGaugeOverlayWidthPx(
+                availableWidthPx = 240,
+                leadingHeaderWidthPx = 50,
+                trailingHeaderWidthPx = 32,
+                sideClearancePx = 8,
+                minimumGaugeWidthPx = 64
+            )
+        )
+        assertNull(
+            calculateSpeedGaugeOverlayWidthPx(
+                availableWidthPx = 160,
+                leadingHeaderWidthPx = 50,
+                trailingHeaderWidthPx = 32,
+                sideClearancePx = 8,
+                minimumGaugeWidthPx = 64
+            )
+        )
     }
 
     @Test

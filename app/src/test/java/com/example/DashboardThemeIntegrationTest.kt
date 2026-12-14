@@ -42,6 +42,7 @@ import com.example.model.SignalStatus
 import com.example.model.SignalValue
 import com.example.model.SpeedSource
 import com.example.model.GearPosition
+import com.example.model.GaugeStyle
 import com.example.model.EngineRunningState
 import com.example.model.PowerMode
 import com.example.model.ThemePalette
@@ -51,6 +52,7 @@ import com.example.ui.components.CockpitPageViewport
 import com.example.ui.components.CockpitViewportMetrics
 import com.example.ui.components.LocalCockpitMetrics
 import com.example.ui.screens.DashboardScreen
+import com.example.ui.screens.SpeedHomeTile
 import com.example.ui.screens.calculateHomeDashboardRowCount
 import com.example.ui.strings.LocalizedStrings
 import com.example.ui.theme.QuickCockpitTheme
@@ -186,6 +188,184 @@ class DashboardThemeIntegrationTest {
             "الموقع جاهز",
             useUnmergedTree = true
         ).assertIsDisplayed()
+    }
+
+    private fun assertSpeedTileGeometry(
+        palette: ThemePalette,
+        layout: DashboardLayoutType,
+        requireOverlay: Boolean = false
+    ) {
+        val tile = composeTestRule.onNodeWithTag(
+            "dashboard_speed_tile",
+            useUnmergedTree = true
+        ).fetchSemanticsNode().boundsInRoot
+        val content = composeTestRule.onNodeWithTag(
+            "dashboard_speed_content_region",
+            useUnmergedTree = true
+        ).fetchSemanticsNode().boundsInRoot
+        val title = composeTestRule.onNodeWithTag(
+            "dashboard_speed_header_title",
+            useUnmergedTree = true
+        ).fetchSemanticsNode().boundsInRoot
+        val badge = composeTestRule.onNodeWithTag(
+            "dashboard_speed_header_badge",
+            useUnmergedTree = true
+        ).fetchSemanticsNode().boundsInRoot
+        val gauge = composeTestRule.onNodeWithTag(
+            "dashboard_speed_gauge",
+            useUnmergedTree = true
+        ).fetchSemanticsNode().boundsInRoot
+        val gear = composeTestRule.onNodeWithTag(
+            "dashboard_speed_gear_surface",
+            useUnmergedTree = true
+        ).fetchSemanticsNode().boundsInRoot
+        val overlay = composeTestRule.onAllNodesWithTag(
+            "dashboard_speed_gauge_overlay_region",
+            useUnmergedTree = true
+        ).fetchSemanticsNodes().isNotEmpty()
+        val stacked = composeTestRule.onAllNodesWithTag(
+            "dashboard_speed_gauge_stacked_region",
+            useUnmergedTree = true
+        ).fetchSemanticsNodes().isNotEmpty()
+
+        assertTrue(
+            "Speed gauge must choose exactly one layout mode for $palette/$layout",
+            overlay.xor(stacked)
+        )
+        if (requireOverlay) {
+            assertTrue("Normal width should use the empty header centre for $palette/$layout", overlay)
+        }
+
+        assertTrue(
+            "Speed content must remain inside its card for $palette/$layout; tile=$tile content=$content",
+            content.left >= tile.left - 1f &&
+                content.right <= tile.right + 1f &&
+                content.top >= tile.top - 1f &&
+                content.bottom <= tile.bottom + 1f
+        )
+        assertTrue(
+            "Header title and source badge must remain inside the card for $palette/$layout; " +
+                "title=$title badge=$badge tile=$tile",
+            title.left >= tile.left - 1f &&
+                title.right <= tile.right + 1f &&
+                badge.left >= tile.left - 1f &&
+                badge.right <= tile.right + 1f
+        )
+        assertTrue(
+            "Gauge must remain inside tile and above gear surface for $palette/$layout; " +
+                "gauge=$gauge tile=$tile gear=$gear",
+            gauge.width > 0f &&
+                gauge.height > 0f &&
+                gauge.left >= tile.left - 1f &&
+                gauge.right <= tile.right + 1f &&
+                gauge.top >= tile.top - 1f &&
+                gauge.bottom <= gear.top + 1f &&
+                gear.bottom <= tile.bottom + 1f
+        )
+
+        val overlapsTitle =
+            gauge.left < title.right && gauge.right > title.left &&
+                gauge.top < title.bottom && gauge.bottom > title.top
+        val overlapsBadge =
+            gauge.left < badge.right && gauge.right > badge.left &&
+                gauge.top < badge.bottom && gauge.bottom > badge.top
+        assertTrue(
+            "Gauge must not overlap title or source badge for $palette/$layout; " +
+                "gauge=$gauge title=$title badge=$badge",
+            !overlapsTitle && !overlapsBadge
+        )
+
+        if (overlay) {
+            val expectedCenterY = (tile.top + gear.top) / 2f
+            val tolerancePx = 1.5f * composeTestRule.density.density
+            assertTrue(
+                "Overlay gauge must be centred from the outer tile top to gearbox surface top for $palette/$layout; " +
+                    "gauge=$gauge tile=$tile gear=$gear expectedCenterY=$expectedCenterY",
+                kotlin.math.abs(gauge.center.y - expectedCenterY) <= tolerancePx
+            )
+        } else {
+            assertTrue(
+                "Stacked fallback must begin below both header sides for $palette/$layout; " +
+                    "gauge=$gauge title=$title badge=$badge",
+                gauge.top >= maxOf(title.bottom, badge.bottom) - 1f
+            )
+        }
+    }
+
+    @Test
+    fun narrowSpeedTileUsesStackedGaugeWithoutHeaderOverlap() {
+        val settings = LauncherSettings(
+            language = AppLanguage.AR,
+            layout = DashboardLayoutType.LUXURY_COCKPIT,
+            gaugeStyle = GaugeStyle.CIRCULAR
+        )
+        composeTestRule.activity.setContent {
+            QuickCockpitTheme(settings = settings) {
+                CompositionLocalProvider(
+                    LocalCockpitMetrics provides CockpitViewportMetrics(
+                        widthDp = 150f,
+                        heightDp = 180f
+                    )
+                ) {
+                    Box(modifier = Modifier.size(width = 150.dp, height = 180.dp)) {
+                        SpeedHomeTile(
+                            vehicle = VehicleState(),
+                            settings = settings,
+                            unitLabel = "كم/س",
+                            strings = LocalizedStrings.get(AppLanguage.AR),
+                            onNavigate = {},
+                            modifier = Modifier.fillMaxSize()
+                        )
+                    }
+                }
+            }
+        }
+
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("dashboard_speed_gauge_stacked_region").assertIsDisplayed()
+        val tile = composeTestRule.onNodeWithTag(
+            "dashboard_speed_tile",
+            useUnmergedTree = true
+        ).fetchSemanticsNode().boundsInRoot
+        val title = composeTestRule.onNodeWithTag(
+            "dashboard_speed_header_title",
+            useUnmergedTree = true
+        ).fetchSemanticsNode().boundsInRoot
+        val badge = composeTestRule.onNodeWithTag(
+            "dashboard_speed_header_badge",
+            useUnmergedTree = true
+        ).fetchSemanticsNode().boundsInRoot
+        val gauge = composeTestRule.onNodeWithTag(
+            "dashboard_speed_gauge",
+            useUnmergedTree = true
+        ).fetchSemanticsNode().boundsInRoot
+        val gear = composeTestRule.onNodeWithTag(
+            "dashboard_speed_gear_surface",
+            useUnmergedTree = true
+        ).fetchSemanticsNode().boundsInRoot
+
+        val overlapsTitle =
+            gauge.left < title.right && gauge.right > title.left &&
+                gauge.top < title.bottom && gauge.bottom > title.top
+        val overlapsBadge =
+            gauge.left < badge.right && gauge.right > badge.left &&
+                gauge.top < badge.bottom && gauge.bottom > badge.top
+        assertTrue(
+            "A narrow tile must keep the gauge below both header labels; " +
+                "gauge=$gauge title=$title badge=$badge",
+            gauge.top >= maxOf(title.bottom, badge.bottom) - 1f &&
+                !overlapsTitle && !overlapsBadge
+        )
+        assertTrue(
+            "A narrow tile must keep the complete gauge above the gearbox surface and inside its card; " +
+                "gauge=$gauge gear=$gear tile=$tile",
+            gauge.width > 0f &&
+                gauge.height > 0f &&
+                gauge.left >= tile.left - 1f &&
+                gauge.right <= tile.right + 1f &&
+                gauge.bottom <= gear.top + 1f &&
+                gear.bottom <= tile.bottom + 1f
+        )
     }
 
     @Test
@@ -562,6 +742,12 @@ class DashboardThemeIntegrationTest {
 
                 if (includesSpeedTile(layout)) {
                     composeTestRule.onNodeWithTag("dashboard_speed_tile").assertIsDisplayed()
+                    assertSpeedTileGeometry(
+                        palette = palette,
+                        layout = layout,
+                        requireOverlay = palette == ThemePalette.MIDNIGHT_LUXURY &&
+                            layout == DashboardLayoutType.LUXURY_COCKPIT
+                    )
                 } else {
                     assertTrue(composeTestRule.onAllNodesWithTag("dashboard_speed_tile").fetchSemanticsNodes().isEmpty())
                 }
@@ -599,11 +785,19 @@ class DashboardThemeIntegrationTest {
         )
 
         palettes.forEach { palette ->
+            val gaugeStyle = when (palette) {
+                ThemePalette.MIDNIGHT_LUXURY -> GaugeStyle.CIRCULAR
+                ThemePalette.OBSIDIAN_SPORT -> GaugeStyle.SEGMENTED
+                ThemePalette.CHAMPAGNE_TITANIUM -> GaugeStyle.DIGITAL
+                ThemePalette.DAYLIGHT_SILVER -> GaugeStyle.MINIMALIST
+                else -> GaugeStyle.CIRCULAR
+            }
             val settings = LauncherSettings(
                 language = AppLanguage.AR,
                 dayNightMode = DayNightMode.DAY,
                 layout = DashboardLayoutType.LUXURY_COCKPIT,
-                palette = palette
+                palette = palette,
+                gaugeStyle = gaugeStyle
             )
             var launchCount = 0
             composeTestRule.activity.setContent {
@@ -678,6 +872,11 @@ class DashboardThemeIntegrationTest {
             composeTestRule.onNodeWithTag("dashboard_nav_trip_divider").assertIsDisplayed()
             assertNavigationTripVisualBalance()
             composeTestRule.onNodeWithTag("dashboard_nav_section").assertIsDisplayed()
+            assertSpeedTileGeometry(
+                palette = palette,
+                layout = DashboardLayoutType.LUXURY_COCKPIT,
+                requireOverlay = palette == ThemePalette.MIDNIGHT_LUXURY
+            )
 
             val pageBounds = composeTestRule.onNodeWithTag("dashboard_test_alert_page_viewport")
                 .fetchSemanticsNode().boundsInRoot

@@ -49,6 +49,13 @@
 | PR CI (include run URL and exact head SHA) | | |
 | Physical head unit (describe actual check; otherwise write Not performed) | | |
 
+## Failures and lessons learned
+
+- CI/test/build failure(s) observed (or write None):
+- Verified root cause and corrective batch:
+- Related lesson ID(s) in `docs/QUALITY_LESSONS.md` (or write None):
+- Exact failed/corrected run and head SHA(s):
+
 ## Delivery
 
 - Branch:

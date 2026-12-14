@@ -20,7 +20,12 @@
 - Keep routine Gradle output at the default lifecycle level with `--stacktrace --console=plain`; use `--info` only for a deliberate diagnostic rerun.
 - Publish the Debug APK artifact. Dashboard theme previews are not CI deliverables: the integration test retains its in-memory bitmap/rendering assertions but does not write preview PNGs or upload a `quick-cockpit-dashboard-theme-previews` artifact.
 
-## Change batching
+## Change batching and workflow concurrency
 
-- Group related repository edits into one commit/tree update instead of issuing a separate contents-API commit for every file.
-- Run focused diagnostics during investigation, then rely on one complete PR validation before merge.
+- Complete the dependency trace, production change, focused regression tests and documentation updates as one batch before publishing.
+- Use one cohesive tree update and one initial implementation commit for related files. Do not create a commit per file or use repeated micro-commits to discover issues.
+- Run focused checks before publishing when practical; after the finished batch is pushed, allow one complete PR workflow to validate that exact head.
+- The workflow concurrency group uses `cancel-in-progress: true`. Never push another commit to the same PR branch while its run is queued or active; the newer run can cancel the previous one. Wait for the current run to become terminal before preparing a corrective batch.
+- On failure, inspect the exact job, test XML/report artifact and logs, then group every verified related fix into one corrective commit. Allow one new PR workflow for that corrected head.
+- Do not close/reopen a PR, edit metadata, or create an empty/dummy commit to trigger validation. For a confirmed transient runner failure with no code changes required, use the supported GitHub Actions rerun operation once the original run is terminal.
+- Keep one full PR validation as the only pre-merge gate; focused tests are investigation tools, not additional competing CI runs.

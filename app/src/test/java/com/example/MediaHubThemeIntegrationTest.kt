@@ -217,17 +217,17 @@ class MediaHubThemeIntegrationTest {
                     radioPlayBounds.height >= with(composeTestRule.density) { 48.dp.toPx() } &&
                     radioNextBounds.height >= with(composeTestRule.density) { 48.dp.toPx() }
             )
-            val radioPreviousIcon = composeTestRule.onNodeWithTag("radio_transport_previous_icon")
+            val radioPreviousIcon = composeTestRule.onNodeWithTag("radio_transport_previous_icon", useUnmergedTree = true)
                 .fetchSemanticsNode().boundsInRoot
-            val radioPreviousLabel = composeTestRule.onNodeWithTag("radio_transport_previous_label")
+            val radioPreviousLabel = composeTestRule.onNodeWithTag("radio_transport_previous_label", useUnmergedTree = true)
                 .fetchSemanticsNode().boundsInRoot
-            val radioPlayIcon = composeTestRule.onNodeWithTag("radio_transport_play_icon")
+            val radioPlayIcon = composeTestRule.onNodeWithTag("radio_transport_play_icon", useUnmergedTree = true)
                 .fetchSemanticsNode().boundsInRoot
-            val radioPlayLabel = composeTestRule.onNodeWithTag("radio_transport_play_label")
+            val radioPlayLabel = composeTestRule.onNodeWithTag("radio_transport_play_label", useUnmergedTree = true)
                 .fetchSemanticsNode().boundsInRoot
-            val radioNextIcon = composeTestRule.onNodeWithTag("radio_transport_next_icon")
+            val radioNextIcon = composeTestRule.onNodeWithTag("radio_transport_next_icon", useUnmergedTree = true)
                 .fetchSemanticsNode().boundsInRoot
-            val radioNextLabel = composeTestRule.onNodeWithTag("radio_transport_next_label")
+            val radioNextLabel = composeTestRule.onNodeWithTag("radio_transport_next_label", useUnmergedTree = true)
                 .fetchSemanticsNode().boundsInRoot
             val radioContentInset = with(composeTestRule.density) { 2.dp.toPx() }
             assertTrue(

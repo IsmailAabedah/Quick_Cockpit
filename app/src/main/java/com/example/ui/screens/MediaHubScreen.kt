@@ -303,7 +303,7 @@ fun MediaHubScreen(
                     },
                     compact = metrics.isCompactHeadUnit,
                     expanded = !metrics.isUltraCompactHeight,
-                    leadingIcon = { Icon(Icons.Filled.Radio, null, Modifier.size(if (metrics.isUltraCompactHeight) 16.dp else 20.dp)) },
+                    leadingIcon = { Icon(Icons.Filled.Radio, null, Modifier.size(if (metrics.isUltraCompactHeight) 16.dp else 22.dp)) },
                     modifier = Modifier.testTag("media_tab_radio")
                 )
                 CockpitSegmentedTab(
@@ -315,7 +315,7 @@ fun MediaHubScreen(
                     },
                     compact = metrics.isCompactHeadUnit,
                     expanded = !metrics.isUltraCompactHeight,
-                    leadingIcon = { Icon(Icons.Filled.Usb, null, Modifier.size(if (metrics.isUltraCompactHeight) 16.dp else 20.dp)) },
+                    leadingIcon = { Icon(Icons.Filled.Usb, null, Modifier.size(if (metrics.isUltraCompactHeight) 16.dp else 22.dp)) },
                     modifier = Modifier.testTag("media_tab_usb")
                 )
                 CockpitSegmentedTab(
@@ -327,7 +327,7 @@ fun MediaHubScreen(
                     },
                     compact = metrics.isCompactHeadUnit,
                     expanded = !metrics.isUltraCompactHeight,
-                    leadingIcon = { Icon(Icons.Filled.Bluetooth, null, Modifier.size(if (metrics.isUltraCompactHeight) 16.dp else 20.dp)) },
+                    leadingIcon = { Icon(Icons.Filled.Bluetooth, null, Modifier.size(if (metrics.isUltraCompactHeight) 16.dp else 22.dp)) },
                     modifier = Modifier.testTag("media_tab_bt")
                 )
                 CockpitSegmentedTab(
@@ -339,7 +339,7 @@ fun MediaHubScreen(
                     },
                     compact = metrics.isCompactHeadUnit,
                     expanded = !metrics.isUltraCompactHeight,
-                    leadingIcon = { Icon(Icons.Filled.MusicNote, null, Modifier.size(if (metrics.isUltraCompactHeight) 16.dp else 20.dp)) },
+                    leadingIcon = { Icon(Icons.Filled.MusicNote, null, Modifier.size(if (metrics.isUltraCompactHeight) 16.dp else 22.dp)) },
                     modifier = Modifier.testTag("media_tab_aux")
                 )
                 CockpitSegmentedTab(
@@ -348,7 +348,7 @@ fun MediaHubScreen(
                     onClick = { selectedTab = 4 },
                     compact = metrics.isCompactHeadUnit,
                     expanded = !metrics.isUltraCompactHeight,
-                    leadingIcon = { Icon(Icons.Filled.PlayArrow, null, Modifier.size(if (metrics.isUltraCompactHeight) 16.dp else 20.dp)) },
+                    leadingIcon = { Icon(Icons.Filled.PlayArrow, null, Modifier.size(if (metrics.isUltraCompactHeight) 16.dp else 22.dp)) },
                     modifier = Modifier.testTag("media_tab_video")
                 )
             }
@@ -361,6 +361,7 @@ fun MediaHubScreen(
                 OutlinedButton(
                     onClick = { audioPanelVisible = true },
                     modifier = Modifier.height(toolbarHeight).testTag("media_audio_open_button"),
+                    shape = MaterialTheme.shapes.small,
                     contentPadding = PaddingValues(horizontal = 10.dp, vertical = 0.dp)
                 ) {
                     Icon(
@@ -374,6 +375,7 @@ fun MediaHubScreen(
                 OutlinedButton(
                     onClick = { onLaunchEasyConnected(7) },
                     modifier = Modifier.height(toolbarHeight).testTag("media_phone_link_button"),
+                    shape = MaterialTheme.shapes.small,
                     contentPadding = PaddingValues(horizontal = 10.dp, vertical = 0.dp)
                 ) {
                     Icon(Icons.Filled.PhoneAndroid, contentDescription = null, modifier = Modifier.size(if (metrics.isUltraCompactHeight) 17.dp else 20.dp))
@@ -1815,12 +1817,14 @@ private fun VideoTab(
                     }
                     Box(
                         modifier = Modifier.fillMaxWidth().height(videoStatusSlotHeight).testTag("video_player_status_slot"),
-                        contentAlignment = Alignment.CenterStart
+                        contentAlignment = Alignment.Center
                     ) {
-                        CockpitStatusPill(
-                            label = if (canPlay) readyLabel else lockedLabel,
-                            color = if (canPlay) CockpitColors.StatusGood else CockpitColors.StatusWarning
-                        )
+                        Box(modifier = Modifier.testTag("video_player_status_badge")) {
+                            CockpitStatusPill(
+                                label = if (canPlay) readyLabel else lockedLabel,
+                                color = if (canPlay) CockpitColors.StatusGood else CockpitColors.StatusWarning
+                            )
+                        }
                     }
                     Button(
                         onClick = onOpenFactoryVideo,
@@ -1873,12 +1877,14 @@ private fun VideoTab(
                     }
                     Box(
                         modifier = Modifier.fillMaxWidth().height(videoStatusSlotHeight).testTag("video_gallery_status_slot"),
-                        contentAlignment = Alignment.CenterStart
+                        contentAlignment = Alignment.Center
                     ) {
-                        CockpitStatusPill(
-                            label = if (canPlay) readyLabel else lockedLabel,
-                            color = if (canPlay) CockpitColors.StatusGood else CockpitColors.StatusWarning
-                        )
+                        Box(modifier = Modifier.testTag("video_gallery_status_badge")) {
+                            CockpitStatusPill(
+                                label = if (canPlay) readyLabel else lockedLabel,
+                                color = if (canPlay) CockpitColors.StatusGood else CockpitColors.StatusWarning
+                            )
+                        }
                     }
                     Button(
                         onClick = onOpenFactoryPicture,
@@ -1939,6 +1945,7 @@ private fun RadioTransportDeck(
     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
         Row(
             modifier = Modifier
+                .padding(top = if (ultraCompact) 6.dp else if (compact) 8.dp else 10.dp)
                 .fillMaxWidth()
                 .height(deckHeight)
                 .clip(MaterialTheme.shapes.medium)

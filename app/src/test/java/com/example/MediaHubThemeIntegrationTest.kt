@@ -6,11 +6,10 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.test.assertDoesNotExist
 import androidx.compose.ui.test.assertIsDisplayed
-import androidx.compose.ui.test.fetchSemanticsNode
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.Dp
@@ -140,7 +139,10 @@ class MediaHubThemeIntegrationTest {
             composeTestRule.onNodeWithTag("media_tab_video").assertIsDisplayed()
             composeTestRule.onNodeWithTag("media_audio_open_button").assertIsDisplayed()
             composeTestRule.onNodeWithTag("media_phone_link_button").assertIsDisplayed()
-            composeTestRule.onNodeWithText("مركز الوسائط").assertDoesNotExist()
+            assertTrue(
+                "The redundant Media Center title must not occupy the source page",
+                composeTestRule.onAllNodesWithText("مركز الوسائط").fetchSemanticsNodes().isEmpty()
+            )
             composeTestRule.onNodeWithTag("radio_tuner_panel").assertIsDisplayed()
             composeTestRule.onNodeWithTag("radio_favorites_panel").assertIsDisplayed()
             composeTestRule.onNodeWithTag("radio_frequency_display").assertIsDisplayed()

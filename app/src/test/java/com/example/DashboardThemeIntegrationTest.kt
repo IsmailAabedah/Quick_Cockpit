@@ -183,7 +183,7 @@ class DashboardThemeIntegrationTest {
         )
 
         composeTestRule.onNodeWithText(
-            "موقع جاهز",
+            "الموقع جاهز",
             useUnmergedTree = true
         ).assertIsDisplayed()
     }

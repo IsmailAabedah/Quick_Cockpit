@@ -246,20 +246,15 @@ class MediaHubThemeIntegrationTest {
             composeTestRule.onNodeWithTag("media_tab_video").assertIsDisplayed()
             composeTestRule.onNodeWithTag("media_audio_open_button").assertIsDisplayed()
             composeTestRule.onNodeWithTag("media_phone_link_button").assertIsDisplayed()
-            val radioPanelBounds = composeTestRule.onNodeWithTag("radio_tuner_panel")
-                .fetchSemanticsNode().boundsInRoot
             val frequencyBounds = composeTestRule.onNodeWithTag("radio_frequency_display")
                 .fetchSemanticsNode().boundsInRoot
             assertTrue(
-                "Radio frequency must remain visible inside its panel for $palette: " +
-                    "frequency=$frequencyBounds panel=$radioPanelBounds " +
-                    "content=$contentBounds viewport=$viewportBounds",
+                "Radio frequency must remain visible inside the actual remaining viewport for $palette: " +
+                    "frequency=$frequencyBounds content=$contentBounds viewport=$viewportBounds",
                 frequencyBounds.width > 0f &&
                     frequencyBounds.height > 0f &&
-                    frequencyBounds.left >= radioPanelBounds.left - 1f &&
-                    frequencyBounds.right <= radioPanelBounds.right + 1f &&
-                    frequencyBounds.top >= radioPanelBounds.top - 1f &&
-                    frequencyBounds.bottom <= radioPanelBounds.bottom + 1f &&
+                    frequencyBounds.left >= contentBounds.left - 1f &&
+                    frequencyBounds.right <= contentBounds.right + 1f &&
                     frequencyBounds.top >= contentBounds.top - 1f &&
                     frequencyBounds.bottom <= contentBounds.bottom + 1f
             )

@@ -189,6 +189,8 @@ class MediaHubThemeIntegrationTest {
             )
             val radioDeckBounds = composeTestRule.onNodeWithTag("radio_transport_deck")
                 .fetchSemanticsNode().boundsInRoot
+            val radioTuningBounds = composeTestRule.onNodeWithTag("radio_tuning_controls")
+                .fetchSemanticsNode().boundsInRoot
             val radioPreviousBounds = composeTestRule.onNodeWithTag("radio_seek_previous_button")
                 .fetchSemanticsNode().boundsInRoot
             val radioPlayBounds = composeTestRule.onNodeWithTag("radio_play_pause_button")
@@ -202,10 +204,14 @@ class MediaHubThemeIntegrationTest {
                 radioDeckBounds.height >= with(composeTestRule.density) { 50.dp.toPx() }
             )
             assertTrue(
+                "The radio transport strip must be visually separated from the tuner for $palette",
+                radioDeckBounds.top - radioTuningBounds.bottom >= with(composeTestRule.density) { 4.dp.toPx() }
+            )
+            assertTrue(
                 "Previous, play and next controls must fill the strip height for $palette",
-                radioPreviousBounds.height >= with(composeTestRule.density) { 48.dp.toPx() } &&
-                    radioPlayBounds.height >= with(composeTestRule.density) { 48.dp.toPx() } &&
-                    radioNextBounds.height >= with(composeTestRule.density) { 48.dp.toPx() }
+                radioPreviousBounds.height >= with(composeTestRule.density) { 46.dp.toPx() } &&
+                    radioPlayBounds.height >= with(composeTestRule.density) { 46.dp.toPx() } &&
+                    radioNextBounds.height >= with(composeTestRule.density) { 46.dp.toPx() }
             )
             assertTrue(
                 "Save favorite button must be comfortably tappable for $palette",

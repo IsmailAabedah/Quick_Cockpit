@@ -161,6 +161,8 @@ class MediaHubThemeIntegrationTest {
                 .fetchSemanticsNode().boundsInRoot
             val phoneBounds = composeTestRule.onNodeWithTag("media_phone_link_button")
                 .fetchSemanticsNode().boundsInRoot
+            val radioTabBounds = composeTestRule.onNodeWithTag("media_tab_radio")
+                .fetchSemanticsNode().boundsInRoot
             assertEquals("Tabs must share the toolbar row for $palette", toolbarBounds.top, tabsBounds.top, 1f)
             assertEquals("Audio must share the toolbar row for $palette", toolbarBounds.top, audioBounds.top, 1f)
             assertEquals("Phone link must share the toolbar row for $palette", toolbarBounds.top, phoneBounds.top, 1f)
@@ -170,8 +172,10 @@ class MediaHubThemeIntegrationTest {
             )
             assertTrue(
                 "Source tabs should use the enlarged tab controls for $palette",
-                tabsBounds.height >= with(composeTestRule.density) { 50.dp.toPx() }
+                radioTabBounds.height >= with(composeTestRule.density) { 50.dp.toPx() }
             )
+            assertTrue("Audio action should fill the enlarged toolbar for $palette", audioBounds.height >= with(composeTestRule.density) { 60.dp.toPx() })
+            assertTrue("Phone action should fill the enlarged toolbar for $palette", phoneBounds.height >= with(composeTestRule.density) { 60.dp.toPx() })
             assertTrue("Phone link belongs at the far-left end for $palette", phoneBounds.left < audioBounds.left)
             assertTrue("Source tabs remain to the right of toolbar actions for $palette", tabsBounds.left > audioBounds.right)
 

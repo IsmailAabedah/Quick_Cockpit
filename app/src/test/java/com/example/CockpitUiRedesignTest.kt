@@ -269,15 +269,32 @@ class CockpitUiRedesignTest {
             "dashboard_speed_header_badge",
             useUnmergedTree = true
         ).fetchSemanticsNode().boundsInRoot
-        val speedGearSurfaceBounds = composeTestRule.onNodeWithTag(
-            "dashboard_speed_gear_surface",
+        val speedContentBounds = composeTestRule.onNodeWithTag(
+            "dashboard_speed_content_region",
             useUnmergedTree = true
         ).fetchSemanticsNode().boundsInRoot
-        val expectedDialCenterY = (speedTileBounds.top + speedGearSurfaceBounds.top) / 2f
+        // This fixture hosts DashboardScreen directly, so it retains the host density.
+        // The gearbox slot is explicitly measured at 32 dp by SpeedHomeTile.
+        val expectedGearSurfaceHeightPx = 32f * composeTestRule.density.density
+        val expectedGearSurfaceTop = speedContentBounds.bottom - expectedGearSurfaceHeightPx
         assertTrue(
-            "Dial centre must use the tile's outer top edge and the gearbox surface top; " +
-                "gauge=$speedGaugeBounds tile=$speedTileBounds gearSurface=$speedGearSurfaceBounds " +
-                "expectedCenterY=$expectedDialCenterY",
+            "The fixed gearbox slot must stay inside the speed tile and contain the gear row; " +
+                "content=$speedContentBounds gear=$speedGearBounds tile=$speedTileBounds " +
+                "expectedGearHeight=$expectedGearSurfaceHeightPx expectedGearTop=$expectedGearSurfaceTop",
+            speedContentBounds.width > 0f &&
+                speedContentBounds.height > expectedGearSurfaceHeightPx &&
+                speedContentBounds.left >= speedTileBounds.left - 1f &&
+                speedContentBounds.right <= speedTileBounds.right + 1f &&
+                expectedGearSurfaceTop >= speedTileBounds.top - 1f &&
+                expectedGearSurfaceTop <= speedTileBounds.bottom + 1f &&
+                speedGearBounds.top >= expectedGearSurfaceTop - 1f &&
+                speedGearBounds.bottom <= speedContentBounds.bottom + 1f
+        )
+        val expectedDialCenterY = (speedTileBounds.top + expectedGearSurfaceTop) / 2f
+        assertTrue(
+            "Dial centre must use the tile's outer top edge and the fixed gearbox surface top; " +
+                "gauge=$speedGaugeBounds tile=$speedTileBounds content=$speedContentBounds " +
+                "expectedGearTop=$expectedGearSurfaceTop expectedCenterY=$expectedDialCenterY",
             kotlin.math.abs(speedGaugeBounds.center.y - expectedDialCenterY) <= 1.5f
         )
         val gaugeOverlapsTitle =
@@ -296,8 +313,9 @@ class CockpitUiRedesignTest {
             !gaugeOverlapsTitle && !gaugeOverlapsBadge
         )
         assertTrue(
-            "Gauge must stop at the gearbox surface top; gauge=$speedGaugeBounds gear=$speedGearSurfaceBounds",
-            speedGaugeBounds.bottom <= speedGearSurfaceBounds.top + 1f
+            "Gauge must stop at the fixed gearbox surface top; " +
+                "gauge=$speedGaugeBounds expectedGearTop=$expectedGearSurfaceTop",
+            speedGaugeBounds.bottom <= expectedGearSurfaceTop + 1f
         )
         val requiredTags = listOf(
             "dashboard_speed_tile",

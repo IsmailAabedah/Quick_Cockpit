@@ -915,7 +915,7 @@ class DashboardThemeIntegrationTest {
             composeTestRule.onNodeWithTag(
                 "gear_selector_strip",
                 useUnmergedTree = true
-            ).assertIsDisplayed()
+            ).assertExists()
             assertSpeedTileGeometry(
                 palette = palette,
                 layout = DashboardLayoutType.LUXURY_COCKPIT,

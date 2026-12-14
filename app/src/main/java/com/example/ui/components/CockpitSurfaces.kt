@@ -456,14 +456,21 @@ fun CockpitSegmentedTab(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     leadingIcon: (@Composable () -> Unit)? = null,
-    compact: Boolean = false
+    compact: Boolean = false,
+    expanded: Boolean = false
 ) {
     val primary = MaterialTheme.colorScheme.primary
     val tokens = LocalCockpitDesignTokens.current
     val shape = MaterialTheme.shapes.small
     Row(
         modifier = modifier
-            .height(if (compact) minOf(tokens.controlHeight, 35.dp) else tokens.controlHeight)
+            .height(
+                when {
+                    expanded -> 54.dp
+                    compact -> minOf(tokens.controlHeight, 35.dp)
+                    else -> tokens.controlHeight
+                }
+            )
             .clip(shape)
             .background(
                 if (selected) primary.copy(alpha = tokens.controlSelectedFillAlpha)
@@ -476,9 +483,13 @@ fun CockpitSegmentedTab(
                 shape = shape
             )
             .clickable(onClick = onClick)
-            .padding(horizontal = if (compact) 8.dp else tokens.controlHorizontalPadding),
+            .padding(horizontal = when {
+                expanded -> 12.dp
+                compact -> 8.dp
+                else -> tokens.controlHorizontalPadding
+            }),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(if (compact) 4.dp else 6.dp)
+        horizontalArrangement = Arrangement.spacedBy(if (expanded) 6.dp else if (compact) 4.dp else 6.dp)
     ) {
         if (leadingIcon != null) {
             leadingIcon()
@@ -492,7 +503,7 @@ fun CockpitSegmentedTab(
         }
         Text(
             text = label,
-            style = if (compact) MaterialTheme.typography.labelMedium else MaterialTheme.typography.labelLarge,
+            style = if (expanded) MaterialTheme.typography.labelLarge else if (compact) MaterialTheme.typography.labelMedium else MaterialTheme.typography.labelLarge,
             fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
             color = if (selected) primary else MaterialTheme.colorScheme.onSurfaceVariant,
             maxLines = 1,

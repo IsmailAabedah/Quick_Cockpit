@@ -72,7 +72,16 @@ These rules capture the project owner's standing constraints and the agreed impl
    - tests, assets/manifests and current documentation.
 4. Expand to a repository-wide review when a change is cross-cutting. Do not waste time reading unrelated files when a bounded feature dependency graph is sufficient.
 
-### B. Form and inspect the visual/behavioral hypothesis *before coding*
+### B. Reassess after every failed validation before changing code
+
+1. Do not respond to a failed CI run by immediately publishing another commit.
+2. Wait until the workflow is terminal, then inspect the full JUnit XML, Gradle/Lint logs and exact source/test lines for every failure.
+3. Classify each failure as a production defect, test/fixture defect, build/tooling defect or infrastructure failure. Record which downstream assertions/tasks did not execute.
+4. Revisit the full parent/child measurement and modifier chain. Do not infer a production defect from a test assertion that stopped execution before the production behavior was checked.
+5. Write down the verified root cause and regression check before editing. If evidence is insufficient, continue analysis and do not publish a commit.
+6. Batch the verified production, test and documentation changes into one corrective commit. Start the next full CI only after the previous run has terminated; do not send speculative commits to probe the failure.
+
+### C. Form and inspect the visual/behavioral hypothesis *before coding*
 
 - First describe the current layout from its actual Compose tree and modifier order.
 - Mentally simulate the proposed after-state from code: parent bounds, available width/height, density conversion, padding, gaps, alignment, item order, text direction, clipping and neighboring content.
@@ -82,14 +91,14 @@ These rules capture the project owner's standing constraints and the agreed impl
 - Do not create AI-generated mockups or routine screenshots as a prerequisite. The owner prefers code-based visual reasoning because routine image creation adds time and does not replace understanding the Compose layout.
 - A real screenshot/device capture may be used only when the code leaves a material visual ambiguity, a runtime-specific behavior cannot be resolved from source, or the owner explicitly asks for it. If it is unavailable, state the remaining uncertainty honestly; never describe a mental simulation as a physical-device visual test.
 
-### C. Implement narrowly
+### D. Implement narrowly
 
 - Make the smallest coherent change that achieves the requested result.
 - Avoid opportunistic redesigns, unrelated refactors, dependency additions, renaming or cleanup.
 - Preserve public behavior, neighboring controls, callbacks, ordering, semantics and safety/data states outside the requested scope.
 - Add or update a regression test that protects the reason for the change, not merely the existence of a modifier or a non-crashing render.
 
-### D. Review the resulting code before spending time on broad tests
+### E. Review the resulting code before spending time on broad tests
 
 Before creating the implementation commit or launching the full test suite:
 
@@ -99,7 +108,7 @@ Before creating the implementation commit or launching the full test suite:
 4. Check that tests assert the real requirement and do not merely validate an implementation detail.
 5. Correct any issue found at this stage. Do not use a long test run as a substitute for this review.
 
-### E. Batch implementation, commits and CI
+### F. Batch implementation, commits and CI
 
 - Treat a task as one complete implementation batch. Finish tracing and editing all relevant production files, callers, tests and required documentation before publishing the branch.
 - Run the smallest useful focused checks locally/in the available development environment first. Review the complete final diff and fix obvious issues before the first GitHub commit.

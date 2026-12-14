@@ -590,13 +590,14 @@ internal fun SpeedHomeTile(
     CockpitGlassCard(
         modifier = modifier.testTag("dashboard_speed_tile"),
         accentColor = MaterialTheme.colorScheme.primary,
-        contentPadding = effectiveContentPadding,
+        contentPadding = 0.dp,
         applyProfileMinimumContentPadding = false
     ) {
         /*
          * CockpitGlassCard hosts this content in a Column. The weighted child
-         * receives the finite height remaining after the card's content padding;
-         * fillMaxSize alone leaves an unweighted Column child vertically unbounded.
+         * receives the finite card height. The card's original content padding
+         * is applied to this measured viewport itself, so both geometry boundaries
+         * are explicit and the gauge/gear calculations share the same content area.
          *
          * The title and source badge occupy only the two ends of the header row.
          * Measure those real widths before deciding whether the gauge can safely
@@ -606,6 +607,7 @@ internal fun SpeedHomeTile(
             modifier = Modifier
                 .weight(1f)
                 .fillMaxWidth()
+                .padding(effectiveContentPadding)
                 .testTag("dashboard_speed_content_region")
         ) { constraints ->
             val contentWidth = constraints.maxWidth

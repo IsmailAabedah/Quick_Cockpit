@@ -43,19 +43,19 @@
 
 | Check | Exact command / workflow | Result |
 |---|---|---|
-| Focused test | `speedGaugeOverlayWidthUsesTheWidestMeasuredHeaderSide`; `narrowSpeedTileUsesStackedGaugeWithoutHeaderOverlap`; cross-theme padding and gauge/gear geometry assertions | Run #872 left one Obsidian Sport geometry failure: gauge bounds `Rect(422,394,602,470)` ended at the card bottom instead of expected gear top `427.76`. Source review found the content `SubcomposeLayout` was an unweighted child of CockpitGlassCard's Column. Run #873 did not execute tests: compilation failed because of a top-level `weight` import. The import is removed; runtime validation remains pending. |
-| Unit/Robolectric suite | `:app:testDebugUnitTest` via PR workflow | Run #872: 365 tests, 364 passed and one Obsidian Sport geometry failure. Run #873 failed at `:app:compileDebugKotlin` before tests started: `Cannot access 'val RowColumnParentData?.weight: Float': it is internal in file` at `PremiumHomeDashboard.kt:22`. No test count/pass claim applies to #873. |
-| Android Lint | `:app:lintDebug` via PR workflow | Failed on #873 because the Kotlin compilation error prevented task compilation. |
-| Debug APK build | `:app:assembleDebug` via PR workflow | Failed on #873 because the same Kotlin compilation error prevented task compilation. |
-| APK verification / upload | PR workflow | Skipped on #873 because earlier compile steps failed. |
-| PR CI | [Run #872](https://github.com/IsmailAabedah/Quick_Cockpit/actions/runs/49420052393), [Run #873](https://github.com/IsmailAabedah/Quick_Cockpit/actions/runs/49422209682) | #872: 365 tests, one geometry failure; Lint/build passed. #873: Kotlin compile failure from invalid weight import; tests/Lint/APK did not complete. |
+| Focused test | `speedGaugeOverlayWidthUsesTheWidestMeasuredHeaderSide`; `narrowSpeedTileUsesStackedGaugeWithoutHeaderOverlap`; cross-theme symmetric-padding and gauge/gear geometry | Run #874 ran 365 tests and had one failure only: the new symmetric-padding assertion measured `tile=Rect(415,345,609,470)`, `content=Rect(422,352,602,470)`, top inset 7 px and bottom inset 0 px in Obsidian Sport. The test stopped at this assertion and did not reach gauge-to-gear checks. Padding now moves to the measured viewport, so its tag includes both inset boundaries; the actual gauge geometry assertions remain enabled. Validation pending. |
+| Unit/Robolectric suite | `:app:testDebugUnitTest` via PR workflow | Run #872: 365 tests, one Obsidian Sport geometry failure. Run #873: Kotlin compilation failed from an invalid top-level `weight` import; tests did not start. Run #874: 365 tests, 364 passed, one failure in the new symmetric-padding assertion described above; gauge geometry assertions were not executed. The invalid import is resolved. |
+| Android Lint | `:app:lintDebug` via PR workflow | Passed on Run #874 head `c8e38a4d6e5bd51512403d3d13b0e2b45bd213be`. |
+| Debug APK build | `:app:assembleDebug` via PR workflow | Passed on Run #874 head `c8e38a4d6e5bd51512403d3d13b0e2b45bd213be`. |
+| APK verification / upload | PR workflow | Skipped on #874 because the unit-test task failed. |
+| PR CI | [Run #872](https://github.com/IsmailAabedah/Quick_Cockpit/actions/runs/49420052393), [Run #873](https://github.com/IsmailAabedah/Quick_Cockpit/actions/runs/49422209682), [Run #874](https://github.com/IsmailAabedah/Quick_Cockpit/actions/runs/49422711932) | #874: 365 tests, one padding assertion failure; Lint and Debug APK assembly passed; APK verification/upload skipped. Overall CI failed. |
 | Physical head unit | Visual/runtime check on the 952×600 device | Not performed |
 
 ## Delivery
 
 - Branch: `speedometer-header-center-lane-20261215`
 - PR: [#137 — Center speedometer across tile height and use safe header lane](https://github.com/IsmailAabedah/Quick_Cockpit/pull/137)
-- Latest pre-correction PR head SHA: `778e065fdaf1378ce977ae0d7d2523a9252e5976`
+- Latest pre-correction PR head SHA: `c8e38a4d6e5bd51512403d3d13b0e2b45bd213be`
 - Merge commit SHA: Pending
 - Final main SHA verified: Pending
 
@@ -63,6 +63,6 @@
 
 - Untested behavior: actual physical-device appearance and touch interaction.
 - Device-specific uncertainty: the visual result on the head unit remains unverified; CI only covers the automated Compose/test runtime.
-- Corrective implementation: the gear slot remains a fixed 32 dp measured child, and the content SubcomposeLayout now uses `.weight(1f).fillMaxWidth()` inside CockpitGlassCard's Column so it receives the finite height remaining after card padding. Tests explicitly assert both vertical insets and gauge/gear alignment.
-- Known follow-up: validate the weighted bounded-content correction on the next PR head, then update the record with final passing CI and merge SHAs before delivery.
-- Reusable failure lessons: QL-001 to QL-007 in `docs/QUALITY_LESSONS.md`.
+- Corrective implementation: the gear slot remains a fixed 32 dp measured child. The content SubcomposeLayout uses `.weight(1f).fillMaxWidth()` and now owns the same computed padding that previously lived on CockpitGlassCard; this puts both padding edges inside the exact rectangle used for gauge/gear calculations. Run #874's sole failure was the padding assertion itself and occurred before gauge geometry checks; it did not prove those checks failed.
+- Known follow-up: validate symmetric viewport padding and gauge/gear geometry on the next PR head, then update the record with final passing CI and merge SHAs before delivery.
+- Reusable failure lessons: QL-001 to QL-008 in `docs/QUALITY_LESSONS.md`.

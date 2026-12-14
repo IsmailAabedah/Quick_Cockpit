@@ -20,13 +20,13 @@ Before starting a task, scan the rules relevant to its dependency graph. Add a n
 - **Regression check:** Replaced the full-dashboard fixture with a direct `SpeedHomeTile` fixture at 150×180 dp and explicit bounds/overlap assertions. `narrowSpeedTileUsesStackedGaugeWithoutHeaderOverlap` passed in Run #865.
 - **Status:** Corrective test passed in Run #865.
 
-## QL-003 — Give subcomposed geometry anchors their own fixed-size layout owner
+## QL-003 — Give subcomposed geometry anchors a bounded, explicitly padded viewport
 
-- **Observed:** PR #137, CI runs #864–#872. Runs #864–#866 returned zero bounds for the gearbox tag with a minimum-only slot. Runs #867–#870 exposed density and unstable nested semantics assertions. Run #871 still showed the gauge reaching the content-region bottom in Obsidian Sport. Run #872 confirmed the same real geometry failure after the fixed 32 dp gear slot and semantics-independent assertions were introduced: the gauge ended at the card/content bottom (`470 px`) instead of the expected gearbox boundary (`427.76 px`).
-- **Verified cause:** `SpeedHomeTile` passes its `SubcomposeLayout` directly as a child of `CockpitGlassCard`'s `ColumnScope`. The child used `fillMaxSize()` without `weight`; a non-weighted Column child is measured with unbounded main-axis constraints, so fillMaxSize does not consume the finite remaining height after card padding. The subcompose layout therefore behaved as if its content extended to the card bottom, defeating the measured gear boundary.
-- **Prevention:** When a child inside a `ColumnScope` must consume the remaining vertical viewport, apply `Modifier.weight(1f)` and constrain its width. Do not assume `fillMaxSize()` alone allocates the remaining height to an unweighted Column child. For any sibling placement inside the resulting bounded layout, keep the geometry anchor as its own fixed-size measured slot.
-- **Regression check:** `SpeedHomeTile` now uses `.weight(1f).fillMaxWidth()` for the content `SubcomposeLayout`, so it receives the card's finite padded height. Cross-theme tests assert positive top and bottom card insets and verify the gauge ends above the 32 dp gearbox boundary; the narrow-tile fixture checks the same padded-content contract.
-- **Status:** Root cause identified from the Column measurement contract and corrected in code; full CI validation pending.
+- **Observed:** PR #137, CI runs #864–#874. Runs #864–#866 returned zero bounds for the gearbox tag with a minimum-only slot. Runs #867–#870 exposed density and unstable nested semantics assertions. Runs #871–#872 showed the gauge reaching the card/content bottom when the custom layout was not bounded correctly. Run #874 compiled and ran 365 tests; 364 passed, and the sole failure was the new lower-padding assertion: the tagged content viewport had a 7 px top inset but a 0 px bottom inset. That failure occurred before the test reached its gauge-to-gear geometry assertions.
+- **Verified cause:** The custom `SubcomposeLayout` derives the gear top and gauge position from its own measured content rectangle. Keeping the card padding only on the ancestor did not make the lower padding part of this geometry-critical rectangle in the compact Obsidian fixture. The #874 report does not prove that gauge alignment itself failed; it proves the tagged measured rectangle omitted the bottom inset.
+- **Prevention:** Put geometry-critical padding on the measured viewport whose bounds are used by custom layout calculations. Set the outer card padding to zero for that component, apply the same computed padding directly to the measured viewport, and attach the geometry tag after the padding. Keep a separate assertion for the actual gauge/gear boundary; do not infer a gauge failure from a padding assertion that stopped earlier execution.
+- **Regression check:** The speed card now passes `contentPadding = 0.dp` to the outer card and applies `effectiveContentPadding` to the weighted `dashboard_speed_content_region`. Cross-theme and narrow-tile tests require positive top and bottom insets, then check the gauge against the fixed 32 dp gearbox boundary and centre it when overlay mode is selected.
+- **Status:** Structural padding correction prepared from the exact #874 bounds; #875 full CI validation is pending.
 
 ## QL-004 — Respect PR workflow concurrency; never push while its CI is active
 
@@ -50,7 +50,7 @@ Before starting a task, scan the rules relevant to its dependency graph. Add a n
 - **Verified cause:** The `SubcomposeLayout` was the direct content child of `CockpitGlassCard`'s `Column`, with `fillMaxSize()` but no `weight`. Column measures non-weighted children with unbounded main-axis constraints; fillMaxSize does not make that child consume the remaining finite card height/padding.
 - **Prevention:** In a `ColumnScope`, use `Modifier.weight(1f)` for a content region intended to consume the remaining height. Use `fillMaxWidth()` for the cross-axis dimension. Verify the resulting child bounds remain inset within its padded parent.
 - **Regression check:** The dashboard theme test asserts positive top and bottom card insets around `dashboard_speed_content_region` across all profiles; the narrow-tile test repeats the inset check.
-- **Status:** Weighted layout and regression assertions are in place, but Run #873 did not compile because of an incorrect top-level import of the ColumnScope member extension; the import has been removed. Runtime geometry validation remains pending.
+- **Status:** The ColumnScope weight call compiled in Run #874 after the invalid import was removed. Run #874 then showed that the tagged measured region still lacked its lower inset; the viewport-local padding correction is now included under QL-003/QL-008. Runtime geometry validation remains pending.
 
 ## QL-007 — Do not import ColumnScope.weight as a top-level function
 
@@ -58,7 +58,15 @@ Before starting a task, scan the rules relevant to its dependency graph. Add a n
 - **Verified cause:** `Modifier.weight(1f)` was used inside the `ColumnScope` receiver supplied by `CockpitGlassCard`'s content lambda, but a top-level `androidx.compose.foundation.layout.weight` import was added. Compose exposes this API as a `ColumnScope` member extension; the import resolves to an internal parent-data property instead.
 - **Prevention:** Inside a `ColumnScope` or `RowScope` receiver, call the scope's `Modifier.weight(...)` member extension without adding a top-level import. Confirm the receiver type before importing scope-specific layout modifiers.
 - **Regression check:** Keep the `weight(1f)` call inside the `CockpitGlassCard` `ColumnScope` content lambda; verify production Kotlin compilation and full PR CI.
-- **Status:** Incorrect import removed; compile and geometry validation pending on the next PR head.
+- **Status:** Incorrect import removed; Run #874 compiled Kotlin and completed the unit test suite, confirming this compile issue is resolved.
+
+## QL-008 — Reassess the evidence before publishing any corrective commit
+
+- **Observed:** PR #137, runs #860–#874. Repeated commits were published before the previous failure pattern had been fully understood. Run #874's only failure was a new padding assertion; the test did not reach the gauge-alignment assertions, so treating it as proof that the gauge still failed would have been unsupported.
+- **Verified cause:** The diagnostic signal was not consistently separated into production failures, test/fixture failures and failures introduced by new assertions before choosing the next code change.
+- **Prevention:** After every failed run, stop code changes. Wait for the workflow to become terminal; inspect the exact JUnit XML, failing assertion, source lines and relevant parent/child measurement contracts. State what the run proves and what it did not execute. Identify one verified root cause and its regression check before editing. If evidence is insufficient, continue analysis and do not publish a commit.
+- **Regression check:** The change record must state the exact failing assertion and whether downstream geometry assertions/tasks executed. A corrective commit is allowed only after the source-level diagnosis and regression test are reviewed; all related fixes/tests/docs are then batched into one commit.
+- **Status:** Adopted immediately for PR #137 and all future Quick_Cockpit tasks.
 
 ## Adding a lesson
 

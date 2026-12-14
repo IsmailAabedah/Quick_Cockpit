@@ -537,15 +537,6 @@ private fun SpeedHomeTile(
         CockpitDesignProfile.CHAMPAGNE_TITANIUM -> Arrangement.spacedBy(5.dp)
         CockpitDesignProfile.DAYLIGHT_SILVER -> Arrangement.SpaceBetween
     }
-    // Keep a consistent visual gap above the gearbox panel across profiles.
-    // The Column's own spacedBy gap and the metric surface's inner padding
-    // are accounted for here, so the visible clearance stays near 8–9 dp.
-    val gearSelectorTopInset = when (profile) {
-        CockpitDesignProfile.MIDNIGHT_LUXURY,
-        CockpitDesignProfile.DAYLIGHT_SILVER -> 4.dp
-        CockpitDesignProfile.OBSIDIAN_SPORT -> 1.dp
-        CockpitDesignProfile.CHAMPAGNE_TITANIUM -> 0.dp
-    }
     CockpitGlassCard(
         modifier = modifier.testTag("dashboard_speed_tile"),
         accentColor = MaterialTheme.colorScheme.primary,
@@ -567,7 +558,8 @@ private fun SpeedHomeTile(
                     AppLanguage.FA -> "سرعت"
                     AppLanguage.EN -> "SPEED"
                 },
-                badge = vehicle.speedSource.name
+                badge = vehicle.speedSource.name,
+                modifier = Modifier.testTag("dashboard_speed_section_header")
             )
             AdaptiveSpeedometer(
                 gaugeStyle = settings.gaugeStyle,
@@ -581,15 +573,17 @@ private fun SpeedHomeTile(
                     .weight(1f)
                     .fillMaxWidth()
                     .clickable { onNavigate(CockpitRoute.VEHICLE_DETAILS) }
+                    // Balance the dial between the section header and the gearbox labels.
+                    // The gauge canvas adds 2 dp on each edge; the gearbox surface adds
+                    // 4 dp above its labels, so a 4 dp top inset equalizes both clearances.
+                    .padding(top = 4.dp)
                     .testTag("dashboard_speed_gauge")
             )
             GearSelectorStrip(
                 gear = vehicle.gear.value ?: GearPosition.UNKNOWN,
                 sportStep = vehicle.sportStep,
                 numeralStyle = settings.numeralStyle,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(top = gearSelectorTopInset),
+                modifier = Modifier.fillMaxWidth(),
                 compact = true
             )
         }

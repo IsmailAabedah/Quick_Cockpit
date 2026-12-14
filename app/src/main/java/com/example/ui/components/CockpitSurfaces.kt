@@ -455,14 +455,15 @@ fun CockpitSegmentedTab(
     selected: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
-    leadingIcon: (@Composable () -> Unit)? = null
+    leadingIcon: (@Composable () -> Unit)? = null,
+    compact: Boolean = false
 ) {
     val primary = MaterialTheme.colorScheme.primary
     val tokens = LocalCockpitDesignTokens.current
     val shape = MaterialTheme.shapes.small
     Row(
         modifier = modifier
-            .height(tokens.controlHeight)
+            .height(if (compact) minOf(tokens.controlHeight, 35.dp) else tokens.controlHeight)
             .clip(shape)
             .background(
                 if (selected) primary.copy(alpha = tokens.controlSelectedFillAlpha)
@@ -475,9 +476,9 @@ fun CockpitSegmentedTab(
                 shape = shape
             )
             .clickable(onClick = onClick)
-            .padding(horizontal = tokens.controlHorizontalPadding),
+            .padding(horizontal = if (compact) 8.dp else tokens.controlHorizontalPadding),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(6.dp)
+        horizontalArrangement = Arrangement.spacedBy(if (compact) 4.dp else 6.dp)
     ) {
         if (leadingIcon != null) {
             leadingIcon()
@@ -491,7 +492,7 @@ fun CockpitSegmentedTab(
         }
         Text(
             text = label,
-            style = MaterialTheme.typography.labelLarge,
+            style = if (compact) MaterialTheme.typography.labelMedium else MaterialTheme.typography.labelLarge,
             fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
             color = if (selected) primary else MaterialTheme.colorScheme.onSurfaceVariant,
             maxLines = 1,

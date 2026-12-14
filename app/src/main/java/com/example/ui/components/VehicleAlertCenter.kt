@@ -40,7 +40,7 @@ import com.example.model.VehicleState
 import com.example.model.sortActiveAlertsForDisplay
 import com.example.ui.alerts.presentVehicleAlert
 import com.example.ui.strings.CockpitStrings
-import com.example.ui.theme.CockpitColors
+import com.example.ui.theme.LocalCockpitSemanticColors
 import com.example.ui.theme.NumeralFormatter
 
 @Composable
@@ -142,10 +142,14 @@ private fun alertSeverityIcon(severity: AlertSeverity) = when (severity) {
     AlertSeverity.INFO -> Icons.Filled.Info
 }
 
-private fun alertSeverityColor(severity: AlertSeverity): Color = when (severity) {
-    AlertSeverity.CRITICAL -> CockpitColors.StatusCritical
-    AlertSeverity.WARNING -> CockpitColors.StatusWarning
-    AlertSeverity.INFO -> CockpitColors.StatusInfo
+@Composable
+private fun alertSeverityColor(severity: AlertSeverity): Color {
+    val semantic = LocalCockpitSemanticColors.current
+    return when (severity) {
+        AlertSeverity.CRITICAL -> semantic.critical
+        AlertSeverity.WARNING -> semantic.warning
+        AlertSeverity.INFO -> semantic.info
+    }
 }
 
 private fun severityLabel(severity: AlertSeverity, language: AppLanguage): String = when (language) {

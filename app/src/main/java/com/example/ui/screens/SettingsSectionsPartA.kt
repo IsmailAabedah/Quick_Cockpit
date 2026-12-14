@@ -79,7 +79,7 @@ import com.example.ui.components.SettingsItemDivider
 import com.example.ui.components.SettingsSectionBlock
 import com.example.ui.strings.CockpitStrings
 import com.example.ui.strings.LocalizedStrings
-import com.example.ui.theme.CockpitColors
+import com.example.ui.theme.LocalCockpitSemanticColors
 import com.example.ui.theme.LocalCockpitThemeSpec
 import java.util.Locale
 
@@ -103,6 +103,7 @@ internal fun DisplayAppearanceSection(
     onRestoreBrightness: () -> Unit,
     onScreenOff: () -> Unit
 ) {
+    val semantic = LocalCockpitSemanticColors.current
     val lang = settings.language
     val primary = MaterialTheme.colorScheme.primary
     val themeSpec = LocalCockpitThemeSpec.current
@@ -278,7 +279,7 @@ internal fun DisplayAppearanceSection(
             subtitle = if (settings.dayNightMode == DayNightMode.AUTO) sStrings.autoViaClockLabel else null,
             badge = if (themeSpec.isDaylight) sStrings.daylightStatusBadge else sStrings.nightStatusBadge,
             icon = if (themeSpec.isDaylight) Icons.Filled.LightMode else Icons.Filled.DarkMode,
-            accentColor = if (themeSpec.isDaylight) CockpitColors.StatusWarning else primary,
+            accentColor = if (themeSpec.isDaylight) semantic.warning else primary,
             sectionKey = "display-day-night"
         ) {
             Row(
@@ -390,8 +391,8 @@ internal fun DisplayAppearanceSection(
                     modifier = Modifier
                         .fillMaxWidth()
                         .clip(MaterialTheme.shapes.small)
-                        .background(CockpitColors.StatusWarning.copy(alpha = 0.16f))
-                        .border(1.dp, CockpitColors.StatusWarning.copy(alpha = 0.55f), MaterialTheme.shapes.small)
+                        .background(semantic.warning.copy(alpha = 0.16f))
+                        .border(1.dp, semantic.warning.copy(alpha = 0.55f), MaterialTheme.shapes.small)
                         .padding(horizontal = 10.dp, vertical = 8.dp),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
@@ -399,7 +400,7 @@ internal fun DisplayAppearanceSection(
                     Text(
                         text = strings.brightnessPermissionNeeded,
                         style = MaterialTheme.typography.bodySmall,
-                        color = CockpitColors.StatusWarning,
+                        color = semantic.warning,
                         modifier = Modifier.weight(1f)
                     )
                     Spacer(Modifier.width(8.dp))
@@ -797,6 +798,7 @@ internal fun AlertsVoiceSection(
     onTestArabicClip: (ArabicAudioClip) -> Unit,
     onTestArabicToneOnly: (ArabicAudioClip) -> Unit
 ) {
+    val semantic = LocalCockpitSemanticColors.current
     val lang = settings.language
     val ttsReady = ttsStatus == ArabicTtsStatus.READY_ARABIC
 
@@ -810,17 +812,17 @@ internal fun AlertsVoiceSection(
             },
             badge = if (ttsReady) strings.statusEnabled else strings.statusOff,
             icon = Icons.Filled.RecordVoiceOver,
-            accentColor = if (ttsReady) CockpitColors.StatusGood else CockpitColors.StatusWarning,
+            accentColor = if (ttsReady) semantic.good else semantic.warning,
             sectionKey = "alert-voice-engine"
         ) {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
                     .clip(MaterialTheme.shapes.small)
-                    .background((if (ttsReady) CockpitColors.StatusGood else CockpitColors.StatusWarning).copy(alpha = 0.14f))
+                    .background((if (ttsReady) semantic.good else semantic.warning).copy(alpha = 0.14f))
                     .border(
                         1.dp,
-                        (if (ttsReady) CockpitColors.StatusGood else CockpitColors.StatusWarning).copy(alpha = 0.45f),
+                        (if (ttsReady) semantic.good else semantic.warning).copy(alpha = 0.45f),
                         MaterialTheme.shapes.small
                     )
                     .padding(horizontal = 10.dp, vertical = 8.dp),
@@ -830,7 +832,7 @@ internal fun AlertsVoiceSection(
                 Text(
                     text = if (ttsReady) strings.ttsReadyArabic else strings.ttsFallbackOnly,
                     style = MaterialTheme.typography.bodyMedium,
-                    color = if (ttsReady) CockpitColors.StatusGood else CockpitColors.StatusWarning,
+                    color = if (ttsReady) semantic.good else semantic.warning,
                     fontWeight = FontWeight.SemiBold,
                     modifier = Modifier.weight(1f)
                 )
@@ -1078,7 +1080,7 @@ internal fun AlertsVoiceSection(
             subtitle = strings.dangerAlertsDesc,
             badge = if (settings.dangerAlertsEnabled) strings.statusEnabled else strings.statusOff,
             icon = Icons.Filled.Warning,
-            accentColor = CockpitColors.StatusWarning,
+            accentColor = semantic.warning,
             sectionKey = "alert-danger-monitor"
         ) {
             CockpitSwitchRow(
@@ -1089,7 +1091,7 @@ internal fun AlertsVoiceSection(
                 },
                 checked = settings.dangerAlertsEnabled,
                 onCheckedChange = { v -> onUpdateSettings { it.copy(dangerAlertsEnabled = v) } },
-                accentColor = CockpitColors.StatusWarning
+                accentColor = semantic.warning
             )
             if (settings.dangerAlertsEnabled) {
                 SettingsItemDivider()
@@ -1097,19 +1099,19 @@ internal fun AlertsVoiceSection(
                     label = strings.dangerDoorMovingLabel,
                     checked = settings.dangerDoorWhileMovingEnabled,
                     onCheckedChange = { v -> onUpdateSettings { it.copy(dangerDoorWhileMovingEnabled = v) } },
-                    accentColor = CockpitColors.StatusWarning
+                    accentColor = semantic.warning
                 )
                 CockpitSwitchRow(
                     label = strings.dangerSeatbeltMovingLabel,
                     checked = settings.dangerSeatbeltWhileMovingEnabled,
                     onCheckedChange = { v -> onUpdateSettings { it.copy(dangerSeatbeltWhileMovingEnabled = v) } },
-                    accentColor = CockpitColors.StatusWarning
+                    accentColor = semantic.warning
                 )
                 CockpitSwitchRow(
                     label = strings.dangerHandbrakeMovingLabel,
                     checked = settings.dangerHandbrakeWhileMovingEnabled,
                     onCheckedChange = { v -> onUpdateSettings { it.copy(dangerHandbrakeWhileMovingEnabled = v) } },
-                    accentColor = CockpitColors.StatusWarning
+                    accentColor = semantic.warning
                 )
                 CockpitModernSlider(
                     label = strings.dangerCooldownLabel,
@@ -1117,7 +1119,7 @@ internal fun AlertsVoiceSection(
                     value = settings.dangerRepeatCooldownSec.coerceIn(4, 60).toFloat(),
                     onValueChange = { v -> onUpdateSettings { it.copy(dangerRepeatCooldownSec = v.toInt().coerceIn(4, 60)) } },
                     valueRange = 4f..60f,
-                    accentColor = CockpitColors.StatusWarning
+                    accentColor = semantic.warning
                 )
             }
         }

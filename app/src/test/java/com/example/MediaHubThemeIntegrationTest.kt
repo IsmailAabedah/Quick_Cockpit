@@ -163,6 +163,21 @@ class MediaHubThemeIntegrationTest {
                 .fetchSemanticsNode().boundsInRoot
             val radioTabBounds = composeTestRule.onNodeWithTag("media_tab_radio")
                 .fetchSemanticsNode().boundsInRoot
+            val usbTabBounds = composeTestRule.onNodeWithTag("media_tab_usb")
+                .fetchSemanticsNode().boundsInRoot
+            val btTabBounds = composeTestRule.onNodeWithTag("media_tab_bt")
+                .fetchSemanticsNode().boundsInRoot
+            val auxTabBounds = composeTestRule.onNodeWithTag("media_tab_aux")
+                .fetchSemanticsNode().boundsInRoot
+            val videoTabBounds = composeTestRule.onNodeWithTag("media_tab_video")
+                .fetchSemanticsNode().boundsInRoot
+            val allTabBounds = listOf(
+                "radio" to radioTabBounds,
+                "usb" to usbTabBounds,
+                "bt" to btTabBounds,
+                "aux" to auxTabBounds,
+                "video" to videoTabBounds
+            )
             assertEquals("Tabs must share the toolbar row for $palette", toolbarBounds.top, tabsBounds.top, 1f)
             assertEquals("Audio must share the toolbar row for $palette", toolbarBounds.top, audioBounds.top, 1f)
             assertEquals("Phone link must share the toolbar row for $palette", toolbarBounds.top, phoneBounds.top, 1f)
@@ -170,14 +185,50 @@ class MediaHubThemeIntegrationTest {
                 "The enlarged source toolbar should be about 60dp or taller for $palette",
                 toolbarBounds.height >= with(composeTestRule.density) { 60.dp.toPx() }
             )
-            assertTrue(
-                "Source tabs should use the enlarged tab controls for $palette; measured=${radioTabBounds.height}px",
-                radioTabBounds.height >= with(composeTestRule.density) { 58.dp.toPx() }
-            )
+            allTabBounds.forEach { (tabName, bounds) ->
+                assertTrue(
+                    "Source tab '$tabName' height (${bounds.height}px) must be at least Audio (${audioBounds.height}px) and Phone (${phoneBounds.height}px) for $palette",
+                    bounds.height >= audioBounds.height - 1f &&
+                        bounds.height >= phoneBounds.height - 1f
+                )
+            }
             assertTrue("Audio action should fill the enlarged toolbar for $palette", audioBounds.height >= with(composeTestRule.density) { 60.dp.toPx() })
             assertTrue("Phone action should fill the enlarged toolbar for $palette", phoneBounds.height >= with(composeTestRule.density) { 60.dp.toPx() })
             assertTrue("Phone link belongs at the far-left end for $palette", phoneBounds.left < audioBounds.left)
             assertTrue("Source tabs remain to the right of toolbar actions for $palette", tabsBounds.left > audioBounds.right)
+
+            val decreaseBtnBounds = composeTestRule.onNodeWithTag("radio_tune_decrease_button")
+                .fetchSemanticsNode().boundsInRoot
+            val decreaseLabelBounds = composeTestRule.onNodeWithTag("radio_tune_decrease_label", useUnmergedTree = true)
+                .fetchSemanticsNode().boundsInRoot
+            val increaseBtnBounds = composeTestRule.onNodeWithTag("radio_tune_increase_button")
+                .fetchSemanticsNode().boundsInRoot
+            val increaseLabelBounds = composeTestRule.onNodeWithTag("radio_tune_increase_label", useUnmergedTree = true)
+                .fetchSemanticsNode().boundsInRoot
+            assertEquals(
+                "-0.1 label must be centered horizontally inside its box for $palette",
+                (decreaseBtnBounds.left + decreaseBtnBounds.right) / 2f,
+                (decreaseLabelBounds.left + decreaseLabelBounds.right) / 2f,
+                1.5f
+            )
+            assertEquals(
+                "-0.1 label must be centered vertically inside its box for $palette",
+                (decreaseBtnBounds.top + decreaseBtnBounds.bottom) / 2f,
+                (decreaseLabelBounds.top + decreaseLabelBounds.bottom) / 2f,
+                1.5f
+            )
+            assertEquals(
+                "+0.1 label must be centered horizontally inside its box for $palette",
+                (increaseBtnBounds.left + increaseBtnBounds.right) / 2f,
+                (increaseLabelBounds.left + increaseLabelBounds.right) / 2f,
+                1.5f
+            )
+            assertEquals(
+                "+0.1 label must be centered vertically inside its box for $palette",
+                (increaseBtnBounds.top + increaseBtnBounds.bottom) / 2f,
+                (increaseLabelBounds.top + increaseLabelBounds.bottom) / 2f,
+                1.5f
+            )
 
             composeTestRule.onNodeWithTag("radio_tune_increase_button").performClick()
             assertEquals(
@@ -328,6 +379,18 @@ class MediaHubThemeIntegrationTest {
                 "The ultra-compact toolbar must retain a usable minimum height for $palette",
                 toolbarBounds.height >= with(composeTestRule.density) { 38.dp.toPx() }
             )
+            val compressedAudioBounds = composeTestRule.onNodeWithTag("media_audio_open_button")
+                .fetchSemanticsNode().boundsInRoot
+            val compressedPhoneBounds = composeTestRule.onNodeWithTag("media_phone_link_button")
+                .fetchSemanticsNode().boundsInRoot
+            listOf("media_tab_radio", "media_tab_usb", "media_tab_bt", "media_tab_aux", "media_tab_video").forEach { tag ->
+                val tabBounds = composeTestRule.onNodeWithTag(tag).fetchSemanticsNode().boundsInRoot
+                assertTrue(
+                    "Compressed tab $tag height (${tabBounds.height}px) must stay at least as tall as left toolbar buttons for $palette",
+                    tabBounds.height >= compressedAudioBounds.height - 1f &&
+                        tabBounds.height >= compressedPhoneBounds.height - 1f
+                )
+            }
             composeTestRule.onNodeWithTag("media_tab_video").assertIsDisplayed()
             composeTestRule.onNodeWithTag("media_audio_open_button").assertIsDisplayed()
             composeTestRule.onNodeWithTag("media_phone_link_button").assertIsDisplayed()
@@ -426,6 +489,15 @@ class MediaHubThemeIntegrationTest {
         assertEquals("Video status text must be centered vertically inside its own badge for $palette", (playerStatusBadge.top + playerStatusBadge.bottom) / 2f, (playerStatusLabel.top + playerStatusLabel.bottom) / 2f, 1f)
         assertEquals("Gallery status text must be centered horizontally inside its own badge for $palette", (galleryStatusBadge.left + galleryStatusBadge.right) / 2f, (galleryStatusLabel.left + galleryStatusLabel.right) / 2f, 1f)
         assertEquals("Gallery status text must be centered vertically inside its own badge for $palette", (galleryStatusBadge.top + galleryStatusBadge.bottom) / 2f, (galleryStatusLabel.top + galleryStatusLabel.bottom) / 2f, 1f)
+        val badgeMaxExtraPaddingPx = with(composeTestRule.density) { 32.dp.toPx() }
+        assertTrue(
+            "Video status badge must fit snugly around its label instead of stretching wide for $palette",
+            playerStatusBadge.width - playerStatusLabel.width <= badgeMaxExtraPaddingPx
+        )
+        assertTrue(
+            "Gallery status badge must fit snugly around its label instead of stretching wide for $palette",
+            galleryStatusBadge.width - galleryStatusLabel.width <= badgeMaxExtraPaddingPx
+        )
         assertTrue("Video status badge must remain inside its status slot for $palette", playerStatusBadge.left >= playerStatus.left - 1f && playerStatusBadge.right <= playerStatus.right + 1f)
         assertTrue("Gallery status badge must remain inside its status slot for $palette", galleryStatusBadge.left >= galleryStatus.left - 1f && galleryStatusBadge.right <= galleryStatus.right + 1f)
         assertEquals("Open-player and open-gallery buttons must align for $palette", playerButton.top, galleryButton.top, 1f)

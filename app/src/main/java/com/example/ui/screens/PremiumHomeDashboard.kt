@@ -80,7 +80,7 @@ import com.example.ui.components.MediaCard
 import com.example.ui.components.QuickSpriteVehicleViewport
 import com.example.ui.components.hasLowOrAlertTire
 import com.example.ui.strings.CockpitStrings
-import com.example.ui.theme.CockpitColors
+import com.example.ui.theme.LocalCockpitSemanticColors
 import com.example.ui.theme.DigitalSpeedFontFamily
 import com.example.ui.theme.CockpitDesignProfile
 import com.example.ui.theme.LocalCockpitThemeSpec
@@ -595,11 +595,12 @@ private fun VehicleHomeTile(
     val diagnostics = remember(context) {
         (context.applicationContext as? com.example.QuickCockpitApplication)?.diagnostics
     }
+    val semantic = LocalCockpitSemanticColors.current
     val hasTpmsAlert = vehicle.tpms.hasLowOrAlertTire()
     val profile = LocalCockpitThemeSpec.current.designProfile
     CockpitGlassCard(
         modifier = modifier.testTag("dashboard_vehicle_tile"),
-        accentColor = if (hasTpmsAlert) CockpitColors.StatusCritical else MaterialTheme.colorScheme.primary,
+        accentColor = if (hasTpmsAlert) semantic.critical else MaterialTheme.colorScheme.primary,
         highlighted = hasTpmsAlert,
         contentPadding = when (profile) {
             CockpitDesignProfile.MIDNIGHT_LUXURY -> 6.dp
@@ -645,9 +646,9 @@ private fun VehicleHomeTile(
                     else -> "—"
                 },
                     badgeColor = when (vehicle.engineRunning.value) {
-                        com.example.model.EngineRunningState.RUNNING -> CockpitColors.StatusGood
-                        com.example.model.EngineRunningState.STOPPED -> CockpitColors.StatusMuted
-                        else -> CockpitColors.StatusWarning
+                        com.example.model.EngineRunningState.RUNNING -> semantic.good
+                        com.example.model.EngineRunningState.STOPPED -> semantic.muted
+                        else -> semantic.warning
                     }
                 )
             }
@@ -679,6 +680,7 @@ private fun NavigationHomeTile(
     onNavigate: (CockpitRoute) -> Unit,
     modifier: Modifier
 ) {
+    val semantic = LocalCockpitSemanticColors.current
     val icon = remember(preferredNavApp?.packageName, preferredNavApp?.activityName) {
         preferredNavApp?.let { loadAppIcon(it.packageName, it.activityName) }
     }
@@ -702,7 +704,7 @@ private fun NavigationHomeTile(
             CockpitSectionHeader(
                 title = title,
                 badge = if (connectivity.gpsHasFix) "GPS FIX" else if (connectivity.gpsEnabled) "GPS…" else "GPS OFF",
-                badgeColor = if (connectivity.gpsHasFix) CockpitColors.StatusGood else CockpitColors.StatusWarning
+                badgeColor = if (connectivity.gpsHasFix) semantic.good else semantic.warning
             )
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -786,15 +788,16 @@ private fun SensorsHomeTile(
     onNavigate: (CockpitRoute) -> Unit,
     modifier: Modifier
 ) {
+    val semantic = LocalCockpitSemanticColors.current
     val doorStatus = when {
         vehicle.doors.anyOpenIncludingTrunk -> strings.doorOpenAlert
         vehicle.doors.status == SignalStatus.LIVE -> strings.doorsAllClosed
         else -> strings.unavailable
     }
     val doorColor = when {
-        vehicle.doors.anyOpenIncludingTrunk -> CockpitColors.StatusWarning
-        vehicle.doors.status == SignalStatus.LIVE -> CockpitColors.StatusGood
-        else -> CockpitColors.StatusMuted
+        vehicle.doors.anyOpenIncludingTrunk -> semantic.warning
+        vehicle.doors.status == SignalStatus.LIVE -> semantic.good
+        else -> semantic.muted
     }
     val beltStatus = when (vehicle.driverSeatbelt.value) {
         SeatbeltState.BUCKLED -> strings.seatbeltBuckled
@@ -802,9 +805,9 @@ private fun SensorsHomeTile(
         else -> strings.unavailable
     }
     val beltColor = when (vehicle.driverSeatbelt.value) {
-        SeatbeltState.BUCKLED -> CockpitColors.StatusGood
-        SeatbeltState.UNBUCKLED -> CockpitColors.StatusCritical
-        else -> CockpitColors.StatusMuted
+        SeatbeltState.BUCKLED -> semantic.good
+        SeatbeltState.UNBUCKLED -> semantic.critical
+        else -> semantic.muted
     }
     val tpmsAlert = vehicle.tpms.hasLowOrAlertTire()
     val tpmsText = when {
@@ -819,9 +822,9 @@ private fun SensorsHomeTile(
         else -> strings.tpmsNotReady
     }
     val tpmsColor = when {
-        tpmsAlert -> CockpitColors.StatusCritical
-        vehicle.tpms.wheels.all { it.isReady && it.pressureBar != null && it.status == SignalStatus.LIVE } -> CockpitColors.StatusGood
-        else -> CockpitColors.StatusMuted
+        tpmsAlert -> semantic.critical
+        vehicle.tpms.wheels.all { it.isReady && it.pressureBar != null && it.status == SignalStatus.LIVE } -> semantic.good
+        else -> semantic.muted
     }
 
     CockpitGlassCard(
@@ -841,7 +844,7 @@ private fun SensorsHomeTile(
                     AppLanguage.EN -> "LIVE SENSORS"
                 },
                 badge = if (tpmsAlert) "!" else null,
-                badgeColor = if (tpmsAlert) CockpitColors.StatusCritical else MaterialTheme.colorScheme.primary
+                badgeColor = if (tpmsAlert) semantic.critical else MaterialTheme.colorScheme.primary
             )
             SensorStatusRow(
                 icon = {
@@ -1105,6 +1108,7 @@ private fun NavigationTripHomeTile(
                     modifier = Modifier.fillMaxSize().testTag("dashboard_nav_trip_tile"),
                     verticalArrangement = Arrangement.SpaceBetween
                 ) {
+                    val semantic = LocalCockpitSemanticColors.current
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -1118,7 +1122,7 @@ private fun NavigationTripHomeTile(
                                 AppLanguage.EN -> "NAVIGATION & TRIP"
                             },
                             badge = navigationGpsStatusLabel(settings.language, connectivity),
-                            badgeColor = if (connectivity.gpsHasFix) CockpitColors.StatusGood else CockpitColors.StatusWarning
+                            badgeColor = if (connectivity.gpsHasFix) semantic.good else semantic.warning
                         )
                         Row(
                             modifier = Modifier
@@ -1205,7 +1209,7 @@ private fun NavigationTripHomeTile(
                                         AppLanguage.FA -> "تنظیمات مسیریابی"
                                         AppLanguage.EN -> "Navigation settings"
                                     },
-                                    tint = if (connectivity.gpsHasFix) CockpitColors.StatusGood else CockpitColors.StatusWarning,
+                                    tint = if (connectivity.gpsHasFix) semantic.good else semantic.warning,
                                     modifier = Modifier.size(if (compact) 18.dp else 20.dp).testTag("dashboard_nav_settings_icon")
                                 )
                             }
@@ -1328,6 +1332,7 @@ private fun UltraCompactNavigationTripContent(
     onLaunchNav: () -> Unit,
     onNavigate: (CockpitRoute) -> Unit
 ) {
+    val semantic = LocalCockpitSemanticColors.current
     val profile = LocalCockpitThemeSpec.current.designProfile
     Column(
         modifier = Modifier.fillMaxSize().testTag("dashboard_nav_trip_tile"),
@@ -1365,7 +1370,7 @@ private fun UltraCompactNavigationTripContent(
                     fontSize = 9.sp,
                     lineHeight = 11.sp,
                     fontWeight = FontWeight.Bold,
-                    color = if (connectivity.gpsHasFix) CockpitColors.StatusGood else CockpitColors.StatusWarning,
+                    color = if (connectivity.gpsHasFix) semantic.good else semantic.warning,
                     maxLines = 1,
                     softWrap = false
                 )
@@ -1452,7 +1457,7 @@ private fun UltraCompactNavigationTripContent(
                             AppLanguage.FA -> "تنظیمات مسیریابی"
                             AppLanguage.EN -> "Navigation settings"
                         },
-                        tint = if (connectivity.gpsHasFix) CockpitColors.StatusGood else CockpitColors.StatusWarning,
+                        tint = if (connectivity.gpsHasFix) semantic.good else semantic.warning,
                         modifier = Modifier.size(16.dp).testTag("dashboard_nav_settings_icon")
                     )
                 }

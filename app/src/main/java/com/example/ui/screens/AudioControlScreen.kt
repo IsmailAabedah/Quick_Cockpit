@@ -59,7 +59,7 @@ import com.example.ui.components.CockpitModeTile
 import com.example.ui.components.CockpitModernSlider
 import com.example.ui.components.CockpitSwitchRow
 import com.example.ui.components.SettingsItemDivider
-import com.example.ui.theme.CockpitColors
+import com.example.ui.theme.LocalCockpitSemanticColors
 
 @Composable
 internal fun AudioControlScreen(
@@ -73,6 +73,7 @@ internal fun AudioControlScreen(
     onOpenFactoryEq: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val semantic = LocalCockpitSemanticColors.current
     val lang = settings.language
     val primary = MaterialTheme.colorScheme.primary
     val connected = mcuAudio.isMcuReachable
@@ -205,7 +206,7 @@ internal fun AudioControlScreen(
                     Text(
                         text = statusLabel,
                         style = MaterialTheme.typography.labelSmall,
-                        color = if (connected) CockpitColors.StatusGood else CockpitColors.StatusWarning,
+                        color = if (connected) semantic.good else semantic.warning,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
@@ -334,13 +335,13 @@ internal fun AudioControlScreen(
                 modifier = Modifier
                     .fillMaxWidth()
                     .clip(MaterialTheme.shapes.small)
-                    .background(CockpitColors.StatusWarning.copy(alpha = 0.10f))
-                    .border(1.dp, CockpitColors.StatusWarning.copy(alpha = 0.35f), MaterialTheme.shapes.small)
+                    .background(semantic.warning.copy(alpha = 0.10f))
+                    .border(1.dp, semantic.warning.copy(alpha = 0.35f), MaterialTheme.shapes.small)
                     .padding(horizontal = 10.dp, vertical = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                Icon(Icons.Filled.GraphicEq, contentDescription = null, tint = CockpitColors.StatusWarning, modifier = Modifier.size(17.dp))
+                Icon(Icons.Filled.GraphicEq, contentDescription = null, tint = semantic.warning, modifier = Modifier.size(17.dp))
                 Text(
                     text = unavailableHint,
                     style = MaterialTheme.typography.labelSmall,

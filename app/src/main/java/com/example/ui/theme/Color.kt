@@ -68,10 +68,24 @@ object CockpitColors {
     val EmeraldAccent = Color(0xFFB7E7D7)
     val EmeraldBorder = Color(0xFF28574A)
 
-    // Semantic statuses stay consistent regardless of the selected visual theme.
-    val StatusGood = Color(0xFF36C98A)
-    val StatusWarning = Color(0xFFF1B84B)
-    val StatusCritical = Color(0xFFEF5D63)
-    val StatusInfo = Color(0xFF62C7E8)
-    val StatusMuted = Color(0xFF8192A4)
+    // Dark-mode semantic statuses (vivid, crisp, high-contrast on deep cockpit surfaces).
+    val StatusGoodDark = Color(0xFF26C26A)
+    val StatusWarningDark = Color(0xFFFA8619)
+    val StatusCriticalDark = Color(0xFFEF5D63)
+    val StatusInfoDark = Color(0xFF4CC3F7)
+    val StatusMutedDark = Color(0xFF8C9EB0)
+
+    // Light-mode semantic statuses (deep, saturated pigments for WCAG AA+ readability on bright surfaces).
+    val StatusGoodLight = Color(0xFF0E743D)
+    val StatusWarningLight = Color(0xFFAB3F00)
+    val StatusCriticalLight = Color(0xFFC62828)
+    val StatusInfoLight = Color(0xFF0369A1)
+    val StatusMutedLight = Color(0xFF526373)
+
+    // Non-Compose fallback aliases preserve crisp dark-cockpit tones; Compose UI uses LocalCockpitSemanticColors.
+    val StatusGood = StatusGoodDark
+    val StatusWarning = StatusWarningDark
+    val StatusCritical = StatusCriticalDark
+    val StatusInfo = StatusInfoDark
+    val StatusMuted = StatusMutedDark
 }

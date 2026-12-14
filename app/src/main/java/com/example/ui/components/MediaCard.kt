@@ -66,7 +66,7 @@ import androidx.compose.ui.unit.sp
 import com.example.model.MediaSourceType
 import com.example.model.MediaState
 import com.example.ui.strings.CockpitStrings
-import com.example.ui.theme.CockpitColors
+import com.example.ui.theme.LocalCockpitSemanticColors
 
 @Composable
 fun MediaCard(
@@ -81,6 +81,7 @@ fun MediaCard(
     onStop: (() -> Unit)? = null
 ) {
     val primary = MaterialTheme.colorScheme.primary
+    val semantic = LocalCockpitSemanticColors.current
     val sources = listOf(
         Triple(MediaSourceType.RADIO, strings.mediaRadio, Icons.Filled.Radio),
         Triple(MediaSourceType.USB_MUSIC, "USB", Icons.Filled.Usb),
@@ -328,7 +329,7 @@ fun MediaCard(
                                 text = subtitle,
                                 fontSize = if (ultraCompact) 9.sp else if (compact) 10.sp else 12.sp,
                                 lineHeight = 13.sp,
-                                color = if (mediaState.isPlaying) CockpitColors.StatusGood else MaterialTheme.colorScheme.onSurfaceVariant,
+                                color = if (mediaState.isPlaying) semantic.good else MaterialTheme.colorScheme.onSurfaceVariant,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
@@ -348,7 +349,7 @@ fun MediaCard(
                                 color = if (isBluetoothMusic && mediaState.btPlaybackStateAssumed) {
                                     MaterialTheme.colorScheme.onSurfaceVariant
                                 } else {
-                                    CockpitColors.StatusGood
+                                    semantic.good
                                 },
                                 fontWeight = FontWeight.Bold,
                                 maxLines = 1
@@ -493,6 +494,7 @@ private fun MediaArtworkGlyph(
     size: androidx.compose.ui.unit.Dp
 ) {
     val primary = MaterialTheme.colorScheme.primary
+    val semantic = LocalCockpitSemanticColors.current
     Box(
         modifier = Modifier
             .size(size)
@@ -560,7 +562,7 @@ private fun MediaArtworkGlyph(
                 .padding(4.dp)
                 .size(6.dp)
                 .clip(CircleShape)
-                .background(if (isPlaying) CockpitColors.StatusGood else MaterialTheme.colorScheme.outline)
+                .background(if (isPlaying) semantic.good else MaterialTheme.colorScheme.outline)
         )
     }
 }

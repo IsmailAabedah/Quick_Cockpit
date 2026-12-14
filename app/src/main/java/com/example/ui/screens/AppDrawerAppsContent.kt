@@ -49,7 +49,7 @@ import com.example.model.AppInfo
 import com.example.ui.components.CockpitGlassCard
 import com.example.ui.strings.AppDrawerLabels
 import com.example.ui.strings.CockpitStrings
-import com.example.ui.theme.CockpitColors
+import com.example.ui.theme.LocalCockpitSemanticColors
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -136,6 +136,7 @@ private fun AppDrawerGrid(
     onOpenOptions: (AppInfo) -> Unit,
     modifier: Modifier
 ) {
+    val semantic = LocalCockpitSemanticColors.current
     LazyVerticalGrid(
         columns = GridCells.Adaptive(minSize = 92.dp),
         modifier = modifier.testTag("app_grid"),
@@ -177,7 +178,7 @@ private fun AppDrawerGrid(
                         Icon(
                             imageVector = Icons.Filled.Star,
                             contentDescription = strings.favoriteToggle,
-                            tint = CockpitColors.StatusWarning,
+                            tint = semantic.warning,
                             modifier = Modifier
                                 .align(Alignment.TopEnd)
                                 .size(14.dp)
@@ -208,6 +209,7 @@ private fun AppDrawerList(
     onOpenOptions: (AppInfo) -> Unit,
     modifier: Modifier
 ) {
+    val semantic = LocalCockpitSemanticColors.current
     LazyColumn(modifier = modifier, verticalArrangement = Arrangement.spacedBy(1.dp)) {
         items(apps, key = { "${it.packageName}/${it.activityName}" }) { app ->
             val iconBmp by produceState<Bitmap?>(null, app.packageName, app.activityName) {
@@ -260,7 +262,7 @@ private fun AppDrawerList(
                         Icon(
                             if (app.isFavorite) Icons.Filled.Star else Icons.Outlined.StarBorder,
                             contentDescription = strings.favoriteToggle,
-                            tint = if (app.isFavorite) CockpitColors.StatusWarning
+                            tint = if (app.isFavorite) semantic.warning
                             else MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }

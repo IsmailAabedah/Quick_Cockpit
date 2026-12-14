@@ -46,7 +46,7 @@ import com.example.model.DoorOpenState
 import com.example.model.SeatbeltState
 import com.example.model.SignalStatus
 import com.example.model.VehicleState
-import com.example.ui.theme.CockpitColors
+import com.example.ui.theme.LocalCockpitSemanticColors
 import com.example.ui.theme.LocalCockpitThemeSpec
 import com.example.vehicle.DiagnosticCenter
 import com.example.vehicle.sprite.FloorLightingGlow
@@ -239,6 +239,7 @@ private fun VehicleViewportHudOverlay(
     showSensorSummary: Boolean,
     modifier: Modifier = Modifier
 ) {
+    val semantic = LocalCockpitSemanticColors.current
     val lights = vehicleState.lights
     val doors = vehicleState.doors
     val brakeOn = lights.brakeLamp || vehicleState.brakePedalPressed.value == true
@@ -287,8 +288,8 @@ private fun VehicleViewportHudOverlay(
                         AppLanguage.EN -> "FOG"
                         AppLanguage.FA -> "مه‌شکن"
                     },
-                    bg = Color(0xFFD97706).copy(alpha = 0.88f),
-                    fg = Color.White
+                    bg = semantic.warning.copy(alpha = 0.90f),
+                    fg = semantic.onWarning
                 )
             }
 
@@ -299,22 +300,22 @@ private fun VehicleViewportHudOverlay(
                         AppLanguage.EN -> "HAZARD ◄►"
                         AppLanguage.FA -> "فلاشر ◄►"
                     },
-                    bg = CockpitColors.StatusWarning.copy(alpha = (0.35f + 0.6f * blinkAlpha).coerceIn(0f, 1f)),
-                    fg = Color.Black
+                    bg = semantic.warning.copy(alpha = (0.35f + 0.6f * blinkAlpha).coerceIn(0f, 1f)),
+                    fg = semantic.onWarning
                 )
             } else {
                 if (leftInd) {
                     HudPill(
                         text = "◄",
-                        bg = CockpitColors.StatusWarning.copy(alpha = (0.35f + 0.6f * blinkAlpha).coerceIn(0f, 1f)),
-                        fg = Color.Black
+                        bg = semantic.warning.copy(alpha = (0.35f + 0.6f * blinkAlpha).coerceIn(0f, 1f)),
+                        fg = semantic.onWarning
                     )
                 }
                 if (rightInd) {
                     HudPill(
                         text = "►",
-                        bg = CockpitColors.StatusWarning.copy(alpha = (0.35f + 0.6f * blinkAlpha).coerceIn(0f, 1f)),
-                        fg = Color.Black
+                        bg = semantic.warning.copy(alpha = (0.35f + 0.6f * blinkAlpha).coerceIn(0f, 1f)),
+                        fg = semantic.onWarning
                     )
                 }
             }
@@ -326,8 +327,8 @@ private fun VehicleViewportHudOverlay(
                         AppLanguage.EN -> "BRAKE"
                         AppLanguage.FA -> "ترمز"
                     },
-                    bg = CockpitColors.StatusCritical.copy(alpha = 0.88f),
-                    fg = Color.White
+                    bg = semantic.critical.copy(alpha = 0.88f),
+                    fg = semantic.onCritical
                 )
             }
 
@@ -341,24 +342,24 @@ private fun VehicleViewportHudOverlay(
         }
 
         if (showSensorSummary) {
-            val doorsColor = when {
-                doors.anyOpenIncludingTrunk -> CockpitColors.StatusWarning
-                doors.status == SignalStatus.LIVE -> CockpitColors.StatusGood
-                else -> CockpitColors.StatusMuted
+            val (doorsColor, doorsFg) = when {
+                doors.anyOpenIncludingTrunk -> semantic.warning to semantic.onWarning
+                doors.status == SignalStatus.LIVE -> semantic.good to semantic.onGood
+                else -> semantic.muted to Color.White
             }
-            val beltColor = when (vehicleState.driverSeatbelt.value) {
-                SeatbeltState.BUCKLED -> CockpitColors.StatusGood
-                SeatbeltState.UNBUCKLED -> CockpitColors.StatusCritical
-                else -> CockpitColors.StatusMuted
+            val (beltColor, beltFg) = when (vehicleState.driverSeatbelt.value) {
+                SeatbeltState.BUCKLED -> semantic.good to semantic.onGood
+                SeatbeltState.UNBUCKLED -> semantic.critical to semantic.onCritical
+                else -> semantic.muted to Color.White
             }
             val tyresAlert = vehicleState.tpms.hasLowOrAlertTire()
             val tyresReady = vehicleState.tpms.wheels.all {
                 it.isReady && it.pressureBar != null && it.status == SignalStatus.LIVE
             }
-            val tyresColor = when {
-                tyresAlert -> CockpitColors.StatusCritical
-                tyresReady -> CockpitColors.StatusGood
-                else -> CockpitColors.StatusMuted
+            val (tyresColor, tyresFg) = when {
+                tyresAlert -> semantic.critical to semantic.onCritical
+                tyresReady -> semantic.good to semantic.onGood
+                else -> semantic.muted to Color.White
             }
             FlowRow(
                 modifier = Modifier.align(Alignment.TopEnd),
@@ -371,8 +372,8 @@ private fun VehicleViewportHudOverlay(
                         AppLanguage.EN -> if (doors.anyOpenIncludingTrunk) "Doors: open" else if (doors.status == SignalStatus.LIVE) "Doors: closed" else "Doors: —"
                         AppLanguage.FA -> if (doors.anyOpenIncludingTrunk) "درها: باز" else if (doors.status == SignalStatus.LIVE) "درها: بسته" else "درها: —"
                     },
-                    bg = doorsColor.copy(alpha = 0.88f),
-                    fg = Color.White
+                    bg = doorsColor.copy(alpha = 0.90f),
+                    fg = doorsFg
                 )
                 HudPill(
                     text = when (language) {
@@ -392,8 +393,8 @@ private fun VehicleViewportHudOverlay(
                             else -> "کمربند: —"
                         }
                     },
-                    bg = beltColor.copy(alpha = 0.88f),
-                    fg = Color.White
+                    bg = beltColor.copy(alpha = 0.90f),
+                    fg = beltFg
                 )
                 HudPill(
                     text = when (language) {
@@ -413,8 +414,8 @@ private fun VehicleViewportHudOverlay(
                             else -> "تایرها: —"
                         }
                     },
-                    bg = tyresColor.copy(alpha = 0.90f),
-                    fg = Color.White,
+                    bg = tyresColor.copy(alpha = 0.92f),
+                    fg = tyresFg,
                     modifier = if (tyresAlert) Modifier.testTag("dashboard_tpms_alert") else Modifier
                 )
             }
@@ -440,8 +441,8 @@ private fun VehicleViewportHudOverlay(
             }
             HudPill(
                 text = openLabels.joinToString(" • "),
-                bg = CockpitColors.StatusWarning.copy(alpha = 0.90f),
-                fg = Color(0xFF111827),
+                bg = semantic.warning.copy(alpha = 0.92f),
+                fg = semantic.onWarning,
                 modifier = Modifier.align(Alignment.BottomStart).testTag("vehicle_hud_open_doors_pill")
             )
         }

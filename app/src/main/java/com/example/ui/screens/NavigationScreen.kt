@@ -80,7 +80,7 @@ import com.example.ui.components.CockpitStatusPill
 import com.example.ui.components.LocalCockpitMetrics
 import com.example.ui.strings.CockpitStrings
 import com.example.ui.strings.NavigationUiStrings
-import com.example.ui.theme.CockpitColors
+import com.example.ui.theme.LocalCockpitSemanticColors
 import com.example.ui.theme.NumeralFormatter
 import java.util.Locale
 import kotlin.math.roundToInt
@@ -106,6 +106,7 @@ fun NavigationScreen(
     onDeleteSavedDestination: (String) -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val semantic = LocalCockpitSemanticColors.current
     val metrics = LocalCockpitMetrics.current
     val compact = metrics.isCompactHeadUnit
     val ui = NavigationUiStrings.forLanguage(settings.language)
@@ -113,9 +114,9 @@ fun NavigationScreen(
     val locationReady = hasGpsPermission && connectivity.gpsHasFix &&
         connectivity.gpsLatitude != null && connectivity.gpsLongitude != null
     val gpsColor = when {
-        locationReady -> CockpitColors.StatusGood
-        !hasGpsPermission || connectivity.gpsEnabled -> CockpitColors.StatusWarning
-        else -> CockpitColors.StatusMuted
+        locationReady -> semantic.good
+        !hasGpsPermission || connectivity.gpsEnabled -> semantic.warning
+        else -> semantic.muted
     }
     val gpsStatusText = when {
         !hasGpsPermission -> ui.locationPermissionNeeded
@@ -467,7 +468,7 @@ fun NavigationScreen(
                     )
                     CockpitStatusPill(
                         label = if (connectivity.networkAvailable) ui.onlineMode else ui.offlineMode,
-                        color = if (connectivity.networkAvailable) CockpitColors.StatusGood else CockpitColors.StatusWarning
+                        color = if (connectivity.networkAvailable) semantic.good else semantic.warning
                     )
                 }
 
@@ -611,6 +612,7 @@ private fun NavigationDirectionArrow(
     compact: Boolean,
     modifier: Modifier = Modifier
 ) {
+    val semantic = LocalCockpitSemanticColors.current
     val primary = MaterialTheme.colorScheme.primary
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
     val arrowSize = if (compact) 36.dp else 40.dp
@@ -649,7 +651,7 @@ private fun NavigationDirectionArrow(
                     .padding(5.dp)
                     .size(4.dp)
                     .clip(CircleShape)
-                    .background(CockpitColors.StatusGood)
+                    .background(semantic.good)
             )
         } else {
             Text(
@@ -670,6 +672,7 @@ private fun NavigationAppChoice(
     onClick: () -> Unit,
     compact: Boolean
 ) {
+    val semantic = LocalCockpitSemanticColors.current
     val primary = MaterialTheme.colorScheme.primary
     Row(
         modifier = Modifier
@@ -708,7 +711,7 @@ private fun NavigationAppChoice(
             overflow = TextOverflow.Ellipsis
         )
         if (selected) {
-            Icon(Icons.Filled.CheckCircle, null, tint = CockpitColors.StatusGood, modifier = Modifier.size(13.dp))
+            Icon(Icons.Filled.CheckCircle, null, tint = semantic.good, modifier = Modifier.size(13.dp))
         }
     }
 }
@@ -816,6 +819,7 @@ fun ThemeNavQuickCard(
     onOpenNavHub: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val semantic = LocalCockpitSemanticColors.current
     val metrics = LocalCockpitMetrics.current
     val compact = metrics.isCompactHeadUnit
     val primary = MaterialTheme.colorScheme.primary
@@ -823,9 +827,9 @@ fun ThemeNavQuickCard(
         preferredNavApp?.let { loadAppIcon(it.packageName, it.activityName) }
     }
     val gpsColor = when {
-        gpsHasFix -> CockpitColors.StatusGood
-        gpsEnabled -> CockpitColors.StatusWarning
-        else -> CockpitColors.StatusMuted
+        gpsHasFix -> semantic.good
+        gpsEnabled -> semantic.warning
+        else -> semantic.muted
     }
 
     Row(

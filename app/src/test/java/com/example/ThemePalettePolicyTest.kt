@@ -1,12 +1,20 @@
 package com.example
 
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import com.example.model.AVAILABLE_THEME_PALETTES
 import com.example.model.LauncherSettings
 import com.example.model.ThemePalette
 import com.example.model.toAvailableThemePalette
+import com.example.ui.theme.CockpitColors
 import com.example.ui.theme.CockpitDesignProfile
+import com.example.ui.theme.cockpitSemanticColors
 import com.example.ui.theme.resolveCockpitThemeSpec
+import kotlin.math.max
+import kotlin.math.min
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class ThemePalettePolicyTest {
@@ -78,5 +86,64 @@ class ThemePalettePolicyTest {
             ThemePalette.MIDNIGHT_LUXURY,
             spec.effectivePalette.toAvailableThemePalette()
         )
+    }
+
+    @Test
+    fun semanticWarningAndGoodColorsMeetWcagContrastAcrossDayAndNightSurfaces() {
+        val daySemantic = cockpitSemanticColors(isDaylight = true)
+        val nightSemantic = cockpitSemanticColors(isDaylight = false)
+
+        assertNotEquals(daySemantic.warning, nightSemantic.warning)
+        assertNotEquals(daySemantic.good, nightSemantic.good)
+
+        val lightSurfaces = listOf(Color.White, CockpitColors.DaySurface, CockpitColors.DaySurfaceAlt)
+        lightSurfaces.forEach { surface ->
+            assertTrue(
+                "Day warning contrast on $surface",
+                contrastRatio(daySemantic.warning, surface) >= 4.5f
+            )
+            assertTrue(
+                "Day good contrast on $surface",
+                contrastRatio(daySemantic.good, surface) >= 4.5f
+            )
+            assertTrue(
+                "Day critical contrast on $surface",
+                contrastRatio(daySemantic.critical, surface) >= 4.5f
+            )
+        }
+
+        val darkSurfaces = listOf(
+            CockpitColors.MidnightSurface,
+            CockpitColors.SportSurface,
+            CockpitColors.TitaniumSurface,
+            CockpitColors.SilverNightSurface
+        )
+        darkSurfaces.forEach { surface ->
+            assertTrue(
+                "Night warning contrast on $surface",
+                contrastRatio(nightSemantic.warning, surface) >= 5.0f
+            )
+            assertTrue(
+                "Night good contrast on $surface",
+                contrastRatio(nightSemantic.good, surface) >= 5.0f
+            )
+            assertTrue(
+                "Night critical contrast on $surface",
+                contrastRatio(nightSemantic.critical, surface) >= 4.5f
+            )
+        }
+
+        assertTrue(contrastRatio(daySemantic.onGood, daySemantic.good) >= 4.5f)
+        assertTrue(contrastRatio(daySemantic.onWarning, daySemantic.warning) >= 4.5f)
+        assertTrue(contrastRatio(daySemantic.onCritical, daySemantic.critical) >= 4.5f)
+        assertTrue(contrastRatio(nightSemantic.onGood, nightSemantic.good) >= 4.5f)
+        assertTrue(contrastRatio(nightSemantic.onWarning, nightSemantic.warning) >= 4.5f)
+        assertTrue(contrastRatio(nightSemantic.onCritical, nightSemantic.critical) >= 4.5f)
+    }
+
+    private fun contrastRatio(first: Color, second: Color): Float {
+        val l1 = first.luminance() + 0.05f
+        val l2 = second.luminance() + 0.05f
+        return max(l1, l2) / min(l1, l2)
     }
 }

@@ -65,8 +65,8 @@ import com.example.model.MediaState
 import com.example.model.NumeralStyle
 import com.example.model.VehicleState
 import com.example.ui.strings.CockpitStrings
-import com.example.ui.theme.CockpitColors
 import com.example.ui.theme.CockpitDesignProfile
+import com.example.ui.theme.LocalCockpitSemanticColors
 import com.example.ui.theme.LocalCockpitThemeSpec
 import com.example.ui.theme.DigitalSpeedFontFamily
 import com.example.ui.theme.NumeralFormatter
@@ -96,6 +96,7 @@ fun TopStatusStrip(
     var showBtMenu by remember { mutableStateOf(false) }
 
     val metrics = LocalCockpitMetrics.current
+    val semantic = LocalCockpitSemanticColors.current
     val profile = LocalCockpitThemeSpec.current.designProfile
     val stripShape = MaterialTheme.shapes.large
     val primaryColor = MaterialTheme.colorScheme.primary
@@ -296,15 +297,15 @@ fun TopStatusStrip(
                     modifier = Modifier
                         .testTag("demo_banner")
                         .clip(MaterialTheme.shapes.extraSmall)
-                        .background(CockpitColors.StatusWarning.copy(alpha = 0.20f))
-                        .border(1.dp, CockpitColors.StatusWarning.copy(alpha = 0.45f), MaterialTheme.shapes.extraSmall)
+                        .background(semantic.warning.copy(alpha = 0.20f))
+                        .border(1.dp, semantic.warning.copy(alpha = 0.45f), MaterialTheme.shapes.extraSmall)
                         .padding(horizontal = 6.dp, vertical = 2.dp)
                 ) {
                     Text(
                         text = demoTxt,
                         style = MaterialTheme.typography.labelMedium,
                         fontSize = ((if (compact) 10f else 11f) * elScale).coerceIn(8.5f, 13f).sp,
-                        color = CockpitColors.StatusWarning,
+                        color = semantic.warning,
                         fontWeight = FontWeight.Bold,
                         maxLines = 1,
                         softWrap = false
@@ -323,7 +324,7 @@ fun TopStatusStrip(
                 Icon(
                     Icons.Filled.Usb,
                     contentDescription = strings.mediaUsb,
-                    tint = CockpitColors.StatusGood,
+                    tint = semantic.good,
                     modifier = Modifier.size(smallIconSize).testTag("top_usb_icon")
                 )
             }
@@ -335,7 +336,7 @@ fun TopStatusStrip(
                             Icon(
                                 if (connectivity.wifiEnabled) Icons.Filled.Wifi else Icons.Filled.WifiOff,
                                 contentDescription = strings.wifiSettingsLabel,
-                                tint = if (connectivity.wifiConnected) CockpitColors.StatusGood else if (connectivity.wifiEnabled) MaterialTheme.colorScheme.primary else CockpitColors.StatusMuted,
+                                tint = if (connectivity.wifiConnected) semantic.good else if (connectivity.wifiEnabled) MaterialTheme.colorScheme.primary else semantic.muted,
                                 modifier = Modifier.size(iconSize).testTag("top_wifi_glyph")
                             )
                         }
@@ -380,9 +381,9 @@ fun TopStatusStrip(
                         else -> Icons.Filled.BluetoothDisabled
                     }
                     val btTint = when {
-                        btConnected -> CockpitColors.StatusGood
+                        btConnected -> semantic.good
                         btEnabled -> MaterialTheme.colorScheme.primary
-                        else -> CockpitColors.StatusMuted
+                        else -> semantic.muted
                     }
                     IconButton(onClick = { showBtMenu = true }, modifier = Modifier.size(iconBtnSize).testTag("top_bt_button")) {
                         CockpitIconContainer(

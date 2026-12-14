@@ -48,7 +48,7 @@ import com.example.data.NotificationEventEntity
 import com.example.model.AppLanguage
 import com.example.model.LauncherSettings
 import com.example.ui.strings.CockpitStrings
-import com.example.ui.theme.CockpitColors
+import com.example.ui.theme.LocalCockpitSemanticColors
 import com.example.ui.theme.NumeralFormatter
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.collect
@@ -178,6 +178,7 @@ private fun NotificationEventRow(
     strings: CockpitStrings,
     onClick: () -> Unit
 ) {
+    val semantic = LocalCockpitSemanticColors.current
     val active = event.status == "ACTIVE"
     val unread = active && !event.isRead
     val title = notificationTitle(event, language, strings)
@@ -195,7 +196,7 @@ private fun NotificationEventRow(
     val severityColor = when {
         event.source == "EXPERIMENTAL" -> MaterialTheme.colorScheme.tertiary
         event.severity == "CRITICAL" -> MaterialTheme.colorScheme.error
-        event.severity == "WARNING" -> CockpitColors.StatusWarning
+        event.severity == "WARNING" -> semantic.warning
         else -> MaterialTheme.colorScheme.primary
     }
     val leadingIcon = when {

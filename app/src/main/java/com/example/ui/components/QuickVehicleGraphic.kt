@@ -34,7 +34,8 @@ import com.example.model.AnimationIntensity
 import com.example.model.DoorOpenState
 import com.example.model.TpmsWheelState
 import com.example.model.VehicleState
-import com.example.ui.theme.CockpitColors
+import com.example.ui.theme.CockpitSemanticColors
+import com.example.ui.theme.LocalCockpitSemanticColors
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.max
@@ -113,6 +114,7 @@ fun QuickVehicleGraphic(
     } else 1.0f
 
     val accent = MaterialTheme.colorScheme.primary
+    val semantic = LocalCockpitSemanticColors.current
     val lights = vehicleState.lights
 
     Box(
@@ -335,7 +337,7 @@ fun QuickVehicleGraphic(
                     pivotZ + (dy * s + dz * c)
                 )
             }
-            val hatchBorderCol = if (trunkFrac > 0.05f) CockpitColors.StatusWarning else outlineEdge
+            val hatchBorderCol = if (trunkFrac > 0.05f) semantic.warning else outlineEdge
             // Rear glass + lower hatch lid
             addQuad(
                 rotTrunk(Vec3(-rH * 0.88f, yRoof - 0.03f, zRoofR - 0.10f)),
@@ -382,7 +384,7 @@ fun QuickVehicleGraphic(
                     Vec3(tipX, yBelt + 0.03f, tipZ),
                     Vec3(xEdge, yBelt + 0.03f, zHinge),
                     Color(0xFFF8FAFC),
-                    CockpitColors.StatusWarning,
+                    semantic.warning,
                     strokeWidth = 2.4f,
                     depthBias = 0.16f
                 )
@@ -393,7 +395,7 @@ fun QuickVehicleGraphic(
                     Vec3(tipRoofX, yRoof - 0.04f, tipZ + 0.08f),
                     Vec3(hingeRoofX, yRoof - 0.04f, zHinge - 0.06f),
                     glassTint.copy(alpha = 0.85f),
-                    CockpitColors.StatusWarning,
+                    semantic.warning,
                     strokeWidth = 2.0f,
                     depthBias = 0.17f
                 )
@@ -423,7 +425,7 @@ fun QuickVehicleGraphic(
 
             // Two-Piece Rear Taillights, Brake & Reverse Lamps
             val tailCol = when {
-                lights.brakeLamp || vehicleState.brakePedalPressed.value == true -> CockpitColors.StatusCritical
+                lights.brakeLamp || vehicleState.brakePedalPressed.value == true -> semantic.critical
                 lights.positionLamp -> Color(0xFFEF4444).copy(alpha = 0.85f)
                 else -> Color(0xFF7F1D1D)
             }
@@ -468,10 +470,10 @@ fun QuickVehicleGraphic(
             }
 
             // 4 Projected Alloy Wheels + TPMS Corner Status Rings (placed by depth on outer fenders)
-            draw3DWheel(::project, -wH - 0.06f, 0.30f, 1.21f, scale, vehicleState.tpms.fl)
-            draw3DWheel(::project, wH + 0.06f, 0.30f, 1.21f, scale, vehicleState.tpms.fr)
-            draw3DWheel(::project, -wH - 0.06f, 0.30f, -1.20f, scale, vehicleState.tpms.rl)
-            draw3DWheel(::project, wH + 0.06f, 0.30f, -1.20f, scale, vehicleState.tpms.rr)
+            draw3DWheel(::project, -wH - 0.06f, 0.30f, 1.21f, scale, vehicleState.tpms.fl, semantic)
+            draw3DWheel(::project, wH + 0.06f, 0.30f, 1.21f, scale, vehicleState.tpms.fr, semantic)
+            draw3DWheel(::project, -wH - 0.06f, 0.30f, -1.20f, scale, vehicleState.tpms.rl, semantic)
+            draw3DWheel(::project, wH + 0.06f, 0.30f, -1.20f, scale, vehicleState.tpms.rr, semantic)
 
             // Front Fog Lamps & Indicators / Hazard Glows
             if (lights.frontFog) {
@@ -485,14 +487,14 @@ fun QuickVehicleGraphic(
             if (leftActive) {
                 val lf = project(Vec3(-wH * 0.90f, yBelt - 0.10f, zF - 0.14f)).first
                 val lr = project(Vec3(-wH * 0.90f, yBelt + 0.02f, zRear + 0.06f)).first
-                drawCircle(CockpitColors.StatusWarning.copy(alpha = blinkAlpha), max(5f, scale * 0.07f), lf)
-                drawCircle(CockpitColors.StatusWarning.copy(alpha = blinkAlpha), max(5f, scale * 0.07f), lr)
+                drawCircle(semantic.warning.copy(alpha = blinkAlpha), max(5f, scale * 0.07f), lf)
+                drawCircle(semantic.warning.copy(alpha = blinkAlpha), max(5f, scale * 0.07f), lr)
             }
             if (rightActive) {
                 val rf = project(Vec3(wH * 0.90f, yBelt - 0.10f, zF - 0.14f)).first
                 val rr = project(Vec3(wH * 0.90f, yBelt + 0.02f, zRear + 0.06f)).first
-                drawCircle(CockpitColors.StatusWarning.copy(alpha = blinkAlpha), max(5f, scale * 0.07f), rf)
-                drawCircle(CockpitColors.StatusWarning.copy(alpha = blinkAlpha), max(5f, scale * 0.07f), rr)
+                drawCircle(semantic.warning.copy(alpha = blinkAlpha), max(5f, scale * 0.07f), rf)
+                drawCircle(semantic.warning.copy(alpha = blinkAlpha), max(5f, scale * 0.07f), rr)
             }
         }
     }
@@ -523,15 +525,16 @@ private fun DrawScope.draw3DWheel(
     yPos: Float,
     zPos: Float,
     scale: Float,
-    tpms: TpmsWheelState
+    tpms: TpmsWheelState,
+    semantic: CockpitSemanticColors
 ) {
     val (center, _) = project(Vec3(xPos, yPos, zPos))
     val ringColor = when {
-        tpms.sensorError || tpms.airLeakError || tpms.pressureStatus == 1 || tpms.pressureStatus == 4 -> CockpitColors.StatusCritical
-        tpms.isReady && (tpms.pressureStatus == 2 || tpms.pressureStatus == 3 || tpms.lowBattery || tpms.tempStatus >= 3) -> CockpitColors.StatusWarning
-        tpms.isReady -> CockpitColors.StatusGood
-        tpms.isCached && tpms.pressureBar != null -> CockpitColors.StatusWarning.copy(alpha = 0.78f)
-        else -> CockpitColors.StatusMuted
+        tpms.sensorError || tpms.airLeakError || tpms.pressureStatus == 1 || tpms.pressureStatus == 4 -> semantic.critical
+        tpms.isReady && (tpms.pressureStatus == 2 || tpms.pressureStatus == 3 || tpms.lowBattery || tpms.tempStatus >= 3) -> semantic.warning
+        tpms.isReady -> semantic.good
+        tpms.isCached && tpms.pressureBar != null -> semantic.warning.copy(alpha = 0.78f)
+        else -> semantic.muted
     }
     val w = max(12f, scale * 0.22f)
     val h = max(20f, scale * 0.36f)

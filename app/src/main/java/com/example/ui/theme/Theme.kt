@@ -40,6 +40,46 @@ data class CockpitThemeSpec(
 
 val LocalCockpitThemeSpec = staticCompositionLocalOf { CockpitThemeSpec() }
 
+@Immutable
+data class CockpitSemanticColors(
+    val good: Color,
+    val warning: Color,
+    val critical: Color,
+    val info: Color,
+    val muted: Color,
+    val onGood: Color,
+    val onWarning: Color,
+    val onCritical: Color
+)
+
+fun cockpitSemanticColors(isDaylight: Boolean): CockpitSemanticColors = if (isDaylight) {
+    CockpitSemanticColors(
+        good = CockpitColors.StatusGoodLight,
+        warning = CockpitColors.StatusWarningLight,
+        critical = CockpitColors.StatusCriticalLight,
+        info = CockpitColors.StatusInfoLight,
+        muted = CockpitColors.StatusMutedLight,
+        onGood = Color.White,
+        onWarning = Color.White,
+        onCritical = Color.White
+    )
+} else {
+    CockpitSemanticColors(
+        good = CockpitColors.StatusGoodDark,
+        warning = CockpitColors.StatusWarningDark,
+        critical = CockpitColors.StatusCriticalDark,
+        info = CockpitColors.StatusInfoDark,
+        muted = CockpitColors.StatusMutedDark,
+        onGood = Color(0xFF041D11),
+        onWarning = Color(0xFF1F1002),
+        onCritical = Color(0xFF280507)
+    )
+}
+
+val LocalCockpitSemanticColors = staticCompositionLocalOf {
+    cockpitSemanticColors(isDaylight = false)
+}
+
 
 enum class CockpitCardGradientAxis { VERTICAL, HORIZONTAL }
 
@@ -338,10 +378,11 @@ fun QuickCockpitTheme(
     // AUTO may switch only the light/dark variant, never the selected palette itself.
     val themeSpec = resolveCockpitThemeSpec(settings, hourOfDay)
 
+    val semanticColors = cockpitSemanticColors(themeSpec.isDaylight)
     val colorScheme: ColorScheme = if (themeSpec.isDaylight) {
-        buildDaylightScheme(themeSpec.effectivePalette, settings.customAccentHex)
+        buildDaylightScheme(themeSpec.effectivePalette, settings.customAccentHex, semanticColors)
     } else {
-        buildNightScheme(themeSpec.effectivePalette, settings.customAccentHex)
+        buildNightScheme(themeSpec.effectivePalette, settings.customAccentHex, semanticColors)
     }
 
     val dir = if (settings.language == AppLanguage.EN) LayoutDirection.Ltr else LayoutDirection.Rtl
@@ -351,7 +392,8 @@ fun QuickCockpitTheme(
     CompositionLocalProvider(
         LocalLayoutDirection provides dir,
         LocalCockpitThemeSpec provides themeSpec,
-        LocalCockpitDesignTokens provides designTokens
+        LocalCockpitDesignTokens provides designTokens,
+        LocalCockpitSemanticColors provides semanticColors
     ) {
         MaterialTheme(
             colorScheme = colorScheme,
@@ -375,7 +417,11 @@ private data class DaySchemeColors(
     val containerHighest: Color
 )
 
-private fun buildDaylightScheme(palette: ThemePalette, customAccentHex: Long): ColorScheme {
+private fun buildDaylightScheme(
+    palette: ThemePalette,
+    customAccentHex: Long,
+    semanticColors: CockpitSemanticColors
+): ColorScheme {
     // Day mode has four genuinely different material families rather than a shared pale background.
     val colors = when (palette.toAvailableThemePalette()) {
         ThemePalette.MIDNIGHT_LUXURY -> DaySchemeColors(
@@ -462,7 +508,7 @@ private fun buildDaylightScheme(palette: ThemePalette, customAccentHex: Long): C
         onPrimaryContainer = colors.primary,
         secondary = colors.secondary,
         onSecondary = Color.White,
-        tertiary = CockpitColors.StatusGood,
+        tertiary = semanticColors.good,
         background = colors.background,
         onBackground = colors.onBackground,
         surface = colors.surface,
@@ -473,12 +519,16 @@ private fun buildDaylightScheme(palette: ThemePalette, customAccentHex: Long): C
         onSurfaceVariant = colors.onBackground.copy(alpha = 0.82f),
         outline = colors.outline,
         outlineVariant = colors.outlineVariant,
-        error = CockpitColors.StatusCritical,
-        onError = Color.White
+        error = semanticColors.critical,
+        onError = semanticColors.onCritical
     )
 }
 
-private fun buildNightScheme(palette: ThemePalette, customAccentHex: Long): ColorScheme {
+private fun buildNightScheme(
+    palette: ThemePalette,
+    customAccentHex: Long,
+    semanticColors: CockpitSemanticColors
+): ColorScheme {
     // Crisp high-visibility dark outline & switch container tones prevent inactive/off buttons from blending in
     val visibleSlateOutline = Color(0xFF526680)
     return when (palette.toAvailableThemePalette()) {
@@ -487,7 +537,7 @@ private fun buildNightScheme(palette: ThemePalette, customAccentHex: Long): Colo
             onPrimary = Color.White,
             secondary = CockpitColors.SportAccent,
             onSecondary = Color.Black,
-            tertiary = CockpitColors.StatusWarning,
+            tertiary = semanticColors.warning,
             background = CockpitColors.SportBg,
             onBackground = Color(0xFFF8FAFC),
             surface = CockpitColors.SportSurface,
@@ -498,14 +548,14 @@ private fun buildNightScheme(palette: ThemePalette, customAccentHex: Long): Colo
             onSurfaceVariant = Color(0xFFCBD5E1),
             outline = visibleSlateOutline,
             outlineVariant = CockpitColors.SportBorder,
-            error = CockpitColors.StatusCritical
+            error = semanticColors.critical
         )
         ThemePalette.ROYAL_SAPPHIRE -> darkColorScheme(
             primary = CockpitColors.SapphirePrimary,
             onPrimary = Color(0xFF041024),
             secondary = CockpitColors.SapphireAccent,
             onSecondary = Color.Black,
-            tertiary = CockpitColors.StatusGood,
+            tertiary = semanticColors.good,
             background = CockpitColors.SapphireBg,
             onBackground = Color(0xFFF1F5F9),
             surface = CockpitColors.SapphireSurface,
@@ -516,14 +566,14 @@ private fun buildNightScheme(palette: ThemePalette, customAccentHex: Long): Colo
             onSurfaceVariant = Color(0xFFBFDBFE),
             outline = visibleSlateOutline,
             outlineVariant = CockpitColors.SapphireBorder,
-            error = CockpitColors.StatusCritical
+            error = semanticColors.critical
         )
         ThemePalette.CHAMPAGNE_TITANIUM -> darkColorScheme(
             primary = CockpitColors.TitaniumPrimary,
             onPrimary = Color(0xFF1F1609),
             secondary = CockpitColors.TitaniumAccent,
             onSecondary = Color.Black,
-            tertiary = CockpitColors.StatusGood,
+            tertiary = semanticColors.good,
             background = CockpitColors.TitaniumBg,
             onBackground = Color(0xFFFAF6F0),
             surface = CockpitColors.TitaniumSurface,
@@ -534,14 +584,14 @@ private fun buildNightScheme(palette: ThemePalette, customAccentHex: Long): Colo
             onSurfaceVariant = Color(0xFFD6CEC2),
             outline = Color(0xFF6B5E4E),
             outlineVariant = CockpitColors.TitaniumBorder,
-            error = CockpitColors.StatusCritical
+            error = semanticColors.critical
         )
         ThemePalette.CARBON_AMBER -> darkColorScheme(
             primary = CockpitColors.CarbonPrimary,
             onPrimary = Color(0xFF1B1102),
             secondary = CockpitColors.CarbonAccent,
             onSecondary = Color.Black,
-            tertiary = CockpitColors.StatusGood,
+            tertiary = semanticColors.good,
             background = CockpitColors.CarbonBg,
             onBackground = Color(0xFFF8FAFC),
             surface = CockpitColors.CarbonSurface,
@@ -552,14 +602,14 @@ private fun buildNightScheme(palette: ThemePalette, customAccentHex: Long): Colo
             onSurfaceVariant = Color(0xFFCBD5E1),
             outline = visibleSlateOutline,
             outlineVariant = CockpitColors.CarbonBorder,
-            error = CockpitColors.StatusCritical
+            error = semanticColors.critical
         )
         ThemePalette.EMERALD_DRIVE -> darkColorScheme(
             primary = CockpitColors.EmeraldPrimary,
             onPrimary = Color.Black,
             secondary = CockpitColors.EmeraldAccent,
             onSecondary = Color.Black,
-            tertiary = CockpitColors.StatusWarning,
+            tertiary = semanticColors.warning,
             background = CockpitColors.EmeraldBg,
             onBackground = Color(0xFFECFDF5),
             surface = CockpitColors.EmeraldSurface,
@@ -570,7 +620,7 @@ private fun buildNightScheme(palette: ThemePalette, customAccentHex: Long): Colo
             onSurfaceVariant = Color(0xFFA7F3D0),
             outline = Color(0xFF47786B),
             outlineVariant = CockpitColors.EmeraldBorder,
-            error = CockpitColors.StatusCritical
+            error = semanticColors.critical
         )
         ThemePalette.CUSTOM_ACCENT -> {
             val accent = Color(customAccentHex)
@@ -588,7 +638,7 @@ private fun buildNightScheme(palette: ThemePalette, customAccentHex: Long): Colo
                 onSurfaceVariant = Color(0xFFCBD5E1),
                 outline = visibleSlateOutline,
                 outlineVariant = CockpitColors.MidnightBorder,
-                error = CockpitColors.StatusCritical
+                error = semanticColors.critical
             )
         }
         ThemePalette.DAYLIGHT_SILVER -> darkColorScheme(
@@ -596,7 +646,7 @@ private fun buildNightScheme(palette: ThemePalette, customAccentHex: Long): Colo
             onPrimary = Color(0xFF07131B),
             secondary = CockpitColors.SilverNightAccent,
             onSecondary = Color(0xFF101820),
-            tertiary = CockpitColors.StatusGood,
+            tertiary = semanticColors.good,
             background = CockpitColors.SilverNightBg,
             onBackground = Color(0xFFF1F5F8),
             surface = CockpitColors.SilverNightSurface,
@@ -607,14 +657,14 @@ private fun buildNightScheme(palette: ThemePalette, customAccentHex: Long): Colo
             onSurfaceVariant = Color(0xFFD0DCE3),
             outline = CockpitColors.SilverNightBorder,
             outlineVariant = Color(0xFF526A78),
-            error = CockpitColors.StatusCritical
+            error = semanticColors.critical
         )
         ThemePalette.MIDNIGHT_LUXURY -> darkColorScheme(
             primary = CockpitColors.MidnightPrimary,
             onPrimary = Color(0xFF21190E),
             secondary = CockpitColors.MidnightAccent,
             onSecondary = Color(0xFF142333),
-            tertiary = CockpitColors.StatusGood,
+            tertiary = semanticColors.good,
             background = CockpitColors.MidnightBg,
             onBackground = Color(0xFFF8FAFC),
             surface = CockpitColors.MidnightSurface,
@@ -625,7 +675,7 @@ private fun buildNightScheme(palette: ThemePalette, customAccentHex: Long): Colo
             onSurfaceVariant = Color(0xFFCBD5E1),
             outline = visibleSlateOutline,
             outlineVariant = CockpitColors.MidnightBorder,
-            error = CockpitColors.StatusCritical
+            error = semanticColors.critical
         )
     }
 }

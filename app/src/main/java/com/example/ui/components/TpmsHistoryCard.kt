@@ -31,7 +31,7 @@ import com.example.model.AppLanguage
 import com.example.model.LauncherSettings
 import com.example.model.WheelPosition
 import com.example.ui.strings.CockpitStrings
-import com.example.ui.theme.CockpitColors
+import com.example.ui.theme.LocalCockpitSemanticColors
 import com.example.ui.theme.NumeralFormatter
 import kotlin.math.abs
 
@@ -173,8 +173,9 @@ private fun TpmsWheelHistoryTile(
         delta >= 0.15 -> strings.tpmsTrendUp
         else -> strings.tpmsTrendStable
     }
+    val semantic = LocalCockpitSemanticColors.current
     val trendColor = if (delta != null && abs(delta) >= 0.15) {
-        CockpitColors.StatusWarning
+        semantic.warning
     } else {
         MaterialTheme.colorScheme.primary
     }

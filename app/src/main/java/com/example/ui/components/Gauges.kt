@@ -41,9 +41,9 @@ import com.example.model.GearPosition
 import com.example.model.NumeralStyle
 import com.example.model.SpeedSource
 import com.example.model.SpeedUnit
-import com.example.ui.theme.CockpitColors
 import com.example.ui.theme.CockpitDesignProfile
 import com.example.ui.theme.LocalCockpitDesignTokens
+import com.example.ui.theme.LocalCockpitSemanticColors
 import com.example.ui.theme.LocalCockpitThemeSpec
 import com.example.ui.theme.DigitalSpeedFontFamily
 import com.example.ui.theme.NumeralFormatter
@@ -121,6 +121,7 @@ fun CircularSpeedometer(
     val onSurface = MaterialTheme.colorScheme.onSurface
     val profile = LocalCockpitThemeSpec.current.designProfile
     val designTokens = LocalCockpitDesignTokens.current
+    val semantic = LocalCockpitSemanticColors.current
     val dialStartAngle = designTokens.dialStartAngle
     val dialSweepAngle = designTokens.dialSweepAngle
     val strokeScale = designTokens.dialStrokeScale
@@ -175,7 +176,7 @@ fun CircularSpeedometer(
             if (animatedRatio > 0.005f) {
                 drawArc(
                     brush = Brush.sweepGradient(
-                        colors = listOf(primary, secondary, CockpitColors.StatusWarning, primary),
+                        colors = listOf(primary, secondary, semantic.warning, primary),
                         center = center
                     ),
                     startAngle = dialStartAngle,
@@ -197,7 +198,7 @@ fun CircularSpeedometer(
                 val tickInnerR = if (isMajor) tickOuterR - minDim * 0.075f else tickOuterR - minDim * 0.042f
                 val passed = frac <= animatedRatio + 0.005f
                 val tickColor = when {
-                    step >= 16 -> CockpitColors.StatusCritical.copy(alpha = if (passed) 0.95f else 0.45f)
+                    step >= 16 -> semantic.critical.copy(alpha = if (passed) 0.95f else 0.45f)
                     passed -> primary
                     isMajor -> onSurface.copy(alpha = 0.65f)
                     else -> onSurface.copy(alpha = 0.28f)
@@ -263,6 +264,7 @@ fun SegmentedDigitalSpeedometer(
     modifier: Modifier = Modifier
 ) {
     val primary = MaterialTheme.colorScheme.primary
+    val semantic = LocalCockpitSemanticColors.current
     val formatted = NumeralFormatter.formatSpeed(speedKmh, speedUnit, numeralStyle)
     val bars = ((speedKmh ?: 0) / 10).coerceIn(0, 18)
 
@@ -319,8 +321,8 @@ fun SegmentedDigitalSpeedometer(
                     val active = i <= bars
                     val barColor = when {
                         !active -> MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f)
-                        i >= 14 -> CockpitColors.StatusCritical
-                        i >= 10 -> CockpitColors.StatusWarning
+                        i >= 14 -> semantic.critical
+                        i >= 10 -> semantic.warning
                         else -> primary
                     }
                     Box(
@@ -488,6 +490,7 @@ fun GearSelectorStrip(
     modifier: Modifier = Modifier,
     compact: Boolean = false
 ) {
+    val semantic = LocalCockpitSemanticColors.current
     val items = listOf(GearPosition.P, GearPosition.R, GearPosition.N, GearPosition.D, GearPosition.S)
     CockpitMetricSurface(
         modifier = modifier,
@@ -502,12 +505,18 @@ fun GearSelectorStrip(
             val selected = gear == g
             val bg = when {
                 !selected -> Color.Transparent
-                g == GearPosition.R -> CockpitColors.StatusCritical
-                g == GearPosition.S -> CockpitColors.StatusWarning
+                g == GearPosition.R -> semantic.critical
+                g == GearPosition.S -> semantic.warning
                 g == GearPosition.D -> MaterialTheme.colorScheme.primary
                 else -> MaterialTheme.colorScheme.secondary
             }
-            val fg = if (selected) Color.White else MaterialTheme.colorScheme.onSurfaceVariant
+            val fg = when {
+                !selected -> MaterialTheme.colorScheme.onSurfaceVariant
+                g == GearPosition.R -> semantic.onCritical
+                g == GearPosition.S -> semantic.onWarning
+                g == GearPosition.D -> MaterialTheme.colorScheme.onPrimary
+                else -> MaterialTheme.colorScheme.onSecondary
+            }
             val label = if (g == GearPosition.S && selected && sportStep != null) {
                 "S${NumeralFormatter.formatDigits(sportStep.toString(), numeralStyle)}"
             } else {
@@ -537,7 +546,7 @@ fun GearSelectorStrip(
                 modifier = Modifier
                     .weight(1f)
                     .clip(MaterialTheme.shapes.small)
-                    .background(CockpitColors.StatusWarning.copy(alpha = 0.18f))
+                    .background(semantic.warning.copy(alpha = 0.18f))
                     .padding(vertical = if (compact) 2.dp else 4.dp),
                 contentAlignment = Alignment.Center
             ) {
@@ -545,7 +554,7 @@ fun GearSelectorStrip(
                     text = "?",
                     style = MaterialTheme.typography.labelLarge,
                     fontSize = if (compact) 10.sp else 11.sp,
-                    color = CockpitColors.StatusWarning
+                    color = semantic.warning
                 )
             }
         }

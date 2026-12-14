@@ -36,7 +36,9 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Density
@@ -460,59 +462,100 @@ fun CockpitSegmentedTab(
     expanded: Boolean = false,
     expandedHeight: Dp = 60.dp,
     expandedHorizontalPadding: Dp = 14.dp,
-    expandedSpacing: Dp = 7.dp
+    expandedSpacing: Dp = 7.dp,
+    verticalLayout: Boolean = false,
+    expandedTextStyle: TextStyle? = null,
+    compactTextStyle: TextStyle? = null
 ) {
     val primary = MaterialTheme.colorScheme.primary
     val tokens = LocalCockpitDesignTokens.current
     val shape = MaterialTheme.shapes.small
-    Row(
-        modifier = modifier
-            .height(
-                when {
-                    expanded -> expandedHeight
-                    compact -> minOf(tokens.controlHeight, 35.dp)
-                    else -> tokens.controlHeight
-                }
-            )
-            .clip(shape)
-            .background(
-                if (selected) primary.copy(alpha = tokens.controlSelectedFillAlpha)
-                else MaterialTheme.colorScheme.surface.copy(alpha = tokens.controlIdleFillAlpha)
-            )
-            .border(
-                width = tokens.cardBorderWidth,
-                color = if (selected) primary.copy(alpha = tokens.controlSelectedBorderAlpha)
-                else MaterialTheme.colorScheme.outlineVariant.copy(alpha = tokens.controlIdleBorderAlpha),
-                shape = shape
-            )
-            .clickable(onClick = onClick)
-            .padding(horizontal = when {
-                expanded -> expandedHorizontalPadding
-                compact -> 8.dp
-                else -> tokens.controlHorizontalPadding
-            }),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(if (expanded) expandedSpacing else if (compact) 4.dp else 6.dp)
-    ) {
-        if (leadingIcon != null) {
-            leadingIcon()
-        } else if (selected) {
-            Box(
-                modifier = Modifier
-                    .size(6.dp)
-                    .clip(CircleShape)
-                    .background(primary)
+    val containerHeight = when {
+        expanded -> expandedHeight
+        compact -> minOf(tokens.controlHeight, 35.dp)
+        else -> tokens.controlHeight
+    }
+    val horizontalPad = when {
+        expanded -> expandedHorizontalPadding
+        compact -> 8.dp
+        else -> tokens.controlHorizontalPadding
+    }
+    val resolvedTextStyle = when {
+        expanded -> expandedTextStyle ?: MaterialTheme.typography.titleMedium
+        compact -> compactTextStyle ?: MaterialTheme.typography.labelMedium
+        else -> MaterialTheme.typography.labelLarge
+    }
+    val containerModifier = modifier
+        .height(containerHeight)
+        .clip(shape)
+        .background(
+            if (selected) primary.copy(alpha = tokens.controlSelectedFillAlpha)
+            else MaterialTheme.colorScheme.surface.copy(alpha = tokens.controlIdleFillAlpha)
+        )
+        .border(
+            width = tokens.cardBorderWidth,
+            color = if (selected) primary.copy(alpha = tokens.controlSelectedBorderAlpha)
+            else MaterialTheme.colorScheme.outlineVariant.copy(alpha = tokens.controlIdleBorderAlpha),
+            shape = shape
+        )
+        .clickable(onClick = onClick)
+
+    if (verticalLayout) {
+        Column(
+            modifier = containerModifier.padding(horizontal = horizontalPad, vertical = 4.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(expandedSpacing, Alignment.CenterVertically)
+        ) {
+            if (leadingIcon != null) {
+                leadingIcon()
+            } else if (selected) {
+                Box(
+                    modifier = Modifier
+                        .size(6.dp)
+                        .clip(CircleShape)
+                        .background(primary)
+                )
+            }
+            Text(
+                text = label,
+                style = resolvedTextStyle,
+                fontWeight = if (selected) FontWeight.Bold else FontWeight.SemiBold,
+                color = if (selected) primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                softWrap = false,
+                textAlign = TextAlign.Center,
+                overflow = TextOverflow.Ellipsis
             )
         }
-        Text(
-            text = label,
-            style = if (expanded) MaterialTheme.typography.titleMedium else if (compact) MaterialTheme.typography.labelMedium else MaterialTheme.typography.labelLarge,
-            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-            color = if (selected) primary else MaterialTheme.colorScheme.onSurfaceVariant,
-            maxLines = 1,
-            softWrap = false,
-            overflow = TextOverflow.Ellipsis
-        )
+    } else {
+        Row(
+            modifier = containerModifier.padding(horizontal = horizontalPad),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(
+                space = if (expanded) expandedSpacing else if (compact) 4.dp else 6.dp,
+                alignment = Alignment.CenterHorizontally
+            )
+        ) {
+            if (leadingIcon != null) {
+                leadingIcon()
+            } else if (selected) {
+                Box(
+                    modifier = Modifier
+                        .size(6.dp)
+                        .clip(CircleShape)
+                        .background(primary)
+                )
+            }
+            Text(
+                text = label,
+                style = resolvedTextStyle,
+                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                color = if (selected) primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                softWrap = false,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
     }
 }
 

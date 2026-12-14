@@ -82,7 +82,7 @@ import com.example.ui.components.MediaCard
 import com.example.ui.components.QuickSpriteVehicleViewport
 import com.example.ui.components.hasLowOrAlertTire
 import com.example.ui.strings.CockpitStrings
-import com.example.ui.theme.CockpitColors
+import com.example.ui.theme.LocalCockpitSemanticColors
 import com.example.ui.theme.DigitalSpeedFontFamily
 import com.example.ui.theme.NumeralFormatter
 import kotlinx.coroutines.delay
@@ -202,19 +202,23 @@ fun DashboardScreen(
     }
 }
 
+@Composable
 private fun engineStatusLabel(vehicle: VehicleState, strings: CockpitStrings): Pair<String, Color> {
+    val semantic = LocalCockpitSemanticColors.current
     return when (vehicle.engineRunning.value) {
-        EngineRunningState.RUNNING -> strings.engineRunning to CockpitColors.StatusGood
-        EngineRunningState.STOPPED -> strings.engineStopped to CockpitColors.StatusMuted
-        else -> strings.engineUnknown to CockpitColors.StatusWarning
+        EngineRunningState.RUNNING -> strings.engineRunning to semantic.good
+        EngineRunningState.STOPPED -> strings.engineStopped to semantic.muted
+        else -> strings.engineUnknown to semantic.warning
     }
 }
 
+@Composable
 private fun seatbeltStatusLabel(vehicle: VehicleState, strings: CockpitStrings): Pair<String, Color> {
+    val semantic = LocalCockpitSemanticColors.current
     return when (vehicle.driverSeatbelt.value) {
-        SeatbeltState.BUCKLED -> strings.seatbeltBuckled to CockpitColors.StatusGood
-        SeatbeltState.UNBUCKLED -> strings.seatbeltUnbuckled to CockpitColors.StatusCritical
-        else -> "—" to CockpitColors.StatusMuted
+        SeatbeltState.BUCKLED -> strings.seatbeltBuckled to semantic.good
+        SeatbeltState.UNBUCKLED -> strings.seatbeltUnbuckled to semantic.critical
+        else -> "—" to semantic.muted
     }
 }
 
@@ -239,6 +243,7 @@ private fun LuxuryCockpitLayout(
     onLaunchNav: () -> Unit,
     onNavigate: (CockpitRoute) -> Unit
 ) {
+    val semantic = LocalCockpitSemanticColors.current
     val metrics = LocalCockpitMetrics.current
     val compact = metrics.isCompactHeadUnit
     val primary = MaterialTheme.colorScheme.primary
@@ -260,10 +265,10 @@ private fun LuxuryCockpitLayout(
         else -> strings.tpmsNotReady
     }
     val tpmsColor = when {
-        hasTpmsAlert -> CockpitColors.StatusCritical
-        tpmsReady -> CockpitColors.StatusGood
-        tpmsCached -> CockpitColors.StatusWarning
-        else -> CockpitColors.StatusMuted
+        hasTpmsAlert -> semantic.critical
+        tpmsReady -> semantic.good
+        tpmsCached -> semantic.warning
+        else -> semantic.muted
     }
     val doorLabel = when {
         vehicle.handbrakeEngaged.value == true -> strings.handbrake
@@ -272,9 +277,9 @@ private fun LuxuryCockpitLayout(
         else -> strings.unavailable
     }
     val doorColor = when {
-        vehicle.handbrakeEngaged.value == true || vehicle.doors.anyOpenIncludingTrunk -> CockpitColors.StatusWarning
-        vehicle.doors.status == SignalStatus.LIVE -> CockpitColors.StatusGood
-        else -> CockpitColors.StatusMuted
+        vehicle.handbrakeEngaged.value == true || vehicle.doors.anyOpenIncludingTrunk -> semantic.warning
+        vehicle.doors.status == SignalStatus.LIVE -> semantic.good
+        else -> semantic.muted
     }
 
     Row(
@@ -351,7 +356,7 @@ private fun LuxuryCockpitLayout(
             }
             CockpitGlassCard(
                 modifier = Modifier.weight(1.18f).fillMaxHeight(),
-                accentColor = if (hasTpmsAlert) CockpitColors.StatusCritical else primary,
+                accentColor = if (hasTpmsAlert) semantic.critical else primary,
                 highlighted = hasTpmsAlert,
                 contentPadding = if (compact) 6.dp else 8.dp
             ) {
@@ -676,6 +681,7 @@ private fun ClassicAutomotiveLayout(
     onLaunchNav: () -> Unit,
     onNavigate: (CockpitRoute) -> Unit
 ) {
+    val semantic = LocalCockpitSemanticColors.current
     val metrics = LocalCockpitMetrics.current
     val compact = metrics.isCompactHeadUnit
     val (engLabel, engColor) = engineStatusLabel(vehicle, strings)
@@ -739,7 +745,7 @@ private fun ClassicAutomotiveLayout(
                 Text(
                     text = if (vehicle.handbrakeEngaged.value == true) strings.handbrake else if (vehicle.doors.anyOpenIncludingTrunk) strings.doorOpenAlert else strings.doorsAllClosed,
                     style = MaterialTheme.typography.labelSmall,
-                    color = if (vehicle.handbrakeEngaged.value == true || vehicle.doors.anyOpenIncludingTrunk) CockpitColors.StatusWarning else CockpitColors.StatusGood,
+                    color = if (vehicle.handbrakeEngaged.value == true || vehicle.doors.anyOpenIncludingTrunk) semantic.warning else semantic.good,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
@@ -829,6 +835,7 @@ private fun MinimalDriveLayout(
             delay(15_000L)
         }
     }
+    val semantic = LocalCockpitSemanticColors.current
     val metrics = LocalCockpitMetrics.current
     val compact = metrics.isCompactHeight
     val (beltLabel, beltColor) = seatbeltStatusLabel(vehicle, strings)
@@ -868,7 +875,7 @@ private fun MinimalDriveLayout(
                     if (hasTpmsAlert) {
                         CockpitStatusPill(
                             label = strings.tpmsTitle,
-                            color = CockpitColors.StatusCritical,
+                            color = semantic.critical,
                             modifier = Modifier.clickable { onNavigate(CockpitRoute.VEHICLE_DETAILS) }
                         )
                     }
@@ -947,6 +954,7 @@ private fun InformationTripLayout(
     onLaunchNav: () -> Unit,
     onNavigate: (CockpitRoute) -> Unit
 ) {
+    val semantic = LocalCockpitSemanticColors.current
     val metrics = LocalCockpitMetrics.current
     val compact = metrics.isCompactHeadUnit
     val (beltLabel, beltColor) = seatbeltStatusLabel(vehicle, strings)
@@ -1015,14 +1023,14 @@ private fun InformationTripLayout(
                         .weight(1f)
                         .fillMaxWidth()
                         .clickable { onNavigate(CockpitRoute.VEHICLE_DETAILS) },
-                    accentColor = CockpitColors.StatusCritical,
+                    accentColor = semantic.critical,
                     highlighted = true,
                     contentPadding = if (compact) 8.dp else 10.dp
                 ) {
                     CockpitSectionHeader(
                         title = strings.tpmsTitle,
                         badge = "!",
-                        badgeColor = CockpitColors.StatusCritical
+                        badgeColor = semantic.critical
                     )
                     Spacer(Modifier.height(6.dp))
                     TpmsGrid(vehicle, settings, strings)
@@ -1051,7 +1059,7 @@ private fun InformationTripLayout(
                             label = strings.tripEngineTime,
                             value = NumeralFormatter.formatDuration(trip.engineRunningSec, settings.numeralStyle),
                             modifier = Modifier.weight(1f),
-                            leadingIcon = { Icon(Icons.Filled.Timer, null, tint = CockpitColors.StatusGood, modifier = Modifier.size(16.dp)) }
+                            leadingIcon = { Icon(Icons.Filled.Timer, null, tint = semantic.good, modifier = Modifier.size(16.dp)) }
                         )
                     }
                 }
@@ -1281,10 +1289,11 @@ private fun TpmsGrid(vehicle: VehicleState, settings: LauncherSettings, strings:
 
 @Composable
 private fun TpmsCell(w: TpmsWheelState, settings: LauncherSettings, strings: CockpitStrings, modifier: Modifier) {
+    val semantic = LocalCockpitSemanticColors.current
     val bg = when {
-        w.sensorError || w.airLeakError || (w.isReady && w.hasWarning) -> CockpitColors.StatusCritical.copy(alpha = 0.18f)
-        w.isCached && w.pressureBar != null -> CockpitColors.StatusWarning.copy(alpha = 0.16f)
-        w.isReady -> CockpitColors.StatusGood.copy(alpha = 0.14f)
+        w.sensorError || w.airLeakError || (w.isReady && w.hasWarning) -> semantic.critical.copy(alpha = 0.18f)
+        w.isCached && w.pressureBar != null -> semantic.warning.copy(alpha = 0.16f)
+        w.isReady -> semantic.good.copy(alpha = 0.14f)
         else -> MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f)
     }
     val wheelTitle = when (settings.language) {
@@ -1298,10 +1307,10 @@ private fun TpmsCell(w: TpmsWheelState, settings: LauncherSettings, strings: Coc
     }
     val condLabel = strings.tpmsWheelConditionLabel(w)
     val condColor = when {
-        w.sensorError || w.airLeakError || w.pressureStatus == 1 || w.pressureStatus == 4 -> CockpitColors.StatusCritical
-        w.pressureStatus == 2 || w.pressureStatus == 3 || w.lowBattery || (w.isCached && w.pressureBar != null) -> CockpitColors.StatusWarning
-        w.isReady -> CockpitColors.StatusGood
-        else -> CockpitColors.StatusMuted
+        w.sensorError || w.airLeakError || w.pressureStatus == 1 || w.pressureStatus == 4 -> semantic.critical
+        w.pressureStatus == 2 || w.pressureStatus == 3 || w.lowBattery || (w.isCached && w.pressureBar != null) -> semantic.warning
+        w.isReady -> semantic.good
+        else -> semantic.muted
     }
     Row(
         modifier = modifier

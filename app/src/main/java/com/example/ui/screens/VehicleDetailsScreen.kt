@@ -65,8 +65,8 @@ import com.example.ui.components.CockpitStatusPill
 import com.example.ui.components.LocalCockpitMetrics
 import com.example.ui.components.QuickSpriteVehicleViewport
 import com.example.ui.strings.CockpitStrings
-import com.example.ui.theme.CockpitColors
 import com.example.ui.theme.DigitalSpeedFontFamily
+import com.example.ui.theme.LocalCockpitSemanticColors
 import com.example.ui.theme.NumeralFormatter
 
 @Composable
@@ -81,6 +81,7 @@ fun VehicleDetailsScreen(
 ) {
     val lang = settings.language
     val metrics = LocalCockpitMetrics.current
+    val semantic = LocalCockpitSemanticColors.current
     val compact = metrics.isCompactHeadUnit
     val context = LocalContext.current
     val diagnostics = remember(context) {
@@ -140,7 +141,7 @@ fun VehicleDetailsScreen(
                         AppLanguage.FA -> "سايپا کوئیک اتوماتیک"
                     },
                     badge = "360° HD",
-                    badgeColor = CockpitColors.StatusGood
+                    badgeColor = semantic.good
                 )
 
                 QuickSpriteVehicleViewport(
@@ -180,10 +181,10 @@ fun VehicleDetailsScreen(
                         else -> strings.unavailable
                     }
                     val doorColor = when {
-                        doorsStatus == SignalStatus.LIVE && doorOpenCount > 0 -> CockpitColors.StatusWarning
-                        doorsStatus == SignalStatus.STALE -> CockpitColors.StatusWarning
-                        doorsStatus == SignalStatus.LIVE && allDoorsKnown -> CockpitColors.StatusGood
-                        else -> CockpitColors.StatusMuted
+                        doorsStatus == SignalStatus.LIVE && doorOpenCount > 0 -> semantic.warning
+                        doorsStatus == SignalStatus.STALE -> semantic.warning
+                        doorsStatus == SignalStatus.LIVE && allDoorsKnown -> semantic.good
+                        else -> semantic.muted
                     }
                     CockpitStatusPill(
                         label = doorSummary,
@@ -201,10 +202,10 @@ fun VehicleDetailsScreen(
                     val beltValue = vehicleState.driverSeatbelt.value
                     val beltStatus = vehicleState.driverSeatbelt.status
                     val beltColor = when {
-                        beltValue == SeatbeltState.UNBUCKLED && beltStatus in setOf(SignalStatus.LIVE, SignalStatus.STALE) -> CockpitColors.StatusCritical
-                        beltValue == SeatbeltState.BUCKLED && beltStatus == SignalStatus.LIVE -> CockpitColors.StatusGood
-                        beltStatus == SignalStatus.STALE -> CockpitColors.StatusWarning
-                        else -> CockpitColors.StatusMuted
+                        beltValue == SeatbeltState.UNBUCKLED && beltStatus in setOf(SignalStatus.LIVE, SignalStatus.STALE) -> semantic.critical
+                        beltValue == SeatbeltState.BUCKLED && beltStatus == SignalStatus.LIVE -> semantic.good
+                        beltStatus == SignalStatus.STALE -> semantic.warning
+                        else -> semantic.muted
                     }
                     val beltShort = displaySignalValue(
                         signal = vehicleState.driverSeatbelt,
@@ -410,7 +411,7 @@ fun VehicleDetailsScreen(
                             TelemetryGridTile(
                                 label = when (lang) { AppLanguage.AR -> "المحرك"; AppLanguage.EN -> "Engine"; AppLanguage.FA -> "موتور" },
                                 value = engineLabel,
-                                valueColor = if (vehicleState.engineRunning.value == EngineRunningState.RUNNING && vehicleState.engineRunning.status == SignalStatus.LIVE) CockpitColors.StatusGood else MaterialTheme.colorScheme.onSurface,
+                                valueColor = if (vehicleState.engineRunning.value == EngineRunningState.RUNNING && vehicleState.engineRunning.status == SignalStatus.LIVE) semantic.good else MaterialTheme.colorScheme.onSurface,
                                 modifier = Modifier.weight(1f).testTag("vehicle_status_engine_tile")
                             )
                         }
@@ -423,7 +424,7 @@ fun VehicleDetailsScreen(
                             TelemetryGridTile(
                                 label = when (lang) { AppLanguage.AR -> "فرامل اليد"; AppLanguage.EN -> "Handbrake"; AppLanguage.FA -> "ترمز دستی" },
                                 value = handbrakeLabel,
-                                valueColor = if (vehicleState.handbrakeEngaged.value == true && vehicleState.handbrakeEngaged.status == SignalStatus.LIVE) CockpitColors.StatusWarning else MaterialTheme.colorScheme.onSurface,
+                                valueColor = if (vehicleState.handbrakeEngaged.value == true && vehicleState.handbrakeEngaged.status == SignalStatus.LIVE) semantic.warning else MaterialTheme.colorScheme.onSurface,
                                 modifier = Modifier.weight(1f)
                             )
                         }
@@ -487,7 +488,7 @@ fun VehicleDetailsScreen(
                                     AppLanguage.EN -> "Mismatch: ICM $icmValue • BCM $bcmValue"
                                     AppLanguage.FA -> "اختلاف: ICM $icmValue • BCM $bcmValue"
                                 },
-                                color = CockpitColors.StatusWarning,
+                                color = semantic.warning,
                                 style = MaterialTheme.typography.labelMedium,
                                 fontWeight = FontWeight.SemiBold,
                                 maxLines = 1,
@@ -531,9 +532,9 @@ fun VehicleDetailsScreen(
                     }
                 }
                 val tpmsBadgeColor = when {
-                    warningCount > 0 -> CockpitColors.StatusWarning
-                    readyLiveCount == 4 -> CockpitColors.StatusGood
-                    else -> CockpitColors.StatusMuted
+                    warningCount > 0 -> semantic.warning
+                    readyLiveCount == 4 -> semantic.good
+                    else -> semantic.muted
                 }
                 CockpitGlassCard(
                     modifier = Modifier.fillMaxWidth()
@@ -548,7 +549,7 @@ fun VehicleDetailsScreen(
                     CockpitSectionHeader(title = strings.tpmsTitle, badge = tpmsBadge, badgeColor = tpmsBadgeColor)
                     Spacer(Modifier.height(4.dp))
                     if (!vehicleState.tpms.systemConfigured && !vehicleState.tpms.hasAnyReadablePressure) {
-                        Text(strings.tpmsUnconfigured, color = CockpitColors.StatusMuted, style = MaterialTheme.typography.bodyMedium)
+                        Text(strings.tpmsUnconfigured, color = semantic.muted, style = MaterialTheme.typography.bodyMedium)
                     } else {
                         val tpmsSummary = when {
                             warningCount > 0 -> when (lang) {
@@ -569,7 +570,7 @@ fun VehicleDetailsScreen(
                         }
                         Text(
                             tpmsSummary,
-                            color = if (warningCount > 0) CockpitColors.StatusWarning else MaterialTheme.colorScheme.onSurfaceVariant,
+                            color = if (warningCount > 0) semantic.warning else MaterialTheme.colorScheme.onSurfaceVariant,
                             style = MaterialTheme.typography.labelSmall,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
@@ -735,10 +736,14 @@ private fun signalStatusLabel(status: SignalStatus, lang: AppLanguage): String =
     }
 }
 
-private fun signalStatusColor(status: SignalStatus): Color = when (status) {
-    SignalStatus.LIVE -> CockpitColors.StatusGood
-    SignalStatus.STALE -> CockpitColors.StatusWarning
-    SignalStatus.UNKNOWN, SignalStatus.UNAVAILABLE -> CockpitColors.StatusMuted
+@Composable
+private fun signalStatusColor(status: SignalStatus): Color {
+    val semantic = LocalCockpitSemanticColors.current
+    return when (status) {
+        SignalStatus.LIVE -> semantic.good
+        SignalStatus.STALE -> semantic.warning
+        SignalStatus.UNKNOWN, SignalStatus.UNAVAILABLE -> semantic.muted
+    }
 }
 
 private fun <T> displaySignalValue(
@@ -829,12 +834,13 @@ private fun TpmsDetailCard(
         wheel.status == SignalStatus.STALE -> signalStatusLabel(SignalStatus.STALE, lang)
         else -> strings.unavailable
     }
+    val semantic = LocalCockpitSemanticColors.current
     val col = when {
-        wheel.sensorError || wheel.airLeakError || wheel.pressureStatus == 1 || wheel.pressureStatus == 4 -> CockpitColors.StatusCritical
-        wheel.pressureStatus == 2 || wheel.pressureStatus == 3 || wheel.lowBattery -> CockpitColors.StatusWarning
-        wheel.isCached || wheel.status == SignalStatus.STALE -> CockpitColors.StatusWarning
-        wheel.isReady && wheel.status == SignalStatus.LIVE -> CockpitColors.StatusGood
-        else -> CockpitColors.StatusMuted
+        wheel.sensorError || wheel.airLeakError || wheel.pressureStatus == 1 || wheel.pressureStatus == 4 -> semantic.critical
+        wheel.pressureStatus == 2 || wheel.pressureStatus == 3 || wheel.lowBattery -> semantic.warning
+        wheel.isCached || wheel.status == SignalStatus.STALE -> semantic.warning
+        wheel.isReady && wheel.status == SignalStatus.LIVE -> semantic.good
+        else -> semantic.muted
     }
 
     Column(
@@ -883,10 +889,11 @@ private fun LightMatrixCell(
     modifier: Modifier = Modifier
 ) {
     val activeColor = MaterialTheme.colorScheme.primary
+    val semantic = LocalCockpitSemanticColors.current
     val isKnown = signalStatus == SignalStatus.LIVE || signalStatus == SignalStatus.STALE
     val color = when {
-        !isKnown -> CockpitColors.StatusMuted
-        signalStatus == SignalStatus.STALE -> CockpitColors.StatusWarning
+        !isKnown -> semantic.muted
+        signalStatus == SignalStatus.STALE -> semantic.warning
         active -> activeColor
         else -> MaterialTheme.colorScheme.onSurfaceVariant
     }
@@ -909,7 +916,7 @@ private fun LightMatrixCell(
                 1.dp,
                 when {
                     !isKnown -> MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f)
-                    signalStatus == SignalStatus.STALE -> CockpitColors.StatusWarning.copy(alpha = 0.45f)
+                    signalStatus == SignalStatus.STALE -> semantic.warning.copy(alpha = 0.45f)
                     active -> activeColor.copy(alpha = 0.55f)
                     else -> MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.38f)
                 },

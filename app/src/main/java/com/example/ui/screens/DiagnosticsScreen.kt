@@ -60,7 +60,7 @@ import com.example.ui.components.CockpitSectionHeader
 import com.example.ui.components.CockpitStatusPill
 import com.example.ui.components.LocalCockpitMetrics
 import com.example.ui.strings.CockpitStrings
-import com.example.ui.theme.CockpitColors
+import com.example.ui.theme.LocalCockpitSemanticColors
 import com.example.vehicle.SimulationPreset
 import java.io.File
 import java.text.SimpleDateFormat
@@ -89,6 +89,7 @@ fun DiagnosticsScreen(
     onClearLogs: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val semantic = LocalCockpitSemanticColors.current
     val ctx = LocalContext.current
     val lang = settings.language
     val metrics = LocalCockpitMetrics.current
@@ -143,9 +144,9 @@ fun DiagnosticsScreen(
                             else -> strings.unavailable
                         }
                         val beltColor = when (vehicleState.driverSeatbelt.value) {
-                            SeatbeltState.BUCKLED -> CockpitColors.StatusGood
-                            SeatbeltState.UNBUCKLED -> CockpitColors.StatusCritical
-                            else -> CockpitColors.StatusMuted
+                            SeatbeltState.BUCKLED -> semantic.good
+                            SeatbeltState.UNBUCKLED -> semantic.critical
+                            else -> semantic.muted
                         }
                         val raw564Text = vehicleState.driverSeatbelt564Raw?.toString() ?: "—"
                         val raw722Text = vehicleState.driverSeatbelt722Raw?.toString() ?: "—"
@@ -213,11 +214,11 @@ fun DiagnosticsScreen(
                     }
                     items(adapters, key = { it.id }) { adapter ->
                         val color = when (adapter.health) {
-                            AdapterHealth.ACTIVE -> CockpitColors.StatusGood
+                            AdapterHealth.ACTIVE -> semantic.good
                             AdapterHealth.SIMULATED,
-                            AdapterHealth.DEGRADED -> CockpitColors.StatusWarning
+                            AdapterHealth.DEGRADED -> semantic.warning
                             AdapterHealth.CIRCUIT_OPEN,
-                            AdapterHealth.UNAVAILABLE -> CockpitColors.StatusCritical
+                            AdapterHealth.UNAVAILABLE -> semantic.critical
                         }
                         CockpitMetricSurface(
                             modifier = Modifier.fillMaxWidth(),
@@ -254,7 +255,7 @@ fun DiagnosticsScreen(
                                     Text(
                                         error,
                                         style = MaterialTheme.typography.labelMedium,
-                                        color = CockpitColors.StatusCritical
+                                        color = semantic.critical
                                     )
                                 }
                             }
@@ -392,8 +393,8 @@ fun DiagnosticsScreen(
                             fontFamily = FontFamily.Monospace,
                             style = MaterialTheme.typography.labelMedium,
                             color = when (log.level) {
-                                "ERROR" -> CockpitColors.StatusCritical
-                                "WARN" -> CockpitColors.StatusWarning
+                                "ERROR" -> semantic.critical
+                                "WARN" -> semantic.warning
                                 else -> MaterialTheme.colorScheme.onSurfaceVariant
                             }
                         )
@@ -528,11 +529,12 @@ private fun SimulationModeToolbar(
     onEnabledChange: (Boolean) -> Unit,
     onOpenTools: () -> Unit
 ) {
+    val semantic = LocalCockpitSemanticColors.current
     CockpitGlassCard(
         modifier = Modifier
             .fillMaxWidth()
             .testTag("diag_simulation_toolbar"),
-        accentColor = if (enabled) CockpitColors.StatusWarning else MaterialTheme.colorScheme.primary,
+        accentColor = if (enabled) semantic.warning else MaterialTheme.colorScheme.primary,
         highlighted = enabled,
         contentPadding = if (compact) 7.dp else 9.dp
     ) {
@@ -559,7 +561,7 @@ private fun SimulationModeToolbar(
                     if (enabled) {
                         CockpitStatusPill(
                             label = localized(language, "بيانات افتراضية", "SIMULATED", "داده شبیه‌سازی"),
-                            color = CockpitColors.StatusWarning
+                            color = semantic.warning
                         )
                     }
                 }
@@ -575,7 +577,7 @@ private fun SimulationModeToolbar(
                         localized(language, "المحاكاة متوقفة", "Simulation is off", "شبیه‌سازی خاموش است")
                     },
                     style = MaterialTheme.typography.labelSmall,
-                    color = if (enabled) CockpitColors.StatusWarning else MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = if (enabled) semantic.warning else MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
@@ -619,6 +621,7 @@ private fun SimulationToolsDialog(
     onToggleSeatbelt: () -> Unit,
     onToggleRemoteKeyAnomaly: (Boolean) -> Unit
 ) {
+    val semantic = LocalCockpitSemanticColors.current
     val doorRows = listOf(
         listOf(
             DoorSimulationControl("FL", localized(language, "أمامي يسار", "Front left", "جلو چپ"), vehicleState.doors.frontLeft),
@@ -656,7 +659,7 @@ private fun SimulationToolsDialog(
                 .fillMaxWidth(0.94f)
                 .fillMaxHeight(0.92f)
                 .testTag("diag_sim_tools_dialog"),
-            accentColor = CockpitColors.StatusWarning,
+            accentColor = semantic.warning,
             highlighted = true,
             contentPadding = if (compact) 9.dp else 14.dp
         ) {

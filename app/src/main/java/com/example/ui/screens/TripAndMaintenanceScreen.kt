@@ -99,7 +99,7 @@ import com.example.ui.components.CockpitStatusPill
 import com.example.ui.components.LocalCockpitMetrics
 import com.example.ui.components.TpmsHistoryCard
 import com.example.ui.strings.CockpitStrings
-import com.example.ui.theme.CockpitColors
+import com.example.ui.theme.LocalCockpitSemanticColors
 import com.example.ui.theme.DigitalSpeedFontFamily
 import com.example.ui.theme.NumeralFormatter
 import java.util.Locale
@@ -276,6 +276,7 @@ private fun TripsTab(
     onClearTrips: () -> Unit,
     onDeleteTrip: (Long) -> Unit
 ) {
+    val semantic = LocalCockpitSemanticColors.current
     val lang = settings.language
     val metrics = LocalCockpitMetrics.current
     val compact = metrics.isCompactHeadUnit
@@ -297,7 +298,7 @@ private fun TripsTab(
                 CockpitSectionHeader(
                     title = strings.tripCurrent,
                     badge = if (liveTrip.isActive) strings.liveBadge else null,
-                    badgeColor = CockpitColors.StatusGood
+                    badgeColor = semantic.good
                 )
 
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -1334,6 +1335,7 @@ private fun FuelLogHistoryCard(
     onToggleFullTank: () -> Unit,
     onDelete: () -> Unit
 ) {
+    val semantic = LocalCockpitSemanticColors.current
     val dateTime = NumeralFormatter.formatDate(
         log.timestampMs,
         settings.calendarType,
@@ -1404,7 +1406,7 @@ private fun FuelLogHistoryCard(
                 )
                 CockpitStatusPill(
                     label = if (log.fullTank) fullLabel else partialLabel,
-                    color = if (log.fullTank) CockpitColors.StatusGood else MaterialTheme.colorScheme.secondary
+                    color = if (log.fullTank) semantic.good else MaterialTheme.colorScheme.secondary
                 )
             }
             Text(
@@ -1445,7 +1447,7 @@ private fun FuelLogHistoryCard(
                 Icon(
                     imageVector = if (log.fullTank) Icons.Filled.CheckCircle else Icons.Filled.LocalGasStation,
                     contentDescription = toggleFillTypeDescription,
-                    tint = if (log.fullTank) CockpitColors.StatusGood else MaterialTheme.colorScheme.onSurfaceVariant,
+                    tint = if (log.fullTank) semantic.good else MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.size(18.dp)
                 )
             }
@@ -1553,6 +1555,7 @@ private fun MaintenanceTab(
     notificationTarget: NotificationNavigationTarget? = null,
     onNotificationTargetConsumed: () -> Unit = {}
 ) {
+    val semantic = LocalCockpitSemanticColors.current
     val lang = settings.language
     var editingItem by remember { mutableStateOf<MaintenanceEntity?>(null) }
     var historyItem by remember { mutableStateOf<MaintenanceEntity?>(null) }
@@ -1635,7 +1638,7 @@ private fun MaintenanceTab(
                 ) {
                     CockpitStatusPill(
                         label = "$dueCount $dueLabel",
-                        color = if (dueCount > 0) CockpitColors.StatusWarning else CockpitColors.StatusGood,
+                        color = if (dueCount > 0) semantic.warning else semantic.good,
                         modifier = Modifier.testTag("maintenance_due_status")
                     )
                     Spacer(Modifier.weight(1f))
@@ -1669,7 +1672,7 @@ private fun MaintenanceTab(
                     CockpitSectionHeader(
                         title = strings.factoryRemindersTitle,
                         badge = "${factoryReminders.size}",
-                        badgeColor = CockpitColors.StatusInfo
+                        badgeColor = semantic.info
                     )
                     if (factoryReminders.isEmpty()) {
                         Text(
@@ -1683,10 +1686,10 @@ private fun MaintenanceTab(
                         factoryReminders.forEachIndexed { index, reminder ->
                             val title = strings.maintNames[reminder.labelKey] ?: reminder.labelKey
                             val remainingColor = when {
-                                reminder.remainingKm == null -> CockpitColors.StatusMuted
-                                reminder.remainingKm <= 0 -> CockpitColors.StatusCritical
-                                reminder.remainingKm <= MaintenanceSchedulePolicy.DUE_SOON_KM -> CockpitColors.StatusWarning
-                                else -> CockpitColors.StatusGood
+                                reminder.remainingKm == null -> semantic.muted
+                                reminder.remainingKm <= 0 -> semantic.critical
+                                reminder.remainingKm <= MaintenanceSchedulePolicy.DUE_SOON_KM -> semantic.warning
+                                else -> semantic.good
                             }
                             val remaining = reminder.remainingKm?.let {
                                 when (lang) {
@@ -1745,10 +1748,10 @@ private fun MaintenanceTab(
             val kmRemaining = schedule.kmRemaining
             val daysRemaining = schedule.daysRemaining
             val statusColor = when {
-                schedule.isOverdue -> CockpitColors.StatusCritical
-                schedule.isDueSoon -> CockpitColors.StatusWarning
-                schedule.hasKnownSchedule -> CockpitColors.StatusGood
-                else -> CockpitColors.StatusMuted
+                schedule.isOverdue -> semantic.critical
+                schedule.isDueSoon -> semantic.warning
+                schedule.hasKnownSchedule -> semantic.good
+                else -> semantic.muted
             }
             val statusLabel = when {
                 schedule.isOverdue -> when (lang) {

@@ -10,6 +10,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -70,6 +71,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.LayoutDirection
@@ -92,8 +94,9 @@ import com.example.ui.components.CockpitStatusPill
 import com.example.ui.components.LocalCockpitMetrics
 import com.example.ui.components.MediaTransportDeck
 import com.example.ui.strings.CockpitStrings
-import com.example.ui.theme.CockpitColors
 import com.example.ui.theme.DigitalSpeedFontFamily
+import com.example.ui.theme.LocalCockpitSemanticColors
+import com.example.ui.theme.LocalCockpitThemeSpec
 
 private fun tabIndexForSource(source: MediaSourceType): Int? = when (source) {
     MediaSourceType.RADIO -> 0
@@ -162,6 +165,7 @@ fun MediaHubScreen(
     var audioPanelVisible by remember(forceUsbMediaTab) { mutableStateOf(false) }
     val lang = settings.language
     val metrics = LocalCockpitMetrics.current
+    val semantic = LocalCockpitSemanticColors.current
     val linkActive = mediaState.easyConnLinkActive || mediaState.easyConnMirrorActive
 
     LaunchedEffect(settings.autoDetectMediaSource, settings.preferredMediaSource, mediaState.activeSource, mediaState.updatedAtMs) {
@@ -287,87 +291,135 @@ fun MediaHubScreen(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(if (metrics.isCompactHeadUnit) 5.dp else 8.dp)
         ) {
-            Row(
+            val ultraCompact = metrics.isUltraCompactHeight
+            val compactWidth = metrics.isCompactWidth
+            val tabGap = if (metrics.isCompactHeadUnit) 4.dp else 6.dp
+            val verticalSourceTabs = !ultraCompact && compactWidth
+            val tabIconSize = when {
+                ultraCompact -> 18.dp
+                compactWidth -> 22.dp
+                else -> 24.dp
+            }
+            val tabTextStyle = when {
+                ultraCompact -> MaterialTheme.typography.labelLarge.copy(fontSize = 12.5.sp)
+                compactWidth -> MaterialTheme.typography.labelLarge.copy(fontSize = 13.sp)
+                else -> MaterialTheme.typography.titleMedium
+            }
+            val tabHorizontalPadding = when {
+                ultraCompact -> 8.dp
+                compactWidth -> 4.dp
+                else -> 16.dp
+            }
+            val tabSpacing = when {
+                ultraCompact -> 4.dp
+                compactWidth -> 3.dp
+                else -> 8.dp
+            }
+
+            BoxWithConstraints(
                 modifier = Modifier
                     .weight(1f)
                     .fillMaxHeight()
-                    .horizontalScroll(rememberScrollState())
-                    .testTag("media_source_tabs"),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(if (metrics.isCompactHeadUnit) 4.dp else 6.dp)
             ) {
-                CockpitSegmentedTab(
-                    label = radioTabLabel,
-                    selected = selectedTab == 0,
-                    onClick = {
-                        selectedTab = 0
-                        onSelectSource(MediaSourceType.RADIO)
-                    },
-                    compact = metrics.isCompactHeadUnit,
-                    expanded = !metrics.isUltraCompactHeight,
-                    expandedHeight = 64.dp,
-                    expandedHorizontalPadding = 18.dp,
-                    expandedSpacing = 8.dp,
-                    leadingIcon = { Icon(Icons.Filled.Radio, null, Modifier.size(if (metrics.isUltraCompactHeight) 16.dp else 24.dp)) },
-                    modifier = Modifier.testTag("media_tab_radio")
+                val slotMinWidth = ((maxWidth - tabGap * 4) / 5f).coerceAtLeast(
+                    when {
+                        ultraCompact -> 68.dp
+                        compactWidth -> 68.dp
+                        else -> 108.dp
+                    }
                 )
-                CockpitSegmentedTab(
-                    label = usbTabLabel,
-                    selected = selectedTab == 1,
-                    onClick = {
-                        selectedTab = 1
-                        onSelectSource(MediaSourceType.USB_MUSIC)
-                    },
-                    compact = metrics.isCompactHeadUnit,
-                    expanded = !metrics.isUltraCompactHeight,
-                    expandedHeight = 64.dp,
-                    expandedHorizontalPadding = 18.dp,
-                    expandedSpacing = 8.dp,
-                    leadingIcon = { Icon(Icons.Filled.Usb, null, Modifier.size(if (metrics.isUltraCompactHeight) 16.dp else 24.dp)) },
-                    modifier = Modifier.testTag("media_tab_usb")
-                )
-                CockpitSegmentedTab(
-                    label = bluetoothTabLabel,
-                    selected = selectedTab == 2,
-                    onClick = {
-                        selectedTab = 2
-                        onSelectSource(MediaSourceType.BLUETOOTH_MUSIC)
-                    },
-                    compact = metrics.isCompactHeadUnit,
-                    expanded = !metrics.isUltraCompactHeight,
-                    expandedHeight = 64.dp,
-                    expandedHorizontalPadding = 18.dp,
-                    expandedSpacing = 8.dp,
-                    leadingIcon = { Icon(Icons.Filled.Bluetooth, null, Modifier.size(if (metrics.isUltraCompactHeight) 16.dp else 24.dp)) },
-                    modifier = Modifier.testTag("media_tab_bt")
-                )
-                CockpitSegmentedTab(
-                    label = auxTabLabel,
-                    selected = selectedTab == 3,
-                    onClick = {
-                        selectedTab = 3
-                        onSelectSource(MediaSourceType.AUX)
-                    },
-                    compact = metrics.isCompactHeadUnit,
-                    expanded = !metrics.isUltraCompactHeight,
-                    expandedHeight = 64.dp,
-                    expandedHorizontalPadding = 18.dp,
-                    expandedSpacing = 8.dp,
-                    leadingIcon = { Icon(Icons.Filled.MusicNote, null, Modifier.size(if (metrics.isUltraCompactHeight) 16.dp else 24.dp)) },
-                    modifier = Modifier.testTag("media_tab_aux")
-                )
-                CockpitSegmentedTab(
-                    label = videoTabLabel,
-                    selected = selectedTab == 4,
-                    onClick = { selectedTab = 4 },
-                    compact = metrics.isCompactHeadUnit,
-                    expanded = !metrics.isUltraCompactHeight,
-                    expandedHeight = 64.dp,
-                    expandedHorizontalPadding = 18.dp,
-                    expandedSpacing = 8.dp,
-                    leadingIcon = { Icon(Icons.Filled.PlayArrow, null, Modifier.size(if (metrics.isUltraCompactHeight) 16.dp else 24.dp)) },
-                    modifier = Modifier.testTag("media_tab_video")
-                )
+                val tabModifier = Modifier.widthIn(min = slotMinWidth)
+                Row(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .horizontalScroll(rememberScrollState())
+                        .testTag("media_source_tabs"),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(tabGap)
+                ) {
+                    CockpitSegmentedTab(
+                        label = radioTabLabel,
+                        selected = selectedTab == 0,
+                        onClick = {
+                            selectedTab = 0
+                            onSelectSource(MediaSourceType.RADIO)
+                        },
+                        compact = metrics.isCompactHeadUnit,
+                        expanded = true,
+                        expandedHeight = toolbarHeight,
+                        expandedHorizontalPadding = tabHorizontalPadding,
+                        expandedSpacing = tabSpacing,
+                        verticalLayout = verticalSourceTabs,
+                        expandedTextStyle = tabTextStyle,
+                        leadingIcon = { Icon(Icons.Filled.Radio, null, Modifier.size(tabIconSize)) },
+                        modifier = tabModifier.testTag("media_tab_radio")
+                    )
+                    CockpitSegmentedTab(
+                        label = usbTabLabel,
+                        selected = selectedTab == 1,
+                        onClick = {
+                            selectedTab = 1
+                            onSelectSource(MediaSourceType.USB_MUSIC)
+                        },
+                        compact = metrics.isCompactHeadUnit,
+                        expanded = true,
+                        expandedHeight = toolbarHeight,
+                        expandedHorizontalPadding = tabHorizontalPadding,
+                        expandedSpacing = tabSpacing,
+                        verticalLayout = verticalSourceTabs,
+                        expandedTextStyle = tabTextStyle,
+                        leadingIcon = { Icon(Icons.Filled.Usb, null, Modifier.size(tabIconSize)) },
+                        modifier = tabModifier.testTag("media_tab_usb")
+                    )
+                    CockpitSegmentedTab(
+                        label = bluetoothTabLabel,
+                        selected = selectedTab == 2,
+                        onClick = {
+                            selectedTab = 2
+                            onSelectSource(MediaSourceType.BLUETOOTH_MUSIC)
+                        },
+                        compact = metrics.isCompactHeadUnit,
+                        expanded = true,
+                        expandedHeight = toolbarHeight,
+                        expandedHorizontalPadding = tabHorizontalPadding,
+                        expandedSpacing = tabSpacing,
+                        verticalLayout = verticalSourceTabs,
+                        expandedTextStyle = tabTextStyle,
+                        leadingIcon = { Icon(Icons.Filled.Bluetooth, null, Modifier.size(tabIconSize)) },
+                        modifier = tabModifier.testTag("media_tab_bt")
+                    )
+                    CockpitSegmentedTab(
+                        label = auxTabLabel,
+                        selected = selectedTab == 3,
+                        onClick = {
+                            selectedTab = 3
+                            onSelectSource(MediaSourceType.AUX)
+                        },
+                        compact = metrics.isCompactHeadUnit,
+                        expanded = true,
+                        expandedHeight = toolbarHeight,
+                        expandedHorizontalPadding = tabHorizontalPadding,
+                        expandedSpacing = tabSpacing,
+                        verticalLayout = verticalSourceTabs,
+                        expandedTextStyle = tabTextStyle,
+                        leadingIcon = { Icon(Icons.Filled.MusicNote, null, Modifier.size(tabIconSize)) },
+                        modifier = tabModifier.testTag("media_tab_aux")
+                    )
+                    CockpitSegmentedTab(
+                        label = videoTabLabel,
+                        selected = selectedTab == 4,
+                        onClick = { selectedTab = 4 },
+                        compact = metrics.isCompactHeadUnit,
+                        expanded = true,
+                        expandedHeight = toolbarHeight,
+                        expandedHorizontalPadding = tabHorizontalPadding,
+                        expandedSpacing = tabSpacing,
+                        verticalLayout = verticalSourceTabs,
+                        expandedTextStyle = tabTextStyle,
+                        leadingIcon = { Icon(Icons.Filled.PlayArrow, null, Modifier.size(tabIconSize)) },
+                        modifier = tabModifier.testTag("media_tab_video")
+                    )
+                }
             }
 
             Row(
@@ -379,27 +431,27 @@ fun MediaHubScreen(
                     onClick = { audioPanelVisible = true },
                     modifier = Modifier.height(toolbarHeight).testTag("media_audio_open_button"),
                     shape = MaterialTheme.shapes.small,
-                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 0.dp)
+                    contentPadding = PaddingValues(horizontal = if (compactWidth) 8.dp else 10.dp, vertical = 0.dp)
                 ) {
                     Icon(
                         Icons.Filled.Equalizer,
                         contentDescription = if (lang == AppLanguage.AR) "ضبط الصوت" else "Audio controls",
-                        modifier = Modifier.size(if (metrics.isUltraCompactHeight) 17.dp else 21.dp)
+                        modifier = Modifier.size(if (ultraCompact) 17.dp else 21.dp)
                     )
                     Spacer(Modifier.width(5.dp))
-                    Text(audioActionLabel, fontSize = if (metrics.isUltraCompactHeight) 11.sp else 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                    Text(audioActionLabel, fontSize = if (ultraCompact) 11.sp else 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
                 }
                 OutlinedButton(
                     onClick = { onLaunchEasyConnected(7) },
                     modifier = Modifier.height(toolbarHeight).testTag("media_phone_link_button"),
                     shape = MaterialTheme.shapes.small,
-                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 0.dp)
+                    contentPadding = PaddingValues(horizontal = if (compactWidth) 8.dp else 10.dp, vertical = 0.dp)
                 ) {
-                    Icon(Icons.Filled.PhoneAndroid, contentDescription = null, modifier = Modifier.size(if (metrics.isUltraCompactHeight) 17.dp else 20.dp))
+                    Icon(Icons.Filled.PhoneAndroid, contentDescription = null, modifier = Modifier.size(if (ultraCompact) 17.dp else 20.dp))
                     Spacer(Modifier.width(5.dp))
                     Text(
                         phoneLinkLabel,
-                        fontSize = if (metrics.isUltraCompactHeight) 10.sp else 12.sp,
+                        fontSize = if (ultraCompact) 10.sp else 12.sp,
                         fontWeight = FontWeight.SemiBold,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
@@ -410,7 +462,7 @@ fun MediaHubScreen(
                             .size(6.dp)
                             .clip(CircleShape)
                             .background(
-                                if (linkActive) CockpitColors.StatusGood
+                                if (linkActive) semantic.good
                                 else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)
                             )
                     )
@@ -503,6 +555,7 @@ private fun RadioTab(
     val metrics = LocalCockpitMetrics.current
     val compact = metrics.isCompactHeadUnit
     val primary = MaterialTheme.colorScheme.primary
+    val semantic = LocalCockpitSemanticColors.current
     val active = mediaState.activeSource == MediaSourceType.RADIO
     val mutedTick = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.34f)
     var sliderFm by remember(rad.frequencyRaw) {
@@ -638,7 +691,7 @@ private fun RadioTab(
                         )
                         CockpitStatusPill(
                             label = statusLabel,
-                            color = if (active) CockpitColors.StatusGood else CockpitColors.StatusMuted
+                            color = if (active) semantic.good else semantic.muted
                         )
                     }
                     IconButton(
@@ -749,23 +802,15 @@ private fun RadioTab(
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(3.dp)
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
-                        Text(
-                            text = "−0.1",
-                            modifier = Modifier
-                                .width(if (compact) 46.dp else 56.dp)
-                                .height(if (compact) 32.dp else 40.dp)
-                                .clip(MaterialTheme.shapes.small)
-                                .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.52f))
-                                .border(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.52f), MaterialTheme.shapes.small)
-                                .clickable { tuneBy(-10) }
-                                .testTag("radio_tune_decrease_button"),
-                            color = MaterialTheme.colorScheme.onSurface,
-                            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-                            fontWeight = FontWeight.Bold,
-                            style = MaterialTheme.typography.labelSmall,
-                            maxLines = 1
+                        RadioFineTuneButton(
+                            label = "−0.1",
+                            compact = compact,
+                            ultraCompact = metrics.isUltraCompactHeight,
+                            onClick = { tuneBy(-10) },
+                            buttonTag = "radio_tune_decrease_button",
+                            labelTag = "radio_tune_decrease_label"
                         )
                         Slider(
                             value = sliderFm,
@@ -785,21 +830,13 @@ private fun RadioTab(
                             ),
                             modifier = Modifier.weight(1f).height(if (compact) 26.dp else 31.dp).testTag("radio_tune_slider")
                         )
-                        Text(
-                            text = "+0.1",
-                            modifier = Modifier
-                                .width(if (compact) 50.dp else 56.dp)
-                                .height(if (compact) 32.dp else 40.dp)
-                                .clip(MaterialTheme.shapes.small)
-                                .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.52f))
-                                .border(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.52f), MaterialTheme.shapes.small)
-                                .clickable { tuneBy(10) }
-                                .testTag("radio_tune_increase_button"),
-                            color = MaterialTheme.colorScheme.onSurface,
-                            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-                            fontWeight = FontWeight.Bold,
-                            style = MaterialTheme.typography.labelSmall,
-                            maxLines = 1
+                        RadioFineTuneButton(
+                            label = "+0.1",
+                            compact = compact,
+                            ultraCompact = metrics.isUltraCompactHeight,
+                            onClick = { tuneBy(10) },
+                            buttonTag = "radio_tune_increase_button",
+                            labelTag = "radio_tune_increase_label"
                         )
                     }
                     if (!compact) {
@@ -985,6 +1022,7 @@ private fun UsbTab(
 ) {
     val metrics = LocalCockpitMetrics.current
     val primary = MaterialTheme.colorScheme.primary
+    val semantic = LocalCockpitSemanticColors.current
     val contentDirection = LocalLayoutDirection.current
     val folderPaths = remember(mediaState.usbTracks) {
         buildUsbFolderOptions(mediaState.usbTracks)
@@ -1117,7 +1155,7 @@ private fun UsbTab(
                             }
                             CockpitStatusPill(
                                 label = if (mediaState.usbMounted) mountedLabel else noDriveLabel,
-                                color = if (mediaState.usbMounted) CockpitColors.StatusGood else CockpitColors.StatusMuted
+                                color = if (mediaState.usbMounted) semantic.good else semantic.muted
                             )
                         }
 
@@ -1238,7 +1276,7 @@ private fun UsbTab(
                                         if (isCurrent && mediaState.isPlaying) {
                                             CockpitStatusPill(
                                                 label = strings.liveBadge,
-                                                color = CockpitColors.StatusGood
+                                                color = semantic.good
                                             )
                                         }
                                     }
@@ -1276,7 +1314,7 @@ private fun UsbTab(
                             }
                             CockpitStatusPill(
                                 label = if (mediaState.usbMounted) mountedLabel else noDriveLabel,
-                                color = if (mediaState.usbMounted) CockpitColors.StatusGood else CockpitColors.StatusMuted
+                                color = if (mediaState.usbMounted) semantic.good else semantic.muted
                             )
                             IconButton(
                                 onClick = onOpenFactory,
@@ -1346,7 +1384,7 @@ private fun UsbTab(
                                         .size(7.dp)
                                         .clip(CircleShape)
                                         .background(
-                                            if (mediaState.isPlaying) CockpitColors.StatusGood
+                                            if (mediaState.isPlaying) semantic.good
                                             else MaterialTheme.colorScheme.outline
                                         )
                                 )
@@ -1378,7 +1416,7 @@ private fun UsbTab(
                                     text = if (mediaState.isPlaying) playingLabel else pausedLabel,
                                     style = MaterialTheme.typography.labelSmall,
                                     fontWeight = FontWeight.SemiBold,
-                                    color = if (mediaState.isPlaying) CockpitColors.StatusGood else MaterialTheme.colorScheme.onSurfaceVariant,
+                                    color = if (mediaState.isPlaying) semantic.good else MaterialTheme.colorScheme.onSurfaceVariant,
                                     maxLines = 1
                                 )
                             }
@@ -1437,6 +1475,7 @@ private fun BluetoothMusicTab(
     val metrics = LocalCockpitMetrics.current
     val compact = metrics.isCompactHeadUnit
     val primary = MaterialTheme.colorScheme.primary
+    val semantic = LocalCockpitSemanticColors.current
     val connected = mediaState.btConnectionStatus == com.example.model.BluetoothConnectionStatus.CONNECTED
     val statusLabel = when (mediaState.btConnectionStatus) {
         com.example.model.BluetoothConnectionStatus.CONNECTED -> when (lang) {
@@ -1456,9 +1495,9 @@ private fun BluetoothMusicTab(
         }
     }
     val statusColor = when (mediaState.btConnectionStatus) {
-        com.example.model.BluetoothConnectionStatus.CONNECTED -> CockpitColors.StatusGood
+        com.example.model.BluetoothConnectionStatus.CONNECTED -> semantic.good
         com.example.model.BluetoothConnectionStatus.DISCONNECTED,
-        com.example.model.BluetoothConnectionStatus.UNKNOWN -> CockpitColors.StatusMuted
+        com.example.model.BluetoothConnectionStatus.UNKNOWN -> semantic.muted
     }
     val connectionTitle = when (mediaState.btConnectionStatus) {
         com.example.model.BluetoothConnectionStatus.CONNECTED -> when (lang) {
@@ -1554,7 +1593,7 @@ private fun BluetoothMusicTab(
                     Icon(
                         Icons.Filled.Bluetooth,
                         contentDescription = null,
-                        tint = if (connected) CockpitColors.StatusGood else primary,
+                        tint = if (connected) semantic.good else primary,
                         modifier = Modifier.size(if (compact) 36.dp else 44.dp)
                     )
                 }
@@ -1635,6 +1674,7 @@ private fun AuxTab(
         AppLanguage.FA -> "باز کردن AUX"
     }
     val secondary = MaterialTheme.colorScheme.secondary
+    val semantic = LocalCockpitSemanticColors.current
 
     CockpitGlassCard(
         modifier = Modifier.fillMaxSize().testTag("aux_source_panel"),
@@ -1649,7 +1689,7 @@ private fun AuxTab(
             CockpitSectionHeader(
                 title = strings.mediaAux,
                 badge = if (active) activeLabel else inactiveLabel,
-                badgeColor = if (active) CockpitColors.StatusGood else CockpitColors.StatusMuted
+                badgeColor = if (active) semantic.good else semantic.muted
             )
 
             Row(
@@ -1723,38 +1763,78 @@ private fun AuxTab(
 }
 
 @Composable
+private fun RadioFineTuneButton(
+    label: String,
+    compact: Boolean,
+    ultraCompact: Boolean,
+    onClick: () -> Unit,
+    buttonTag: String,
+    labelTag: String
+) {
+    val shape = MaterialTheme.shapes.small
+    Box(
+        modifier = Modifier
+            .width(if (compact) 50.dp else 58.dp)
+            .height(if (ultraCompact) 30.dp else if (compact) 34.dp else 40.dp)
+            .clip(shape)
+            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.56f))
+            .border(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.58f), shape)
+            .clickable(onClick = onClick)
+            .testTag(buttonTag),
+        contentAlignment = Alignment.Center
+    ) {
+        CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+            Text(
+                text = label,
+                color = MaterialTheme.colorScheme.onSurface,
+                textAlign = TextAlign.Center,
+                fontWeight = FontWeight.Bold,
+                style = MaterialTheme.typography.labelMedium.copy(
+                    lineHeightStyle = LineHeightStyle(
+                        alignment = LineHeightStyle.Alignment.Center,
+                        trim = LineHeightStyle.Trim.Both
+                    )
+                ),
+                maxLines = 1,
+                softWrap = false,
+                modifier = Modifier.testTag(labelTag)
+            )
+        }
+    }
+}
+
+@Composable
 private fun VideoSafetyStatusBadge(
     label: String,
     color: Color,
+    isDaylight: Boolean,
+    ultraCompact: Boolean,
     modifier: Modifier = Modifier,
     labelTestTag: String
 ) {
     val shape = MaterialTheme.shapes.small
     Box(
         modifier = modifier
-            .widthIn(min = 144.dp)
             .clip(shape)
-            .background(color.copy(alpha = 0.14f))
-            .border(1.dp, color.copy(alpha = 0.58f), shape)
-            .padding(horizontal = 10.dp, vertical = 4.dp),
+            .background(color.copy(alpha = if (isDaylight) 0.12f else 0.16f))
+            .border(1.dp, color.copy(alpha = if (isDaylight) 0.48f else 0.62f), shape)
+            .padding(horizontal = 10.dp, vertical = if (ultraCompact) 3.dp else 4.dp),
         contentAlignment = Alignment.Center
     ) {
         Text(
             text = label,
-            modifier = Modifier.padding(horizontal = 10.dp).testTag(labelTestTag),
-            style = MaterialTheme.typography.labelMedium,
+            modifier = Modifier.testTag(labelTestTag),
+            style = MaterialTheme.typography.labelMedium.copy(
+                lineHeightStyle = LineHeightStyle(
+                    alignment = LineHeightStyle.Alignment.Center,
+                    trim = LineHeightStyle.Trim.Both
+                )
+            ),
             fontWeight = FontWeight.SemiBold,
             color = color,
             maxLines = 1,
             textAlign = TextAlign.Center,
             overflow = TextOverflow.Ellipsis
-        )
-        Box(
-            modifier = Modifier
-                .align(Alignment.CenterStart)
-                .size(6.dp)
-                .clip(CircleShape)
-                .background(color)
         )
     }
 }
@@ -1768,6 +1848,8 @@ private fun VideoTab(
     onOpenFactoryPicture: () -> Unit
 ) {
     val metrics = LocalCockpitMetrics.current
+    val semantic = LocalCockpitSemanticColors.current
+    val isDaylight = LocalCockpitThemeSpec.current.isDaylight
     val compact = metrics.isCompactHeadUnit
     val ultraCompact = metrics.isUltraCompactHeight
     val videoHeaderHeight = when {
@@ -1833,7 +1915,7 @@ private fun VideoTab(
         ) {
             CockpitGlassCard(
                 modifier = Modifier.weight(1f).fillMaxHeight().testTag("video_player_panel"),
-                accentColor = if (canPlay) MaterialTheme.colorScheme.primary else CockpitColors.StatusWarning,
+                accentColor = if (canPlay) MaterialTheme.colorScheme.primary else semantic.warning,
                 highlighted = canPlay,
                 contentPadding = videoCardPadding
             ) {
@@ -1875,7 +1957,9 @@ private fun VideoTab(
                     ) {
                         VideoSafetyStatusBadge(
                             label = if (canPlay) readyLabel else lockedLabel,
-                            color = if (canPlay) CockpitColors.StatusGood else CockpitColors.StatusWarning,
+                            color = if (canPlay) semantic.good else semantic.warning,
+                            isDaylight = isDaylight,
+                            ultraCompact = ultraCompact,
                             modifier = Modifier.testTag("video_player_status_badge"),
                             labelTestTag = "video_player_status_label"
                         )
@@ -1935,7 +2019,9 @@ private fun VideoTab(
                     ) {
                         VideoSafetyStatusBadge(
                             label = if (canPlay) readyLabel else lockedLabel,
-                            color = if (canPlay) CockpitColors.StatusGood else CockpitColors.StatusWarning,
+                            color = if (canPlay) semantic.good else semantic.warning,
+                            isDaylight = isDaylight,
+                            ultraCompact = ultraCompact,
                             modifier = Modifier.testTag("video_gallery_status_badge"),
                             labelTestTag = "video_gallery_status_label"
                         )
@@ -1957,7 +2043,7 @@ private fun VideoTab(
         if (!canPlay) {
             CockpitGlassCard(
                 modifier = Modifier.fillMaxWidth().testTag("video_blocked_notice"),
-                accentColor = CockpitColors.StatusWarning,
+                accentColor = semantic.warning,
                 highlighted = true,
                 contentPadding = 9.dp
             ) {
@@ -1965,7 +2051,7 @@ private fun VideoTab(
                     text = warningText,
                     style = MaterialTheme.typography.labelMedium,
                     fontWeight = FontWeight.SemiBold,
-                    color = CockpitColors.StatusWarning,
+                    color = semantic.warning,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis
                 )

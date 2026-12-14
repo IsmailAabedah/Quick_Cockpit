@@ -42,7 +42,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -63,7 +62,7 @@ import com.example.ui.components.SettingsItemDivider
 import com.example.ui.components.SettingsSectionBlock
 import com.example.ui.strings.CockpitStrings
 import com.example.ui.strings.LocalizedStrings
-import com.example.ui.theme.CockpitColors
+import com.example.ui.theme.LocalCockpitSemanticColors
 
 @Composable
 internal fun LanguageUnitsSection(
@@ -201,6 +200,7 @@ internal fun NavigationAppsSection(
     onRequestOverlayPermission: () -> Unit,
     onOpenAccessibilitySettings: () -> Unit
 ) {
+    val semantic = LocalCockpitSemanticColors.current
     val lang = settings.language
     val primary = MaterialTheme.colorScheme.primary
 
@@ -293,7 +293,7 @@ internal fun NavigationAppsSection(
             title = strings.floatingReturnLabel,
             badge = if (hasOverlayPermission) strings.permissionGranted else strings.permissionMissing,
             icon = Icons.Filled.Layers,
-            accentColor = if (hasOverlayPermission) primary else CockpitColors.StatusWarning,
+            accentColor = if (hasOverlayPermission) primary else semantic.warning,
             sectionKey = "navigation-floating-return"
         ) {
             CockpitSwitchRow(
@@ -311,8 +311,8 @@ internal fun NavigationAppsSection(
                     modifier = Modifier
                         .fillMaxWidth()
                         .clip(MaterialTheme.shapes.small)
-                        .background(CockpitColors.StatusWarning.copy(alpha = 0.16f))
-                        .border(1.dp, CockpitColors.StatusWarning.copy(alpha = 0.5f), MaterialTheme.shapes.small)
+                        .background(semantic.warning.copy(alpha = 0.16f))
+                        .border(1.dp, semantic.warning.copy(alpha = 0.5f), MaterialTheme.shapes.small)
                         .padding(horizontal = 10.dp, vertical = 8.dp),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
@@ -320,14 +320,14 @@ internal fun NavigationAppsSection(
                     Text(
                         text = strings.overlayPermissionNeeded,
                         style = MaterialTheme.typography.bodySmall,
-                        color = CockpitColors.StatusWarning,
+                        color = semantic.warning,
                         modifier = Modifier.weight(1f)
                     )
                     Spacer(Modifier.width(8.dp))
                     CockpitContrastOutlinedButton(
                         text = strings.grantPermission,
                         onClick = onRequestOverlayPermission,
-                        tintColor = CockpitColors.StatusWarning
+                        tintColor = semantic.warning
                     )
                 }
             }
@@ -339,12 +339,12 @@ internal fun NavigationAppsSection(
                         .fillMaxWidth()
                         .clip(MaterialTheme.shapes.small)
                         .background(
-                            (if (hasAccessibilityServiceConnected) CockpitColors.StatusGood else CockpitColors.StatusWarning)
+                            (if (hasAccessibilityServiceConnected) semantic.good else semantic.warning)
                                 .copy(alpha = 0.12f)
                         )
                         .border(
                             1.dp,
-                            (if (hasAccessibilityServiceConnected) CockpitColors.StatusGood else CockpitColors.StatusWarning)
+                            (if (hasAccessibilityServiceConnected) semantic.good else semantic.warning)
                                 .copy(alpha = 0.42f),
                             MaterialTheme.shapes.small
                         )
@@ -355,7 +355,7 @@ internal fun NavigationAppsSection(
                     Icon(
                         imageVector = Icons.Filled.Security,
                         contentDescription = null,
-                        tint = if (hasAccessibilityServiceConnected) CockpitColors.StatusGood else CockpitColors.StatusWarning,
+                        tint = if (hasAccessibilityServiceConnected) semantic.good else semantic.warning,
                         modifier = Modifier.size(19.dp)
                     )
                     Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -367,7 +367,7 @@ internal fun NavigationAppsSection(
                             },
                             style = MaterialTheme.typography.bodySmall,
                             fontWeight = FontWeight.SemiBold,
-                            color = if (hasAccessibilityServiceConnected) CockpitColors.StatusGood else CockpitColors.StatusWarning
+                            color = if (hasAccessibilityServiceConnected) semantic.good else semantic.warning
                         )
                         Text(
                             text = when (lang) {
@@ -387,7 +387,7 @@ internal fun NavigationAppsSection(
                                 AppLanguage.FA -> "فعال‌سازی"
                             },
                             onClick = onOpenAccessibilitySettings,
-                            tintColor = CockpitColors.StatusWarning
+                            tintColor = semantic.warning
                         )
                     }
                 }
@@ -409,6 +409,7 @@ internal fun VehicleSystemSection(
     onEmergencyExit: () -> Unit,
     onOpenBackupManager: () -> Unit
 ) {
+    val semantic = LocalCockpitSemanticColors.current
     val lang = settings.language
     val resetStrings = remember(lang) { LocalizedStrings.settings(lang) }
     var showResetConfirm by remember { mutableStateOf(false) }
@@ -431,9 +432,9 @@ internal fun VehicleSystemSection(
                         showResetConfirm = false
                         onResetSettings()
                     },
-                    colors = ButtonDefaults.buttonColors(containerColor = CockpitColors.StatusCritical)
+                    colors = ButtonDefaults.buttonColors(containerColor = semantic.critical)
                 ) {
-                    Text(strings.confirm, color = Color.White, fontWeight = FontWeight.Bold)
+                    Text(strings.confirm, color = semantic.onCritical, fontWeight = FontWeight.Bold)
                 }
             },
             dismissButton = {
@@ -636,7 +637,7 @@ internal fun VehicleSystemSection(
                 AppLanguage.FA -> "مدیریت داده‌ها و بازنشانی"
             },
             icon = Icons.Filled.RestartAlt,
-            accentColor = CockpitColors.StatusCritical,
+            accentColor = semantic.critical,
             sectionKey = "vehicle-data"
         ) {
             Row(
@@ -664,8 +665,8 @@ internal fun VehicleSystemSection(
             Button(
                 onClick = { showResetConfirm = true },
                 colors = ButtonDefaults.buttonColors(
-                    containerColor = CockpitColors.StatusCritical,
-                    contentColor = Color.White
+                    containerColor = semantic.critical,
+                    contentColor = semantic.onCritical
                 ),
                 shape = MaterialTheme.shapes.small,
                 modifier = Modifier
@@ -685,14 +686,14 @@ internal fun VehicleSystemSection(
                 AppLanguage.FA -> "اقدامات پیشرفته سیستم"
             },
             icon = Icons.AutoMirrored.Filled.ExitToApp,
-            accentColor = CockpitColors.StatusWarning,
+            accentColor = semantic.warning,
             sectionKey = "vehicle-advanced"
         ) {
             Button(
                 onClick = { showFactoryExitConfirm = true },
                 colors = ButtonDefaults.buttonColors(
-                    containerColor = CockpitColors.StatusWarning,
-                    contentColor = Color(0xFF1F1600)
+                    containerColor = semantic.warning,
+                    contentColor = semantic.onWarning
                 ),
                 shape = MaterialTheme.shapes.small,
                 modifier = Modifier

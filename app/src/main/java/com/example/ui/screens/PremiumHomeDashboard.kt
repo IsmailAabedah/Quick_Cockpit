@@ -1256,7 +1256,6 @@ private fun NavigationTripHomeTile(
     }
 }
 
-@Composable
 private fun navigationGpsStatusLabel(
     language: AppLanguage,
     connectivity: ConnectivityState
@@ -1316,7 +1315,6 @@ private fun NavigationTripDivider(profile: CockpitDesignProfile) {
     }
 }
 
-@Composable
 @Composable
 private fun UltraCompactNavigationTripContent(
     trip: LiveTripMetrics,

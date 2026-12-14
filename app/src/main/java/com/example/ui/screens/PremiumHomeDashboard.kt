@@ -629,13 +629,21 @@ internal fun SpeedHomeTile(
             // covers the compact label row plus its vertical surface insets.
             val gearSurfaceHeightPx = minOf(32.dp.roundToPx(), contentHeight)
             val gearSurface = subcompose(SpeedHomeTileSlot.Gear) {
-                GearSelectorStrip(
-                    gear = vehicle.gear.value ?: GearPosition.UNKNOWN,
-                    sportStep = vehicle.sportStep,
-                    numeralStyle = settings.numeralStyle,
-                    modifier = Modifier.fillMaxSize(),
-                    compact = true
-                )
+                // The wrapper owns the reserved geometry. Keep it even if a
+                // theme-specific inner surface changes its intrinsic measurement.
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(gearSurfaceHeightPx.toDp())
+                ) {
+                    GearSelectorStrip(
+                        gear = vehicle.gear.value ?: GearPosition.UNKNOWN,
+                        sportStep = vehicle.sportStep,
+                        numeralStyle = settings.numeralStyle,
+                        modifier = Modifier.fillMaxSize(),
+                        compact = true
+                    )
+                }
             }.first().measure(
                 Constraints.fixed(contentWidth, gearSurfaceHeightPx)
             )

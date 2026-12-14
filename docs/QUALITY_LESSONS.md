@@ -20,13 +20,13 @@ Before starting a task, scan the rules relevant to its dependency graph. Add a n
 - **Regression check:** Replaced the full-dashboard fixture with a direct `SpeedHomeTile` fixture at 150×180 dp and explicit bounds/overlap assertions. `narrowSpeedTileUsesStackedGaugeWithoutHeaderOverlap` passed in Run #865.
 - **Status:** Corrective test passed in Run #865.
 
-## QL-003 — Measure subcomposed geometry anchors with fixed constraints
+## QL-003 — Give subcomposed geometry anchors their own fixed-size layout owner
 
-- **Observed:** PR #137, CI runs #864–#870. Runs #864–#866 returned zero bounds for the gearbox tag with a minimum-only slot. Run #867 confirmed a fixed 32 dp slot in Midnight Luxury but exposed a host-versus-route density expectation error. Runs #868–#869 showed that child/wrapper semantics bounds remained zero in Obsidian Sport. Run #870 confirmed that a geometry assertion derived from the parent content bounds is the appropriate replacement, but a visibility assertion on the child Row was also unreliable in the all-theme Obsidian fixture.
-- **Verified cause:** The manually measured `SubcomposeLayout` needs an explicitly constrained gearbox placeable; minimum-only sizing did not provide a reliable height. A fixed 32 dp slot is now used. Separately, semantics bounds/visibility for nested content inside that manually measured subcomposition are not a reliable cross-theme geometry oracle, even when the fixed slot itself is measured and placed.
-- **Prevention:** Measure sibling-placement anchors with finite fixed constraints. For geometry assertions inside a manual `SubcomposeLayout`, derive the known anchor top from the measured content region and fixed slot height, then validate the visible gauge against that boundary. In cross-theme fixtures, assert that the nested gear row exists rather than requiring semantics bounds to prove visibility; keep an independent fixture that verifies the gear row is displayed and has usable bounds.
-- **Regression check:** Cross-theme tests derive the fixed gearbox top as `content.bottom - expectedSpeedGearSurfaceHeightPx(content.height)`, using the same route-density conversion as `CockpitPageViewport`; overlay mode verifies gauge bottom and centre against that boundary, while stacked mode verifies no overlap. The alert-banner dashboard test independently verifies the gear row is displayed and contained within the fixed slot.
-- **Status:** Fixed-size production measurement and semantics-independent geometry checks are in place; revised assertions await CI validation.
+- **Observed:** PR #137, CI runs #864–#871. Runs #864–#866 returned zero bounds for the gearbox tag with a minimum-only slot. Run #867 confirmed that a fixed 32 dp slot produced a real measured height in Midnight Luxury but exposed a host-versus-route density expectation error. Runs #868–#869 showed that semantics bounds on the nested gearbox child/wrapper were unreliable in Obsidian Sport. Run #870 exposed the same issue in a child `assertIsDisplayed` assertion. After those semantics checks were removed, Run #871 measured the gauge ending at the content-region bottom (`470 px`) instead of the expected gearbox boundary (`427.76 px`) in Obsidian Sport.
+- **Verified cause:** The gauge placement depends on the measured gearbox placeable height. Removing the nested wrapper while removing its unstable semantics tag left the direct themed `GearSelectorStrip` as the measured anchor; in Obsidian Sport that child did not reserve the required 32 dp boundary for its sibling gauge. The evidence is the gauge ending exactly at `content.bottom` despite the fixed-height contract.
+- **Prevention:** In a manual `SubcomposeLayout`, keep a dedicated outer layout owner with an explicit finite height for any child that defines a sibling's placement. Remove an unreliable semantics tag without removing the geometry-owning wrapper. Measure that wrapper with fixed constraints and make the themed child fill it.
+- **Regression check:** `SpeedHomeTile` now measures a dedicated `Box` whose width fills the content region and whose height is the explicit 32 dp slot; `GearSelectorStrip` fills that box. The tests derive the expected top as `content.bottom - expectedSpeedGearSurfaceHeightPx(content.height)` and assert the actual gauge bottom/centre against it. The default alert-banner fixture separately checks the gear row's visible bounds.
+- **Status:** Fixed-size wrapper restored; validation pending on the corrective PR head.
 
 ## QL-004 — Respect PR workflow concurrency; never push while its CI is active
 
@@ -42,7 +42,7 @@ Before starting a task, scan the rules relevant to its dependency graph. Add a n
 - **Verified cause:** The production semantics tag was removed without updating every test consumer in the same change batch; one remaining lookup in a different UI test file escaped the earlier review.
 - **Prevention:** Before removing, renaming or moving a `testTag`, search the whole repository for the exact tag string and update every caller/assertion in the same batch. Re-run the search against the final tree and require zero stale references.
 - **Regression check:** The old tag is removed from both production and test sources. The affected alert-banner test now derives the gearbox boundary from `dashboard_speed_content_region` plus the fixed 32 dp slot height; the cross-theme test uses the same geometry contract.
-- **Status:** Consumer updates are prepared; validation is pending on the corrective PR head.
+- **Status:** The stale lookup was removed and did not recur in Run #871; final full-suite validation is still pending.
 
 ## Adding a lesson
 

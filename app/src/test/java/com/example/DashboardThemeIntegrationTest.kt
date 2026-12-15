@@ -260,8 +260,11 @@ class DashboardThemeIntegrationTest {
             "dashboard_speed_gauge",
             useUnmergedTree = true
         ).fetchSemanticsNode().boundsInRoot
+        // Measure the actual gearbox surface, not its inner Row. The Row's
+        // semantics bounds can collapse to zero in Robolectric even when the
+        // containing metric surface is laid out correctly.
         val gear = composeTestRule.onNodeWithTag(
-            "gear_selector_strip",
+            "gear_selector_strip_surface",
             useUnmergedTree = true
         ).fetchSemanticsNode().boundsInRoot
         val hasCircularViewport = composeTestRule.onAllNodesWithTag(

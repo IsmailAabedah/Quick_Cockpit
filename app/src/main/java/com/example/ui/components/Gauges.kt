@@ -506,7 +506,7 @@ fun GearSelectorStrip(
     val semantic = LocalCockpitSemanticColors.current
     val items = listOf(GearPosition.P, GearPosition.R, GearPosition.N, GearPosition.D, GearPosition.S)
     CockpitMetricSurface(
-        modifier = modifier,
+        modifier = modifier.testTag("gear_selector_strip_surface"),
         contentPadding = if (compact) 4.dp else 7.dp
     ) {
     Row(

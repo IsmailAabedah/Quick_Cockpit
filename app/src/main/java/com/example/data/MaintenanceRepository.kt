@@ -139,6 +139,8 @@ class MaintenanceRepository(
                 }
                 maintenanceDao.insertAll(seeded)
             }
+            // Repair snapshots written by older builds before reminders are evaluated.
+            reconcileLatestServiceSnapshotsLocked()
         }
         refreshFactoryReminders(currentOdoKm, language)
     }
@@ -266,14 +268,12 @@ class MaintenanceRepository(
         pendingArchiveRestoreItemIds += maintenanceDao.getAll().map { it.id }
     }
 
-    suspend fun reconcileAfterArchiveRestore(reconcileEvents: Boolean = true) {
-        val restoredItems = maintenanceDao.getAll()
-        restoredItems.forEach { item ->
-            val latest = historyDao.getLatestForItem(item.id)
-            if (latest != null && (
-                item.lastServiceDateMs != latest.servicedAtMs ||
-                    item.lastServiceOdoKm != latest.odometerKm
-                )
+    private suspend fun reconcileLatestServiceSnapshotsLocked(): List<MaintenanceEntity> {
+        val items = maintenanceDao.getAll()
+        items.forEach { item ->
+            val latest = historyDao.getLatestForItem(item.id) ?: return@forEach
+            if (item.lastServiceDateMs != latest.servicedAtMs ||
+                item.lastServiceOdoKm != latest.odometerKm
             ) {
                 maintenanceDao.update(
                     item.copy(
@@ -284,7 +284,11 @@ class MaintenanceRepository(
                 )
             }
         }
-        val consistentItems = maintenanceDao.getAll()
+        return maintenanceDao.getAll()
+    }
+
+    suspend fun reconcileAfterArchiveRestore(reconcileEvents: Boolean = true) {
+        val consistentItems = reconcileLatestServiceSnapshotsLocked()
         val eventTargets = consistentItems.associate { maintenanceEventKey(it) to it.id.toString() }
         val eventTitles = consistentItems.associate { item ->
             maintenanceEventKey(item) to item.customTitle.ifBlank { item.titleKey }

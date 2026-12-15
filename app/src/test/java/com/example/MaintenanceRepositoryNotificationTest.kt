@@ -83,6 +83,36 @@ class MaintenanceRepositoryNotificationTest {
     }
 
     @Test
+    fun startupReconcilesLegacyLatestServiceSnapshotFromHistory() = runBlocking {
+        val item = MaintenanceEntity(
+            id = 74L,
+            sortOrder = 1,
+            titleKey = "custom_service",
+            customTitle = "Cabin filter",
+            intervalKm = 8_000,
+            intervalDays = null,
+            lastServiceOdoKm = 10_000.0,
+            lastServiceDateMs = 1_000L
+        )
+        database.maintenanceDao().insert(item)
+        database.maintenanceHistoryDao().insert(
+            MaintenanceHistoryEntity(
+                maintenanceItemId = item.id,
+                titleSnapshot = "Cabin filter",
+                servicedAtMs = 2_000L,
+                odometerKm = 18_500.0,
+                cost = null
+            )
+        )
+
+        maintenanceRepository.seedAndRefresh(currentOdoKm = null)
+
+        val reconciled = database.maintenanceDao().getById(item.id)!!
+        assertEquals(2_000L, reconciled.lastServiceDateMs)
+        assertEquals(18_500.0, reconciled.lastServiceOdoKm!!, 0.0)
+    }
+
+    @Test
     fun reEnablingMaintenanceNotificationsResetsThePostedNotificationCycle() = runBlocking {
         val item = MaintenanceEntity(
             id = 43L,

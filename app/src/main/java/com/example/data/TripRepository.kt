@@ -242,22 +242,28 @@ class TripRepository(
         }
         archiveRestoreInProgress = false
     }
-    suspend fun startManualTrip() = archiveRestoreMutex.withLock {
-        if (archiveRestoreInProgress) return@withLock
+    suspend fun startManualTrip(): Boolean = archiveRestoreMutex.withLock {
+        if (archiveRestoreInProgress) return@withLock false
         val now = System.currentTimeMillis()
-        if (activeTripEntity != null) endCurrentTrip()
+        if (activeTripEntity != null || tripDao.getActiveTrip() != null) {
+            if (!endCurrentTrip()) return@withLock false
+        }
         createNewTrip(now)
+        activeTripEntity != null
     }
 
-    suspend fun endManualTrip() = archiveRestoreMutex.withLock {
-        if (archiveRestoreInProgress) return@withLock
+    suspend fun endManualTrip(): Boolean = archiveRestoreMutex.withLock {
+        if (archiveRestoreInProgress) return@withLock false
         endCurrentTrip()
     }
 
-    suspend fun resetCurrentTrip() = archiveRestoreMutex.withLock {
-        if (archiveRestoreInProgress) return@withLock
-        endCurrentTrip()
+    suspend fun resetCurrentTrip(): Boolean = archiveRestoreMutex.withLock {
+        if (archiveRestoreInProgress) return@withLock false
+        if (activeTripEntity != null || tripDao.getActiveTrip() != null) {
+            if (!endCurrentTrip()) return@withLock false
+        }
         createNewTrip(System.currentTimeMillis())
+        activeTripEntity != null
     }
 
     suspend fun addFuelLog(
@@ -266,8 +272,8 @@ class TripRepository(
         odometerKm: Double,
         fullTank: Boolean,
         note: String
-    ): Unit = archiveRestoreMutex.withLock {
-        if (archiveRestoreInProgress) return@withLock
+    ): Boolean = archiveRestoreMutex.withLock {
+        if (archiveRestoreInProgress) return@withLock false
         fuelLogDao.insert(
             FuelLogEntity(
                 timestampMs = System.currentTimeMillis(),
@@ -277,29 +283,30 @@ class TripRepository(
                 fullTank = fullTank,
                 note = note
             )
-        )
-        Unit
+        ) > 0L
     }
 
-    suspend fun updateFuelLogFullTank(id: Long, fullTank: Boolean) = archiveRestoreMutex.withLock {
-        if (archiveRestoreInProgress) return@withLock
-        val current = fuelLogDao.getById(id) ?: return@withLock
-        fuelLogDao.update(current.copy(fullTank = fullTank))
+    suspend fun updateFuelLogFullTank(id: Long, fullTank: Boolean): Boolean = archiveRestoreMutex.withLock {
+        if (archiveRestoreInProgress) return@withLock false
+        val current = fuelLogDao.getById(id) ?: return@withLock false
+        fuelLogDao.update(current.copy(fullTank = fullTank)) > 0
     }
 
-    suspend fun deleteFuelLog(id: Long) = archiveRestoreMutex.withLock {
-        if (archiveRestoreInProgress) return@withLock
-        fuelLogDao.deleteById(id)
+    suspend fun deleteFuelLog(id: Long): Boolean = archiveRestoreMutex.withLock {
+        if (archiveRestoreInProgress) return@withLock false
+        fuelLogDao.deleteById(id) > 0
     }
 
-    suspend fun clearTrips() = archiveRestoreMutex.withLock {
-        if (archiveRestoreInProgress) return@withLock
+    suspend fun clearTrips(): Boolean = archiveRestoreMutex.withLock {
+        if (archiveRestoreInProgress) return@withLock false
+        val deletedCount = tripDao.deleteAll()
+        if (deletedCount <= 0) return@withLock false
         activeTripEntity = null
         distanceCalculator.reset()
         lastTickElapsedMs = 0L
         lastPersistElapsedMs = 0L
         _liveTrip.value = LiveTripMetrics()
-        tripDao.deleteAll()
+        true
     }
 
     /**
@@ -472,15 +479,16 @@ class TripRepository(
         activeTripEntity = entity.copy(id = id)
     }
 
-    private suspend fun endCurrentTrip() {
-        val trip = activeTripEntity ?: return
+    private suspend fun endCurrentTrip(): Boolean {
+        val trip = activeTripEntity ?: tripDao.getActiveTrip() ?: return false
         val closed = trip.copy(
             endTimeMs = System.currentTimeMillis(),
             isActive = false
         )
-        tripDao.update(closed)
+        if (tripDao.update(closed) <= 0) return false
         runCatching { onTripDataChanged?.invoke() }
         activeTripEntity = null
         _liveTrip.value = _liveTrip.value.copy(isActive = false)
+        return true
     }
 }

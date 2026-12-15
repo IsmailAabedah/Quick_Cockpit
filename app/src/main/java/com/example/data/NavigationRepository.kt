@@ -111,11 +111,11 @@ class NavigationRepository(context: Context) {
             val key = String.format(java.util.Locale.US, "%.5f:%.5f", item.latitude, item.longitude)
             require(coordinateKeys.add(key)) { "Duplicate saved destination coordinates" }
         }
-        persist(next, synchronous = true)
+        persist(next)
         _destinations.value = next
     }
 
-    private fun persist(items: List<SavedNavigationDestination>, synchronous: Boolean = false) {
+    private fun persist(items: List<SavedNavigationDestination>) {
         val array = JSONArray()
         items.forEach { item ->
             array.put(
@@ -127,12 +127,9 @@ class NavigationRepository(context: Context) {
                     .put("createdAtMs", item.createdAtMs)
             )
         }
-        val editor = preferences.edit().putString(KEY_DESTINATIONS, array.toString())
-        if (synchronous) {
-            check(editor.commit()) { "Could not persist restored navigation destinations" }
-        } else {
-            editor.apply()
-        }
+        check(
+            preferences.edit().putString(KEY_DESTINATIONS, array.toString()).commit()
+        ) { "Could not persist navigation destinations" }
     }
 
     private fun readDestinations(): List<SavedNavigationDestination> {

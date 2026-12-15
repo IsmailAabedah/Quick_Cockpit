@@ -33,8 +33,6 @@ import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SnackbarHost
-import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
@@ -45,6 +43,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
@@ -54,6 +53,7 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.model.DataProviderMode
+import com.example.ui.feedback.LauncherFeedbackHost
 import com.example.ui.components.CockpitAmbientBackdrop
 import com.example.ui.components.CockpitAnimatedContent
 import com.example.ui.components.CockpitNavRail
@@ -255,6 +255,7 @@ fun CockpitRoot(viewModel: CockpitViewModel) {
     val ttsStatus by viewModel.arabicTtsStatus.collectAsStateWithLifecycle()
 
     val currentRoute by viewModel.currentRoute.collectAsStateWithLifecycle()
+    val feedbackEvent by viewModel.feedbackEvent.collectAsStateWithLifecycle()
     var notificationFilter by rememberSaveable { mutableStateOf(NotificationFilter.ALL) }
     var previousNotificationFilter by rememberSaveable { mutableStateOf(NotificationFilter.ALL) }
     var notificationAnchorEventId by rememberSaveable { mutableStateOf<Long?>(null) }
@@ -300,13 +301,6 @@ fun CockpitRoot(viewModel: CockpitViewModel) {
     }
     val adaptersList = remember(adaptersMap) { adaptersMap.values.sortedBy { it.name } }
     val rawFramesList = remember(rawFramesMap) { rawFramesMap.values.sortedBy { it.frameId } }
-
-    val snackbarHostState = remember { SnackbarHostState() }
-    LaunchedEffect(Unit) {
-        viewModel.toastMessage.collect { msg ->
-            snackbarHostState.showSnackbar(msg)
-        }
-    }
 
     var currentHourOfDay by remember { mutableIntStateOf(Calendar.getInstance().get(Calendar.HOUR_OF_DAY)) }
     var pendingBackupModuleIds by remember { mutableStateOf(setOf<String>()) }
@@ -378,7 +372,6 @@ fun CockpitRoot(viewModel: CockpitViewModel) {
         Scaffold(
             modifier = Modifier.fillMaxSize(),
             contentWindowInsets = WindowInsets.safeDrawing,
-            snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
             containerColor = MaterialTheme.colorScheme.background
         ) { innerPadding ->
             CockpitAmbientBackdrop(
@@ -716,7 +709,7 @@ fun CockpitRoot(viewModel: CockpitViewModel) {
                                     logs = logs,
                                     logFileStats = logFileStats,
                                     strings = strings,
-                                    onToggleSimulationMode = { enabled -> viewModel.updateSettings { it.copy(useSimulationMode = enabled) } },
+                                    onToggleSimulationMode = { enabled -> viewModel.setSimulationMode(enabled) },
                                     onToggleInvertSeatbelt = { inverted -> viewModel.updateSettings { it.copy(invertSeatbeltPolarity = inverted) } },
                                     onApplySimPreset = { viewModel.applySimulationPreset(it) },
                                     onToggleSimDoor = { viewModel.toggleSimDoor(it) },
@@ -735,6 +728,14 @@ fun CockpitRoot(viewModel: CockpitViewModel) {
                 }
                     }
                 }
+
+                LauncherFeedbackHost(
+                    event = feedbackEvent,
+                    onDismiss = { viewModel.dismissFeedback(it) },
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .padding(bottom = 4.dp)
+                )
 
                 if (screensaverVisible) {
                     ScreensaverOverlay(

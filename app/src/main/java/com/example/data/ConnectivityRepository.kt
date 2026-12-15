@@ -400,7 +400,7 @@ class ConnectivityRepository(
             appCatalogRepository.launchPackageOrAction(action = Settings.ACTION_SETTINGS)
     }
 
-    fun toggleWifiOrOpenSettings() {
+    fun toggleWifiOrOpenSettings(): Boolean {
         val wm = wifiManager
         if (wm != null && Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
             try {
@@ -408,15 +408,15 @@ class ConnectivityRepository(
                 val toggled = wm.setWifiEnabled(!wm.isWifiEnabled)
                 if (toggled) {
                     refreshState()
-                    return
+                    return true
                 }
             } catch (_: Throwable) {
             }
         }
-        openWifiSettings()
+        return openWifiSettings()
     }
 
-    fun toggleBluetoothOrOpenSettings() {
+    fun toggleBluetoothOrOpenSettings(): Boolean {
         val adapter = try {
             @Suppress("DEPRECATION")
             BluetoothAdapter.getDefaultAdapter()
@@ -436,17 +436,17 @@ class ConnectivityRepository(
                 val ok = if (adapter.isEnabled) adapter.disable() else adapter.enable()
                 if (ok) {
                     refreshState()
-                    return
+                    return true
                 }
             } catch (_: SecurityException) {
             } catch (_: Throwable) {
             }
         }
-        openBluetoothSettings()
+        return openBluetoothSettings()
     }
 
-    fun openLocationSettings() {
-        appCatalogRepository.launchPackageOrAction(action = Settings.ACTION_LOCATION_SOURCE_SETTINGS)
+    fun openLocationSettings(): Boolean {
+        return appCatalogRepository.launchPackageOrAction(action = Settings.ACTION_LOCATION_SOURCE_SETTINGS)
     }
 
     fun readScreenBrightness(): Int {
@@ -584,13 +584,19 @@ class ConnectivityRepository(
         return try {
             lastSelfBrightnessWriteMs = SystemClock.elapsedRealtime()
             if (lockManualMode) {
-                Settings.System.putInt(
+                val modeWritten = Settings.System.putInt(
                     context.contentResolver,
                     Settings.System.SCREEN_BRIGHTNESS_MODE,
                     Settings.System.SCREEN_BRIGHTNESS_MODE_MANUAL
                 )
+                if (!modeWritten) return false
             }
-            Settings.System.putInt(context.contentResolver, Settings.System.SCREEN_BRIGHTNESS, clamped)
+            val brightnessWritten = Settings.System.putInt(
+                context.contentResolver,
+                Settings.System.SCREEN_BRIGHTNESS,
+                clamped
+            )
+            if (!brightnessWritten) return false
             _screenBrightness.value = clamped
             true
         } catch (t: Throwable) {

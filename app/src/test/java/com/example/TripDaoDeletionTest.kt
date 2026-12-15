@@ -61,6 +61,27 @@ class TripDaoDeletionTest {
         assertEquals(mapOf(activeId to true), readTrips())
     }
 
+    @Test
+    fun deleteAllReturnsAffectedRowCountAndCanBeCalledRepeatedly() = runBlocking {
+        val dao = database.tripDao()
+        dao.insert(trip(startTimeMs = 10_000L))
+        dao.insert(trip(startTimeMs = 20_000L, isActive = true))
+
+        assertEquals(2, dao.deleteAll())
+        assertEquals(0, dao.deleteAll())
+        assertTrue(readTrips().isEmpty())
+    }
+
+    @Test
+    fun updateReturnsAffectedRowCountForExistingTripOnly() = runBlocking {
+        val dao = database.tripDao()
+        val id = dao.insert(trip(startTimeMs = 30_000L))
+        val existing = trip(startTimeMs = 30_000L).copy(id = id)
+
+        assertEquals(1, dao.update(existing.copy(maxSpeedKmh = 75)))
+        assertEquals(0, dao.update(existing.copy(id = -99L)))
+    }
+
     private fun readTrips(): Map<Long, Boolean> {
         val cursor = database.openHelper.readableDatabase.query(
             "SELECT id, isActive FROM trips ORDER BY id"

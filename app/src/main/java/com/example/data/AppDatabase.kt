@@ -23,13 +23,13 @@ interface TripDao {
     suspend fun insert(trip: TripEntity): Long
 
     @Update
-    suspend fun update(trip: TripEntity)
+    suspend fun update(trip: TripEntity): Int
 
     @Query("DELETE FROM trips WHERE id = :id AND isActive = 0")
     suspend fun deleteCompletedById(id: Long): Int
 
     @Query("DELETE FROM trips")
-    suspend fun deleteAll()
+    suspend fun deleteAll(): Int
 }
 
 @Dao
@@ -41,13 +41,13 @@ interface FuelLogDao {
     suspend fun getById(id: Long): FuelLogEntity?
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
-    suspend fun insert(log: FuelLogEntity)
+    suspend fun insert(log: FuelLogEntity): Long
 
     @Update
-    suspend fun update(log: FuelLogEntity)
+    suspend fun update(log: FuelLogEntity): Int
 
     @Query("DELETE FROM fuel_logs WHERE id = :id")
-    suspend fun deleteById(id: Long)
+    suspend fun deleteById(id: Long): Int
 }
 
 @Dao
@@ -74,7 +74,7 @@ interface MaintenanceDao {
     suspend fun insertAll(items: List<MaintenanceEntity>)
 
     @Update
-    suspend fun update(item: MaintenanceEntity)
+    suspend fun update(item: MaintenanceEntity): Int
 
     @Query("DELETE FROM maintenance_items")
     suspend fun deleteAll()
@@ -149,7 +149,7 @@ interface NotificationEventDao {
     suspend fun markReadByKey(eventKey: String)
 
     @Query("DELETE FROM notification_events WHERE status <> 'ACTIVE'")
-    suspend fun clearHistory()
+    suspend fun clearHistory(): Int
 
     @Query(
         """
@@ -194,10 +194,10 @@ interface RadioFavoriteDao {
     fun observeAll(): Flow<List<RadioFavoriteEntity>>
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
-    suspend fun insert(fav: RadioFavoriteEntity)
+    suspend fun insert(fav: RadioFavoriteEntity): Long
 
     @Query("DELETE FROM radio_favorites WHERE id = :id")
-    suspend fun deleteById(id: Long)
+    suspend fun deleteById(id: Long): Int
 }
 
 @Dao
@@ -245,15 +245,15 @@ interface AppPreferenceDao {
     suspend fun insertIfMissing(pref: AppPreferenceEntity)
 
     @Query("UPDATE app_preferences SET isFavorite = :isFavorite WHERE packageAndActivity = :key")
-    suspend fun updateFavorite(key: String, isFavorite: Boolean)
+    suspend fun updateFavorite(key: String, isFavorite: Boolean): Int
 
     @Query("UPDATE app_preferences SET lastLaunchedMs = :launchedAtMs, launchCount = launchCount + 1 WHERE packageAndActivity = :key")
     suspend fun incrementLaunchCount(key: String, launchedAtMs: Long)
 
     @androidx.room.Transaction
-    suspend fun setFavorite(key: String, isFavorite: Boolean) {
+    suspend fun setFavorite(key: String, isFavorite: Boolean): Boolean {
         insertIfMissing(AppPreferenceEntity(packageAndActivity = key))
-        updateFavorite(key, isFavorite)
+        return updateFavorite(key, isFavorite) > 0
     }
 
     @androidx.room.Transaction

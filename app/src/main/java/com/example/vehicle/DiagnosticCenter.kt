@@ -152,14 +152,19 @@ class DiagnosticCenter {
         }
     }
 
-    fun clearLogs() {
+    fun clearLogs(): Boolean {
         _logs.value = emptyList()
-        synchronized(fileLock) {
-            val dir = logDir ?: return
+        return synchronized(fileLock) {
+            val dir = logDir ?: return@synchronized true
+            var allDeleted = true
             for (i in 0 until MAX_ROTATED_FILES) {
-                File(dir, "diag_log_$i.txt").delete()
+                val file = File(dir, "diag_log_$i.txt")
+                if (file.exists() && !file.delete()) {
+                    allDeleted = false
+                }
             }
             updateFileStatsLocked()
+            allDeleted && (0 until MAX_ROTATED_FILES).none { File(dir, "diag_log_$it.txt").exists() }
         }
     }
 

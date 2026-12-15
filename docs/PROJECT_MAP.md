@@ -1,6 +1,6 @@
 # Quick Cockpit — Project Map
 
-_Last mapped from `main` at commit `2fb5843717fee950acdae3151832cb05657255ff` (2026-12-15). This is an orientation map, not a substitute for inspecting the current source before a change._
+_Baseline inspected from `main` at commit `57508c3fec91e4010e62778ba480c91dcbee7c53` (2026-12-16); maintenance lifecycle updates are documented alongside the implementation branch. This is an orientation map, not a substitute for inspecting current source._
 
 ## 1. Product and runtime profile
 
@@ -156,10 +156,20 @@ CanRepository + LogicRepository + McuRepository + SystemStateRepository
 
 ### Alerts and notification history
 
-- `AlertEngine` owns the active alert stream and audio lifecycle.
-- `VehicleAlertCenterHost` presents the global banner from active alerts.
+- `AlertEngine` owns the active vehicle-alert stream and audio lifecycle.
+- `VehicleAlertCenterHost` presents the global banner from active vehicle alerts.
 - `NotificationEventRepository` is a durable event inbox/history; it reconciles active and terminal events and exposes them to `NotificationCenterScreen`.
-- Banner visibility, event read state, handled/resolved state, badge count and audio are related but not interchangeable state machines. Trace each owner before modifying alert behavior.
+- Maintenance due reminders are produced by `MaintenanceRepository`, not by the live vehicle `AlertEngine`. They are written to the maintenance category in `notification_events` and separately posted to Android's notification manager.
+- Banner visibility, event read state, resolved/cancelled state, badge count, Android notifications and live audio are related but separate state machines.
+
+### Maintenance ledger — source of truth and lifecycle
+
+- `maintenance_history` is the authoritative record of completed service operations. Each row belongs to one `maintenance_items` row and retains its own date, odometer, cost, workshop and work/parts notes.
+- `maintenance_items.intervalKm`, `intervalDays`, `notificationsEnabled` and general `notes` are schedule/configuration fields. `lastServiceDateMs` and `lastServiceOdoKm` are a derived current snapshot of the newest history row (ordered by service date, then row ID); they are not directly editable through schedule settings.
+- Creating or correcting a history row runs in a Room transaction and rebuilds the item snapshot from the newest remaining row. Backfilled older operations remain in history but do not roll back the current schedule or acknowledge a factory reminder.
+- `MaintenanceSchedulePolicy` evaluates due status using only the configured fresh odometer source and/or a valid service date. A temporarily unavailable odometer must not be interpreted as a resolved reminder.
+- `CockpitViewModel` re-evaluates reminders when the selected live odometer's integer kilometre changes, on an hourly calendar-time check, on resume, and after schedule/service/history mutations. `MaintenanceRepository` coalesces rapid evaluations and reconciles the Android notification payload without repeatedly alerting for every single kilometre.
+- Factory maintenance values in `Settings.System` remain a separate external source, but now receive the same selected, freshness-checked odometer that the user-owned maintenance ledger uses.
 
 ### Persistence and backup
 
@@ -196,6 +206,8 @@ The four-theme design language is documented in [COCKPIT_DESIGN_SYSTEM.md](COCKP
 | `docs/PROJECT_MAP.md` | Architecture, package ownership and cross-feature flow orientation. |
 | `docs/WORKING_RULES.md` | Maintainer agreement, fixed constraints and change workflow. |
 | `docs/CHANGE_RECORD_TEMPLATE.md` | Required after-task record for each substantive implementation task. |
+| `docs/LESSONS_LEARNED.md` | Verified root causes and implementation patterns to avoid recurring defects. |
+| `docs/changes/` | Dated records of substantive implementation tasks and their actual validation/delivery evidence. |
 | `docs/CI_AND_MERGE_POLICY.md` | Build, test, CI and merge requirements. |
 | `docs/COCKPIT_DESIGN_SYSTEM.md` | Four themes and shared visual tokens. |
 | `docs/HOME_DASHBOARD_THEME_COMPOSITIONS.md` | Six dashboard layouts, theme-specific arrangement and combined navigation/trip tile. |

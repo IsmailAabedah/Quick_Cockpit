@@ -76,6 +76,23 @@ class MaintenanceScreenLayoutTest {
     }
 
     @Test
+    fun serviceRecordFormIncludesScheduleAndAllowsOptionalOdometer() {
+        openMaintenanceTab()
+
+        composeTestRule.onNodeWithTag("maintenance_content_list")
+            .performScrollToNode(hasTestTag("maintenance_record_1"))
+        composeTestRule.onNodeWithTag("maintenance_record_1").performClick()
+        composeTestRule.waitForIdle()
+
+        composeTestRule.onNodeWithTag("maintenance_service_date").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("maintenance_service_odo").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("maintenance_service_interval_km").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("maintenance_service_interval_days").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("maintenance_service_workshop").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("maintenance_service_notes").assertIsDisplayed()
+    }
+
+    @Test
     fun factoryRemindersCanBeReachedByScrollingTheMaintenanceList() {
         openMaintenanceTab()
 

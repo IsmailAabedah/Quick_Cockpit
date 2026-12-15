@@ -124,8 +124,9 @@ For every substantive task that changes application code, UI, behavior, build co
 
 Record important rejected approaches or reversions when they explain a decision and prevent the same mistake. Update the record after the task's final outcome; do not leave it claiming a planned test or merge already happened.
 
-## 6. Documentation and conflict resolution
+## 6. Lessons learned, documentation and conflict resolution
 
+- After a substantive fix is verified, add a concise reusable entry to `docs/LESSONS_LEARNED.md` describing the actual root cause, the proven solution and the regression guard. Do not record an unverified hypothesis as a lesson.
 - Keep this file and `PROJECT_MAP.md` current when architecture or permanent constraints change.
 - Treat the current source and tests as the implementation truth; use the map to find owners and call paths, not as permission to skip code review.
 - When a newer explicit owner instruction conflicts with an older note, follow the newer instruction and update the note in the same task.

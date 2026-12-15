@@ -36,6 +36,7 @@ import com.example.ui.strings.CockpitStrings
 import com.example.ui.strings.LocalizedStrings
 import com.example.vehicle.SimulationPreset
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -185,7 +186,14 @@ class CockpitViewModel(application: Application) : AndroidViewModel(application)
         viewModelScope.launch(Dispatchers.IO) {
             val curBrightness = app.connectivityRepository.readScreenBrightness()
             app.settingsRepository.saveInitialBrightness(curBrightness)
-            app.maintenanceRepository.seedAndRefresh(vehicleState.value.odometerIcmKm.value)
+            val initialSettings = settings.value
+            val initialOdometer = MaintenanceSchedulePolicy.resolveCurrentOdometerKm(
+                vehicle = vehicleState.value,
+                settings = initialSettings,
+                nowMs = System.currentTimeMillis()
+            )
+            app.maintenanceRepository.seedAndRefresh(initialOdometer, initialSettings.language)
+            app.maintenanceRepository.evaluateReminders(initialOdometer, initialSettings.language)
             if (settings.value.showWeatherCard) {
                 lastWeatherAutoFetchMs = System.currentTimeMillis()
                 refreshWeather()
@@ -227,6 +235,27 @@ class CockpitViewModel(application: Application) : AndroidViewModel(application)
                 lastNetAvailable = c.networkAvailable
                 lastShowWeatherCard = s.showWeatherCard
             }.collect {}
+        }
+
+        // Re-evaluate when a fresh selected odometer changes and at least hourly for calendar
+        // intervals. Repository-side coalescing keeps CAN update bursts from flooding Room.
+        viewModelScope.launch(Dispatchers.IO) {
+            var lastEvaluationKey: String? = null
+            while (true) {
+                val snapshot = settings.value
+                val odometer = MaintenanceSchedulePolicy.resolveCurrentOdometerKm(
+                    vehicle = vehicleState.value,
+                    settings = snapshot,
+                    nowMs = System.currentTimeMillis()
+                )
+                val hourBucket = System.currentTimeMillis() / 3_600_000L
+                val key = "${odometer?.toLong() ?: "unavailable"}|${snapshot.language.name}|$hourBucket"
+                if (key != lastEvaluationKey) {
+                    app.maintenanceRepository.evaluateReminders(odometer, snapshot.language)
+                    lastEvaluationKey = key
+                }
+                delay(30_000L)
+            }
         }
 
         // Preserve the existing ZhongHong Logic Domain 2 media-button handling.
@@ -454,7 +483,7 @@ class CockpitViewModel(application: Application) : AndroidViewModel(application)
         app.mediaCoordinator.refreshOnResume()
         app.connectivityRepository.refreshState()
         app.appCatalogRepository.refreshInstalledApps()
-        app.maintenanceRepository.refreshFactoryReminders(vehicleState.value.odometerIcmKm.value, settings.value.language)
+        evaluateMaintenanceRemindersNow()
         syncBrightnessLock(settings.value)
 
         val pendingBright = pendingBrightnessValue
@@ -1049,10 +1078,23 @@ class CockpitViewModel(application: Application) : AndroidViewModel(application)
             .onSuccess { _backupUiState.value = _backupUiState.value.copy(retentionCount = count) }
             .onFailure { _backupUiState.value = _backupUiState.value.copy(message = it.message) }
     }
+    private fun evaluateMaintenanceRemindersNow() {
+        val snapshot = settings.value
+        val odometer = MaintenanceSchedulePolicy.resolveCurrentOdometerKm(
+            vehicle = vehicleState.value,
+            settings = snapshot,
+            nowMs = System.currentTimeMillis()
+        )
+        app.maintenanceRepository.evaluateReminders(odometer, snapshot.language)
+    }
+
     fun updateMaintenanceItem(item: MaintenanceEntity) {
         viewModelScope.launch(Dispatchers.IO) {
             runCatching { app.maintenanceRepository.updateItem(item) }
-                .onSuccess { app.backupScheduler.scheduleAfterImportantChange(app.backupSettingsStore) }
+                .onSuccess {
+                    app.backupScheduler.scheduleAfterImportantChange(app.backupSettingsStore)
+                    evaluateMaintenanceRemindersNow()
+                }
                 .onFailure { _toastMessage.tryEmit("تعذر حفظ إعدادات الصيانة: ${it.message ?: "خطأ غير معروف"}") }
         }
     }
@@ -1064,7 +1106,10 @@ class CockpitViewModel(application: Application) : AndroidViewModel(application)
     fun addCustomMaintenanceItem(title: String, intervalKm: Int?, intervalDays: Int?) {
         viewModelScope.launch(Dispatchers.IO) {
             runCatching { app.maintenanceRepository.addCustomItem(title, intervalKm, intervalDays) }
-                .onSuccess { app.backupScheduler.scheduleAfterImportantChange(app.backupSettingsStore) }
+                .onSuccess {
+                    app.backupScheduler.scheduleAfterImportantChange(app.backupSettingsStore)
+                    evaluateMaintenanceRemindersNow()
+                }
                 .onFailure { _toastMessage.tryEmit("تعذرت إضافة بند الصيانة: ${it.message ?: "بيانات غير صالحة"}") }
         }
     }
@@ -1082,9 +1127,33 @@ class CockpitViewModel(application: Application) : AndroidViewModel(application)
                 app.maintenanceRepository.recordService(item, servicedAtMs, odometerKm, cost, workshop, notes)
             }.onSuccess {
                 app.backupScheduler.scheduleAfterImportantChange(app.backupSettingsStore)
+                evaluateMaintenanceRemindersNow()
                 _toastMessage.tryEmit("تم تسجيل الصيانة وحفظها في الأرشيف")
             }.onFailure {
                 _toastMessage.tryEmit("تعذر تسجيل الصيانة: ${it.message ?: "خطأ غير معروف"}")
+            }
+        }
+    }
+
+    fun updateMaintenanceServiceRecord(
+        entryId: Long,
+        servicedAtMs: Long,
+        odometerKm: Double?,
+        cost: Double?,
+        workshop: String,
+        notes: String
+    ) {
+        viewModelScope.launch(Dispatchers.IO) {
+            runCatching {
+                app.maintenanceRepository.updateServiceRecord(
+                    entryId, servicedAtMs, odometerKm, cost, workshop, notes
+                )
+            }.onSuccess {
+                app.backupScheduler.scheduleAfterImportantChange(app.backupSettingsStore)
+                evaluateMaintenanceRemindersNow()
+                _toastMessage.tryEmit("تم تصحيح سجل الصيانة وتحديث موعدها")
+            }.onFailure {
+                _toastMessage.tryEmit("تعذر تعديل سجل الصيانة: ${it.message ?: "خطأ غير معروف"}")
             }
         }
     }

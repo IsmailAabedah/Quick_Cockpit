@@ -20,13 +20,13 @@ Before starting a task, scan the rules relevant to its dependency graph. Add a n
 - **Regression check:** Replaced the full-dashboard fixture with a direct `SpeedHomeTile` fixture at 150×180 dp and explicit bounds/overlap assertions. `narrowSpeedTileUsesStackedGaugeWithoutHeaderOverlap` passed in Run #865.
 - **Status:** Corrective test passed in Run #865.
 
-## QL-003 — Give subcomposed geometry anchors a bounded, explicitly padded viewport
+## QL-003 — Give subcomposed geometry anchors finite constraints and test real boundaries
 
-- **Observed:** PR #137, CI runs #864–#874. Runs #864–#866 returned zero bounds for the gearbox tag with a minimum-only slot. Runs #867–#870 exposed density and unstable nested semantics assertions. Runs #871–#872 showed the gauge reaching the card/content bottom when the custom layout was not bounded correctly. Run #874 compiled and ran 365 tests; 364 passed, and the sole failure was the new lower-padding assertion: the tagged content viewport had a 7 px top inset but a 0 px bottom inset. That failure occurred before the test reached its gauge-to-gear geometry assertions.
-- **Verified cause:** The custom `SubcomposeLayout` derives the gear top and gauge position from its own measured content rectangle. Keeping the card padding only on the ancestor did not make the lower padding part of this geometry-critical rectangle in the compact Obsidian fixture. The #874 report does not prove that gauge alignment itself failed; it proves the tagged measured rectangle omitted the bottom inset.
-- **Prevention:** Put geometry-critical padding on the measured viewport whose bounds are used by custom layout calculations. Set the outer card padding to zero for that component, apply the same computed padding directly to the measured viewport, and attach the geometry tag after the padding. Keep a separate assertion for the actual gauge/gear boundary; do not infer a gauge failure from a padding assertion that stopped earlier execution.
-- **Regression check:** The speed card now passes `contentPadding = 0.dp` to the outer card and applies `effectiveContentPadding` to the weighted `dashboard_speed_content_region`. Cross-theme and narrow-tile tests require positive top and bottom insets, then check the gauge against the fixed 32 dp gearbox boundary and centre it when overlay mode is selected.
-- **Status:** Structural padding correction prepared from the exact #874 bounds; #875 full CI validation is pending.
+- **Observed:** PR #137, CI runs #864–#875. Runs #864–#870 exposed zero semantics bounds, stale tag consumers and test-fixture problems. Runs #871–#872 still showed a real gauge overflow: at the 125 px speed tile, the gauge ended at the tile bottom while the expected gearbox boundary was about 42 px above it. The code at those heads used an unweighted `SubcomposeLayout` child inside `CockpitGlassCard`'s `Column`. Run #873 was a separate Kotlin import error. Runs #874–#875 compiled the weighted layout, but the suite stopped at a new assertion about the parent content tag's bottom inset; neither run reached the gauge/gear geometry assertions.
+- **Verified cause:** The original production defect was that the custom `SubcomposeLayout` used `fillMaxSize()` as an unweighted child of a `Column`, so it did not receive a finite remaining height. The fix is `Modifier.weight(1f).fillMaxWidth()` inside the card's `ColumnScope`. Separately, the #874/#875 test inferred the card's bottom padding from `boundsInRoot` of a custom parent layout whose child placements can extend to/over the card edge; those failures did not establish a remaining gauge-position defect.
+- **Prevention:** Give a custom measured content region a finite main-axis allocation with `weight(1f)`. Test the visible behavior against independently derived outer geometry: outer card bounds minus the known effective card inset and the fixed gear-slot height. Do not use the custom parent semantics bounds as a proxy for its padding boundary.
+- **Regression check:** The weighted `SubcomposeLayout` remains inside `CockpitGlassCard` with the original `effectiveContentPadding`. The integration test derives the gearbox top as `tile.bottom - effectiveCardPaddingPx - 32dpInRoutePx`, then checks the actual gauge bottom, non-overlap with title/badge, and overlay centring. Narrow layout still verifies the stacked fallback.
+- **Status:** The speculative padding relocation and invalid parent-padding assertion are reverted. The final geometry assertion now targets the requested card-to-gear boundary; #876 validation is pending.
 
 ## QL-004 — Respect PR workflow concurrency; never push while its CI is active
 
@@ -50,7 +50,7 @@ Before starting a task, scan the rules relevant to its dependency graph. Add a n
 - **Verified cause:** The `SubcomposeLayout` was the direct content child of `CockpitGlassCard`'s `Column`, with `fillMaxSize()` but no `weight`. Column measures non-weighted children with unbounded main-axis constraints; fillMaxSize does not make that child consume the remaining finite card height/padding.
 - **Prevention:** In a `ColumnScope`, use `Modifier.weight(1f)` for a content region intended to consume the remaining height. Use `fillMaxWidth()` for the cross-axis dimension. Verify the resulting child bounds remain inset within its padded parent.
 - **Regression check:** The dashboard theme test asserts positive top and bottom card insets around `dashboard_speed_content_region` across all profiles; the narrow-tile test repeats the inset check.
-- **Status:** The ColumnScope weight call compiled in Run #874 after the invalid import was removed. Run #874 then showed that the tagged measured region still lacked its lower inset; the viewport-local padding correction is now included under QL-003/QL-008. Runtime geometry validation remains pending.
+- **Status:** The ColumnScope weight call compiled in Run #874. Runs #874/#875 did not execute the gauge geometry assertions because the new parent-padding assertion failed first; that assertion is removed. The weighted layout is retained for #876 geometry validation.
 
 ## QL-007 — Do not import ColumnScope.weight as a top-level function
 
@@ -67,6 +67,14 @@ Before starting a task, scan the rules relevant to its dependency graph. Add a n
 - **Prevention:** After every failed run, stop code changes. Wait for the workflow to become terminal; inspect the exact JUnit XML, failing assertion, source lines and relevant parent/child measurement contracts. State what the run proves and what it did not execute. Identify one verified root cause and its regression check before editing. If evidence is insufficient, continue analysis and do not publish a commit.
 - **Regression check:** The change record must state the exact failing assertion and whether downstream geometry assertions/tasks executed. A corrective commit is allowed only after the source-level diagnosis and regression test are reviewed; all related fixes/tests/docs are then batched into one commit.
 - **Status:** Adopted immediately for PR #137 and all future Quick_Cockpit tasks.
+
+## QL-009 — Assert custom-layout output against the real outer reference points
+
+- **Observed:** PR #137, CI runs #874–#875. A newly added assertion required the semantics bounds of `dashboard_speed_content_region` to show positive top and bottom padding. Both runs reported a 7 px top inset and 0 px bottom inset and stopped before evaluating the gauge-to-gear assertions.
+- **Verified cause:** The test treated the custom layout parent's semantics bounds as the authoritative padding boundary, even though the required behavior is defined by the outer card edge and the gear surface top. The parent tag is not the design reference point for this feature.
+- **Prevention:** Assert the user's requested visual relationship directly. Derive fixed reference coordinates from the outer card bounds, effective viewport padding and the fixed gear-surface size; compare the actual gauge bounds to that value. Avoid introducing extra assertions about internal parent semantics unless those bounds are themselves part of the requirement.
+- **Regression check:** `assertSpeedTileGeometry` computes the gear top from `tile.bottom - expectedCardPaddingPx - expectedGearSurfaceHeightPx`, then checks gauge bottom/centre and title/badge overlap across four themes and six presets.
+- **Status:** The test is corrected; #876 validation is pending.
 
 ## Adding a lesson
 

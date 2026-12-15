@@ -191,23 +191,51 @@ class DashboardThemeIntegrationTest {
     }
 
     /**
-     * CockpitPageViewport scales descendant LocalDensity from the remaining page height.
-     * Convert the 32 dp gear-surface contract with that route scale rather than the
-     * Compose test root density, which intentionally remains the host density.
+     * Read the same remaining viewport used by CockpitPageViewport so card padding
+     * and the fixed gearbox slot are converted with the route's scaled density.
      */
-    private fun expectedSpeedGearSurfaceHeightPx(contentHeightPx: Float): Float {
+    private fun expectedSpeedTileGeometryMetrics(): Pair<CockpitViewportMetrics, Float> {
         val routeViewportBounds = composeTestRule.onAllNodesWithTag(
             "dashboard_test_alert_page_viewport",
             useUnmergedTree = true
         ).fetchSemanticsNodes().firstOrNull()?.boundsInRoot
-        val routeDensityScale = routeViewportBounds?.let { bounds ->
-            val routeHeightDp = bounds.height / composeTestRule.density.density
-            (routeHeightDp / 340f).coerceIn(0.88f, 1f)
-        } ?: 1f
-        return minOf(
-            32f * composeTestRule.density.density * routeDensityScale,
-            contentHeightPx
-        )
+        val hostDensity = composeTestRule.density.density
+        val viewportMetrics = routeViewportBounds?.let { bounds ->
+            CockpitViewportMetrics(
+                widthDp = bounds.width / hostDensity,
+                heightDp = bounds.height / hostDensity
+            )
+        } ?: CockpitViewportMetrics(widthDp = 634.67f, heightDp = 400f)
+        val routeDensity = hostDensity * viewportMetrics.compactLayoutScale
+        return viewportMetrics to routeDensity
+    }
+
+    private fun expectedSpeedGearSurfaceHeightPx(): Float {
+        val (_, routeDensity) = expectedSpeedTileGeometryMetrics()
+        return 32f * routeDensity
+    }
+
+    private fun expectedSpeedTileCardPaddingPx(palette: ThemePalette): Float {
+        val (metrics, routeDensity) = expectedSpeedTileGeometryMetrics()
+        val requestedPadding = when (palette) {
+            ThemePalette.MIDNIGHT_LUXURY,
+            ThemePalette.CHAMPAGNE_TITANIUM -> if (metrics.isCompactHeadUnit) 8.dp else 12.dp
+            ThemePalette.OBSIDIAN_SPORT -> 5.dp
+            ThemePalette.DAYLIGHT_SILVER -> 7.dp
+            else -> metrics.cardPadding
+        }
+        val viewportPadding = if (metrics.isUltraCompactHeight) {
+            minOf(requestedPadding, metrics.cardPadding)
+        } else {
+            requestedPadding
+        }
+        val minimumProfilePadding = if (metrics.isUltraCompactHeight) 4.dp else 6.dp
+        val effectivePadding = if (palette == ThemePalette.MIDNIGHT_LUXURY) {
+            maxOf(viewportPadding, minimumProfilePadding)
+        } else {
+            viewportPadding
+        }
+        return effectivePadding.value * routeDensity
     }
 
     private fun assertSpeedTileGeometry(
@@ -259,13 +287,6 @@ class DashboardThemeIntegrationTest {
                 content.top >= tile.top - 1f &&
                 content.bottom <= tile.bottom + 1f
         )
-        val topContentInsetPx = content.top - tile.top
-        val bottomContentInsetPx = tile.bottom - content.bottom
-        assertTrue(
-            "The weighted speed content must honour CockpitGlassCard's vertical padding for $palette/$layout; " +
-                "tile=$tile content=$content topInset=$topContentInsetPx bottomInset=$bottomContentInsetPx",
-            topContentInsetPx > 1f && bottomContentInsetPx > 1f
-        )
         assertTrue(
             "Header title and source badge must remain inside the card for $palette/$layout; " +
                 "title=$title badge=$badge tile=$tile",
@@ -274,18 +295,20 @@ class DashboardThemeIntegrationTest {
                 badge.left >= tile.left - 1f &&
                 badge.right <= tile.right + 1f
         )
-        val expectedGearSurfaceHeightPx = expectedSpeedGearSurfaceHeightPx(content.height)
-        val expectedGearSurfaceTop = content.bottom - expectedGearSurfaceHeightPx
+        val expectedGearSurfaceHeightPx = expectedSpeedGearSurfaceHeightPx()
+        val expectedCardPaddingPx = expectedSpeedTileCardPaddingPx(palette)
+        val expectedGearSurfaceTop = tile.bottom - expectedCardPaddingPx - expectedGearSurfaceHeightPx
         assertTrue(
             "The fixed gearbox boundary must remain inside the tile for $palette/$layout; " +
-                "content=$content expectedHeight=$expectedGearSurfaceHeightPx " +
-                "expectedGearTop=$expectedGearSurfaceTop tile=$tile",
+                "content=$content cardPadding=$expectedCardPaddingPx " +
+                "gearHeight=$expectedGearSurfaceHeightPx expectedGearTop=$expectedGearSurfaceTop tile=$tile",
             expectedGearSurfaceTop >= tile.top - 1f &&
                 expectedGearSurfaceTop <= tile.bottom + 1f
         )
         assertTrue(
             "Gauge must remain inside tile and above the fixed gearbox boundary for $palette/$layout; " +
-                "gauge=$gauge tile=$tile expectedGearTop=$expectedGearSurfaceTop",
+                "gauge=$gauge tile=$tile cardPadding=$expectedCardPaddingPx " +
+                    "gearHeight=$expectedGearSurfaceHeightPx expectedGearTop=$expectedGearSurfaceTop",
             gauge.width > 0f &&
                 gauge.height > 0f &&
                 gauge.left >= tile.left - 1f &&

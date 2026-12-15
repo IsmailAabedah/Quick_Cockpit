@@ -269,6 +269,18 @@ class DashboardThemeIntegrationTest {
             "dashboard_speed_gauge",
             useUnmergedTree = true
         ).fetchSemanticsNode().boundsInRoot
+        val overlayRegion = composeTestRule.onAllNodesWithTag(
+            "dashboard_speed_gauge_overlay_region",
+            useUnmergedTree = true
+        ).fetchSemanticsNodes().firstOrNull()?.boundsInRoot
+        val stackedRegion = composeTestRule.onAllNodesWithTag(
+            "dashboard_speed_gauge_stacked_region",
+            useUnmergedTree = true
+        ).fetchSemanticsNodes().firstOrNull()?.boundsInRoot
+        val gearStrip = composeTestRule.onNodeWithTag(
+            "gear_selector_strip",
+            useUnmergedTree = true
+        ).fetchSemanticsNode().boundsInRoot
         val overlay = composeTestRule.onAllNodesWithTag(
             "dashboard_speed_gauge_overlay_region",
             useUnmergedTree = true
@@ -313,7 +325,8 @@ class DashboardThemeIntegrationTest {
         )
         assertTrue(
             "Gauge must remain inside tile and above the fixed gearbox boundary for $palette/$layout; " +
-                "gauge=$gauge tile=$tile cardPadding=$expectedCardPaddingPx " +
+                "gauge=$gauge overlayRegion=$overlayRegion stackedRegion=$stackedRegion " +
+                    "gearStrip=$gearStrip content=$content tile=$tile cardPadding=$expectedCardPaddingPx " +
                     "gearHeight=$expectedGearSurfaceHeightPx expectedGearTop=$expectedGearSurfaceTop",
             gauge.width > 0f &&
                 gauge.height > 0f &&
@@ -345,13 +358,15 @@ class DashboardThemeIntegrationTest {
             )
             assertTrue(
                 "Overlay gauge must be centred from the outer tile top to gearbox surface top for $palette/$layout; " +
-                    "gauge=$gauge tile=$tile expectedGearTop=$expectedGearSurfaceTop expectedCenterY=$expectedCenterY",
+                    "gauge=$gauge overlayRegion=$overlayRegion gearStrip=$gearStrip " +
+                        "tile=$tile expectedGearTop=$expectedGearSurfaceTop expectedCenterY=$expectedCenterY",
                 kotlin.math.abs(gauge.center.y - expectedCenterY) <= tolerancePx
             )
         } else {
             assertTrue(
                 "Stacked fallback must begin below both header sides for $palette/$layout; " +
-                    "gauge=$gauge title=$title badge=$badge",
+                    "gauge=$gauge stackedRegion=$stackedRegion gearStrip=$gearStrip " +
+                        "title=$title badge=$badge content=$content",
                 gauge.top >= maxOf(title.bottom, badge.bottom) - 1f
             )
         }

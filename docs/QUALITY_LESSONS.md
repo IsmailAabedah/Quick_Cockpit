@@ -84,6 +84,14 @@ Before starting a task, scan the rules relevant to its dependency graph. Add a n
 - **Regression check:** All calls to `expectedSpeedGearSurfaceHeightPx` are checked against the optional metrics override; the narrow fixture supplies its explicit 150×180 dp metrics and uses the same outer-card geometry contract as the full dashboard.
 - **Status:** Stale call and duplicate padding assertion corrected; #877 validation is pending.
 
+## QL-011 — Measure the custom slot, rendered child and adjacent surface separately
+
+- **Observed:** PR #137, CI run #877. The clickable `dashboard_speed_gauge` node was reported at `Rect(422,394,602,470)`, but the failure report did not include the `dashboard_speed_gauge_stacked_region`/`overlay_region` bounds or the actual `gear_selector_strip` bounds.
+- **Verified cause:** The test observed only the interactive child node. It did not distinguish a wrong custom-slot placement from a mismatch between the slot and the rendered gauge child, or from an incorrect assumed gearbox reference.
+- **Prevention:** For geometry involving custom Compose layouts, report the bounds of the parent slot, the actual interactive/rendered child and the adjacent reference surface in the same diagnostic. Only change production placement after these measurements identify which level is wrong.
+- **Regression check:** The geometry assertion now includes the active gauge slot, the clickable gauge node, the actual gear strip, the content viewport and the outer tile.
+- **Status:** Diagnostic assertions prepared; #878 pending.
+
 ## Adding a lesson
 
 Use this compact structure:

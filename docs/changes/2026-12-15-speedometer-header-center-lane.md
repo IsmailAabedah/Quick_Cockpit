@@ -43,19 +43,19 @@
 
 | Check | Exact command / workflow | Result |
 |---|---|---|
-| Focused test | `speedGaugeOverlayWidthUsesTheWidestMeasuredHeaderSide`; `narrowSpeedTileUsesStackedGaugeWithoutHeaderOverlap`; cross-theme gauge/gear geometry | #872 is the last run that reached the actual gauge geometry assertion. It failed in Obsidian Sport with gauge bounds `Rect(422,394,602,470)` against an expected gear top of `427.76` while the custom layout was still unweighted. #874–#875 stopped at the parent-padding assertion before gauge geometry. #876 did not compile test sources: the narrow fixture still passed `content.height` to the new zero-argument helper. The same fixture also retained a duplicate parent-padding assertion; both are corrected for #877. |
-| Unit/Robolectric suite | `:app:testDebugUnitTest` via PR workflow | #860: enum exhaustiveness compile failure, corrected. #861–#863: cancelled/queued by repeated PR events. #864: two geometry/fixture failures. #865: narrow fallback passed; gearbox anchor bounds failed. #866: fixed slot still had a zero-height measurement. #867: density expectation mismatch. #868–#869: nested semantics bounds were zero in Obsidian Sport. #870: two stale semantics assertions; fixed. #871: one Obsidian geometry failure. #872: one actual gauge overflow at tile bottom. #873: invalid top-level `weight` import stopped compilation. #874–#875: 365 tests, one parent-padding semantics assertion stopped execution before gauge geometry. #876: test Kotlin compilation failed with `Too many arguments for expectedSpeedGearSurfaceHeightPx()` at line 427; no unit tests executed. |
-| Android Lint | `:app:lintDebug` via PR workflow | Passed on #874, #875 and #876. |
-| Debug APK build | `:app:assembleDebug` via PR workflow | Passed on #874, #875 and #876. |
-| APK verification / upload | PR workflow | Skipped on #860–#876 because the unit-test gate failed; no successful APK artifact is claimed. |
-| PR CI | [Run #872](https://github.com/IsmailAabedah/Quick_Cockpit/actions/runs/49420052393), [Run #873](https://github.com/IsmailAabedah/Quick_Cockpit/actions/runs/49422209682), [Run #874](https://github.com/IsmailAabedah/Quick_Cockpit/actions/runs/49422711932), [Run #875](https://github.com/IsmailAabedah/Quick_Cockpit/actions/runs/49424661238), [Run #876](https://github.com/IsmailAabedah/Quick_Cockpit/actions/runs/49473063024) | #876: unit-test source compilation failed on a stale helper invocation; Lint and Debug APK assembly passed; APK verification/upload skipped. Overall CI failed. |
+| Focused test | `speedGaugeOverlayWidthUsesTheWidestMeasuredHeaderSide`; `narrowSpeedTileUsesStackedGaugeWithoutHeaderOverlap`; cross-theme gauge/gear geometry | #877 compiled and ran 365 tests; 364 passed, one failed in Obsidian Sport/Luxury Cockpit. The selected gauge bounds were `Rect(422,394,602,470)`, while the expected gear top was `421.16`. This is the first run after removing the parent-padding assertion to reach the gauge geometry check. The failure message did not yet include the custom slot bounds or actual gear-strip bounds, so it does not identify whether the offset originates in the custom parent placement or the child gauge node. #878 adds those exact measurements to the same failing assertion; no production change is made until they are available. |
+| Unit/Robolectric suite | `:app:testDebugUnitTest` via PR workflow | #876 failed test-source compilation from one stale `expectedSpeedGearSurfaceHeightPx(content.height)` call; corrected. #877 compiled and ran 365 tests: 364 passed, one Obsidian Sport geometry failure with gauge bounds `Rect(422,394,602,470)`; narrow fallback passed. |
+| Android Lint | `:app:lintDebug` via PR workflow | Passed on #876 and #877. |
+| Debug APK build | `:app:assembleDebug` via PR workflow | Passed on #876 and #877. |
+| APK verification / upload | PR workflow | Skipped on #876–#877 because the unit-test gate failed. |
+| PR CI | [Run #876](https://github.com/IsmailAabedah/Quick_Cockpit/actions/runs/49473063024), [Run #877](https://github.com/IsmailAabedah/Quick_Cockpit/actions/runs/49473922347) | #877: 365 tests, one Obsidian Sport gauge geometry failure; Lint and Debug APK assembly passed; APK verification/upload skipped. Overall CI failed. |
 | Physical head unit | Visual/runtime check on the 952×600 device | Not performed |
 
 ## Delivery
 
 - Branch: `speedometer-header-center-lane-20261215`
 - PR: [#137 — Center speedometer across tile height and use safe header lane](https://github.com/IsmailAabedah/Quick_Cockpit/pull/137)
-- Latest pre-correction PR head SHA: `9554b0a817f551850e55429c4823bb1fe68d8c7b`
+- Latest pre-correction PR head SHA: `e431bb2e02232b72c20474766204cebe13a353aa`
 - Merge commit SHA: Pending
 - Final main SHA verified: Pending
 
@@ -64,5 +64,5 @@
 - Untested behavior: actual physical-device appearance and touch interaction.
 - Device-specific uncertainty: the visual result on the head unit remains unverified; CI only covers the automated Compose/test runtime.
 - Corrective implementation: retain the fixed 32 dp measured gear slot and the ColumnScope `.weight(1f).fillMaxWidth()` finite-height fix. Restore `CockpitGlassCard` as the owner of its original effective padding; remove the extra semantic-parent padding assertion; derive the expected gear top from the outer tile bottom, effective card padding and fixed gear height. This allows the integration test to reach the actual gauge/gear geometry assertions.
-- Known follow-up: validate test compilation and actual gauge-to-gear geometry on #877, then update the record with final passing CI and merge SHAs before delivery.
-- Reusable failure lessons: QL-001 to QL-010 in `docs/QUALITY_LESSONS.md`.
+- Known follow-up: #878 captures custom gauge-slot bounds, actual gear-strip bounds and clickable gauge bounds in the same failing assertion. Use that evidence to choose one production fix, then validate full CI before delivery.
+- Reusable failure lessons: QL-001 to QL-011 in `docs/QUALITY_LESSONS.md`.

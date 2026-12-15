@@ -65,20 +65,22 @@
 
 | Check | Exact command / workflow | Result |
 |---|---|---|
-| Focused tests | Pending PR CI | Pending |
-| Unit/Robolectric suite | `:app:testDebugUnitTest` via Build Android APK workflow | Pending |
-| Android Lint | `:app:lintDebug` via Build Android APK workflow | Pending |
-| Debug APK build / verification | `:app:assembleDebug` and workflow APK verification | Pending |
-| PR CI | Exact PR head/run URL to be recorded once the final implementation head is validated | Pending |
+| Focused tests | `:app:testDebugUnitTest` via Build Android APK workflow | Passed on final PR head (retry attempt 2); first attempt had one transient Compose/Robolectric teardown race in `MaintenanceScreenLayoutTest` |
+| Unit/Robolectric suite | `:app:testDebugUnitTest` via Build Android APK workflow | Passed |
+| Android Lint | `:app:lintDebug` via Build Android APK workflow | Passed |
+| Debug APK build / verification | `:app:assembleDebug` and workflow APK verification | Passed |
+| Artifact upload | `quick-cockpit-debug-apk` | Passed; artifact ID `16941351542` |
+| PR CI | [Run 49669662760](https://github.com/IsmailAabedah/Quick_Cockpit/actions/runs/49669662760), attempt 2, final PR head `20817c71fbfc96deca28cb35fe4c58e3e73d5a13` | Passed |
 | Physical head unit | Not performed; no direct device session is available during cloud validation | Not performed |
 
 ## Delivery
 
 - Branch: `feature/launcher-feedback-system`
-- PR: To be created after diff review.
-- PR head SHA validated: Pending.
-- Merge commit SHA: Pending.
-- Final main SHA verified: Pending.
+- PR: [#139](https://github.com/IsmailAabedah/Quick_Cockpit/pull/139) (merged).
+- PR head SHA validated: `20817c71fbfc96deca28cb35fe4c58e3e73d5a13`.
+- Merge commit SHA: `a3064e47b3088ab98a8affdab28a10715f6bf340`.
+- Final main SHA verified: `a3064e47b3088ab98a8affdab28a10715f6bf340`.
+- Post-merge workflow: [Run 49671422055](https://github.com/IsmailAabedah/Quick_Cockpit/actions/runs/49671422055) completed successfully; duplicate full build was skipped because the exact PR head had already passed the required gate.
 
 ## Remaining limitations / follow-up
 

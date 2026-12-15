@@ -194,13 +194,14 @@ class DashboardThemeIntegrationTest {
      * Read the same remaining viewport used by CockpitPageViewport so card padding
      * and the fixed gearbox slot are converted with the route's scaled density.
      */
-    private fun expectedSpeedTileGeometryMetrics(): Pair<CockpitViewportMetrics, Float> {
-        val routeViewportBounds = composeTestRule.onAllNodesWithTag(
+    private fun expectedSpeedTileGeometryMetrics(
+        metricsOverride: CockpitViewportMetrics? = null
+    ): Pair<CockpitViewportMetrics, Float> {
+        val hostDensity = composeTestRule.density.density
+        val viewportMetrics = metricsOverride ?: composeTestRule.onAllNodesWithTag(
             "dashboard_test_alert_page_viewport",
             useUnmergedTree = true
-        ).fetchSemanticsNodes().firstOrNull()?.boundsInRoot
-        val hostDensity = composeTestRule.density.density
-        val viewportMetrics = routeViewportBounds?.let { bounds ->
+        ).fetchSemanticsNodes().firstOrNull()?.boundsInRoot?.let { bounds ->
             CockpitViewportMetrics(
                 widthDp = bounds.width / hostDensity,
                 heightDp = bounds.height / hostDensity
@@ -210,13 +211,18 @@ class DashboardThemeIntegrationTest {
         return viewportMetrics to routeDensity
     }
 
-    private fun expectedSpeedGearSurfaceHeightPx(): Float {
-        val (_, routeDensity) = expectedSpeedTileGeometryMetrics()
+    private fun expectedSpeedGearSurfaceHeightPx(
+        metricsOverride: CockpitViewportMetrics? = null
+    ): Float {
+        val (_, routeDensity) = expectedSpeedTileGeometryMetrics(metricsOverride)
         return 32f * routeDensity
     }
 
-    private fun expectedSpeedTileCardPaddingPx(palette: ThemePalette): Float {
-        val (metrics, routeDensity) = expectedSpeedTileGeometryMetrics()
+    private fun expectedSpeedTileCardPaddingPx(
+        palette: ThemePalette,
+        metricsOverride: CockpitViewportMetrics? = null
+    ): Float {
+        val (metrics, routeDensity) = expectedSpeedTileGeometryMetrics(metricsOverride)
         val requestedPadding = when (palette) {
             ThemePalette.MIDNIGHT_LUXURY,
             ThemePalette.CHAMPAGNE_TITANIUM -> if (metrics.isCompactHeadUnit) 8.dp else 12.dp
@@ -403,9 +409,11 @@ class DashboardThemeIntegrationTest {
             useUnmergedTree = true
         ).fetchSemanticsNode().boundsInRoot
         assertTrue(
-            "A narrow speed tile must keep its content region inside both vertical card insets; " +
+            "A narrow tile's content region must remain horizontally inside its card; " +
                 "tile=$tile content=$content",
-            content.top > tile.top + 1f && content.bottom < tile.bottom - 1f
+            content.width > 0f &&
+                content.left >= tile.left - 1f &&
+                content.right <= tile.right + 1f
         )
 
         val overlapsTitle =
@@ -424,17 +432,24 @@ class DashboardThemeIntegrationTest {
             "gear_selector_strip",
             useUnmergedTree = true
         ).assertIsDisplayed()
-        val expectedGearSurfaceHeightPx = expectedSpeedGearSurfaceHeightPx(content.height)
-        val expectedGearSurfaceTop = content.bottom - expectedGearSurfaceHeightPx
+        val narrowViewportMetrics = CockpitViewportMetrics(widthDp = 150f, heightDp = 180f)
+        val expectedGearSurfaceHeightPx = expectedSpeedGearSurfaceHeightPx(narrowViewportMetrics)
+        val expectedCardPaddingPx = expectedSpeedTileCardPaddingPx(
+            settings.palette,
+            narrowViewportMetrics
+        )
+        val expectedGearSurfaceTop = tile.bottom - expectedCardPaddingPx - expectedGearSurfaceHeightPx
         assertTrue(
             "A narrow tile's fixed gearbox boundary must remain inside its card; " +
-                "content=$content expectedGearTop=$expectedGearSurfaceTop tile=$tile",
+                "content=$content cardPadding=$expectedCardPaddingPx " +
+                    "gearHeight=$expectedGearSurfaceHeightPx expectedGearTop=$expectedGearSurfaceTop tile=$tile",
             expectedGearSurfaceTop >= tile.top - 1f &&
                 expectedGearSurfaceTop <= tile.bottom + 1f
         )
         assertTrue(
             "A narrow tile must keep the complete gauge above the gearbox boundary and inside its card; " +
-                "gauge=$gauge expectedGearTop=$expectedGearSurfaceTop tile=$tile",
+                "gauge=$gauge cardPadding=$expectedCardPaddingPx " +
+                    "gearHeight=$expectedGearSurfaceHeightPx expectedGearTop=$expectedGearSurfaceTop tile=$tile",
             gauge.width > 0f &&
                 gauge.height > 0f &&
                 gauge.left >= tile.left - 1f &&

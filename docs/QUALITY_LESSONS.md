@@ -74,7 +74,15 @@ Before starting a task, scan the rules relevant to its dependency graph. Add a n
 - **Verified cause:** The test treated the custom layout parent's semantics bounds as the authoritative padding boundary, even though the required behavior is defined by the outer card edge and the gear surface top. The parent tag is not the design reference point for this feature.
 - **Prevention:** Assert the user's requested visual relationship directly. Derive fixed reference coordinates from the outer card bounds, effective viewport padding and the fixed gear-surface size; compare the actual gauge bounds to that value. Avoid introducing extra assertions about internal parent semantics unless those bounds are themselves part of the requirement.
 - **Regression check:** `assertSpeedTileGeometry` computes the gear top from `tile.bottom - expectedCardPaddingPx - expectedGearSurfaceHeightPx`, then checks gauge bottom/centre and title/badge overlap across four themes and six presets.
-- **Status:** The test is corrected; #876 validation is pending.
+- **Status:** The general geometry test now uses outer card reference points. Run #876 caught a stale helper call and a duplicate parent-padding assertion in the narrow fixture; both are corrected together for the next run.
+
+## QL-010 — Update every test call site and fixture when changing a helper contract
+
+- **Observed:** PR #137, CI run #876. The new zero-argument `expectedSpeedGearSurfaceHeightPx()` helper was introduced for the full-dashboard fixture, but the narrow-tile fixture still passed the old `content.height` argument. Kotlin test compilation failed before executing tests. Review of the same fixture also found it retained the old parent-padding assertion.
+- **Verified cause:** The helper signature changed in one place without updating every caller, and the narrow fixture had not been included in the final assertion review.
+- **Prevention:** Search the entire test source for every helper name after changing its signature. Review each fixture's actual viewport metrics rather than applying a full-dashboard default to a direct narrow-tile fixture.
+- **Regression check:** All calls to `expectedSpeedGearSurfaceHeightPx` are checked against the optional metrics override; the narrow fixture supplies its explicit 150×180 dp metrics and uses the same outer-card geometry contract as the full dashboard.
+- **Status:** Stale call and duplicate padding assertion corrected; #877 validation is pending.
 
 ## Adding a lesson
 

@@ -1664,9 +1664,13 @@ class CockpitViewModel(application: Application) : AndroidViewModel(application)
         viewModelScope.launch(Dispatchers.IO) {
             val cleared = executeSafely("Diagnostics", "Clear diagnostic logs", LauncherFeedbackMessage.LOGS_CLEAR_FAILED) {
                 app.diagnostics.clearLogs()
-                Unit
             } ?: return@launch
-            emitFeedback(LauncherFeedbackMessage.LOGS_CLEARED)
+            if (cleared) {
+                emitFeedback(LauncherFeedbackMessage.LOGS_CLEARED)
+            } else {
+                app.diagnostics.log("Diagnostics", "WARN", "One or more diagnostic log files could not be deleted")
+                emitFeedback(LauncherFeedbackMessage.LOGS_CLEAR_FAILED, LauncherFeedbackKind.ERROR)
+            }
         }
     }
 

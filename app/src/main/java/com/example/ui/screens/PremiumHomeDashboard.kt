@@ -679,6 +679,7 @@ internal fun SpeedHomeTile(
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(gearSurfaceHeightPx.toDp())
+                            .testTag("dashboard_speed_gear_surface")
                     ) {
                         GearSelectorStrip(
                             gear = vehicle.gear.value ?: GearPosition.UNKNOWN,

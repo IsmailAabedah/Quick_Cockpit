@@ -260,13 +260,10 @@ class DashboardThemeIntegrationTest {
             "dashboard_speed_gauge",
             useUnmergedTree = true
         ).fetchSemanticsNode().boundsInRoot
-        // Measure the actual gearbox surface, not its inner Row. The Row's
-        // semantics bounds can collapse to zero in Robolectric even when the
-        // containing metric surface is laid out correctly.
-        val gear = composeTestRule.onNodeWithTag(
-            "gear_selector_strip_surface",
+        val hasGearStrip = composeTestRule.onAllNodesWithTag(
+            "gear_selector_strip",
             useUnmergedTree = true
-        ).fetchSemanticsNode().boundsInRoot
+        ).fetchSemanticsNodes().isNotEmpty()
         val hasCircularViewport = composeTestRule.onAllNodesWithTag(
             "dashboard_speed_content_region",
             useUnmergedTree = true
@@ -286,20 +283,25 @@ class DashboardThemeIntegrationTest {
                 "circularViewport=$hasCircularViewport overlay=$hasOverlaySlot stacked=$hasStackedSlot",
             !hasCircularViewport && !hasOverlaySlot && !hasStackedSlot
         )
+        // The original non-circular GearSelectorStrip is a natural-height component,
+        // not the fixed 32 dp slot introduced only for the circular layout. Its
+        // semantics bounds are not a stable geometry anchor in this LazyGrid fixture.
+        // Verify its presence, and assert the stable header/gauge/tile geometry instead.
         assertTrue(
-            "The original header, gauge and gearbox must remain contained and ordered for $palette/$layout; " +
-                "tile=$tile header=$header gauge=$gauge gear=$gear",
-            header.left >= tile.left - 1f &&
+            "The original header, gauge and gearbox must remain present and contained for $palette/$layout; " +
+                "tile=$tile header=$header gauge=$gauge hasGearStrip=$hasGearStrip",
+            hasGearStrip &&
+                header.width > 0f &&
+                header.height > 0f &&
+                header.left >= tile.left - 1f &&
                 header.right <= tile.right + 1f &&
                 header.top >= tile.top - 1f &&
+                gauge.width > 0f &&
+                gauge.height > 0f &&
                 gauge.left >= tile.left - 1f &&
                 gauge.right <= tile.right + 1f &&
                 gauge.top >= header.bottom - 1f &&
-                gauge.bottom <= gear.top + 1f &&
-                gear.top >= tile.top - 1f &&
-                gear.bottom <= tile.bottom + 1f &&
-                gear.width > 0f &&
-                gear.height > 0f
+                gauge.bottom <= tile.bottom + 1f
         )
     }
 
@@ -340,6 +342,10 @@ class DashboardThemeIntegrationTest {
             "gear_selector_strip",
             useUnmergedTree = true
         ).fetchSemanticsNode().boundsInRoot
+        val gearSurface = composeTestRule.onNodeWithTag(
+            "dashboard_speed_gear_surface",
+            useUnmergedTree = true
+        ).fetchSemanticsNode().boundsInRoot
         val overlay = composeTestRule.onAllNodesWithTag(
             "dashboard_speed_gauge_overlay_region",
             useUnmergedTree = true
@@ -375,17 +381,23 @@ class DashboardThemeIntegrationTest {
         val expectedGearSurfaceHeightPx = expectedSpeedGearSurfaceHeightPx()
         val expectedCardPaddingPx = expectedSpeedTileCardPaddingPx(palette)
         val expectedGearSurfaceTop = tile.bottom - expectedCardPaddingPx - expectedGearSurfaceHeightPx
+        val gearBoundaryTolerancePx = 1.5f * composeTestRule.density.density
         assertTrue(
-            "The fixed gearbox boundary must remain inside the tile for $palette/$layout; " +
-                "content=$content cardPadding=$expectedCardPaddingPx " +
+            "The measured gearbox surface must match the fixed lower boundary for $palette/$layout; " +
+                "surface=$gearSurface content=$content cardPadding=$expectedCardPaddingPx " +
                 "gearHeight=$expectedGearSurfaceHeightPx expectedGearTop=$expectedGearSurfaceTop tile=$tile",
-            expectedGearSurfaceTop >= tile.top - 1f &&
-                expectedGearSurfaceTop <= tile.bottom + 1f
+            gearSurface.width > 0f &&
+                gearSurface.height > 0f &&
+                gearSurface.left >= tile.left - 1f &&
+                gearSurface.right <= tile.right + 1f &&
+                kotlin.math.abs(gearSurface.top - expectedGearSurfaceTop) <= gearBoundaryTolerancePx &&
+                kotlin.math.abs(gearSurface.height - expectedGearSurfaceHeightPx) <= gearBoundaryTolerancePx &&
+                kotlin.math.abs(gearSurface.bottom - (tile.bottom - expectedCardPaddingPx)) <= gearBoundaryTolerancePx
         )
         assertTrue(
             "Gauge must remain inside tile and above the fixed gearbox boundary for $palette/$layout; " +
                 "gauge=$gauge overlayRegion=$overlayRegion stackedRegion=$stackedRegion " +
-                    "gearStrip=$gearStrip content=$content tile=$tile cardPadding=$expectedCardPaddingPx " +
+                    "gearSurface=$gearSurface gearStrip=$gearStrip content=$content tile=$tile cardPadding=$expectedCardPaddingPx " +
                     "gearHeight=$expectedGearSurfaceHeightPx expectedGearTop=$expectedGearSurfaceTop",
             gauge.width > 0f &&
                 gauge.height > 0f &&
@@ -417,7 +429,7 @@ class DashboardThemeIntegrationTest {
             )
             assertTrue(
                 "Overlay gauge must be centred from the outer tile top to gearbox surface top for $palette/$layout; " +
-                    "gauge=$gauge overlayRegion=$overlayRegion gearStrip=$gearStrip " +
+                    "gauge=$gauge overlayRegion=$overlayRegion gearSurface=$gearSurface gearStrip=$gearStrip " +
                         "tile=$tile expectedGearTop=$expectedGearSurfaceTop expectedCenterY=$expectedCenterY",
                 kotlin.math.abs(gauge.center.y - expectedCenterY) <= tolerancePx
             )
@@ -428,6 +440,106 @@ class DashboardThemeIntegrationTest {
                         "title=$title badge=$badge content=$content",
                 gauge.top >= maxOf(title.bottom, badge.bottom) - 1f
             )
+        }
+    }
+
+    @Test
+    fun nonCircularGaugeStylesKeepTheOriginalHeaderGaugeAndGearOrder() {
+        val vehicle = VehicleState(
+            speedKmh = SignalValue(value = 48, status = SignalStatus.LIVE, source = "preview"),
+            speedSource = SpeedSource.CAN,
+            gear = SignalValue(value = GearPosition.D, status = SignalStatus.LIVE, source = "preview")
+        )
+        val settingsState = mutableStateOf(
+            LauncherSettings(
+                language = AppLanguage.AR,
+                palette = ThemePalette.MIDNIGHT_LUXURY,
+                gaugeStyle = GaugeStyle.SEGMENTED
+            )
+        )
+
+        composeTestRule.activity.setContent {
+            val settings = settingsState.value
+            QuickCockpitTheme(settings = settings) {
+                CompositionLocalProvider(
+                    LocalCockpitMetrics provides CockpitViewportMetrics(
+                        widthDp = 240f,
+                        heightDp = 180f
+                    )
+                ) {
+                    Box(modifier = Modifier.size(width = 240.dp, height = 180.dp)) {
+                        SpeedHomeTile(
+                            vehicle = vehicle,
+                            settings = settings,
+                            unitLabel = "كم/س",
+                            strings = LocalizedStrings.get(AppLanguage.AR),
+                            onNavigate = {},
+                            modifier = Modifier.fillMaxSize()
+                        )
+                    }
+                }
+            }
+        }
+
+        palettes.forEach { palette ->
+            listOf(
+                GaugeStyle.SEGMENTED,
+                GaugeStyle.DIGITAL,
+                GaugeStyle.MINIMALIST
+            ).forEach { style ->
+                composeTestRule.runOnUiThread {
+                    settingsState.value = LauncherSettings(
+                        language = AppLanguage.AR,
+                        palette = palette,
+                        gaugeStyle = style
+                    )
+                }
+                composeTestRule.waitForIdle()
+
+                val tile = composeTestRule.onNodeWithTag(
+                    "dashboard_speed_tile",
+                    useUnmergedTree = true
+                ).fetchSemanticsNode().boundsInRoot
+                val header = composeTestRule.onNodeWithTag(
+                    "dashboard_speed_section_header",
+                    useUnmergedTree = true
+                ).fetchSemanticsNode().boundsInRoot
+                val gauge = composeTestRule.onNodeWithTag(
+                    "dashboard_speed_gauge",
+                    useUnmergedTree = true
+                ).fetchSemanticsNode().boundsInRoot
+                val gear = composeTestRule.onNodeWithTag(
+                    "gear_selector_strip",
+                    useUnmergedTree = true
+                ).fetchSemanticsNode().boundsInRoot
+
+                assertTrue(
+                    "Non-circular $style must not compose the circular measured viewport for $palette",
+                    composeTestRule.onAllNodesWithTag(
+                        "dashboard_speed_content_region",
+                        useUnmergedTree = true
+                    ).fetchSemanticsNodes().isEmpty()
+                )
+                assertTrue(
+                    "Non-circular $style must keep the original header → gauge → gear order for $palette; " +
+                        "tile=$tile header=$header gauge=$gauge gear=$gear",
+                    header.width > 0f &&
+                        header.height > 0f &&
+                        gauge.width > 0f &&
+                        gauge.height > 0f &&
+                        gear.width > 0f &&
+                        gear.height > 0f &&
+                        header.left >= tile.left - 1f &&
+                        header.right <= tile.right + 1f &&
+                        header.top >= tile.top - 1f &&
+                        gauge.left >= tile.left - 1f &&
+                        gauge.right <= tile.right + 1f &&
+                        gauge.top >= header.bottom - 1f &&
+                        gauge.bottom <= gear.top + 1f &&
+                        gear.top >= tile.top - 1f &&
+                        gear.bottom <= tile.bottom + 1f
+                )
+            }
         }
     }
 
@@ -506,29 +618,35 @@ class DashboardThemeIntegrationTest {
             "gear_selector_strip",
             useUnmergedTree = true
         ).assertIsDisplayed()
-        val narrowViewportMetrics = CockpitViewportMetrics(widthDp = 150f, heightDp = 180f)
-        val expectedGearSurfaceHeightPx = expectedSpeedGearSurfaceHeightPx(narrowViewportMetrics)
-        val expectedCardPaddingPx = expectedSpeedTileCardPaddingPx(
-            settings.palette,
-            narrowViewportMetrics
-        )
+        val gearSurface = composeTestRule.onNodeWithTag(
+            "dashboard_speed_gear_surface",
+            useUnmergedTree = true
+        ).fetchSemanticsNode().boundsInRoot
+        // This fixture provides LocalCockpitMetrics directly and does not enter
+        // CockpitPageViewport, so its dp geometry uses the unscaled host density.
+        val hostDensity = composeTestRule.density.density
+        val expectedGearSurfaceHeightPx = 32f * hostDensity
+        val expectedCardPaddingPx = 5f * hostDensity
         val expectedGearSurfaceTop = tile.bottom - expectedCardPaddingPx - expectedGearSurfaceHeightPx
+        val gearBoundaryTolerancePx = 1.5f * hostDensity
         assertTrue(
-            "A narrow tile's fixed gearbox boundary must remain inside its card; " +
-                "content=$content cardPadding=$expectedCardPaddingPx " +
-                    "gearHeight=$expectedGearSurfaceHeightPx expectedGearTop=$expectedGearSurfaceTop tile=$tile",
-            expectedGearSurfaceTop >= tile.top - 1f &&
-                expectedGearSurfaceTop <= tile.bottom + 1f
+            "A narrow tile's measured gearbox surface must match its fixed lower slot; " +
+                "content=$content surface=$gearSurface cardPadding=$expectedCardPaddingPx " +
+                "gearHeight=$expectedGearSurfaceHeightPx expectedGearTop=$expectedGearSurfaceTop tile=$tile",
+            gearSurface.width > 0f &&
+                gearSurface.height > 0f &&
+                kotlin.math.abs(gearSurface.top - expectedGearSurfaceTop) <= gearBoundaryTolerancePx &&
+                kotlin.math.abs(gearSurface.height - expectedGearSurfaceHeightPx) <= gearBoundaryTolerancePx &&
+                kotlin.math.abs(gearSurface.bottom - (tile.bottom - expectedCardPaddingPx)) <= gearBoundaryTolerancePx
         )
         assertTrue(
-            "A narrow tile must keep the complete gauge above the gearbox boundary and inside its card; " +
-                "gauge=$gauge cardPadding=$expectedCardPaddingPx " +
-                    "gearHeight=$expectedGearSurfaceHeightPx expectedGearTop=$expectedGearSurfaceTop tile=$tile",
+            "A narrow tile must keep the complete gauge above the actual gearbox surface and inside its card; " +
+                "gauge=$gauge surface=$gearSurface tile=$tile",
             gauge.width > 0f &&
                 gauge.height > 0f &&
                 gauge.left >= tile.left - 1f &&
                 gauge.right <= tile.right + 1f &&
-                gauge.bottom <= expectedGearSurfaceTop + 1f
+                gauge.bottom <= gearSurface.top + 1f
         )
     }
 

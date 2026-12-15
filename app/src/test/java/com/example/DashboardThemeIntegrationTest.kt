@@ -244,6 +244,62 @@ class DashboardThemeIntegrationTest {
         return effectivePadding.value * routeDensity
     }
 
+    private fun assertLegacySpeedTileLayout(
+        palette: ThemePalette,
+        layout: DashboardLayoutType
+    ) {
+        val tile = composeTestRule.onNodeWithTag(
+            "dashboard_speed_tile",
+            useUnmergedTree = true
+        ).fetchSemanticsNode().boundsInRoot
+        val header = composeTestRule.onNodeWithTag(
+            "dashboard_speed_section_header",
+            useUnmergedTree = true
+        ).fetchSemanticsNode().boundsInRoot
+        val gauge = composeTestRule.onNodeWithTag(
+            "dashboard_speed_gauge",
+            useUnmergedTree = true
+        ).fetchSemanticsNode().boundsInRoot
+        val gear = composeTestRule.onNodeWithTag(
+            "gear_selector_strip",
+            useUnmergedTree = true
+        ).fetchSemanticsNode().boundsInRoot
+        val hasCircularViewport = composeTestRule.onAllNodesWithTag(
+            "dashboard_speed_content_region",
+            useUnmergedTree = true
+        ).fetchSemanticsNodes().isNotEmpty()
+        val hasOverlaySlot = composeTestRule.onAllNodesWithTag(
+            "dashboard_speed_gauge_overlay_region",
+            useUnmergedTree = true
+        ).fetchSemanticsNodes().isNotEmpty()
+        val hasStackedSlot = composeTestRule.onAllNodesWithTag(
+            "dashboard_speed_gauge_stacked_region",
+            useUnmergedTree = true
+        ).fetchSemanticsNodes().isNotEmpty()
+
+        composeTestRule.onNodeWithTag("dashboard_speed_section_header").assertIsDisplayed()
+        assertTrue(
+            "Non-circular gauges must retain their original Column layout for $palette/$layout; " +
+                "circularViewport=$hasCircularViewport overlay=$hasOverlaySlot stacked=$hasStackedSlot",
+            !hasCircularViewport && !hasOverlaySlot && !hasStackedSlot
+        )
+        assertTrue(
+            "The original header, gauge and gearbox must remain contained and ordered for $palette/$layout; " +
+                "tile=$tile header=$header gauge=$gauge gear=$gear",
+            header.left >= tile.left - 1f &&
+                header.right <= tile.right + 1f &&
+                header.top >= tile.top - 1f &&
+                gauge.left >= tile.left - 1f &&
+                gauge.right <= tile.right + 1f &&
+                gauge.top >= header.bottom - 1f &&
+                gauge.bottom <= gear.top + 1f &&
+                gear.top >= tile.top - 1f &&
+                gear.bottom <= tile.bottom + 1f &&
+                gear.width > 0f &&
+                gear.height > 0f
+        )
+    }
+
     private fun assertSpeedTileGeometry(
         palette: ThemePalette,
         layout: DashboardLayoutType,
@@ -981,11 +1037,18 @@ class DashboardThemeIntegrationTest {
                 "gear_selector_strip",
                 useUnmergedTree = true
             ).assertExists()
-            assertSpeedTileGeometry(
-                palette = palette,
-                layout = DashboardLayoutType.LUXURY_COCKPIT,
-                requireOverlay = palette == ThemePalette.MIDNIGHT_LUXURY
-            )
+            if (gaugeStyle == GaugeStyle.CIRCULAR) {
+                assertSpeedTileGeometry(
+                    palette = palette,
+                    layout = DashboardLayoutType.LUXURY_COCKPIT,
+                    requireOverlay = true
+                )
+            } else {
+                assertLegacySpeedTileLayout(
+                    palette = palette,
+                    layout = DashboardLayoutType.LUXURY_COCKPIT
+                )
+            }
 
             val pageBounds = composeTestRule.onNodeWithTag("dashboard_test_alert_page_viewport")
                 .fetchSemanticsNode().boundsInRoot

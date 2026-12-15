@@ -90,7 +90,15 @@ Before starting a task, scan the rules relevant to its dependency graph. Add a n
 - **Verified cause:** The test observed only the interactive child node. It did not distinguish a wrong custom-slot placement from a mismatch between the slot and the rendered gauge child, or from an incorrect assumed gearbox reference.
 - **Prevention:** For geometry involving custom Compose layouts, report the bounds of the parent slot, the actual interactive/rendered child and the adjacent reference surface in the same diagnostic. Only change production placement after these measurements identify which level is wrong.
 - **Regression check:** The geometry assertion now includes the active gauge slot, the clickable gauge node, the actual gear strip, the content viewport and the outer tile.
-- **Status:** Diagnostic assertions prepared; #878 pending.
+- **Status:** Run #878 confirmed the failing case was SEGMENTED in Obsidian Sport, with the custom stacked region matching the full gauge bounds and no usable gearbox-child bounds. The issue was the custom path applying to non-target styles; this is corrected under QL-012.
+
+## QL-012 — Scope gauge-layout changes to the selected gauge style
+
+- **Observed:** PR #137, CI run #878. The custom measured centre-lane implementation was applied to every `GaugeStyle`, although the requested adjustment targeted the circular speedometer only. The failing case was `OBSIDIAN_SPORT` with `GaugeStyle.SEGMENTED`; the stacked-slot node filled the full content region and the gearbox child's semantics bounds were zero.
+- **Verified cause:** A style-independent `SpeedHomeTile` custom layout replaced the established `Column` arrangement for circular, segmented, digital and minimalist gauges. This changed layout constraints for styles outside the requested scope.
+- **Prevention:** Keep style-specific visual/layout changes inside a branch selected by the exact `GaugeStyle`. Preserve the previous implementation unchanged for every other style and test both the targeted path and the untouched legacy path.
+- **Regression check:** `GaugeStyle.CIRCULAR` alone uses the measured centre-lane `SubcomposeLayout`. `SEGMENTED`, `DIGITAL` and `MINIMALIST` use the original `CockpitSectionHeader` + weighted `AdaptiveSpeedometer` + `GearSelectorStrip` `Column`; integration tests assert the legacy tags/order and absence of circular custom slots.
+- **Status:** Style-specific implementation and regression tests prepared; next PR CI will validate.
 
 ## Adding a lesson
 

@@ -32,21 +32,24 @@ import com.example.model.UsbTrackItem
 import com.example.service.CockpitAccessibilityService
 import com.example.service.FloatingReturnController
 import com.example.service.FloatingReturnService
-import com.example.ui.strings.CockpitStrings
-import com.example.ui.strings.LocalizedStrings
+import com.example.ui.feedback.LauncherFeedbackEvent
+import com.example.ui.feedback.LauncherFeedbackKind
+import com.example.ui.feedback.LauncherFeedbackMessage
+import com.example.ui.feedback.LauncherFeedbackText
 import com.example.vehicle.SimulationPreset
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import java.io.File
 
 enum class CockpitRoute {
@@ -142,8 +145,12 @@ class CockpitViewModel(application: Application) : AndroidViewModel(application)
     private val _screensaverVisible = MutableStateFlow(false)
     val screensaverVisible: StateFlow<Boolean> = _screensaverVisible.asStateFlow()
 
-    private val _toastMessage = MutableSharedFlow<String>(extraBufferCapacity = 8)
-    val toastMessage = _toastMessage.asSharedFlow()
+    private val _feedbackEvent = MutableStateFlow<LauncherFeedbackEvent?>(null)
+    val feedbackEvent: StateFlow<LauncherFeedbackEvent?> = _feedbackEvent.asStateFlow()
+    private var nextFeedbackId = 1L
+    private var lastFeedbackFingerprint: String? = null
+    private var lastFeedbackAtMs = 0L
+    private val phoneFavoritesMutex = Mutex()
 
     private val _isLauncherForeground = MutableStateFlow(true)
     private val _isWindowFocused = MutableStateFlow(true)
@@ -156,6 +163,7 @@ class CockpitViewModel(application: Application) : AndroidViewModel(application)
 
     private var lastTouchMs = System.currentTimeMillis()
     private var floatingReturnServiceStarted: Boolean = false
+    private var floatingServiceFailureNotified: Boolean = false
     private var pendingBrightnessValue: Int? = null
     private var pendingFloatingReturnEnable: Boolean = false
     private var lastAppliedLockState: Triple<Boolean, Int, Boolean>? = null
@@ -163,7 +171,57 @@ class CockpitViewModel(application: Application) : AndroidViewModel(application)
     private var lastShowWeatherCard: Boolean = false
     private var lastWeatherAutoFetchMs: Long = 0L
 
-    private fun currentStrings(): CockpitStrings = LocalizedStrings.get(settings.value.language)
+    private fun localizedUiText(ar: String, en: String, fa: String): String =
+        when (settings.value.language) {
+            com.example.model.AppLanguage.AR -> ar
+            com.example.model.AppLanguage.EN -> en
+            com.example.model.AppLanguage.FA -> fa
+        }
+
+    private fun emitFeedback(
+        message: LauncherFeedbackMessage,
+        kind: LauncherFeedbackKind = LauncherFeedbackKind.SUCCESS,
+        force: Boolean = false
+    ) {
+        val text = LauncherFeedbackText.resolve(message, settings.value.language)
+        val fingerprint = "$kind:$text"
+        val now = SystemClock.elapsedRealtime()
+        if (!force && fingerprint == lastFeedbackFingerprint && now - lastFeedbackAtMs < 700L) return
+        lastFeedbackFingerprint = fingerprint
+        lastFeedbackAtMs = now
+        _feedbackEvent.value = LauncherFeedbackEvent(id = nextFeedbackId++, kind = kind, message = text)
+    }
+
+    fun dismissFeedback(eventId: Long) {
+        if (_feedbackEvent.value?.id == eventId) _feedbackEvent.value = null
+    }
+
+    private suspend fun <T : Any> executeSafely(
+        component: String,
+        operation: String,
+        failureMessage: LauncherFeedbackMessage,
+        block: suspend () -> T
+    ): T? {
+        return try {
+            block()
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (failure: Exception) {
+            app.diagnostics.log(component, "WARN", "$operation failed: ${failure.message}")
+            emitFeedback(failureMessage, LauncherFeedbackKind.ERROR)
+            null
+        }
+    }
+
+    private suspend fun scheduleBackupAfterMutationSafely() {
+        try {
+            app.backupScheduler.scheduleAfterImportantChange(app.backupSettingsStore)
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (failure: Exception) {
+            app.diagnostics.log("BackupScheduler", "WARN", "Unable to schedule post-mutation backup: ${failure.message}")
+        }
+    }
 
     init {
         viewModelScope.launch {
@@ -394,8 +452,14 @@ class CockpitViewModel(application: Application) : AndroidViewModel(application)
 
     fun applyDashboardLayout(layout: DashboardLayoutType) {
         _previewLayout.value = null
-        updateSettings { it.copy(layout = layout) }
-        _toastMessage.tryEmit(currentStrings().toastLayoutApplied)
+        viewModelScope.launch {
+            val saved = executeSafely("Settings", "Apply dashboard layout", LauncherFeedbackMessage.SETTINGS_SAVE_FAILED) {
+                app.settingsRepository.update { it.copy(layout = layout) }
+                Unit
+            } ?: return@launch
+            scheduleBackupAfterMutationSafely()
+            emitFeedback(LauncherFeedbackMessage.LAYOUT_APPLIED)
+        }
     }
 
     fun cycleDashboardLayout() {
@@ -406,17 +470,37 @@ class CockpitViewModel(application: Application) : AndroidViewModel(application)
     }
 
     fun updateSettings(transform: (LauncherSettings) -> LauncherSettings): kotlinx.coroutines.Job {
-        // DataStore.edit is main-safe and suspending; keep UI updates on the ViewModel context.
         return viewModelScope.launch {
-            app.settingsRepository.update(transform)
-            app.backupScheduler.scheduleAfterImportantChange(app.backupSettingsStore)
+            val saved = executeSafely("Settings", "Update launcher preferences", LauncherFeedbackMessage.SETTINGS_SAVE_FAILED) {
+                app.settingsRepository.update(transform)
+                Unit
+            } ?: return@launch
+            scheduleBackupAfterMutationSafely()
         }
     }
 
     fun resetLauncherSettings() {
         viewModelScope.launch {
-            app.settingsRepository.resetDefaults()
-            _toastMessage.tryEmit(currentStrings().toastSettingsReset)
+            val reset = executeSafely("Settings", "Reset launcher preferences", LauncherFeedbackMessage.SETTINGS_RESET_FAILED) {
+                app.settingsRepository.resetDefaults()
+                Unit
+            } ?: return@launch
+            scheduleBackupAfterMutationSafely()
+            emitFeedback(LauncherFeedbackMessage.SETTINGS_RESET)
+        }
+    }
+
+    fun setSimulationMode(enabled: Boolean) {
+        viewModelScope.launch {
+            val updated = executeSafely("Diagnostics", "Change simulation mode", LauncherFeedbackMessage.SETTINGS_SAVE_FAILED) {
+                app.settingsRepository.update { it.copy(useSimulationMode = enabled) }
+                Unit
+            } ?: return@launch
+            scheduleBackupAfterMutationSafely()
+            emitFeedback(
+                if (enabled) LauncherFeedbackMessage.SIMULATION_ENABLED else LauncherFeedbackMessage.SIMULATION_DISABLED,
+                if (enabled) LauncherFeedbackKind.WARNING else LauncherFeedbackKind.INFO
+            )
         }
     }
 
@@ -555,33 +639,47 @@ class CockpitViewModel(application: Application) : AndroidViewModel(application)
 
     fun saveRadioFavorite(band: Int, freqRaw: Int, label: String) {
         viewModelScope.launch(Dispatchers.IO) {
-            db.radioFavoriteDao().insert(RadioFavoriteEntity(band = band, frequencyRaw = freqRaw, label = label))
-            app.backupScheduler.scheduleAfterImportantChange(app.backupSettingsStore)
+            val id = executeSafely("RadioFavorites", "Save radio favorite", LauncherFeedbackMessage.RADIO_FAVORITE_FAILED) {
+                db.radioFavoriteDao().insert(RadioFavoriteEntity(band = band, frequencyRaw = freqRaw, label = label))
+            } ?: return@launch
+            if (id > 0L) {
+                scheduleBackupAfterMutationSafely()
+                emitFeedback(LauncherFeedbackMessage.RADIO_FAVORITE_ADDED)
+            } else emitFeedback(LauncherFeedbackMessage.RADIO_FAVORITE_FAILED, LauncherFeedbackKind.ERROR)
         }
     }
 
     fun deleteRadioFavorite(id: Long) {
         viewModelScope.launch(Dispatchers.IO) {
-            db.radioFavoriteDao().deleteById(id)
-            app.backupScheduler.scheduleAfterImportantChange(app.backupSettingsStore)
+            val deleted = executeSafely("RadioFavorites", "Delete radio favorite", LauncherFeedbackMessage.RADIO_FAVORITE_FAILED) {
+                db.radioFavoriteDao().deleteById(id) > 0
+            } ?: return@launch
+            if (deleted) {
+                scheduleBackupAfterMutationSafely()
+                emitFeedback(LauncherFeedbackMessage.RADIO_FAVORITE_REMOVED)
+            } else emitFeedback(LauncherFeedbackMessage.RADIO_FAVORITE_FAILED, LauncherFeedbackKind.WARNING)
         }
     }
 
     // MCU sound, EQ & brightness
     fun setMcuSoundKey(key: String, value: Int) {
         viewModelScope.launch(Dispatchers.IO) {
-            val ok = app.mcuRepository.writeConfirmedSoundKey(key, value)
+            val ok = executeSafely("McuAudio", "Write sound setting", LauncherFeedbackMessage.MCU_WRITE_UNCONFIRMED) {
+                app.mcuRepository.writeConfirmedSoundKey(key, value)
+            } ?: return@launch
             if (!ok) {
-                // A rejected or rolled-back write must not leave the slider showing an optimistic value.
                 app.mcuRepository.refreshAll()
-                _toastMessage.tryEmit("${currentStrings().toastMcuUnconfirmed} ($key)")
+                emitFeedback(LauncherFeedbackMessage.MCU_WRITE_UNCONFIRMED, LauncherFeedbackKind.WARNING)
             } else if (key == "bass" || key == "SYS_MID" || key == "treb") {
                 val cur = app.mcuRepository.audioSettings.value
                 val matchesPreset = settings.value.audioEqPreset.let { p ->
                     p != AudioEqPreset.CUSTOM && cur.bass == p.bass && cur.mid == p.mid && cur.treble == p.treble
                 }
                 if (!matchesPreset && settings.value.audioEqPreset != AudioEqPreset.CUSTOM) {
-                    app.settingsRepository.update { it.copy(audioEqPreset = AudioEqPreset.CUSTOM) }
+                    executeSafely("Settings", "Save custom equalizer state", LauncherFeedbackMessage.SETTINGS_SAVE_FAILED) {
+                        app.settingsRepository.update { it.copy(audioEqPreset = AudioEqPreset.CUSTOM) }
+                        Unit
+                    }
                 }
             }
         }
@@ -590,23 +688,35 @@ class CockpitViewModel(application: Application) : AndroidViewModel(application)
     fun applyEqPreset(preset: AudioEqPreset) {
         viewModelScope.launch(Dispatchers.IO) {
             if (preset == AudioEqPreset.CUSTOM) {
-                app.settingsRepository.update { it.copy(audioEqPreset = AudioEqPreset.CUSTOM) }
+                val saved = executeSafely("Settings", "Select custom equalizer", LauncherFeedbackMessage.SETTINGS_SAVE_FAILED) {
+                    app.settingsRepository.update { it.copy(audioEqPreset = AudioEqPreset.CUSTOM) }
+                    Unit
+                } ?: return@launch
+                scheduleBackupAfterMutationSafely()
                 return@launch
             }
-
-            val applied = app.mcuRepository.applyEqPreset(preset)
+            val applied = executeSafely("McuAudio", "Apply equalizer preset", LauncherFeedbackMessage.AUDIO_UNAVAILABLE) {
+                app.mcuRepository.applyEqPreset(preset)
+            } ?: return@launch
             if (applied) {
-                app.settingsRepository.update { it.copy(audioEqPreset = preset) }
+                val saved = executeSafely("Settings", "Save equalizer preset", LauncherFeedbackMessage.SETTINGS_SAVE_FAILED) {
+                    app.settingsRepository.update { it.copy(audioEqPreset = preset) }
+                    Unit
+                } ?: return@launch
+                scheduleBackupAfterMutationSafely()
+                emitFeedback(LauncherFeedbackMessage.AUDIO_EQ_APPLIED)
             } else {
                 app.mcuRepository.refreshAll()
-                _toastMessage.tryEmit(currentStrings().toastAudioUnavailable)
+                emitFeedback(LauncherFeedbackMessage.AUDIO_UNAVAILABLE, LauncherFeedbackKind.ERROR)
             }
         }
     }
 
     fun restoreMcuAudio() {
         viewModelScope.launch(Dispatchers.IO) {
-            val ok = app.mcuRepository.restoreInitialAudioSettings()
+            val ok = executeSafely("McuAudio", "Restore factory audio settings", LauncherFeedbackMessage.AUDIO_RESTORE_FAILED) {
+                app.mcuRepository.restoreInitialAudioSettings()
+            } ?: return@launch
             if (ok) {
                 val restored = app.mcuRepository.audioSettings.value
                 val restoredPreset = AudioEqPreset.entries.firstOrNull { preset ->
@@ -615,22 +725,26 @@ class CockpitViewModel(application: Application) : AndroidViewModel(application)
                         restored.mid == preset.mid &&
                         restored.treble == preset.treble
                 } ?: AudioEqPreset.CUSTOM
-                app.settingsRepository.update { it.copy(audioEqPreset = restoredPreset) }
+                val saved = executeSafely("Settings", "Store restored audio preset", LauncherFeedbackMessage.SETTINGS_SAVE_FAILED) {
+                    app.settingsRepository.update { it.copy(audioEqPreset = restoredPreset) }
+                    Unit
+                } ?: return@launch
+                scheduleBackupAfterMutationSafely()
+                emitFeedback(LauncherFeedbackMessage.AUDIO_RESTORED)
             } else {
                 app.mcuRepository.refreshAll()
+                emitFeedback(LauncherFeedbackMessage.AUDIO_RESTORE_FAILED, LauncherFeedbackKind.ERROR)
             }
-            val s = currentStrings()
-            _toastMessage.tryEmit(if (ok) s.toastAudioRestored else s.toastAudioUnavailable)
         }
     }
 
     fun hasWriteSettingsPermission(): Boolean = app.connectivityRepository.canWriteSystemSettings()
 
     fun requestWriteSettingsPermission(pendingBrightness: Int? = null) {
-        if (pendingBrightness != null) {
-            pendingBrightnessValue = pendingBrightness
+        if (pendingBrightness != null) pendingBrightnessValue = pendingBrightness
+        if (!app.connectivityRepository.openWriteSettingsPermission()) {
+            emitFeedback(LauncherFeedbackMessage.WRITE_SETTINGS_REQUIRED, LauncherFeedbackKind.WARNING)
         }
-        app.connectivityRepository.openWriteSettingsPermission()
     }
 
     fun setBrightness(value: Int) {
@@ -639,12 +753,16 @@ class CockpitViewModel(application: Application) : AndroidViewModel(application)
         updateSettings { it.copy(lockedBrightnessLevel = clamped) }
         app.connectivityRepository.setBrightnessLockTarget(lock, clamped)
         val ok = app.connectivityRepository.setScreenBrightness(clamped, lockManualMode = lock)
-        if (lock) {
+        if (lock && ok) {
             _lockedBrightnessOverride.value = (clamped / 255f).coerceIn(0.08f, 1.0f)
         }
         if (!ok) {
             pendingBrightnessValue = clamped
-            _toastMessage.tryEmit(currentStrings().toastWriteSettingsRequired)
+            val hasPermission = app.connectivityRepository.canWriteSystemSettings()
+            emitFeedback(
+                if (hasPermission) LauncherFeedbackMessage.OPERATION_FAILED else LauncherFeedbackMessage.WRITE_SETTINGS_REQUIRED,
+                if (hasPermission) LauncherFeedbackKind.ERROR else LauncherFeedbackKind.WARNING
+            )
         }
     }
 
@@ -670,8 +788,19 @@ class CockpitViewModel(application: Application) : AndroidViewModel(application)
 
     fun restoreInitialBrightness() {
         viewModelScope.launch {
-            val saved = app.settingsRepository.savedInitialBrightness.first()
-            if (saved != null) setBrightness(saved)
+            try {
+                val saved = app.settingsRepository.savedInitialBrightness.first()
+                if (saved != null) {
+                    setBrightness(saved)
+                } else {
+                    emitFeedback(LauncherFeedbackMessage.NO_SAVED_BRIGHTNESS, LauncherFeedbackKind.INFO)
+                }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (failure: Exception) {
+                app.diagnostics.log("Brightness", "WARN", "Unable to restore initial brightness: ${failure.message}")
+                emitFeedback(LauncherFeedbackMessage.OPERATION_FAILED, LauncherFeedbackKind.ERROR)
+            }
         }
     }
 
@@ -694,18 +823,35 @@ class CockpitViewModel(application: Application) : AndroidViewModel(application)
     }
 
     fun clearAlertHistory() {
-        // Keep active notifications intact; this legacy settings action clears only the archive.
+        // Keep active notifications intact; this action clears only the terminal archive.
         viewModelScope.launch(Dispatchers.IO) {
-            runCatching { app.notificationEventRepository.clearHistory() }
+            val cleared = executeSafely("NotificationHistory", "Clear resolved alert history", LauncherFeedbackMessage.OPERATION_FAILED) {
+                app.notificationEventRepository.clearHistory()
+            } ?: return@launch
+            if (cleared > 0) {
+                emitFeedback(LauncherFeedbackMessage.ALERT_HISTORY_CLEARED)
+            } else {
+                emitFeedback(LauncherFeedbackMessage.ALERT_HISTORY_EMPTY, LauncherFeedbackKind.INFO)
+            }
         }
     }
 
     // Connectivity quick actions
-    fun toggleWifi() = app.connectivityRepository.toggleWifiOrOpenSettings()
-    fun openWifiSettings() = app.connectivityRepository.openWifiSettings()
-    fun toggleBluetooth() = app.connectivityRepository.toggleBluetoothOrOpenSettings()
-    fun openBluetoothSettings() = app.connectivityRepository.openBluetoothSettings()
-    fun openLocationSettings() = app.connectivityRepository.openLocationSettings()
+    fun toggleWifi() {
+        if (!app.connectivityRepository.toggleWifiOrOpenSettings()) emitFeedback(LauncherFeedbackMessage.OPERATION_FAILED, LauncherFeedbackKind.ERROR)
+    }
+    fun openWifiSettings() {
+        if (!app.connectivityRepository.openWifiSettings()) emitFeedback(LauncherFeedbackMessage.OPERATION_FAILED, LauncherFeedbackKind.ERROR)
+    }
+    fun toggleBluetooth() {
+        if (!app.connectivityRepository.toggleBluetoothOrOpenSettings()) emitFeedback(LauncherFeedbackMessage.OPERATION_FAILED, LauncherFeedbackKind.ERROR)
+    }
+    fun openBluetoothSettings() {
+        if (!app.connectivityRepository.openBluetoothSettings()) emitFeedback(LauncherFeedbackMessage.OPERATION_FAILED, LauncherFeedbackKind.ERROR)
+    }
+    fun openLocationSettings() {
+        if (!app.connectivityRepository.openLocationSettings()) emitFeedback(LauncherFeedbackMessage.OPERATION_FAILED, LauncherFeedbackKind.ERROR)
+    }
     fun refreshGpsTracking() = app.connectivityRepository.refreshGpsTracking()
 
     // App launches, Icons & Factory UI exit
@@ -715,23 +861,33 @@ class CockpitViewModel(application: Application) : AndroidViewModel(application)
 
     fun launchApp(appInfo: AppInfo) {
         if (!app.appCatalogRepository.launchApp(appInfo)) {
-            _toastMessage.tryEmit("${currentStrings().toastLaunchFailed}: ${appInfo.label}")
+            emitFeedback(LauncherFeedbackMessage.APP_LAUNCH_FAILED, LauncherFeedbackKind.ERROR)
         }
     }
 
     fun toggleAppFavorite(appInfo: AppInfo) {
         viewModelScope.launch(Dispatchers.IO) {
-            app.appCatalogRepository.toggleFavorite(appInfo)
-            app.backupScheduler.scheduleAfterImportantChange(app.backupSettingsStore)
+            val saved = executeSafely("AppFavorites", "Toggle app favorite", LauncherFeedbackMessage.APP_FAVORITE_FAILED) {
+                app.appCatalogRepository.toggleFavorite(appInfo)
+            } ?: return@launch
+            if (saved) {
+                scheduleBackupAfterMutationSafely()
+                emitFeedback(if (appInfo.isFavorite) LauncherFeedbackMessage.APP_FAVORITE_REMOVED else LauncherFeedbackMessage.APP_FAVORITE_ADDED)
+            } else emitFeedback(LauncherFeedbackMessage.APP_FAVORITE_FAILED, LauncherFeedbackKind.WARNING)
         }
     }
 
-    fun openAppInfo(pkg: String) = app.appCatalogRepository.openAppInfo(pkg)
-    fun requestUninstall(pkg: String) = app.appCatalogRepository.requestUninstall(pkg)
+    fun openAppInfo(pkg: String) {
+        if (!app.appCatalogRepository.openAppInfo(pkg)) emitFeedback(LauncherFeedbackMessage.APP_INFO_FAILED, LauncherFeedbackKind.ERROR)
+    }
+
+    fun requestUninstall(pkg: String) {
+        if (!app.appCatalogRepository.requestUninstall(pkg)) emitFeedback(LauncherFeedbackMessage.OPERATION_FAILED, LauncherFeedbackKind.ERROR)
+    }
 
     fun launchPreferredNavigation() {
         if (!app.appCatalogRepository.launchNavigation(settings.value.preferredNavPackage)) {
-            _toastMessage.tryEmit(currentStrings().toastNoNavApp)
+            emitFeedback(LauncherFeedbackMessage.NO_NAV_APP, LauncherFeedbackKind.ERROR)
         }
     }
 
@@ -753,7 +909,7 @@ class CockpitViewModel(application: Application) : AndroidViewModel(application)
                 preferredPackage = settings.value.preferredNavPackage
             )
         }
-        if (!launched) _toastMessage.tryEmit(currentStrings().toastNoNavApp)
+        if (!launched) emitFeedback(LauncherFeedbackMessage.NO_NAV_APP, LauncherFeedbackKind.ERROR)
     }
 
     fun launchSavedNavigationDestination(latitude: Double, longitude: Double, label: String) {
@@ -768,7 +924,7 @@ class CockpitViewModel(application: Application) : AndroidViewModel(application)
                 originLongitude = gps.gpsLongitude.takeIf { hasOrigin }
             )
         ) {
-            _toastMessage.tryEmit(currentStrings().toastNoNavApp)
+            emitFeedback(LauncherFeedbackMessage.NO_NAV_APP, LauncherFeedbackKind.ERROR)
         }
     }
 
@@ -777,7 +933,7 @@ class CockpitViewModel(application: Application) : AndroidViewModel(application)
         val latitude = gps.gpsLatitude
         val longitude = gps.gpsLongitude
         if (!gps.gpsHasFix || latitude == null || longitude == null) {
-            _toastMessage.tryEmit(currentStrings().navGpsSearching)
+            emitFeedback(LauncherFeedbackMessage.GPS_SEARCHING, LauncherFeedbackKind.WARNING)
             return
         }
         if (!app.appCatalogRepository.launchNavigationCoordinates(
@@ -787,30 +943,46 @@ class CockpitViewModel(application: Application) : AndroidViewModel(application)
                 preferredPackage = settings.value.preferredNavPackage
             )
         ) {
-            _toastMessage.tryEmit(currentStrings().toastNoNavApp)
+            emitFeedback(LauncherFeedbackMessage.NO_NAV_APP, LauncherFeedbackKind.ERROR)
         }
     }
 
     fun saveNavigationDestination(name: String, latitude: Double, longitude: Double): Boolean {
-        val saved = app.navigationRepository.saveDestination(name, latitude, longitude)
-        if (saved) app.backupScheduler.scheduleAfterImportantChange(app.backupSettingsStore)
-        return saved
+        return try {
+            val saved = app.navigationRepository.saveDestination(name, latitude, longitude)
+            if (saved) {
+                viewModelScope.launch(Dispatchers.IO) { scheduleBackupAfterMutationSafely() }
+                emitFeedback(LauncherFeedbackMessage.NAV_DESTINATION_SAVED)
+            }
+            saved
+        } catch (failure: Exception) {
+            app.diagnostics.log("Navigation", "WARN", "Save destination failed: ${failure.message}")
+            emitFeedback(LauncherFeedbackMessage.NAV_DESTINATION_SAVE_FAILED, LauncherFeedbackKind.ERROR)
+            false
+        }
     }
 
     fun deleteNavigationDestination(id: String) {
-        app.navigationRepository.deleteDestination(id)
-        app.backupScheduler.scheduleAfterImportantChange(app.backupSettingsStore)
+        viewModelScope.launch(Dispatchers.IO) {
+            val deleted = executeSafely("Navigation", "Delete saved destination", LauncherFeedbackMessage.NAV_DESTINATION_DELETE_FAILED) {
+                app.navigationRepository.deleteDestination(id)
+            } ?: return@launch
+            if (deleted) {
+                scheduleBackupAfterMutationSafely()
+                emitFeedback(LauncherFeedbackMessage.NAV_DESTINATION_DELETED)
+            } else emitFeedback(LauncherFeedbackMessage.NAV_DESTINATION_DELETE_FAILED, LauncherFeedbackKind.WARNING)
+        }
     }
 
     fun launchEasyConnected(appType: Int = 7) {
         if (!app.appCatalogRepository.launchEasyConnected(appType)) {
-            _toastMessage.tryEmit(currentStrings().toastNoPhoneLink)
+            emitFeedback(LauncherFeedbackMessage.PHONE_LINK_UNAVAILABLE, LauncherFeedbackKind.ERROR)
         }
     }
 
     fun triggerEmergencyFactoryExit() {
         if (!app.appCatalogRepository.launchEmergencyFactoryHome()) {
-            _toastMessage.tryEmit(currentStrings().toastFactoryExitFallback)
+            emitFeedback(LauncherFeedbackMessage.FACTORY_EXIT_FALLBACK, LauncherFeedbackKind.INFO)
         }
     }
 
@@ -829,13 +1001,13 @@ class CockpitViewModel(application: Application) : AndroidViewModel(application)
             }
         }
         if (!ok) {
-            _toastMessage.tryEmit(currentStrings().toastLaunchFailed)
+            emitFeedback(LauncherFeedbackMessage.APP_LAUNCH_FAILED, LauncherFeedbackKind.ERROR)
         }
     }
 
     private fun launchOrToast(attempt: () -> Boolean) {
         if (!attempt()) {
-            _toastMessage.tryEmit(currentStrings().toastLaunchFailed)
+            emitFeedback(LauncherFeedbackMessage.APP_LAUNCH_FAILED, LauncherFeedbackKind.ERROR)
         }
     }
 
@@ -866,13 +1038,16 @@ class CockpitViewModel(application: Application) : AndroidViewModel(application)
 
     fun dialPhoneNumber(number: String, replaceLeadingPlusWith00: Boolean = false) {
         val phoneStatus = app.phoneIntegrationRepository.probeSummary.value
-        if (!phoneStatus.phoneConnected || !phoneStatus.phoneAddressAvailable) return
+        if (!phoneStatus.phoneConnected || !phoneStatus.phoneAddressAvailable) {
+            emitFeedback(LauncherFeedbackMessage.PHONE_CONTROL_UNAVAILABLE, LauncherFeedbackKind.WARNING)
+            return
+        }
         if (!mediaState.value.btControlProbeComplete || !mediaState.value.btControlAvailable) {
-            _toastMessage.tryEmit("التحكم المباشر غير متاح")
+            emitFeedback(LauncherFeedbackMessage.PHONE_CONTROL_UNAVAILABLE, LauncherFeedbackKind.WARNING)
             return
         }
         val normalized = PhoneNumberPolicy.prepareForDial(number, replaceLeadingPlusWith00) ?: run {
-            _toastMessage.tryEmit("رقم الهاتف غير صالح")
+            emitFeedback(LauncherFeedbackMessage.PHONE_NUMBER_INVALID, LauncherFeedbackKind.WARNING)
             return
         }
         app.bluetoothRepository.dialPhoneNumber(normalized)
@@ -880,109 +1055,221 @@ class CockpitViewModel(application: Application) : AndroidViewModel(application)
 
     fun sendPhoneCommand(command: PhoneSerialCommand) {
         val phoneStatus = app.phoneIntegrationRepository.probeSummary.value
-        if (!phoneStatus.phoneConnected || !phoneStatus.phoneAddressAvailable) return
+        if (!phoneStatus.phoneConnected || !phoneStatus.phoneAddressAvailable) {
+            emitFeedback(LauncherFeedbackMessage.PHONE_CONTROL_UNAVAILABLE, LauncherFeedbackKind.WARNING)
+            return
+        }
         if (!mediaState.value.btControlProbeComplete || !mediaState.value.btControlAvailable) {
-            _toastMessage.tryEmit("التحكم المباشر غير متاح")
+            emitFeedback(LauncherFeedbackMessage.PHONE_CONTROL_UNAVAILABLE, LauncherFeedbackKind.WARNING)
             return
         }
         app.bluetoothRepository.sendPhoneCommand(command)
     }
 
     fun addPhoneFavorite(name: String, phone: String) {
-        val cleanName = name.trim().take(64)
-        val normalized = PhoneNumberPolicy.normalize(phone) ?: return
-        if (cleanName.isBlank()) return
-        if (_phoneFavorites.value.any { PhoneNumberPolicy.normalize(it.number) == normalized }) return
-        while (_phoneFavorites.value.any { it.id == nextPhoneFavoriteId }) {
-            nextPhoneFavoriteId = if (nextPhoneFavoriteId == Long.MIN_VALUE) -1L else nextPhoneFavoriteId - 1L
+        viewModelScope.launch(Dispatchers.IO) {
+            phoneFavoritesMutex.withLock {
+                val cleanName = name.trim().take(64)
+                val normalized = PhoneNumberPolicy.normalize(phone)
+                if (cleanName.isBlank() || normalized == null) {
+                    emitFeedback(LauncherFeedbackMessage.PHONE_FAVORITE_INVALID, LauncherFeedbackKind.WARNING)
+                    return@withLock
+                }
+                val current = _phoneFavorites.value
+                if (current.any { PhoneNumberPolicy.normalize(it.number) == normalized }) {
+                    emitFeedback(LauncherFeedbackMessage.PHONE_FAVORITE_DUPLICATE, LauncherFeedbackKind.WARNING)
+                    return@withLock
+                }
+                var candidateId = nextPhoneFavoriteId
+                while (current.any { it.id == candidateId }) {
+                    candidateId = if (candidateId == Long.MIN_VALUE) -1L else candidateId - 1L
+                }
+                val favorite = PhoneFavorite(id = candidateId, name = cleanName, number = normalized)
+                val next = current + favorite
+                val saved = executeSafely("PhoneFavorites", "Add phone favorite", LauncherFeedbackMessage.PHONE_FAVORITE_FAILED) {
+                    app.phoneFavoritesStore.save(next)
+                } ?: return@withLock
+                if (!saved) {
+                    emitFeedback(LauncherFeedbackMessage.PHONE_FAVORITE_FAILED, LauncherFeedbackKind.ERROR)
+                    return@withLock
+                }
+                _phoneFavorites.value = next
+                nextPhoneFavoriteId = if (candidateId == Long.MIN_VALUE) -1L else candidateId - 1L
+                scheduleBackupAfterMutationSafely()
+                emitFeedback(LauncherFeedbackMessage.PHONE_FAVORITE_ADDED)
+            }
         }
-        val favorite = PhoneFavorite(
-            id = nextPhoneFavoriteId,
-            name = cleanName,
-            number = normalized
-        )
-        nextPhoneFavoriteId = if (nextPhoneFavoriteId == Long.MIN_VALUE) -1L else nextPhoneFavoriteId - 1L
-        _phoneFavorites.value = _phoneFavorites.value + favorite
-        app.phoneFavoritesStore.save(_phoneFavorites.value)
-        app.backupScheduler.scheduleAfterImportantChange(app.backupSettingsStore)
     }
 
     fun updatePhoneFavorite(id: Long, name: String, phone: String) {
-        val cleanName = name.trim().take(64)
-        val normalized = PhoneNumberPolicy.normalize(phone) ?: return
-        if (cleanName.isBlank()) return
-        val existingIndex = _phoneFavorites.value.indexOfFirst { it.id == id }
-        if (existingIndex < 0) return
-        if (_phoneFavorites.value.any { it.id != id && PhoneNumberPolicy.normalize(it.number) == normalized }) return
-
-        val updated = _phoneFavorites.value.toMutableList()
-        updated[existingIndex] = updated[existingIndex].copy(name = cleanName, number = normalized)
-        _phoneFavorites.value = updated
-        app.phoneFavoritesStore.save(updated)
-        app.backupScheduler.scheduleAfterImportantChange(app.backupSettingsStore)
+        viewModelScope.launch(Dispatchers.IO) {
+            phoneFavoritesMutex.withLock {
+                val cleanName = name.trim().take(64)
+                val normalized = PhoneNumberPolicy.normalize(phone)
+                if (cleanName.isBlank() || normalized == null) {
+                    emitFeedback(LauncherFeedbackMessage.PHONE_FAVORITE_INVALID, LauncherFeedbackKind.WARNING)
+                    return@withLock
+                }
+                val current = _phoneFavorites.value
+                val existingIndex = current.indexOfFirst { it.id == id }
+                if (existingIndex < 0) {
+                    emitFeedback(LauncherFeedbackMessage.PHONE_FAVORITE_FAILED, LauncherFeedbackKind.ERROR)
+                    return@withLock
+                }
+                if (current.any { it.id != id && PhoneNumberPolicy.normalize(it.number) == normalized }) {
+                    emitFeedback(LauncherFeedbackMessage.PHONE_FAVORITE_DUPLICATE, LauncherFeedbackKind.WARNING)
+                    return@withLock
+                }
+                val updated = current.toMutableList()
+                updated[existingIndex] = updated[existingIndex].copy(name = cleanName, number = normalized)
+                val saved = executeSafely("PhoneFavorites", "Update phone favorite", LauncherFeedbackMessage.PHONE_FAVORITE_FAILED) {
+                    app.phoneFavoritesStore.save(updated)
+                } ?: return@withLock
+                if (!saved) {
+                    emitFeedback(LauncherFeedbackMessage.PHONE_FAVORITE_FAILED, LauncherFeedbackKind.ERROR)
+                    return@withLock
+                }
+                _phoneFavorites.value = updated
+                scheduleBackupAfterMutationSafely()
+                emitFeedback(LauncherFeedbackMessage.PHONE_FAVORITE_UPDATED)
+            }
+        }
     }
 
     fun deletePhoneFavorite(id: Long) {
-        _phoneFavorites.value = _phoneFavorites.value.filterNot { it.id == id }
-        app.phoneFavoritesStore.save(_phoneFavorites.value)
-        app.backupScheduler.scheduleAfterImportantChange(app.backupSettingsStore)
+        viewModelScope.launch(Dispatchers.IO) {
+            phoneFavoritesMutex.withLock {
+                val current = _phoneFavorites.value
+                val updated = current.filterNot { it.id == id }
+                if (updated.size == current.size) {
+                    emitFeedback(LauncherFeedbackMessage.PHONE_FAVORITE_FAILED, LauncherFeedbackKind.ERROR)
+                    return@withLock
+                }
+                val saved = executeSafely("PhoneFavorites", "Delete phone favorite", LauncherFeedbackMessage.PHONE_FAVORITE_FAILED) {
+                    app.phoneFavoritesStore.save(updated)
+                } ?: return@withLock
+                if (!saved) {
+                    emitFeedback(LauncherFeedbackMessage.PHONE_FAVORITE_FAILED, LauncherFeedbackKind.ERROR)
+                    return@withLock
+                }
+                _phoneFavorites.value = updated
+                scheduleBackupAfterMutationSafely()
+                emitFeedback(LauncherFeedbackMessage.PHONE_FAVORITE_REMOVED)
+            }
+        }
     }
 
     // Trip & Maintenance & Streams
-    fun startManualTrip() = viewModelScope.launch {
-        app.tripRepository.startManualTrip()
-        app.backupScheduler.scheduleAfterImportantChange(app.backupSettingsStore)
-    }
-    fun endManualTrip() = viewModelScope.launch {
-        app.tripRepository.endManualTrip()
-        app.backupScheduler.scheduleAfterImportantChange(app.backupSettingsStore)
-    }
-    fun resetCurrentTrip() = viewModelScope.launch {
-        app.tripRepository.resetCurrentTrip()
-        app.backupScheduler.scheduleAfterImportantChange(app.backupSettingsStore)
-    }
-    fun armZeroToHundred() = app.tripRepository.armZeroToHundredTest()
-    fun cancelZeroToHundred() = app.tripRepository.cancelZeroToHundredTest()
-    fun clearTrips() = viewModelScope.launch {
-        app.tripRepository.clearTrips()
-        app.backupScheduler.scheduleAfterImportantChange(app.backupSettingsStore)
+    fun startManualTrip() = viewModelScope.launch(Dispatchers.IO) {
+        val started = executeSafely("Trips", "Start manual trip", LauncherFeedbackMessage.TRIP_ACTION_FAILED) {
+            app.tripRepository.startManualTrip()
+        } ?: return@launch
+        if (started) {
+            scheduleBackupAfterMutationSafely()
+            emitFeedback(LauncherFeedbackMessage.TRIP_STARTED)
+        } else emitFeedback(LauncherFeedbackMessage.TRIP_ACTION_FAILED, LauncherFeedbackKind.ERROR)
     }
 
-    fun deleteTrip(id: Long) = viewModelScope.launch {
-        app.tripRepository.deleteTrip(id)
+    fun endManualTrip() = viewModelScope.launch(Dispatchers.IO) {
+        val ended = executeSafely("Trips", "End manual trip", LauncherFeedbackMessage.TRIP_ACTION_FAILED) {
+            app.tripRepository.endManualTrip()
+        } ?: return@launch
+        if (ended) {
+            scheduleBackupAfterMutationSafely()
+            emitFeedback(LauncherFeedbackMessage.TRIP_SAVED)
+        } else emitFeedback(LauncherFeedbackMessage.TRIP_NOT_ACTIVE, LauncherFeedbackKind.WARNING)
+    }
+
+    fun resetCurrentTrip() = viewModelScope.launch(Dispatchers.IO) {
+        val reset = executeSafely("Trips", "Reset current trip", LauncherFeedbackMessage.TRIP_ACTION_FAILED) {
+            app.tripRepository.resetCurrentTrip()
+        } ?: return@launch
+        if (reset) {
+            scheduleBackupAfterMutationSafely()
+            emitFeedback(LauncherFeedbackMessage.TRIP_RESET)
+        } else emitFeedback(LauncherFeedbackMessage.TRIP_ACTION_FAILED, LauncherFeedbackKind.ERROR)
+    }
+
+    fun armZeroToHundred() = app.tripRepository.armZeroToHundredTest()
+    fun cancelZeroToHundred() = app.tripRepository.cancelZeroToHundredTest()
+
+    fun clearTrips() = viewModelScope.launch(Dispatchers.IO) {
+        val cleared = executeSafely("Trips", "Clear trip history", LauncherFeedbackMessage.TRIPS_CLEAR_FAILED) {
+            app.tripRepository.clearTrips()
+        } ?: return@launch
+        if (cleared) {
+            scheduleBackupAfterMutationSafely()
+            emitFeedback(LauncherFeedbackMessage.TRIPS_CLEARED)
+        } else emitFeedback(LauncherFeedbackMessage.TRIPS_EMPTY, LauncherFeedbackKind.INFO)
+    }
+
+    fun deleteTrip(id: Long) = viewModelScope.launch(Dispatchers.IO) {
+        val deleted = executeSafely("Trips", "Delete trip", LauncherFeedbackMessage.TRIP_DELETE_FAILED) {
+            app.tripRepository.deleteTrip(id)
+        } ?: return@launch
+        if (deleted) {
+            scheduleBackupAfterMutationSafely()
+            emitFeedback(LauncherFeedbackMessage.TRIP_DELETED)
+        } else emitFeedback(LauncherFeedbackMessage.TRIP_DELETE_FAILED, LauncherFeedbackKind.WARNING)
     }
 
     fun addFuelLog(liters: Double, cost: Double?, odoKm: Double, fullTank: Boolean, note: String) {
-        viewModelScope.launch {
-            app.tripRepository.addFuelLog(liters, cost, odoKm, fullTank, note)
-            app.backupScheduler.scheduleAfterImportantChange(app.backupSettingsStore)
+        viewModelScope.launch(Dispatchers.IO) {
+            val saved = executeSafely("FuelLogs", "Add fuel entry", LauncherFeedbackMessage.FUEL_ACTION_FAILED) {
+                app.tripRepository.addFuelLog(liters, cost, odoKm, fullTank, note)
+            } ?: return@launch
+            if (saved) {
+                scheduleBackupAfterMutationSafely()
+                emitFeedback(LauncherFeedbackMessage.FUEL_SAVED)
+            } else emitFeedback(LauncherFeedbackMessage.FUEL_ACTION_FAILED, LauncherFeedbackKind.ERROR)
         }
     }
 
     fun updateFuelLogFullTank(id: Long, fullTank: Boolean) {
-        viewModelScope.launch {
-            app.tripRepository.updateFuelLogFullTank(id, fullTank)
-            app.backupScheduler.scheduleAfterImportantChange(app.backupSettingsStore)
+        viewModelScope.launch(Dispatchers.IO) {
+            val updated = executeSafely("FuelLogs", "Update fuel entry", LauncherFeedbackMessage.FUEL_ACTION_FAILED) {
+                app.tripRepository.updateFuelLogFullTank(id, fullTank)
+            } ?: return@launch
+            if (updated) {
+                scheduleBackupAfterMutationSafely()
+                emitFeedback(LauncherFeedbackMessage.FUEL_UPDATED)
+            } else emitFeedback(LauncherFeedbackMessage.FUEL_ACTION_FAILED, LauncherFeedbackKind.ERROR)
         }
     }
 
-    fun deleteFuelLog(id: Long) = viewModelScope.launch {
-        app.tripRepository.deleteFuelLog(id)
-        app.backupScheduler.scheduleAfterImportantChange(app.backupSettingsStore)
+    fun deleteFuelLog(id: Long) = viewModelScope.launch(Dispatchers.IO) {
+        val deleted = executeSafely("FuelLogs", "Delete fuel entry", LauncherFeedbackMessage.FUEL_ACTION_FAILED) {
+            app.tripRepository.deleteFuelLog(id)
+        } ?: return@launch
+        if (deleted) {
+            scheduleBackupAfterMutationSafely()
+            emitFeedback(LauncherFeedbackMessage.FUEL_DELETED)
+        } else emitFeedback(LauncherFeedbackMessage.FUEL_ACTION_FAILED, LauncherFeedbackKind.WARNING)
     }
 
     fun createCentralBackup(uri: Uri, moduleIds: Set<String>) {
         viewModelScope.launch(Dispatchers.IO) {
             _backupUiState.value = _backupUiState.value.copy(isBusy = true, message = null)
-            val result = app.backupRestoreCoordinator.createBackup(uri, moduleIds)
-            _backupUiState.value = _backupUiState.value.copy(
-                isBusy = false,
-                message = if (result.success) {
-                    "تم إنشاء الأرشيف والتحقق منه بنجاح (" + result.recordCount + " سجل)"
-                } else {
-                    "تعذر إنشاء الأرشيف: " + (result.error ?: "خطأ غير معروف")
-                }
-            )
+            try {
+                val result = app.backupRestoreCoordinator.createBackup(uri, moduleIds)
+                _backupUiState.value = _backupUiState.value.copy(
+                    isBusy = false,
+                    message = if (result.success) {
+                        "${localizedUiText("تم إنشاء النسخة والتحقق منها", "Backup created and verified", "نسخه پشتیبان ایجاد و بررسی شد")} (${result.recordCount})"
+                    } else {
+                        localizedUiText("تعذر إنشاء النسخة الاحتياطية", "Unable to create the backup", "ایجاد نسخه پشتیبان ممکن نشد")
+                    }
+                )
+            } catch (cancelled: CancellationException) {
+                _backupUiState.value = _backupUiState.value.copy(isBusy = false)
+                throw cancelled
+            } catch (failure: Exception) {
+                app.diagnostics.log("BackupRestore", "ERROR", "Backup creation failed: ${failure.message}")
+                _backupUiState.value = _backupUiState.value.copy(
+                    isBusy = false,
+                    message = localizedUiText("تعذر إنشاء النسخة الاحتياطية", "Unable to create the backup", "ایجاد نسخه پشتیبان ممکن نشد")
+                )
+            }
         }
     }
 
@@ -993,11 +1280,15 @@ class CockpitViewModel(application: Application) : AndroidViewModel(application)
                 val preview = app.backupRestoreCoordinator.previewRestore(uri)
                 pendingCentralRestoreUri = uri
                 _backupUiState.value = _backupUiState.value.copy(isBusy = false, preview = preview, message = null)
-            } catch (failure: Throwable) {
+            } catch (cancelled: CancellationException) {
+                _backupUiState.value = _backupUiState.value.copy(isBusy = false)
+                throw cancelled
+            } catch (failure: Exception) {
                 pendingCentralRestoreUri = null
+                app.diagnostics.log("BackupRestore", "WARN", "Backup preview failed: ${failure.message}")
                 _backupUiState.value = _backupUiState.value.copy(
                     isBusy = false,
-                    message = "الملف غير صالح أو غير مدعوم: " + (failure.message ?: "خطأ غير معروف")
+                    message = localizedUiText("الملف غير صالح أو غير مدعوم", "The selected file is invalid or unsupported", "فایل انتخاب‌شده نامعتبر یا پشتیبانی‌نشده است")
                 )
             }
         }
@@ -1007,32 +1298,62 @@ class CockpitViewModel(application: Application) : AndroidViewModel(application)
         val uri = pendingCentralRestoreUri ?: return
         viewModelScope.launch(Dispatchers.IO) {
             _backupUiState.value = _backupUiState.value.copy(isBusy = true, message = null)
-            val result = app.backupRestoreCoordinator.restore(uri, moduleIds)
-            pendingCentralRestoreUri = null
-            if (result.success) {
-                _phoneFavorites.value = app.phoneFavoritesStore.load()
-                val lowest = _phoneFavorites.value.minOfOrNull { it.id }
-                nextPhoneFavoriteId = if (lowest == null || lowest == Long.MIN_VALUE) -1L else lowest - 1L
-                if ("maintenance" in result.restoredModuleIds) {
-                    val restoredSettings = app.settingsRepository.settingsState.value
-                    val restoredOdometerKm = MaintenanceSchedulePolicy.resolveCurrentOdometerKm(
-                        vehicle = app.vehicleCoordinator.vehicleState.value,
-                        settings = restoredSettings,
-                        nowMs = System.currentTimeMillis()
+            try {
+                val result = app.backupRestoreCoordinator.restore(uri, moduleIds)
+                pendingCentralRestoreUri = null
+                if (result.success) {
+                    _phoneFavorites.value = app.phoneFavoritesStore.load()
+                    val lowest = _phoneFavorites.value.minOfOrNull { it.id }
+                    nextPhoneFavoriteId = if (lowest == null || lowest == Long.MIN_VALUE) -1L else lowest - 1L
+                    if ("maintenance" in result.restoredModuleIds) {
+                        val restoredSettings = app.settingsRepository.settingsState.value
+                        val restoredOdometerKm = MaintenanceSchedulePolicy.resolveCurrentOdometerKm(
+                            vehicle = app.vehicleCoordinator.vehicleState.value,
+                            settings = restoredSettings,
+                            nowMs = System.currentTimeMillis()
+                        )
+                        app.maintenanceRepository.evaluateReminders(
+                            restoredOdometerKm,
+                            restoredSettings.language
+                        )
+                    }
+                }
+                val message = when {
+                    result.success -> localizedUiText(
+                        "تمت الاستعادة والتحقق بنجاح (${result.restoredRecordCount} سجل)",
+                        "Restore completed and verified (${result.restoredRecordCount} records)",
+                        "بازیابی و بررسی با موفقیت انجام شد (${result.restoredRecordCount} رکورد)"
                     )
-                    app.maintenanceRepository.evaluateReminders(
-                        restoredOdometerKm,
-                        restoredSettings.language
+                    result.rollbackSucceeded == true -> localizedUiText(
+                        "فشلت الاستعادة، وأُعيدت البيانات السابقة بنجاح",
+                        "Restore failed; the previous data was successfully recovered",
+                        "بازیابی ناموفق بود؛ داده‌های قبلی با موفقیت بازگردانده شدند"
+                    )
+                    result.rollbackSucceeded == false -> localizedUiText(
+                        "فشلت الاستعادة وتعذر إكمال التراجع؛ ستُعاد محاولة التعافي عند تشغيل التطبيق",
+                        "Restore and rollback failed; recovery will be retried when the app starts",
+                        "بازیابی و بازگردانی ناموفق بود؛ هنگام اجرای برنامه دوباره تلاش خواهد شد"
+                    )
+                    else -> localizedUiText(
+                        "تعذرت استعادة البيانات المحددة",
+                        "Unable to restore the selected data",
+                        "بازیابی داده‌های انتخاب‌شده ممکن نشد"
                     )
                 }
+                _backupUiState.value = _backupUiState.value.copy(isBusy = false, preview = null, message = message)
+            } catch (cancelled: CancellationException) {
+                pendingCentralRestoreUri = null
+                _backupUiState.value = _backupUiState.value.copy(isBusy = false)
+                throw cancelled
+            } catch (failure: Exception) {
+                pendingCentralRestoreUri = null
+                app.diagnostics.log("BackupRestore", "ERROR", "Restore operation failed: ${failure.message}")
+                _backupUiState.value = _backupUiState.value.copy(
+                    isBusy = false,
+                    preview = null,
+                    message = "تعذر إتمام الاستعادة. يرجى مراجعة سجل التشخيص."
+                )
             }
-            val message = when {
-                result.success -> "تمت الاستعادة والتحقق بنجاح (" + result.restoredRecordCount + " سجل)"
-                result.rollbackSucceeded == true -> "فشلت الاستعادة، وأُعيدت البيانات السابقة بنجاح."
-                result.rollbackSucceeded == false -> "فشلت الاستعادة وتعذر إكمال التراجع. ستُعاد محاولة التعافي عند تشغيل التطبيق."
-                else -> "تعذرت الاستعادة: " + (result.error ?: "خطأ غير معروف")
-            }
-            _backupUiState.value = _backupUiState.value.copy(isBusy = false, preview = null, message = message)
         }
     }
 
@@ -1056,27 +1377,61 @@ class CockpitViewModel(application: Application) : AndroidViewModel(application)
 
     fun configureCentralBackupFolder(uri: Uri) {
         viewModelScope.launch(Dispatchers.IO) {
-            runCatching {
+            try {
                 app.backupSettingsStore.setDestination(uri)
-                app.backupScheduler.refreshSchedule(app.backupSettingsStore)
-            }.onSuccess {
-                _backupUiState.value = _backupUiState.value.copy(hasDestination = true, message = "تم تحديد مجلد الأرشيف.")
-            }.onFailure {
-                _backupUiState.value = _backupUiState.value.copy(message = "تعذر تحديد مجلد الأرشيف: " + (it.message ?: "خطأ غير معروف"))
+                _backupUiState.value = _backupUiState.value.copy(hasDestination = true)
+                try {
+                    app.backupScheduler.refreshSchedule(app.backupSettingsStore)
+                    _backupUiState.value = _backupUiState.value.copy(
+                        message = localizedUiText("تم تحديد مجلد النسخ الاحتياطي", "Backup folder selected", "پوشه پشتیبان انتخاب شد")
+                    )
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (failure: Exception) {
+                    app.diagnostics.log("BackupScheduler", "WARN", "Backup folder selected but schedule refresh failed: ${failure.message}")
+                    _backupUiState.value = _backupUiState.value.copy(
+                        message = localizedUiText("تم تحديد المجلد، لكن تعذر تحديث جدول النسخ التلقائي", "Folder selected, but the automatic backup schedule could not be refreshed", "پوشه انتخاب شد، اما به‌روزرسانی زمان‌بندی پشتیبان‌گیری خودکار ممکن نشد")
+                    )
+                }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (failure: Exception) {
+                app.diagnostics.log("BackupSettings", "WARN", "Unable to select backup folder: ${failure.message}")
+                _backupUiState.value = _backupUiState.value.copy(
+                    hasDestination = app.backupSettingsStore.destinationUri() != null,
+                    message = localizedUiText("تعذر تحديد مجلد النسخ الاحتياطي", "Unable to select the backup folder", "انتخاب پوشه پشتیبان ممکن نشد")
+                )
             }
         }
     }
 
     fun setCentralAutoBackupEnabled(enabled: Boolean) {
-        app.backupSettingsStore.setAutoBackupEnabled(enabled)
-        app.backupScheduler.refreshSchedule(app.backupSettingsStore)
-        _backupUiState.value = _backupUiState.value.copy(autoBackupEnabled = enabled)
+        val previous = app.backupSettingsStore.isAutoBackupEnabled()
+        try {
+            app.backupSettingsStore.setAutoBackupEnabled(enabled)
+            app.backupScheduler.refreshSchedule(app.backupSettingsStore)
+            _backupUiState.value = _backupUiState.value.copy(autoBackupEnabled = enabled, message = null)
+        } catch (failure: Exception) {
+            runCatching { app.backupSettingsStore.setAutoBackupEnabled(previous) }
+            runCatching { app.backupScheduler.refreshSchedule(app.backupSettingsStore) }
+            app.diagnostics.log("BackupScheduler", "WARN", "Unable to update automatic backup: ${failure.message}")
+            _backupUiState.value = _backupUiState.value.copy(
+                autoBackupEnabled = previous,
+                message = localizedUiText("تعذر تحديث إعداد النسخ الاحتياطي التلقائي", "Unable to update automatic backup", "به‌روزرسانی پشتیبان‌گیری خودکار ممکن نشد")
+            )
+        }
     }
 
     fun setCentralBackupRetention(count: Int) {
-        runCatching { app.backupSettingsStore.setRetentionCount(count) }
-            .onSuccess { _backupUiState.value = _backupUiState.value.copy(retentionCount = count) }
-            .onFailure { _backupUiState.value = _backupUiState.value.copy(message = it.message) }
+        try {
+            app.backupSettingsStore.setRetentionCount(count)
+            _backupUiState.value = _backupUiState.value.copy(retentionCount = app.backupSettingsStore.retentionCount(), message = null)
+        } catch (failure: Exception) {
+            app.diagnostics.log("BackupSettings", "WARN", "Unable to update backup retention: ${failure.message}")
+            _backupUiState.value = _backupUiState.value.copy(
+                message = localizedUiText("تعذر تحديث عدد النسخ المحتفظ بها", "Unable to update backup retention", "به‌روزرسانی تعداد نسخه‌های نگهداری‌شده ممکن نشد")
+            )
+        }
     }
     private fun evaluateMaintenanceRemindersNow() {
         val snapshot = settings.value
@@ -1088,29 +1443,40 @@ class CockpitViewModel(application: Application) : AndroidViewModel(application)
         app.maintenanceRepository.evaluateReminders(odometer, snapshot.language)
     }
 
-    fun updateMaintenanceItem(item: MaintenanceEntity) {
+    private fun saveMaintenanceItem(item: MaintenanceEntity, successMessage: LauncherFeedbackMessage) {
         viewModelScope.launch(Dispatchers.IO) {
-            runCatching { app.maintenanceRepository.updateItem(item) }
-                .onSuccess {
-                    app.backupScheduler.scheduleAfterImportantChange(app.backupSettingsStore)
-                    evaluateMaintenanceRemindersNow()
-                }
-                .onFailure { _toastMessage.tryEmit("تعذر حفظ إعدادات الصيانة: ${it.message ?: "خطأ غير معروف"}") }
+            val saved = executeSafely("Maintenance", "Save maintenance item", LauncherFeedbackMessage.MAINTENANCE_ACTION_FAILED) {
+                app.maintenanceRepository.updateItem(item)
+                Unit
+            } ?: return@launch
+            scheduleBackupAfterMutationSafely()
+            evaluateMaintenanceRemindersNow()
+            emitFeedback(successMessage)
         }
     }
 
+    fun updateMaintenanceItem(item: MaintenanceEntity) {
+        saveMaintenanceItem(item, LauncherFeedbackMessage.MAINTENANCE_SETTINGS_SAVED)
+    }
+
     fun toggleMaintenanceNotifications(item: MaintenanceEntity) {
-        updateMaintenanceItem(item.copy(notificationsEnabled = !item.notificationsEnabled))
+        val enabled = !item.notificationsEnabled
+        saveMaintenanceItem(
+            item.copy(notificationsEnabled = enabled),
+            if (enabled) LauncherFeedbackMessage.MAINTENANCE_NOTIFICATIONS_ENABLED
+            else LauncherFeedbackMessage.MAINTENANCE_NOTIFICATIONS_DISABLED
+        )
     }
 
     fun addCustomMaintenanceItem(title: String, intervalKm: Int?, intervalDays: Int?) {
         viewModelScope.launch(Dispatchers.IO) {
-            runCatching { app.maintenanceRepository.addCustomItem(title, intervalKm, intervalDays) }
-                .onSuccess {
-                    app.backupScheduler.scheduleAfterImportantChange(app.backupSettingsStore)
-                    evaluateMaintenanceRemindersNow()
-                }
-                .onFailure { _toastMessage.tryEmit("تعذرت إضافة بند الصيانة: ${it.message ?: "بيانات غير صالحة"}") }
+            val added = executeSafely("Maintenance", "Add custom maintenance item", LauncherFeedbackMessage.MAINTENANCE_ACTION_FAILED) {
+                app.maintenanceRepository.addCustomItem(title, intervalKm, intervalDays)
+                Unit
+            } ?: return@launch
+            scheduleBackupAfterMutationSafely()
+            evaluateMaintenanceRemindersNow()
+            emitFeedback(LauncherFeedbackMessage.MAINTENANCE_ITEM_ADDED)
         }
     }
 
@@ -1123,15 +1489,13 @@ class CockpitViewModel(application: Application) : AndroidViewModel(application)
         notes: String
     ) {
         viewModelScope.launch(Dispatchers.IO) {
-            runCatching {
+            val recorded = executeSafely("Maintenance", "Record service operation", LauncherFeedbackMessage.MAINTENANCE_ACTION_FAILED) {
                 app.maintenanceRepository.recordService(item, servicedAtMs, odometerKm, cost, workshop, notes)
-            }.onSuccess {
-                app.backupScheduler.scheduleAfterImportantChange(app.backupSettingsStore)
-                evaluateMaintenanceRemindersNow()
-                _toastMessage.tryEmit("تم تسجيل الصيانة وحفظها في الأرشيف")
-            }.onFailure {
-                _toastMessage.tryEmit("تعذر تسجيل الصيانة: ${it.message ?: "خطأ غير معروف"}")
-            }
+                Unit
+            } ?: return@launch
+            scheduleBackupAfterMutationSafely()
+            evaluateMaintenanceRemindersNow()
+            emitFeedback(LauncherFeedbackMessage.MAINTENANCE_RECORDED)
         }
     }
 
@@ -1144,17 +1508,15 @@ class CockpitViewModel(application: Application) : AndroidViewModel(application)
         notes: String
     ) {
         viewModelScope.launch(Dispatchers.IO) {
-            runCatching {
+            val updated = executeSafely("Maintenance", "Update historical service operation", LauncherFeedbackMessage.MAINTENANCE_ACTION_FAILED) {
                 app.maintenanceRepository.updateServiceRecord(
                     entryId, servicedAtMs, odometerKm, cost, workshop, notes
                 )
-            }.onSuccess {
-                app.backupScheduler.scheduleAfterImportantChange(app.backupSettingsStore)
-                evaluateMaintenanceRemindersNow()
-                _toastMessage.tryEmit("تم تصحيح سجل الصيانة وتحديث موعدها")
-            }.onFailure {
-                _toastMessage.tryEmit("تعذر تعديل سجل الصيانة: ${it.message ?: "خطأ غير معروف"}")
-            }
+                Unit
+            } ?: return@launch
+            scheduleBackupAfterMutationSafely()
+            evaluateMaintenanceRemindersNow()
+            emitFeedback(LauncherFeedbackMessage.MAINTENANCE_RECORD_UPDATED)
         }
     }
 
@@ -1180,27 +1542,62 @@ class CockpitViewModel(application: Application) : AndroidViewModel(application)
     }
 
     fun refreshWeather() {
-        viewModelScope.launch { refreshWeatherFor(settings.value) }
+        viewModelScope.launch {
+            try {
+                refreshWeatherFor(settings.value)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (failure: Exception) {
+                app.diagnostics.log("Weather", "WARN", "Weather refresh failed: ${failure.message}")
+                emitFeedback(LauncherFeedbackMessage.OPERATION_FAILED, LauncherFeedbackKind.WARNING)
+            }
+        }
     }
 
     fun setWeatherUseVehicleLocation(enabled: Boolean) {
         viewModelScope.launch {
-            app.settingsRepository.update { it.copy(weatherUseVehicleLocation = enabled) }
-            refreshWeatherFor(app.settingsRepository.settingsState.value)
+            val saved = executeSafely("WeatherSettings", "Change weather location source", LauncherFeedbackMessage.SETTINGS_SAVE_FAILED) {
+                app.settingsRepository.update { it.copy(weatherUseVehicleLocation = enabled) }
+                Unit
+            } ?: return@launch
+            scheduleBackupAfterMutationSafely()
+            try {
+                refreshWeatherFor(app.settingsRepository.settingsState.value)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (failure: Exception) {
+                app.diagnostics.log("Weather", "WARN", "Weather refresh after location change failed: ${failure.message}")
+            }
         }
     }
 
     fun selectWeatherCity(cityId: String, latitude: Double, longitude: Double) {
+        if (!latitude.isFinite() || latitude !in -90.0..90.0 ||
+            !longitude.isFinite() || longitude !in -180.0..180.0
+        ) {
+            emitFeedback(LauncherFeedbackMessage.OPERATION_FAILED, LauncherFeedbackKind.WARNING)
+            return
+        }
         viewModelScope.launch {
-            app.settingsRepository.update {
-                it.copy(
-                    weatherUseVehicleLocation = false,
-                    weatherCityLabel = cityId,
-                    weatherLat = latitude,
-                    weatherLon = longitude
-                )
+            val saved = executeSafely("WeatherSettings", "Select weather city", LauncherFeedbackMessage.SETTINGS_SAVE_FAILED) {
+                app.settingsRepository.update {
+                    it.copy(
+                        weatherUseVehicleLocation = false,
+                        weatherCityLabel = cityId,
+                        weatherLat = latitude,
+                        weatherLon = longitude
+                    )
+                }
+                Unit
+            } ?: return@launch
+            scheduleBackupAfterMutationSafely()
+            try {
+                app.weatherRepository.refreshWeather(latitude, longitude, cityId)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (failure: Exception) {
+                app.diagnostics.log("Weather", "WARN", "Weather refresh for selected city failed: ${failure.message}")
             }
-            app.weatherRepository.refreshWeather(latitude, longitude, cityId)
         }
     }
 
@@ -1217,40 +1614,50 @@ class CockpitViewModel(application: Application) : AndroidViewModel(application)
     fun exportDiagnosticsJson(): String = app.diagnostics.buildSanitizedJsonReport()
 
     fun shareDiagnosticsZipIntent(): Intent? {
-        val dir = File(app.cacheDir, "diag_exports")
-        val zipFile = app.diagnostics.exportReportZip(dir) ?: run {
-            _toastMessage.tryEmit(currentStrings().toastZipFailed)
-            return null
-        }
         return try {
+            val dir = File(app.cacheDir, "diag_exports")
+            val zipFile = app.diagnostics.exportReportZip(dir)
+                ?: throw IllegalStateException("Diagnostic archive could not be created")
             val uri = FileProvider.getUriForFile(app, "${app.packageName}.fileprovider", zipFile)
-            _toastMessage.tryEmit(currentStrings().toastZipReady)
+            emitFeedback(LauncherFeedbackMessage.ZIP_READY)
             Intent(Intent.ACTION_SEND).apply {
                 type = "application/zip"
                 putExtra(Intent.EXTRA_STREAM, uri)
                 addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
             }
-        } catch (_: Throwable) {
-            _toastMessage.tryEmit(currentStrings().toastZipFailed)
+        } catch (failure: Exception) {
+            app.diagnostics.log("Diagnostics", "WARN", "Unable to prepare diagnostic archive: ${failure.message}")
+            emitFeedback(LauncherFeedbackMessage.ZIP_FAILED, LauncherFeedbackKind.ERROR)
             null
         }
     }
 
     fun exportDiagnosticsToUsb() {
         viewModelScope.launch(Dispatchers.IO) {
-            val res = app.diagnostics.exportToUsbFlash()
-            val s = currentStrings()
-            if (res.isSuccess) {
-                _toastMessage.tryEmit("${s.toastUsbExportOk}: ${File(res.getOrThrow()).name}")
+            val result = executeSafely("Diagnostics", "Export diagnostics to USB", LauncherFeedbackMessage.USB_EXPORT_FAILED) {
+                app.diagnostics.exportToUsbFlash()
+            } ?: return@launch
+            if (result.isSuccess) {
+                emitFeedback(LauncherFeedbackMessage.USB_EXPORT_OK)
             } else {
-                _toastMessage.tryEmit(s.toastUsbExportMissing)
+                app.diagnostics.log(
+                    "Diagnostics",
+                    "WARN",
+                    "USB export failed: ${result.exceptionOrNull()?.message}"
+                )
+                emitFeedback(LauncherFeedbackMessage.USB_EXPORT_FAILED, LauncherFeedbackKind.ERROR)
             }
         }
     }
 
     fun clearDiagnosticLogs() {
-        app.diagnostics.clearLogs()
-        _toastMessage.tryEmit(currentStrings().toastLogsCleared)
+        viewModelScope.launch(Dispatchers.IO) {
+            val cleared = executeSafely("Diagnostics", "Clear diagnostic logs", LauncherFeedbackMessage.LOGS_CLEAR_FAILED) {
+                app.diagnostics.clearLogs()
+                Unit
+            } ?: return@launch
+            emitFeedback(LauncherFeedbackMessage.LOGS_CLEARED)
+        }
     }
 
     fun readScreenBrightness(): Int = app.connectivityRepository.readScreenBrightness()
@@ -1260,13 +1667,22 @@ class CockpitViewModel(application: Application) : AndroidViewModel(application)
             try {
                 val tmpDir = File(app.cacheDir, "apk_install").apply { mkdirs() }
                 val outFile = File(tmpDir, "picked_installer.apk")
-                app.contentResolver.openInputStream(uri)?.use { input ->
+                val inputStream = app.contentResolver.openInputStream(uri)
+                    ?: throw IllegalStateException("Selected APK could not be opened")
+                inputStream.use { input ->
                     outFile.outputStream().use { output -> input.copyTo(output) }
                 }
+                if (!outFile.isFile || outFile.length() <= 0L) {
+                    throw IllegalStateException("Selected APK is empty")
+                }
                 val ok = app.appCatalogRepository.launchApkInstaller(outFile)
-                if (!ok) _toastMessage.tryEmit(currentStrings().toastApkLaunchFailed)
-            } catch (_: Throwable) {
-                _toastMessage.tryEmit(currentStrings().toastApkReadFailed)
+                if (ok) emitFeedback(LauncherFeedbackMessage.APK_INSTALLER_OPENED)
+                else emitFeedback(LauncherFeedbackMessage.APK_LAUNCH_FAILED, LauncherFeedbackKind.ERROR)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (failure: Exception) {
+                app.diagnostics.log("ApkInstaller", "WARN", "Unable to prepare selected APK: ${failure.message}")
+                emitFeedback(LauncherFeedbackMessage.APK_READ_FAILED, LauncherFeedbackKind.ERROR)
             }
         }
     }
@@ -1293,23 +1709,36 @@ class CockpitViewModel(application: Application) : AndroidViewModel(application)
 
     fun requestOverlayPermission() {
         pendingFloatingReturnEnable = true
-        app.connectivityRepository.openOverlayPermission()
+        if (!app.connectivityRepository.openOverlayPermission()) {
+            emitFeedback(LauncherFeedbackMessage.OVERLAY_REQUIRED, LauncherFeedbackKind.WARNING)
+        }
     }
 
     fun setFloatingReturnEnabled(enabled: Boolean) {
         if (enabled && !app.connectivityRepository.canDrawOverlays()) {
             pendingFloatingReturnEnable = true
-            _toastMessage.tryEmit(currentStrings().toastOverlayRequired)
-            app.connectivityRepository.openOverlayPermission()
+            emitFeedback(LauncherFeedbackMessage.OVERLAY_REQUIRED, LauncherFeedbackKind.WARNING)
+            if (!app.connectivityRepository.openOverlayPermission()) {
+                emitFeedback(LauncherFeedbackMessage.OVERLAY_REQUIRED, LauncherFeedbackKind.WARNING, force = true)
+            }
             return
         }
-        updateSettings { it.copy(floatingReturnEnabled = enabled) }
-        syncFloatingReturnVisibility(
-            settings = settings.value.copy(floatingReturnEnabled = enabled),
-            inReverse = vehicleState.value.isInReverse,
-            callPhase = mediaState.value.btCallPhase,
-            foreground = _isLauncherForeground.value
-        )
+        viewModelScope.launch {
+            val saved = executeSafely("FloatingReturn", "Save floating return preference", LauncherFeedbackMessage.SETTINGS_SAVE_FAILED) {
+                app.settingsRepository.update { it.copy(floatingReturnEnabled = enabled) }
+                Unit
+            } ?: return@launch
+            scheduleBackupAfterMutationSafely()
+            syncFloatingReturnVisibility(
+                settings = settings.value.copy(floatingReturnEnabled = enabled),
+                inReverse = vehicleState.value.isInReverse,
+                callPhase = mediaState.value.btCallPhase,
+                foreground = _isLauncherForeground.value
+            )
+            if (!enabled || floatingReturnServiceStarted) {
+                emitFeedback(if (enabled) LauncherFeedbackMessage.FLOATING_ENABLED else LauncherFeedbackMessage.FLOATING_DISABLED)
+            }
+        }
     }
 
     fun triggerAccessibilityBack(): Boolean = CockpitAccessibilityService.performBack()
@@ -1319,19 +1748,13 @@ class CockpitViewModel(application: Application) : AndroidViewModel(application)
             app.startActivity(
                 Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             )
-        } catch (t: Throwable) {
+        } catch (failure: Exception) {
             app.diagnostics.log(
                 "AccessibilitySettings",
                 "WARN",
-                "Unable to open Android accessibility settings: ${t.message}"
+                "Unable to open Android accessibility settings: ${failure.message}"
             )
-            _toastMessage.tryEmit(
-                when (settings.value.language) {
-                    com.example.model.AppLanguage.AR -> "تعذر فتح إعدادات إمكانية الوصول."
-                    com.example.model.AppLanguage.EN -> "Unable to open Accessibility settings."
-                    com.example.model.AppLanguage.FA -> "باز کردن تنظیمات دسترس‌پذیری ممکن نیست."
-                }
-            )
+            emitFeedback(LauncherFeedbackMessage.ACCESSIBILITY_SETTINGS_FAILED, LauncherFeedbackKind.ERROR)
         }
     }
 
@@ -1355,6 +1778,7 @@ class CockpitViewModel(application: Application) : AndroidViewModel(application)
                 app.stopService(Intent(app, FloatingReturnService::class.java))
                 floatingReturnServiceStarted = false
             }
+            if (!settings.floatingReturnEnabled) floatingServiceFailureNotified = false
             return
         }
 
@@ -1362,13 +1786,23 @@ class CockpitViewModel(application: Application) : AndroidViewModel(application)
             try {
                 floatingReturnServiceStarted =
                     app.startService(Intent(app, FloatingReturnService::class.java)) != null
-            } catch (t: Throwable) {
+                if (floatingReturnServiceStarted) {
+                    floatingServiceFailureNotified = false
+                } else if (!floatingServiceFailureNotified) {
+                    floatingServiceFailureNotified = true
+                    emitFeedback(LauncherFeedbackMessage.FLOATING_SERVICE_FAILED, LauncherFeedbackKind.ERROR)
+                }
+            } catch (failure: Exception) {
                 floatingReturnServiceStarted = false
                 app.diagnostics.log(
                     "FloatingReturnService",
                     "WARN",
-                    "Unable to start floating return button: ${t.message}"
+                    "Unable to start floating return button: ${failure.message}"
                 )
+                if (!floatingServiceFailureNotified) {
+                    floatingServiceFailureNotified = true
+                    emitFeedback(LauncherFeedbackMessage.FLOATING_SERVICE_FAILED, LauncherFeedbackKind.ERROR)
+                }
             }
         }
     }

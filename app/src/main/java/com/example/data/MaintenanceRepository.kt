@@ -333,7 +333,7 @@ class MaintenanceRepository(
                     previous.lastNotificationCycleKey
                 }
             )
-            maintenanceDao.update(updated)
+            check(maintenanceDao.update(updated) > 0) { "Maintenance item no longer exists" }
 
             val updatedEventKey = maintenanceEventKey(updated)
             if (!updated.notificationsEnabled) {
@@ -413,15 +413,17 @@ class MaintenanceRepository(
                     previousServiceDate != latest.servicedAtMs ||
                     previousServiceOdo != latest.odometerKm ||
                     insertedRecordIsLatest
-                maintenanceDao.update(
-                    currentItem.copy(
-                        intervalKm = item.intervalKm,
-                        intervalDays = item.intervalDays,
-                        lastServiceDateMs = latest.servicedAtMs,
-                        lastServiceOdoKm = latest.odometerKm,
-                        lastNotificationCycleKey = if (reminderStateChanged) null else currentItem.lastNotificationCycleKey
-                    )
-                )
+                check(
+                    maintenanceDao.update(
+                        currentItem.copy(
+                            intervalKm = item.intervalKm,
+                            intervalDays = item.intervalDays,
+                            lastServiceDateMs = latest.servicedAtMs,
+                            lastServiceOdoKm = latest.odometerKm,
+                            lastNotificationCycleKey = if (reminderStateChanged) null else currentItem.lastNotificationCycleKey
+                        )
+                    ) > 0
+                ) { "Maintenance item no longer exists" }
             }
             if (reminderStateChanged) {
                 cancelReminderNotification(currentItem.id)
@@ -464,15 +466,17 @@ class MaintenanceRepository(
                     ?: throw IllegalStateException("Service record has no maintenance item")
                 val oldServiceDate = currentItem.lastServiceDateMs
                 val oldServiceOdo = currentItem.lastServiceOdoKm
-                historyDao.update(
-                    existing.copy(
-                        servicedAtMs = servicedAtMs,
-                        odometerKm = odometerKm,
-                        cost = cost,
-                        workshop = workshop.trim().take(120),
-                        notes = notes.trim().take(1000)
-                    )
-                )
+                check(
+                    historyDao.update(
+                        existing.copy(
+                            servicedAtMs = servicedAtMs,
+                            odometerKm = odometerKm,
+                            cost = cost,
+                            workshop = workshop.trim().take(120),
+                            notes = notes.trim().take(1000)
+                        )
+                    ) > 0
+                ) { "Service record no longer exists" }
                 val latest = historyDao.getLatestForItem(currentItem.id)
                 reminderStateChanged = oldServiceDate != latest?.servicedAtMs ||
                     oldServiceOdo != latest?.odometerKm
@@ -481,7 +485,7 @@ class MaintenanceRepository(
                     lastServiceOdoKm = latest?.odometerKm,
                     lastNotificationCycleKey = if (reminderStateChanged) null else currentItem.lastNotificationCycleKey
                 )
-                maintenanceDao.update(updatedItem)
+                check(maintenanceDao.update(updatedItem) > 0) { "Maintenance item no longer exists" }
                 updatedItem
             }
             if (reminderStateChanged) {

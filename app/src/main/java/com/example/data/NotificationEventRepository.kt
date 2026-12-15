@@ -53,7 +53,7 @@ class NotificationEventRepository(
         if (eventKey.isNotBlank()) dao.markReadByKey(eventKey)
     }
 
-    suspend fun clearHistory() = eventMutationMutex.withLock {
+    suspend fun clearHistory(): Int = eventMutationMutex.withLock {
         dao.clearHistory()
     }
 

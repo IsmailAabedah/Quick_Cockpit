@@ -1,6 +1,6 @@
 # Quick Cockpit — Project Map
 
-_Baseline inspected from `main` at commit `57508c3fec91e4010e62778ba480c91dcbee7c53` (2026-12-16); maintenance lifecycle updates are documented alongside the implementation branch. This is an orientation map, not a substitute for inspecting current source._
+_Baseline inspected from `main` at commit `7057d6719e56c4f2bd1a7edbf7376e2bfd316139` (2026-12-16), after the maintenance-ledger rebuild. This is an orientation map, not a substitute for inspecting current source._
 
 ## 1. Product and runtime profile
 
@@ -33,6 +33,8 @@ Android lifecycle
                 ├── CockpitNavRail
                 └── CockpitAnimatedContent(currentRoute)
                       └── one route screen
+          ├── LauncherFeedbackHost (transient action feedback; overlay, no page-height cost)
+          └── ScreensaverOverlay (only while explicitly active)
 
 QuickCockpitApplication (lazy application-level dependency container)
   ├── repositories / Room database / DataStore / diagnostics
@@ -103,7 +105,7 @@ The dashboard route is further divided in `DashboardScreen.kt`; it selects one o
 ### `app/src/main/java/com/example/`
 
 - `MainActivity.kt` — Android activity lifecycle, Compose root shell, route composition, permission launchers, top-level layout and overlays.
-- `CockpitViewModel.kt` — UI-facing state flows, route state, user commands, and coordination calls.
+- `CockpitViewModel.kt` — UI-facing state flows, route state, user commands, action-result coordination and typed transient feedback events.
 - `QuickCockpitApplication.kt` — application scope and lazy dependency/repository construction.
 
 | Package | Responsibility / representative files |
@@ -115,6 +117,7 @@ The dashboard route is further divided in `DashboardScreen.kt`; it selects one o
 | `model/` | Shared state/data models and pure policies for vehicle, settings, media, navigation, trips, GPS freshness and audio. |
 | `service/` | Android services/receivers, floating return button, accessibility bridge, USB eject guard and lights-exit reminder. |
 | `ui/alerts/` | Conversion of active alert state into localized presentation. |
+| `ui/feedback/` | Typed, transient success/error/warning/info messages for completed user operations; rendered by the root overlay. |
 | `ui/components/` | Shared Compose building blocks: top strip, navigation rail, surfaces, gauges, vehicle graphic/viewport, alert center and TPMS history. |
 | `ui/screens/` | Route-level screens and dashboard compositions. |
 | `ui/strings/` | Localized labels and string selection. |
@@ -161,6 +164,15 @@ CanRepository + LogicRepository + McuRepository + SystemStateRepository
 - `NotificationEventRepository` is a durable event inbox/history; it reconciles active and terminal events and exposes them to `NotificationCenterScreen`.
 - Maintenance due reminders are produced by `MaintenanceRepository`, not by the live vehicle `AlertEngine`. They are written to the maintenance category in `notification_events` and separately posted to Android's notification manager.
 - Banner visibility, event read state, resolved/cancelled state, badge count, Android notifications and live audio are related but separate state machines.
+
+### Transient operation feedback
+
+- `CockpitViewModel` emits one typed `LauncherFeedbackEvent` at a time. Message keys resolve through `LauncherFeedbackText` for Arabic, English and Persian; event kind selects semantic status styling and a bounded display duration.
+- `LauncherFeedbackHost` is composed in the root measured `Box`, outside the weighted page `Column`. It overlays briefly at the bottom and must not consume page height, alter `CockpitViewportMetrics`, or move the vehicle-alert banner.
+- Success is emitted only after the owning repository/service confirms persistence or completion. Missing/no-op targets use an informational/warning result; exceptions are logged and surfaced as a safe localized message, never as raw stack/error text.
+- The host keeps only the latest event (no stale message backlog), suppresses identical rapid repeats, uses a keyed dismissal so an old timer cannot clear a newer event, and preserves the outgoing content for its exit animation.
+- This channel is not the live vehicle-alert channel: CAN/AlertEngine alerts, safety audio, persistent notification history, media transport/volume changes and unacknowledged MCU/Bluetooth commands are not duplicated as operation toasts.
+- Backup creation/restore keeps its detailed progress and result in the backup dialog; do not add a competing transient success/failure message for the same operation.
 
 ### Maintenance ledger — source of truth and lifecycle
 

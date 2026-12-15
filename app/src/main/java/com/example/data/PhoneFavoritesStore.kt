@@ -15,10 +15,10 @@ class PhoneFavoritesStore(context: Context) {
         return PhoneFavoritesCodec.decode(encoded)
     }
 
-    fun save(favorites: List<PhoneFavorite>) {
-        preferences.edit()
+    fun save(favorites: List<PhoneFavorite>): Boolean {
+        return preferences.edit()
             .putString(FAVORITES_KEY, PhoneFavoritesCodec.encode(favorites))
-            .apply()
+            .commit()
     }
 
 

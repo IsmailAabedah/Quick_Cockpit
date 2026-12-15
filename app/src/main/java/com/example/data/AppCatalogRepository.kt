@@ -174,9 +174,9 @@ class AppCatalogRepository(
         return bitmap
     }
 
-    suspend fun toggleFavorite(app: AppInfo) {
+    suspend fun toggleFavorite(app: AppInfo): Boolean {
         val key = "${app.packageName}/${app.activityName}"
-        appPreferenceDao.setFavorite(
+        return appPreferenceDao.setFavorite(
             key = key,
             isFavorite = !app.isFavorite
         )
@@ -444,26 +444,32 @@ class AppCatalogRepository(
         return launchPackageOrAction(action = Settings.ACTION_SETTINGS)
     }
 
-    fun openAppInfo(packageName: String) {
-        try {
+    fun openAppInfo(packageName: String): Boolean {
+        return try {
             val intent = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
                 data = Uri.parse("package:$packageName")
                 addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             }
+            if (intent.resolveActivity(context.packageManager) == null) return false
             onExternalLaunch?.invoke()
             context.startActivity(intent)
+            true
         } catch (_: Throwable) {
+            false
         }
     }
 
-    fun requestUninstall(packageName: String) {
-        try {
+    fun requestUninstall(packageName: String): Boolean {
+        return try {
             val intent = Intent(Intent.ACTION_DELETE, Uri.parse("package:$packageName")).apply {
                 addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             }
+            if (intent.resolveActivity(context.packageManager) == null) return false
             onExternalLaunch?.invoke()
             context.startActivity(intent)
+            true
         } catch (_: Throwable) {
+            false
         }
     }
 

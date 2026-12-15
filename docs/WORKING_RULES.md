@@ -22,6 +22,16 @@ These rules capture the project owner's standing constraints and the agreed impl
 - Every dashboard/page sizing change must reason about both banner-visible and banner-hidden states. Use the existing viewport metrics rather than fixed offsets based on an assumed banner state.
 - Do not change the top strip's action order, meaning, callbacks or position as a side effect of another feature.
 
+### Transient operation feedback
+
+- Use the root `LauncherFeedbackHost` and typed `LauncherFeedbackEvent` for short user-operation confirmations. Do not add a second Toast/Snackbar channel or emit arbitrary raw strings.
+- Emit success only after the owning repository/service confirms the requested operation. Distinguish completed, failed, unavailable and no-op/empty cases; never report success merely because a button was pressed, an intent was attempted, or a fire-and-forget hardware command was sent.
+- Resolve every feedback message in Arabic, English and Persian. Keep the text short and user-facing; log technical causes to diagnostics rather than exposing exception details.
+- Keep the feedback host as a non-layout overlay outside the weighted page column. It must not consume viewport height, cover/reorder the global vehicle-alert banner, change touch targets, or add a sidebar.
+- Do not toast repetitive transport changes (track/volume/seek/source selection), live vehicle/CAN changes, telemetry, or unacknowledged MCU/Bluetooth commands. The live vehicle-alert system and its persistent notification center remain separate.
+- Keep long-running backup/restore progress and detailed outcomes inside the backup dialog; do not duplicate the same outcome in the floating feedback channel.
+- Preserve single-message/no-backlog behavior, safe dismissal keyed to the event ID, a brief exit animation, and deduplication of rapid identical feedback.
+
 ### Navigation and compact display
 
 - Preserve the current `CockpitNavRail` item set and dimensions. Do not add another sidebar, extra right-side items, or new navigation chrome without explicit authorization.

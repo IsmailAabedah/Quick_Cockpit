@@ -563,7 +563,7 @@ class MaintenanceRepository(
         append('|')
         append(if (status.isOverdue) "OVERDUE" else "DUE_SOON")
         append('|')
-        append(status.kmRemaining?.let { Math.floorDiv(it, 100) } ?: "-")
+        append(status.kmRemaining?.let { kotlin.math.floor(it / 100.0).toInt() } ?: "-")
         append('|')
         append(status.daysRemaining ?: "-")
         append('|')

@@ -313,15 +313,21 @@ class MaintenanceRepository(
                 ?: throw IllegalArgumentException("Maintenance item no longer exists")
             val scheduleChanged = previous.intervalKm != item.intervalKm ||
                 previous.intervalDays != item.intervalDays
+            val notificationSettingChanged = previous.notificationsEnabled != item.notificationsEnabled
             // The latest-service snapshot is derived from maintenance_history and is never
             // edited through the schedule form. Preserve the database's current row as the base
-            // so a stale UI object cannot overwrite newer fields.
+            // so a stale UI object cannot overwrite newer fields. Re-enabling a muted reminder
+            // starts a fresh Android notification cycle because the previous notification was cancelled.
             val updated = previous.copy(
                 intervalKm = item.intervalKm,
                 intervalDays = item.intervalDays,
                 notificationsEnabled = item.notificationsEnabled,
                 notes = item.notes.trim().take(1000),
-                lastNotificationCycleKey = if (scheduleChanged) null else previous.lastNotificationCycleKey
+                lastNotificationCycleKey = if (scheduleChanged || notificationSettingChanged) {
+                    null
+                } else {
+                    previous.lastNotificationCycleKey
+                }
             )
             maintenanceDao.update(updated)
 

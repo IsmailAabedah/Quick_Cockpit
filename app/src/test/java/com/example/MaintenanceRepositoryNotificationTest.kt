@@ -83,6 +83,33 @@ class MaintenanceRepositoryNotificationTest {
     }
 
     @Test
+    fun reEnablingMaintenanceNotificationsResetsThePostedNotificationCycle() = runBlocking {
+        val item = MaintenanceEntity(
+            id = 43L,
+            sortOrder = 1,
+            titleKey = "custom_service",
+            customTitle = "Oil service",
+            intervalKm = 5_000,
+            intervalDays = null,
+            lastServiceOdoKm = 10_000.0,
+            lastServiceDateMs = 1_000L,
+            notificationsEnabled = true,
+            lastNotificationCycleKey = "previously-posted-cycle"
+        )
+        database.maintenanceDao().insert(item)
+
+        maintenanceRepository.updateItem(item.copy(notificationsEnabled = false))
+        val muted = database.maintenanceDao().getById(item.id)!!
+        assertFalse(muted.notificationsEnabled)
+        assertTrue(muted.lastNotificationCycleKey == null)
+
+        maintenanceRepository.updateItem(muted.copy(notificationsEnabled = true))
+        val reEnabled = database.maintenanceDao().getById(item.id)!!
+        assertTrue(reEnabled.notificationsEnabled)
+        assertTrue(reEnabled.lastNotificationCycleKey == null)
+    }
+
+    @Test
     fun centralRestoreReconciliationRemovesGhostEventsAndPreservesFactoryOnlyEvents() = runBlocking {
         suspend fun add(
             key: String,

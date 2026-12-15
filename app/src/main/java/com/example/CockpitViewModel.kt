@@ -35,6 +35,7 @@ import com.example.service.FloatingReturnService
 import com.example.ui.feedback.LauncherFeedbackEvent
 import com.example.ui.feedback.LauncherFeedbackKind
 import com.example.ui.feedback.LauncherFeedbackMessage
+import com.example.ui.feedback.LauncherFeedbackPolicy
 import com.example.ui.feedback.LauncherFeedbackText
 import com.example.vehicle.SimulationPreset
 import kotlinx.coroutines.CancellationException
@@ -187,6 +188,15 @@ class CockpitViewModel(application: Application) : AndroidViewModel(application)
         val fingerprint = "$kind:$text"
         val now = SystemClock.elapsedRealtime()
         if (!force && fingerprint == lastFeedbackFingerprint && now - lastFeedbackAtMs < 700L) return
+        val active = _feedbackEvent.value
+        if (!force && active != null &&
+            !LauncherFeedbackPolicy.shouldReplace(
+                currentKind = active.kind,
+                incomingKind = kind,
+                currentAgeMs = (now - lastFeedbackAtMs).coerceAtLeast(0L),
+                currentDurationMs = active.durationMs
+            )
+        ) return
         lastFeedbackFingerprint = fingerprint
         lastFeedbackAtMs = now
         _feedbackEvent.value = LauncherFeedbackEvent(id = nextFeedbackId++, kind = kind, message = text)

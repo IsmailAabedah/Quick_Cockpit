@@ -139,6 +139,29 @@ data class LauncherFeedbackEvent(
     }
 )
 
+/**
+ * An active error or warning must remain visible for its full display window.
+ * Higher-priority feedback can replace it, and any new event may replace an expired one.
+ */
+object LauncherFeedbackPolicy {
+    fun shouldReplace(
+        currentKind: LauncherFeedbackKind,
+        incomingKind: LauncherFeedbackKind,
+        currentAgeMs: Long,
+        currentDurationMs: Long
+    ): Boolean {
+        if (currentAgeMs >= currentDurationMs) return true
+        return priority(incomingKind) >= priority(currentKind)
+    }
+
+    private fun priority(kind: LauncherFeedbackKind): Int = when (kind) {
+        LauncherFeedbackKind.ERROR -> 4
+        LauncherFeedbackKind.WARNING -> 3
+        LauncherFeedbackKind.SUCCESS -> 2
+        LauncherFeedbackKind.INFO -> 1
+    }
+}
+
 object LauncherFeedbackText {
     fun resolve(message: LauncherFeedbackMessage, language: AppLanguage): String {
         val words = when (message) {

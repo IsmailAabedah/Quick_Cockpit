@@ -82,17 +82,26 @@ interface MaintenanceDao {
 
 @Dao
 interface MaintenanceHistoryDao {
-    @Query("SELECT * FROM maintenance_history ORDER BY servicedAtMs DESC LIMIT 2000")
+    @Query("SELECT * FROM maintenance_history ORDER BY servicedAtMs DESC, id DESC")
     fun observeAll(): Flow<List<MaintenanceHistoryEntity>>
 
-    @Query("SELECT * FROM maintenance_history ORDER BY servicedAtMs DESC")
+    @Query("SELECT * FROM maintenance_history ORDER BY servicedAtMs DESC, id DESC")
     suspend fun getAll(): List<MaintenanceHistoryEntity>
 
-    @Query("SELECT * FROM maintenance_history WHERE maintenanceItemId = :itemId ORDER BY servicedAtMs DESC")
+    @Query("SELECT * FROM maintenance_history WHERE id = :entryId LIMIT 1")
+    suspend fun getById(entryId: Long): MaintenanceHistoryEntity?
+
+    @Query("SELECT * FROM maintenance_history WHERE maintenanceItemId = :itemId ORDER BY servicedAtMs DESC, id DESC")
     suspend fun getForItem(itemId: Long): List<MaintenanceHistoryEntity>
+
+    @Query("SELECT * FROM maintenance_history WHERE maintenanceItemId = :itemId ORDER BY servicedAtMs DESC, id DESC LIMIT 1")
+    suspend fun getLatestForItem(itemId: Long): MaintenanceHistoryEntity?
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insert(entry: MaintenanceHistoryEntity): Long
+
+    @Update
+    suspend fun update(entry: MaintenanceHistoryEntity): Int
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertAll(entries: List<MaintenanceHistoryEntity>)

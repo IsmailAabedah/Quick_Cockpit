@@ -138,6 +138,7 @@ fun TripAndMaintenanceScreen(
     onUpdateMaintenance: (MaintenanceEntity) -> Unit,
     onToggleMaintenanceNotifications: (MaintenanceEntity) -> Unit,
     onRecordMaintenanceService: (MaintenanceEntity, Long, Double?, Double?, String, String) -> Unit,
+    onUpdateMaintenanceServiceRecord: (Long, Long, Double?, Double?, String, String) -> Unit,
     onAddCustomMaintenance: (String, Int?, Int?) -> Unit,
     notificationTarget: NotificationNavigationTarget? = null,
     onNotificationTargetConsumed: () -> Unit = {},
@@ -228,6 +229,7 @@ fun TripAndMaintenanceScreen(
                     onUpdateItem = onUpdateMaintenance,
                     onToggleNotifications = onToggleMaintenanceNotifications,
                     onRecordService = onRecordMaintenanceService,
+                    onUpdateServiceRecord = onUpdateMaintenanceServiceRecord,
                     onAddCustomItem = onAddCustomMaintenance,
                     notificationTarget = notificationTarget,
                     onNotificationTargetConsumed = onNotificationTargetConsumed
@@ -1571,6 +1573,7 @@ private fun MaintenanceTab(
     onUpdateItem: (MaintenanceEntity) -> Unit,
     onToggleNotifications: (MaintenanceEntity) -> Unit,
     onRecordService: (MaintenanceEntity, Long, Double?, Double?, String, String) -> Unit,
+    onUpdateServiceRecord: (Long, Long, Double?, Double?, String, String) -> Unit,
     onAddCustomItem: (String, Int?, Int?) -> Unit,
     notificationTarget: NotificationNavigationTarget? = null,
     onNotificationTargetConsumed: () -> Unit = {}
@@ -1587,6 +1590,9 @@ private fun MaintenanceTab(
     var serviceCostText by remember { mutableStateOf("") }
     var serviceWorkshopText by remember { mutableStateOf("") }
     var serviceNotesText by remember { mutableStateOf("") }
+    var serviceIntervalKmText by remember { mutableStateOf("") }
+    var serviceIntervalDaysText by remember { mutableStateOf("") }
+    var editingHistoryEntry by remember { mutableStateOf<MaintenanceHistoryEntity?>(null) }
     var customTitleText by remember { mutableStateOf("") }
     var customIntervalKmText by remember { mutableStateOf("") }
     var customIntervalDaysText by remember { mutableStateOf("") }
@@ -1915,12 +1921,16 @@ private fun MaintenanceTab(
                         }
                         Button(
                             onClick = {
+                                historyItem = null
+                                editingHistoryEntry = null
                                 serviceItem = item
                                 serviceDateText = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())
                                 serviceOdoText = currentOdoKm?.toLong()?.toString() ?: ""
                                 serviceCostText = ""
                                 serviceWorkshopText = ""
                                 serviceNotesText = ""
+                                serviceIntervalKmText = item.intervalKm?.toString() ?: ""
+                                serviceIntervalDaysText = item.intervalDays?.toString() ?: ""
                             },
                             contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp),
                             modifier = Modifier.testTag("maintenance_record_${item.id}")
@@ -1946,14 +1956,13 @@ private fun MaintenanceTab(
     editingItem?.let { target ->
         var intervalKmText by remember(target.id) { mutableStateOf(target.intervalKm?.toString() ?: "") }
         var intervalDaysText by remember(target.id) { mutableStateOf(target.intervalDays?.toString() ?: "") }
-        var lastOdoText by remember(target.id) { mutableStateOf(target.lastServiceOdoKm?.toInt()?.toString() ?: "") }
         var notesText by remember(target.id) { mutableStateOf(target.notes) }
         val title = target.customTitle.ifBlank { strings.maintNames[target.titleKey] ?: target.titleKey }
         MaintenanceFormDialog(
             title = when (lang) {
-                AppLanguage.AR -> "تعديل: $title"
-                AppLanguage.EN -> "Edit: $title"
-                AppLanguage.FA -> "ویرایش: $title"
+                AppLanguage.AR -> "إعدادات جدول الصيانة: $title"
+                AppLanguage.EN -> "Maintenance schedule: $title"
+                AppLanguage.FA -> "تنظیم برنامه سرویس: $title"
             },
             onDismiss = { editingItem = null },
             confirmLabel = saveLabel,
@@ -1963,7 +1972,6 @@ private fun MaintenanceTab(
                     target.copy(
                         intervalKm = intervalKmText.toIntOrNull()?.takeIf { it > 0 },
                         intervalDays = intervalDaysText.toIntOrNull()?.takeIf { it > 0 },
-                        lastServiceOdoKm = lastOdoText.toDoubleOrNull()?.takeIf { it.isFinite() && it >= 0.0 },
                         notes = notesText.trim()
                     )
                 )
@@ -1987,20 +1995,12 @@ private fun MaintenanceTab(
                     singleLine = true,
                     textStyle = MaterialTheme.typography.bodySmall
                 )
-                OutlinedTextField(
-                    value = lastOdoText,
-                    onValueChange = { lastOdoText = it.filter { ch -> ch.isDigit() || ch == '.' } },
-                    modifier = Modifier.weight(1f).testTag("maintenance_edit_last_odo"),
-                    label = { Text(when (lang) { AppLanguage.AR -> "آخر عداد"; AppLanguage.EN -> "Last ODO"; AppLanguage.FA -> "کیلومتر قبلی" }, maxLines = 1) },
-                    singleLine = true,
-                    textStyle = MaterialTheme.typography.bodySmall
-                )
             }
             OutlinedTextField(
                 value = notesText,
-                onValueChange = { notesText = it.take(300) },
+                onValueChange = { notesText = it.take(1000) },
                 modifier = Modifier.fillMaxWidth().testTag("maintenance_edit_notes"),
-                label = { Text(when (lang) { AppLanguage.AR -> "ملاحظات / رقم القطعة"; AppLanguage.EN -> "Notes / Part number"; AppLanguage.FA -> "یادداشت / کد قطعه" }) },
+                label = { Text(when (lang) { AppLanguage.AR -> "ملاحظات عامة"; AppLanguage.EN -> "General notes"; AppLanguage.FA -> "یادداشت عمومی" }) },
                 minLines = 1,
                 maxLines = 2,
                 textStyle = MaterialTheme.typography.bodySmall
@@ -2009,6 +2009,7 @@ private fun MaintenanceTab(
     }
 
     serviceItem?.let { target ->
+        val editingEntry = editingHistoryEntry
         val title = target.customTitle.ifBlank { strings.maintNames[target.titleKey] ?: target.titleKey }
         val parsedServiceDateMs = runCatching {
             SimpleDateFormat("yyyy-MM-dd", Locale.US).apply { isLenient = false }
@@ -2021,31 +2022,61 @@ private fun MaintenanceTab(
             (serviceOdoText.toDoubleOrNull()?.let { it.isFinite() && it >= 0.0 } == true)
         val costValid = serviceCostText.isBlank() ||
             (serviceCostText.toDoubleOrNull()?.let { it.isFinite() && it >= 0.0 } == true)
+        val intervalKmValid = serviceIntervalKmText.isBlank() ||
+            (serviceIntervalKmText.toIntOrNull()?.let { it > 0 } == true)
+        val intervalDaysValid = serviceIntervalDaysText.isBlank() ||
+            (serviceIntervalDaysText.toIntOrNull()?.let { it > 0 } == true)
         MaintenanceFormDialog(
-            title = when (lang) {
-                AppLanguage.AR -> "تسجيل صيانة: $title"
-                AppLanguage.EN -> "Record service: $title"
-                AppLanguage.FA -> "ثبت سرویس: $title"
+            title = when {
+                editingEntry != null -> when (lang) {
+                    AppLanguage.AR -> "تعديل سجل الصيانة: $title"
+                    AppLanguage.EN -> "Edit service record: $title"
+                    AppLanguage.FA -> "ویرایش سابقه سرویس: $title"
+                }
+                else -> when (lang) {
+                    AppLanguage.AR -> "تسجيل صيانة: $title"
+                    AppLanguage.EN -> "Record service: $title"
+                    AppLanguage.FA -> "ثبت سرویس: $title"
+                }
             },
-            onDismiss = { serviceItem = null },
+            onDismiss = {
+                serviceItem = null
+                editingHistoryEntry = null
+            },
             confirmLabel = when (lang) {
-                AppLanguage.AR -> "حفظ السجل"
-                AppLanguage.EN -> "Save record"
-                AppLanguage.FA -> "ذخیره"
+                AppLanguage.AR -> if (editingEntry != null) "حفظ التعديلات" else "حفظ السجل"
+                AppLanguage.EN -> if (editingEntry != null) "Save changes" else "Save record"
+                AppLanguage.FA -> if (editingEntry != null) "ذخیره تغییرات" else "ذخیره"
             },
             dismissLabel = strings.cancelPreview,
             confirmEnabled = serviceDateValid && odometerValid && costValid &&
-                (target.intervalKm == null || serviceOdoText.isNotBlank()),
+                (editingEntry != null || (intervalKmValid && intervalDaysValid)),
             onConfirm = {
-                onRecordService(
-                    target,
-                    parsedServiceDateMs ?: System.currentTimeMillis(),
-                    serviceOdoText.toDoubleOrNull(),
-                    serviceCostText.toDoubleOrNull(),
-                    serviceWorkshopText,
-                    serviceNotesText
-                )
+                val savedDate = parsedServiceDateMs ?: System.currentTimeMillis()
+                if (editingEntry != null) {
+                    onUpdateServiceRecord(
+                        editingEntry.id,
+                        savedDate,
+                        serviceOdoText.toDoubleOrNull(),
+                        serviceCostText.toDoubleOrNull(),
+                        serviceWorkshopText,
+                        serviceNotesText
+                    )
+                } else {
+                    onRecordService(
+                        target.copy(
+                            intervalKm = serviceIntervalKmText.toIntOrNull()?.takeIf { it > 0 },
+                            intervalDays = serviceIntervalDaysText.toIntOrNull()?.takeIf { it > 0 }
+                        ),
+                        savedDate,
+                        serviceOdoText.toDoubleOrNull(),
+                        serviceCostText.toDoubleOrNull(),
+                        serviceWorkshopText,
+                        serviceNotesText
+                    )
+                }
                 serviceItem = null
+                editingHistoryEntry = null
             }
         ) {
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -2067,9 +2098,9 @@ private fun MaintenanceTab(
                     onValueChange = { serviceOdoText = it.filter { ch -> ch.isDigit() || ch == '.' } },
                     modifier = Modifier.weight(1f).testTag("maintenance_service_odo"),
                     label = { Text(when (lang) {
-                        AppLanguage.AR -> "العداد كم"
-                        AppLanguage.EN -> "Odometer"
-                        AppLanguage.FA -> "کیلومتر"
+                        AppLanguage.AR -> "العداد كم (اختياري)"
+                        AppLanguage.EN -> "Odometer (optional)"
+                        AppLanguage.FA -> "کیلومتر (اختیاری)"
                     }, maxLines = 1) },
                     singleLine = true,
                     isError = !odometerValid,
@@ -2089,6 +2120,46 @@ private fun MaintenanceTab(
                     textStyle = MaterialTheme.typography.bodySmall
                 )
             }
+            if (editingEntry == null) {
+                Text(
+                    when (lang) {
+                        AppLanguage.AR -> "جدول الصيانة القادمة"
+                        AppLanguage.EN -> "Next service schedule"
+                        AppLanguage.FA -> "برنامه سرویس بعدی"
+                    },
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(
+                        value = serviceIntervalKmText,
+                        onValueChange = { serviceIntervalKmText = it.filter(Char::isDigit) },
+                        modifier = Modifier.weight(1f).testTag("maintenance_service_interval_km"),
+                        label = { Text(when (lang) {
+                            AppLanguage.AR -> "كل كم؟"
+                            AppLanguage.EN -> "Every km"
+                            AppLanguage.FA -> "هر چند کیلومتر؟"
+                        }, maxLines = 1) },
+                        singleLine = true,
+                        isError = !intervalKmValid,
+                        textStyle = MaterialTheme.typography.bodySmall
+                    )
+                    OutlinedTextField(
+                        value = serviceIntervalDaysText,
+                        onValueChange = { serviceIntervalDaysText = it.filter(Char::isDigit) },
+                        modifier = Modifier.weight(1f).testTag("maintenance_service_interval_days"),
+                        label = { Text(when (lang) {
+                            AppLanguage.AR -> "كل كم يوم؟"
+                            AppLanguage.EN -> "Interval (days)"
+                            AppLanguage.FA -> "هر چند روز؟"
+                        }, maxLines = 1) },
+                        singleLine = true,
+                        isError = !intervalDaysValid,
+                        textStyle = MaterialTheme.typography.bodySmall
+                    )
+                }
+            }
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedTextField(
                     value = serviceWorkshopText,
@@ -2104,15 +2175,15 @@ private fun MaintenanceTab(
                 )
                 OutlinedTextField(
                     value = serviceNotesText,
-                    onValueChange = { serviceNotesText = it.take(300) },
+                    onValueChange = { serviceNotesText = it.take(1000) },
                     modifier = Modifier.weight(1f).testTag("maintenance_service_notes"),
                     label = { Text(when (lang) {
-                        AppLanguage.AR -> "ملاحظات (اختياري)"
-                        AppLanguage.EN -> "Notes (optional)"
-                        AppLanguage.FA -> "یادداشت (اختیاری)"
+                        AppLanguage.AR -> "الأعمال والقطع المستبدلة / ملاحظات"
+                        AppLanguage.EN -> "Work, replaced parts / notes"
+                        AppLanguage.FA -> "کارهای انجام‌شده / قطعات تعویضی"
                     }, maxLines = 1) },
                     minLines = 1,
-                    maxLines = 2,
+                    maxLines = 3,
                     textStyle = MaterialTheme.typography.bodySmall
                 )
             }
@@ -2142,21 +2213,51 @@ private fun MaintenanceTab(
                         verticalArrangement = Arrangement.spacedBy(7.dp)
                     ) {
                         items(entries, key = { it.id }) { entry ->
-                            Column {
-                                Text(
-                                    NumeralFormatter.formatDate(entry.servicedAtMs, settings.calendarType, lang, settings.numeralStyle),
-                                    fontWeight = FontWeight.Bold
-                                )
-                                val details = buildList {
-                                    entry.odometerKm?.let { add("${it.toInt()} كم") }
-                                    entry.cost?.let { add("${it.toInt()}") }
-                                    entry.workshop.takeIf { it.isNotBlank() }?.let { add(it) }
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        NumeralFormatter.formatDate(entry.servicedAtMs, settings.calendarType, lang, settings.numeralStyle),
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                    val details = buildList {
+                                        entry.odometerKm?.let { add("${it.toInt()} كم") }
+                                        entry.cost?.let { add("${it.toInt()}") }
+                                        entry.workshop.takeIf { it.isNotBlank() }?.let { add(it) }
+                                    }
+                                    if (details.isNotEmpty()) {
+                                        Text(details.joinToString(" • "), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    }
+                                    if (entry.notes.isNotBlank()) {
+                                        Text(entry.notes, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    }
                                 }
-                                if (details.isNotEmpty()) {
-                                    Text(details.joinToString(" • "), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                }
-                                if (entry.notes.isNotBlank()) {
-                                    Text(entry.notes, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                IconButton(
+                                    onClick = {
+                                        historyItem = null
+                                        serviceItem = target
+                                        editingHistoryEntry = entry
+                                        serviceDateText = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date(entry.servicedAtMs))
+                                        serviceOdoText = entry.odometerKm?.toString() ?: ""
+                                        serviceCostText = entry.cost?.toString() ?: ""
+                                        serviceWorkshopText = entry.workshop
+                                        serviceNotesText = entry.notes
+                                    },
+                                    modifier = Modifier.size(34.dp).testTag("maintenance_history_edit_${entry.id}")
+                                ) {
+                                    Icon(
+                                        Icons.Filled.Edit,
+                                        contentDescription = when (lang) {
+                                            AppLanguage.AR -> "تعديل هذه العملية"
+                                            AppLanguage.EN -> "Edit this service record"
+                                            AppLanguage.FA -> "ویرایش این سابقه"
+                                        },
+                                        tint = MaterialTheme.colorScheme.primary,
+                                        modifier = Modifier.size(17.dp)
+                                    )
                                 }
                             }
                             androidx.compose.material3.HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f))

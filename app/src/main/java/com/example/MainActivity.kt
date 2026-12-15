@@ -622,6 +622,9 @@ fun CockpitRoot(viewModel: CockpitViewModel) {
                                     onRecordMaintenanceService = { item, date, odo, cost, workshop, notes ->
                                         viewModel.recordMaintenanceService(item, date, odo, cost, workshop, notes)
                                     },
+                                    onUpdateMaintenanceServiceRecord = { id, date, odo, cost, workshop, notes ->
+                                        viewModel.updateMaintenanceServiceRecord(id, date, odo, cost, workshop, notes)
+                                    },
                                     onAddCustomMaintenance = { title, km, days ->
                                         viewModel.addCustomMaintenanceItem(title, km, days)
                                     },

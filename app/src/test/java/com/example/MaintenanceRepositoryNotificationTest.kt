@@ -5,6 +5,7 @@ import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import com.example.data.AppDatabase
 import com.example.data.MaintenanceEntity
+import com.example.data.MaintenanceHistoryEntity
 import com.example.data.MaintenanceRepository
 import com.example.data.NotificationEventRepository
 import kotlinx.coroutines.CoroutineScope
@@ -82,6 +83,63 @@ class MaintenanceRepositoryNotificationTest {
     }
 
     @Test
+    fun startupReconcilesLegacyLatestServiceSnapshotFromHistory() = runBlocking {
+        val item = MaintenanceEntity(
+            id = 74L,
+            sortOrder = 1,
+            titleKey = "custom_service",
+            customTitle = "Cabin filter",
+            intervalKm = 8_000,
+            intervalDays = null,
+            lastServiceOdoKm = 10_000.0,
+            lastServiceDateMs = 1_000L
+        )
+        database.maintenanceDao().insert(item)
+        database.maintenanceHistoryDao().insert(
+            MaintenanceHistoryEntity(
+                maintenanceItemId = item.id,
+                titleSnapshot = "Cabin filter",
+                servicedAtMs = 2_000L,
+                odometerKm = 18_500.0,
+                cost = null
+            )
+        )
+
+        maintenanceRepository.seedAndRefresh(currentOdoKm = null)
+
+        val reconciled = database.maintenanceDao().getById(item.id)!!
+        assertEquals(2_000L, reconciled.lastServiceDateMs)
+        assertEquals(18_500.0, reconciled.lastServiceOdoKm!!, 0.0)
+    }
+
+    @Test
+    fun reEnablingMaintenanceNotificationsResetsThePostedNotificationCycle() = runBlocking {
+        val item = MaintenanceEntity(
+            id = 43L,
+            sortOrder = 1,
+            titleKey = "custom_service",
+            customTitle = "Oil service",
+            intervalKm = 5_000,
+            intervalDays = null,
+            lastServiceOdoKm = 10_000.0,
+            lastServiceDateMs = 1_000L,
+            notificationsEnabled = true,
+            lastNotificationCycleKey = "previously-posted-cycle"
+        )
+        database.maintenanceDao().insert(item)
+
+        maintenanceRepository.updateItem(item.copy(notificationsEnabled = false))
+        val muted = database.maintenanceDao().getById(item.id)!!
+        assertFalse(muted.notificationsEnabled)
+        assertTrue(muted.lastNotificationCycleKey == null)
+
+        maintenanceRepository.updateItem(muted.copy(notificationsEnabled = true))
+        val reEnabled = database.maintenanceDao().getById(item.id)!!
+        assertTrue(reEnabled.notificationsEnabled)
+        assertTrue(reEnabled.lastNotificationCycleKey == null)
+    }
+
+    @Test
     fun centralRestoreReconciliationRemovesGhostEventsAndPreservesFactoryOnlyEvents() = runBlocking {
         suspend fun add(
             key: String,
@@ -138,6 +196,135 @@ class MaintenanceRepositoryNotificationTest {
         assertEquals(setOf(3L, 4L), restored.map { it.id }.toSet())
         assertFalse(restored.first { it.id == 3L }.notificationsEnabled)
         assertTrue(restored.first { it.id == 4L }.notificationsEnabled)
+    }
+
+    @Test
+    fun backfilledOlderServiceDoesNotReplaceTheLatestServiceSnapshot() = runBlocking {
+        val item = MaintenanceEntity(
+            id = 70L,
+            sortOrder = 1,
+            titleKey = "custom_service",
+            customTitle = "CVT fluid",
+            intervalKm = 20_000,
+            intervalDays = null,
+            lastServiceOdoKm = null,
+            lastServiceDateMs = null
+        )
+        database.maintenanceDao().insert(item)
+
+        maintenanceRepository.recordService(item, 2_000L, 45_000.0, 900.0, "Workshop B", "Latest service")
+        maintenanceRepository.recordService(item, 1_000L, 40_000.0, 700.0, "Workshop A", "Backfilled service")
+
+        val savedItem = database.maintenanceDao().getById(item.id)!!
+        val records = database.maintenanceHistoryDao().getForItem(item.id)
+        assertEquals(2, records.size)
+        assertEquals(2_000L, savedItem.lastServiceDateMs)
+        assertEquals(45_000.0, savedItem.lastServiceOdoKm!!, 0.0)
+        assertEquals(1_000L, records.last().servicedAtMs)
+    }
+
+    @Test
+    fun editingLatestRecordToAnOlderDateRebuildsSnapshotFromTheNextLatestRecord() = runBlocking {
+        val item = MaintenanceEntity(
+            id = 71L,
+            sortOrder = 1,
+            titleKey = "custom_service",
+            customTitle = "Brake fluid",
+            intervalKm = null,
+            intervalDays = 365,
+            lastServiceOdoKm = null,
+            lastServiceDateMs = null
+        )
+        database.maintenanceDao().insert(item)
+        maintenanceRepository.recordService(item, 1_000L, 20_000.0, 300.0, "First", "First record")
+        maintenanceRepository.recordService(item, 2_000L, 25_000.0, 350.0, "Second", "Second record")
+        val latestEntry = database.maintenanceHistoryDao().getForItem(item.id).first()
+
+        maintenanceRepository.updateServiceRecord(
+            entryId = latestEntry.id,
+            servicedAtMs = 500L,
+            odometerKm = 21_000.0,
+            cost = 375.0,
+            workshop = "Corrected workshop",
+            notes = "Corrected historical record"
+        )
+
+        val savedItem = database.maintenanceDao().getById(item.id)!!
+        val corrected = database.maintenanceHistoryDao().getById(latestEntry.id)!!
+        assertEquals(1_000L, savedItem.lastServiceDateMs)
+        assertEquals(20_000.0, savedItem.lastServiceOdoKm!!, 0.0)
+        assertEquals(500L, corrected.servicedAtMs)
+        assertEquals(375.0, corrected.cost!!, 0.0)
+        assertEquals("Corrected workshop", corrected.workshop)
+    }
+
+    @Test
+    fun latestServiceWithoutOdometerDoesNotReuseAnOlderOdometerReading() = runBlocking {
+        val item = MaintenanceEntity(
+            id = 72L,
+            sortOrder = 1,
+            titleKey = "custom_service",
+            customTitle = "Engine oil",
+            intervalKm = 5_000,
+            intervalDays = null,
+            lastServiceOdoKm = 30_000.0,
+            lastServiceDateMs = 500L
+        )
+        database.maintenanceDao().insert(item)
+        database.maintenanceHistoryDao().insert(
+            MaintenanceHistoryEntity(
+                maintenanceItemId = item.id,
+                titleSnapshot = "Engine oil",
+                servicedAtMs = 500L,
+                odometerKm = 30_000.0,
+                cost = null
+            )
+        )
+
+        maintenanceRepository.recordService(item, 1_000L, null, null, "", "No odometer available")
+
+        val savedItem = database.maintenanceDao().getById(item.id)!!
+        val latest = database.maintenanceHistoryDao().getLatestForItem(item.id)!!
+        assertEquals(1_000L, savedItem.lastServiceDateMs)
+        assertTrue(savedItem.lastServiceOdoKm == null)
+        assertTrue(latest.odometerKm == null)
+    }
+
+    @Test
+    fun scheduleEditsCannotOverwriteHistoryDerivedLatestServiceSnapshot() = runBlocking {
+        val item = MaintenanceEntity(
+            id = 73L,
+            sortOrder = 1,
+            titleKey = "custom_service",
+            customTitle = "Air filter",
+            intervalKm = 10_000,
+            intervalDays = null,
+            lastServiceOdoKm = 22_000.0,
+            lastServiceDateMs = 3_000L
+        )
+        database.maintenanceDao().insert(item)
+        database.maintenanceHistoryDao().insert(
+            MaintenanceHistoryEntity(
+                maintenanceItemId = item.id,
+                titleSnapshot = "Air filter",
+                servicedAtMs = 3_000L,
+                odometerKm = 22_000.0,
+                cost = null
+            )
+        )
+
+        maintenanceRepository.updateItem(
+            item.copy(
+                intervalKm = 12_000,
+                lastServiceOdoKm = 1.0,
+                lastServiceDateMs = 1L
+            )
+        )
+
+        val savedItem = database.maintenanceDao().getById(item.id)!!
+        assertEquals(12_000, savedItem.intervalKm)
+        assertEquals(3_000L, savedItem.lastServiceDateMs)
+        assertEquals(22_000.0, savedItem.lastServiceOdoKm!!, 0.0)
     }
 
     private fun maintenanceItem(

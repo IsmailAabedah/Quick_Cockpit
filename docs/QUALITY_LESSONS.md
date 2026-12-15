@@ -10,7 +10,7 @@ Before starting a task, scan the rules relevant to its dependency graph. Add a n
 - **Verified cause:** Kotlin requires an exhaustive `when` when it is used as an expression; the enum still contains legacy/compatibility values in addition to the four active selectable themes.
 - **Prevention:** Whenever test code maps an enum to a fixture/configuration, either cover every enum member or provide an intentional `else` fallback. Do not assume the values in a test iteration list are the entire enum.
 - **Regression check:** The explicit fallback allowed compilation and execution of the full tests in Runs #864 and #865. The overall suite still had a separate geometry failure.
-- **Status:** Compile failure corrected and regression verified; overall PR validation remains pending.
+- **Status:** Compile failure corrected and regression verified; the complete PR validation subsequently passed in Run #881 on head `5282e2b9739db46c0086b05b78e1715f9cf97c6e`.
 
 ## QL-002 — Test constrained Compose components at the correct scope
 
@@ -26,7 +26,7 @@ Before starting a task, scan the rules relevant to its dependency graph. Add a n
 - **Verified cause:** The original production defect was that the custom `SubcomposeLayout` used `fillMaxSize()` as an unweighted child of a `Column`, so it did not receive a finite remaining height. The fix is `Modifier.weight(1f).fillMaxWidth()` inside the card's `ColumnScope`. Separately, the #874/#875 test inferred the card's bottom padding from `boundsInRoot` of a custom parent layout whose child placements can extend to/over the card edge; those failures did not establish a remaining gauge-position defect.
 - **Prevention:** Give a custom measured content region a finite main-axis allocation with `weight(1f)`. Test the visible behavior against independently derived outer geometry: outer card bounds minus the known effective card inset and the fixed gear-slot height. Do not use the custom parent semantics bounds as a proxy for its padding boundary.
 - **Regression check:** The weighted `SubcomposeLayout` remains inside `CockpitGlassCard` with the original `effectiveContentPadding`. The integration test derives the gearbox top as `tile.bottom - effectiveCardPaddingPx - 32dpInRoutePx`, then checks the actual gauge bottom, non-overlap with title/badge, and overlay centring. Narrow layout still verifies the stacked fallback.
-- **Status:** The speculative padding relocation and invalid parent-padding assertion are reverted. The final geometry assertion now targets the requested card-to-gear boundary; #876 validation is pending.
+- **Status:** The invalid parent-padding assertion is removed. Run #881 passed the full unit suite, including the measured fixed gearbox boundary and circular narrow fallback, on head `5282e2b9739db46c0086b05b78e1715f9cf97c6e`.
 
 ## QL-004 — Respect PR workflow concurrency; never push while its CI is active
 
@@ -41,16 +41,16 @@ Before starting a task, scan the rules relevant to its dependency graph. Add a n
 - **Observed:** PR #137, CI run #870. The obsolete `dashboard_speed_gear_surface` tag was removed from production after repeated zero-bounds results, but `CockpitUiRedesignTest.defaultDashboardReservesGlobalAlertBannerSpaceWithoutClippingFourPanels` still queried it and failed with a missing-node assertion.
 - **Verified cause:** The production semantics tag was removed without updating every test consumer in the same change batch; one remaining lookup in a different UI test file escaped the earlier review.
 - **Prevention:** Before removing, renaming or moving a `testTag`, search the whole repository for the exact tag string and update every caller/assertion in the same batch. Re-run the search against the final tree and require zero stale references.
-- **Regression check:** The old tag is removed from both production and test sources. The affected alert-banner test now derives the gearbox boundary from `dashboard_speed_content_region` plus the fixed 32 dp slot height; the cross-theme test uses the same geometry contract.
-- **Status:** The stale lookup was removed and did not recur in Run #871; final full-suite validation is still pending.
+- **Regression check:** The temporary `gear_selector_strip_surface` tag is absent from the shared component. Circular-only geometry uses `dashboard_speed_gear_surface` on the fixed wrapper, and the full suite passed in Run #881.
+- **Status:** The stale lookup was removed and did not recur in Run #881.
 
 ## QL-006 — A Column child that must fill remaining height needs weight
 
 - **Observed:** PR #137, CI run #872. In `DashboardThemeIntegrationTest.navigationTripTextAndMetricsStayInsideTheirCardsWithGlobalAlertAcrossThemes`, the gauge extended to the bottom of the speed tile although the code reserved a 32 dp gear slot.
 - **Verified cause:** The `SubcomposeLayout` was the direct content child of `CockpitGlassCard`'s `Column`, with `fillMaxSize()` but no `weight`. Column measures non-weighted children with unbounded main-axis constraints; fillMaxSize does not make that child consume the remaining finite card height/padding.
 - **Prevention:** In a `ColumnScope`, use `Modifier.weight(1f)` for a content region intended to consume the remaining height. Use `fillMaxWidth()` for the cross-axis dimension. Verify the resulting child bounds remain inset within its padded parent.
-- **Regression check:** The dashboard theme test asserts positive top and bottom card insets around `dashboard_speed_content_region` across all profiles; the narrow-tile test repeats the inset check.
-- **Status:** The ColumnScope weight call compiled in Run #874. Runs #874/#875 did not execute the gauge geometry assertions because the new parent-padding assertion failed first; that assertion is removed. The weighted layout is retained for #876 geometry validation.
+- **Regression check:** The circular integration tests measure the weighted `SubcomposeLayout`, the fixed 32 dp gearbox wrapper and the clickable gauge separately, then verify that the dial ends above the measured gearbox boundary. These assertions passed in Run #881.
+- **Status:** The ColumnScope weight fix is validated by the complete green Run #881.
 
 ## QL-007 — Do not import ColumnScope.weight as a top-level function
 
@@ -73,24 +73,24 @@ Before starting a task, scan the rules relevant to its dependency graph. Add a n
 - **Observed:** PR #137, CI runs #874–#875. A newly added assertion required the semantics bounds of `dashboard_speed_content_region` to show positive top and bottom padding. Both runs reported a 7 px top inset and 0 px bottom inset and stopped before evaluating the gauge-to-gear assertions.
 - **Verified cause:** The test treated the custom layout parent's semantics bounds as the authoritative padding boundary, even though the required behavior is defined by the outer card edge and the gear surface top. The parent tag is not the design reference point for this feature.
 - **Prevention:** Assert the user's requested visual relationship directly. Derive fixed reference coordinates from the outer card bounds, effective viewport padding and the fixed gear-surface size; compare the actual gauge bounds to that value. Avoid introducing extra assertions about internal parent semantics unless those bounds are themselves part of the requirement.
-- **Regression check:** `assertSpeedTileGeometry` computes the gear top from `tile.bottom - expectedCardPaddingPx - expectedGearSurfaceHeightPx`, then checks gauge bottom/centre and title/badge overlap across four themes and six presets.
-- **Status:** The general geometry test now uses outer card reference points. Run #876 caught a stale helper call and a duplicate parent-padding assertion in the narrow fixture; both are corrected together for the next run.
+- **Regression check:** `assertSpeedTileGeometry` derives the expected gearbox top from the tile's outer bottom, effective card padding and fixed slot height, then compares the actual `dashboard_speed_gear_surface` bounds and gauge bounds. The four-theme/six-preset matrix passed in Run #881.
+- **Status:** Outer-card geometry assertions validated in Run #881.
 
 ## QL-010 — Update every test call site and fixture when changing a helper contract
 
 - **Observed:** PR #137, CI run #876. The new zero-argument `expectedSpeedGearSurfaceHeightPx()` helper was introduced for the full-dashboard fixture, but the narrow-tile fixture still passed the old `content.height` argument. Kotlin test compilation failed before executing tests. Review of the same fixture also found it retained the old parent-padding assertion.
 - **Verified cause:** The helper signature changed in one place without updating every caller, and the narrow fixture had not been included in the final assertion review.
 - **Prevention:** Search the entire test source for every helper name after changing its signature. Review each fixture's actual viewport metrics rather than applying a full-dashboard default to a direct narrow-tile fixture.
-- **Regression check:** All calls to `expectedSpeedGearSurfaceHeightPx` are checked against the optional metrics override; the narrow fixture supplies its explicit 150×180 dp metrics and uses the same outer-card geometry contract as the full dashboard.
-- **Status:** Stale call and duplicate padding assertion corrected; #877 validation is pending.
+- **Regression check:** The narrow direct-tile fixture now uses the active host density for its 32 dp gearbox slot and 5 dp card inset; page-level fixtures use the density installed by `CockpitPageViewport`. The exact fixed-slot bounds and gauge clearance passed in Run #881.
+- **Status:** Helper call sites compile and fixture-specific density assertions passed in Run #881.
 
 ## QL-011 — Measure the custom slot, rendered child and adjacent surface separately
 
 - **Observed:** PR #137, CI run #877. The clickable `dashboard_speed_gauge` node was reported at `Rect(422,394,602,470)`, but the failure report did not include the `dashboard_speed_gauge_stacked_region`/`overlay_region` bounds or the actual `gear_selector_strip` bounds.
 - **Verified cause:** The test observed only the interactive child node. It did not distinguish a wrong custom-slot placement from a mismatch between the slot and the rendered gauge child, or from an incorrect assumed gearbox reference.
 - **Prevention:** For geometry involving custom Compose layouts, report the bounds of the parent slot, the actual interactive/rendered child and the adjacent reference surface in the same diagnostic. Only change production placement after these measurements identify which level is wrong.
-- **Regression check:** The geometry assertion now includes the active gauge slot, the clickable gauge node, the actual gear strip, the content viewport and the outer tile.
-- **Status:** Run #878 confirmed the failing case was SEGMENTED in Obsidian Sport, with the custom stacked region matching the full gauge bounds and no usable gearbox-child bounds. The issue was the custom path applying to non-target styles; this is corrected under QL-012.
+- **Regression check:** Circular assertions now report the overlay/stacked slot, clickable gauge, fixed gearbox wrapper, inner gear row, content viewport and outer tile separately. All passed in Run #881.
+- **Status:** The measured-slot diagnostic is retained and validated in Run #881; the non-circular failure from #878 is resolved by QL-012.
 
 ## QL-012 — Scope gauge-layout changes to the selected gauge style
 
@@ -98,7 +98,25 @@ Before starting a task, scan the rules relevant to its dependency graph. Add a n
 - **Verified cause:** A style-independent `SpeedHomeTile` custom layout replaced the established `Column` arrangement for circular, segmented, digital and minimalist gauges. This changed layout constraints for styles outside the requested scope.
 - **Prevention:** Keep style-specific visual/layout changes inside a branch selected by the exact `GaugeStyle`. Preserve the previous implementation unchanged for every other style and test both the targeted path and the untouched legacy path.
 - **Regression check:** `GaugeStyle.CIRCULAR` alone uses the measured centre-lane `SubcomposeLayout`. `SEGMENTED`, `DIGITAL` and `MINIMALIST` use the original `CockpitSectionHeader` + weighted `AdaptiveSpeedometer` + `GearSelectorStrip` `Column`; integration tests assert the legacy tags/order and absence of circular custom slots.
-- **Status:** Style-specific implementation and regression tests prepared; next PR CI will validate.
+- **Status:** Validated in full PR Run #881 on exact head `5282e2b9739db46c0086b05b78e1715f9cf97c6e`: unit tests, Android Lint, Debug APK assembly, APK verification and artifact upload all passed.
+
+
+## QL-013 — Anchor geometry assertions to the fixed layout owner, not nested semantics
+
+- **Observed:** PR #137, CI run #879, head `1355bbc42372854a3fdf4cac9f4d93806c300298`. The non-circular integration assertion still received zero bounds after a test tag was placed on the shared `GearSelectorStrip` surface. The failing fixture used the component inside the dashboard's `LazyVerticalGrid`.
+- **Verified cause:** The natural-height legacy gearbox has no fixed 32 dp wrapper, and the nested semantic bounds of its reusable surface/row were not a stable geometry reference in that grid fixture. Moving a test tag between nested semantic nodes did not make those bounds authoritative.
+- **Prevention:** Put a geometry anchor on the layout node that actually owns the relevant fixed constraints. For naturally-sized reusable components, test their real bounds in a direct bounded component fixture; do not add layout-specific semantics to the shared component or infer an outer surface from a nested child.
+- **Regression check:** The circular-only fixed 32 dp wrapper owns `dashboard_speed_gear_surface`; the shared `GearSelectorStrip` remains unchanged. A direct fixture checks actual header → gauge → natural-height gear bounds for all three non-circular styles across all four themes. Full suite passed in Run #881.
+- **Status:** Corrected and validated in Run #881.
+
+## QL-014 — Derive expected pixel geometry from the active Compose density
+
+- **Observed:** During the #879 root-cause review, the narrow test fixture was found to supply `LocalCockpitMetrics` directly without using `CockpitPageViewport`, while its expected pixel geometry was calculated using `compactLayoutScale`.
+- **Verified cause:** `CockpitViewportMetrics.compactLayoutScale` is a scale value; it does not itself change `LocalDensity`. Only `CockpitPageViewport` installs a route density. A direct component fixture therefore continues to measure dp with host density.
+- **Prevention:** Calculate dp-to-pixel expectations from the density actually active in the fixture. Use route density only when the fixture composes the production viewport provider; do not infer an applied density transformation from metrics alone.
+- **Regression check:** The direct narrow-tile test uses host density for the 32 dp gearbox slot and 5 dp card inset, while page-level tests derive route density from the actual viewport. Both paths passed in Run #881.
+- **Status:** Corrected and validated in Run #881.
+
 
 ## Adding a lesson
 

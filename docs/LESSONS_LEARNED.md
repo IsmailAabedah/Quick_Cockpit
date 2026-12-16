@@ -47,14 +47,15 @@ This file records verified implementation lessons that should shape future maint
 - Regression tests should mix active read/unread vehicle events, active read/unread reminders, and terminal rows, then prove reading and resolving each type change only the intended count.
 
 
-## 2026-12-16 — IME-safe Compose dialogs on compact landscape displays
+## 2026-12-17 — IME-safe Compose dialogs across Android window policies
 
-- A Compose `Dialog` owns a separate Android window. Do not assume the Activity's `windowSoftInputMode` automatically gives that dialog a usable resized viewport; set `SOFT_INPUT_ADJUST_RESIZE` on the dialog window through `DialogWindowProvider`.
-- Measure dialog surfaces against the height remaining after IME insets, with no fixed minimum that can exceed a short head-unit viewport. Put long form fields in a vertically scrollable region and keep confirm/cancel actions outside that scroll region.
-- Do not stack another page-wide `imePadding()` on a screen already hosted by an `adjustResize` Activity. Trace which window owns the inset and apply it once at the right boundary.
-- Persist transient form values and selected record identity with `rememberSaveable`; store stable IDs for Room-backed records and resolve the current entity from the current list rather than attempting to save the entity object itself.
-- Distinguish modal forms from inline inputs: maintenance schedule/edit/service dialogs, phone favorite add/edit, and navigation saved-place entry use the shared IME-aware dialog; fuel entry and inline search remain in their existing scrollable/page viewport and retain their text state.
-- Regression checks should cover adding and editing favorites, service-record typing, fuel entry, and saved-place typing. Compose/Robolectric text-entry tests validate retained UI state, but do not substitute for a physical-head-unit check of the actual software keyboard and resized window.
+- A Compose `Dialog` owns a separate Android window. The Activity's `windowSoftInputMode` does not prove that the dialog window is configured correctly.
+- For a full-width dialog, set `DialogProperties(decorFitsSystemWindows = false)` so IME insets are delivered to Compose. Apply `imePadding()` once at the dialog-window boundary and measure the form within the resulting available height.
+- Do not assume the project's pinned Compose UI version will select the intended soft-input mode automatically. With `decorFitsSystemWindows = false`, API 36 testing showed the dialog inherited `ADJUST_PAN` unless explicitly configured. Set `SOFT_INPUT_ADJUST_RESIZE` through Android R/API 30, and `SOFT_INPUT_ADJUST_NOTHING` on Android S/API 31 and above. Forcing `ADJUST_RESIZE` on S+ conflicts with Compose's inset-driven window layout.
+- Keep long form bodies vertically scrollable and keep confirm/cancel actions outside that scroll region. Do not solve a dialog-window issue by stacking page-wide `imePadding()` on an Activity that already uses `adjustResize`.
+- Persist form values and stable selected record IDs across recomposition; resolve database entities from the current repository-backed list rather than saving entity objects.
+- Keep modal and inline entry paths distinct: maintenance schedule/service, phone favorite add/edit and navigation saved-place forms use the shared dialog host; fuel entry and search fields stay in their existing inline scroll containers.
+- Regression tests must inspect the actual dialog window's `SOFT_INPUT_MASK_ADJUST` value on both API 25 and API 36, and separately verify that text entry does not discard the form or its values. Passing test-text injection does not prove a real software keyboard resized the dialog; perform an emulator/head-unit IME interaction before declaring the visual behavior physically verified.
 
 
 ## 2026-12-16 — Floating return overlay recovery after factory/system windows

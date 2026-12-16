@@ -141,8 +141,6 @@ data class LauncherSettings(
     val calendarType: CalendarType = CalendarType.GREGORIAN,
     val use24HourClock: Boolean = true,
     val animationIntensity: AnimationIntensity = AnimationIntensity.SUBTLE,
-    val touchFeedbackEnabled: Boolean = true,
-    val touchFeedbackVolumePercent: Int = 35,
     val speedUnit: SpeedUnit = SpeedUnit.KMH,
     val pressureUnit: PressureUnit = PressureUnit.BAR,
     val useFahrenheit: Boolean = false,
@@ -220,5 +218,7 @@ data class LauncherSettings(
     val weatherCityLabel: String = "Tehran",
     val weatherLat: Double = 35.6892,
     val weatherLon: Double = 51.3890,
-    val customBackgroundUri: String = ""
+    val customBackgroundUri: String = "",
+    val touchFeedbackEnabled: Boolean = true,
+    val touchFeedbackVolumePercent: Int = 35,
 )

@@ -3,6 +3,7 @@ package com.example.ui.components
 import com.example.ui.touch.touchFeedbackClickable
 import com.example.ui.touch.touchFeedbackSelectable
 import com.example.ui.touch.rememberTouchFeedbackInteractionSource
+import com.example.ui.touch.LocalTouchFeedbackController
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.Canvas
@@ -306,6 +307,7 @@ fun CockpitModernSlider(
 ) {
     val isDark = MaterialTheme.colorScheme.surface.luminance() < 0.35f
     val isMidnight = LocalCockpitThemeSpec.current.designProfile == CockpitDesignProfile.MIDNIGHT_LUXURY
+    val touchFeedbackController = LocalTouchFeedbackController.current
     val trackBg = if (isMidnight) MaterialTheme.colorScheme.surfaceContainerHighest
         else if (isDark) Color(0xFF1F2D42) else Color(0xFFD6E0EC)
     val trackRim = if (isMidnight) MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.78f)
@@ -512,11 +514,14 @@ fun CockpitSwitchRow(
         val swMod = if (switchTestTag != null) Modifier.testTag(switchTestTag) else Modifier
         Switch(
             checked = checked,
-            onCheckedChange = onCheckedChange,
+            onCheckedChange = { nextChecked ->
+                onCheckedChange(nextChecked)
+                if (nextChecked != checked) touchFeedbackController?.playClick()
+            },
             colors = switchColors,
             enabled = enabled,
-            modifier = swMod,
-        interactionSource = rememberTouchFeedbackInteractionSource())
+            modifier = swMod
+        )
     }
 }
 

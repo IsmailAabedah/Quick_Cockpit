@@ -151,7 +151,7 @@ class QuickCockpitApplication : Application() {
         CockpitTouchFeedbackController(
             context = this,
             scope = appScope,
-            isPriorityAudioActive = { arabicAudioManager.isDuckingActive },
+            isPriorityAudioActive = { arabicAudioManager.isPlaybackActive() },
             onFailure = { message -> diagnostics.log("TouchFeedback", "WARN", message) }
         )
     }

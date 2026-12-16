@@ -7,9 +7,12 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.dp
@@ -40,10 +43,10 @@ class AppDrawerFavoriteActionTest {
     val composeTestRule = createAndroidComposeRule<MainActivity>()
 
     private val app = AppInfo(
-        packageName = "com.example.favorite-test",
-        activityName = "com.example.favorite-test.MainActivity",
-        label = "Favorite test app",
-        category = AppCategory.USER_APPS,
+        packageName = "com.example.music",
+        activityName = "com.example.music.MainActivity",
+        label = "Music Player",
+        category = AppCategory.MEDIA,
         isSystemApp = false,
         isFactoryZhongHong = false
     )
@@ -83,6 +86,7 @@ class AppDrawerFavoriteActionTest {
                         Box(
                             modifier = Modifier
                                 .size(width = 634.dp, height = 400.dp)
+                                .testTag("app_drawer_test_viewport")
                         ) {
                             AppDrawerScreen(
                                 apps = listOf(currentApp.value),
@@ -110,7 +114,7 @@ class AppDrawerFavoriteActionTest {
 
             // Grid: a non-favorite app must offer Add, then the refreshed favorite
             // app must offer Remove after the state changes and the dialog is reopened.
-            openFavoriteAction("app_grid_item")
+            openFavoriteAction()
             composeTestRule.onNodeWithTag("app_favorite_action_button")
                 .assertTextEquals(addLabel)
                 .performClick()
@@ -118,7 +122,7 @@ class AppDrawerFavoriteActionTest {
             assertTrue(currentApp.value.isFavorite)
             assertEquals(false, toggledFromStates.last())
 
-            openFavoriteAction("app_grid_item")
+            openFavoriteAction()
             composeTestRule.onNodeWithTag("app_favorite_action_button")
                 .assertTextEquals(removeLabel)
                 .performClick()
@@ -131,7 +135,7 @@ class AppDrawerFavoriteActionTest {
             composeTestRule.onNodeWithTag("app_view_toggle").performClick()
             composeTestRule.waitForIdle()
 
-            openFavoriteAction("app_list_item")
+            openFavoriteAction()
             composeTestRule.onNodeWithTag("app_favorite_action_button")
                 .assertTextEquals(addLabel)
                 .performClick()
@@ -139,7 +143,7 @@ class AppDrawerFavoriteActionTest {
             assertTrue(currentApp.value.isFavorite)
             assertEquals(false, toggledFromStates.last())
 
-            openFavoriteAction("app_list_item")
+            openFavoriteAction()
             composeTestRule.onNodeWithTag("app_favorite_action_button")
                 .assertTextEquals(removeLabel)
                 .performClick()
@@ -149,11 +153,11 @@ class AppDrawerFavoriteActionTest {
         }
     }
 
-    private fun openFavoriteAction(itemTag: String) {
-        composeTestRule.onNodeWithTag(
-            itemTag,
+    private fun openFavoriteAction() {
+        composeTestRule.onNodeWithText(
+            app.label,
             useUnmergedTree = true
-        ).performTouchInput {
+        ).assertIsDisplayed().performTouchInput {
             down(center)
             advanceEventTime(1_000L)
             up()

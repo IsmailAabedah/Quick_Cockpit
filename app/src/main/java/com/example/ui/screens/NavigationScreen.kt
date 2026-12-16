@@ -249,45 +249,27 @@ fun NavigationScreen(
                     }
                 }
 
-                if (tightImeViewport) {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .heightIn(max = dialogMaxHeight)
-                            .verticalScroll(formScrollState)
-                            .padding(10.dp),
-                        verticalArrangement = Arrangement.spacedBy(7.dp)
-                    ) {
-                        Text(
-                            ui.saveCurrentPlace,
-                            style = MaterialTheme.typography.titleSmall,
-                            fontWeight = FontWeight.Bold,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                        formFields()
-                        actionRow()
-                    }
-                } else {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .heightIn(max = dialogMaxHeight)
-                            .padding(20.dp),
-                        verticalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        Text(ui.saveCurrentPlace, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                        Column(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .weight(1f)
-                                .verticalScroll(formScrollState),
-                            verticalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            formFields()
-                        }
-                        actionRow()
-                    }
+                // Keep the editable field in one stable composition location as IME insets
+                // animate. Compact mode changes only dimensions, never the TextField parent tree.
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(max = dialogMaxHeight)
+                        .fillMaxHeight()
+                        .verticalScroll(formScrollState)
+                        .padding(if (tightImeViewport) 10.dp else 20.dp),
+                    verticalArrangement = Arrangement.spacedBy(if (tightImeViewport) 7.dp else 10.dp)
+                ) {
+                    Text(
+                        ui.saveCurrentPlace,
+                        style = if (tightImeViewport) MaterialTheme.typography.titleSmall
+                            else MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    formFields()
+                    actionRow()
                 }
             }
         }

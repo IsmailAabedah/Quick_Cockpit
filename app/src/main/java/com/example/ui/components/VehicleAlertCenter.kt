@@ -1,7 +1,8 @@
 package com.example.ui.components
 
+import com.example.ui.touch.touchFeedbackClickable
+
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
@@ -75,7 +76,7 @@ fun VehicleAlertCenterHost(
                 role = Role.Button
                 contentDescription = spokenLabel
             }
-            .clickable { onOpenNotificationCenter() },
+            .touchFeedbackClickable { onOpenNotificationCenter() },
         accentColor = tint,
         highlighted = alert.severity != AlertSeverity.INFO,
         contentPadding = 0.dp,

@@ -1,5 +1,7 @@
 package com.example.ui.screens
 
+import com.example.ui.touch.rememberTouchFeedbackInteractionSource
+
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -131,8 +133,8 @@ internal fun BackupManagerDialog(
                                 enabled = !state.isBusy,
                                 onCheckedChange = { checked ->
                                     selectedBackup = if (checked) selectedBackup + id else selectedBackup - id
-                                }
-                            )
+                                },
+                            interactionSource = rememberTouchFeedbackInteractionSource())
                             Text(label(id), style = MaterialTheme.typography.bodySmall)
                         }
                     }
@@ -148,8 +150,8 @@ internal fun BackupManagerDialog(
                     OutlinedButton(
                         onClick = onChooseFolder,
                         enabled = !state.isBusy,
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
+                        modifier = Modifier.fillMaxWidth(),
+                    interactionSource = rememberTouchFeedbackInteractionSource()) {
                         Text(text("اختيار مجلد النسخ التلقائي", "Choose automatic backup folder", "انتخاب پوشه پشتیبان"))
                     }
                     Row(
@@ -168,8 +170,8 @@ internal fun BackupManagerDialog(
                         Switch(
                             checked = state.autoBackupEnabled,
                             enabled = !state.isBusy && state.hasDestination,
-                            onCheckedChange = onToggleAutoBackup
-                        )
+                            onCheckedChange = onToggleAutoBackup,
+                        interactionSource = rememberTouchFeedbackInteractionSource())
                     }
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -183,8 +185,8 @@ internal fun BackupManagerDialog(
                         listOf(5, 10, 20).forEach { count ->
                             TextButton(
                                 onClick = { onSetRetention(count) },
-                                enabled = !state.isBusy
-                            ) {
+                                enabled = !state.isBusy,
+                            interactionSource = rememberTouchFeedbackInteractionSource()) {
                                 Text(
                                     text = count.toString(),
                                     color = if (state.retentionCount == count) MaterialTheme.colorScheme.primary
@@ -230,8 +232,8 @@ internal fun BackupManagerDialog(
                                 enabled = !state.isBusy,
                                 onCheckedChange = { checked ->
                                     selectedRestore = if (checked) selectedRestore + info.id else selectedRestore - info.id
-                                }
-                            )
+                                },
+                            interactionSource = rememberTouchFeedbackInteractionSource())
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(label(info.id), style = MaterialTheme.typography.bodySmall)
                                 Text(
@@ -269,15 +271,15 @@ internal fun BackupManagerDialog(
             if (state.preview != null) {
                 Button(
                     onClick = { showRestoreConfirmation = true },
-                    enabled = !state.isBusy && selectedRestore.isNotEmpty()
-                ) {
+                    enabled = !state.isBusy && selectedRestore.isNotEmpty(),
+                interactionSource = rememberTouchFeedbackInteractionSource()) {
                     Text(text("استعادة المحدد", "Restore selected", "بازیابی انتخاب‌شده"))
                 }
             } else {
                 Button(
                     onClick = { onCreateBackup(selectedBackup) },
-                    enabled = !state.isBusy && selectedBackup.isNotEmpty()
-                ) {
+                    enabled = !state.isBusy && selectedBackup.isNotEmpty(),
+                interactionSource = rememberTouchFeedbackInteractionSource()) {
                     Text(text("إنشاء نسخة", "Create backup", "ایجاد نسخه"))
                 }
             }
@@ -285,15 +287,15 @@ internal fun BackupManagerDialog(
         dismissButton = {
             Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 if (state.preview == null) {
-                    TextButton(onClick = onChooseRestore, enabled = !state.isBusy) {
+                    TextButton(onClick = onChooseRestore, enabled = !state.isBusy, interactionSource = rememberTouchFeedbackInteractionSource()) {
                         Text(text("اختيار ملف للاستعادة", "Choose restore file", "انتخاب فایل بازیابی"))
                     }
                 } else {
-                    TextButton(onClick = onCancelRestorePreview, enabled = !state.isBusy) {
+                    TextButton(onClick = onCancelRestorePreview, enabled = !state.isBusy, interactionSource = rememberTouchFeedbackInteractionSource()) {
                         Text(text("إلغاء المعاينة", "Cancel preview", "لغو پیش‌نمایش"))
                     }
                 }
-                TextButton(onClick = onDismiss, enabled = !state.isBusy) {
+                TextButton(onClick = onDismiss, enabled = !state.isBusy, interactionSource = rememberTouchFeedbackInteractionSource()) {
                     Text(text("إغلاق", "Close", "بستن"))
                 }
             }
@@ -316,12 +318,12 @@ internal fun BackupManagerDialog(
                 Button(onClick = {
                     showRestoreConfirmation = false
                     onConfirmRestore(selectedRestore)
-                }) {
+                }, interactionSource = rememberTouchFeedbackInteractionSource()) {
                     Text(text("تأكيد", "Confirm", "تأیید"))
                 }
             },
             dismissButton = {
-                TextButton(onClick = { showRestoreConfirmation = false }) {
+                TextButton(onClick = { showRestoreConfirmation = false }, interactionSource = rememberTouchFeedbackInteractionSource()) {
                     Text(text("رجوع", "Back", "بازگشت"))
                 }
             }

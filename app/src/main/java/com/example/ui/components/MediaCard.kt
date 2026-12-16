@@ -1,5 +1,6 @@
 package com.example.ui.components
 
+import com.example.ui.touch.touchFeedbackClickable
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -8,7 +9,6 @@ import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -253,7 +253,7 @@ fun MediaCard(
                                     else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.42f),
                                     sourceChipShape
                                 )
-                                .clickable { onSelectSource(source) }
+                                .touchFeedbackClickable { onSelectSource(source) }
                                 .testTag("media_source_" + source.name.lowercase()),
                             contentAlignment = Alignment.Center
                         ) {
@@ -591,7 +591,7 @@ private fun MediaTransportButton(
                 if (isPrimary && enabled) MaterialTheme.colorScheme.primary.copy(alpha = 0.72f) else Color.Transparent,
                 CircleShape
             )
-            .clickable(enabled = enabled, onClick = onClick)
+            .touchFeedbackClickable(enabled = enabled, onClick = onClick)
             .then(if (enabled) Modifier else Modifier.alpha(0.38f)),
         contentAlignment = Alignment.Center
     ) {

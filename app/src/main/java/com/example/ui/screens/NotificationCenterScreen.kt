@@ -1,12 +1,12 @@
 package com.example.ui.screens
 
+import com.example.ui.touch.touchFeedbackClickable
 import com.example.ui.components.CockpitGlassCard
 import com.example.ui.components.CockpitIconContainer
 import com.example.ui.components.CockpitSegmentedTab
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -210,7 +210,7 @@ private fun NotificationEventRow(
         modifier = Modifier
             .fillMaxWidth()
             .testTag("notification_event_" + event.id)
-            .clickable(role = Role.Button, onClick = onClick),
+            .touchFeedbackClickable(role = Role.Button, onClick = onClick),
         accentColor = severityColor,
         highlighted = unread,
         contentPadding = 9.dp

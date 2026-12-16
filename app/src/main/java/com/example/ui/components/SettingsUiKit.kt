@@ -1,15 +1,16 @@
 package com.example.ui.components
 
+import com.example.ui.touch.touchFeedbackClickable
+import com.example.ui.touch.touchFeedbackSelectable
+import com.example.ui.touch.rememberTouchFeedbackInteractionSource
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
-import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -155,7 +156,7 @@ fun SettingsSectionBlock(
                         if (collapsible) {
                             Modifier
                                 .clip(headerShape)
-                                .clickable(onClick = toggleExpanded)
+                                .touchFeedbackClickable(onClick = toggleExpanded)
                                 .padding(vertical = 3.dp)
                         } else {
                             Modifier
@@ -468,7 +469,7 @@ fun CockpitSwitchRow(
             .fillMaxWidth()
             .alpha(if (enabled) 1f else 0.56f)
             .clip(MaterialTheme.shapes.small)
-            .clickable(enabled = enabled) { onCheckedChange(!checked) }
+            .touchFeedbackClickable(enabled = enabled) { onCheckedChange(!checked) }
             .padding(horizontal = 4.dp, vertical = 4.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically
@@ -515,7 +516,7 @@ fun CockpitSwitchRow(
             colors = switchColors,
             enabled = enabled,
             modifier = swMod
-        )
+        , interactionSource = rememberTouchFeedbackInteractionSource())
     }
 }
 
@@ -551,7 +552,7 @@ fun CockpitContrastOutlinedButton(
             width = tokens.cardBorderWidth,
             color = if (enabled) rimColor else rimColor.copy(alpha = 0.45f)
         )
-    ) {
+    , interactionSource = rememberTouchFeedbackInteractionSource()) {
         if (icon != null) {
             Icon(icon, contentDescription = null, modifier = Modifier.size(16.dp))
             Spacer(Modifier.width(5.dp))
@@ -627,7 +628,7 @@ fun CockpitModeTile(
             .background(bg)
             .border(if (selected) 1.5.dp else 1.dp, border, tileShape)
             .alpha(if (enabled) 1f else 0.56f)
-            .clickable(enabled = enabled, onClick = onClick)
+            .touchFeedbackClickable(enabled = enabled, onClick = onClick)
             .padding(horizontal = 10.dp, vertical = 8.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(3.dp)
@@ -702,7 +703,7 @@ fun CockpitSelectableFilterChip(
             .clip(chipShape)
             .background(background)
             .border(if (selected) 1.25.dp else tokens.cardBorderWidth, border, chipShape)
-            .selectable(
+            .touchFeedbackSelectable(
                 selected = selected,
                 onClick = onClick,
                 role = Role.Tab

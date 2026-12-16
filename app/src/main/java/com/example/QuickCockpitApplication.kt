@@ -37,6 +37,7 @@ import com.example.vehicle.SystemStateRepository
 import com.example.vehicle.TpmsCacheStore
 import com.example.vehicle.VehicleDataCoordinator
 import com.example.vehicle.sprite.VehicleSpriteCache
+import com.example.ui.touch.CockpitTouchFeedbackController
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -146,6 +147,14 @@ class QuickCockpitApplication : Application() {
     val weatherRepository by lazy { WeatherRepository(this) }
 
     val arabicAudioManager by lazy { ArabicAudioManager(this, appScope, diagnostics = diagnostics) }
+    val touchFeedbackController by lazy {
+        CockpitTouchFeedbackController(
+            context = this,
+            scope = appScope,
+            isPriorityAudioActive = { arabicAudioManager.isDuckingActive },
+            onFailure = { message -> diagnostics.log("TouchFeedback", "WARN", message) }
+        )
+    }
     val alertEngine by lazy { AlertEngine(arabicAudioManager, notificationEventRepository, appScope) }
 
     override fun onCreate() {

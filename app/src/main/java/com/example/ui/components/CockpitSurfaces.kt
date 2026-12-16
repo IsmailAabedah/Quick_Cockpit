@@ -1,9 +1,10 @@
 package com.example.ui.components
 
+import com.example.ui.touch.touchFeedbackClickable
+import com.example.ui.touch.touchFeedbackSelectable
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -21,7 +22,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
@@ -516,7 +516,7 @@ fun CockpitSegmentedTab(
             else MaterialTheme.colorScheme.outlineVariant.copy(alpha = tokens.controlIdleBorderAlpha),
             shape = shape
         )
-        .clickable(onClick = onClick)
+        .touchFeedbackClickable(onClick = onClick)
 
     CompositionLocalProvider(LocalContentColor provides contentColor) {
         if (verticalLayout) {
@@ -612,7 +612,7 @@ fun CockpitPrimaryButton(
                 color = if (enabled) Color.White.copy(alpha = 0.22f) else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f),
                 shape = shape
             )
-            .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
+            .touchFeedbackClickable(enabled = enabled, role = Role.Button, onClick = onClick)
             .padding(resolvedPadding),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally)
@@ -674,7 +674,7 @@ fun CockpitSecondaryButton(
                 .background(bg)
                 .border(if (highlighted) 1.25.dp else tokens.cardBorderWidth, border, shape)
                 .alpha(if (enabled) 1f else 0.48f)
-                .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
+                .touchFeedbackClickable(enabled = enabled, role = Role.Button, onClick = onClick)
                 .padding(resolvedPadding),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
@@ -720,7 +720,7 @@ fun CockpitFilterChip(
                 .clip(shape)
                 .background(bg)
                 .border(if (selected) 1.25.dp else tokens.cardBorderWidth, border, shape)
-                .selectable(selected = selected, onClick = onClick, role = Role.Tab)
+                .touchFeedbackSelectable(selected = selected, onClick = onClick, role = Role.Tab)
                 .padding(horizontal = if (compact) 9.dp else 11.dp, vertical = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(5.dp, Alignment.CenterHorizontally)

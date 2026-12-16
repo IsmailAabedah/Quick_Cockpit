@@ -1,5 +1,7 @@
 package com.example.service
 
+import com.example.QuickCockpitApplication
+
 import android.accessibilityservice.AccessibilityService
 import android.annotation.SuppressLint
 import android.app.Notification
@@ -32,7 +34,6 @@ import android.widget.ImageView
 import android.widget.Toast
 import androidx.core.content.ContextCompat
 import com.example.MainActivity
-import com.example.QuickCockpitApplication
 import com.example.R
 import com.example.media.UsbMediaRepository
 import com.example.data.MaintenanceSchedulePolicy
@@ -648,7 +649,10 @@ class FloatingReturnService : Service() {
             }
         }
 
-        img.setOnClickListener { performBackAction() }
+        img.setOnClickListener {
+            (applicationContext as? QuickCockpitApplication)?.touchFeedbackController?.playClick()
+            performBackAction()
+        }
 
         try {
             windowManager?.addView(img, params)

@@ -1,6 +1,6 @@
 # Quick Cockpit — Project Map
 
-_Baseline inspected from `main` at commit `7057d6719e56c4f2bd1a7edbf7376e2bfd316139` (2026-12-16), after the maintenance-ledger rebuild. This is an orientation map, not a substitute for inspecting current source._
+_Baseline inspected from `main` at commit `5f5a278a748e533aa23bd3aabed084303b2edf12` (2026-12-16), after the launcher-feedback system was merged. This is an orientation map, not a substitute for inspecting current source._
 
 ## 1. Product and runtime profile
 
@@ -40,7 +40,8 @@ QuickCockpitApplication (lazy application-level dependency container)
   ├── repositories / Room database / DataStore / diagnostics
   ├── VehicleDataCoordinator
   ├── MediaSourceCoordinator
-  └── AlertEngine + audio output
+  ├── AlertEngine + Arabic alert/navigation audio output
+  └── CockpitTouchFeedbackController (independent short UI click audio)
 
 CockpitViewModel
   ├── exposes repository/service StateFlows to the UI
@@ -118,6 +119,7 @@ The dashboard route is further divided in `DashboardScreen.kt`; it selects one o
 | `service/` | Android services/receivers, floating return button, accessibility bridge, USB eject guard and lights-exit reminder. |
 | `ui/alerts/` | Conversion of active alert state into localized presentation. |
 | `ui/feedback/` | Typed, transient success/error/warning/info messages for completed user operations; rendered by the root overlay. |
+| `ui/touch/` | Touch acknowledgement policy, SoundPool controller, and interaction-source adapters used by Compose controls. |
 | `ui/components/` | Shared Compose building blocks: top strip, navigation rail, surfaces, gauges, vehicle graphic/viewport, alert center and TPMS history. |
 | `ui/screens/` | Route-level screens and dashboard compositions. |
 | `ui/strings/` | Localized labels and string selection. |
@@ -173,6 +175,16 @@ CanRepository + LogicRepository + McuRepository + SystemStateRepository
 - The host keeps only the latest event (no stale message backlog), suppresses identical rapid repeats, uses a keyed dismissal so an old timer cannot clear a newer event, and preserves the outgoing content for its exit animation.
 - This channel is not the live vehicle-alert channel: CAN/AlertEngine alerts, safety audio, persistent notification history, media transport/volume changes and unacknowledged MCU/Bluetooth commands are not duplicated as operation toasts.
 - Backup creation/restore keeps its detailed progress and result in the backup dialog; do not add a competing transient success/failure message for the same operation.
+
+### Launcher touch feedback
+
+- `QuickCockpitApplication.touchFeedbackController` owns one application-scoped `CockpitTouchFeedbackController`; it loads a short 58ms generated PCM/WAV click into `SoundPool` and plays it with `USAGE_ASSISTANCE_SONIFICATION`.
+- `CockpitRoot` provides `LocalTouchFeedbackController` and refreshes the controller's live policy from `LauncherSettings`, active alerts, reverse state, Bluetooth call phase and screensaver visibility.
+- Foundation clickables/selectables and tap+long-press rows use `touchFeedbackClickable`, `touchFeedbackSelectable` and `touchFeedbackCombinedClickable`. These preserve the theme ripple and add a restrained pressed tint; Material 3 controls receive `rememberTouchFeedbackInteractionSource()` and retain their native pressed indication. Sound is emitted only on `PressInteraction.Release`; cancelled presses (e.g. a drag/scroll or long-press gesture) stay silent.
+- The Android floating Back overlay plays the same acknowledgement only on its short Back tap. The vehicle viewport's intentional tap uses the same controller; its horizontal drag/rotation remains silent.
+- `LauncherSettings.touchFeedbackEnabled` and `touchFeedbackVolumePercent` are persisted in DataStore and the fast cache. They are included automatically in generic settings backup export/restore. The existing appearance category exposes enable/disable, 5% volume steps and a sound-test button.
+- The touch controller does not request audio focus, duck or change `STREAM_MUSIC`, `STREAM_NAVI` or alert stream volumes. It is independent of `ArabicAudioManager`, media transport, CAN and MCU commands. Touch audio is suppressed while reverse is selected, a Bluetooth call is active, the screensaver is visible, or `ArabicAudioManager` reports active priority alert/navigation speech. A persistent alert state alone does not mute clicks after its audio has ended.
+- Continuous sliders, seek/tune controls, and drag/scroll gestures deliberately do not use the touch acknowledgement source. The top-bar factory-exit gesture plays only for its tap path, not the long-press path.
 
 ### Maintenance ledger — source of truth and lifecycle
 

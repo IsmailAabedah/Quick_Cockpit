@@ -1,5 +1,7 @@
 package com.example.ui.screens
 
+import com.example.ui.touch.rememberTouchFeedbackInteractionSource
+
 import com.example.ui.components.CockpitMetricSurface
 
 import androidx.compose.foundation.background
@@ -261,8 +263,8 @@ fun VehicleDetailsScreen(
                             .clip(controlShape)
                             .background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.90f))
                             .border(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.60f), controlShape)
-                            .testTag("reset_camera_btn")
-                    ) {
+                            .testTag("reset_camera_btn"),
+                    interactionSource = rememberTouchFeedbackInteractionSource()) {
                         Icon(
                             imageVector = Icons.Rounded.Refresh,
                             tint = MaterialTheme.colorScheme.onSurface,

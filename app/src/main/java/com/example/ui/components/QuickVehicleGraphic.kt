@@ -36,6 +36,7 @@ import com.example.model.TpmsWheelState
 import com.example.model.VehicleState
 import com.example.ui.theme.CockpitSemanticColors
 import com.example.ui.theme.LocalCockpitSemanticColors
+import com.example.ui.touch.LocalTouchFeedbackController
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.max
@@ -67,6 +68,8 @@ fun QuickVehicleGraphic(
     hintLabel: String? = null,
     onClick: (() -> Unit)? = null
 ) {
+    val touchFeedbackController = LocalTouchFeedbackController.current
+
     val animDuration = when (animationIntensity) {
         AnimationIntensity.OFF -> 0
         AnimationIntensity.SUBTLE -> 220
@@ -123,7 +126,12 @@ fun QuickVehicleGraphic(
                 contentDescription = "Saipa Quick Automatic Full Plus interactive 3D vehicle"
             }
             .pointerInput(onClick) {
-                detectTapGestures(onTap = { onClick?.invoke() })
+                detectTapGestures(onTap = {
+                    if (onClick != null) {
+                        touchFeedbackController?.playClick()
+                        onClick()
+                    }
+                })
             }
             .pointerInput(Unit) {
                 detectHorizontalDragGestures(

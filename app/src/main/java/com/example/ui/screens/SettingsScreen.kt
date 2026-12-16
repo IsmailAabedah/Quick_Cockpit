@@ -1,12 +1,15 @@
 package com.example.ui.screens
 
+import com.example.ui.touch.touchFeedbackClickable
+
+import com.example.ui.touch.rememberTouchFeedbackInteractionSource
+
 import com.example.ui.components.CockpitIconContainer
 
 import com.example.data.backup.BackupUiState
 import com.example.ui.components.CockpitAnimatedContent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -35,6 +38,7 @@ import androidx.compose.material.icons.filled.Navigation
 import androidx.compose.material.icons.filled.NotificationsActive
 import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.TouchApp
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Switch
@@ -69,6 +73,7 @@ import com.example.model.GaugeStyle
 import com.example.model.LauncherSettings
 import com.example.model.ThemePalette
 import com.example.ui.components.CockpitGlassCard
+import com.example.ui.components.CockpitSecondaryButton
 import com.example.ui.components.LocalCockpitMetrics
 import com.example.ui.components.LocalSettingsAccordionController
 import com.example.ui.components.SettingsAccordionController
@@ -151,7 +156,7 @@ fun SettingsScreen(
             SettingsCategoryTab(
                 title = sStrings.settingsDisplayAppearance,
                 icon = Icons.Filled.Palette,
-                keywords = "سمة ثيم لون تخطيط عداد نهاري ليلي سكون توقف شاشة سطوع شريط علوي خط ترحيب قيادة وضع القيادة welcome startup drive driving mode theme layout palette day night auto gauge screensaver brightness dim topbar font"
+                keywords = "سمة ثيم لون تخطيط عداد نهاري ليلي سكون توقف شاشة سطوع شريط علوي خط ترحيب قيادة وضع القيادة لمس ضغط نقرة صوت النقر touch feedback click sound volume welcome startup drive driving mode theme layout palette day night auto gauge screensaver brightness dim topbar font"
             ),
             SettingsCategoryTab(
                 title = when (settings.language) {
@@ -205,6 +210,7 @@ fun SettingsScreen(
             SettingsSearchTarget(label("سطوع الشاشة", "Screen brightness", "روشنایی صفحه"), 0, "display-brightness", "السطوع التعتيم استعادة الشاشة screen dim brightness"),
             SettingsSearchTarget(label("ساعة التوقف", "Screensaver", "محافظ صفحه"), 0, "display-screensaver", "شاشة التوقف الخمول مدة التصميم ساعة idle clock"),
             SettingsSearchTarget(label("الشريط العلوي", "Top status bar", "نوار وضعیت بالا"), 0, "display-topbar", "الساعة واي فاي بلوتوث USB عناصر الشريط status bar"),
+            SettingsSearchTarget(label("استجابة اللمس", "Touch feedback", "بازخورد لمس"), 0, "touch-feedback", "صوت النقر الضغط اللمس تفاعل الأزرار touch click sound volume"),
             SettingsSearchTarget(label("الطقس والمدينة", "Weather and city", "آب‌وهوا و شهر"), 0, "display-weather", "الطقس المدينة تحديث الطقس موقع السيارة GPS مدينة ثابتة بغداد الرياض دبي القاهرة طهران مسقط weather city temperature vehicle GPS fixed city coordinates"),
             SettingsSearchTarget(label("مصدر الوسائط", "Media source", "منبع رسانه"), 1, "media-source", "راديو USB بلوتوث AUX الافتراضي active source"),
             SettingsSearchTarget(label("الصوت والنطق العربي", "Arabic voice engine", "صدای عربی"), 2, "alert-voice-engine", "النطق الصوت سرعة الصوت مستوى الصوت تحية بدء التشغيل voice tts volume"),
@@ -306,8 +312,8 @@ fun SettingsScreen(
             if (searchQuery.isNotEmpty()) {
                 IconButton(
                     onClick = { searchQuery = "" },
-                    modifier = Modifier.size(28.dp)
-                ) {
+                    modifier = Modifier.size(28.dp),
+                interactionSource = rememberTouchFeedbackInteractionSource()) {
                     Icon(
                         imageVector = Icons.Filled.Close,
                         contentDescription = strings.cancel,
@@ -347,7 +353,7 @@ fun SettingsScreen(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .clip(MaterialTheme.shapes.extraSmall)
-                                .clickable {
+                                .touchFeedbackClickable {
                                     expandedSectionsByCategory[target.category] = target.sectionKey
                                     if (target.category == selectedCategory) {
                                         expandedSectionKeyState.value = target.sectionKey
@@ -404,7 +410,7 @@ fun SettingsScreen(
                                 else MaterialTheme.colorScheme.outlineVariant.copy(alpha = tokens.controlIdleBorderAlpha),
                                 controlShape
                             )
-                            .clickable { selectedCategory = idx; searchQuery = "" }
+                            .touchFeedbackClickable { selectedCategory = idx; searchQuery = "" }
                             .padding(horizontal = 10.dp, vertical = 5.dp)
                             .testTag("settings_cat_$idx"),
                         verticalAlignment = Alignment.CenterVertically,
@@ -469,7 +475,7 @@ fun SettingsScreen(
                                     color = if (active) primary.copy(alpha = tokens.controlSelectedBorderAlpha) else inactiveBorder,
                                     shape = controlShape
                                 )
-                                .clickable { selectedCategory = idx; searchQuery = "" }
+                                .touchFeedbackClickable { selectedCategory = idx; searchQuery = "" }
                                 .padding(horizontal = 8.dp, vertical = if (compact) 6.dp else 8.dp)
                                 .testTag("settings_cat_$idx"),
                             verticalAlignment = Alignment.CenterVertically,
@@ -561,6 +567,112 @@ fun SettingsScreen(
                                 onRestoreBrightness = onRestoreBrightness,
                                 onScreenOff = onScreenOff
                             )
+                            SettingsSectionBlock(
+                                title = when (settings.language) {
+                                    AppLanguage.AR -> "استجابة اللمس"
+                                    AppLanguage.EN -> "Touch feedback"
+                                    AppLanguage.FA -> "بازخورد لمس"
+                                },
+                                icon = Icons.Filled.TouchApp,
+                                sectionKey = "touch-feedback"
+                            ) {
+                                Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.SpaceBetween
+                                    ) {
+                                        Column(modifier = Modifier.weight(1f)) {
+                                            Text(
+                                                when (settings.language) {
+                                                    AppLanguage.AR -> "صوت النقر"
+                                                    AppLanguage.EN -> "Button click sound"
+                                                    AppLanguage.FA -> "صدای کلیک دکمه"
+                                                },
+                                                style = MaterialTheme.typography.bodyMedium,
+                                                fontWeight = FontWeight.SemiBold
+                                            )
+                                            Text(
+                                                when (settings.language) {
+                                                    AppLanguage.AR -> "تأكيد صوتي خافت عند اكتمال الضغط"
+                                                    AppLanguage.EN -> "A soft sound when a button press is completed"
+                                                    AppLanguage.FA -> "صدای ملایم هنگام تکمیل لمس دکمه"
+                                                },
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                            )
+                                        }
+                                        Switch(
+                                            checked = settings.touchFeedbackEnabled,
+                                            onCheckedChange = { enabled ->
+                                                onUpdateSettings { it.copy(touchFeedbackEnabled = enabled) }
+                                            },
+                                            modifier = Modifier.testTag("touch_feedback_enabled"),
+                                        interactionSource = rememberTouchFeedbackInteractionSource())
+                                    }
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                    ) {
+                                        Text(
+                                            when (settings.language) {
+                                                AppLanguage.AR -> "مستوى الصوت"
+                                                AppLanguage.EN -> "Sound level"
+                                                AppLanguage.FA -> "میزان صدا"
+                                            },
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            modifier = Modifier.weight(1f)
+                                        )
+                                        CockpitSecondaryButton(
+                                            onClick = {
+                                                onUpdateSettings {
+                                                    it.copy(touchFeedbackVolumePercent = (it.touchFeedbackVolumePercent - 5).coerceAtLeast(0))
+                                                }
+                                            },
+                                            enabled = settings.touchFeedbackEnabled && settings.touchFeedbackVolumePercent > 0,
+                                            modifier = Modifier.size(34.dp).testTag("touch_feedback_volume_down")
+                                        ) {
+                                            Text("−", style = MaterialTheme.typography.titleMedium)
+                                        }
+                                        Text(
+                                            "${settings.touchFeedbackVolumePercent}%",
+                                            style = MaterialTheme.typography.labelLarge,
+                                            fontWeight = FontWeight.Bold,
+                                            modifier = Modifier.width(42.dp),
+                                            textAlign = androidx.compose.ui.text.style.TextAlign.Center
+                                        )
+                                        CockpitSecondaryButton(
+                                            onClick = {
+                                                onUpdateSettings {
+                                                    it.copy(touchFeedbackVolumePercent = (it.touchFeedbackVolumePercent + 5).coerceAtMost(100))
+                                                }
+                                            },
+                                            enabled = settings.touchFeedbackEnabled && settings.touchFeedbackVolumePercent < 100,
+                                            modifier = Modifier.size(34.dp).testTag("touch_feedback_volume_up")
+                                        ) {
+                                            Text("+", style = MaterialTheme.typography.titleMedium)
+                                        }
+                                    }
+                                    CockpitSecondaryButton(
+                                        onClick = {},
+                                        enabled = settings.touchFeedbackEnabled && settings.touchFeedbackVolumePercent > 0,
+                                        modifier = Modifier.fillMaxWidth().height(36.dp).testTag("touch_feedback_test")
+                                    ) {
+                                        Icon(Icons.Filled.TouchApp, contentDescription = null, modifier = Modifier.size(16.dp))
+                                        Text(
+                                            when (settings.language) {
+                                                AppLanguage.AR -> "اختبار صوت النقر"
+                                                AppLanguage.EN -> "Test click sound"
+                                                AppLanguage.FA -> "آزمایش صدای کلیک"
+                                            },
+                                            style = MaterialTheme.typography.labelMedium,
+                                            fontWeight = FontWeight.SemiBold
+                                        )
+                                    }
+                                }
+                            }
                         }
                         1 -> MediaPreferencesSection(
                             settings = settings,
@@ -738,8 +850,8 @@ private fun HomeCockpitCustomizationCard(
                             }
                         },
                         enabled = key != "speed" && enabled && index > 0,
-                        modifier = Modifier.size(28.dp)
-                    ) {
+                        modifier = Modifier.size(28.dp),
+                    interactionSource = rememberTouchFeedbackInteractionSource()) {
                         Text(
                             text = "↑",
                             style = MaterialTheme.typography.titleMedium,
@@ -757,8 +869,8 @@ private fun HomeCockpitCustomizationCard(
                             }
                         },
                         enabled = key != "speed" && enabled && index >= 0 && index < activeOrder.lastIndex,
-                        modifier = Modifier.size(28.dp)
-                    ) {
+                        modifier = Modifier.size(28.dp),
+                    interactionSource = rememberTouchFeedbackInteractionSource()) {
                         Text(
                             text = "↓",
                             style = MaterialTheme.typography.titleMedium,
@@ -774,8 +886,8 @@ private fun HomeCockpitCustomizationCard(
                             if (!checked) mutable.remove(key)
                             onUpdateSettings { it.copy(homeModuleOrder = mutable.joinToString(",")) }
                         },
-                        modifier = Modifier.size(44.dp, 30.dp)
-                    )
+                        modifier = Modifier.size(44.dp, 30.dp),
+                    interactionSource = rememberTouchFeedbackInteractionSource())
                 }
             }
     }
@@ -801,7 +913,7 @@ private fun HomeCockpitOption(
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f)
         )
-        Switch(checked = checked, onCheckedChange = onCheckedChange)
+        Switch(checked = checked, onCheckedChange = onCheckedChange, interactionSource = rememberTouchFeedbackInteractionSource())
     }
 }
 

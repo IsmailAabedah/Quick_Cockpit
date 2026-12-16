@@ -1,10 +1,10 @@
 package com.example.ui.screens
 
+import com.example.ui.touch.touchFeedbackClickable
 import android.graphics.Bitmap
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -572,7 +572,7 @@ private fun SpeedHomeTile(
                 modifier = Modifier
                     .weight(1f)
                     .fillMaxWidth()
-                    .clickable { onNavigate(CockpitRoute.VEHICLE_DETAILS) }
+                    .touchFeedbackClickable { onNavigate(CockpitRoute.VEHICLE_DETAILS) }
                     // Balance the dial between the section header and the gearbox labels.
                     // The gauge canvas adds 2 dp on each edge; the gearbox surface adds
                     // 4 dp above its labels, so a 4 dp top inset equalizes both clearances.
@@ -631,7 +631,7 @@ private fun VehicleHomeTile(
                 modifier = Modifier
                     .fillMaxWidth()
                     .clip(MaterialTheme.shapes.extraSmall)
-                    .clickable { onNavigate(CockpitRoute.VEHICLE_DETAILS) }
+                    .touchFeedbackClickable { onNavigate(CockpitRoute.VEHICLE_DETAILS) }
             ) {
                 CockpitSectionHeader(
                     title = when (settings.language) {
@@ -699,7 +699,7 @@ private fun NavigationHomeTile(
     }
     CockpitGlassCard(
         modifier = modifier
-            .clickable { onLaunchNav() }
+            .touchFeedbackClickable { onLaunchNav() }
             .testTag("dashboard_nav_tile"),
         accentColor = MaterialTheme.colorScheme.secondary,
         contentPadding = 9.dp
@@ -781,7 +781,7 @@ private fun NavigationHomeTile(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.clickable { onNavigate(CockpitRoute.NAVIGATION) }
+                modifier = Modifier.touchFeedbackClickable { onNavigate(CockpitRoute.NAVIGATION) }
             )
         }
     }
@@ -836,7 +836,7 @@ private fun SensorsHomeTile(
 
     CockpitGlassCard(
         modifier = modifier
-            .clickable { onNavigate(CockpitRoute.VEHICLE_DETAILS) }
+            .touchFeedbackClickable { onNavigate(CockpitRoute.VEHICLE_DETAILS) }
             .testTag("dashboard_sensors_tile"),
         contentPadding = 9.dp
     ) {
@@ -944,7 +944,7 @@ private fun TripHomeTile(
     val tripTimeValue = NumeralFormatter.formatDuration(currentTripElapsedSeconds(trip), settings.numeralStyle)
     CockpitGlassCard(
         modifier = modifier
-            .clickable { onNavigate(CockpitRoute.TRIP_MAINTENANCE) }
+            .touchFeedbackClickable { onNavigate(CockpitRoute.TRIP_MAINTENANCE) }
             .testTag("dashboard_trip_tile"),
         accentColor = MaterialTheme.colorScheme.secondary,
         contentPadding = 9.dp
@@ -1137,7 +1137,7 @@ private fun NavigationTripHomeTile(
                                 .height(if (compact) 40.dp else 44.dp)
                                 .clip(if (profile == CockpitDesignProfile.MIDNIGHT_LUXURY) MaterialTheme.shapes.small else MaterialTheme.shapes.extraSmall)
                                 .background(navigationSurface)
-                                .clickable { onLaunchNav() }
+                                .touchFeedbackClickable { onLaunchNav() }
                                 .padding(horizontal = if (profile == CockpitDesignProfile.OBSIDIAN_SPORT) 4.dp else 6.dp)
                                 .testTag("dashboard_nav_launch_row"),
                             verticalAlignment = Alignment.CenterVertically,
@@ -1205,7 +1205,7 @@ private fun NavigationTripHomeTile(
                                     .clip(navigationSettingsShape)
                                     .background(MaterialTheme.colorScheme.surfaceContainerHigh)
                                     .border(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.64f), navigationSettingsShape)
-                                    .clickable { onNavigate(CockpitRoute.NAVIGATION) }
+                                    .touchFeedbackClickable { onNavigate(CockpitRoute.NAVIGATION) }
                                     .testTag("dashboard_nav_settings_button"),
                                 contentAlignment = Alignment.Center
                             ) {
@@ -1388,7 +1388,7 @@ private fun UltraCompactNavigationTripContent(
                     .height(32.dp)
                     .clip(MaterialTheme.shapes.small)
                     .background(navigationSurface)
-                    .clickable { onLaunchNav() }
+                    .touchFeedbackClickable { onLaunchNav() }
                     .padding(horizontal = 4.dp)
                     .testTag("dashboard_nav_launch_row"),
                 verticalAlignment = Alignment.CenterVertically,
@@ -1453,7 +1453,7 @@ private fun UltraCompactNavigationTripContent(
                             MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.64f),
                             navigationSettingsShape
                         )
-                        .clickable { onNavigate(CockpitRoute.NAVIGATION) }
+                        .touchFeedbackClickable { onNavigate(CockpitRoute.NAVIGATION) }
                         .testTag("dashboard_nav_settings_button"),
                     contentAlignment = Alignment.Center
                 ) {

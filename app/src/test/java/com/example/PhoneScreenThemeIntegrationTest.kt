@@ -22,6 +22,7 @@ import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.unit.dp
 import com.example.media.PhoneDataStatus
 import com.example.media.PhoneFavorite
@@ -142,7 +143,11 @@ class PhoneScreenThemeIntegrationTest {
             composeTestRule.waitForIdle()
 
             composeTestRule.onNodeWithTag("phone_favorite_name").performTextInput("Test Contact")
+            composeTestRule.onNodeWithTag("phone_favorite_dialog").assertIsDisplayed()
+            composeTestRule.onNodeWithTag("phone_favorite_name").assertTextContains("Test Contact")
             composeTestRule.onNodeWithTag("phone_favorite_number").performTextInput("09123456789")
+            composeTestRule.onNodeWithTag("phone_favorite_dialog").assertIsDisplayed()
+            composeTestRule.onNodeWithTag("phone_favorite_number").assertTextContains("09123456789")
             composeTestRule.onNodeWithTag("phone_favorite_add").performClick()
             composeTestRule.waitForIdle()
 

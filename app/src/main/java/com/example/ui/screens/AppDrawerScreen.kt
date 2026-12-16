@@ -33,6 +33,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -96,7 +97,7 @@ fun AppDrawerScreen(
             (widestLabelPx.toDp() + 36.dp).coerceAtLeast(72.dp)
         }
     }
-    var search by remember { mutableStateOf("") }
+    var search by rememberSaveable { mutableStateOf("") }
     var isGrid by remember { mutableStateOf(true) }
     var selectedFilter by remember(defaultStartTab) {
         mutableStateOf(

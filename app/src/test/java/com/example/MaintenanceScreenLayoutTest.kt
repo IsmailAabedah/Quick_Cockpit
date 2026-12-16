@@ -6,6 +6,8 @@ import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.hasTestTag
 import org.junit.Assert.assertTrue
@@ -90,6 +92,29 @@ class MaintenanceScreenLayoutTest {
         composeTestRule.onNodeWithTag("maintenance_service_interval_days").assertIsDisplayed()
         composeTestRule.onNodeWithTag("maintenance_service_workshop").assertIsDisplayed()
         composeTestRule.onNodeWithTag("maintenance_service_notes").assertIsDisplayed()
+    }
+
+    @Test
+    fun maintenanceServiceFormStaysOpenAndRetainsInputAfterTextEntry() {
+        openMaintenanceTab()
+
+        composeTestRule.onNodeWithTag("maintenance_content_list")
+            .performScrollToNode(hasTestTag("maintenance_record_1"))
+        composeTestRule.onNodeWithTag("maintenance_record_1").performClick()
+        composeTestRule.waitForIdle()
+
+        composeTestRule.onNodeWithTag("maintenance_service_workshop")
+            .performTextInput("Test Workshop")
+        composeTestRule.onNodeWithTag("maintenance_form_dialog").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("maintenance_service_workshop")
+            .assertIsDisplayed()
+            .assertTextContains("Test Workshop")
+
+        composeTestRule.onNodeWithTag("maintenance_service_notes")
+            .performTextInput("Oil and filter")
+        composeTestRule.onNodeWithTag("maintenance_form_dialog").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("maintenance_service_notes")
+            .assertTextContains("Oil and filter")
     }
 
     @Test

@@ -7,6 +7,8 @@ import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.performScrollTo
 import androidx.lifecycle.ViewModelProvider
 import com.example.model.AppLanguage
@@ -40,6 +42,23 @@ class TripMaintenanceThemeIntegrationTest {
         "maintenance_schedule_header",
         "trip_tpms_history_card"
     )
+
+    @Test
+    fun fuelEntryInlineFormRetainsInputAfterTextEntry() {
+        composeTestRule.onNodeWithTag("nav_trip").performClick()
+        composeTestRule.waitUntil(timeoutMillis = 10_000L) {
+            composeTestRule.onAllNodesWithTag("tab_fuel").fetchSemanticsNodes().isNotEmpty()
+        }
+        composeTestRule.onNodeWithTag("tab_fuel").performClick()
+        composeTestRule.waitUntil(timeoutMillis = 10_000L) {
+            composeTestRule.onAllNodesWithTag("open_fuel_entry_form").fetchSemanticsNodes().isNotEmpty()
+        }
+        composeTestRule.onNodeWithTag("open_fuel_entry_form").performClick()
+        composeTestRule.onNodeWithTag("fuel_entry_liters").performTextInput("12.5")
+        composeTestRule.onNodeWithTag("fuel_entry_liters").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("fuel_entry_liters").assertTextContains("12.5")
+        composeTestRule.onNodeWithTag("save_fuel_log_btn").assertIsDisplayed()
+    }
 
     @Test
     fun tripFuelMaintenanceAndTpmsSurfacesRenderAcrossAllThemes() {

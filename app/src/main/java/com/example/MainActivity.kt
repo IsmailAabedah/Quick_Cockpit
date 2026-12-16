@@ -27,7 +27,6 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -664,7 +663,6 @@ fun CockpitRoot(viewModel: CockpitViewModel) {
                                     onUpdateFavorite = { id, n, p -> viewModel.updatePhoneFavorite(id, n, p) },
                                     onDeleteFavorite = { viewModel.deletePhoneFavorite(it) },
                                     onRefreshPhoneData = { viewModel.refreshPhoneData() },
-                                    modifier = Modifier.imePadding()
                                 )
 
                                 CockpitRoute.SETTINGS -> SettingsScreen(

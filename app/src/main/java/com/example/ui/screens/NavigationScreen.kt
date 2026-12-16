@@ -4,6 +4,7 @@ import com.example.ui.touch.rememberTouchFeedbackInteractionSource
 
 import com.example.ui.touch.touchFeedbackClickable
 import com.example.ui.components.CockpitMetricSurface
+import com.example.ui.components.CockpitImeAwareDialog
 
 import android.graphics.Bitmap
 import androidx.compose.foundation.Image
@@ -22,6 +23,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.CircleShape
@@ -53,6 +55,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -162,66 +165,96 @@ fun NavigationScreen(
     }
 
     if (showSaveDialog) {
-        AlertDialog(
+        CockpitImeAwareDialog(
             onDismissRequest = {
                 showSaveDialog = false
                 saveError = ""
-            },
-            title = { Text(ui.saveCurrentPlace, fontWeight = FontWeight.Bold) },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(locationText, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    OutlinedTextField(
-                        value = newPlaceName,
-                        onValueChange = {
-                            newPlaceName = it.take(36)
-                            saveError = ""
-                        },
-                        label = { Text(ui.placeName) },
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                    if (saveError.isNotBlank()) {
-                        Text(saveError, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+            }
+        ) {
+            val dialogMaxHeight = (maxHeight - 16.dp).coerceAtLeast(1.dp)
+            Surface(
+                modifier = Modifier
+                    .fillMaxWidth(0.90f)
+                    .widthIn(max = 460.dp)
+                    .heightIn(max = dialogMaxHeight)
+                    .testTag("nav_save_place_dialog"),
+                shape = MaterialTheme.shapes.extraLarge,
+                color = MaterialTheme.colorScheme.surface,
+                tonalElevation = 8.dp,
+                shadowElevation = 14.dp
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(max = dialogMaxHeight)
+                        .padding(20.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Text(ui.saveCurrentPlace, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .weight(1f)
+                            .verticalScroll(rememberScrollState()),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Text(locationText, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        OutlinedTextField(
+                            value = newPlaceName,
+                            onValueChange = {
+                                newPlaceName = it.take(36)
+                                saveError = ""
+                            },
+                            label = { Text(ui.placeName) },
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth().testTag("nav_save_place_name")
+                        )
+                        if (saveError.isNotBlank()) {
+                            Text(saveError, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                        }
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.End,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        TextButton(
+                            onClick = {
+                                showSaveDialog = false
+                                saveError = ""
+                            },
+                            modifier = Modifier.testTag("nav_save_place_cancel"),
+                            interactionSource = rememberTouchFeedbackInteractionSource()
+                        ) { Text(ui.cancelAction) }
+                        TextButton(
+                            enabled = newPlaceName.isNotBlank() && locationReady,
+                            onClick = {
+                                val lat = connectivity.gpsLatitude
+                                val lon = connectivity.gpsLongitude
+                                if (lat != null && lon != null) {
+                                    val saved = onSaveCurrentDestination(newPlaceName.trim(), lat, lon)
+                                    if (saved) {
+                                        newPlaceName = ""
+                                        saveError = ""
+                                        showSaveDialog = false
+                                    } else {
+                                        saveError = when {
+                                            savedDestinations.size >= 16 -> ui.placeLimitReached
+                                            savedDestinations.any {
+                                                kotlin.math.abs(it.latitude - lat) < 0.00008 &&
+                                                    kotlin.math.abs(it.longitude - lon) < 0.00008
+                                            } -> ui.placeAlreadySaved
+                                            else -> ui.positionUnavailable
+                                        }
+                                    }
+                                } else saveError = ui.positionUnavailable
+                            },
+                            interactionSource = rememberTouchFeedbackInteractionSource()
+                        ) { Text(ui.saveAction) }
                     }
                 }
-            },
-            confirmButton = {
-                TextButton(
-                    enabled = newPlaceName.isNotBlank() && locationReady,
-                    onClick = {
-                        val lat = connectivity.gpsLatitude
-                        val lon = connectivity.gpsLongitude
-                        if (lat != null && lon != null) {
-                            val saved = onSaveCurrentDestination(newPlaceName.trim(), lat, lon)
-                            if (saved) {
-                                newPlaceName = ""
-                                saveError = ""
-                                showSaveDialog = false
-                            } else {
-                                saveError = when {
-                                    savedDestinations.size >= 16 -> ui.placeLimitReached
-                                    savedDestinations.any {
-                                        kotlin.math.abs(it.latitude - lat) < 0.00008 &&
-                                            kotlin.math.abs(it.longitude - lon) < 0.00008
-                                    } -> ui.placeAlreadySaved
-                                    else -> ui.positionUnavailable
-                                }
-                            }
-                        } else {
-                            saveError = ui.positionUnavailable
-                        }
-                    },
-                interactionSource = rememberTouchFeedbackInteractionSource()) { Text(ui.saveAction) }
-            },
-            dismissButton = {
-                TextButton(onClick = {
-                    showSaveDialog = false
-                    saveError = ""
-                }, interactionSource = rememberTouchFeedbackInteractionSource()) { Text(ui.cancelAction) }
-            },
-            containerColor = MaterialTheme.colorScheme.surface
-        )
+            }
+        }
     }
 
     Row(

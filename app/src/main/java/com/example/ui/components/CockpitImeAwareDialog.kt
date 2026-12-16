@@ -1,26 +1,23 @@
 package com.example.ui.components
 
-import android.view.WindowManager
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.BoxWithConstraintsScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.SideEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
-import androidx.compose.ui.window.DialogWindowProvider
 
 /**
  * Full-window dialog host for text-entry forms on short landscape displays.
  *
- * Dialog windows do not reliably inherit the activity's soft-input resize policy on older
- * Android builds. Set it on the dialog window itself, then measure the content in the area
- * remaining above the IME. Callers should cap their surface to [maxHeight] and make long
- * form content scrollable rather than forcing the dialog beyond the visible viewport.
+ * A full-width dialog must disable decor fitting so its window delivers IME insets to Compose.
+ * [DialogProperties] then selects the platform-compatible soft-input mode (adjustResize on
+ * Android R and below, adjustNothing on Android S and above). Do not override that mode manually:
+ * doing so conflicts with Compose's inset handling. Callers should cap their surface to [maxHeight]
+ * and keep long form content scrollable.
  */
 @Composable
 fun CockpitImeAwareDialog(
@@ -29,13 +26,11 @@ fun CockpitImeAwareDialog(
 ) {
     Dialog(
         onDismissRequest = onDismissRequest,
-        properties = DialogProperties(usePlatformDefaultWidth = false)
+        properties = DialogProperties(
+            usePlatformDefaultWidth = false,
+            decorFitsSystemWindows = false
+        )
     ) {
-        val dialogWindow = (LocalView.current.parent as? DialogWindowProvider)?.window
-        SideEffect {
-            dialogWindow?.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
-        }
-
         BoxWithConstraints(
             modifier = Modifier.fillMaxSize().imePadding(),
             contentAlignment = Alignment.Center,

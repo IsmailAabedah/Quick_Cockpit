@@ -204,6 +204,14 @@ CanRepository + LogicRepository + McuRepository + SystemStateRepository
 
 Room is created by `AppDatabase`; feature repositories own their queries and policies. Settings use `SettingsRepository` / DataStore. Backup code is isolated under `data/backup/` and is coordinated with maintenance/notification repositories. A screen should not bypass its owning repository with ad hoc persistence.
 
+## Text input, dialogs and software-keyboard resizing
+
+- The Activity window owns the existing `adjustResize` policy. Avoid adding a second page-wide `imePadding()` to a screen under that policy; keep IME inset handling at the correct window boundary.
+- `ui/components/CockpitImeAwareDialog.kt` provides the shared host for standalone Compose dialog windows. It applies `SOFT_INPUT_ADJUST_RESIZE` to the dialog window and exposes the visible height after IME insets so surfaces can remain inside the compact viewport.
+- `MaintenanceFormDialog` is the shared path for maintenance schedule creation/editing and service-log add/edit. Its form body scrolls independently while the dialog's confirm/cancel actions remain available. `PhoneScreen` uses the same host for favorite add/edit, and `NavigationScreen` uses it when saving a destination.
+- Fuel entry is inline in `FuelLogTab` and already owns a vertically scrollable form region; retain that structure instead of placing a second dialog around it. Phone contacts/call-history search, navigation search, Settings search and App Drawer search remain inline page fields; their query state is saveable.
+- A green Compose/Robolectric text-entry test proves that the form remains composed and retains its values. It does not prove physical keyboard geometry or vendor IME behavior on the Android 7.1.2 head unit; that still needs device verification.
+
 ## 7. UI design and responsive system
 
 - The code exposes exactly four cockpit design profiles: Midnight Luxury, Obsidian Sport, Champagne Titanium and Daylight Silver.

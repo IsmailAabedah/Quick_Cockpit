@@ -65,7 +65,20 @@ class CockpitTouchFeedbackController(
     private val onFailure: (String) -> Unit = {}
 ) {
     private val appContext = context.applicationContext
-    private val soundPool: SoundPool
+    // Touch audio is optional: a missing/broken system audio service must never prevent
+    // the launcher itself from starting or responding to user input.
+    private val soundPool: SoundPool? = runCatching {
+        val audioAttributes = AudioAttributes.Builder()
+            .setUsage(AudioAttributes.USAGE_ASSISTANCE_SONIFICATION)
+            .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+            .build()
+        SoundPool.Builder()
+            .setMaxStreams(1)
+            .setAudioAttributes(audioAttributes)
+            .build()
+    }.onFailure {
+        reportFailure("Unable to initialize touch feedback audio: ${it.message}")
+    }.getOrNull()
 
     @Volatile private var soundId: Int = 0
     @Volatile private var loadedSoundId: Int = 0
@@ -75,31 +88,34 @@ class CockpitTouchFeedbackController(
     @Volatile private var lastPlaybackAtMs: Long = 0L
 
     init {
-        val audioAttributes = AudioAttributes.Builder()
-            .setUsage(AudioAttributes.USAGE_ASSISTANCE_SONIFICATION)
-            .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
-            .build()
-        soundPool = SoundPool.Builder()
-            .setMaxStreams(1)
-            .setAudioAttributes(audioAttributes)
-            .build()
-        soundPool.setOnLoadCompleteListener { _, sampleId, status ->
-            if (status == 0) {
-                loadedSoundId = sampleId
-            } else {
-                reportFailure("Unable to load the touch feedback sound (status=$status)")
+        val pool = soundPool
+        if (pool != null) {
+            runCatching {
+                pool.setOnLoadCompleteListener { _, sampleId, status ->
+                    if (status == 0) {
+                        loadedSoundId = sampleId
+                    } else {
+                        reportFailure("Unable to load the touch feedback sound (status=$status)")
+                    }
+                }
+            }.onFailure {
+                reportFailure("Unable to prepare the touch feedback audio listener: ${it.message}")
             }
-        }
 
-        scope.launch(Dispatchers.IO) {
-            val waveform = runCatching { createWaveformFile(appContext.cacheDir) }
-                .onFailure { reportFailure("Unable to prepare the touch feedback sound: ${it.message}") }
-                .getOrNull()
-            if (waveform != null) {
-                withContext(Dispatchers.Main.immediate) {
-                    soundId = runCatching { soundPool.load(waveform.absolutePath, 1) }
-                        .onFailure { reportFailure("Unable to load the touch feedback sound: ${it.message}") }
-                        .getOrDefault(0)
+            scope.launch(Dispatchers.IO) {
+                val waveform = runCatching { createWaveformFile(appContext.cacheDir) }
+                    .onFailure { reportFailure("Unable to prepare the touch feedback sound: ${it.message}") }
+                    .getOrNull()
+                if (waveform != null) {
+                    withContext(Dispatchers.Main.immediate) {
+                        val loadedId = runCatching { pool.load(waveform.absolutePath, 1) }
+                            .onFailure { reportFailure("Unable to load the touch feedback sound: ${it.message}") }
+                            .getOrDefault(0)
+                        soundId = loadedId
+                        if (loadedId == 0) {
+                            reportFailure("Touch feedback sound loading returned no sample ID")
+                        }
+                    }
                 }
             }
         }
@@ -131,12 +147,13 @@ class CockpitTouchFeedbackController(
             )
         ) return
 
+        val pool = soundPool ?: return
         val currentSoundId = soundId
         if (currentSoundId == 0 || loadedSoundId != currentSoundId) return
 
         val volume = volumePercent.coerceIn(0, 100) / 100f
         val streamId = runCatching {
-            soundPool.play(currentSoundId, volume, volume, 1, 0, 1f)
+            pool.play(currentSoundId, volume, volume, 1, 0, 1f)
         }.onFailure {
             reportFailure("Unable to play the touch feedback sound: ${it.message}")
         }.getOrDefault(0)

@@ -515,8 +515,8 @@ fun CockpitSwitchRow(
             onCheckedChange = onCheckedChange,
             colors = switchColors,
             enabled = enabled,
-            modifier = swMod
-        , interactionSource = rememberTouchFeedbackInteractionSource())
+            modifier = swMod,
+        interactionSource = rememberTouchFeedbackInteractionSource())
     }
 }
 
@@ -551,8 +551,8 @@ fun CockpitContrastOutlinedButton(
         border = androidx.compose.foundation.BorderStroke(
             width = tokens.cardBorderWidth,
             color = if (enabled) rimColor else rimColor.copy(alpha = 0.45f)
-        )
-    , interactionSource = rememberTouchFeedbackInteractionSource()) {
+        ),
+    interactionSource = rememberTouchFeedbackInteractionSource()) {
         if (icon != null) {
             Icon(icon, contentDescription = null, modifier = Modifier.size(16.dp))
             Spacer(Modifier.width(5.dp))

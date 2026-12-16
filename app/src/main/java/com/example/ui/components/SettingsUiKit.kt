@@ -3,6 +3,7 @@ package com.example.ui.components
 import com.example.ui.touch.touchFeedbackClickable
 import com.example.ui.touch.touchFeedbackSelectable
 import com.example.ui.touch.rememberTouchFeedbackInteractionSource
+import com.example.ui.touch.rememberTouchFeedbackCheckedChange
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.Canvas
@@ -514,11 +515,10 @@ fun CockpitSwitchRow(
         val swMod = if (switchTestTag != null) Modifier.testTag(switchTestTag) else Modifier
         Switch(
             checked = checked,
-            onCheckedChange = onCheckedChange,
+            onCheckedChange = rememberTouchFeedbackCheckedChange(onCheckedChange),
             colors = switchColors,
             enabled = enabled,
-            modifier = swMod,
-            interactionSource = rememberTouchFeedbackInteractionSource()
+            modifier = swMod
         )
     }
 }

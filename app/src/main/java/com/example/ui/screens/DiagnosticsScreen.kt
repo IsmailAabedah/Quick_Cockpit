@@ -1,6 +1,7 @@
 package com.example.ui.screens
 
 import com.example.ui.touch.rememberTouchFeedbackInteractionSource
+import com.example.ui.touch.rememberTouchFeedbackCheckedChange
 
 import android.content.Intent
 import androidx.compose.foundation.background
@@ -197,9 +198,9 @@ fun DiagnosticsScreen(
                                     )
                                     Switch(
                                         checked = settings.invertSeatbeltPolarity,
-                                        onCheckedChange = onToggleInvertSeatbelt,
-                                        modifier = Modifier.testTag("diag_seatbelt_invert_switch"),
-                                    interactionSource = rememberTouchFeedbackInteractionSource())
+                                        onCheckedChange = rememberTouchFeedbackCheckedChange(onToggleInvertSeatbelt),
+                                        modifier = Modifier.testTag("diag_seatbelt_invert_switch")
+                                    )
                                 }
                             }
                         }
@@ -605,9 +606,9 @@ private fun SimulationModeToolbar(
 
             Switch(
                 checked = enabled,
-                onCheckedChange = onEnabledChange,
-                modifier = Modifier.testTag("diag_sim_switch"),
-            interactionSource = rememberTouchFeedbackInteractionSource())
+                onCheckedChange = rememberTouchFeedbackCheckedChange(onEnabledChange),
+                modifier = Modifier.testTag("diag_sim_switch")
+            )
         }
     }
 }

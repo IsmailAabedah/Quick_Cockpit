@@ -283,6 +283,24 @@ fun rememberTouchFeedbackInteractionSource(): MutableInteractionSource {
 }
 
 /**
+ * Preserves Material's native Switch interaction source and invokes the setting callback
+ * before scheduling its acknowledgement. This avoids wrapping the Switch's press/release
+ * pipeline, which must remain responsible for its own toggle semantics.
+ */
+@Composable
+fun rememberTouchFeedbackCheckedChange(
+    onCheckedChange: (Boolean) -> Unit
+): (Boolean) -> Unit {
+    val controller = LocalTouchFeedbackController.current
+    return remember(controller, onCheckedChange) {
+        { checked: Boolean ->
+            onCheckedChange(checked)
+            controller?.playClick()
+        }
+    }
+}
+
+/**
  * A sound-enabled equivalent of Modifier.clickable. It preserves the default theme ripple,
  * and a cancelled press (for example, a scroll gesture) produces no sound.
  */

@@ -1,6 +1,7 @@
 package com.example.ui.screens
 
 import com.example.ui.touch.rememberTouchFeedbackInteractionSource
+import com.example.ui.touch.rememberTouchFeedbackCheckedChange
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -170,8 +171,8 @@ internal fun BackupManagerDialog(
                         Switch(
                             checked = state.autoBackupEnabled,
                             enabled = !state.isBusy && state.hasDestination,
-                            onCheckedChange = onToggleAutoBackup,
-                        interactionSource = rememberTouchFeedbackInteractionSource())
+                            onCheckedChange = rememberTouchFeedbackCheckedChange(onToggleAutoBackup)
+                        )
                     }
                     Row(
                         modifier = Modifier.fillMaxWidth(),

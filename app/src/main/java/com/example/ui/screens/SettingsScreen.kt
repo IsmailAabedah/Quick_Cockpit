@@ -3,6 +3,7 @@ package com.example.ui.screens
 import com.example.ui.touch.touchFeedbackClickable
 
 import com.example.ui.touch.rememberTouchFeedbackInteractionSource
+import com.example.ui.touch.rememberTouchFeedbackCheckedChange
 
 import com.example.ui.components.CockpitIconContainer
 
@@ -604,11 +605,11 @@ fun SettingsScreen(
                                         }
                                         Switch(
                                             checked = settings.touchFeedbackEnabled,
-                                            onCheckedChange = { enabled ->
+                                            onCheckedChange = rememberTouchFeedbackCheckedChange { enabled ->
                                                 onUpdateSettings { it.copy(touchFeedbackEnabled = enabled) }
                                             },
-                                            modifier = Modifier.testTag("touch_feedback_enabled"),
-                                        interactionSource = rememberTouchFeedbackInteractionSource())
+                                            modifier = Modifier.testTag("touch_feedback_enabled")
+                                        )
                                     }
                                     Row(
                                         modifier = Modifier.fillMaxWidth(),
@@ -880,14 +881,14 @@ private fun HomeCockpitCustomizationCard(
                     Switch(
                         checked = enabled,
                         enabled = key != "speed",
-                        onCheckedChange = { checked ->
+                        onCheckedChange = rememberTouchFeedbackCheckedChange { checked ->
                             val mutable = activeOrder.toMutableList()
                             if (checked && key !in mutable) mutable.add(key)
                             if (!checked) mutable.remove(key)
                             onUpdateSettings { it.copy(homeModuleOrder = mutable.joinToString(",")) }
                         },
-                        modifier = Modifier.size(44.dp, 30.dp),
-                    interactionSource = rememberTouchFeedbackInteractionSource())
+                        modifier = Modifier.size(44.dp, 30.dp)
+                    )
                 }
             }
     }
@@ -913,7 +914,7 @@ private fun HomeCockpitOption(
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f)
         )
-        Switch(checked = checked, onCheckedChange = onCheckedChange, interactionSource = rememberTouchFeedbackInteractionSource())
+        Switch(checked = checked, onCheckedChange = rememberTouchFeedbackCheckedChange(onCheckedChange))
     }
 }
 

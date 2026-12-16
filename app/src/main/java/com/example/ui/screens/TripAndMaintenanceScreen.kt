@@ -915,24 +915,28 @@ private fun FuelLogTab(
 
             Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
                 if (showAddForm) {
+                    val fuelMetrics = LocalCockpitMetrics.current
+                    val tightFuelViewport = fuelMetrics.heightDp < 230f
                     Column(
                         modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                        verticalArrangement = Arrangement.spacedBy(if (tightFuelViewport) 5.dp else 8.dp)
                     ) {
-                        Text(
-                            text = when (lang) {
-                                AppLanguage.AR -> "يُحفظ تاريخ ووقت التعبئة تلقائياً."
-                                AppLanguage.EN -> "Refill date and time are saved automatically."
-                                AppLanguage.FA -> "تاریخ و زمان سوخت‌گیری خودکار ذخیره می‌شود."
-                            },
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clip(MaterialTheme.shapes.extraSmall)
-                                .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f))
-                                .padding(horizontal = 10.dp, vertical = 7.dp)
-                        )
+                        if (!tightFuelViewport) {
+                            Text(
+                                text = when (lang) {
+                                    AppLanguage.AR -> "يُحفظ تاريخ ووقت التعبئة تلقائياً."
+                                    AppLanguage.EN -> "Refill date and time are saved automatically."
+                                    AppLanguage.FA -> "تاریخ و زمان سوخت‌گیری خودکار ذخیره می‌شود."
+                                },
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(MaterialTheme.shapes.extraSmall)
+                                    .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f))
+                                    .padding(horizontal = 10.dp, vertical = 7.dp)
+                            )
+                        }
 
                         Row(
                             modifier = Modifier.fillMaxWidth(),
@@ -1068,17 +1072,19 @@ private fun FuelLogTab(
                             )
                         }
 
-                        Text(
-                            text = when (lang) {
-                                AppLanguage.AR -> "سجّل كل تعبئة، حتى الجزئية. اختر «كاملة» عند امتلاء الخزان فقط؛ ويُقاس الاستهلاك بين تعبئتين كاملتين."
-                                AppLanguage.EN -> "Log every refill, including partial ones. Mark it full only when the tank is full; accurate consumption is measured between full refills."
-                                AppLanguage.FA -> "همه سوخت‌گیری‌ها، حتی جزئی، را ثبت کنید. گزینه «کامل» را فقط هنگام پر شدن باک فعال کنید؛ مصرف دقیق بین دو سوخت‌گیری کامل سنجیده می‌شود."
-                            },
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 2,
-                            overflow = TextOverflow.Ellipsis
-                        )
+                        if (!tightFuelViewport) {
+                            Text(
+                                text = when (lang) {
+                                    AppLanguage.AR -> "سجّل كل تعبئة، حتى الجزئية. اختر «كاملة» عند امتلاء الخزان فقط؛ ويُقاس الاستهلاك بين تعبئتين كاملتين."
+                                    AppLanguage.EN -> "Log every refill, including partial ones. Mark it full only when the tank is full; accurate consumption is measured between full refills."
+                                    AppLanguage.FA -> "همه سوخت‌گیری‌ها، حتی جزئی، را ثبت کنید. گزینه «کامل» را فقط هنگام پر شدن باک فعال کنید؛ مصرف دقیق بین دو سوخت‌گیری کامل سنجیده می‌شود."
+                                },
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
                     }
                 } else if (selectedPane == 0) {
                     Column(
@@ -2351,18 +2357,57 @@ private fun MaintenanceFormDialog(
     content: @Composable ColumnScope.() -> Unit
 ) {
     CockpitImeAwareDialog(onDismissRequest = onDismiss) {
-            val dialogMaxHeight = (maxHeight - 20.dp).coerceAtLeast(1.dp)
-            Surface(
-                modifier = Modifier
-                    .fillMaxWidth(0.94f)
-                    .widthIn(max = 560.dp)
-                    .heightIn(max = dialogMaxHeight)
-                    .testTag("maintenance_form_dialog"),
-                shape = MaterialTheme.shapes.extraLarge,
-                color = MaterialTheme.colorScheme.surface,
-                tonalElevation = 8.dp,
-                shadowElevation = 16.dp
-            ) {
+        val tightImeViewport = maxHeight < 230.dp
+        val dialogMaxHeight = (maxHeight - if (tightImeViewport) 4.dp else 20.dp).coerceAtLeast(1.dp)
+        val formScrollState = rememberScrollState()
+        Surface(
+            modifier = Modifier
+                .fillMaxWidth(if (tightImeViewport) 0.96f else 0.94f)
+                .widthIn(max = 560.dp)
+                .heightIn(max = dialogMaxHeight)
+                .testTag("maintenance_form_dialog"),
+            shape = MaterialTheme.shapes.extraLarge,
+            color = MaterialTheme.colorScheme.surface,
+            tonalElevation = 8.dp,
+            shadowElevation = 16.dp
+        ) {
+            if (tightImeViewport) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(max = dialogMaxHeight)
+                        .verticalScroll(formScrollState)
+                        .padding(10.dp),
+                    verticalArrangement = Arrangement.spacedBy(7.dp)
+                ) {
+                    Text(
+                        title,
+                        style = MaterialTheme.typography.titleSmall,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    content()
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.End,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        TextButton(
+                            onClick = onDismiss,
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
+                            interactionSource = rememberTouchFeedbackInteractionSource()
+                        ) { Text(dismissLabel) }
+                        Button(
+                            onClick = onConfirm,
+                            enabled = confirmEnabled,
+                            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 4.dp),
+                            interactionSource = rememberTouchFeedbackInteractionSource()
+                        ) { Text(confirmLabel, maxLines = 1) }
+                    }
+                }
+            } else {
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -2382,7 +2427,7 @@ private fun MaintenanceFormDialog(
                         modifier = Modifier
                             .fillMaxWidth()
                             .weight(1f)
-                            .verticalScroll(rememberScrollState()),
+                            .verticalScroll(formScrollState),
                         verticalArrangement = Arrangement.spacedBy(8.dp),
                         content = content
                     )
@@ -2394,17 +2439,20 @@ private fun MaintenanceFormDialog(
                         TextButton(
                             onClick = onDismiss,
                             contentPadding = PaddingValues(horizontal = 12.dp, vertical = 5.dp),
-                        interactionSource = rememberTouchFeedbackInteractionSource()) { Text(dismissLabel) }
+                            interactionSource = rememberTouchFeedbackInteractionSource()
+                        ) { Text(dismissLabel) }
                         Button(
                             onClick = onConfirm,
                             enabled = confirmEnabled,
                             contentPadding = PaddingValues(horizontal = 15.dp, vertical = 5.dp),
-                        interactionSource = rememberTouchFeedbackInteractionSource()) { Text(confirmLabel, maxLines = 1) }
+                            interactionSource = rememberTouchFeedbackInteractionSource()
+                        ) { Text(confirmLabel, maxLines = 1) }
                     }
                 }
             }
         }
     }
+}
 
 @Composable
 private fun CompactFuelField(

@@ -1,16 +1,28 @@
 package com.example
 
 import android.view.WindowManager
+import androidx.activity.compose.setContent
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.size
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.getBoundsInRoot
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performTextInput
-import androidx.compose.ui.test.assertTextContains
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
-import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.performTextClearance
+import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.unit.dp
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
@@ -18,8 +30,8 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
-import org.robolectric.shadows.ShadowDialog
 import org.robolectric.annotation.Config
+import org.robolectric.shadows.ShadowDialog
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [36], qualifiers = "land-hdpi-952x600")
@@ -99,50 +111,322 @@ class MaintenanceScreenLayoutTest {
     }
 
     @Test
-    fun fullWidthMaintenanceDialogUsesNothingOnAndroid12AndAbove() {
+    fun maintenanceFormRunsInsideMainActivityWindowOnAndroid12AndAbove() {
         openMaintenanceTab()
+        val dialogsBefore = ShadowDialog.getShownDialogs().size
 
         composeTestRule.onNodeWithTag("maintenance_content_list")
             .performScrollToNode(hasTestTag("maintenance_record_1"))
         composeTestRule.onNodeWithTag("maintenance_record_1").performClick()
         composeTestRule.waitForIdle()
 
-        val dialog = ShadowDialog.getLatestDialog()
-        assertNotNull("The maintenance form must own a dialog window", dialog)
-        assertTrue("The maintenance dialog must remain showing", dialog!!.isShowing)
-
-        val adjustMode = dialog.window!!.attributes.softInputMode and
-            WindowManager.LayoutParams.SOFT_INPUT_MASK_ADJUST
         assertEquals(
-            "On Android S+, a full-width inset-aware dialog must not force adjustResize",
-            WindowManager.LayoutParams.SOFT_INPUT_ADJUST_NOTHING,
-            adjustMode
+            "In-app entry forms inside MainActivity must not spawn a separate OS Dialog window",
+            dialogsBefore,
+            ShadowDialog.getShownDialogs().size
         )
         composeTestRule.onNodeWithTag("maintenance_form_dialog").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("maintenance_service_workshop").assertIsDisplayed()
     }
 
     @Test
     @Config(sdk = [25], qualifiers = "land-hdpi-952x600")
-    fun fullWidthMaintenanceDialogUsesResizeOnLegacyAndroid() {
+    fun maintenanceFormRunsInsideMainActivityWindowOnLegacyAndroid() {
         openMaintenanceTab()
+        val dialogsBefore = ShadowDialog.getShownDialogs().size
 
         composeTestRule.onNodeWithTag("maintenance_content_list")
             .performScrollToNode(hasTestTag("maintenance_record_1"))
         composeTestRule.onNodeWithTag("maintenance_record_1").performClick()
         composeTestRule.waitForIdle()
 
-        val dialog = ShadowDialog.getLatestDialog()
-        assertNotNull("The maintenance form must own a dialog window", dialog)
-        assertTrue("The maintenance dialog must remain showing", dialog!!.isShowing)
-
-        val adjustMode = dialog.window!!.attributes.softInputMode and
-            WindowManager.LayoutParams.SOFT_INPUT_MASK_ADJUST
         assertEquals(
-            "Android R and below need resize so the IME can reduce the dialog viewport",
-            WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE,
-            adjustMode
+            "In-app entry forms inside MainActivity must stay in the Activity window on API 25",
+            dialogsBefore,
+            ShadowDialog.getShownDialogs().size
         )
         composeTestRule.onNodeWithTag("maintenance_form_dialog").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("maintenance_service_workshop").assertIsDisplayed()
+    }
+
+    @Test
+    fun standaloneDialogFallbackUsesNothingOnAndroid12AndAbove() {
+        composeTestRule.activity.setContent {
+            com.example.ui.theme.QuickCockpitTheme(
+                settings = com.example.model.LauncherSettings()
+            ) {
+                com.example.ui.components.CockpitImeAwareDialog(onDismissRequest = {}) {
+                    androidx.compose.material3.Text(
+                        "Standalone",
+                        modifier = androidx.compose.ui.Modifier.testTag("standalone_ime_fallback")
+                    )
+                }
+            }
+        }
+        composeTestRule.waitForIdle()
+
+        val dialog = ShadowDialog.getLatestDialog()
+        assertNotNull("Standalone fallback without modal host must own a dialog window", dialog)
+        assertTrue("Standalone dialog must remain showing", dialog!!.isShowing)
+        val adjustMode = dialog.window!!.attributes.softInputMode and
+            WindowManager.LayoutParams.SOFT_INPUT_MASK_ADJUST
+        assertEquals(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_NOTHING, adjustMode)
+        composeTestRule.onNodeWithTag("standalone_ime_fallback").assertIsDisplayed()
+    }
+
+    @Test
+    @Config(sdk = [25], qualifiers = "land-hdpi-952x600")
+    fun standaloneDialogFallbackUsesResizeOnLegacyAndroid() {
+        composeTestRule.activity.setContent {
+            com.example.ui.theme.QuickCockpitTheme(
+                settings = com.example.model.LauncherSettings()
+            ) {
+                com.example.ui.components.CockpitImeAwareDialog(onDismissRequest = {}) {
+                    androidx.compose.material3.Text(
+                        "Standalone",
+                        modifier = androidx.compose.ui.Modifier.testTag("standalone_ime_fallback")
+                    )
+                }
+            }
+        }
+        composeTestRule.waitForIdle()
+
+        val dialog = ShadowDialog.getLatestDialog()
+        assertNotNull("Standalone fallback without modal host must own a dialog window", dialog)
+        assertTrue("Standalone dialog must remain showing", dialog!!.isShowing)
+        val adjustMode = dialog.window!!.attributes.softInputMode and
+            WindowManager.LayoutParams.SOFT_INPUT_MASK_ADJUST
+        assertEquals(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE, adjustMode)
+        composeTestRule.onNodeWithTag("standalone_ime_fallback").assertIsDisplayed()
+    }
+
+    @Test
+    fun phoneFavoriteFormKeepsUsableFieldHeightWhenLargeKeyboardCompressesViewport() {
+        val tightImeHeightDp = 124f
+        composeTestRule.activity.setContent {
+            val modalHost = androidx.compose.runtime.remember { com.example.ui.components.CockpitModalHostState() }
+            com.example.ui.theme.QuickCockpitTheme(
+                settings = com.example.model.LauncherSettings(language = com.example.model.AppLanguage.AR)
+            ) {
+                androidx.compose.runtime.CompositionLocalProvider(
+                    com.example.ui.components.LocalCockpitModalHost provides modalHost,
+                    com.example.ui.components.LocalCockpitMetrics provides
+                        com.example.ui.components.CockpitViewportMetrics(widthDp = 634f, heightDp = 400f)
+                ) {
+                    androidx.compose.foundation.layout.Box(
+                        modifier = androidx.compose.ui.Modifier.size(width = 634.dp, height = 400.dp)
+                    ) {
+                        com.example.ui.screens.PhoneScreen(
+                            mediaState = com.example.model.MediaState(),
+                            probeSummary = com.example.media.PhoneProbeSummary(),
+                            favorites = listOf(
+                                com.example.media.PhoneFavorite(id = 71L, name = "Home", number = "09111111111")
+                            ),
+                            settings = com.example.model.LauncherSettings(language = com.example.model.AppLanguage.AR),
+                            directControlAvailable = false,
+                            directControlProbeComplete = true,
+                            replaceLeadingPlusWith00 = false,
+                            callStartedAtElapsedMs = null,
+                            onPlusModeChange = {},
+                            onOpenFactoryBtDialer = {},
+                            onOpenFactoryBtSettings = {},
+                            onLaunchPhoneLink = {},
+                            onDialNumber = { _, _ -> },
+                            onCallCommand = {},
+                            onAddFavorite = { _, _ -> },
+                            onUpdateFavorite = { _, _, _ -> },
+                            onDeleteFavorite = {},
+                            onRefreshPhoneData = {}
+                        )
+                        com.example.ui.components.CockpitModalOverlayHost(
+                            state = modalHost,
+                            modifier = androidx.compose.ui.Modifier
+                                .align(Alignment.TopCenter)
+                                .fillMaxWidth()
+                                .height(tightImeHeightDp.dp)
+                                .consumeWindowInsets(WindowInsets.safeDrawing)
+                        )
+                    }
+                }
+            }
+        }
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("phone_tab_favorites").performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("phone_favorite_edit_71").performClick()
+        composeTestRule.waitForIdle()
+
+        composeTestRule.onNodeWithTag("phone_favorite_dialog").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("phone_favorite_name").performScrollTo().assertIsDisplayed()
+        val phoneNameBounds = composeTestRule.onNodeWithTag("phone_favorite_name").getBoundsInRoot()
+        assertTrue(
+            "Phone favorite name field must not collapse under large IME; bounds=$phoneNameBounds",
+            (phoneNameBounds.bottom - phoneNameBounds.top) >= 44.dp
+        )
+        composeTestRule.onNodeWithTag("phone_favorite_name").performTextClearance()
+        composeTestRule.onNodeWithTag("phone_favorite_name").performTextInput("Ali")
+        composeTestRule.onNodeWithTag("phone_favorite_name").assertTextContains("Ali")
+        composeTestRule.onNodeWithTag("phone_favorite_number").performScrollTo().assertIsDisplayed()
+        composeTestRule.onNodeWithTag("phone_favorite_add").assertExists()
+    }
+
+    @Test
+    fun navigationSavePlaceFormKeepsUsableFieldHeightWhenLargeKeyboardCompressesViewport() {
+        val tightImeHeightDp = 124f
+        composeTestRule.activity.setContent {
+            val modalHost = androidx.compose.runtime.remember { com.example.ui.components.CockpitModalHostState() }
+            com.example.ui.theme.QuickCockpitTheme(
+                settings = com.example.model.LauncherSettings(language = com.example.model.AppLanguage.AR)
+            ) {
+                androidx.compose.runtime.CompositionLocalProvider(
+                    com.example.ui.components.LocalCockpitModalHost provides modalHost,
+                    com.example.ui.components.LocalCockpitMetrics provides
+                        com.example.ui.components.CockpitViewportMetrics(widthDp = 634f, heightDp = 400f)
+                ) {
+                    androidx.compose.foundation.layout.Box(
+                        modifier = androidx.compose.ui.Modifier.size(width = 634.dp, height = 400.dp)
+                    ) {
+                        com.example.ui.screens.NavigationScreen(
+                            navApps = emptyList(),
+                            savedDestinations = emptyList(),
+                            connectivity = com.example.model.ConnectivityState(
+                                gpsEnabled = true,
+                                gpsHasFix = true,
+                                gpsLatitude = 33.3152,
+                                gpsLongitude = 44.3661
+                            ),
+                            hasGpsPermission = true,
+                            settings = com.example.model.LauncherSettings(language = com.example.model.AppLanguage.AR),
+                            strings = com.example.ui.strings.LocalizedStrings.get(com.example.model.AppLanguage.AR),
+                            loadAppIcon = { _, _ -> null },
+                            onLaunchPreferredNav = {},
+                            onSelectPreferredNav = {},
+                            onLaunchPhoneLink = {},
+                            onOpenGpsSettings = {},
+                            onRequestGpsPermission = {},
+                            onLaunchSearch = { _, _, _ -> },
+                            onLaunchCurrentLocation = {},
+                            onLaunchSavedDestination = { _, _, _ -> },
+                            onSaveCurrentDestination = { _, _, _ -> true },
+                            onDeleteSavedDestination = {}
+                        )
+                        com.example.ui.components.CockpitModalOverlayHost(
+                            state = modalHost,
+                            modifier = androidx.compose.ui.Modifier
+                                .align(Alignment.TopCenter)
+                                .fillMaxWidth()
+                                .height(tightImeHeightDp.dp)
+                                .consumeWindowInsets(WindowInsets.safeDrawing)
+                        )
+                    }
+                }
+            }
+        }
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("nav_save_current_location").performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("nav_save_place_dialog").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("nav_save_place_name").performScrollTo().assertIsDisplayed()
+        val navNameBounds = composeTestRule.onNodeWithTag("nav_save_place_name").getBoundsInRoot()
+        assertTrue(
+            "Navigation save place field must not collapse under large IME; bounds=$navNameBounds",
+            (navNameBounds.bottom - navNameBounds.top) >= 44.dp
+        )
+        composeTestRule.onNodeWithTag("nav_save_place_name").performTextInput("Garage")
+        composeTestRule.onNodeWithTag("nav_save_place_name").assertTextContains("Garage")
+    }
+
+    @Test
+    fun maintenanceServiceFormKeepsUsableFieldHeightWhenLargeKeyboardCompressesViewport() {
+        val tightImeHeightDp = 124f
+        composeTestRule.activity.setContent {
+            val modalHost = androidx.compose.runtime.remember { com.example.ui.components.CockpitModalHostState() }
+            com.example.ui.theme.QuickCockpitTheme(
+                settings = com.example.model.LauncherSettings(language = com.example.model.AppLanguage.AR)
+            ) {
+                androidx.compose.runtime.CompositionLocalProvider(
+                    com.example.ui.components.LocalCockpitModalHost provides modalHost,
+                    com.example.ui.components.LocalCockpitMetrics provides
+                        com.example.ui.components.CockpitViewportMetrics(widthDp = 634f, heightDp = 400f)
+                ) {
+                    androidx.compose.foundation.layout.Box(
+                        modifier = androidx.compose.ui.Modifier.size(width = 634.dp, height = 400.dp)
+                    ) {
+                        com.example.ui.screens.TripAndMaintenanceScreen(
+                            vehicleState = com.example.model.VehicleState(
+                                odometerIcmKm = com.example.model.SignalValue(
+                                    value = 45000.0,
+                                    status = com.example.model.SignalStatus.LIVE
+                                )
+                            ),
+                            liveTrip = com.example.model.LiveTripMetrics(),
+                            tripHistory = emptyList(),
+                            tpmsHistory = emptyList(),
+                            fuelLogs = emptyList(),
+                            maintenanceItems = listOf(
+                                com.example.data.MaintenanceEntity(
+                                    id = 1L,
+                                    sortOrder = 1,
+                                    titleKey = "engine_oil",
+                                    intervalKm = 10000,
+                                    intervalDays = 180,
+                                    lastServiceOdoKm = null,
+                                    lastServiceDateMs = null
+                                )
+                            ),
+                            maintenanceHistory = emptyList(),
+                            notificationsPermissionGranted = true,
+                            onRequestNotificationPermission = {},
+                            factoryReminders = emptyList(),
+                            zeroToHundredMs = null,
+                            zeroToHundredState = com.example.data.ZeroToHundredState.IDLE,
+                            settings = com.example.model.LauncherSettings(language = com.example.model.AppLanguage.AR),
+                            strings = com.example.ui.strings.LocalizedStrings.get(com.example.model.AppLanguage.AR),
+                            onStartTrip = {},
+                            onEndTrip = {},
+                            onResetTrip = {},
+                            onArmZeroToHundred = {},
+                            onCancelZeroToHundred = {},
+                            onClearTrips = {},
+                            onDeleteTrip = {},
+                            onAddFuelLog = { _, _, _, _, _ -> },
+                            onUpdateFuelLogFullTank = { _, _ -> },
+                            onDeleteFuelLog = {},
+                            onUpdateMaintenance = {},
+                            onToggleMaintenanceNotifications = {},
+                            onRecordMaintenanceService = { _, _, _, _, _, _ -> },
+                            onUpdateMaintenanceServiceRecord = { _, _, _, _, _, _ -> },
+                            onAddCustomMaintenance = { _, _, _ -> }
+                        )
+                        com.example.ui.components.CockpitModalOverlayHost(
+                            state = modalHost,
+                            modifier = androidx.compose.ui.Modifier
+                                .align(Alignment.TopCenter)
+                                .fillMaxWidth()
+                                .height(tightImeHeightDp.dp)
+                                .consumeWindowInsets(WindowInsets.safeDrawing)
+                        )
+                    }
+                }
+            }
+        }
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("tab_maintenance").performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("maintenance_content_list")
+            .performScrollToNode(hasTestTag("maintenance_record_1"))
+        composeTestRule.onNodeWithTag("maintenance_record_1").performClick()
+        composeTestRule.waitForIdle()
+
+        composeTestRule.onNodeWithTag("maintenance_form_dialog").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("maintenance_service_workshop").performScrollTo().assertIsDisplayed()
+        val workshopBounds = composeTestRule.onNodeWithTag("maintenance_service_workshop").getBoundsInRoot()
+        assertTrue(
+            "Maintenance service field must not collapse under large IME; bounds=$workshopBounds",
+            (workshopBounds.bottom - workshopBounds.top) >= 44.dp
+        )
+        composeTestRule.onNodeWithTag("maintenance_service_workshop").performTextInput("Center")
+        composeTestRule.onNodeWithTag("maintenance_service_workshop").assertTextContains("Center")
     }
 
     @Test

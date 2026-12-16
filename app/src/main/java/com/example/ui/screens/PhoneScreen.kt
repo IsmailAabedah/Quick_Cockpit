@@ -710,7 +710,7 @@ fun PhoneScreen(
                             { value ->
                                 if (tab == PhoneLibraryTab.CONTACTS) contactsQuery = value else historyQuery = value
                             },
-                            modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp).testTag(
+                            modifier = Modifier.fillMaxWidth().heightIn(min = if (alertReducedViewport) 48.dp else 56.dp).testTag(
                                 if (tab == PhoneLibraryTab.CONTACTS) "phone_contacts_search" else "phone_history_search"
                             ),
                             singleLine = true,
@@ -926,11 +926,13 @@ fun PhoneScreen(
 
     if (showFavoriteDialog) {
         CockpitImeAwareDialog(onDismissRequest = { dismissFavoriteDialog() }) {
-            val dialogMaxHeight = (maxHeight - 16.dp).coerceAtLeast(1.dp)
+            val tightImeViewport = maxHeight < 230.dp
+            val dialogMaxHeight = (maxHeight - if (tightImeViewport) 4.dp else 16.dp).coerceAtLeast(1.dp)
+            val formScrollState = rememberScrollState()
             Surface(
                 modifier = Modifier
-                    .fillMaxWidth(0.82f)
-                    .widthIn(max = 430.dp)
+                    .fillMaxWidth(if (tightImeViewport) 0.90f else 0.82f)
+                    .widthIn(max = if (tightImeViewport) 460.dp else 430.dp)
                     .heightIn(max = dialogMaxHeight)
                     .border(
                         1.dp,
@@ -942,142 +944,67 @@ fun PhoneScreen(
                 color = MaterialTheme.colorScheme.surface,
                 tonalElevation = 10.dp
             ) {
-                Column(
-                    Modifier
-                        .fillMaxWidth()
-                        .heightIn(max = dialogMaxHeight)
-                        .padding(horizontal = 18.dp, vertical = 16.dp),
-                    verticalArrangement = Arrangement.spacedBy(11.dp)
-                ) {
-                    Column(
-                        Modifier
+                val formFields: @Composable () -> Unit = {
+                    OutlinedTextField(
+                        value = favoriteName,
+                        onValueChange = { favoriteName = it.take(64) },
+                        modifier = Modifier
                             .fillMaxWidth()
-                            .weight(1f)
-                            .verticalScroll(rememberScrollState()),
-                        verticalArrangement = Arrangement.spacedBy(11.dp)
-                    ) {
-                        Row(
-                            Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(10.dp)
-                        ) {
-                            Surface(
-                                shape = MaterialTheme.shapes.medium,
-                                color = MaterialTheme.colorScheme.primaryContainer
-                            ) {
-                                Box(
-                                    Modifier.size(42.dp),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Icon(
-                                        if (editingFavoriteId == null) Icons.Filled.Star else Icons.Filled.Edit,
-                                        contentDescription = null,
-                                        tint = MaterialTheme.colorScheme.primary,
-                                        modifier = Modifier.size(22.dp)
-                                    )
-                                }
-                            }
-                            Column(
-                                Modifier.weight(1f),
-                                verticalArrangement = Arrangement.spacedBy(2.dp)
-                            ) {
-                                Text(
-                                    if (editingFavoriteId == null) {
-                                        tr("إضافة إلى المفضلة", "Add to favorites", "افزودن به برگزیده‌ها")
-                                    } else {
-                                        tr("تعديل المفضلة", "Edit favorite", "ویرایش مخاطب برگزیده")
-                                    },
-                                    style = MaterialTheme.typography.titleMedium,
-                                    fontWeight = FontWeight.Bold
-                                )
-                                Text(
-                                    if (editingFavoriteId == null) {
-                                        tr(
-                                            "احفظ الاسم والرقم للوصول السريع",
-                                            "Save a name and number for quick access",
-                                            "نام و شماره را برای دسترسی سریع ذخیره کنید"
-                                        )
-                                    } else {
-                                        tr(
-                                            "عدّل اسم أو رقم المفضّلة",
-                                            "Edit the saved favorite name or number",
-                                            "نام یا شماره مخاطب را ویرایش کنید"
-                                        )
-                                    },
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            }
-                            IconButton(
-                                onClick = { dismissFavoriteDialog() },
-                                modifier = Modifier.size(32.dp),
-                            interactionSource = rememberTouchFeedbackInteractionSource()) {
-                                Icon(
-                                    Icons.Filled.Cancel,
-                                    contentDescription = tr("إغلاق", "Close", "بستن"),
-                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    modifier = Modifier.size(19.dp)
-                                )
-                            }
+                            .heightIn(min = if (tightImeViewport) 50.dp else 56.dp)
+                            .testTag("phone_favorite_name"),
+                        singleLine = true,
+                        shape = MaterialTheme.shapes.small,
+                        textStyle = MaterialTheme.typography.bodyMedium,
+                        leadingIcon = {
+                            Icon(Icons.Filled.Person, contentDescription = null, modifier = Modifier.size(18.dp))
+                        },
+                        placeholder = {
+                            Text(tr("اسم جهة الاتصال", "Contact name", "نام مخاطب"))
                         }
-                        OutlinedTextField(
-                            value = favoriteName,
-                            onValueChange = { favoriteName = it.take(64) },
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .heightIn(min = 56.dp)
-                                .testTag("phone_favorite_name"),
-                            singleLine = true,
-                            shape = MaterialTheme.shapes.small,
-                            textStyle = MaterialTheme.typography.bodyMedium,
-                            leadingIcon = {
-                                Icon(Icons.Filled.Person, contentDescription = null, modifier = Modifier.size(18.dp))
-                            },
-                            placeholder = {
-                                Text(tr("اسم جهة الاتصال", "Contact name", "نام مخاطب"))
+                    )
+                    OutlinedTextField(
+                        value = favoriteNumber,
+                        onValueChange = { favoriteNumber = it.take(32) },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = if (tightImeViewport) 50.dp else 56.dp)
+                            .testTag("phone_favorite_number"),
+                        singleLine = true,
+                        shape = MaterialTheme.shapes.small,
+                        textStyle = MaterialTheme.typography.bodyMedium.copy(textDirection = TextDirection.Ltr),
+                        leadingIcon = {
+                            Icon(Icons.Filled.Call, contentDescription = null, modifier = Modifier.size(18.dp))
+                        },
+                        isError = favoriteAlreadySaved,
+                        supportingText = if (favoriteAlreadySaved) {
+                            {
+                                Text(
+                                    tr(
+                                        "هذا الرقم في المفضّلة بالفعل",
+                                        "Number already in favorites",
+                                        "این شماره از قبل در برگزیده‌هاست"
+                                    ),
+                                    style = MaterialTheme.typography.labelSmall
+                                )
                             }
-                        )
-                        OutlinedTextField(
-                            value = favoriteNumber,
-                            onValueChange = { favoriteNumber = it.take(32) },
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .heightIn(min = 56.dp)
-                                .testTag("phone_favorite_number"),
-                            singleLine = true,
-                            shape = MaterialTheme.shapes.small,
-                            textStyle = MaterialTheme.typography.bodyMedium.copy(textDirection = TextDirection.Ltr),
-                            leadingIcon = {
-                                Icon(Icons.Filled.Call, contentDescription = null, modifier = Modifier.size(18.dp))
-                            },
-                            isError = favoriteAlreadySaved,
-                            supportingText = if (favoriteAlreadySaved) {
-                                {
-                                    Text(
-                                        tr(
-                                            "هذا الرقم في المفضّلة بالفعل",
-                                            "Number already in favorites",
-                                            "این شماره از قبل در برگزیده‌هاست"
-                                        ),
-                                        style = MaterialTheme.typography.labelSmall
-                                    )
-                                }
-                            } else null,
-                            placeholder = {
-                                Text(tr("رقم الهاتف", "Phone number", "شماره تلفن"))
-                            }
-                        )
-                    }
+                        } else null,
+                        placeholder = {
+                            Text(tr("رقم الهاتف", "Phone number", "شماره تلفن"))
+                        }
+                    )
+                }
+                val actionRow: @Composable () -> Unit = {
                     Row(
                         Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(9.dp)
                     ) {
                         OutlinedButton(
                             onClick = { dismissFavoriteDialog() },
-                            modifier = Modifier.weight(1f).height(42.dp),
+                            modifier = Modifier.weight(1f).height(if (tightImeViewport) 38.dp else 42.dp),
                             contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
                             shape = MaterialTheme.shapes.small,
-                        interactionSource = rememberTouchFeedbackInteractionSource()) {
+                            interactionSource = rememberTouchFeedbackInteractionSource()
+                        ) {
                             Text(tr("إلغاء", "Cancel", "لغو"))
                         }
                         Button(
@@ -1095,10 +1022,11 @@ fun PhoneScreen(
                             enabled = favoriteName.isNotBlank() &&
                                 normalizedFavoriteNumber != null &&
                                 !favoriteAlreadySaved,
-                            modifier = Modifier.weight(1f).height(42.dp).testTag("phone_favorite_add"),
+                            modifier = Modifier.weight(1f).height(if (tightImeViewport) 38.dp else 42.dp).testTag("phone_favorite_add"),
                             contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
                             shape = MaterialTheme.shapes.small,
-                        interactionSource = rememberTouchFeedbackInteractionSource()) {
+                            interactionSource = rememberTouchFeedbackInteractionSource()
+                        ) {
                             Icon(
                                 if (editingFavoriteId == null) Icons.Filled.Add else Icons.Filled.Check,
                                 null,
@@ -1107,6 +1035,134 @@ fun PhoneScreen(
                             Spacer(Modifier.width(4.dp))
                             Text(if (editingFavoriteId == null) tr("إضافة", "Add", "افزودن") else tr("حفظ", "Save", "ذخیره"))
                         }
+                    }
+                }
+
+                if (tightImeViewport) {
+                    Column(
+                        Modifier
+                            .fillMaxWidth()
+                            .heightIn(max = dialogMaxHeight)
+                            .verticalScroll(formScrollState)
+                            .padding(horizontal = 12.dp, vertical = 10.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Row(
+                            Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Text(
+                                if (editingFavoriteId == null) {
+                                    tr("إضافة إلى المفضلة", "Add to favorites", "افزودن به برگزیده‌ها")
+                                } else {
+                                    tr("تعديل المفضلة", "Edit favorite", "ویرایش مخاطب برگزیده")
+                                },
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.Bold,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f)
+                            )
+                            IconButton(
+                                onClick = { dismissFavoriteDialog() },
+                                modifier = Modifier.size(30.dp),
+                                interactionSource = rememberTouchFeedbackInteractionSource()
+                            ) {
+                                Icon(
+                                    Icons.Filled.Cancel,
+                                    contentDescription = tr("إغلاق", "Close", "بستن"),
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            }
+                        }
+                        formFields()
+                        actionRow()
+                    }
+                } else {
+                    Column(
+                        Modifier
+                            .fillMaxWidth()
+                            .heightIn(max = dialogMaxHeight)
+                            .padding(horizontal = 18.dp, vertical = 16.dp),
+                        verticalArrangement = Arrangement.spacedBy(11.dp)
+                    ) {
+                        Column(
+                            Modifier
+                                .fillMaxWidth()
+                                .weight(1f)
+                                .verticalScroll(formScrollState),
+                            verticalArrangement = Arrangement.spacedBy(11.dp)
+                        ) {
+                            Row(
+                                Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                Surface(
+                                    shape = MaterialTheme.shapes.medium,
+                                    color = MaterialTheme.colorScheme.primaryContainer
+                                ) {
+                                    Box(
+                                        Modifier.size(42.dp),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Icon(
+                                            if (editingFavoriteId == null) Icons.Filled.Star else Icons.Filled.Edit,
+                                            contentDescription = null,
+                                            tint = MaterialTheme.colorScheme.primary,
+                                            modifier = Modifier.size(22.dp)
+                                        )
+                                    }
+                                }
+                                Column(
+                                    Modifier.weight(1f),
+                                    verticalArrangement = Arrangement.spacedBy(2.dp)
+                                ) {
+                                    Text(
+                                        if (editingFavoriteId == null) {
+                                            tr("إضافة إلى المفضلة", "Add to favorites", "افزودن به برگزیده‌ها")
+                                        } else {
+                                            tr("تعديل المفضلة", "Edit favorite", "ویرایش مخاطب برگزیده")
+                                        },
+                                        style = MaterialTheme.typography.titleMedium,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                    Text(
+                                        if (editingFavoriteId == null) {
+                                            tr(
+                                                "احفظ الاسم والرقم للوصول السريع",
+                                                "Save a name and number for quick access",
+                                                "نام و شماره را برای دسترسی سریع ذخیره کنید"
+                                            )
+                                        } else {
+                                            tr(
+                                                "عدّل اسم أو رقم المفضّلة",
+                                                "Edit the saved favorite name or number",
+                                                "نام یا شماره مخاطب را ویرایش کنید"
+                                            )
+                                        },
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                                IconButton(
+                                    onClick = { dismissFavoriteDialog() },
+                                    modifier = Modifier.size(32.dp),
+                                    interactionSource = rememberTouchFeedbackInteractionSource()
+                                ) {
+                                    Icon(
+                                        Icons.Filled.Cancel,
+                                        contentDescription = tr("إغلاق", "Close", "بستن"),
+                                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.size(19.dp)
+                                    )
+                                }
+                            }
+                            formFields()
+                        }
+                        actionRow()
                     }
                 }
             }

@@ -57,10 +57,13 @@ import com.example.model.DataProviderMode
 import com.example.ui.feedback.LauncherFeedbackHost
 import com.example.ui.components.CockpitAmbientBackdrop
 import com.example.ui.components.CockpitAnimatedContent
+import com.example.ui.components.CockpitModalHostState
+import com.example.ui.components.CockpitModalOverlayHost
 import com.example.ui.components.CockpitNavRail
 import com.example.ui.components.CockpitPageViewport
 import com.example.ui.components.CockpitViewportMetrics
 import com.example.ui.components.LocalCockpitMetrics
+import com.example.ui.components.LocalCockpitModalHost
 import com.example.ui.components.TopStatusStrip
 import com.example.ui.components.VehicleAlertCenterHost
 import com.example.ui.screens.AppDrawerScreen
@@ -370,6 +373,7 @@ fun CockpitRoot(viewModel: CockpitViewModel) {
     val touchFeedbackController = remember(appContext) {
         (appContext.applicationContext as? QuickCockpitApplication)?.touchFeedbackController
     }
+    val modalHostState = remember { CockpitModalHostState() }
 
     QuickCockpitTheme(
         settings = settings,
@@ -384,7 +388,11 @@ fun CockpitRoot(viewModel: CockpitViewModel) {
                     screensaverVisible
             )
         }
-        CompositionLocalProvider(LocalTouchFeedbackController provides touchFeedbackController) {
+        CompositionLocalProvider(
+            LocalTouchFeedbackController provides touchFeedbackController,
+            LocalCockpitModalHost provides modalHostState
+        ) {
+        Box(modifier = Modifier.fillMaxSize()) {
         Scaffold(
             modifier = Modifier.fillMaxSize(),
             contentWindowInsets = WindowInsets.safeDrawing,
@@ -764,6 +772,10 @@ fun CockpitRoot(viewModel: CockpitViewModel) {
                     )
                 }
             }
+        }
+        if (!screensaverVisible) {
+            CockpitModalOverlayHost(state = modalHostState)
+        }
         }
         }
     }

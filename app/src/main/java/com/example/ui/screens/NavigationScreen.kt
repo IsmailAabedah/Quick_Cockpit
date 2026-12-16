@@ -171,10 +171,12 @@ fun NavigationScreen(
                 saveError = ""
             }
         ) {
-            val dialogMaxHeight = (maxHeight - 16.dp).coerceAtLeast(1.dp)
+            val tightImeViewport = maxHeight < 230.dp
+            val dialogMaxHeight = (maxHeight - if (tightImeViewport) 4.dp else 16.dp).coerceAtLeast(1.dp)
+            val formScrollState = rememberScrollState()
             Surface(
                 modifier = Modifier
-                    .fillMaxWidth(0.90f)
+                    .fillMaxWidth(if (tightImeViewport) 0.94f else 0.90f)
                     .widthIn(max = 460.dp)
                     .heightIn(max = dialogMaxHeight)
                     .testTag("nav_save_place_dialog"),
@@ -183,36 +185,29 @@ fun NavigationScreen(
                 tonalElevation = 8.dp,
                 shadowElevation = 14.dp
             ) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(max = dialogMaxHeight)
-                        .padding(20.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    Text(ui.saveCurrentPlace, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .weight(1f)
-                            .verticalScroll(rememberScrollState()),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        Text(locationText, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        OutlinedTextField(
-                            value = newPlaceName,
-                            onValueChange = {
-                                newPlaceName = it.take(36)
-                                saveError = ""
-                            },
-                            label = { Text(ui.placeName) },
-                            singleLine = true,
-                            modifier = Modifier.fillMaxWidth().testTag("nav_save_place_name")
-                        )
-                        if (saveError.isNotBlank()) {
-                            Text(saveError, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
-                        }
+                val formFields: @Composable () -> Unit = {
+                    Text(
+                        locationText,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        style = MaterialTheme.typography.bodySmall,
+                        maxLines = if (tightImeViewport) 1 else 2,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    OutlinedTextField(
+                        value = newPlaceName,
+                        onValueChange = {
+                            newPlaceName = it.take(36)
+                            saveError = ""
+                        },
+                        label = { Text(ui.placeName) },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth().testTag("nav_save_place_name")
+                    )
+                    if (saveError.isNotBlank()) {
+                        Text(saveError, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
                     }
+                }
+                val actionRow: @Composable () -> Unit = {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.End,
@@ -251,6 +246,47 @@ fun NavigationScreen(
                             },
                             interactionSource = rememberTouchFeedbackInteractionSource()
                         ) { Text(ui.saveAction) }
+                    }
+                }
+
+                if (tightImeViewport) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(max = dialogMaxHeight)
+                            .verticalScroll(formScrollState)
+                            .padding(10.dp),
+                        verticalArrangement = Arrangement.spacedBy(7.dp)
+                    ) {
+                        Text(
+                            ui.saveCurrentPlace,
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        formFields()
+                        actionRow()
+                    }
+                } else {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(max = dialogMaxHeight)
+                            .padding(20.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Text(ui.saveCurrentPlace, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .weight(1f)
+                                .verticalScroll(formScrollState),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            formFields()
+                        }
+                        actionRow()
                     }
                 }
             }

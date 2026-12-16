@@ -326,7 +326,11 @@ class SettingsRedesignTest {
                 vm.settings.value.weatherUseVehicleLocation &&
                     composeTestRule.onAllNodesWithTag(vehicleGpsSwitchTag).fetchSemanticsNodes().isNotEmpty()
             }
-            val vehicleGpsSwitch = composeTestRule.onNodeWithTag(vehicleGpsSwitchTag)
+            val vehicleGpsSwitch = composeTestRule.onNodeWithTag(
+                vehicleGpsSwitchTag,
+                useUnmergedTree = true
+            )
+            vehicleGpsSwitch.performScrollTo().assertIsDisplayed()
             vehicleGpsSwitch.assertIsOn().performTouchInput { click() }
 
             // Separate the persisted state transition from Compose's rendered semantics. A single

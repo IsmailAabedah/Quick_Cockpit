@@ -27,3 +27,11 @@ This file records verified implementation lessons that should shape future maint
 - Test the policy itself (localization, priority, duplicate suppression, event-safe dismissal) and the underlying result contracts (successful write, no-op, failed write/delete), not just whether the pill is visible.
 - A flaky Compose/Robolectric test that leaves an asynchronous Room query running after test teardown must be rerun and investigated; do not bypass the suite. In this implementation, the first attempt exposed one such transient and the full retry passed.
 
+## 2026-12-16 — Compose switch hit targets and pointer-test visibility
+
+- Keep a full-row hit target for settings rows that pair descriptive text with a Material Switch; keep the Switch's own native toggle target too. Do not replace the row target with a label-only clickable sibling that leaves a dead area between label and switch.
+- A tagged Compose semantics node can exist while it is outside the visible bounds of a vertically scrolling settings section. For pointer-input regression tests, target the unmerged Switch node, call `performScrollTo()`, assert it is displayed, and only then inject a real touch.
+- Assert the persisted/ViewModel state transition separately from the rendered Switch state. This distinguishes a callback/persistence failure from a recomposition or semantics update failure.
+- Preserve Material Switch's native interaction path. Invoke its existing checked-change callback first, then schedule the optional click acknowledgement; do not replace the Switch's toggle pipeline with a custom press/release adapter.
+- Treat a workflow run cancelled by `cancel-in-progress` as a cancellation, not a code failure. Group related file and documentation changes and validate the exact final PR head SHA.
+

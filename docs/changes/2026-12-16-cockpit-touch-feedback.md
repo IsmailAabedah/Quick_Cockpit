@@ -9,7 +9,8 @@
 
 - Current observed behavior: actions across the launcher were handled by a mix of Foundation Modifier.clickable, custom shared controls and Material 3 controls. They retained their existing default visual indications but had no unified sound acknowledgement.
 - Evidence and root cause: custom controls live in ui/components/CockpitSurfaces.kt; page-level clickables and Material 3 controls are spread across dashboard, media, navigation, phone, maintenance, diagnostics, settings and the top status strip. Media actions also have non-UI entry points in CockpitViewModel (Android media keys and factory Logic media events), so placing sound in media action methods would incorrectly sound for hardware/system commands.
-- During review, three implementation defects were found and corrected before merge: the settings switch's controller reference had been scoped in the slider composable instead of the switch row; Compose can emit `PressInteraction.Release` at the end of a long press, so combined tap/long-press controls must play from actual click callbacks rather than the release stream; and Android `View.performClick()` can play a platform sound, so the floating Back overlay now disables that native effect to prevent a second click sound. SoundPool initialization/loading was also hardened to fail silently (with diagnostics) rather than ever block launcher startup.
+- During review, several implementation hazards were found and corrected: the settings switch's controller reference had initially been scoped in the slider composable instead of the switch row; Compose can emit `PressInteraction.Release` at the end of a long press, so combined tap/long-press controls play from actual click callbacks rather than the release stream; and Android `View.performClick()` can play a platform sound, so the floating Back overlay disables that native effect to prevent a second click sound. SoundPool initialization/loading was hardened to fail silently (with diagnostics) rather than ever block launcher startup.
+- CI initially reported a single failure in `SettingsRedesignTest.fixedWeatherCityPersistsCoordinatesAndDisablesVehicleGpsMode`; the DataStore/ViewModel callback path was present, but the test only checked that the tagged Switch existed in the semantics tree before injecting pointer input. The Switch lived inside an expanded, vertically scrollable settings section, and semantics-node presence did not guarantee that its touch bounds were on-screen. The regression now targets the unmerged Switch node, calls `performScrollTo()`, asserts visibility and its initial checked state, then injects a pointer tap and separately verifies the ViewModel state and rendered Switch state. The test passes in CI. `CockpitSwitchRow` also retains a full-row click target while the Switch keeps its native checked-change and interaction behavior.
 - Relevant parent/caller/shared-component path: MainActivity.CockpitRoot → Compose root providers → page/control components; application singleton lives in QuickCockpitApplication; launcher preferences live in LauncherSettings and SettingsRepository.
 
 ## Planned result before coding
@@ -56,7 +57,8 @@
   - docs/PROJECT_MAP.md
 - Summary of the minimal change:
   - One application-scoped SoundPool controller uses a 58ms generated WAV click and AudioAttributes for assistance sonification. It does not request audio focus or write any system stream volume. SoundPool setup/load failures are logged and degrade to silent feedback rather than crashing the launcher.
-  - Foundation custom clickables/selectables preserve their ripple and add a restrained pressed tint; Material 3 controls keep their native pressed indication through a pass-through interaction source. Tap+long-press app rows use a separate source and play only from the actual tap/double-tap callbacks, keeping the options long-press silent even though Compose may emit a release interaction when the finger lifts.
+  - Foundation custom clickables/selectables preserve their ripple and add a restrained pressed tint. Material 3 controls that support an external interaction source retain their native pressed indication through a pass-through source; Material Switches instead use `rememberTouchFeedbackCheckedChange`, which calls the supplied state callback before scheduling the click sound and leaves the native toggle/press pipeline intact. `CockpitSwitchRow` exposes a full-row click target while preserving the native Switch thumb/track target.
+  - Tap+long-press app rows use a separate source and play only from the actual tap/double-tap callbacks, keeping the options long-press silent even though Compose may emit a release interaction when the finger lifts. The weather GPS regression test scrolls the exact unmerged Switch node into view before injecting touch and verifies stored and rendered state separately.
   - Touch sounds are throttled and muted while reversing, during an active Bluetooth call, while the screensaver is visible, or while ArabicAudioManager reports active priority alert/navigation speech. A persistent alert state alone does not keep touch sounds muted after its audio ends.
   - Sliders and drag/scroll gestures intentionally do not use the sound source. The top-bar custom exit gesture and floating Android Back overlay acknowledge only normal taps, not long-press/drag behavior. The overlay's Android View sound effect is disabled to prevent duplication with SoundPool. Intentional vehicle viewport taps are covered while its horizontal drag remains silent.
   - User preferences default to enabled at 35%, persist in DataStore and the fast cache, and participate in the existing generic settings backup path.
@@ -79,20 +81,22 @@
 
 | Check | Exact command / workflow | Result |
 |---|---|---|
-| Focused test | :app:testDebugUnitTest | Pending |
-| Unit/Robolectric suite | :app:testDebugUnitTest | Pending |
-| Android Lint | :app:lintDebug | Pending |
-| Debug APK build / verification | :app:assembleDebug and PR workflow verification | Pending |
-| PR CI (include run URL and exact head SHA) | Pending PR creation | Pending |
+| Unit/Robolectric suite | PR workflow #926, `:app:testDebugUnitTest` | PASS — 383 test cases across 74 XML test suites; 0 failures / 0 errors. The GPS fixed-city regression and touch-feedback policy tests passed. |
+| Android Lint | PR workflow #926, `:app:lintDebug` | PASS |
+| Debug APK build | PR workflow #926, `:app:assembleDebug` | PASS |
+| APK verification | PR workflow #926, APK verification step | PASS |
+| APK artifact upload | PR workflow #926, upload Debug APK step | PASS |
+| Exact implementation head tested | [Workflow #926](https://github.com/IsmailAabedah/Quick_Cockpit/actions/runs/49732526779), code head `539aa16cef9208743fbde5f340dce11513b26cfe` | PASS — full workflow completed successfully |
 | Physical head unit | Not performed; no physical unit session is available in this cloud task | Not performed |
 
 ## Delivery
 
-- Branch: feature/cockpit-touch-feedback
-- PR: Pending.
-- PR head SHA validated: Pending.
-- Merge commit SHA: Pending.
-- Final main SHA verified: Pending.
+- Branch: `feature/cockpit-touch-feedback`
+- PR: [#141 — unified cockpit touch feedback](https://github.com/IsmailAabedah/Quick_Cockpit/pull/141) (open; not merged).
+- Implementation head SHA validated by workflow #926: `539aa16cef9208743fbde5f340dce11513b26cfe`.
+- Merge commit SHA: Not applicable; PR remains open.
+- Final `main` SHA verified: Not applicable; no merge was performed.
+
 
 ## Remaining limitations / follow-up
 

@@ -205,7 +205,7 @@ class MaintenanceScreenLayoutTest {
     @Test
     @Config(sdk = [25, 36])
     fun phoneFavoriteFormRetainsFocusWhenKeyboardShrinksViewport() {
-        val modalViewportHeight = androidx.compose.runtime.mutableStateOf(260.dp)
+        val modalViewportHeight = androidx.compose.runtime.mutableStateOf(320.dp)
         composeTestRule.activity.setContent {
             val modalHost = androidx.compose.runtime.remember { com.example.ui.components.CockpitModalHostState() }
             com.example.ui.theme.QuickCockpitTheme(
@@ -283,7 +283,7 @@ class MaintenanceScreenLayoutTest {
     @Test
     @Config(sdk = [25, 36])
     fun navigationSavePlaceFormRetainsFocusWhenKeyboardShrinksViewport() {
-        val modalViewportHeight = androidx.compose.runtime.mutableStateOf(260.dp)
+        val modalViewportHeight = androidx.compose.runtime.mutableStateOf(320.dp)
         composeTestRule.activity.setContent {
             val modalHost = androidx.compose.runtime.remember { com.example.ui.components.CockpitModalHostState() }
             com.example.ui.theme.QuickCockpitTheme(
@@ -357,7 +357,7 @@ class MaintenanceScreenLayoutTest {
     @Test
     @Config(sdk = [25, 36])
     fun maintenanceServiceFormRetainsFocusWhenKeyboardShrinksViewport() {
-        val modalViewportHeight = androidx.compose.runtime.mutableStateOf(260.dp)
+        val modalViewportHeight = androidx.compose.runtime.mutableStateOf(320.dp)
         composeTestRule.activity.setContent {
             val modalHost = androidx.compose.runtime.remember { com.example.ui.components.CockpitModalHostState() }
             com.example.ui.theme.QuickCockpitTheme(

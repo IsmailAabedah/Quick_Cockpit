@@ -29,6 +29,22 @@ object NotificationCenterPolicy {
         )
     }
 
+    /**
+     * Number of events that still need the driver's attention on the top-bar bell.
+     *
+     * Vehicle events represent a live vehicle condition, so opening/reading the record must
+     * not clear it; its producer clears it only when the condition is resolved or cancelled.
+     * Maintenance and system records are reminders/information, so reading an active record
+     * dismisses it from the attention badge without deleting it from the inbox.
+     *
+     * Unknown future categories use the read-to-dismiss rule until they explicitly define a
+     * persistent condition lifecycle.
+     */
+    fun attentionCount(events: List<NotificationEventEntity>): Int =
+        events.count { event ->
+            event.status == ACTIVE && (event.category == VEHICLE || !event.isRead)
+        }
+
     fun visibleEvents(
         events: List<NotificationEventEntity>,
         filter: NotificationFilter
@@ -67,6 +83,7 @@ object NotificationCenterPolicy {
     }
 
     private const val ACTIVE = "ACTIVE"
+    private const val VEHICLE = "VEHICLE"
     private const val MAINTENANCE = "MAINTENANCE"
     private const val CRITICAL = "CRITICAL"
     private const val WARNING = "WARNING"

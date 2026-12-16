@@ -49,6 +49,40 @@ class NotificationCenterPolicyTest {
     }
 
     @Test
+    fun attentionCountKeepsVehicleConditionsUntilResolutionAndRemindersUntilRead() {
+        val events = listOf(
+            event(1, "VEHICLE", "CRITICAL", "ACTIVE", false, 800),
+            event(2, "VEHICLE", "WARNING", "ACTIVE", true, 700),
+            event(3, "VEHICLE", "WARNING", "RESOLVED", false, 600),
+            event(4, "MAINTENANCE", "INFO", "ACTIVE", false, 500),
+            event(5, "MAINTENANCE", "INFO", "ACTIVE", true, 400),
+            event(6, "SYSTEM", "INFO", "ACTIVE", false, 300),
+            event(7, "SYSTEM", "INFO", "ACTIVE", true, 200),
+            event(8, "SYSTEM", "INFO", "CANCELLED", false, 100)
+        )
+
+        // Both unread and already-read vehicle conditions remain pending until their lifecycle ends.
+        // Active maintenance/system records stop contributing as soon as they are read.
+        assertEquals(4, NotificationCenterPolicy.attentionCount(events))
+        assertEquals(3, NotificationCenterPolicy.counts(events).unread)
+
+        val allActiveRecordsRead = events.map { event ->
+            if (event.status == "ACTIVE") event.copy(isRead = true) else event
+        }
+        assertEquals(2, NotificationCenterPolicy.attentionCount(allActiveRecordsRead))
+        assertEquals(0, NotificationCenterPolicy.counts(allActiveRecordsRead).unread)
+
+        val vehicleConditionsResolved = allActiveRecordsRead.map { event ->
+            if (event.category == "VEHICLE" && event.status == "ACTIVE") {
+                event.copy(status = "RESOLVED")
+            } else {
+                event
+            }
+        }
+        assertEquals(0, NotificationCenterPolicy.attentionCount(vehicleConditionsResolved))
+    }
+
+    @Test
     fun unreadFilterOnlyIncludesActiveUnreadItems() {
         val events = listOf(
             event(1, "VEHICLE", "CRITICAL", "ACTIVE", false, 500),

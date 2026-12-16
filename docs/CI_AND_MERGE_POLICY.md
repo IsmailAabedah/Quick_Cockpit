@@ -2,13 +2,20 @@
 
 ## Required validation
 
-- The `Build Android APK` workflow performs the complete pre-merge gate for pull requests targeting `main` or `master`: unit tests, Android Lint, Debug APK assembly, APK verification, and APK artifact upload.
-- A pull request must have a successful `Build APK` check before it is squash-merged.
+- For pull requests that modify application/build inputs, the `Build Android APK` workflow performs the complete pre-merge gate for `main` or `master`: unit tests, Android Lint, Debug APK assembly, APK verification, and APK artifact upload.
+
+## Path filtering — avoid non-runtime builds
+
+- Both normal `push` and `pull_request` triggers ignore changes confined to `docs/**`, `.github/workflows/**`, and the root `README.md`. These files do not change the Android app binary, so an APK build for those changes alone wastes CI time and compute.
+- The ignore list is intentionally narrow. If a commit/PR also changes any non-ignored path (application source, Gradle/build files, resources, assets, manifests, or other runtime inputs), GitHub runs the complete workflow.
+- `workflow_dispatch` remains available for an intentional manual run. Do not dispatch it merely to validate a documentation-only edit; inspect the documentation diff instead.
+- Workflow-definition-only changes are reviewed as CI configuration changes. They do not trigger the APK pipeline unless accompanied by a non-ignored application/build input.
+- Any pull request that changes a non-ignored application/build path must have a successful `Build APK` check before it is squash-merged. A documentation-only or CI-workflow-only pull request is intentionally filtered out and does not need an APK check.
 - The full workflow is also available through `workflow_dispatch` for deliberate manual verification.
 
 ## Avoid duplicate work
 
-- A push to `main` first runs a lightweight gate: it checks whether the pushed commit is associated with a merged PR and whether that PR's latest `Build APK` check succeeded. If both are true, it skips the duplicate full build.
+- For non-ignored changes, a push to `main` first runs a lightweight gate: it checks whether the pushed commit is associated with a merged PR and whether that PR's latest `Build APK` check succeeded. If both are true, it skips the duplicate full build. Documentation/CI-workflow-only pushes are filtered out before a runner is started.
 - If a direct push is made, no associated merged PR exists, or the PR's latest `Build APK` check is missing or unsuccessful, the push automatically falls back to the full validation workflow. Prefer PR-based changes; direct pushes remain covered by the fallback.
 - The settings and vehicle-sprite diagnostic workflows are manual-only. The normal PR workflow already runs the complete unit-test suite; use the targeted diagnostics only when investigating a relevant failure.
 

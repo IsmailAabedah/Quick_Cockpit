@@ -68,3 +68,11 @@ This file records verified implementation lessons that should shape future maint
 - To make an overlay less obstructive over video, change the background disk alpha rather than fading the whole `ImageView`. Preserve a fully opaque glyph and high-contrast outer/accent rings, and make the pressed fill noticeably stronger than the idle fill.
 - Regression coverage should model known call-state hide/show, external-app → covering factory/system package → return, entry into the previously seen factory package, launcher return clearing, transparent/pressed appearance levels, and vertical movement to the bottom edge. A green Robolectric suite validates policy and gesture math, but does not replace a physical head-unit call/overlay interaction check.
 - Validate the exact final PR head SHA. A workflow for an earlier SHA that was cancelled or still running is not a substitute. Record physical device testing as not performed unless it was actually carried out.
+
+
+## 2026-12-17 — Do not build the APK for documentation-only changes
+
+- A documentation commit can trigger the repository's normal push workflow even though it cannot change the Android binary. A downstream job that later decides to skip the build is still an unnecessary workflow/runner invocation.
+- Put a narrow `paths-ignore` filter directly on both `push` and `pull_request` for `docs/**`, `.github/workflows/**` and the root `README.md`. This prevents a run from being created when every changed file is ignored.
+- Keep the ignored set narrow: if even one application, Gradle, manifest, resource or asset path changes in the same commit/PR, the full tests, lint and APK gate must run. Keep manual dispatch for intentional verification, not routine documentation edits.
+- Record this rule in `WORKING_RULES.md` and `CI_AND_MERGE_POLICY.md` so future edits preserve it.

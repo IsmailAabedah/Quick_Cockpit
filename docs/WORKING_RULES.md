@@ -111,6 +111,7 @@ Before creating the implementation commit or launching the full test suite:
 
 ## 4. Validation and delivery
 
+- Do not launch the Android APK build for documentation-only or CI-workflow-only changes. The normal `push` and `pull_request` triggers in `.github/workflows/build-apk.yml` must ignore `docs/**`, `.github/workflows/**` and the root `README.md`. GitHub runs the workflow when at least one changed path is not ignored, so a mixed documentation-plus-application change still receives the complete gate. Keep `workflow_dispatch` available for deliberate manual validation.
 - Start with the smallest focused test relevant to the changed feature when practical.
 - For normal implementation PRs, the existing `Build Android APK` workflow is the pre-merge gate: `:app:testDebugUnitTest`, Android Lint, Debug APK assembly, APK verification and artifact upload.
 - Run broader test combinations when the changed dependency graph or risk warrants them; do not indiscriminately run unrelated diagnostic workflows.

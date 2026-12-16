@@ -240,7 +240,7 @@ The four-theme design language is documented in [COCKPIT_DESIGN_SYSTEM.md](COCKP
 - Run the normal JVM suite with `./gradlew :app:testDebugUnitTest`.
 - Run static analysis with `./gradlew :app:lintDebug`.
 - Build the debug APK with `./gradlew :app:assembleDebug`.
-- `.github/workflows/build-apk.yml` is the normal pull-request validation workflow: tests, lint, Debug APK, APK verification and artifact upload.
+- `.github/workflows/build-apk.yml` is the normal validation gate for application/build changes: tests, lint, Debug APK, APK verification and artifact upload. Its `push` and `pull_request` triggers ignore docs-only, CI-workflow-only and root README-only changes; any mixed change containing a non-ignored path still runs the full gate.
 - The settings-revision and sprite-cache diagnostic workflows are manual/targeted investigations, not substitutes for the normal PR gate.
 - See [CI_AND_MERGE_POLICY.md](CI_AND_MERGE_POLICY.md) for the existing CI/merge policy.
 

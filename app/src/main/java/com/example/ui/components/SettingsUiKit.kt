@@ -1,7 +1,6 @@
 package com.example.ui.components
 
 import com.example.ui.touch.touchFeedbackClickable
-import com.example.ui.touch.touchFeedbackSelectable
 import com.example.ui.touch.rememberTouchFeedbackInteractionSource
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.animateContentSize
@@ -63,6 +62,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.ui.theme.CockpitDesignProfile
@@ -629,8 +630,10 @@ fun CockpitModeTile(
             .background(bg)
             .border(if (selected) 1.5.dp else 1.dp, border, tileShape)
             .alpha(if (enabled) 1f else 0.56f)
-            .touchFeedbackSelectable(
-                selected = selected,
+            // Keep the established clickable execution path; expose selection separately
+            // so assistive technology still understands this as a mutually exclusive choice.
+            .semantics { this.selected = selected }
+            .touchFeedbackClickable(
                 enabled = enabled,
                 role = Role.RadioButton,
                 onClick = onClick

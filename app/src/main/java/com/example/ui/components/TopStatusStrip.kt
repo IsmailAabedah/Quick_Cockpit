@@ -90,7 +90,7 @@ fun TopStatusStrip(
     onNavigate: (CockpitRoute) -> Unit,
     onEmergencyExitLongPress: () -> Unit,
     onOpenNotifications: () -> Unit = {},
-    unreadNotificationCount: Int = 0,
+    pendingNotificationCount: Int = 0,
     modifier: Modifier = Modifier
 ) {
     var nowMs by remember { mutableLongStateOf(System.currentTimeMillis()) }
@@ -500,14 +500,14 @@ fun TopStatusStrip(
                         )
                     }
                 }
-                if (unreadNotificationCount > 0) {
+                if (pendingNotificationCount > 0) {
                     Badge(
                         modifier = Modifier.align(Alignment.TopEnd),
                         containerColor = MaterialTheme.colorScheme.error,
                         contentColor = semantic.onCritical
                     ) {
                         Text(
-                            text = if (unreadNotificationCount > 99) "99+" else unreadNotificationCount.toString(),
+                            text = if (pendingNotificationCount > 99) "99+" else pendingNotificationCount.toString(),
                             fontSize = 9.sp,
                             lineHeight = 9.sp,
                             fontWeight = FontWeight.Bold,

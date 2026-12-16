@@ -94,7 +94,7 @@ class TopStatusStripThemeIntegrationTest {
                             onNavigate = { routes += it },
                             onEmergencyExitLongPress = {},
                             onOpenNotifications = { notificationOpenCount++ },
-                            unreadNotificationCount = 4,
+                            pendingNotificationCount = 4,
                             modifier = Modifier.fillMaxWidth()
                         )
                     }

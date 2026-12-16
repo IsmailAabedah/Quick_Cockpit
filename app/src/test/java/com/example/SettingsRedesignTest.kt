@@ -36,6 +36,18 @@ class SettingsRedesignTest {
     @get:Rule
     val composeTestRule = createAndroidComposeRule<MainActivity>()
 
+    /**
+     * DataStore writes are asynchronous. Wait for both the ViewModel job and the published
+     * settings snapshot so one Robolectric test cannot leak preferences into the next.
+     */
+    private fun resetSettingsAndAwait(vm: CockpitViewModel) {
+        val resetJob = vm.updateSettings { LauncherSettings() }
+        composeTestRule.waitUntil(timeoutMillis = 5_000L) {
+            Shadows.shadowOf(Looper.getMainLooper()).idle()
+            resetJob.isCompleted && vm.settings.value == LauncherSettings()
+        }
+    }
+
     @Test
     fun resolveDaylightStateWorksForAutoWithHeadlightsAndClockFallback() {
         // Explicit Day/Night override clock and CAN signals
@@ -167,14 +179,7 @@ class SettingsRedesignTest {
             composeTestRule.waitForIdle()
             assertEquals(DayNightMode.DAY, vm.settings.value.dayNightMode)
         } finally {
-            composeTestRule.runOnUiThread {
-                vm.updateSettings { LauncherSettings() }
-            }
-            composeTestRule.waitUntil(timeoutMillis = 5_000L) {
-                Shadows.shadowOf(Looper.getMainLooper()).idle()
-                vm.settings.value.dayNightMode == DayNightMode.AUTO &&
-                    vm.settings.value.gaugeStyle == GaugeStyle.CIRCULAR
-            }
+            resetSettingsAndAwait(vm)
         }
     }
 
@@ -217,11 +222,7 @@ class SettingsRedesignTest {
             composeTestRule.onNodeWithTag("settings_section_display-brightness").assertIsDisplayed()
             composeTestRule.onNodeWithTag("settings_screen_brightness_slider").performScrollTo().assertIsDisplayed()
         } finally {
-            val resetJob = vm.updateSettings { LauncherSettings() }
-            composeTestRule.waitUntil(timeoutMillis = 5_000L) {
-                Shadows.shadowOf(Looper.getMainLooper()).idle()
-                resetJob.isCompleted && vm.settings.value == LauncherSettings()
-            }
+            resetSettingsAndAwait(vm)
         }
     }
 
@@ -284,8 +285,7 @@ class SettingsRedesignTest {
             }
             composeTestRule.onNodeWithTag("settings_remote_key_sensitivity_slider").assertIsDisplayed()
         } finally {
-            composeTestRule.runOnUiThread { vm.updateSettings { LauncherSettings() } }
-            composeTestRule.waitForIdle()
+            resetSettingsAndAwait(vm)
         }
     }
 
@@ -328,8 +328,7 @@ class SettingsRedesignTest {
             }
             assertEquals("Baghdad", vm.settings.value.weatherCityLabel)
         } finally {
-            composeTestRule.runOnUiThread { vm.updateSettings { LauncherSettings() } }
-            composeTestRule.waitForIdle()
+            resetSettingsAndAwait(vm)
         }
     }
 
@@ -351,13 +350,7 @@ class SettingsRedesignTest {
             )
             assertEquals(DayNightMode.DAY, vm.settings.value.dayNightMode)
         } finally {
-            composeTestRule.runOnUiThread {
-                vm.updateSettings { LauncherSettings() }
-            }
-            composeTestRule.waitUntil(timeoutMillis = 5_000L) {
-                Shadows.shadowOf(Looper.getMainLooper()).idle()
-                vm.settings.value.dayNightMode == DayNightMode.AUTO
-            }
+            resetSettingsAndAwait(vm)
         }
     }
 

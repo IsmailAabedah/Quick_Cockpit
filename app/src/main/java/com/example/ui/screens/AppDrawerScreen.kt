@@ -1,5 +1,7 @@
 package com.example.ui.screens
 
+import com.example.ui.touch.rememberTouchFeedbackInteractionSource
+
 import android.graphics.Bitmap
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -206,8 +208,8 @@ fun AppDrawerScreen(
                         MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
                         MaterialTheme.shapes.small
                     )
-                    .testTag("app_view_toggle")
-            ) {
+                    .testTag("app_view_toggle"),
+            interactionSource = rememberTouchFeedbackInteractionSource()) {
                 Icon(
                     if (isGrid) Icons.AutoMirrored.Filled.List else Icons.Filled.GridView,
                     contentDescription = strings.navApps
@@ -245,7 +247,7 @@ fun AppDrawerScreen(
                 TextButton(onClick = {
                     onToggleFavorite(target)
                     actionTarget = null
-                }) {
+                }, interactionSource = rememberTouchFeedbackInteractionSource()) {
                     Text(strings.favoriteToggle)
                 }
             },
@@ -254,14 +256,14 @@ fun AppDrawerScreen(
                     TextButton(onClick = {
                         onOpenAppInfo(target.packageName)
                         actionTarget = null
-                    }) {
+                    }, interactionSource = rememberTouchFeedbackInteractionSource()) {
                         Icon(Icons.Filled.Info, contentDescription = strings.appInfoLabel)
                     }
                     if (!target.isSystemApp) {
                         TextButton(onClick = {
                             onRequestUninstall(target.packageName)
                             actionTarget = null
-                        }) {
+                        }, interactionSource = rememberTouchFeedbackInteractionSource()) {
                             Icon(Icons.Filled.Delete, contentDescription = strings.uninstallLabel)
                         }
                     }

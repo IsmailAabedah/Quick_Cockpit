@@ -2,6 +2,9 @@ package com.example
 
 import android.os.Looper
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsOff
+import androidx.compose.ui.test.assertIsOn
+import androidx.compose.ui.test.click
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
@@ -10,6 +13,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTouchInput
 import androidx.lifecycle.ViewModelProvider
 import com.example.model.AppLanguage
 import com.example.model.DayNightMode
@@ -35,6 +39,18 @@ import org.robolectric.annotation.Config
 class SettingsRedesignTest {
     @get:Rule
     val composeTestRule = createAndroidComposeRule<MainActivity>()
+
+    /**
+     * DataStore writes are asynchronous. Wait for both the ViewModel job and the published
+     * settings snapshot so one Robolectric test cannot leak preferences into the next.
+     */
+    private fun resetSettingsAndAwait(vm: CockpitViewModel) {
+        val resetJob = vm.updateSettings { LauncherSettings() }
+        composeTestRule.waitUntil(timeoutMillis = 5_000L) {
+            Shadows.shadowOf(Looper.getMainLooper()).idle()
+            resetJob.isCompleted && vm.settings.value == LauncherSettings()
+        }
+    }
 
     @Test
     fun resolveDaylightStateWorksForAutoWithHeadlightsAndClockFallback() {
@@ -167,14 +183,7 @@ class SettingsRedesignTest {
             composeTestRule.waitForIdle()
             assertEquals(DayNightMode.DAY, vm.settings.value.dayNightMode)
         } finally {
-            composeTestRule.runOnUiThread {
-                vm.updateSettings { LauncherSettings() }
-            }
-            composeTestRule.waitUntil(timeoutMillis = 5_000L) {
-                Shadows.shadowOf(Looper.getMainLooper()).idle()
-                vm.settings.value.dayNightMode == DayNightMode.AUTO &&
-                    vm.settings.value.gaugeStyle == GaugeStyle.CIRCULAR
-            }
+            resetSettingsAndAwait(vm)
         }
     }
 
@@ -217,8 +226,7 @@ class SettingsRedesignTest {
             composeTestRule.onNodeWithTag("settings_section_display-brightness").assertIsDisplayed()
             composeTestRule.onNodeWithTag("settings_screen_brightness_slider").performScrollTo().assertIsDisplayed()
         } finally {
-            composeTestRule.runOnUiThread { vm.updateSettings { LauncherSettings() } }
-            composeTestRule.waitForIdle()
+            resetSettingsAndAwait(vm)
         }
     }
 
@@ -281,8 +289,7 @@ class SettingsRedesignTest {
             }
             composeTestRule.onNodeWithTag("settings_remote_key_sensitivity_slider").assertIsDisplayed()
         } finally {
-            composeTestRule.runOnUiThread { vm.updateSettings { LauncherSettings() } }
-            composeTestRule.waitForIdle()
+            resetSettingsAndAwait(vm)
         }
     }
 
@@ -291,6 +298,13 @@ class SettingsRedesignTest {
         composeTestRule.waitForIdle()
         val vm = ViewModelProvider(composeTestRule.activity)[CockpitViewModel::class.java]
         try {
+            // Do not rely on DataStore state left by another Robolectric test method.
+            // The test below specifically verifies the ON -> OFF transition.
+            val setupJob = vm.updateSettings { it.copy(weatherUseVehicleLocation = true) }
+            composeTestRule.waitUntil(timeoutMillis = 5_000L) {
+                Shadows.shadowOf(Looper.getMainLooper()).idle()
+                setupJob.isCompleted && vm.settings.value.weatherUseVehicleLocation
+            }
             vm.dismissScreensaver()
             composeTestRule.waitForIdle()
             composeTestRule.onNodeWithTag("nav_settings").performClick()
@@ -300,15 +314,40 @@ class SettingsRedesignTest {
             }
             composeTestRule.onNodeWithTag("settings_cat_0").performClick()
             composeTestRule.onNodeWithTag("settings_section_display-weather").performScrollTo().performClick()
-
-            composeTestRule.onNodeWithTag("settings_weather_vehicle_location_switch").performClick()
             composeTestRule.waitUntil(timeoutMillis = 5_000L) {
                 Shadows.shadowOf(Looper.getMainLooper()).idle()
-                !vm.settings.value.weatherUseVehicleLocation &&
-                    composeTestRule.onAllNodesWithTag("settings_weather_city_Baghdad").fetchSemanticsNodes().isNotEmpty()
+                composeTestRule.onAllNodesWithTag("settings_section_state_display-weather_expanded_managed")
+                    .fetchSemanticsNodes().isNotEmpty()
             }
 
-            composeTestRule.onNodeWithTag("settings_weather_city_Baghdad").performScrollTo().performClick()
+            val vehicleGpsSwitchTag = "settings_weather_vehicle_location_switch"
+            composeTestRule.waitUntil(timeoutMillis = 5_000L) {
+                Shadows.shadowOf(Looper.getMainLooper()).idle()
+                vm.settings.value.weatherUseVehicleLocation &&
+                    composeTestRule.onAllNodesWithTag(vehicleGpsSwitchTag).fetchSemanticsNodes().isNotEmpty()
+            }
+            val vehicleGpsSwitch = composeTestRule.onNodeWithTag(
+                vehicleGpsSwitchTag,
+                useUnmergedTree = true
+            )
+            vehicleGpsSwitch.performScrollTo().assertIsDisplayed()
+            vehicleGpsSwitch.assertIsOn().performTouchInput { click() }
+
+            // Separate the persisted state transition from Compose's rendered semantics. A single
+            // combined predicate hid which side of the switch contract was failing.
+            composeTestRule.waitUntil(timeoutMillis = 5_000L) {
+                Shadows.shadowOf(Looper.getMainLooper()).idle()
+                !vm.settings.value.weatherUseVehicleLocation
+            }
+            vehicleGpsSwitch.assertIsOff()
+            val baghdadCityTag = "settings_weather_city_Baghdad"
+            composeTestRule.waitUntil(timeoutMillis = 5_000L) {
+                Shadows.shadowOf(Looper.getMainLooper()).idle()
+                composeTestRule.onAllNodesWithTag(baghdadCityTag).fetchSemanticsNodes().isNotEmpty()
+            }
+
+            composeTestRule.onNodeWithTag(baghdadCityTag)
+                .performScrollTo().assertIsDisplayed().performClick()
             composeTestRule.waitUntil(timeoutMillis = 5_000L) {
                 Shadows.shadowOf(Looper.getMainLooper()).idle()
                 !vm.settings.value.weatherUseVehicleLocation &&
@@ -318,8 +357,7 @@ class SettingsRedesignTest {
             }
             assertEquals("Baghdad", vm.settings.value.weatherCityLabel)
         } finally {
-            composeTestRule.runOnUiThread { vm.updateSettings { LauncherSettings() } }
-            composeTestRule.waitForIdle()
+            resetSettingsAndAwait(vm)
         }
     }
 
@@ -341,13 +379,7 @@ class SettingsRedesignTest {
             )
             assertEquals(DayNightMode.DAY, vm.settings.value.dayNightMode)
         } finally {
-            composeTestRule.runOnUiThread {
-                vm.updateSettings { LauncherSettings() }
-            }
-            composeTestRule.waitUntil(timeoutMillis = 5_000L) {
-                Shadows.shadowOf(Looper.getMainLooper()).idle()
-                vm.settings.value.dayNightMode == DayNightMode.AUTO
-            }
+            resetSettingsAndAwait(vm)
         }
     }
 

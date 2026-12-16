@@ -1,10 +1,14 @@
 package com.example.ui.screens
 
+import com.example.ui.touch.rememberTouchFeedbackInteractionSource
+import com.example.ui.touch.touchFeedbackCombinedClickable
+
+
+
 import android.graphics.Bitmap
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -95,7 +99,7 @@ internal fun AppDrawerAppsContent(
                         textAlign = TextAlign.Center,
                         style = MaterialTheme.typography.bodyMedium
                     )
-                    TextButton(onClick = onResetFilters) {
+                    TextButton(onClick = onResetFilters, interactionSource = rememberTouchFeedbackInteractionSource()) {
                         Text(strings.allApps)
                     }
                 }
@@ -153,7 +157,7 @@ private fun AppDrawerGrid(
                 modifier = Modifier
                     .fillMaxWidth()
                     .heightIn(min = 78.dp)
-                    .combinedClickable(
+                    .touchFeedbackCombinedClickable(
                         onClick = { onLaunchApp(app) },
                         onLongClick = { onOpenOptions(app) }
                     )
@@ -221,7 +225,7 @@ private fun AppDrawerList(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .combinedClickable(
+                        .touchFeedbackCombinedClickable(
                             onClick = { onLaunchApp(app) },
                             onLongClick = { onOpenOptions(app) }
                         )
@@ -257,8 +261,8 @@ private fun AppDrawerList(
                     }
                     IconButton(
                         onClick = { onToggleFavorite(app) },
-                        modifier = Modifier.size(38.dp).testTag("app_list_favorite")
-                    ) {
+                        modifier = Modifier.size(38.dp).testTag("app_list_favorite"),
+                    interactionSource = rememberTouchFeedbackInteractionSource()) {
                         Icon(
                             if (app.isFavorite) Icons.Filled.Star else Icons.Outlined.StarBorder,
                             contentDescription = strings.favoriteToggle,

@@ -1,5 +1,8 @@
 package com.example.ui.screens
 
+import com.example.ui.touch.rememberTouchFeedbackInteractionSource
+
+import com.example.ui.touch.touchFeedbackClickable
 import com.example.ui.components.CockpitFilterChip
 import com.example.ui.components.CockpitGlassCard
 import com.example.ui.components.CockpitIconContainer
@@ -10,7 +13,6 @@ import com.example.ui.theme.LocalCockpitSemanticColors
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -336,17 +338,17 @@ fun PhoneScreen(
                     }
                 }
                 // This recovery shortcut remains enabled so a disconnected phone can be reconnected.
-                IconButton(onClick = onOpenFactoryBtSettings, modifier = Modifier.size(if (alertReducedViewport) 34.dp else 38.dp).testTag("phone_bt_settings")) {
+                IconButton(onClick = onOpenFactoryBtSettings, modifier = Modifier.size(if (alertReducedViewport) 34.dp else 38.dp).testTag("phone_bt_settings"), interactionSource = rememberTouchFeedbackInteractionSource()) {
                     Icon(Icons.Filled.Bluetooth, tr("إعدادات البلوتوث", "Bluetooth settings", "تنظیمات بلوتوث"))
                 }
                 IconButton(
                     onClick = onOpenFactoryBtDialer,
                     enabled = canControl,
-                    modifier = Modifier.size(if (alertReducedViewport) 34.dp else 38.dp).testTag("open_factory_dialer_btn")
-                ) {
+                    modifier = Modifier.size(if (alertReducedViewport) 34.dp else 38.dp).testTag("open_factory_dialer_btn"),
+                interactionSource = rememberTouchFeedbackInteractionSource()) {
                     Icon(Icons.Filled.PhoneAndroid, tr("لوحة المصنع", "Factory phone", "شماره‌گیر کارخانه"))
                 }
-                IconButton(onClick = onLaunchPhoneLink, enabled = phoneConnected && probeSummary.phoneAddressAvailable, modifier = Modifier.size(if (alertReducedViewport) 34.dp else 38.dp).testTag("phone_link_button")) {
+                IconButton(onClick = onLaunchPhoneLink, enabled = phoneConnected && probeSummary.phoneAddressAvailable, modifier = Modifier.size(if (alertReducedViewport) 34.dp else 38.dp).testTag("phone_link_button"), interactionSource = rememberTouchFeedbackInteractionSource()) {
                     Icon(Icons.Filled.SwapHoriz, "Phone Link")
                 }
             }
@@ -438,8 +440,8 @@ fun PhoneScreen(
                         Box {
                             IconButton(
                                 onClick = { dialOptionsExpanded = true },
-                                modifier = Modifier.size(27.dp).testTag("phone_dial_options_button")
-                            ) {
+                                modifier = Modifier.size(27.dp).testTag("phone_dial_options_button"),
+                            interactionSource = rememberTouchFeedbackInteractionSource()) {
                                 Icon(Icons.Filled.MoreVert, tr("خيارات الاتصال", "Dial options", "گزینه‌های شماره‌گیری"), modifier = Modifier.size(18.dp))
                             }
                             DropdownMenu(
@@ -456,8 +458,8 @@ fun PhoneScreen(
                                     onClick = {
                                         onPlusModeChange(false)
                                         dialOptionsExpanded = false
-                                    }
-                                )
+                                    },
+                                interactionSource = rememberTouchFeedbackInteractionSource())
                                 DropdownMenuItem(
                                     text = {
                                         Text(
@@ -468,59 +470,59 @@ fun PhoneScreen(
                                     onClick = {
                                         onPlusModeChange(true)
                                         dialOptionsExpanded = false
-                                    }
-                                )
+                                    },
+                                interactionSource = rememberTouchFeedbackInteractionSource())
                                 if (!advancedCommandsAcknowledged) {
                                     DropdownMenuItem(
                                         text = { Text(tr("خيارات الهاتف المتقدمة…", "Advanced phone options…", "گزینه‌های پیشرفته تلفن…")) },
                                         onClick = {
                                             dialOptionsExpanded = false
                                             showAdvancedWarning = true
-                                        }
-                                    )
+                                        },
+                                    interactionSource = rememberTouchFeedbackInteractionSource())
                                 } else {
                                     DropdownMenuItem(
                                         text = { Text(tr("رد المكالمة الواردة يدويًا", "Manually answer incoming call", "پاسخ دستی به تماس")) },
                                         onClick = {
                                             dialOptionsExpanded = false
                                             pendingConfirmedCommand = PhoneSerialCommand.ANSWER_INCOMING
-                                        }
-                                    )
+                                        },
+                                    interactionSource = rememberTouchFeedbackInteractionSource())
                                     DropdownMenuItem(
                                         text = { Text(tr("رفض المكالمة الواردة يدويًا", "Manually reject incoming call", "رد دستی تماس")) },
                                         onClick = {
                                             dialOptionsExpanded = false
                                             pendingConfirmedCommand = PhoneSerialCommand.REJECT_INCOMING
-                                        }
-                                    )
+                                        },
+                                    interactionSource = rememberTouchFeedbackInteractionSource())
                                     DropdownMenuItem(
                                         text = { Text(tr("بدء وضع الاقتران", "Start pairing mode", "شروع حالت جفت‌سازی")) },
                                         onClick = {
                                             dialOptionsExpanded = false
                                             pendingConfirmedCommand = PhoneSerialCommand.START_PAIRING_MODE
-                                        }
-                                    )
+                                        },
+                                    interactionSource = rememberTouchFeedbackInteractionSource())
                                     DropdownMenuItem(
                                         text = { Text(tr("إلغاء وضع الاقتران", "Cancel pairing mode", "لغو حالت جفت‌سازی")) },
                                         onClick = {
                                             dialOptionsExpanded = false
                                             pendingConfirmedCommand = PhoneSerialCommand.CANCEL_PAIRING_MODE
-                                        }
-                                    )
+                                        },
+                                    interactionSource = rememberTouchFeedbackInteractionSource())
                                     DropdownMenuItem(
                                         text = { Text(tr("بدء البحث عن جهاز", "Start device search", "شروع جست‌وجوی دستگاه")) },
                                         onClick = {
                                             dialOptionsExpanded = false
                                             pendingConfirmedCommand = PhoneSerialCommand.START_DEVICE_SEARCH
-                                        }
-                                    )
+                                        },
+                                    interactionSource = rememberTouchFeedbackInteractionSource())
                                     DropdownMenuItem(
                                         text = { Text(tr("إيقاف البحث عن جهاز", "Stop device search", "توقف جست‌وجوی دستگاه")) },
                                         onClick = {
                                             dialOptionsExpanded = false
                                             pendingConfirmedCommand = PhoneSerialCommand.STOP_DEVICE_SEARCH
-                                        }
-                                    )
+                                        },
+                                    interactionSource = rememberTouchFeedbackInteractionSource())
                                 }
                             }
                         }
@@ -559,8 +561,8 @@ fun PhoneScreen(
                         IconButton(
                             onClick = { dialNumber = dialNumber.dropLast(1) },
                             enabled = canControl && dialNumber.isNotEmpty(),
-                            modifier = Modifier.size(32.dp).testTag("phone_backspace_button")
-                        ) {
+                            modifier = Modifier.size(32.dp).testTag("phone_backspace_button"),
+                        interactionSource = rememberTouchFeedbackInteractionSource()) {
                             Icon(Icons.Filled.Backspace, contentDescription = tr("حذف", "Delete", "حذف"), modifier = Modifier.size(17.dp))
                         }
                     }
@@ -577,8 +579,8 @@ fun PhoneScreen(
                                             enabled = canControl,
                                             modifier = Modifier.weight(1f).requiredHeight(dialKeyHeight).testTag("phone_key_${rowIndex}_${columnIndex}"),
                                             contentPadding = PaddingValues(0.dp),
-                                            shape = MaterialTheme.shapes.extraSmall
-                                        ) { Text(key, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold) }
+                                            shape = MaterialTheme.shapes.extraSmall,
+                                        interactionSource = rememberTouchFeedbackInteractionSource()) { Text(key, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold) }
                                     }
                                 }
                             }
@@ -647,8 +649,8 @@ fun PhoneScreen(
                             enabled = phoneConnected && probeSummary.phoneAddressAvailable &&
                                 probeSummary.contactsStatus != PhoneDataStatus.LOADING &&
                                 probeSummary.callLogStatus != PhoneDataStatus.LOADING,
-                            modifier = Modifier.size(tabHeight).testTag("phone_refresh_data")
-                        ) {
+                            modifier = Modifier.size(tabHeight).testTag("phone_refresh_data"),
+                        interactionSource = rememberTouchFeedbackInteractionSource()) {
                             Icon(
                                 Icons.Filled.Refresh,
                                 contentDescription = tr("تحديث الأسماء والسجل", "Refresh contacts and call history", "به‌روزرسانی مخاطبین و سابقه تماس"),
@@ -692,8 +694,8 @@ fun PhoneScreen(
                                 },
                                 modifier = Modifier.height(38.dp).testTag("phone_favorite_open_add"),
                                 contentPadding = PaddingValues(horizontal = 13.dp, vertical = 0.dp),
-                                shape = MaterialTheme.shapes.small
-                            ) {
+                                shape = MaterialTheme.shapes.small,
+                            interactionSource = rememberTouchFeedbackInteractionSource()) {
                                 Icon(Icons.Filled.Add, null, Modifier.size(17.dp))
                                 Spacer(Modifier.width(4.dp))
                                 Text(tr("إضافة", "Add", "افزودن"))
@@ -996,8 +998,8 @@ fun PhoneScreen(
                         }
                         IconButton(
                             onClick = { dismissFavoriteDialog() },
-                            modifier = Modifier.size(32.dp)
-                        ) {
+                            modifier = Modifier.size(32.dp),
+                        interactionSource = rememberTouchFeedbackInteractionSource()) {
                             Icon(
                                 Icons.Filled.Cancel,
                                 contentDescription = tr("إغلاق", "Close", "بستن"),
@@ -1074,8 +1076,8 @@ fun PhoneScreen(
                             onClick = { dismissFavoriteDialog() },
                             modifier = Modifier.weight(1f).height(42.dp),
                             contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
-                            shape = MaterialTheme.shapes.small
-                        ) {
+                            shape = MaterialTheme.shapes.small,
+                        interactionSource = rememberTouchFeedbackInteractionSource()) {
                             Text(tr("إلغاء", "Cancel", "لغو"))
                         }
                         Button(
@@ -1095,8 +1097,8 @@ fun PhoneScreen(
                                 !favoriteAlreadySaved,
                             modifier = Modifier.weight(1f).height(42.dp).testTag("phone_favorite_add"),
                             contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
-                            shape = MaterialTheme.shapes.small
-                        ) {
+                            shape = MaterialTheme.shapes.small,
+                        interactionSource = rememberTouchFeedbackInteractionSource()) {
                             Icon(
                                 if (editingFavoriteId == null) Icons.Filled.Add else Icons.Filled.Check,
                                 null,
@@ -1128,11 +1130,11 @@ fun PhoneScreen(
                     onClick = {
                         onDialNumber(number, replaceLeadingPlusWith00)
                         pendingDialNumber = null
-                    }
-                ) { Text(tr("اتصال", "Call", "تماس")) }
+                    },
+                interactionSource = rememberTouchFeedbackInteractionSource()) { Text(tr("اتصال", "Call", "تماس")) }
             },
             dismissButton = {
-                TextButton(onClick = { pendingDialNumber = null }) {
+                TextButton(onClick = { pendingDialNumber = null }, interactionSource = rememberTouchFeedbackInteractionSource()) {
                     Text(tr("إلغاء", "Cancel", "لغو"))
                 }
             }
@@ -1160,11 +1162,11 @@ fun PhoneScreen(
                     onClick = {
                         onCallCommand(command)
                         pendingConfirmedCommand = null
-                    }
-                ) { Text(tr("متابعة", "Continue", "ادامه")) }
+                    },
+                interactionSource = rememberTouchFeedbackInteractionSource()) { Text(tr("متابعة", "Continue", "ادامه")) }
             },
             dismissButton = {
-                TextButton(onClick = { pendingConfirmedCommand = null }) {
+                TextButton(onClick = { pendingConfirmedCommand = null }, interactionSource = rememberTouchFeedbackInteractionSource()) {
                     Text(tr("إلغاء", "Cancel", "لغو"))
                 }
             }
@@ -1189,11 +1191,11 @@ fun PhoneScreen(
                     onClick = {
                         advancedCommandsAcknowledged = true
                         showAdvancedWarning = false
-                    }
-                ) { Text(tr("أفهم، أظهر الأوامر", "I understand, show commands", "متوجه شدم، نمایش فرمان‌ها")) }
+                    },
+                interactionSource = rememberTouchFeedbackInteractionSource()) { Text(tr("أفهم، أظهر الأوامر", "I understand, show commands", "متوجه شدم، نمایش فرمان‌ها")) }
             },
             dismissButton = {
-                TextButton(onClick = { showAdvancedWarning = false }) {
+                TextButton(onClick = { showAdvancedWarning = false }, interactionSource = rememberTouchFeedbackInteractionSource()) {
                     Text(tr("إلغاء", "Cancel", "لغو"))
                 }
             }
@@ -1345,7 +1347,7 @@ private fun PhoneContactRow(
                 Row(
                     Modifier.weight(1f).heightIn(min = 48.dp)
                         .clip(MaterialTheme.shapes.extraSmall)
-                        .clickable(enabled = canDialNumber, role = Role.Button) { onDial(number) }
+                        .touchFeedbackClickable(enabled = canDialNumber, role = Role.Button) { onDial(number) }
                         .testTag("phone_contact_number_${contact.id}_$index")
                         .padding(horizontal = 5.dp, vertical = 2.dp),
                     verticalAlignment = Alignment.CenterVertically
@@ -1376,8 +1378,8 @@ private fun PhoneContactRow(
                     IconButton(
                         onClick = { onAddFavorite(number) },
                         enabled = !isFavorite,
-                        modifier = Modifier.size(38.dp).testTag("phone_contact_favorite_${contact.id}_$index")
-                    ) {
+                        modifier = Modifier.size(38.dp).testTag("phone_contact_favorite_${contact.id}_$index"),
+                    interactionSource = rememberTouchFeedbackInteractionSource()) {
                         Icon(
                             if (isFavorite) Icons.Filled.Star else Icons.Filled.StarBorder,
                             contentDescription = if (isFavorite) favoriteAddedDescription else addFavoriteDescription,
@@ -1404,7 +1406,7 @@ private fun PhoneFavoriteRow(
     Row(
         Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(MaterialTheme.shapes.extraSmall)
             .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f))
-            .clickable(enabled = canControl, role = Role.Button, onClick = onDial)
+            .touchFeedbackClickable(enabled = canControl, role = Role.Button, onClick = onDial)
             .testTag("phone_favorite_row_${favorite.id}")
             .padding(horizontal = 7.dp, vertical = 5.dp),
         verticalAlignment = Alignment.CenterVertically
@@ -1435,10 +1437,10 @@ private fun PhoneFavoriteRow(
                 modifier = Modifier.size(19.dp)
             )
         }
-        IconButton(onClick = onEdit, modifier = Modifier.size(36.dp).testTag("phone_favorite_edit_${favorite.id}")) {
+        IconButton(onClick = onEdit, modifier = Modifier.size(36.dp).testTag("phone_favorite_edit_${favorite.id}"), interactionSource = rememberTouchFeedbackInteractionSource()) {
             Icon(Icons.Filled.Edit, editDescription, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(18.dp))
         }
-        IconButton(onClick = onDelete, modifier = Modifier.size(36.dp).testTag("phone_favorite_delete_${favorite.id}")) {
+        IconButton(onClick = onDelete, modifier = Modifier.size(36.dp).testTag("phone_favorite_delete_${favorite.id}"), interactionSource = rememberTouchFeedbackInteractionSource()) {
             Icon(Icons.Filled.Delete, removeDescription, tint = MaterialTheme.colorScheme.error, modifier = Modifier.size(18.dp))
         }
     }
@@ -1465,7 +1467,7 @@ private fun PhoneCallRow(
     Row(
         Modifier.fillMaxWidth().heightIn(min = 50.dp).clip(MaterialTheme.shapes.extraSmall)
             .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f))
-            .clickable(enabled = canDialEntry, role = Role.Button, onClick = onDial)
+            .touchFeedbackClickable(enabled = canDialEntry, role = Role.Button, onClick = onDial)
             .testTag("phone_call_log_row_${entry.id}")
             .padding(horizontal = 7.dp, vertical = 5.dp),
         verticalAlignment = Alignment.CenterVertically

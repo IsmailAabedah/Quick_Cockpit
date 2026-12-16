@@ -1,8 +1,11 @@
 package com.example.ui.screens
 
+import com.example.ui.touch.touchFeedbackClickable
+
+import com.example.ui.touch.rememberTouchFeedbackInteractionSource
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -219,8 +222,8 @@ internal fun AudioControlScreen(
                         .clip(MaterialTheme.shapes.small)
                         .background(primary.copy(alpha = if (mcuAudio.isMuted) 0.24f else 0.12f))
                         .border(1.dp, primary.copy(alpha = 0.42f), MaterialTheme.shapes.small)
-                        .testTag("audio_master_mute_button")
-                ) {
+                        .testTag("audio_master_mute_button"),
+                interactionSource = rememberTouchFeedbackInteractionSource()) {
                     Icon(
                         imageVector = if (mcuAudio.isMuted) Icons.Filled.VolumeUp else Icons.Filled.VolumeOff,
                         contentDescription = when (lang) {
@@ -249,8 +252,8 @@ internal fun AudioControlScreen(
                         .size(34.dp)
                         .clip(MaterialTheme.shapes.small)
                         .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f))
-                        .testTag("audio_master_volume_down")
-                ) {
+                        .testTag("audio_master_volume_down"),
+                interactionSource = rememberTouchFeedbackInteractionSource()) {
                     Icon(
                         Icons.Filled.Remove,
                         contentDescription = if (lang == AppLanguage.AR) "خفض الصوت" else "Volume down",
@@ -287,8 +290,8 @@ internal fun AudioControlScreen(
                         .size(34.dp)
                         .clip(MaterialTheme.shapes.small)
                         .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f))
-                        .testTag("audio_master_volume_up")
-                ) {
+                        .testTag("audio_master_volume_up"),
+                interactionSource = rememberTouchFeedbackInteractionSource()) {
                     Icon(
                         Icons.Filled.Add,
                         contentDescription = if (lang == AppLanguage.AR) "رفع الصوت" else "Volume up",
@@ -525,7 +528,7 @@ internal fun AudioControlScreen(
                 modifier = Modifier
                     .fillMaxWidth()
                     .clip(MaterialTheme.shapes.small)
-                    .clickable { advancedExpanded = !advancedExpanded }
+                    .touchFeedbackClickable { advancedExpanded = !advancedExpanded }
                     .padding(vertical = 2.dp)
                     .testTag("audio_advanced_toggle"),
                 verticalAlignment = Alignment.CenterVertically,

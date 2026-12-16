@@ -1,5 +1,8 @@
 package com.example.ui.screens
 
+import com.example.ui.touch.rememberTouchFeedbackInteractionSource
+import com.example.ui.touch.rememberTouchFeedbackCheckedChange
+
 import android.content.Intent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -195,7 +198,7 @@ fun DiagnosticsScreen(
                                     )
                                     Switch(
                                         checked = settings.invertSeatbeltPolarity,
-                                        onCheckedChange = onToggleInvertSeatbelt,
+                                        onCheckedChange = rememberTouchFeedbackCheckedChange(onToggleInvertSeatbelt),
                                         modifier = Modifier.testTag("diag_seatbelt_invert_switch")
                                     )
                                 }
@@ -325,8 +328,8 @@ fun DiagnosticsScreen(
                         TextButton(
                             onClick = { showLogActions = true },
                             contentPadding = PaddingValues(horizontal = 7.dp, vertical = 3.dp),
-                            modifier = Modifier.testTag("diag_manage_logs_button")
-                        ) {
+                            modifier = Modifier.testTag("diag_manage_logs_button"),
+                        interactionSource = rememberTouchFeedbackInteractionSource()) {
                             Text(
                                 localized(lang, "إدارة", "Manage", "مدیریت"),
                                 maxLines = 1
@@ -350,32 +353,32 @@ fun DiagnosticsScreen(
                                             )
                                         }
                                     }
-                                }
-                            )
+                                },
+                            interactionSource = rememberTouchFeedbackInteractionSource())
                             DropdownMenuItem(
                                 modifier = Modifier.testTag("diag_export_usb_btn"),
                                 text = { Text(strings.exportToUsb) },
                                 onClick = {
                                     showLogActions = false
                                     onExportUsb()
-                                }
-                            )
+                                },
+                            interactionSource = rememberTouchFeedbackInteractionSource())
                             DropdownMenuItem(
                                 modifier = Modifier.testTag("diag_export_btn"),
                                 text = { Text(strings.copyReport) },
                                 onClick = {
                                     showLogActions = false
                                     exportedText = onBuildExportText()
-                                }
-                            )
+                                },
+                            interactionSource = rememberTouchFeedbackInteractionSource())
                             DropdownMenuItem(
                                 modifier = Modifier.testTag("diag_clear_logs_btn"),
                                 text = { Text(strings.clearLogs) },
                                 onClick = {
                                     showLogActions = false
                                     confirmClearLogs = true
-                                }
-                            )
+                                },
+                            interactionSource = rememberTouchFeedbackInteractionSource())
                         }
                     }
                 }
@@ -467,11 +470,11 @@ fun DiagnosticsScreen(
                         confirmClearLogs = false
                         onClearLogs()
                     },
-                    modifier = Modifier.testTag("diag_confirm_clear_logs_btn")
-                ) { Text(strings.clearLogs) }
+                    modifier = Modifier.testTag("diag_confirm_clear_logs_btn"),
+                interactionSource = rememberTouchFeedbackInteractionSource()) { Text(strings.clearLogs) }
             },
             dismissButton = {
-                TextButton(onClick = { confirmClearLogs = false }) { Text(strings.cancel) }
+                TextButton(onClick = { confirmClearLogs = false }, interactionSource = rememberTouchFeedbackInteractionSource()) { Text(strings.cancel) }
             }
         )
     }
@@ -512,11 +515,11 @@ fun DiagnosticsScreen(
                             )
                         }
                         exportedText = null
-                    }
-                ) { Text(strings.exportZipShare) }
+                    },
+                interactionSource = rememberTouchFeedbackInteractionSource()) { Text(strings.exportZipShare) }
             },
             dismissButton = {
-                TextButton(onClick = { exportedText = null }) { Text(strings.cancel) }
+                TextButton(onClick = { exportedText = null }, interactionSource = rememberTouchFeedbackInteractionSource()) { Text(strings.cancel) }
             }
         )
     }
@@ -603,7 +606,7 @@ private fun SimulationModeToolbar(
 
             Switch(
                 checked = enabled,
-                onCheckedChange = onEnabledChange,
+                onCheckedChange = rememberTouchFeedbackCheckedChange(onEnabledChange),
                 modifier = Modifier.testTag("diag_sim_switch")
             )
         }
@@ -690,8 +693,8 @@ private fun SimulationToolsDialog(
                 TextButton(
                     onClick = onDismiss,
                     contentPadding = PaddingValues(horizontal = 8.dp, vertical = 3.dp),
-                    modifier = Modifier.testTag("diag_close_sim_tools_btn")
-                ) {
+                    modifier = Modifier.testTag("diag_close_sim_tools_btn"),
+                interactionSource = rememberTouchFeedbackInteractionSource()) {
                     Text(localized(language, "إغلاق", "Close", "بستن"))
                 }
             }
@@ -725,8 +728,8 @@ private fun SimulationToolsDialog(
                                 },
                                 modifier = Modifier
                                     .weight(1f)
-                                    .testTag("diag_sim_preset_${preset.name}")
-                            )
+                                    .testTag("diag_sim_preset_${preset.name}"),
+                            interactionSource = rememberTouchFeedbackInteractionSource())
                         }
                         if (presets.size == 1) Spacer(Modifier.weight(1f))
                     }
@@ -754,8 +757,8 @@ private fun SimulationToolsDialog(
                                 },
                                 modifier = Modifier
                                     .weight(1f)
-                                    .testTag("diag_sim_door_${door.key}")
-                            )
+                                    .testTag("diag_sim_door_${door.key}"),
+                            interactionSource = rememberTouchFeedbackInteractionSource())
                         }
                         if (row.size == 1) Spacer(Modifier.weight(1f))
                     }
@@ -777,8 +780,8 @@ private fun SimulationToolsDialog(
                     },
                     modifier = Modifier
                         .fillMaxWidth()
-                        .testTag("diag_sim_seatbelt")
-                )
+                        .testTag("diag_sim_seatbelt"),
+                interactionSource = rememberTouchFeedbackInteractionSource())
 
                 SimulationSectionTitle(
                     localized(language, "الأنوار ومفتاح السيارة", "Lights & remote key", "چراغ‌ها و کلید خودرو")
@@ -802,8 +805,8 @@ private fun SimulationToolsDialog(
                                 },
                                 modifier = Modifier
                                     .weight(1f)
-                                    .testTag("diag_sim_light_${light.key}")
-                            )
+                                    .testTag("diag_sim_light_${light.key}"),
+                            interactionSource = rememberTouchFeedbackInteractionSource())
                         }
                     }
                 }
@@ -825,8 +828,8 @@ private fun SimulationToolsDialog(
                     },
                     modifier = Modifier
                         .fillMaxWidth()
-                        .testTag("diag_sim_peps_anomaly")
-                )
+                        .testTag("diag_sim_peps_anomaly"),
+                interactionSource = rememberTouchFeedbackInteractionSource())
                 Text(
                     localized(
                         language,

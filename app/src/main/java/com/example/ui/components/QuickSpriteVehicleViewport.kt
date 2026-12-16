@@ -48,6 +48,7 @@ import com.example.model.SignalStatus
 import com.example.model.VehicleState
 import com.example.ui.theme.LocalCockpitSemanticColors
 import com.example.ui.theme.LocalCockpitThemeSpec
+import com.example.ui.touch.LocalTouchFeedbackController
 import com.example.vehicle.DiagnosticCenter
 import com.example.vehicle.sprite.FloorLightingGlow
 import com.example.vehicle.sprite.SpriteManifestParser
@@ -79,6 +80,7 @@ fun QuickSpriteVehicleViewport(
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
+    val touchFeedbackController = LocalTouchFeedbackController.current
     val lifecycleOwner = LocalLifecycleOwner.current
 
     val manifest = remember(context) {
@@ -171,7 +173,10 @@ fun QuickSpriteVehicleViewport(
             .testTag("vehicle_sprite_viewport")
             .pointerInput(onTap) {
                 if (onTap != null) {
-                    detectTapGestures(onTap = { onTap() })
+                    detectTapGestures(onTap = {
+                        touchFeedbackController?.playClick()
+                        onTap()
+                    })
                 }
             }
             .pointerInput(Unit) {

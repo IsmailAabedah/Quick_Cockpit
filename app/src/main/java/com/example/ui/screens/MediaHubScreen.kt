@@ -1,12 +1,14 @@
 package com.example.ui.screens
 
+import com.example.ui.touch.rememberTouchFeedbackInteractionSource
+
+import com.example.ui.touch.touchFeedbackClickable
 import com.example.ui.components.CockpitIconContainer
 import com.example.ui.components.CockpitMetricSurface
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -259,8 +261,8 @@ fun MediaHubScreen(
                         .clip(MaterialTheme.shapes.small)
                         .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.16f))
                         .border(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.45f), MaterialTheme.shapes.small)
-                        .testTag("media_audio_back_button")
-                ) {
+                        .testTag("media_audio_back_button"),
+                interactionSource = rememberTouchFeedbackInteractionSource()) {
                     Icon(
                         Icons.AutoMirrored.Filled.ArrowBack,
                         contentDescription = if (lang == AppLanguage.AR) "العودة إلى الوسائط" else "Back to media",
@@ -703,8 +705,8 @@ private fun RadioTab(
                     }
                     IconButton(
                         onClick = onOpenFactory,
-                        modifier = Modifier.size(if (compact) 30.dp else 38.dp).testTag("radio_factory_button")
-                    ) {
+                        modifier = Modifier.size(if (compact) 30.dp else 38.dp).testTag("radio_factory_button"),
+                    interactionSource = rememberTouchFeedbackInteractionSource()) {
                         Icon(
                             Icons.AutoMirrored.Filled.OpenInNew,
                             contentDescription = strings.openFactoryApp,
@@ -960,7 +962,7 @@ private fun RadioTab(
                                         else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.34f),
                                         MaterialTheme.shapes.small
                                     )
-                                    .clickable {
+                                    .touchFeedbackClickable {
                                         if (favorite.band == 0) onTuneFm(favorite.frequencyRaw)
                                         else onTuneAm(favorite.frequencyRaw)
                                     }
@@ -997,8 +999,8 @@ private fun RadioTab(
                                 }
                                 IconButton(
                                     onClick = { onDeleteFav(favorite.id) },
-                                    modifier = Modifier.size(31.dp).testTag("radio_delete_favorite_" + favorite.id)
-                                ) {
+                                    modifier = Modifier.size(31.dp).testTag("radio_delete_favorite_" + favorite.id),
+                                interactionSource = rememberTouchFeedbackInteractionSource()) {
                                     Icon(
                                         Icons.Filled.Delete,
                                         contentDescription = strings.uninstallLabel,
@@ -1238,7 +1240,7 @@ private fun UsbTab(
                                                 color = if (isCurrent) primary.copy(alpha = 0.58f) else Color.Transparent,
                                                 shape = MaterialTheme.shapes.small
                                             )
-                                            .clickable { onSelectTrack(entry.index, track) }
+                                            .touchFeedbackClickable { onSelectTrack(entry.index, track) }
                                             .testTag("usb_track_item_" + entry.index)
                                             .padding(horizontal = 9.dp, vertical = 6.dp),
                                         verticalAlignment = Alignment.CenterVertically,
@@ -1315,8 +1317,8 @@ private fun UsbTab(
                             )
                             IconButton(
                                 onClick = onOpenFactory,
-                                modifier = Modifier.size(34.dp).testTag("usb_open_factory_button")
-                            ) {
+                                modifier = Modifier.size(34.dp).testTag("usb_open_factory_button"),
+                            interactionSource = rememberTouchFeedbackInteractionSource()) {
                                 Icon(
                                     imageVector = Icons.AutoMirrored.Filled.OpenInNew,
                                     contentDescription = strings.openFactoryApp,
@@ -1749,8 +1751,8 @@ private fun AuxTab(
                 onClick = onOpenFactoryAux,
                 modifier = Modifier.fillMaxWidth().height(if (compact) 42.dp else 46.dp)
                     .testTag("aux_open_factory_button"),
-                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 2.dp)
-            ) {
+                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 2.dp),
+            interactionSource = rememberTouchFeedbackInteractionSource()) {
                 Icon(Icons.Filled.MusicNote, null, modifier = Modifier.size(17.dp))
                 Spacer(Modifier.width(6.dp))
                 Text(openAuxLabel, maxLines = 1)
@@ -1776,7 +1778,7 @@ private fun RadioFineTuneButton(
             .clip(shape)
             .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.56f))
             .border(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.58f), shape)
-            .clickable(onClick = onClick)
+            .touchFeedbackClickable(onClick = onClick)
             .testTag(buttonTag),
         contentAlignment = Alignment.Center
     ) {
@@ -1965,8 +1967,8 @@ private fun VideoTab(
                         onClick = onOpenFactoryVideo,
                         enabled = canPlay,
                         modifier = Modifier.fillMaxWidth().height(videoActionHeight).testTag("video_factory_button"),
-                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)
-                    ) {
+                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp),
+                    interactionSource = rememberTouchFeedbackInteractionSource()) {
                         Icon(Icons.Filled.PlayArrow, null, modifier = Modifier.size(if (ultraCompact) 16.dp else 19.dp))
                         Spacer(Modifier.width(5.dp))
                         Text(openVideoLabel, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -2027,8 +2029,8 @@ private fun VideoTab(
                         onClick = onOpenFactoryPicture,
                         enabled = canPlay,
                         modifier = Modifier.fillMaxWidth().height(videoActionHeight).testTag("picture_factory_button"),
-                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)
-                    ) {
+                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp),
+                    interactionSource = rememberTouchFeedbackInteractionSource()) {
                         Icon(Icons.Filled.Image, null, modifier = Modifier.size(if (ultraCompact) 16.dp else 19.dp))
                         Spacer(Modifier.width(5.dp))
                         Text(openPictureLabel, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -2154,7 +2156,7 @@ private fun RadioTransportAction(
             .clip(shape)
             .background(fill)
             .border(1.dp, borderColor, shape)
-            .clickable(onClick = onClick)
+            .touchFeedbackClickable(onClick = onClick)
             .padding(horizontal = 3.dp, vertical = 4.dp),
         contentAlignment = Alignment.Center
     ) {

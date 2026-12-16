@@ -72,6 +72,8 @@ class SettingsRepository(
         val CALENDAR_TYPE = stringPreferencesKey("calendar_type")
         val USE_24H = booleanPreferencesKey("use_24h")
         val ANIM_INTENSITY = stringPreferencesKey("anim_intensity")
+        val TOUCH_FEEDBACK_ENABLED = booleanPreferencesKey("touch_feedback_enabled")
+        val TOUCH_FEEDBACK_VOLUME = intPreferencesKey("touch_feedback_volume")
         val SPEED_UNIT = stringPreferencesKey("speed_unit")
         val PRESSURE_UNIT = stringPreferencesKey("pressure_unit")
         val USE_FAHRENHEIT = booleanPreferencesKey("use_fahrenheit")
@@ -183,6 +185,8 @@ class SettingsRepository(
         calendarType = enumOrDefault(p[Keys.CALENDAR_TYPE], CalendarType.GREGORIAN),
         use24HourClock = p[Keys.USE_24H] ?: true,
         animationIntensity = enumOrDefault(p[Keys.ANIM_INTENSITY], AnimationIntensity.SUBTLE),
+        touchFeedbackEnabled = p[Keys.TOUCH_FEEDBACK_ENABLED] ?: true,
+        touchFeedbackVolumePercent = (p[Keys.TOUCH_FEEDBACK_VOLUME] ?: 35).coerceIn(0, 100),
         speedUnit = enumOrDefault(p[Keys.SPEED_UNIT], SpeedUnit.KMH),
         pressureUnit = enumOrDefault(p[Keys.PRESSURE_UNIT], PressureUnit.BAR),
         useFahrenheit = p[Keys.USE_FAHRENHEIT] ?: false,
@@ -322,6 +326,8 @@ class SettingsRepository(
             prefs[Keys.CALENDAR_TYPE] = next.calendarType.name
             prefs[Keys.USE_24H] = next.use24HourClock
             prefs[Keys.ANIM_INTENSITY] = next.animationIntensity.name
+            prefs[Keys.TOUCH_FEEDBACK_ENABLED] = next.touchFeedbackEnabled
+            prefs[Keys.TOUCH_FEEDBACK_VOLUME] = next.touchFeedbackVolumePercent.coerceIn(0, 100)
             prefs[Keys.SPEED_UNIT] = next.speedUnit.name
             prefs[Keys.PRESSURE_UNIT] = next.pressureUnit.name
             prefs[Keys.USE_FAHRENHEIT] = next.useFahrenheit
@@ -605,6 +611,8 @@ class SettingsRepository(
             calendarType = enumOrDefault(sp.getString("calendar_type", null), defaults.calendarType),
             use24HourClock = sp.getBoolean("use_24h", defaults.use24HourClock),
             animationIntensity = enumOrDefault(sp.getString("anim_intensity", null), defaults.animationIntensity),
+            touchFeedbackEnabled = sp.getBoolean("touch_feedback_enabled", defaults.touchFeedbackEnabled),
+            touchFeedbackVolumePercent = sp.getInt("touch_feedback_volume", defaults.touchFeedbackVolumePercent).coerceIn(0, 100),
             speedUnit = enumOrDefault(sp.getString("speed_unit", null), defaults.speedUnit),
             pressureUnit = enumOrDefault(sp.getString("pressure_unit", null), defaults.pressureUnit),
             useFahrenheit = sp.getBoolean("use_fahrenheit", defaults.useFahrenheit),
@@ -658,6 +666,8 @@ class SettingsRepository(
                 .putString("calendar_type", s.calendarType.name)
                 .putBoolean("use_24h", s.use24HourClock)
                 .putString("anim_intensity", s.animationIntensity.name)
+                .putBoolean("touch_feedback_enabled", s.touchFeedbackEnabled)
+                .putInt("touch_feedback_volume", s.touchFeedbackVolumePercent.coerceIn(0, 100))
                 .putString("speed_unit", s.speedUnit.name)
                 .putString("pressure_unit", s.pressureUnit.name)
                 .putBoolean("use_fahrenheit", s.useFahrenheit)

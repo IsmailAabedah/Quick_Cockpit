@@ -1,8 +1,8 @@
 package com.example.ui.components
 
+import com.example.ui.touch.touchFeedbackClickable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -158,7 +158,7 @@ private fun RailItem(
                 color = if (selected) primary.copy(alpha = 0.55f) else Color.Transparent,
                 shape = itemShape
             )
-            .clickable(onClick = onClick)
+            .touchFeedbackClickable(onClick = onClick)
             .testTag(tag),
         contentAlignment = Alignment.Center
     ) {

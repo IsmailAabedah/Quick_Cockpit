@@ -1,8 +1,9 @@
 package com.example.ui.screens
 
+import com.example.ui.touch.touchFeedbackClickable
+import com.example.ui.touch.rememberTouchFeedbackInteractionSource
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -197,8 +198,8 @@ internal fun DisplayAppearanceSection(
                             Button(
                                 onClick = { onApplyLayout(layout) },
                                 shape = MaterialTheme.shapes.small,
-                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
-                            ) {
+                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                            interactionSource = rememberTouchFeedbackInteractionSource()) {
                                 Text(strings.applyLayout, fontWeight = FontWeight.SemiBold)
                             }
                         }
@@ -242,7 +243,7 @@ internal fun DisplayAppearanceSection(
                                     color = if (selected) swatch else MaterialTheme.colorScheme.outline.copy(alpha = 0.55f),
                                     shape = MaterialTheme.shapes.small
                                 )
-                                .clickable { onUpdateSettings { it.copy(palette = p) } }
+                                .touchFeedbackClickable { onUpdateSettings { it.copy(palette = p) } }
                                 .padding(horizontal = 9.dp, vertical = 8.dp)
                                 .testTag("theme_palette_${p.name.lowercase(Locale.ROOT)}"),
                             verticalAlignment = Alignment.CenterVertically,
@@ -406,8 +407,8 @@ internal fun DisplayAppearanceSection(
                     Spacer(Modifier.width(8.dp))
                     Button(
                         onClick = { onRequestWriteSettingsPermission(brightSlider.toInt()) },
-                        modifier = Modifier.testTag("grant_write_settings_btn")
-                    ) {
+                        modifier = Modifier.testTag("grant_write_settings_btn"),
+                    interactionSource = rememberTouchFeedbackInteractionSource()) {
                         Text(strings.grantPermission)
                     }
                 }
@@ -659,7 +660,7 @@ internal fun DisplayAppearanceSection(
                             selected = !settings.weatherUseVehicleLocation &&
                                 settings.weatherCityLabel.equals(cityId, ignoreCase = true),
                             onClick = { onSelectWeatherCity(cityId, latitude, longitude) },
-                            modifier = Modifier.testTag("settings_weather_city_$cityId")
+                            testTag = "settings_weather_city_$cityId"
                         )
                     }
                 }
@@ -1194,7 +1195,7 @@ internal fun AlertsVoiceSection(
                                         MaterialTheme.colorScheme.outline.copy(alpha = 0.48f),
                                         MaterialTheme.shapes.small
                                     )
-                                    .clickable { onTestArabicClip(clip) }
+                                    .touchFeedbackClickable { onTestArabicClip(clip) }
                                     .padding(horizontal = 10.dp, vertical = 9.dp),
                                 horizontalArrangement = Arrangement.SpaceBetween,
                                 verticalAlignment = Alignment.CenterVertically

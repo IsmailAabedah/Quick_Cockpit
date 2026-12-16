@@ -1,8 +1,9 @@
 package com.example.ui.screens
 
+import com.example.ui.touch.rememberTouchFeedbackInteractionSource
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -432,8 +433,8 @@ internal fun VehicleSystemSection(
                         showResetConfirm = false
                         onResetSettings()
                     },
-                    colors = ButtonDefaults.buttonColors(containerColor = semantic.critical)
-                ) {
+                    colors = ButtonDefaults.buttonColors(containerColor = semantic.critical),
+                interactionSource = rememberTouchFeedbackInteractionSource()) {
                     Text(strings.confirm, color = semantic.onCritical, fontWeight = FontWeight.Bold)
                 }
             },
@@ -472,7 +473,7 @@ internal fun VehicleSystemSection(
                 Button(onClick = {
                     showClearTripsConfirm = false
                     onClearTrips()
-                }) { Text(strings.confirm) }
+                }, interactionSource = rememberTouchFeedbackInteractionSource()) { Text(strings.confirm) }
             },
             dismissButton = {
                 CockpitContrastOutlinedButton(text = strings.cancel, onClick = { showClearTripsConfirm = false })
@@ -506,7 +507,7 @@ internal fun VehicleSystemSection(
                 Button(onClick = {
                     showClearAlertsConfirm = false
                     onClearAlerts()
-                }) { Text(strings.confirm) }
+                }, interactionSource = rememberTouchFeedbackInteractionSource()) { Text(strings.confirm) }
             },
             dismissButton = {
                 CockpitContrastOutlinedButton(text = strings.cancel, onClick = { showClearAlertsConfirm = false })
@@ -523,7 +524,7 @@ internal fun VehicleSystemSection(
                 Button(onClick = {
                     showFactoryExitConfirm = false
                     onEmergencyExit()
-                }) { Text(strings.factoryExitConfirmOk) }
+                }, interactionSource = rememberTouchFeedbackInteractionSource()) { Text(strings.factoryExitConfirmOk) }
             },
             dismissButton = {
                 CockpitContrastOutlinedButton(text = strings.cancel, onClick = { showFactoryExitConfirm = false })
@@ -671,8 +672,8 @@ internal fun VehicleSystemSection(
                 shape = MaterialTheme.shapes.small,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .testTag("settings_reset_trigger_btn")
-            ) {
+                    .testTag("settings_reset_trigger_btn"),
+            interactionSource = rememberTouchFeedbackInteractionSource()) {
                 Icon(Icons.Filled.RestartAlt, contentDescription = null, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.width(8.dp))
                 Text(strings.resetSettings, fontWeight = FontWeight.Bold)
@@ -698,8 +699,8 @@ internal fun VehicleSystemSection(
                 shape = MaterialTheme.shapes.small,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .testTag("settings_emergency_exit_btn")
-            ) {
+                    .testTag("settings_emergency_exit_btn"),
+            interactionSource = rememberTouchFeedbackInteractionSource()) {
                 Icon(Icons.AutoMirrored.Filled.ExitToApp, contentDescription = null, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.width(8.dp))
                 Text(strings.emergencyExitTitle, fontWeight = FontWeight.Bold)

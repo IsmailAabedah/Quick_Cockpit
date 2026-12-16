@@ -1,5 +1,7 @@
 package com.example.ui.components
 
+import com.example.ui.touch.rememberTouchFeedbackInteractionSource
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -70,6 +72,7 @@ import com.example.ui.theme.LocalCockpitSemanticColors
 import com.example.ui.theme.LocalCockpitThemeSpec
 import com.example.ui.theme.DigitalSpeedFontFamily
 import com.example.ui.theme.NumeralFormatter
+import com.example.ui.touch.LocalTouchFeedbackController
 import kotlinx.coroutines.delay
 
 @Composable
@@ -95,6 +98,7 @@ fun TopStatusStrip(
     var showWifiMenu by remember { mutableStateOf(false) }
     var showBtMenu by remember { mutableStateOf(false) }
 
+    val touchFeedbackController = LocalTouchFeedbackController.current
     val metrics = LocalCockpitMetrics.current
     val semantic = LocalCockpitSemanticColors.current
     val profile = LocalCockpitThemeSpec.current.designProfile
@@ -331,7 +335,7 @@ fun TopStatusStrip(
 
             if (settings.topBarShowWifi) {
                 Box {
-                    IconButton(onClick = { showWifiMenu = true }, modifier = Modifier.size(iconBtnSize).testTag("top_wifi_button")) {
+                    IconButton(onClick = { showWifiMenu = true }, modifier = Modifier.size(iconBtnSize).testTag("top_wifi_button"), interactionSource = rememberTouchFeedbackInteractionSource()) {
                         CockpitIconContainer(containerSize = iconBtnSize, contentPadding = 6.dp) {
                             Icon(
                                 if (connectivity.wifiEnabled) Icons.Filled.Wifi else Icons.Filled.WifiOff,
@@ -350,23 +354,23 @@ fun TopStatusStrip(
                         }
                         DropdownMenuItem(
                             text = { Text(wifiStatus, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary) },
-                            onClick = { showWifiMenu = false }
-                        )
+                            onClick = { showWifiMenu = false },
+                        interactionSource = rememberTouchFeedbackInteractionSource())
                         HorizontalDivider()
                         DropdownMenuItem(
                             text = { Text(strings.toggleActionLabel) },
                             onClick = {
                                 showWifiMenu = false
                                 onToggleWifi()
-                            }
-                        )
+                            },
+                        interactionSource = rememberTouchFeedbackInteractionSource())
                         DropdownMenuItem(
                             text = { Text(strings.wifiSettingsLabel) },
                             onClick = {
                                 showWifiMenu = false
                                 onOpenWifiSettings()
-                            }
-                        )
+                            },
+                        interactionSource = rememberTouchFeedbackInteractionSource())
                     }
                 }
             }
@@ -385,7 +389,7 @@ fun TopStatusStrip(
                         btEnabled -> MaterialTheme.colorScheme.primary
                         else -> semantic.muted
                     }
-                    IconButton(onClick = { showBtMenu = true }, modifier = Modifier.size(iconBtnSize).testTag("top_bt_button")) {
+                    IconButton(onClick = { showBtMenu = true }, modifier = Modifier.size(iconBtnSize).testTag("top_bt_button"), interactionSource = rememberTouchFeedbackInteractionSource()) {
                         CockpitIconContainer(
                             containerSize = iconBtnSize,
                             highlighted = btConnected,
@@ -409,23 +413,23 @@ fun TopStatusStrip(
                         }
                         DropdownMenuItem(
                             text = { Text(btStatus, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary) },
-                            onClick = { showBtMenu = false }
-                        )
+                            onClick = { showBtMenu = false },
+                        interactionSource = rememberTouchFeedbackInteractionSource())
                         HorizontalDivider()
                         DropdownMenuItem(
                             text = { Text(strings.toggleActionLabel) },
                             onClick = {
                                 showBtMenu = false
                                 onToggleBt()
-                            }
-                        )
+                            },
+                        interactionSource = rememberTouchFeedbackInteractionSource())
                         DropdownMenuItem(
                             text = { Text(strings.btSettingsBtn) },
                             onClick = {
                                 showBtMenu = false
                                 onOpenBtSettings()
-                            }
-                        )
+                            },
+                        interactionSource = rememberTouchFeedbackInteractionSource())
                     }
                 }
             }
@@ -433,8 +437,8 @@ fun TopStatusStrip(
             if (settings.topBarShowDiagnostics) {
                 IconButton(
                     onClick = { onNavigate(CockpitRoute.DIAGNOSTICS) },
-                    modifier = Modifier.size(iconBtnSize).testTag("nav_diagnostics")
-                ) {
+                    modifier = Modifier.size(iconBtnSize).testTag("nav_diagnostics"),
+                interactionSource = rememberTouchFeedbackInteractionSource()) {
                     CockpitIconContainer(
                         containerSize = iconBtnSize,
                         highlighted = currentRoute == CockpitRoute.DIAGNOSTICS,
@@ -453,8 +457,8 @@ fun TopStatusStrip(
             if (settings.topBarShowSettings) {
                 IconButton(
                     onClick = { onNavigate(CockpitRoute.SETTINGS) },
-                    modifier = Modifier.size(iconBtnSize).testTag("nav_settings")
-                ) {
+                    modifier = Modifier.size(iconBtnSize).testTag("nav_settings"),
+                interactionSource = rememberTouchFeedbackInteractionSource()) {
                     CockpitIconContainer(
                         containerSize = iconBtnSize,
                         highlighted = currentRoute == CockpitRoute.SETTINGS,
@@ -477,8 +481,8 @@ fun TopStatusStrip(
             ) {
                 IconButton(
                     onClick = onOpenNotifications,
-                    modifier = Modifier.size(iconBtnSize).testTag("nav_notification_center")
-                ) {
+                    modifier = Modifier.size(iconBtnSize).testTag("nav_notification_center"),
+                interactionSource = rememberTouchFeedbackInteractionSource()) {
                     CockpitIconContainer(
                         containerSize = iconBtnSize,
                         highlighted = currentRoute == CockpitRoute.NOTIFICATION_CENTER,
@@ -528,7 +532,10 @@ fun TopStatusStrip(
                         .testTag("emergency_exit_rail_button")
                         .pointerInput(Unit) {
                             detectTapGestures(
-                                onTap = { showFactoryExitConfirm = true },
+                                onTap = {
+                                    touchFeedbackController?.playClick()
+                                    showFactoryExitConfirm = true
+                                },
                                 onLongPress = { onEmergencyExitLongPress() }
                             )
                         },
@@ -559,12 +566,12 @@ fun TopStatusStrip(
                 Button(onClick = {
                     showFactoryExitConfirm = false
                     onEmergencyExitLongPress()
-                }) {
+                }, interactionSource = rememberTouchFeedbackInteractionSource()) {
                     Text(strings.factoryExitConfirmOk)
                 }
             },
             dismissButton = {
-                TextButton(onClick = { showFactoryExitConfirm = false }) {
+                TextButton(onClick = { showFactoryExitConfirm = false }, interactionSource = rememberTouchFeedbackInteractionSource()) {
                     Text(strings.cancel)
                 }
             }

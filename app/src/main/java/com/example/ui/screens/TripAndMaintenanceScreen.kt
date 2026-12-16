@@ -1,11 +1,14 @@
 package com.example.ui.screens
 
+import com.example.ui.touch.touchFeedbackClickable
+
+import com.example.ui.touch.rememberTouchFeedbackInteractionSource
+
 import com.example.ui.components.CockpitMetricSurface
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -454,7 +457,7 @@ private fun TripsTab(
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                 CockpitSectionHeader(title = strings.tripHistory, badge = "${tripHistory.size}", modifier = Modifier.weight(1f))
                 if (tripHistory.isNotEmpty()) {
-                    TextButton(onClick = { showClearHistoryDialog = true }) { Text(strings.clearHistoryBtn) }
+                    TextButton(onClick = { showClearHistoryDialog = true }, interactionSource = rememberTouchFeedbackInteractionSource()) { Text(strings.clearHistoryBtn) }
                 }
             }
             Spacer(Modifier.height(6.dp))
@@ -508,8 +511,8 @@ private fun TripsTab(
                             if (!trip.isActive) {
                                 IconButton(
                                     onClick = { tripPendingDelete = trip },
-                                    modifier = Modifier.size(36.dp).testTag("trip_delete_${trip.id}")
-                                ) {
+                                    modifier = Modifier.size(36.dp).testTag("trip_delete_${trip.id}"),
+                                interactionSource = rememberTouchFeedbackInteractionSource()) {
                                     Icon(
                                         imageVector = Icons.Filled.Delete,
                                         contentDescription = when (lang) {
@@ -563,8 +566,8 @@ private fun TripsTab(
                         tripPendingDelete = null
                         onDeleteTrip(tripId)
                     },
-                    modifier = Modifier.testTag("trip_delete_confirm")
-                ) {
+                    modifier = Modifier.testTag("trip_delete_confirm"),
+                interactionSource = rememberTouchFeedbackInteractionSource()) {
                     Text(when (lang) {
                         AppLanguage.AR -> "حذف"
                         AppLanguage.EN -> "Delete"
@@ -575,8 +578,8 @@ private fun TripsTab(
             dismissButton = {
                 TextButton(
                     onClick = { tripPendingDelete = null },
-                    modifier = Modifier.testTag("trip_delete_cancel")
-                ) {
+                    modifier = Modifier.testTag("trip_delete_cancel"),
+                interactionSource = rememberTouchFeedbackInteractionSource()) {
                     Text(strings.cancelPreview)
                 }
             }
@@ -604,10 +607,10 @@ private fun TripsTab(
                 TextButton(onClick = {
                     onClearTrips()
                     showClearHistoryDialog = false
-                }) { Text(strings.clearHistoryBtn) }
+                }, interactionSource = rememberTouchFeedbackInteractionSource()) { Text(strings.clearHistoryBtn) }
             },
             dismissButton = {
-                TextButton(onClick = { showClearHistoryDialog = false }) { Text(strings.cancelPreview) }
+                TextButton(onClick = { showClearHistoryDialog = false }, interactionSource = rememberTouchFeedbackInteractionSource()) { Text(strings.cancelPreview) }
             }
         )
     }
@@ -872,8 +875,8 @@ private fun FuelLogTab(
                             fuelFormError = null
                         },
                         contentPadding = PaddingValues(horizontal = 9.dp, vertical = 2.dp),
-                        modifier = Modifier.height(40.dp).testTag("fuel_entry_back_btn")
-                    ) {
+                        modifier = Modifier.height(40.dp).testTag("fuel_entry_back_btn"),
+                    interactionSource = rememberTouchFeedbackInteractionSource()) {
                         Text(backToHistoryLabel, maxLines = 1)
                     }
                 } else {
@@ -883,8 +886,8 @@ private fun FuelLogTab(
                             fuelFormError = null
                         },
                         contentPadding = PaddingValues(horizontal = 11.dp, vertical = 2.dp),
-                        modifier = Modifier.height(40.dp).testTag("open_fuel_entry_form")
-                    ) {
+                        modifier = Modifier.height(40.dp).testTag("open_fuel_entry_form"),
+                    interactionSource = rememberTouchFeedbackInteractionSource()) {
                         Icon(Icons.Filled.Add, null, Modifier.size(16.dp))
                         Spacer(Modifier.width(4.dp))
                         Text(addLabel, maxLines = 1)
@@ -983,8 +986,8 @@ private fun FuelLogTab(
                                     onCheckedChange = {
                                         fullTank = it
                                         fuelFormError = null
-                                    }
-                                )
+                                    },
+                                interactionSource = rememberTouchFeedbackInteractionSource())
                                 Text(
                                     fullLabel,
                                     style = MaterialTheme.typography.bodySmall,
@@ -1047,8 +1050,8 @@ private fun FuelLogTab(
                                     }
                                 },
                                 contentPadding = PaddingValues(horizontal = 12.dp, vertical = 2.dp),
-                                modifier = Modifier.height(40.dp).testTag("save_fuel_log_btn")
-                            ) {
+                                modifier = Modifier.height(40.dp).testTag("save_fuel_log_btn"),
+                            interactionSource = rememberTouchFeedbackInteractionSource()) {
                                 Icon(Icons.Filled.CheckCircle, null, Modifier.size(16.dp))
                                 Spacer(Modifier.width(5.dp))
                                 Text(saveLabel, maxLines = 1)
@@ -1326,8 +1329,8 @@ private fun FuelLogTab(
                     onClick = {
                         onDeleteFuelLog(logId)
                         pendingFuelDeleteId = null
-                    }
-                ) {
+                    },
+                interactionSource = rememberTouchFeedbackInteractionSource()) {
                     Text(
                         when (lang) {
                             AppLanguage.AR -> "حذف"
@@ -1338,7 +1341,7 @@ private fun FuelLogTab(
                 }
             },
             dismissButton = {
-                TextButton(onClick = { pendingFuelDeleteId = null }) {
+                TextButton(onClick = { pendingFuelDeleteId = null }, interactionSource = rememberTouchFeedbackInteractionSource()) {
                     Text(strings.cancelPreview)
                 }
             }
@@ -1464,8 +1467,8 @@ private fun FuelLogHistoryCard(
         ) {
             IconButton(
                 onClick = onToggleFullTank,
-                modifier = Modifier.size(38.dp).testTag("fuel_log_type_toggle_${log.id}")
-            ) {
+                modifier = Modifier.size(38.dp).testTag("fuel_log_type_toggle_${log.id}"),
+            interactionSource = rememberTouchFeedbackInteractionSource()) {
                 Icon(
                     imageVector = if (log.fullTank) Icons.Filled.CheckCircle else Icons.Filled.LocalGasStation,
                     contentDescription = toggleFillTypeDescription,
@@ -1475,8 +1478,8 @@ private fun FuelLogHistoryCard(
             }
             IconButton(
                 onClick = onDelete,
-                modifier = Modifier.size(38.dp).testTag("fuel_log_delete_${log.id}")
-            ) {
+                modifier = Modifier.size(38.dp).testTag("fuel_log_delete_${log.id}"),
+            interactionSource = rememberTouchFeedbackInteractionSource()) {
                 Icon(
                     Icons.Filled.Delete,
                     contentDescription = deleteEntryDescription,
@@ -1671,8 +1674,8 @@ private fun MaintenanceTab(
                     OutlinedButton(
                         onClick = { showAddDialog = true },
                         contentPadding = PaddingValues(horizontal = 11.dp, vertical = 3.dp),
-                        modifier = Modifier.testTag("maintenance_add_button")
-                    ) {
+                        modifier = Modifier.testTag("maintenance_add_button"),
+                    interactionSource = rememberTouchFeedbackInteractionSource()) {
                         Icon(Icons.Filled.Add, null, Modifier.size(15.dp))
                         Spacer(Modifier.width(5.dp))
                         Text(
@@ -1885,8 +1888,8 @@ private fun MaintenanceTab(
                     ) {
                         IconButton(
                             onClick = { onToggleNotifications(item) },
-                            modifier = Modifier.size(32.dp).testTag("maintenance_notification_${item.id}")
-                        ) {
+                            modifier = Modifier.size(32.dp).testTag("maintenance_notification_${item.id}"),
+                        interactionSource = rememberTouchFeedbackInteractionSource()) {
                             Icon(
                                 if (item.notificationsEnabled) Icons.Filled.Notifications else Icons.Filled.NotificationsOff,
                                 contentDescription = when (lang) {
@@ -1900,8 +1903,8 @@ private fun MaintenanceTab(
                         }
                         IconButton(
                             onClick = { historyItem = item },
-                            modifier = Modifier.size(32.dp).testTag("maintenance_history_${item.id}")
-                        ) {
+                            modifier = Modifier.size(32.dp).testTag("maintenance_history_${item.id}"),
+                        interactionSource = rememberTouchFeedbackInteractionSource()) {
                             Icon(
                                 Icons.Filled.History,
                                 contentDescription = when (lang) {
@@ -1915,8 +1918,8 @@ private fun MaintenanceTab(
                         }
                         IconButton(
                             onClick = { editingItem = item },
-                            modifier = Modifier.size(32.dp).testTag("maintenance_edit_${item.id}")
-                        ) {
+                            modifier = Modifier.size(32.dp).testTag("maintenance_edit_${item.id}"),
+                        interactionSource = rememberTouchFeedbackInteractionSource()) {
                             Icon(Icons.Filled.Edit, contentDescription = editLabel, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(17.dp))
                         }
                         Button(
@@ -1933,8 +1936,8 @@ private fun MaintenanceTab(
                                 serviceIntervalDaysText = item.intervalDays?.toString() ?: ""
                             },
                             contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp),
-                            modifier = Modifier.testTag("maintenance_record_${item.id}")
-                        ) {
+                            modifier = Modifier.testTag("maintenance_record_${item.id}"),
+                        interactionSource = rememberTouchFeedbackInteractionSource()) {
                             Icon(Icons.Filled.CheckCircle, null, Modifier.size(14.dp))
                             Spacer(Modifier.width(3.dp))
                             Text(
@@ -2246,8 +2249,8 @@ private fun MaintenanceTab(
                                         serviceWorkshopText = entry.workshop
                                         serviceNotesText = entry.notes
                                     },
-                                    modifier = Modifier.size(34.dp).testTag("maintenance_history_edit_${entry.id}")
-                                ) {
+                                    modifier = Modifier.size(34.dp).testTag("maintenance_history_edit_${entry.id}"),
+                                interactionSource = rememberTouchFeedbackInteractionSource()) {
                                     Icon(
                                         Icons.Filled.Edit,
                                         contentDescription = when (lang) {
@@ -2266,7 +2269,7 @@ private fun MaintenanceTab(
                 }
             },
             confirmButton = {
-                TextButton(onClick = { historyItem = null }) { Text(strings.cancelPreview) }
+                TextButton(onClick = { historyItem = null }, interactionSource = rememberTouchFeedbackInteractionSource()) { Text(strings.cancelPreview) }
             }
         )
     }
@@ -2388,13 +2391,13 @@ private fun MaintenanceFormDialog(
                     ) {
                         TextButton(
                             onClick = onDismiss,
-                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 5.dp)
-                        ) { Text(dismissLabel) }
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 5.dp),
+                        interactionSource = rememberTouchFeedbackInteractionSource()) { Text(dismissLabel) }
                         Button(
                             onClick = onConfirm,
                             enabled = confirmEnabled,
-                            contentPadding = PaddingValues(horizontal = 15.dp, vertical = 5.dp)
-                        ) { Text(confirmLabel, maxLines = 1) }
+                            contentPadding = PaddingValues(horizontal = 15.dp, vertical = 5.dp),
+                        interactionSource = rememberTouchFeedbackInteractionSource()) { Text(confirmLabel, maxLines = 1) }
                     }
                 }
             }

@@ -1,15 +1,17 @@
 package com.example.ui.components
 
+import com.example.ui.touch.touchFeedbackClickable
+import com.example.ui.touch.touchFeedbackSelectable
+import com.example.ui.touch.rememberTouchFeedbackInteractionSource
+import com.example.ui.touch.rememberTouchFeedbackCheckedChange
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
-import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -62,6 +64,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.ui.theme.CockpitDesignProfile
@@ -155,7 +159,7 @@ fun SettingsSectionBlock(
                         if (collapsible) {
                             Modifier
                                 .clip(headerShape)
-                                .clickable(onClick = toggleExpanded)
+                                .touchFeedbackClickable(onClick = toggleExpanded)
                                 .padding(vertical = 3.dp)
                         } else {
                             Modifier
@@ -468,7 +472,7 @@ fun CockpitSwitchRow(
             .fillMaxWidth()
             .alpha(if (enabled) 1f else 0.56f)
             .clip(MaterialTheme.shapes.small)
-            .clickable(enabled = enabled) { onCheckedChange(!checked) }
+            .touchFeedbackClickable(enabled = enabled) { onCheckedChange(!checked) }
             .padding(horizontal = 4.dp, vertical = 4.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically
@@ -511,7 +515,7 @@ fun CockpitSwitchRow(
         val swMod = if (switchTestTag != null) Modifier.testTag(switchTestTag) else Modifier
         Switch(
             checked = checked,
-            onCheckedChange = onCheckedChange,
+            onCheckedChange = rememberTouchFeedbackCheckedChange(onCheckedChange),
             colors = switchColors,
             enabled = enabled,
             modifier = swMod
@@ -550,8 +554,8 @@ fun CockpitContrastOutlinedButton(
         border = androidx.compose.foundation.BorderStroke(
             width = tokens.cardBorderWidth,
             color = if (enabled) rimColor else rimColor.copy(alpha = 0.45f)
-        )
-    ) {
+        ),
+    interactionSource = rememberTouchFeedbackInteractionSource()) {
         if (icon != null) {
             Icon(icon, contentDescription = null, modifier = Modifier.size(16.dp))
             Spacer(Modifier.width(5.dp))
@@ -598,7 +602,8 @@ fun CockpitModeTile(
     icon: ImageVector? = null,
     subtitle: String? = null,
     accentColor: Color = MaterialTheme.colorScheme.primary,
-    enabled: Boolean = true
+    enabled: Boolean = true,
+    testTag: String? = null
 ) {
     val isDark = MaterialTheme.colorScheme.surface.luminance() < 0.35f
     val tokens = LocalCockpitDesignTokens.current
@@ -627,7 +632,17 @@ fun CockpitModeTile(
             .background(bg)
             .border(if (selected) 1.5.dp else 1.dp, border, tileShape)
             .alpha(if (enabled) 1f else 0.56f)
-            .clickable(enabled = enabled, onClick = onClick)
+            // Preserve the established clickable interaction semantics while exposing the
+            // selected state for accessibility. Mode tiles are not continuous controls.
+            .semantics { this.selected = selected }
+            .touchFeedbackClickable(
+                enabled = enabled,
+                role = Role.RadioButton,
+                onClick = onClick
+            )
+            // Keep an explicit test/accessibility tag on the clickable node itself instead
+            // of placing it outside a semantics-merging parent modifier.
+            .then(if (testTag.isNullOrBlank()) Modifier else Modifier.testTag(testTag))
             .padding(horizontal = 10.dp, vertical = 8.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(3.dp)
@@ -702,7 +717,7 @@ fun CockpitSelectableFilterChip(
             .clip(chipShape)
             .background(background)
             .border(if (selected) 1.25.dp else tokens.cardBorderWidth, border, chipShape)
-            .selectable(
+            .touchFeedbackSelectable(
                 selected = selected,
                 onClick = onClick,
                 role = Role.Tab

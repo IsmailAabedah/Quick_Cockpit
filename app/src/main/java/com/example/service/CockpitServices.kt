@@ -1,5 +1,7 @@
 package com.example.service
 
+import com.example.QuickCockpitApplication
+
 import android.accessibilityservice.AccessibilityService
 import android.annotation.SuppressLint
 import android.app.Notification
@@ -32,7 +34,6 @@ import android.widget.ImageView
 import android.widget.Toast
 import androidx.core.content.ContextCompat
 import com.example.MainActivity
-import com.example.QuickCockpitApplication
 import com.example.R
 import com.example.media.UsbMediaRepository
 import com.example.data.MaintenanceSchedulePolicy
@@ -520,6 +521,9 @@ class FloatingReturnService : Service() {
             background = pillBg
             alpha = 0.92f
             setPadding(padPx, padPx, padPx, padPx)
+            // performClick() is retained for accessibility, but its platform click sound
+            // would duplicate the app's centralized SoundPool acknowledgement.
+            setSoundEffectsEnabled(false)
             elevation = 8f * density
             visibility = View.GONE // Starts hidden until controller confirms outside launcher
             contentDescription = "نقرة قصيرة: رجوع للخلف. ضغط مطوّل: العودة إلى Quick Cockpit."
@@ -648,7 +652,10 @@ class FloatingReturnService : Service() {
             }
         }
 
-        img.setOnClickListener { performBackAction() }
+        img.setOnClickListener {
+            (applicationContext as? QuickCockpitApplication)?.touchFeedbackController?.playClick()
+            performBackAction()
+        }
 
         try {
             windowManager?.addView(img, params)

@@ -218,5 +218,7 @@ data class LauncherSettings(
     val weatherCityLabel: String = "Tehran",
     val weatherLat: Double = 35.6892,
     val weatherLon: Double = 51.3890,
-    val customBackgroundUri: String = ""
+    val customBackgroundUri: String = "",
+    val touchFeedbackEnabled: Boolean = true,
+    val touchFeedbackVolumePercent: Int = 35,
 )

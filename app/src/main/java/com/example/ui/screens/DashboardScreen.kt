@@ -1,10 +1,12 @@
 package com.example.ui.screens
 
+import com.example.ui.touch.rememberTouchFeedbackInteractionSource
+
+import com.example.ui.touch.touchFeedbackClickable
 import android.graphics.Bitmap
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -169,8 +171,8 @@ fun DashboardScreen(
                             color = MaterialTheme.colorScheme.onSurface
                         )
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            OutlinedButton(onClick = onCancelPreview) { Text(strings.cancelPreview) }
-                            Button(onClick = { onApplyPreview(previewLayout) }) { Text(strings.applyLayout) }
+                            OutlinedButton(onClick = onCancelPreview, interactionSource = rememberTouchFeedbackInteractionSource()) { Text(strings.cancelPreview) }
+                            Button(onClick = { onApplyPreview(previewLayout) }, interactionSource = rememberTouchFeedbackInteractionSource()) { Text(strings.applyLayout) }
                         }
                     }
                 }
@@ -325,7 +327,7 @@ private fun LuxuryCockpitLayout(
                         .fillMaxWidth()
                         .clip(MaterialTheme.shapes.small)
                         .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.42f))
-                        .clickable { onNavigate(CockpitRoute.VEHICLE_DETAILS) }
+                        .touchFeedbackClickable { onNavigate(CockpitRoute.VEHICLE_DETAILS) }
                         .padding(horizontal = 8.dp, vertical = 5.dp),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
@@ -410,7 +412,7 @@ private fun LuxuryCockpitLayout(
                                 },
                                 subLabel = doorLabel,
                                 valueColor = doorColor,
-                                modifier = Modifier.weight(1.08f).clickable { onNavigate(CockpitRoute.VEHICLE_DETAILS) }
+                                modifier = Modifier.weight(1.08f).touchFeedbackClickable { onNavigate(CockpitRoute.VEHICLE_DETAILS) }
                             )
                             CompactVehicleStatusChip(
                                 icon = {
@@ -424,7 +426,7 @@ private fun LuxuryCockpitLayout(
                                 label = strings.seatbeltTitle,
                                 subLabel = beltLabel,
                                 valueColor = beltColor,
-                                modifier = Modifier.weight(0.92f).clickable { onNavigate(CockpitRoute.VEHICLE_DETAILS) }
+                                modifier = Modifier.weight(0.92f).touchFeedbackClickable { onNavigate(CockpitRoute.VEHICLE_DETAILS) }
                             )
                             CompactVehicleStatusChip(
                                 icon = {
@@ -438,7 +440,7 @@ private fun LuxuryCockpitLayout(
                                 label = "TPMS",
                                 subLabel = tpmsValue,
                                 valueColor = tpmsColor,
-                                modifier = Modifier.weight(0.90f).clickable { onNavigate(CockpitRoute.VEHICLE_DETAILS) }
+                                modifier = Modifier.weight(0.90f).touchFeedbackClickable { onNavigate(CockpitRoute.VEHICLE_DETAILS) }
                             )
                         }
                     }
@@ -477,7 +479,7 @@ private fun LuxuryCockpitLayout(
                 )
             } else if (settings.showTripCard) {
                 CockpitGlassCard(
-                    modifier = Modifier.weight(1f).fillMaxWidth().clickable { onNavigate(CockpitRoute.TRIP_MAINTENANCE) },
+                    modifier = Modifier.weight(1f).fillMaxWidth().touchFeedbackClickable { onNavigate(CockpitRoute.TRIP_MAINTENANCE) },
                     contentPadding = if (compact) 8.dp else 10.dp
                 ) {
                     CockpitSectionHeader(
@@ -512,7 +514,7 @@ private fun LuxuryCockpitLayout(
                         .clip(MaterialTheme.shapes.small)
                         .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.38f))
                         .border(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.42f), MaterialTheme.shapes.small)
-                        .clickable { onNavigate(CockpitRoute.TRIP_MAINTENANCE) }
+                        .touchFeedbackClickable { onNavigate(CockpitRoute.TRIP_MAINTENANCE) }
                         .padding(horizontal = 8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween
@@ -592,13 +594,13 @@ private fun SportDigitalLayout(
                     label = engLabel,
                     value = if (vehicle.handbrakeEngaged.value == true) strings.handbrake else if (vehicle.doors.anyOpenIncludingTrunk) strings.doorOpenAlert else strings.doorsAllClosed,
                     valueColor = engColor,
-                    modifier = Modifier.weight(1f).clickable { onNavigate(CockpitRoute.VEHICLE_DETAILS) }
+                    modifier = Modifier.weight(1f).touchFeedbackClickable { onNavigate(CockpitRoute.VEHICLE_DETAILS) }
                 )
                 MetricTile(
                     label = strings.seatbeltTitle,
                     value = beltLabel,
                     valueColor = beltColor,
-                    modifier = Modifier.weight(0.9f).clickable { onNavigate(CockpitRoute.VEHICLE_DETAILS) },
+                    modifier = Modifier.weight(0.9f).touchFeedbackClickable { onNavigate(CockpitRoute.VEHICLE_DETAILS) },
                     leadingIcon = {
                         Icon(Icons.Filled.AirlineSeatReclineNormal, null, tint = beltColor, modifier = Modifier.size(16.dp))
                     }
@@ -618,17 +620,17 @@ private fun SportDigitalLayout(
                 MetricTile(
                     label = strings.odometer,
                     value = odoKm?.let { NumeralFormatter.formatDigits(String.format(Locale.US, "%.0f", it), settings.numeralStyle) } ?: "--",
-                    modifier = Modifier.weight(1f).clickable { onNavigate(CockpitRoute.VEHICLE_DETAILS) }
+                    modifier = Modifier.weight(1f).touchFeedbackClickable { onNavigate(CockpitRoute.VEHICLE_DETAILS) }
                 )
                 MetricTile(
                     label = strings.tripDistance,
                     value = NumeralFormatter.formatDigits(String.format(Locale.US, "%.1f km", trip.distanceKm), settings.numeralStyle),
-                    modifier = Modifier.weight(1f).clickable { onNavigate(CockpitRoute.TRIP_MAINTENANCE) }
+                    modifier = Modifier.weight(1f).touchFeedbackClickable { onNavigate(CockpitRoute.TRIP_MAINTENANCE) }
                 )
                 MetricTile(
                     label = strings.tripMaxSpeed,
                     value = NumeralFormatter.formatDigits("${trip.maxSpeedKmh}", settings.numeralStyle),
-                    modifier = Modifier.weight(0.85f).clickable { onNavigate(CockpitRoute.TRIP_MAINTENANCE) }
+                    modifier = Modifier.weight(0.85f).touchFeedbackClickable { onNavigate(CockpitRoute.TRIP_MAINTENANCE) }
                 )
             }
 
@@ -714,7 +716,7 @@ private fun ClassicAutomotiveLayout(
             modifier = Modifier
                 .weight(0.92f)
                 .fillMaxHeight()
-                .clickable { onNavigate(CockpitRoute.VEHICLE_DETAILS) },
+                .touchFeedbackClickable { onNavigate(CockpitRoute.VEHICLE_DETAILS) },
             contentPadding = if (compact) 6.dp else 12.dp
         ) {
             Column(
@@ -752,8 +754,8 @@ private fun ClassicAutomotiveLayout(
                 OutlinedButton(
                     onClick = onLaunchNav,
                     modifier = Modifier.fillMaxWidth().height(if (compact) 36.dp else 42.dp).testTag("classic_nav_button"),
-                    contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp, vertical = 2.dp)
-                ) {
+                    contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp, vertical = 2.dp),
+                interactionSource = rememberTouchFeedbackInteractionSource()) {
                     Icon(Icons.Filled.Navigation, null, modifier = Modifier.size(14.dp))
                     Spacer(Modifier.width(4.dp))
                     Text(preferredNavApp?.label ?: strings.navigateNow, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.labelMedium)
@@ -767,7 +769,7 @@ private fun ClassicAutomotiveLayout(
             verticalArrangement = Arrangement.spacedBy(metrics.sectionGap)
         ) {
             CockpitGlassCard(
-                modifier = Modifier.fillMaxWidth().clickable { onNavigate(CockpitRoute.TRIP_MAINTENANCE) },
+                modifier = Modifier.fillMaxWidth().touchFeedbackClickable { onNavigate(CockpitRoute.TRIP_MAINTENANCE) },
                 accentColor = MaterialTheme.colorScheme.primary,
                 contentPadding = if (compact) 8.dp else 10.dp
             ) {
@@ -870,19 +872,19 @@ private fun MinimalDriveLayout(
                     CockpitStatusPill(
                         label = beltLabel,
                         color = beltColor,
-                        modifier = Modifier.clickable { onNavigate(CockpitRoute.VEHICLE_DETAILS) }
+                        modifier = Modifier.touchFeedbackClickable { onNavigate(CockpitRoute.VEHICLE_DETAILS) }
                     )
                     if (hasTpmsAlert) {
                         CockpitStatusPill(
                             label = strings.tpmsTitle,
                             color = semantic.critical,
-                            modifier = Modifier.clickable { onNavigate(CockpitRoute.VEHICLE_DETAILS) }
+                            modifier = Modifier.touchFeedbackClickable { onNavigate(CockpitRoute.VEHICLE_DETAILS) }
                         )
                     }
                     CockpitStatusPill(
                         label = strings.navigateNow,
                         color = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.clickable(onClick = onLaunchNav).testTag("minimal_nav_button"),
+                        modifier = Modifier.touchFeedbackClickable(onClick = onLaunchNav).testTag("minimal_nav_button"),
                         icon = {
                             Icon(Icons.Filled.Navigation, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(13.dp))
                         }
@@ -980,12 +982,12 @@ private fun InformationTripLayout(
             MetricTile(
                 label = strings.odometer,
                 value = odoKm?.let { NumeralFormatter.formatDigits(String.format(Locale.US, "%.1f km", it), settings.numeralStyle) } ?: "--",
-                modifier = Modifier.fillMaxWidth().clickable { onNavigate(CockpitRoute.VEHICLE_DETAILS) }
+                modifier = Modifier.fillMaxWidth().touchFeedbackClickable { onNavigate(CockpitRoute.VEHICLE_DETAILS) }
             )
             MetricTile(
                 label = strings.tripCurrent,
                 value = "${NumeralFormatter.formatDigits(String.format(Locale.US, "%.1f km", trip.distanceKm), settings.numeralStyle)} • ${NumeralFormatter.formatDuration(trip.ignitionElapsedSec, settings.numeralStyle)}",
-                modifier = Modifier.fillMaxWidth().clickable { onNavigate(CockpitRoute.TRIP_MAINTENANCE) }
+                modifier = Modifier.fillMaxWidth().touchFeedbackClickable { onNavigate(CockpitRoute.TRIP_MAINTENANCE) }
             )
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 MetricTile(
@@ -997,7 +999,7 @@ private fun InformationTripLayout(
                     label = strings.seatbeltTitle,
                     value = beltLabel,
                     valueColor = beltColor,
-                    modifier = Modifier.weight(1f).clickable { onNavigate(CockpitRoute.VEHICLE_DETAILS) }
+                    modifier = Modifier.weight(1f).touchFeedbackClickable { onNavigate(CockpitRoute.VEHICLE_DETAILS) }
                 )
             }
         }
@@ -1022,7 +1024,7 @@ private fun InformationTripLayout(
                     modifier = Modifier
                         .weight(1f)
                         .fillMaxWidth()
-                        .clickable { onNavigate(CockpitRoute.VEHICLE_DETAILS) },
+                        .touchFeedbackClickable { onNavigate(CockpitRoute.VEHICLE_DETAILS) },
                     accentColor = semantic.critical,
                     highlighted = true,
                     contentPadding = if (compact) 8.dp else 10.dp
@@ -1040,7 +1042,7 @@ private fun InformationTripLayout(
                     modifier = Modifier
                         .weight(1f)
                         .fillMaxWidth()
-                        .clickable { onNavigate(CockpitRoute.TRIP_MAINTENANCE) },
+                        .touchFeedbackClickable { onNavigate(CockpitRoute.TRIP_MAINTENANCE) },
                     contentPadding = if (compact) 8.dp else 10.dp
                 ) {
                     CockpitSectionHeader(
@@ -1126,8 +1128,8 @@ private fun WideMediaLayout(
                 Button(
                     onClick = onLaunchNav,
                     modifier = Modifier.weight(1f).height(if (compact) 40.dp else 48.dp).testTag("wide_nav_button"),
-                    contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp, vertical = 4.dp)
-                ) {
+                    contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp, vertical = 4.dp),
+                interactionSource = rememberTouchFeedbackInteractionSource()) {
                     Icon(Icons.Filled.Navigation, contentDescription = null, modifier = Modifier.size(17.dp))
                     Spacer(Modifier.width(5.dp))
                     Text(strings.navigateNow, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -1135,8 +1137,8 @@ private fun WideMediaLayout(
                 OutlinedButton(
                     onClick = onLaunchPhoneLink,
                     modifier = Modifier.weight(1f).height(if (compact) 40.dp else 48.dp).testTag("wide_phonelink_button"),
-                    contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp, vertical = 4.dp)
-                ) {
+                    contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp, vertical = 4.dp),
+                interactionSource = rememberTouchFeedbackInteractionSource()) {
                     Icon(Icons.Filled.PhoneAndroid, contentDescription = null, modifier = Modifier.size(17.dp))
                     Spacer(Modifier.width(5.dp))
                     Text(strings.phoneLinkLaunch, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -1148,7 +1150,7 @@ private fun WideMediaLayout(
             modifier = Modifier
                 .weight(0.96f)
                 .fillMaxHeight()
-                .clickable { onNavigate(CockpitRoute.VEHICLE_DETAILS) },
+                .touchFeedbackClickable { onNavigate(CockpitRoute.VEHICLE_DETAILS) },
             contentPadding = if (compact) 8.dp else 12.dp
         ) {
             Column(

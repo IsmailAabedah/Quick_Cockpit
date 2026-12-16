@@ -1,12 +1,14 @@
 package com.example.ui.screens
 
+import com.example.ui.touch.rememberTouchFeedbackInteractionSource
+
+import com.example.ui.touch.touchFeedbackClickable
 import com.example.ui.components.CockpitMetricSurface
 
 import android.graphics.Bitmap
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -209,14 +211,14 @@ fun NavigationScreen(
                         } else {
                             saveError = ui.positionUnavailable
                         }
-                    }
-                ) { Text(ui.saveAction) }
+                    },
+                interactionSource = rememberTouchFeedbackInteractionSource()) { Text(ui.saveAction) }
             },
             dismissButton = {
                 TextButton(onClick = {
                     showSaveDialog = false
                     saveError = ""
-                }) { Text(ui.cancelAction) }
+                }, interactionSource = rememberTouchFeedbackInteractionSource()) { Text(ui.cancelAction) }
             },
             containerColor = MaterialTheme.colorScheme.surface
         )
@@ -433,8 +435,8 @@ fun NavigationScreen(
                             .size(if (compact) 38.dp else 40.dp)
                             .testTag("nav_gps_settings_button")
                             .clip(MaterialTheme.shapes.small)
-                            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.62f))
-                    ) {
+                            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.62f)),
+                    interactionSource = rememberTouchFeedbackInteractionSource()) {
                         Icon(if (hasGpsPermission) Icons.Filled.GpsFixed else Icons.Filled.GpsOff, contentDescription = "GPS settings", tint = gpsColor)
                     }
                 }
@@ -485,7 +487,7 @@ fun NavigationScreen(
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                     keyboardActions = KeyboardActions(onSearch = { launchSearch(searchQuery) }),
                     trailingIcon = {
-                        IconButton(onClick = { launchSearch(searchQuery) }, enabled = searchQuery.isNotBlank()) {
+                        IconButton(onClick = { launchSearch(searchQuery) }, enabled = searchQuery.isNotBlank(), interactionSource = rememberTouchFeedbackInteractionSource()) {
                             Icon(Icons.Filled.Search, contentDescription = ui.searchAction, tint = primary)
                         }
                     }
@@ -681,7 +683,7 @@ private fun NavigationAppChoice(
                 if (selected) primary.copy(alpha = 0.65f) else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.38f),
                 MaterialTheme.shapes.small
             )
-            .clickable(onClick = onClick)
+            .touchFeedbackClickable(onClick = onClick)
             .testTag("nav_app_choice_${app.packageName}")
             .padding(horizontal = 7.dp, vertical = if (compact) 5.dp else 7.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -729,7 +731,7 @@ private fun NearbyCategoryButton(
                 MaterialTheme.colorScheme.outlineVariant.copy(alpha = if (enabled) 0.42f else 0.18f),
                 MaterialTheme.shapes.small
             )
-            .clickable(enabled = enabled, onClick = onClick)
+            .touchFeedbackClickable(enabled = enabled, onClick = onClick)
             .padding(horizontal = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.Center
@@ -781,10 +783,10 @@ private fun SavedDestinationRow(
                 maxLines = 1
             )
         }
-        IconButton(onClick = onOpen, modifier = Modifier.size(34.dp)) {
+        IconButton(onClick = onOpen, modifier = Modifier.size(34.dp), interactionSource = rememberTouchFeedbackInteractionSource()) {
             Icon(Icons.Filled.Navigation, contentDescription = null, tint = primary, modifier = Modifier.size(19.dp))
         }
-        IconButton(onClick = onDelete, modifier = Modifier.size(32.dp)) {
+        IconButton(onClick = onDelete, modifier = Modifier.size(32.dp), interactionSource = rememberTouchFeedbackInteractionSource()) {
             Icon(Icons.Filled.Delete, contentDescription = null, tint = MaterialTheme.colorScheme.error, modifier = Modifier.size(17.dp))
         }
     }
@@ -840,7 +842,7 @@ fun ThemeNavQuickCard(
                 )
             )
             .border(1.dp, primary.copy(alpha = 0.55f), MaterialTheme.shapes.medium)
-            .clickable(onClick = onLaunchNav)
+            .touchFeedbackClickable(onClick = onLaunchNav)
             .padding(horizontal = if (compact) 8.dp else 10.dp, vertical = if (compact) 6.dp else 8.dp)
             .testTag("theme_nav_card"),
         verticalAlignment = Alignment.CenterVertically,
@@ -894,8 +896,8 @@ fun ThemeNavQuickCard(
                 .size(if (compact) 36.dp else 40.dp)
                 .clip(MaterialTheme.shapes.small)
                 .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f))
-                .testTag("theme_nav_hub_btn")
-        ) {
+                .testTag("theme_nav_hub_btn"),
+        interactionSource = rememberTouchFeedbackInteractionSource()) {
             Icon(
                 Icons.AutoMirrored.Filled.ArrowForward,
                 contentDescription = strings.navNavigation,

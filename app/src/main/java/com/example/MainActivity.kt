@@ -42,6 +42,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -52,6 +53,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.example.model.BtCallPhase
 import com.example.model.DataProviderMode
 import com.example.ui.feedback.LauncherFeedbackHost
 import com.example.ui.components.CockpitAmbientBackdrop
@@ -77,6 +79,7 @@ import com.example.ui.screens.TripAndMaintenanceScreen
 import com.example.ui.screens.VehicleDetailsScreen
 import com.example.ui.strings.LocalizedStrings
 import com.example.ui.theme.QuickCockpitTheme
+import com.example.ui.touch.LocalTouchFeedbackController
 import kotlinx.coroutines.delay
 import java.util.Calendar
 
@@ -365,10 +368,24 @@ fun CockpitRoot(viewModel: CockpitViewModel) {
         vehicleState.isIlluminationOn ||
         vehicleState.providerMode == DataProviderMode.SIMULATION
 
+    val touchFeedbackController = remember(appContext) {
+        (appContext.applicationContext as? QuickCockpitApplication)?.touchFeedbackController
+    }
+
     QuickCockpitTheme(
         settings = settings,
         hourOfDay = currentHourOfDay
     ) {
+        SideEffect {
+            touchFeedbackController?.updatePolicy(
+                enabled = settings.touchFeedbackEnabled,
+                volumePercent = settings.touchFeedbackVolumePercent,
+                suppressedByUi = vehicleState.isInReverse ||
+                    mediaState.btCallPhase == BtCallPhase.OUTGOING_OR_ACTIVE ||
+                    screensaverVisible
+            )
+        }
+        CompositionLocalProvider(LocalTouchFeedbackController provides touchFeedbackController) {
         Scaffold(
             modifier = Modifier.fillMaxSize(),
             contentWindowInsets = WindowInsets.safeDrawing,
@@ -749,6 +766,7 @@ fun CockpitRoot(viewModel: CockpitViewModel) {
                     )
                 }
             }
+        }
         }
     }
 }

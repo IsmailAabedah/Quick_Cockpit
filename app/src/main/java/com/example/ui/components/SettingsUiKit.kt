@@ -307,7 +307,6 @@ fun CockpitModernSlider(
 ) {
     val isDark = MaterialTheme.colorScheme.surface.luminance() < 0.35f
     val isMidnight = LocalCockpitThemeSpec.current.designProfile == CockpitDesignProfile.MIDNIGHT_LUXURY
-    val touchFeedbackController = LocalTouchFeedbackController.current
     val trackBg = if (isMidnight) MaterialTheme.colorScheme.surfaceContainerHighest
         else if (isDark) Color(0xFF1F2D42) else Color(0xFFD6E0EC)
     val trackRim = if (isMidnight) MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.78f)
@@ -452,6 +451,7 @@ fun CockpitSwitchRow(
     accentColor: Color = MaterialTheme.colorScheme.primary,
     enabled: Boolean = true
 ) {
+    val touchFeedbackController = LocalTouchFeedbackController.current
     val isDark = MaterialTheme.colorScheme.surface.luminance() < 0.35f
     val isMidnight = LocalCockpitThemeSpec.current.designProfile == CockpitDesignProfile.MIDNIGHT_LUXURY
     val switchColors = SwitchDefaults.colors(

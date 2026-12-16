@@ -99,7 +99,7 @@ class MaintenanceScreenLayoutTest {
     }
 
     @Test
-    fun fullWidthMaintenanceDialogUsesComposeManagedImeWindowMode() {
+    fun fullWidthMaintenanceDialogUsesNothingOnAndroid12AndAbove() {
         openMaintenanceTab()
 
         composeTestRule.onNodeWithTag("maintenance_content_list")
@@ -116,6 +116,30 @@ class MaintenanceScreenLayoutTest {
         assertEquals(
             "On Android S+, a full-width inset-aware dialog must not force adjustResize",
             WindowManager.LayoutParams.SOFT_INPUT_ADJUST_NOTHING,
+            adjustMode
+        )
+        composeTestRule.onNodeWithTag("maintenance_form_dialog").assertIsDisplayed()
+    }
+
+    @Test
+    @Config(sdk = [25], qualifiers = "land-hdpi-952x600")
+    fun fullWidthMaintenanceDialogUsesResizeOnLegacyAndroid() {
+        openMaintenanceTab()
+
+        composeTestRule.onNodeWithTag("maintenance_content_list")
+            .performScrollToNode(hasTestTag("maintenance_record_1"))
+        composeTestRule.onNodeWithTag("maintenance_record_1").performClick()
+        composeTestRule.waitForIdle()
+
+        val dialog = ShadowDialog.getLatestDialog()
+        assertNotNull("The maintenance form must own a dialog window", dialog)
+        assertTrue("The maintenance dialog must remain showing", dialog!!.isShowing)
+
+        val adjustMode = dialog.window!!.attributes.softInputMode and
+            WindowManager.LayoutParams.SOFT_INPUT_MASK_ADJUST
+        assertEquals(
+            "Android R and below need resize so the IME can reduce the dialog viewport",
+            WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE,
             adjustMode
         )
         composeTestRule.onNodeWithTag("maintenance_form_dialog").assertIsDisplayed()

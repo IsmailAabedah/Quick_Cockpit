@@ -3,7 +3,6 @@ package com.example.ui.components
 import com.example.ui.touch.touchFeedbackClickable
 import com.example.ui.touch.touchFeedbackSelectable
 import com.example.ui.touch.rememberTouchFeedbackInteractionSource
-import com.example.ui.touch.LocalTouchFeedbackController
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.Canvas
@@ -453,7 +452,6 @@ fun CockpitSwitchRow(
     accentColor: Color = MaterialTheme.colorScheme.primary,
     enabled: Boolean = true
 ) {
-    val touchFeedbackController = LocalTouchFeedbackController.current
     val isDark = MaterialTheme.colorScheme.surface.luminance() < 0.35f
     val isMidnight = LocalCockpitThemeSpec.current.designProfile == CockpitDesignProfile.MIDNIGHT_LUXURY
     val switchColors = SwitchDefaults.colors(
@@ -516,15 +514,11 @@ fun CockpitSwitchRow(
         val swMod = if (switchTestTag != null) Modifier.testTag(switchTestTag) else Modifier
         Switch(
             checked = checked,
-            onCheckedChange = { nextChecked ->
-                if (nextChecked != checked) {
-                    onCheckedChange(nextChecked)
-                    touchFeedbackController?.playClick()
-                }
-            },
+            onCheckedChange = onCheckedChange,
             colors = switchColors,
             enabled = enabled,
-            modifier = swMod
+            modifier = swMod,
+            interactionSource = rememberTouchFeedbackInteractionSource()
         )
     }
 }

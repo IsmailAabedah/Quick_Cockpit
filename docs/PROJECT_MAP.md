@@ -1,6 +1,6 @@
 # Quick Cockpit — Project Map
 
-_Baseline inspected from `main` at commit `5f5a278a748e533aa23bd3aabed084303b2edf12` (2026-12-16), after the launcher-feedback system was merged. This is an orientation map, not a substitute for inspecting current source._
+_Baseline source inspected from main at commit f31c08b9d98bd88bc3c385e8aeefe301a5ec003a (2026-12-17), after IME-focused form stability PR #147 was merged. This is an orientation map, not a substitute for inspecting current source._
 
 ## 1. Product and runtime profile
 
@@ -215,12 +215,13 @@ Room is created by `AppDatabase`; feature repositories own their queries and pol
 
 ## Text input, dialogs and software-keyboard resizing
 
-- The Activity window owns its existing `adjustResize` policy. Do not add a second page-wide `imePadding()` to a screen under that policy; each window must handle its own IME insets at the correct boundary.
-- `ui/components/CockpitImeAwareDialog.kt` is the shared host for full-width standalone Compose dialog windows. It sets `decorFitsSystemWindows = false` so the dialog receives IME insets, then explicitly selects the compatible soft-input mode because the Compose UI version pinned in this project can otherwise leave Android S+ dialogs at the inherited `ADJUST_PAN`: use `SOFT_INPUT_ADJUST_RESIZE` on Android R/API 30 and below, and `SOFT_INPUT_ADJUST_NOTHING` on Android S/API 31 and above. Apply `imePadding()` once inside the dialog window; do not force `adjustResize` on S+.
-- Dialog surfaces are capped to the live height remaining after IME insets. Their long form bodies scroll independently while confirm/cancel actions remain outside that scroll region and reachable.
-- `MaintenanceFormDialog` is the shared path for maintenance schedule creation/editing and service-log add/edit. `PhoneScreen` uses the same host for favorite add/edit, and `NavigationScreen` uses it when saving a destination.
-- Fuel entry is inline in `FuelLogTab` and already owns a vertically scrollable form region; retain that structure instead of placing a second dialog around it. Phone contacts/call-history search, navigation search, Settings search and App Drawer search remain inline page fields; their query state is saveable.
-- Robolectric regression tests inspect the actual dialog window adjustment mode on API 25 and API 36, in addition to checking form retention. This verifies the selected window policy, not the rendered vendor keyboard; actual IME geometry and tap-to-focus still require emulator/head-unit verification.
+- In normal launcher use, MainActivity.CockpitRoot mounts CockpitModalOverlayHost inside the Activity window. CockpitImeAwareDialog registers its content with that host, so data-entry forms avoid a separate Android dialog-window focus transfer. The component retains a standalone Dialog fallback for isolated composition/tests.
+- The Activity window uses its existing adjustResize policy; the modal host measures inside WindowInsets.safeDrawing, including the IME inset. Do not add a second page-wide imePadding() to screens under this policy.
+- The standalone fallback in ui/components/CockpitImeAwareDialog.kt sets DialogProperties(decorFitsSystemWindows = false) and explicitly uses SOFT_INPUT_ADJUST_RESIZE through Android R/API 30 and SOFT_INPUT_ADJUST_NOTHING on Android S/API 31 and above. Its inset handling is separate from the normal Activity-hosted path.
+- **Critical focus invariant:** every focused text field must retain the same Compose parent chain when the live available height changes. A maxHeight / compact-IME threshold may adjust dimensions, spacing and typography only; it must not switch between compact/regular branches that remove and recreate or reparent focused fields.
+- The affected modal forms use one stable scrollable Column containing their title, fields and action row. MaintenanceFormDialog is shared by maintenance-schedule editing, custom maintenance-item creation, and service-record add/edit. PhoneScreen applies the same stable-tree rule to favorite add/edit, and NavigationScreen applies it to saved-place creation.
+- Fuel entry remains inline in FuelLogTab with its existing scrollable form region. Phone contacts/call-history search, navigation search, Settings search and App Drawer search remain inline page fields; they are separate input paths and must not be moved into dialogs as an IME workaround.
+- MaintenanceScreenLayoutTest adds touch/focus regression coverage for the phone-favorite, navigation-save-place and maintenance-service modal forms. Each starts at 320dp, focuses a field by touch, contracts the host viewport to 124dp and asserts focus, visibility and text-entry retention on API 25 and API 36. The standalone fallback's soft-input window policy is tested separately. These automated checks model viewport contraction; they do not by themselves claim physical keyboard geometry.
 
 ## 7. UI design and responsive system
 

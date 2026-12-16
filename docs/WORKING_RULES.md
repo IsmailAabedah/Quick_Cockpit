@@ -99,6 +99,13 @@ These rules capture the project owner's standing constraints and the agreed impl
 - Preserve public behavior, neighboring controls, callbacks, ordering, semantics and safety/data states outside the requested scope.
 - Add or update a regression test that protects the reason for the change, not merely the existence of a modifier or a non-crashing render.
 
+### IME-responsive forms and focused input
+
+- Never use an IME/available-height threshold to switch a focused text field between distinct Compose branches, parent chains or keys. When the keyboard changes the viewport, that can dispose the focused field, dismiss the IME and create a repeated resize/focus loop.
+- Keep the text field and its parent hierarchy stable for every viewport size. Height-dependent conditions may change visual metrics (padding, spacing, typography and dimensions), but must not reparent, replace or conditionally remove a focused field. Keep one stable scroll parent for compact forms; include the action row there when that is the chosen layout.
+- For a regression test, start with a comfortably tall modal, scroll to and touch a real input field, assert focus, then shrink the measured modal viewport below the responsive threshold while it remains focused. Assert the same field node remains focused and visible and still accepts text. Run the case on the API 25 target and a modern API; an already-compact initial render or text injection without a touch/focus transition is insufficient.
+- A simulated viewport contraction is not a physical keyboard test. Record actual emulator/head-unit keyboard behavior separately and never infer it from a green Robolectric run.
+
 ### D. Review the resulting code before spending time on broad tests
 
 Before creating the implementation commit or launching the full test suite:

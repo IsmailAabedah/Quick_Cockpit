@@ -1,5 +1,7 @@
 package com.example.ui.touch
 
+import android.os.Handler
+import android.os.Looper
 import android.content.Context
 import android.media.AudioAttributes
 import android.media.SoundPool
@@ -87,6 +89,10 @@ class CockpitTouchFeedbackController(
     @Volatile private var suppressedByUi: Boolean = false
     @Volatile private var lastPlaybackAtMs: Long = 0L
 
+    // Sound playback must never run inline with PressInteraction.Release: Compose may still
+    // need to dispatch the control's onClick callback after that interaction is emitted.
+    private val playbackHandler = Handler(Looper.getMainLooper())
+
     init {
         val pool = soundPool
         if (pool != null) {
@@ -132,7 +138,11 @@ class CockpitTouchFeedbackController(
         this.suppressedByUi = suppressedByUi
     }
 
-    /** Called only by a completed Compose press interaction, or an explicitly handled tap. */
+    /**
+     * Called only by a completed Compose press interaction, or an explicitly handled tap.
+     * Policy checks and throttling are synchronous, but the actual SoundPool call is posted
+     * after the input callback returns so audio cannot delay or prevent the button action.
+     */
     @Synchronized
     fun playClick() {
         val now = SystemClock.elapsedRealtime()
@@ -151,14 +161,22 @@ class CockpitTouchFeedbackController(
         val currentSoundId = soundId
         if (currentSoundId == 0 || loadedSoundId != currentSoundId) return
 
-        val volume = volumePercent.coerceIn(0, 100) / 100f
-        val streamId = runCatching {
-            pool.play(currentSoundId, volume, volume, 1, 0, 1f)
-        }.onFailure {
-            reportFailure("Unable to play the touch feedback sound: ${it.message}")
-        }.getOrDefault(0)
-
-        if (streamId != 0) lastPlaybackAtMs = now
+        // Reserve this click now to prevent rapid interactions from queuing overlapping sounds.
+        lastPlaybackAtMs = now
+        playbackHandler.post {
+            // Recheck dynamic suppression after the press dispatch has completed. Reverse, a
+            // call or priority navigation/alert speech may have started in the meantime.
+            val priorityStillActive = runCatching { isPriorityAudioActive() }.getOrDefault(true)
+            if (!enabled || volumePercent !in 1..100 || suppressedByUi || priorityStillActive) {
+                return@post
+            }
+            val volume = volumePercent.coerceIn(0, 100) / 100f
+            runCatching {
+                pool.play(currentSoundId, volume, volume, 1, 0, 1f)
+            }.onFailure {
+                reportFailure("Unable to play the touch feedback sound: ${it.message}")
+            }
+        }
     }
 
     private fun reportFailure(message: String) {

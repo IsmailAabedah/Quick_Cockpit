@@ -660,7 +660,7 @@ internal fun DisplayAppearanceSection(
                             selected = !settings.weatherUseVehicleLocation &&
                                 settings.weatherCityLabel.equals(cityId, ignoreCase = true),
                             onClick = { onSelectWeatherCity(cityId, latitude, longitude) },
-                            modifier = Modifier.testTag("settings_weather_city_$cityId")
+                            testTag = "settings_weather_city_$cityId"
                         )
                     }
                 }

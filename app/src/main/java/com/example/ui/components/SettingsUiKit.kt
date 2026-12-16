@@ -472,13 +472,13 @@ fun CockpitSwitchRow(
             .fillMaxWidth()
             .alpha(if (enabled) 1f else 0.56f)
             .clip(MaterialTheme.shapes.small)
+            .touchFeedbackClickable(enabled = enabled) { onCheckedChange(!checked) }
             .padding(horizontal = 4.dp, vertical = 4.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically
     ) {
         Row(
-            modifier = Modifier.weight(1f)
-                .touchFeedbackClickable(enabled = enabled) { onCheckedChange(!checked) },
+            modifier = Modifier.weight(1f),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {

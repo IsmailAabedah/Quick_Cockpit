@@ -15,7 +15,9 @@ import android.content.Intent
 import android.content.IntentFilter
 import android.graphics.Color
 import android.graphics.PixelFormat
+import android.graphics.Point
 import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.LayerDrawable
 import android.hardware.usb.UsbManager
 import android.os.Build
 import android.os.Handler
@@ -47,8 +49,6 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
@@ -59,6 +59,8 @@ class BootCompletedReceiver : BroadcastReceiver() {
 }
 
 class CockpitAccessibilityService : AccessibilityService() {
+    private val floatingReturnWindowTracker = FloatingReturnExternalWindowTracker()
+
     companion object {
         @Volatile
         var instance: CockpitAccessibilityService? = null
@@ -116,7 +118,23 @@ class CockpitAccessibilityService : AccessibilityService() {
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
         if (event?.eventType != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) return
-        if (event.packageName?.toString() != UsbMediaRepository.SERVICE_PKG) return
+
+        val observedPackage = event.packageName?.toString()?.takeIf { it.isNotBlank() }
+        if (observedPackage != null &&
+            floatingReturnWindowTracker.shouldRestoreAfterReturn(
+                currentPackageName = observedPackage,
+                launcherPackageName = packageName
+            ) &&
+            FloatingReturnController.state.value.shouldBeVisible
+        ) {
+            // Factory call windows can interrupt the overlay input channel without updating
+            // the broker's Bluetooth call phase (notably for some incoming-call paths).
+            sendBroadcast(
+                Intent(FloatingReturnService.ACTION_RESTORE_TOUCH_WINDOW).setPackage(packageName)
+            )
+        }
+
+        if (observedPackage != UsbMediaRepository.SERVICE_PKG) return
 
         val app = application as? QuickCockpitApplication ?: return
         if (!app.usbEjectGuardPolicy.shouldReturnAfterFactoryMusicWindow()) return
@@ -190,6 +208,62 @@ class CockpitNotificationListenerService : NotificationListenerService() {
         super.onListenerDisconnected()
     }
 }
+
+/**
+ * Tracks package-window transitions without inspecting window content. When control returns to
+ * an external app that was recently covered by another app (such as the factory call UI), it
+ * requests a fresh WindowManager input target for the floating return button.
+ */
+internal class FloatingReturnExternalWindowTracker {
+    private var lastObservedPackage: String? = null
+    private var pendingReturnPackage: String? = null
+
+    fun shouldRestoreAfterReturn(currentPackageName: String, launcherPackageName: String): Boolean {
+        val current = currentPackageName.trim().takeIf { it.isNotEmpty() } ?: return false
+        val previous = lastObservedPackage
+
+        if (current == launcherPackageName) {
+            pendingReturnPackage = null
+            lastObservedPackage = current
+            return false
+        }
+
+        val shouldRestore = previous != null &&
+            previous != current &&
+            pendingReturnPackage == current
+        if (shouldRestore) {
+            pendingReturnPackage = null
+        } else if (pendingReturnPackage == null &&
+            previous != null &&
+            previous != current &&
+            previous != launcherPackageName &&
+            previous != "android" &&
+            previous != "com.android.systemui"
+        ) {
+            // Keep only the app being covered. Never remember the covering package: it could be
+            // the factory dialer itself and would otherwise be mistaken for a return on entry.
+            pendingReturnPackage = previous
+        }
+
+        lastObservedPackage = current
+        return shouldRestore
+    }
+}
+
+internal object FloatingReturnAppearance {
+    const val IDLE_FILL_ALPHA = 92
+    const val PRESSED_FILL_ALPHA = 214
+    const val OUTER_RING_ALPHA = 232
+    const val ACCENT_RING_ALPHA = 255
+
+    fun fillAlpha(pressed: Boolean): Int =
+        if (pressed) PRESSED_FILL_ALPHA else IDLE_FILL_ALPHA
+}
+
+internal fun shouldReattachFloatingReturnWindow(
+    previous: FloatingReturnPolicyState?,
+    current: FloatingReturnPolicyState
+): Boolean = current.shouldBeVisible && previous?.shouldBeVisible == false
 
 data class FloatingReturnPolicyState(
     val enabled: Boolean = false,
@@ -474,10 +548,25 @@ internal object FloatingReturnPositionStore {
 class FloatingReturnService : Service() {
     companion object {
         private const val SHOW_DEBOUNCE_MS = 500L
+        private const val TOUCH_RECOVERY_DEBOUNCE_MS = 180L
+        const val ACTION_RESTORE_TOUCH_WINDOW =
+            "com.aistudio.quickcockpit.action.RESTORE_FLOATING_RETURN_TOUCH_WINDOW"
     }
 
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private var debounceJob: Job? = null
+    private var overlayRecoveryJob: Job? = null
+    private var restoreReceiverRegistered = false
+    private var buttonBackgroundFill: GradientDrawable? = null
+    private var displayWidthPx: Int = 0
+    private var displayHeightPx: Int = 0
+    private val restoreTouchWindowReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context?, intent: Intent?) {
+            if (intent?.action == ACTION_RESTORE_TOUCH_WINDOW) {
+                requestTouchWindowRecovery()
+            }
+        }
+    }
     private val longPressScheduler = FloatingReturnLongPressScheduler(
         Handler(Looper.getMainLooper()),
         ViewConfiguration.getLongPressTimeout().toLong()
@@ -504,12 +593,40 @@ class FloatingReturnService : Service() {
         val density = resources.displayMetrics.density
         val sizePx = (52f * density).toInt().coerceIn(72, 128)
         val padPx = (8f * density).toInt()
-        val marginPx = (12f * density).toInt()
+        // No artificial edge strip: the button may reach the edge while remaining fully visible.
+        val marginPx = 0
 
-        val pillBg = GradientDrawable().apply {
+        // TYPE_PHONE + FLAG_LAYOUT_IN_SCREEN use physical display coordinates on API 25.
+        // App resource metrics can exclude system decorations; use the real display bounds instead.
+        val realDisplaySize = Point()
+        runCatching { windowManager?.defaultDisplay?.getRealSize(realDisplaySize) }
+        displayWidthPx = realDisplaySize.x.takeIf { it > 0 }
+            ?: resources.displayMetrics.widthPixels
+        displayHeightPx = realDisplaySize.y.takeIf { it > 0 }
+            ?: resources.displayMetrics.heightPixels
+        displayWidthPx = displayWidthPx.coerceAtLeast(sizePx)
+        displayHeightPx = displayHeightPx.coerceAtLeast(sizePx)
+
+        val outerStrokePx = (3f * density).toInt().coerceAtLeast(3)
+        val outerOutline = GradientDrawable().apply {
             shape = GradientDrawable.OVAL
-            setColor(Color.argb(225, 16, 26, 46))
-            setStroke((1.5f * density).toInt().coerceAtLeast(1), Color.argb(210, 56, 189, 248))
+            setColor(Color.TRANSPARENT)
+            setStroke(
+                outerStrokePx,
+                Color.argb(FloatingReturnAppearance.OUTER_RING_ALPHA, 5, 10, 20)
+            )
+        }
+        val pillFill = GradientDrawable().apply {
+            shape = GradientDrawable.OVAL
+            setColor(Color.argb(FloatingReturnAppearance.IDLE_FILL_ALPHA, 16, 26, 46))
+            setStroke(
+                (2f * density).toInt().coerceAtLeast(2),
+                Color.argb(FloatingReturnAppearance.ACCENT_RING_ALPHA, 56, 189, 248)
+            )
+        }
+        buttonBackgroundFill = pillFill
+        val pillBg = LayerDrawable(arrayOf(outerOutline, pillFill)).apply {
+            setLayerInset(1, outerStrokePx, outerStrokePx, outerStrokePx, outerStrokePx)
         }
 
         gestureTracker = FloatingReturnGestureTracker(
@@ -519,7 +636,7 @@ class FloatingReturnService : Service() {
         val img = ImageView(this).apply {
             setImageResource(R.drawable.ic_floating_back)
             background = pillBg
-            alpha = 0.92f
+            alpha = 1f
             setPadding(padPx, padPx, padPx, padPx)
             // performClick() is retained for accessibility, but its platform click sound
             // would duplicate the app's centralized SoundPool acknowledgement.
@@ -536,18 +653,15 @@ class FloatingReturnService : Service() {
             WindowManager.LayoutParams.TYPE_PHONE
         }
 
-        val screenWidth = resources.displayMetrics.widthPixels.coerceAtLeast(sizePx + marginPx * 2)
-        val screenHeight = resources.displayMetrics.heightPixels.coerceAtLeast(sizePx + marginPx * 2)
-
         val defaultPosition = FloatingReturnPosition(
-            x = screenWidth - sizePx - marginPx,
-            y = (screenHeight * 0.24f).toInt()
+            x = displayWidthPx - sizePx,
+            y = (displayHeightPx * 0.24f).toInt()
         )
         val initialPosition = FloatingReturnPositionStore.load(
             context = this,
             defaultPosition = defaultPosition,
-            screenWidthPx = screenWidth,
-            screenHeightPx = screenHeight,
+            screenWidthPx = displayWidthPx,
+            screenHeightPx = displayHeightPx,
             buttonSizePx = sizePx,
             marginPx = marginPx
         )
@@ -576,7 +690,7 @@ class FloatingReturnService : Service() {
                     gestureStartLayoutX = params.x
                     gestureStartLayoutY = params.y
                     gestureTracker?.begin(gestureDownRawX, gestureDownRawY)
-                    img.alpha = 1f
+                    setButtonPressedAppearance(img, pressed = true)
                     scheduleLongPress(img)
                     true
                 }
@@ -600,15 +714,13 @@ class FloatingReturnService : Service() {
                         cancelPendingLongPress()
                         img.scaleX = 1f
                         img.scaleY = 1f
-                        val curW = resources.displayMetrics.widthPixels.coerceAtLeast(sizePx + marginPx * 2)
-                        val curH = resources.displayMetrics.heightPixels.coerceAtLeast(sizePx + marginPx * 2)
                         val nextPosition = calculateFloatingReturnPosition(
                             startX = gestureStartLayoutX,
                             startY = gestureStartLayoutY,
                             fingerDeltaX = rawX - gestureDownRawX,
                             fingerDeltaY = rawY - gestureDownRawY,
-                            screenWidthPx = curW,
-                            screenHeightPx = curH,
+                            screenWidthPx = displayWidthPx,
+                            screenHeightPx = displayHeightPx,
                             buttonSizePx = sizePx,
                             marginPx = marginPx
                         )
@@ -629,7 +741,7 @@ class FloatingReturnService : Service() {
 
                 MotionEvent.ACTION_UP -> {
                     cancelPendingLongPress()
-                    img.alpha = 0.92f
+                    setButtonPressedAppearance(img, pressed = false)
                     restoreButtonScale(img)
                     dispatchFloatingReturnGestureOutcome(
                         outcome = gestureTracker?.finish() ?: FloatingReturnGestureOutcome.NONE,
@@ -658,10 +770,30 @@ class FloatingReturnService : Service() {
         }
 
         try {
+            ContextCompat.registerReceiver(
+                this,
+                restoreTouchWindowReceiver,
+                IntentFilter(ACTION_RESTORE_TOUCH_WINDOW),
+                ContextCompat.RECEIVER_NOT_EXPORTED
+            )
+            restoreReceiverRegistered = true
+        } catch (failure: Throwable) {
+            (application as? QuickCockpitApplication)?.diagnostics?.log(
+                "FloatingReturnService",
+                "WARN",
+                "Unable to register floating-window recovery receiver: ${failure.message}"
+            )
+        }
+
+        try {
             windowManager?.addView(img, params)
             buttonView = img
             observeController()
         } catch (_: Throwable) {
+            if (restoreReceiverRegistered) {
+                runCatching { unregisterReceiver(restoreTouchWindowReceiver) }
+                restoreReceiverRegistered = false
+            }
             stopSelf()
         }
     }
@@ -683,8 +815,17 @@ class FloatingReturnService : Service() {
         cancelPendingLongPress()
         gestureTracker?.cancel()
         activePointerId = MotionEvent.INVALID_POINTER_ID
-        view.alpha = 0.92f
+        setButtonPressedAppearance(view, pressed = false)
         restoreButtonScale(view)
+    }
+
+    private fun setButtonPressedAppearance(view: View, pressed: Boolean) {
+        buttonBackgroundFill?.setColor(
+            Color.argb(FloatingReturnAppearance.fillAlpha(pressed), 16, 26, 46)
+        )
+        // Only the disk fill changes; the icon and both contrast rings remain fully opaque.
+        view.alpha = 1f
+        view.invalidate()
     }
 
     private fun restoreButtonScale(view: View) {
@@ -753,25 +894,84 @@ class FloatingReturnService : Service() {
 
     private fun observeController() {
         serviceScope.launch {
-            FloatingReturnController.state
-                .map { it.shouldBeVisible }
-                .distinctUntilChanged()
-                .collect { allowShow ->
-                    debounceJob?.cancel()
-                    if (!allowShow) {
-                        // Safety-critical hide transitions are immediate.
-                        buttonView?.visibility = View.GONE
-                    } else {
-                        debounceJob = serviceScope.launch {
-                            delay(SHOW_DEBOUNCE_MS)
-                            buttonView?.visibility = if (FloatingReturnController.state.value.shouldBeVisible) {
-                                View.VISIBLE
-                            } else {
-                                View.GONE
-                            }
+            var previousState: FloatingReturnPolicyState? = null
+            FloatingReturnController.state.collect { nextState ->
+                if (previousState?.shouldBeVisible == nextState.shouldBeVisible) {
+                    previousState = nextState
+                    return@collect
+                }
+                debounceJob?.cancel()
+                if (!nextState.shouldBeVisible) {
+                    // Cancel interrupted touches immediately when a call/reverse state hides it.
+                    buttonView?.let { view ->
+                        val wasDragging = gestureTracker?.isDragging == true
+                        if (wasDragging) layoutParams?.let(::persistButtonPosition)
+                        cancelTouchGesture(view)
+                        view.visibility = View.GONE
+                    }
+                } else {
+                    val shouldRefreshWindow = shouldReattachFloatingReturnWindow(
+                        previous = previousState,
+                        current = nextState
+                    )
+                    debounceJob = serviceScope.launch {
+                        delay(SHOW_DEBOUNCE_MS)
+                        if (FloatingReturnController.state.value.shouldBeVisible) {
+                            if (shouldRefreshWindow) refreshTouchWindow()
+                            buttonView?.visibility = View.VISIBLE
                         }
                     }
                 }
+                previousState = nextState
+            }
+        }
+    }
+
+    /** Debounced recovery after an external window (for example, factory call UI) is dismissed. */
+    private fun requestTouchWindowRecovery() {
+        // A visibility transition already schedules its own reattach. Refresh here only when the
+        // overlay stayed visible (for call UI that did not update the broker's call phase).
+        if (buttonView?.visibility != View.VISIBLE) return
+        overlayRecoveryJob?.cancel()
+        overlayRecoveryJob = serviceScope.launch {
+            delay(TOUCH_RECOVERY_DEBOUNCE_MS)
+            if (FloatingReturnController.state.value.shouldBeVisible) {
+                refreshTouchWindow()
+            }
+        }
+    }
+
+    /**
+     * Rebuild the WindowManager input channel when a system/factory window interrupts the old
+     * overlay touch target. The same view and LayoutParams preserve its icon and dropped position.
+     */
+    private fun refreshTouchWindow() {
+        val view = buttonView ?: return
+        val manager = windowManager ?: return
+        val params = layoutParams ?: return
+        if (!FloatingReturnController.state.value.shouldBeVisible) return
+
+        cancelTouchGesture(view)
+        try {
+            if (view.isAttachedToWindow) manager.removeViewImmediate(view)
+            manager.addView(view, params)
+            view.visibility = View.VISIBLE
+        } catch (failure: Throwable) {
+            val recovered = runCatching {
+                if (view.isAttachedToWindow) {
+                    manager.updateViewLayout(view, params)
+                } else {
+                    manager.addView(view, params)
+                }
+                view.visibility = View.VISIBLE
+            }
+            if (recovered.isFailure) {
+                (application as? QuickCockpitApplication)?.diagnostics?.log(
+                    "FloatingReturnService",
+                    "WARN",
+                    "Unable to restore floating button touch window: ${failure.message}"
+                )
+            }
         }
     }
 
@@ -779,14 +979,20 @@ class FloatingReturnService : Service() {
 
     override fun onDestroy() {
         debounceJob?.cancel()
+        overlayRecoveryJob?.cancel()
         cancelPendingLongPress()
         gestureTracker?.cancel()
+        if (restoreReceiverRegistered) {
+            runCatching { unregisterReceiver(restoreTouchWindowReceiver) }
+            restoreReceiverRegistered = false
+        }
         serviceScope.cancel()
         try {
             buttonView?.let { windowManager?.removeView(it) }
         } catch (_: Throwable) {
         }
         buttonView = null
+        buttonBackgroundFill = null
         layoutParams = null
         super.onDestroy()
     }

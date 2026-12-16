@@ -629,7 +629,12 @@ fun CockpitModeTile(
             .background(bg)
             .border(if (selected) 1.5.dp else 1.dp, border, tileShape)
             .alpha(if (enabled) 1f else 0.56f)
-            .touchFeedbackClickable(enabled = enabled, onClick = onClick)
+            .touchFeedbackSelectable(
+                selected = selected,
+                enabled = enabled,
+                role = Role.RadioButton,
+                onClick = onClick
+            )
             .padding(horizontal = 10.dp, vertical = 8.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(3.dp)

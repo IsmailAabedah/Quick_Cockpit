@@ -521,6 +521,9 @@ class FloatingReturnService : Service() {
             background = pillBg
             alpha = 0.92f
             setPadding(padPx, padPx, padPx, padPx)
+            // performClick() is retained for accessibility, but its platform click sound
+            // would duplicate the app's centralized SoundPool acknowledgement.
+            setSoundEffectsEnabled(false)
             elevation = 8f * density
             visibility = View.GONE // Starts hidden until controller confirms outside launcher
             contentDescription = "نقرة قصيرة: رجوع للخلف. ضغط مطوّل: العودة إلى Quick Cockpit."

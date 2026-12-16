@@ -11,7 +11,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
@@ -22,7 +21,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -65,6 +63,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.Modifier
@@ -75,8 +74,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
 import com.example.NotificationNavigationTarget
 import com.example.data.FuelLogEntity
 import com.example.data.FuelAnalyticsCalculator
@@ -95,6 +92,7 @@ import com.example.model.LiveTripMetrics
 import com.example.model.OdometerPreference
 import com.example.model.VehicleState
 import com.example.ui.components.CockpitAnimatedContent
+import com.example.ui.components.CockpitImeAwareDialog
 import com.example.ui.components.CockpitGlassCard
 import com.example.ui.components.CockpitPrimaryButton
 import com.example.ui.components.CockpitSecondaryButton
@@ -147,7 +145,7 @@ fun TripAndMaintenanceScreen(
     onNotificationTargetConsumed: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
-    var selectedTab by remember { mutableIntStateOf(0) } // 0=Trips, 1=Fuel, 2=Maintenance, 3=TPMS history
+    var selectedTab by rememberSaveable { mutableIntStateOf(0) } // 0=Trips, 1=Fuel, 2=Maintenance, 3=TPMS history
     LaunchedEffect(notificationTarget?.requestId) {
         if (notificationTarget != null) selectedTab = 2
     }
@@ -657,18 +655,18 @@ private fun FuelLogTab(
 ) {
     val lang = settings.language
     val metrics = LocalCockpitMetrics.current
-    var selectedPane by remember { mutableIntStateOf(0) } // 0=history, 1=analytics
-    var showAddForm by remember { mutableStateOf(false) }
-    var litersText by remember { mutableStateOf("") }
-    var costText by remember { mutableStateOf("") }
-    var odoText by remember {
+    var selectedPane by rememberSaveable { mutableIntStateOf(0) } // 0=history, 1=analytics
+    var showAddForm by rememberSaveable { mutableStateOf(false) }
+    var litersText by rememberSaveable { mutableStateOf("") }
+    var costText by rememberSaveable { mutableStateOf("") }
+    var odoText by rememberSaveable {
         mutableStateOf(currentOdoKm?.let { String.format(Locale.US, "%.0f", it) } ?: "")
     }
-    var fullTank by remember { mutableStateOf(false) }
-    var fuelFormError by remember { mutableStateOf<String?>(null) }
-    var noteText by remember { mutableStateOf("") }
-    var selectedPeriod by remember { mutableIntStateOf(0) }
-    var pendingFuelDeleteId by remember { mutableStateOf<Long?>(null) }
+    var fullTank by rememberSaveable { mutableStateOf(false) }
+    var fuelFormError by rememberSaveable { mutableStateOf<String?>(null) }
+    var noteText by rememberSaveable { mutableStateOf("") }
+    var selectedPeriod by rememberSaveable { mutableIntStateOf(0) }
+    var pendingFuelDeleteId by rememberSaveable { mutableStateOf<Long?>(null) }
 
     // Keep the live odometer as an initial suggestion, but never overwrite text while the
     // driver is editing the field as fresh CAN/vehicle samples arrive.
@@ -944,12 +942,14 @@ private fun FuelLogTab(
                                 value = litersText,
                                 onValueChange = { litersText = it; fuelFormError = null },
                                 hint = litersLabel,
+                                fieldTag = "fuel_entry_liters",
                                 modifier = Modifier.weight(1f)
                             )
                             CompactFuelField(
                                 value = odoText,
                                 onValueChange = { odoText = it; fuelFormError = null },
                                 hint = odoLabel,
+                                fieldTag = "fuel_entry_odometer",
                                 modifier = Modifier.weight(1f)
                             )
                         }
@@ -962,12 +962,14 @@ private fun FuelLogTab(
                                 value = costText,
                                 onValueChange = { costText = it; fuelFormError = null },
                                 hint = costLabel,
+                                fieldTag = "fuel_entry_cost",
                                 modifier = Modifier.weight(1f)
                             )
                             CompactFuelField(
                                 value = noteText,
                                 onValueChange = { noteText = it },
                                 hint = noteLabel,
+                                fieldTag = "fuel_entry_note",
                                 modifier = Modifier.weight(1f)
                             )
                         }
@@ -1583,22 +1585,29 @@ private fun MaintenanceTab(
 ) {
     val semantic = LocalCockpitSemanticColors.current
     val lang = settings.language
-    var editingItem by remember { mutableStateOf<MaintenanceEntity?>(null) }
-    var historyItem by remember { mutableStateOf<MaintenanceEntity?>(null) }
-    var serviceItem by remember { mutableStateOf<MaintenanceEntity?>(null) }
-    var showAddDialog by remember { mutableStateOf(false) }
+    var editingItemId by rememberSaveable { mutableStateOf<Long?>(null) }
+    var historyItemId by rememberSaveable { mutableStateOf<Long?>(null) }
+    var serviceItemId by rememberSaveable { mutableStateOf<Long?>(null) }
+    var editingHistoryEntryId by rememberSaveable { mutableStateOf<Long?>(null) }
+    val editingItem = remember(editingItemId, items) { items.firstOrNull { it.id == editingItemId } }
+    val historyItem = remember(historyItemId, items) { items.firstOrNull { it.id == historyItemId } }
+    val serviceItem = remember(serviceItemId, items) { items.firstOrNull { it.id == serviceItemId } }
+    val editingHistoryEntry = remember(editingHistoryEntryId, history) {
+        history.firstOrNull { it.id == editingHistoryEntryId }
+    }
+    var showAddDialog by rememberSaveable { mutableStateOf(false) }
     var nowMs by remember { mutableStateOf(System.currentTimeMillis()) }
-    var serviceDateText by remember { mutableStateOf("") }
-    var serviceOdoText by remember { mutableStateOf("") }
-    var serviceCostText by remember { mutableStateOf("") }
-    var serviceWorkshopText by remember { mutableStateOf("") }
-    var serviceNotesText by remember { mutableStateOf("") }
-    var serviceIntervalKmText by remember { mutableStateOf("") }
-    var serviceIntervalDaysText by remember { mutableStateOf("") }
-    var editingHistoryEntry by remember { mutableStateOf<MaintenanceHistoryEntity?>(null) }
-    var customTitleText by remember { mutableStateOf("") }
-    var customIntervalKmText by remember { mutableStateOf("") }
-    var customIntervalDaysText by remember { mutableStateOf("") }
+    var serviceDateText by rememberSaveable { mutableStateOf("") }
+    var serviceOdoText by rememberSaveable { mutableStateOf("") }
+    var serviceCostText by rememberSaveable { mutableStateOf("") }
+    var serviceWorkshopText by rememberSaveable { mutableStateOf("") }
+    var serviceNotesText by rememberSaveable { mutableStateOf("") }
+    var serviceIntervalKmText by rememberSaveable { mutableStateOf("") }
+    var serviceIntervalDaysText by rememberSaveable { mutableStateOf("") }
+    // Editing-history identity is stored in editingHistoryEntryId above and resolved from current data.
+    var customTitleText by rememberSaveable { mutableStateOf("") }
+    var customIntervalKmText by rememberSaveable { mutableStateOf("") }
+    var customIntervalDaysText by rememberSaveable { mutableStateOf("") }
     val maintenanceListState = rememberLazyListState()
     var focusedNotificationTarget by remember { mutableStateOf<NotificationNavigationTarget?>(null) }
 
@@ -1902,7 +1911,7 @@ private fun MaintenanceTab(
                             )
                         }
                         IconButton(
-                            onClick = { historyItem = item },
+                            onClick = { historyItemId = item.id },
                             modifier = Modifier.size(32.dp).testTag("maintenance_history_${item.id}"),
                         interactionSource = rememberTouchFeedbackInteractionSource()) {
                             Icon(
@@ -1917,16 +1926,16 @@ private fun MaintenanceTab(
                             )
                         }
                         IconButton(
-                            onClick = { editingItem = item },
+                            onClick = { editingItemId = item.id },
                             modifier = Modifier.size(32.dp).testTag("maintenance_edit_${item.id}"),
                         interactionSource = rememberTouchFeedbackInteractionSource()) {
                             Icon(Icons.Filled.Edit, contentDescription = editLabel, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(17.dp))
                         }
                         Button(
                             onClick = {
-                                historyItem = null
-                                editingHistoryEntry = null
-                                serviceItem = item
+                                historyItemId = null
+                                editingHistoryEntryId = null
+                                serviceItemId = item.id
                                 serviceDateText = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())
                                 serviceOdoText = currentOdoKm?.toLong()?.toString() ?: ""
                                 serviceCostText = ""
@@ -1967,7 +1976,7 @@ private fun MaintenanceTab(
                 AppLanguage.EN -> "Maintenance schedule: $title"
                 AppLanguage.FA -> "تنظیم برنامه سرویس: $title"
             },
-            onDismiss = { editingItem = null },
+            onDismiss = { editingItemId = null },
             confirmLabel = saveLabel,
             dismissLabel = strings.cancelPreview,
             onConfirm = {
@@ -1978,7 +1987,7 @@ private fun MaintenanceTab(
                         notes = notesText.trim()
                     )
                 )
-                editingItem = null
+                editingItemId = null
             }
         ) {
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -2043,8 +2052,8 @@ private fun MaintenanceTab(
                 }
             },
             onDismiss = {
-                serviceItem = null
-                editingHistoryEntry = null
+                serviceItemId = null
+                editingHistoryEntryId = null
             },
             confirmLabel = when (lang) {
                 AppLanguage.AR -> if (editingEntry != null) "حفظ التعديلات" else "حفظ السجل"
@@ -2078,8 +2087,8 @@ private fun MaintenanceTab(
                         serviceNotesText
                     )
                 }
-                serviceItem = null
-                editingHistoryEntry = null
+                serviceItemId = null
+                editingHistoryEntryId = null
             }
         ) {
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -2197,7 +2206,7 @@ private fun MaintenanceTab(
         val title = target.customTitle.ifBlank { strings.maintNames[target.titleKey] ?: target.titleKey }
         val entries = history.filter { it.maintenanceItemId == target.id }
         AlertDialog(
-            onDismissRequest = { historyItem = null },
+            onDismissRequest = { historyItemId = null },
             title = { Text(when (lang) {
                 AppLanguage.AR -> "أرشيف: $title"
                 AppLanguage.EN -> "History: $title"
@@ -2240,9 +2249,9 @@ private fun MaintenanceTab(
                                 }
                                 IconButton(
                                     onClick = {
-                                        historyItem = null
-                                        serviceItem = target
-                                        editingHistoryEntry = entry
+                                        historyItemId = null
+                                        serviceItemId = target.id
+                                        editingHistoryEntryId = entry.id
                                         serviceDateText = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date(entry.servicedAtMs))
                                         serviceOdoText = entry.odometerKm?.toString() ?: ""
                                         serviceCostText = entry.cost?.toString() ?: ""
@@ -2269,7 +2278,7 @@ private fun MaintenanceTab(
                 }
             },
             confirmButton = {
-                TextButton(onClick = { historyItem = null }, interactionSource = rememberTouchFeedbackInteractionSource()) { Text(strings.cancelPreview) }
+                TextButton(onClick = { historyItemId = null }, interactionSource = rememberTouchFeedbackInteractionSource()) { Text(strings.cancelPreview) }
             }
         )
     }
@@ -2341,15 +2350,8 @@ private fun MaintenanceFormDialog(
     onConfirm: () -> Unit,
     content: @Composable ColumnScope.() -> Unit
 ) {
-    Dialog(
-        onDismissRequest = onDismiss,
-        properties = DialogProperties(usePlatformDefaultWidth = false)
-    ) {
-        BoxWithConstraints(
-            modifier = Modifier.fillMaxWidth().imePadding(),
-            contentAlignment = Alignment.Center
-        ) {
-            val dialogMaxHeight = (maxHeight - 24.dp).coerceAtLeast(220.dp)
+    CockpitImeAwareDialog(onDismissRequest = onDismiss) {
+            val dialogMaxHeight = (maxHeight - 20.dp).coerceAtLeast(1.dp)
             Surface(
                 modifier = Modifier
                     .fillMaxWidth(0.94f)
@@ -2379,7 +2381,7 @@ private fun MaintenanceFormDialog(
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .weight(1f, fill = false)
+                            .weight(1f)
                             .verticalScroll(rememberScrollState()),
                         verticalArrangement = Arrangement.spacedBy(8.dp),
                         content = content
@@ -2403,13 +2405,13 @@ private fun MaintenanceFormDialog(
             }
         }
     }
-}
 
 @Composable
 private fun CompactFuelField(
     value: String,
     onValueChange: (String) -> Unit,
     hint: String,
+    fieldTag: String,
     modifier: Modifier = Modifier
 ) {
     val metrics = LocalCockpitMetrics.current
@@ -2438,7 +2440,7 @@ private fun CompactFuelField(
             singleLine = true,
             textStyle = MaterialTheme.typography.bodySmall.copy(color = MaterialTheme.colorScheme.onSurface),
             cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
-            modifier = Modifier.fillMaxWidth()
+            modifier = Modifier.fillMaxWidth().testTag(fieldTag)
         )
     }
 }

@@ -45,3 +45,13 @@ This file records verified implementation lessons that should shape future maint
 - Keep the general unread filter/count independent from the top-bar attention count. Do not use `counts(...).unread` as a substitute for the bell's pending count.
 - Implement the distinction as a pure policy over existing category, status and read fields. No schema migration or mutation of `markRead` / `finishEvent` is needed.
 - Regression tests should mix active read/unread vehicle events, active read/unread reminders, and terminal rows, then prove reading and resolving each type change only the intended count.
+
+
+## 2026-12-16 — IME-safe Compose dialogs on compact landscape displays
+
+- A Compose `Dialog` owns a separate Android window. Do not assume the Activity's `windowSoftInputMode` automatically gives that dialog a usable resized viewport; set `SOFT_INPUT_ADJUST_RESIZE` on the dialog window through `DialogWindowProvider`.
+- Measure dialog surfaces against the height remaining after IME insets, with no fixed minimum that can exceed a short head-unit viewport. Put long form fields in a vertically scrollable region and keep confirm/cancel actions outside that scroll region.
+- Do not stack another page-wide `imePadding()` on a screen already hosted by an `adjustResize` Activity. Trace which window owns the inset and apply it once at the right boundary.
+- Persist transient form values and selected record identity with `rememberSaveable`; store stable IDs for Room-backed records and resolve the current entity from the current list rather than attempting to save the entity object itself.
+- Distinguish modal forms from inline inputs: maintenance schedule/edit/service dialogs, phone favorite add/edit, and navigation saved-place entry use the shared IME-aware dialog; fuel entry and inline search remain in their existing scrollable/page viewport and retain their text state.
+- Regression checks should cover adding and editing favorites, service-record typing, fuel entry, and saved-place typing. Compose/Robolectric text-entry tests validate retained UI state, but do not substitute for a physical-head-unit check of the actual software keyboard and resized window.

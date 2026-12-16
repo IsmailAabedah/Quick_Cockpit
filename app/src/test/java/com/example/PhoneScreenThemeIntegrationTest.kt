@@ -22,6 +22,8 @@ import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTextClearance
+import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.unit.dp
 import com.example.media.PhoneDataStatus
 import com.example.media.PhoneFavorite
@@ -68,6 +70,7 @@ class PhoneScreenThemeIntegrationTest {
             )
             var bluetoothSettingsOpenCount = 0
             val addedFavorites = mutableListOf<Pair<String, String>>()
+            val updatedFavorites = mutableListOf<Triple<Long, String, String>>()
             val probe = PhoneProbeSummary(
                 phoneConnected = false,
                 connectionStatus = BluetoothConnectionStatus.DISCONNECTED,
@@ -111,7 +114,9 @@ class PhoneScreenThemeIntegrationTest {
                                 onDialNumber = { _, _ -> },
                                 onCallCommand = {},
                                 onAddFavorite = { name, number -> addedFavorites += name to number },
-                                onUpdateFavorite = { _, _, _ -> },
+                                onUpdateFavorite = { id, name, number ->
+                                    updatedFavorites += Triple(id, name, number)
+                                },
                                 onDeleteFavorite = { _ -> },
                                 onRefreshPhoneData = {},
                                 modifier = Modifier.fillMaxSize()
@@ -142,7 +147,11 @@ class PhoneScreenThemeIntegrationTest {
             composeTestRule.waitForIdle()
 
             composeTestRule.onNodeWithTag("phone_favorite_name").performTextInput("Test Contact")
+            composeTestRule.onNodeWithTag("phone_favorite_dialog").assertIsDisplayed()
+            composeTestRule.onNodeWithTag("phone_favorite_name").assertTextContains("Test Contact")
             composeTestRule.onNodeWithTag("phone_favorite_number").performTextInput("09123456789")
+            composeTestRule.onNodeWithTag("phone_favorite_dialog").assertIsDisplayed()
+            composeTestRule.onNodeWithTag("phone_favorite_number").assertTextContains("09123456789")
             composeTestRule.onNodeWithTag("phone_favorite_add").performClick()
             composeTestRule.waitForIdle()
 
@@ -150,6 +159,27 @@ class PhoneScreenThemeIntegrationTest {
                 "Favorite save callback must remain connected for $palette",
                 listOf("Test Contact" to "09123456789"),
                 addedFavorites
+            )
+
+            // Editing an existing favorite uses the same IME-aware dialog and must
+            // preserve both fields while the keyboard is requested.
+            composeTestRule.onNodeWithTag("phone_favorite_edit_71").performClick()
+            composeTestRule.waitForIdle()
+            composeTestRule.onNodeWithTag("phone_favorite_dialog").assertIsDisplayed()
+            composeTestRule.onNodeWithTag("phone_favorite_name").performTextClearance()
+            composeTestRule.onNodeWithTag("phone_favorite_name").performTextInput("Edited Favorite")
+            composeTestRule.onNodeWithTag("phone_favorite_dialog").assertIsDisplayed()
+            composeTestRule.onNodeWithTag("phone_favorite_name").assertTextContains("Edited Favorite")
+            composeTestRule.onNodeWithTag("phone_favorite_number").performTextClearance()
+            composeTestRule.onNodeWithTag("phone_favorite_number").performTextInput("09876543210")
+            composeTestRule.onNodeWithTag("phone_favorite_dialog").assertIsDisplayed()
+            composeTestRule.onNodeWithTag("phone_favorite_number").assertTextContains("09876543210")
+            composeTestRule.onNodeWithTag("phone_favorite_add").performClick()
+            composeTestRule.waitForIdle()
+            assertEquals(
+                "Existing favorite edit callback must preserve the row ID and edited values for $palette",
+                listOf(Triple(71L, "Edited Favorite", "09876543210")),
+                updatedFavorites
             )
 
             // PhoneScreen retains its selected library tab across setContent calls.

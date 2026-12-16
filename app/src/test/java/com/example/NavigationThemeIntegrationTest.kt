@@ -14,6 +14,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performImeAction
 import androidx.compose.ui.test.performTextClearance
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.unit.dp
 import com.example.model.AppCategory
 import com.example.model.AppInfo
@@ -144,6 +145,12 @@ class NavigationThemeIntegrationTest {
                 .assertIsDisplayed()
                 .performClick()
             composeTestRule.onNodeWithTag("nav_save_current_location").assertIsDisplayed()
+            composeTestRule.onNodeWithTag("nav_save_current_location").performClick()
+            composeTestRule.onNodeWithTag("nav_save_place_name").performTextClearance()
+            composeTestRule.onNodeWithTag("nav_save_place_name").performTextInput("Workshop")
+            composeTestRule.onNodeWithTag("nav_save_place_dialog").assertIsDisplayed()
+            composeTestRule.onNodeWithTag("nav_save_place_name").assertTextContains("Workshop")
+            composeTestRule.onNodeWithTag("nav_save_place_cancel").performClick()
             composeTestRule.onNodeWithTag("nav_phone_link_button")
                 .assertIsDisplayed()
                 .performClick()

@@ -2,6 +2,7 @@ package com.example
 
 import android.os.Looper
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
@@ -327,24 +328,19 @@ class SettingsRedesignTest {
 
             composeTestRule.waitUntil(timeoutMillis = 5_000L) {
                 Shadows.shadowOf(Looper.getMainLooper()).idle()
-                !vm.settings.value.weatherUseVehicleLocation
+                if (vm.settings.value.weatherUseVehicleLocation) return@waitUntil false
+                runCatching {
+                    composeTestRule.onNodeWithTag(vehicleGpsSwitchTag).assertIsOff()
+                }.isSuccess
             }
             val baghdadCityTag = "settings_weather_city_Baghdad"
             composeTestRule.waitUntil(timeoutMillis = 5_000L) {
                 Shadows.shadowOf(Looper.getMainLooper()).idle()
-                composeTestRule.onAllNodesWithTag(
-                    baghdadCityTag,
-                    useUnmergedTree = true
-                ).fetchSemanticsNodes().isNotEmpty()
+                composeTestRule.onAllNodesWithTag(baghdadCityTag).fetchSemanticsNodes().isNotEmpty()
             }
 
-            // A selectable/clickable tile may expose its test tag on the outer semantics node
-            // while the merged tree exposes the RadioButton role node. Use the actual tagged
-            // tile node so this test verifies composition and remains independent of merging.
-            composeTestRule.onNodeWithTag(
-                baghdadCityTag,
-                useUnmergedTree = true
-            ).performScrollTo().assertIsDisplayed().performClick()
+            composeTestRule.onNodeWithTag(baghdadCityTag)
+                .performScrollTo().assertIsDisplayed().performClick()
             composeTestRule.waitUntil(timeoutMillis = 5_000L) {
                 Shadows.shadowOf(Looper.getMainLooper()).idle()
                 !vm.settings.value.weatherUseVehicleLocation &&

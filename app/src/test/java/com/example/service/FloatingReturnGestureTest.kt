@@ -331,6 +331,91 @@ class FloatingReturnGestureTest {
     }
 
     @Test
+    fun callEndRestoresVisibilityAndRequestsTouchWindowReattachment() {
+        val duringCall = FloatingReturnPolicyState(
+            enabled = true,
+            launcherForeground = false,
+            inActiveCall = true
+        )
+        val afterCall = duringCall.copy(inActiveCall = false)
+
+        assertFalse(duringCall.shouldBeVisible)
+        assertTrue(afterCall.shouldBeVisible)
+        assertTrue(shouldReattachFloatingReturnWindow(duringCall, afterCall))
+    }
+
+    @Test
+    fun returningToThePreviouslyActiveExternalAppRequestsTouchRecovery() {
+        val tracker = FloatingReturnExternalWindowTracker()
+
+        assertFalse(tracker.shouldRestoreAfterReturn("com.quickcockpit", "com.quickcockpit"))
+        assertFalse(tracker.shouldRestoreAfterReturn("com.maps", "com.quickcockpit"))
+        assertFalse(tracker.shouldRestoreAfterReturn("com.factory.phone", "com.quickcockpit"))
+        // A system-owned transition may sit between the factory UI and the original app.
+        assertFalse(tracker.shouldRestoreAfterReturn("com.android.systemui", "com.quickcockpit"))
+        assertTrue(tracker.shouldRestoreAfterReturn("com.maps", "com.quickcockpit"))
+        assertFalse(tracker.shouldRestoreAfterReturn("com.maps", "com.quickcockpit"))
+    }
+
+    @Test
+    fun enteringPreviouslySeenFactoryPackageDoesNotLookLikeReturningToUnderlyingApp() {
+        val tracker = FloatingReturnExternalWindowTracker()
+
+        assertFalse(tracker.shouldRestoreAfterReturn("com.quickcockpit", "com.quickcockpit"))
+        assertFalse(tracker.shouldRestoreAfterReturn("com.maps", "com.quickcockpit"))
+        assertFalse(tracker.shouldRestoreAfterReturn("com.factory.phone", "com.quickcockpit"))
+        assertTrue(tracker.shouldRestoreAfterReturn("com.maps", "com.quickcockpit"))
+        // A subsequent move into the factory package is not a return to the app underneath.
+        assertFalse(tracker.shouldRestoreAfterReturn("com.factory.phone", "com.quickcockpit"))
+    }
+
+    @Test
+    fun initialSystemWindowEventsDoNotBecomeThePendingReturnTarget() {
+        val tracker = FloatingReturnExternalWindowTracker()
+
+        assertFalse(tracker.shouldRestoreAfterReturn("android", "com.quickcockpit"))
+        assertFalse(tracker.shouldRestoreAfterReturn("com.android.systemui", "com.quickcockpit"))
+        assertFalse(tracker.shouldRestoreAfterReturn("com.maps", "com.quickcockpit"))
+        assertFalse(tracker.shouldRestoreAfterReturn("com.factory.phone", "com.quickcockpit"))
+        assertTrue(tracker.shouldRestoreAfterReturn("com.maps", "com.quickcockpit"))
+    }
+
+    @Test
+    fun returningToLauncherClearsPendingExternalWindowRecovery() {
+        val tracker = FloatingReturnExternalWindowTracker()
+
+        assertFalse(tracker.shouldRestoreAfterReturn("com.quickcockpit", "com.quickcockpit"))
+        assertFalse(tracker.shouldRestoreAfterReturn("com.maps", "com.quickcockpit"))
+        assertFalse(tracker.shouldRestoreAfterReturn("com.factory.phone", "com.quickcockpit"))
+        assertFalse(tracker.shouldRestoreAfterReturn("com.quickcockpit", "com.quickcockpit"))
+        assertFalse(tracker.shouldRestoreAfterReturn("com.maps", "com.quickcockpit"))
+    }
+
+    @Test
+    fun idleButtonDiskIsMoreTransparentWithoutFadingTheIconOrRings() {
+        assertTrue(FloatingReturnAppearance.IDLE_FILL_ALPHA < FloatingReturnAppearance.PRESSED_FILL_ALPHA)
+        assertTrue(FloatingReturnAppearance.IDLE_FILL_ALPHA >= 72)
+        assertEquals(255, FloatingReturnAppearance.ACCENT_RING_ALPHA)
+        assertTrue(FloatingReturnAppearance.OUTER_RING_ALPHA >= 220)
+    }
+
+    @Test
+    fun verticalDragAtTheRightEdgeUsesTheFullPhysicalDisplayHeight() {
+        val dropped = calculateFloatingReturnPosition(
+            startX = 874,
+            startY = 240,
+            fingerDeltaX = 0f,
+            fingerDeltaY = 280f,
+            screenWidthPx = 952,
+            screenHeightPx = 600,
+            buttonSizePx = 78,
+            marginPx = 0
+        )
+
+        assertEquals(FloatingReturnPosition(x = 874, y = 520), dropped)
+    }
+
+    @Test
     fun accessibilityEnabledCheckMatchesTheExactServiceComponent() {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val settingKey = Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES

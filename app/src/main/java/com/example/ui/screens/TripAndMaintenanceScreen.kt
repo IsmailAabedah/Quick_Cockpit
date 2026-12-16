@@ -2402,6 +2402,8 @@ private fun MaintenanceFormDialog(
                         interactionSource = rememberTouchFeedbackInteractionSource()) { Text(confirmLabel, maxLines = 1) }
                     }
                 }
+            }
+        }
     }
 }
 

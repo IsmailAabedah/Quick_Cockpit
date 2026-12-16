@@ -159,6 +159,15 @@ CanRepository + LogicRepository + McuRepository + SystemStateRepository
 
 `MediaSourceCoordinator` joins USB, Bluetooth and Radio repositories with the existing Logic/MCU/SystemState integrations. Phone integration and connection state have their own repository/policy paths. Existing factory-app launches, source-selection logic, command pacing, call safeguards and vehicle-motion gating must be traced before changes.
 
+### Floating return button and external-window recovery
+
+- `FloatingReturnController` owns visibility policy. The overlay is suppressed while the launcher is foreground, in reverse, during a known active call, and during the reverse-exit grace interval. Preserve these safety conditions.
+- `FloatingReturnService` owns the native `WindowManager` view and the established gestures: a short tap performs Back, a long press returns to Quick Cockpit, and a drag moves the button without edge snapping. The chosen position is persisted separately in `FloatingReturnPositionStore`.
+- A factory/system call window can interrupt the overlay input channel while the service and view remain alive. A visible/hidden transition alone is not always enough to restore touch input. When the controller changes from hidden to visible, the service cancels any interrupted gesture and reattaches the same view and layout parameters (`removeViewImmediate` then `addView`); a guarded update/add fallback handles vendor detach differences.
+- `CockpitAccessibilityService` already observes `TYPE_WINDOW_STATE_CHANGED`. `FloatingReturnExternalWindowTracker` uses that signal without reading window content: it remembers only the previously active external package while another package covers it, ignores generic `android` / `com.android.systemui` packages as return targets, and clears the pending target when Quick Cockpit returns. On the return transition it sends a package-scoped recovery broadcast. `FloatingReturnService` debounces it and refreshes the touch window only when the button remained visible; if the button was hidden, the controller's visibility transition owns the reattach.
+- Recovery must not restart the service, recreate the button, alter its saved position, or run on every focus event. Keep it debounced and gate it with the current visibility policy so reverse/call suppression is not bypassed.
+- `TYPE_PHONE` / `FLAG_LAYOUT_IN_SCREEN` drag coordinates use the physical display coordinate space on the legacy head unit. Use `Display.getRealSize` with resource-metrics fallback for both initial restoration and live drag calculations. Use zero artificial margin and clamp only enough to keep the entire button on-screen; do not add right-edge/vertical locks or snap-to-edge behavior.
+- Idle transparency applies to the disk fill only (`alpha=92` at rest, `214` while touched). Keep the white arrow opaque, the dark outer contrast ring strong, and the cyan accent ring fully opaque so the control remains findable over video and varied backgrounds.
 ### Alerts and notification history
 
 - `AlertEngine` owns the active vehicle-alert stream and audio lifecycle.

@@ -2405,7 +2405,6 @@ private fun MaintenanceFormDialog(
             }
         }
     }
-}
 
 @Composable
 private fun CompactFuelField(

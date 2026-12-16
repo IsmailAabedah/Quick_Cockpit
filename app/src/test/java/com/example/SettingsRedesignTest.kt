@@ -2,6 +2,7 @@ package com.example
 
 import android.os.Looper
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
@@ -310,12 +311,28 @@ class SettingsRedesignTest {
             }
             composeTestRule.onNodeWithTag("settings_cat_0").performClick()
             composeTestRule.onNodeWithTag("settings_section_display-weather").performScrollTo().performClick()
-
-            composeTestRule.onNodeWithTag("settings_weather_vehicle_location_switch").performClick()
             composeTestRule.waitUntil(timeoutMillis = 5_000L) {
                 Shadows.shadowOf(Looper.getMainLooper()).idle()
-                !vm.settings.value.weatherUseVehicleLocation &&
-                    composeTestRule.onAllNodesWithTag("settings_weather_city_Baghdad").fetchSemanticsNodes().isNotEmpty()
+                composeTestRule.onAllNodesWithTag("settings_section_state_display-weather_expanded_managed")
+                    .fetchSemanticsNodes().isNotEmpty()
+            }
+
+            val vehicleGpsSwitchTag = "settings_weather_vehicle_location_switch"
+            composeTestRule.waitUntil(timeoutMillis = 5_000L) {
+                Shadows.shadowOf(Looper.getMainLooper()).idle()
+                vm.settings.value.weatherUseVehicleLocation &&
+                    composeTestRule.onAllNodesWithTag(vehicleGpsSwitchTag).fetchSemanticsNodes().isNotEmpty()
+            }
+            composeTestRule.onNodeWithTag(vehicleGpsSwitchTag).assertIsOn().performClick()
+
+            composeTestRule.waitUntil(timeoutMillis = 5_000L) {
+                Shadows.shadowOf(Looper.getMainLooper()).idle()
+                !vm.settings.value.weatherUseVehicleLocation
+            }
+            composeTestRule.waitUntil(timeoutMillis = 5_000L) {
+                Shadows.shadowOf(Looper.getMainLooper()).idle()
+                composeTestRule.onAllNodesWithTag("settings_weather_city_Baghdad")
+                    .fetchSemanticsNodes().isNotEmpty()
             }
 
             composeTestRule.onNodeWithTag("settings_weather_city_Baghdad").performScrollTo().performClick()

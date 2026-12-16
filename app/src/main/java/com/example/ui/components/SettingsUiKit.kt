@@ -3,6 +3,7 @@ package com.example.ui.components
 import com.example.ui.touch.touchFeedbackClickable
 import com.example.ui.touch.touchFeedbackSelectable
 import com.example.ui.touch.rememberTouchFeedbackInteractionSource
+import com.example.ui.touch.LocalTouchFeedbackController
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.Canvas
@@ -452,6 +453,7 @@ fun CockpitSwitchRow(
     accentColor: Color = MaterialTheme.colorScheme.primary,
     enabled: Boolean = true
 ) {
+    val touchFeedbackController = LocalTouchFeedbackController.current
     val isDark = MaterialTheme.colorScheme.surface.luminance() < 0.35f
     val isMidnight = LocalCockpitThemeSpec.current.designProfile == CockpitDesignProfile.MIDNIGHT_LUXURY
     val switchColors = SwitchDefaults.colors(
@@ -471,13 +473,13 @@ fun CockpitSwitchRow(
             .fillMaxWidth()
             .alpha(if (enabled) 1f else 0.56f)
             .clip(MaterialTheme.shapes.small)
-            .touchFeedbackClickable(enabled = enabled) { onCheckedChange(!checked) }
             .padding(horizontal = 4.dp, vertical = 4.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically
     ) {
         Row(
-            modifier = Modifier.weight(1f),
+            modifier = Modifier.weight(1f)
+                .touchFeedbackClickable(enabled = enabled) { onCheckedChange(!checked) },
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
@@ -514,11 +516,15 @@ fun CockpitSwitchRow(
         val swMod = if (switchTestTag != null) Modifier.testTag(switchTestTag) else Modifier
         Switch(
             checked = checked,
-            onCheckedChange = onCheckedChange,
+            onCheckedChange = { nextChecked ->
+                if (nextChecked != checked) {
+                    onCheckedChange(nextChecked)
+                    touchFeedbackController?.playClick()
+                }
+            },
             colors = switchColors,
             enabled = enabled,
-            modifier = swMod,
-            interactionSource = rememberTouchFeedbackInteractionSource()
+            modifier = swMod
         )
     }
 }

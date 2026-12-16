@@ -146,6 +146,7 @@ class NavigationThemeIntegrationTest {
                 .performClick()
             composeTestRule.onNodeWithTag("nav_save_current_location").assertIsDisplayed()
             composeTestRule.onNodeWithTag("nav_save_current_location").performClick()
+            composeTestRule.onNodeWithTag("nav_save_place_name").performTextClearance()
             composeTestRule.onNodeWithTag("nav_save_place_name").performTextInput("Workshop")
             composeTestRule.onNodeWithTag("nav_save_place_dialog").assertIsDisplayed()
             composeTestRule.onNodeWithTag("nav_save_place_name").assertTextContains("Workshop")

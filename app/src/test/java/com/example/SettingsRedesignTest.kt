@@ -217,8 +217,11 @@ class SettingsRedesignTest {
             composeTestRule.onNodeWithTag("settings_section_display-brightness").assertIsDisplayed()
             composeTestRule.onNodeWithTag("settings_screen_brightness_slider").performScrollTo().assertIsDisplayed()
         } finally {
-            composeTestRule.runOnUiThread { vm.updateSettings { LauncherSettings() } }
-            composeTestRule.waitForIdle()
+            val resetJob = vm.updateSettings { LauncherSettings() }
+            composeTestRule.waitUntil(timeoutMillis = 5_000L) {
+                Shadows.shadowOf(Looper.getMainLooper()).idle()
+                resetJob.isCompleted && vm.settings.value == LauncherSettings()
+            }
         }
     }
 
@@ -291,6 +294,13 @@ class SettingsRedesignTest {
         composeTestRule.waitForIdle()
         val vm = ViewModelProvider(composeTestRule.activity)[CockpitViewModel::class.java]
         try {
+            // Do not rely on DataStore state left by another Robolectric test method.
+            // The test below specifically verifies the ON -> OFF transition.
+            val setupJob = vm.updateSettings { it.copy(weatherUseVehicleLocation = true) }
+            composeTestRule.waitUntil(timeoutMillis = 5_000L) {
+                Shadows.shadowOf(Looper.getMainLooper()).idle()
+                setupJob.isCompleted && vm.settings.value.weatherUseVehicleLocation
+            }
             vm.dismissScreensaver()
             composeTestRule.waitForIdle()
             composeTestRule.onNodeWithTag("nav_settings").performClick()

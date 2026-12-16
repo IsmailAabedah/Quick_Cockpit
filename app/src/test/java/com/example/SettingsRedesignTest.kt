@@ -4,6 +4,7 @@ import android.os.Looper
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
+import androidx.compose.ui.test.click
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
@@ -12,6 +13,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTouchInput
 import androidx.lifecycle.ViewModelProvider
 import com.example.model.AppLanguage
 import com.example.model.DayNightMode
@@ -324,15 +326,16 @@ class SettingsRedesignTest {
                 vm.settings.value.weatherUseVehicleLocation &&
                     composeTestRule.onAllNodesWithTag(vehicleGpsSwitchTag).fetchSemanticsNodes().isNotEmpty()
             }
-            composeTestRule.onNodeWithTag(vehicleGpsSwitchTag).assertIsOn().performClick()
+            val vehicleGpsSwitch = composeTestRule.onNodeWithTag(vehicleGpsSwitchTag)
+            vehicleGpsSwitch.assertIsOn().performTouchInput { click() }
 
+            // Separate the persisted state transition from Compose's rendered semantics. A single
+            // combined predicate hid which side of the switch contract was failing.
             composeTestRule.waitUntil(timeoutMillis = 5_000L) {
                 Shadows.shadowOf(Looper.getMainLooper()).idle()
-                if (vm.settings.value.weatherUseVehicleLocation) return@waitUntil false
-                runCatching {
-                    composeTestRule.onNodeWithTag(vehicleGpsSwitchTag).assertIsOff()
-                }.isSuccess
+                !vm.settings.value.weatherUseVehicleLocation
             }
+            vehicleGpsSwitch.assertIsOff()
             val baghdadCityTag = "settings_weather_city_Baghdad"
             composeTestRule.waitUntil(timeoutMillis = 5_000L) {
                 Shadows.shadowOf(Looper.getMainLooper()).idle()

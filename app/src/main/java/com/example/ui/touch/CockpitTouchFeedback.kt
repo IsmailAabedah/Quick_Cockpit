@@ -280,7 +280,11 @@ fun Modifier.touchFeedbackCombinedClickable(
     onDoubleClick: (() -> Unit)? = null,
     onClick: () -> Unit
 ): Modifier = composed {
-    val source = rememberTouchFeedbackInteractionSource()
+    // A long-press also ends with PressInteraction.Release in Compose. Use a plain
+    // interaction source for the pressed indication and acknowledge only callbacks
+    // that actually represent a tap; long-press options must stay silent.
+    val source = remember { MutableInteractionSource() }
+    val controller = LocalTouchFeedbackController.current
     this.touchFeedbackPressedOverlay(source).combinedClickable(
         interactionSource = source,
         indication = LocalIndication.current,
@@ -289,8 +293,16 @@ fun Modifier.touchFeedbackCombinedClickable(
         role = role,
         onLongClickLabel = onLongClickLabel,
         onLongClick = onLongClick,
-        onDoubleClick = onDoubleClick,
-        onClick = onClick
+        onDoubleClick = onDoubleClick?.let { action ->
+            {
+                controller?.playClick()
+                action()
+            }
+        },
+        onClick = {
+            controller?.playClick()
+            onClick()
+        }
     )
 }
 

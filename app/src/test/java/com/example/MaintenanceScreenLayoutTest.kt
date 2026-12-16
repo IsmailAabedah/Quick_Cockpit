@@ -11,6 +11,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsFocused
+import androidx.compose.ui.test.click
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.hasTestTag
@@ -22,6 +24,7 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextClearance
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.dp
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
@@ -201,8 +204,9 @@ class MaintenanceScreenLayoutTest {
     }
 
     @Test
-    fun phoneFavoriteFormKeepsUsableFieldHeightWhenLargeKeyboardCompressesViewport() {
-        val tightImeHeightDp = 124f
+    @Config(sdk = [25, 36])
+    fun phoneFavoriteFormRetainsFocusWhenKeyboardShrinksViewport() {
+        val modalViewportHeight = androidx.compose.runtime.mutableStateOf(320.dp)
         composeTestRule.activity.setContent {
             val modalHost = androidx.compose.runtime.remember { com.example.ui.components.CockpitModalHostState() }
             com.example.ui.theme.QuickCockpitTheme(
@@ -243,7 +247,7 @@ class MaintenanceScreenLayoutTest {
                             modifier = androidx.compose.ui.Modifier
                                 .align(Alignment.TopCenter)
                                 .fillMaxWidth()
-                                .height(tightImeHeightDp.dp)
+                                .height(modalViewportHeight.value)
                                 .consumeWindowInsets(WindowInsets.safeDrawing)
                         )
                     }
@@ -257,8 +261,15 @@ class MaintenanceScreenLayoutTest {
         composeTestRule.waitForIdle()
 
         composeTestRule.onNodeWithTag("phone_favorite_dialog").assertIsDisplayed()
-        composeTestRule.onNodeWithTag("phone_favorite_name").performScrollTo().assertIsDisplayed()
-        val phoneNameBounds = composeTestRule.onNodeWithTag("phone_favorite_name").getBoundsInRoot()
+        val phoneNameField = composeTestRule.onNodeWithTag("phone_favorite_name")
+        phoneNameField.performScrollTo().assertIsDisplayed()
+        phoneNameField.performTouchInput { click() }
+        phoneNameField.assertIsFocused()
+        composeTestRule.runOnIdle { modalViewportHeight.value = 124.dp }
+        composeTestRule.waitForIdle()
+        phoneNameField.assertIsFocused()
+        phoneNameField.performScrollTo().assertIsDisplayed()
+        val phoneNameBounds = phoneNameField.getBoundsInRoot()
         assertTrue(
             "Phone favorite name field must not collapse under large IME; bounds=$phoneNameBounds",
             (phoneNameBounds.bottom - phoneNameBounds.top) >= 44.dp
@@ -271,8 +282,9 @@ class MaintenanceScreenLayoutTest {
     }
 
     @Test
-    fun navigationSavePlaceFormKeepsUsableFieldHeightWhenLargeKeyboardCompressesViewport() {
-        val tightImeHeightDp = 124f
+    @Config(sdk = [25, 36])
+    fun navigationSavePlaceFormRetainsFocusWhenKeyboardShrinksViewport() {
+        val modalViewportHeight = androidx.compose.runtime.mutableStateOf(320.dp)
         composeTestRule.activity.setContent {
             val modalHost = androidx.compose.runtime.remember { com.example.ui.components.CockpitModalHostState() }
             com.example.ui.theme.QuickCockpitTheme(
@@ -315,7 +327,7 @@ class MaintenanceScreenLayoutTest {
                             modifier = androidx.compose.ui.Modifier
                                 .align(Alignment.TopCenter)
                                 .fillMaxWidth()
-                                .height(tightImeHeightDp.dp)
+                                .height(modalViewportHeight.value)
                                 .consumeWindowInsets(WindowInsets.safeDrawing)
                         )
                     }
@@ -326,8 +338,15 @@ class MaintenanceScreenLayoutTest {
         composeTestRule.onNodeWithTag("nav_save_current_location").performClick()
         composeTestRule.waitForIdle()
         composeTestRule.onNodeWithTag("nav_save_place_dialog").assertIsDisplayed()
-        composeTestRule.onNodeWithTag("nav_save_place_name").performScrollTo().assertIsDisplayed()
-        val navNameBounds = composeTestRule.onNodeWithTag("nav_save_place_name").getBoundsInRoot()
+        val navNameField = composeTestRule.onNodeWithTag("nav_save_place_name")
+        navNameField.performScrollTo().assertIsDisplayed()
+        navNameField.performTouchInput { click() }
+        navNameField.assertIsFocused()
+        composeTestRule.runOnIdle { modalViewportHeight.value = 124.dp }
+        composeTestRule.waitForIdle()
+        navNameField.assertIsFocused()
+        navNameField.performScrollTo().assertIsDisplayed()
+        val navNameBounds = navNameField.getBoundsInRoot()
         assertTrue(
             "Navigation save place field must not collapse under large IME; bounds=$navNameBounds",
             (navNameBounds.bottom - navNameBounds.top) >= 44.dp
@@ -337,8 +356,9 @@ class MaintenanceScreenLayoutTest {
     }
 
     @Test
-    fun maintenanceServiceFormKeepsUsableFieldHeightWhenLargeKeyboardCompressesViewport() {
-        val tightImeHeightDp = 124f
+    @Config(sdk = [25, 36])
+    fun maintenanceServiceFormRetainsFocusWhenKeyboardShrinksViewport() {
+        val modalViewportHeight = androidx.compose.runtime.mutableStateOf(320.dp)
         composeTestRule.activity.setContent {
             val modalHost = androidx.compose.runtime.remember { com.example.ui.components.CockpitModalHostState() }
             com.example.ui.theme.QuickCockpitTheme(
@@ -403,7 +423,7 @@ class MaintenanceScreenLayoutTest {
                             modifier = androidx.compose.ui.Modifier
                                 .align(Alignment.TopCenter)
                                 .fillMaxWidth()
-                                .height(tightImeHeightDp.dp)
+                                .height(modalViewportHeight.value)
                                 .consumeWindowInsets(WindowInsets.safeDrawing)
                         )
                     }
@@ -419,8 +439,15 @@ class MaintenanceScreenLayoutTest {
         composeTestRule.waitForIdle()
 
         composeTestRule.onNodeWithTag("maintenance_form_dialog").assertIsDisplayed()
-        composeTestRule.onNodeWithTag("maintenance_service_workshop").performScrollTo().assertIsDisplayed()
-        val workshopBounds = composeTestRule.onNodeWithTag("maintenance_service_workshop").getBoundsInRoot()
+        val workshopField = composeTestRule.onNodeWithTag("maintenance_service_workshop")
+        workshopField.performScrollTo().assertIsDisplayed()
+        workshopField.performTouchInput { click() }
+        workshopField.assertIsFocused()
+        composeTestRule.runOnIdle { modalViewportHeight.value = 124.dp }
+        composeTestRule.waitForIdle()
+        workshopField.assertIsFocused()
+        workshopField.performScrollTo().assertIsDisplayed()
+        val workshopBounds = workshopField.getBoundsInRoot()
         assertTrue(
             "Maintenance service field must not collapse under large IME; bounds=$workshopBounds",
             (workshopBounds.bottom - workshopBounds.top) >= 44.dp

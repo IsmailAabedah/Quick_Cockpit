@@ -2371,83 +2371,50 @@ private fun MaintenanceFormDialog(
             tonalElevation = 8.dp,
             shadowElevation = 16.dp
         ) {
-            if (tightImeViewport) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(max = dialogMaxHeight)
-                        .verticalScroll(formScrollState)
-                        .padding(10.dp),
-                    verticalArrangement = Arrangement.spacedBy(7.dp)
+            // Keep one composition tree while the IME changes the available height.
+            // Reparenting a focused TextField between compact and regular branches drops focus,
+            // which immediately hides the keyboard and restores the old viewport.
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(max = dialogMaxHeight)
+                    .fillMaxHeight()
+                    .verticalScroll(formScrollState)
+                    .padding(if (tightImeViewport) 10.dp else 14.dp),
+                verticalArrangement = Arrangement.spacedBy(if (tightImeViewport) 7.dp else 9.dp)
+            ) {
+                Text(
+                    title,
+                    style = if (tightImeViewport) MaterialTheme.typography.titleSmall
+                        else MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = if (tightImeViewport) 1 else 2,
+                    overflow = TextOverflow.Ellipsis
+                )
+                content()
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.End,
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text(
-                        title,
-                        style = MaterialTheme.typography.titleSmall,
-                        color = MaterialTheme.colorScheme.onSurface,
-                        fontWeight = FontWeight.Bold,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                    content()
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.End,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        TextButton(
-                            onClick = onDismiss,
-                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
-                            interactionSource = rememberTouchFeedbackInteractionSource()
-                        ) { Text(dismissLabel) }
-                        Button(
-                            onClick = onConfirm,
-                            enabled = confirmEnabled,
-                            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 4.dp),
-                            interactionSource = rememberTouchFeedbackInteractionSource()
-                        ) { Text(confirmLabel, maxLines = 1) }
-                    }
-                }
-            } else {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(max = dialogMaxHeight)
-                        .padding(14.dp),
-                    verticalArrangement = Arrangement.spacedBy(9.dp)
-                ) {
-                    Text(
-                        title,
-                        style = MaterialTheme.typography.titleMedium,
-                        color = MaterialTheme.colorScheme.onSurface,
-                        fontWeight = FontWeight.Bold,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .weight(1f)
-                            .verticalScroll(formScrollState),
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
-                        content = content
-                    )
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.End,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        TextButton(
-                            onClick = onDismiss,
-                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 5.dp),
-                            interactionSource = rememberTouchFeedbackInteractionSource()
-                        ) { Text(dismissLabel) }
-                        Button(
-                            onClick = onConfirm,
-                            enabled = confirmEnabled,
-                            contentPadding = PaddingValues(horizontal = 15.dp, vertical = 5.dp),
-                            interactionSource = rememberTouchFeedbackInteractionSource()
-                        ) { Text(confirmLabel, maxLines = 1) }
-                    }
+                    TextButton(
+                        onClick = onDismiss,
+                        contentPadding = PaddingValues(
+                            horizontal = 12.dp,
+                            vertical = if (tightImeViewport) 4.dp else 5.dp
+                        ),
+                        interactionSource = rememberTouchFeedbackInteractionSource()
+                    ) { Text(dismissLabel) }
+                    Button(
+                        onClick = onConfirm,
+                        enabled = confirmEnabled,
+                        contentPadding = PaddingValues(
+                            horizontal = if (tightImeViewport) 14.dp else 15.dp,
+                            vertical = if (tightImeViewport) 4.dp else 5.dp
+                        ),
+                        interactionSource = rememberTouchFeedbackInteractionSource()
+                    ) { Text(confirmLabel, maxLines = 1) }
                 }
             }
         }

@@ -19,7 +19,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.drawscope.drawRect
 import androidx.compose.ui.composed
 import androidx.compose.ui.semantics.Role
 import kotlinx.coroutines.CoroutineScope

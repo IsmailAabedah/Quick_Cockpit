@@ -354,23 +354,23 @@ fun TopStatusStrip(
                         }
                         DropdownMenuItem(
                             text = { Text(wifiStatus, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary) },
-                            onClick = { showWifiMenu = false }
-                        , interactionSource = rememberTouchFeedbackInteractionSource())
+                            onClick = { showWifiMenu = false },
+                        interactionSource = rememberTouchFeedbackInteractionSource())
                         HorizontalDivider()
                         DropdownMenuItem(
                             text = { Text(strings.toggleActionLabel) },
                             onClick = {
                                 showWifiMenu = false
                                 onToggleWifi()
-                            }
-                        , interactionSource = rememberTouchFeedbackInteractionSource())
+                            },
+                        interactionSource = rememberTouchFeedbackInteractionSource())
                         DropdownMenuItem(
                             text = { Text(strings.wifiSettingsLabel) },
                             onClick = {
                                 showWifiMenu = false
                                 onOpenWifiSettings()
-                            }
-                        , interactionSource = rememberTouchFeedbackInteractionSource())
+                            },
+                        interactionSource = rememberTouchFeedbackInteractionSource())
                     }
                 }
             }
@@ -413,23 +413,23 @@ fun TopStatusStrip(
                         }
                         DropdownMenuItem(
                             text = { Text(btStatus, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary) },
-                            onClick = { showBtMenu = false }
-                        , interactionSource = rememberTouchFeedbackInteractionSource())
+                            onClick = { showBtMenu = false },
+                        interactionSource = rememberTouchFeedbackInteractionSource())
                         HorizontalDivider()
                         DropdownMenuItem(
                             text = { Text(strings.toggleActionLabel) },
                             onClick = {
                                 showBtMenu = false
                                 onToggleBt()
-                            }
-                        , interactionSource = rememberTouchFeedbackInteractionSource())
+                            },
+                        interactionSource = rememberTouchFeedbackInteractionSource())
                         DropdownMenuItem(
                             text = { Text(strings.btSettingsBtn) },
                             onClick = {
                                 showBtMenu = false
                                 onOpenBtSettings()
-                            }
-                        , interactionSource = rememberTouchFeedbackInteractionSource())
+                            },
+                        interactionSource = rememberTouchFeedbackInteractionSource())
                     }
                 }
             }
@@ -437,8 +437,8 @@ fun TopStatusStrip(
             if (settings.topBarShowDiagnostics) {
                 IconButton(
                     onClick = { onNavigate(CockpitRoute.DIAGNOSTICS) },
-                    modifier = Modifier.size(iconBtnSize).testTag("nav_diagnostics")
-                , interactionSource = rememberTouchFeedbackInteractionSource()) {
+                    modifier = Modifier.size(iconBtnSize).testTag("nav_diagnostics"),
+                interactionSource = rememberTouchFeedbackInteractionSource()) {
                     CockpitIconContainer(
                         containerSize = iconBtnSize,
                         highlighted = currentRoute == CockpitRoute.DIAGNOSTICS,
@@ -457,8 +457,8 @@ fun TopStatusStrip(
             if (settings.topBarShowSettings) {
                 IconButton(
                     onClick = { onNavigate(CockpitRoute.SETTINGS) },
-                    modifier = Modifier.size(iconBtnSize).testTag("nav_settings")
-                , interactionSource = rememberTouchFeedbackInteractionSource()) {
+                    modifier = Modifier.size(iconBtnSize).testTag("nav_settings"),
+                interactionSource = rememberTouchFeedbackInteractionSource()) {
                     CockpitIconContainer(
                         containerSize = iconBtnSize,
                         highlighted = currentRoute == CockpitRoute.SETTINGS,
@@ -481,8 +481,8 @@ fun TopStatusStrip(
             ) {
                 IconButton(
                     onClick = onOpenNotifications,
-                    modifier = Modifier.size(iconBtnSize).testTag("nav_notification_center")
-                , interactionSource = rememberTouchFeedbackInteractionSource()) {
+                    modifier = Modifier.size(iconBtnSize).testTag("nav_notification_center"),
+                interactionSource = rememberTouchFeedbackInteractionSource()) {
                     CockpitIconContainer(
                         containerSize = iconBtnSize,
                         highlighted = currentRoute == CockpitRoute.NOTIFICATION_CENTER,

@@ -92,10 +92,11 @@
 ## Delivery
 
 - Branch: `feature/cockpit-touch-feedback`
-- PR: [#141 — unified cockpit touch feedback](https://github.com/IsmailAabedah/Quick_Cockpit/pull/141) (open; not merged).
-- Implementation head SHA validated by workflow #926: `539aa16cef9208743fbde5f340dce11513b26cfe`.
-- Merge commit SHA: Not applicable; PR remains open.
-- Final `main` SHA verified: Not applicable; no merge was performed.
+- PR: [#141 — unified cockpit touch feedback](https://github.com/IsmailAabedah/Quick_Cockpit/pull/141) — merged by squash on 2026-12-16.
+- Final PR head SHA validated by workflow #927: `a867057339443fdc5c80d5c5dba2283d370ec537`.
+- Code merge commit SHA: `280d432b26bfb428fb0c9f236c7e020af1d612e7`.
+- `main` was verified immediately after merge to resolve to the same SHA: `280d432b26bfb428fb0c9f236c7e020af1d612e7`.
+- This post-merge record-only closeout is applied as a separate documentation commit; it does not alter the tested application code.
 
 
 ## Remaining limitations / follow-up

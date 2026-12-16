@@ -51,8 +51,8 @@
 - Branch: `fix/ime-aware-data-entry`
 - PR: [#143](https://github.com/IsmailAabedah/Quick_Cockpit/pull/143)
 - PR head SHA validated: `9a04010a813c807c3ceaf6f57f2b82bcf4e04600`
-- Merge commit SHA: Pending final merge.
-- Final main SHA verified: Pending final merge.
+- Merge commit SHA: `e254c55b36da1295a7e4b7e472d1f7b9dfff36b3`.
+- Final main SHA verified after merge: `e254c55b36da1295a7e4b7e472d1f7b9dfff36b3`.
 
 ## Remaining limitations / follow-up
 

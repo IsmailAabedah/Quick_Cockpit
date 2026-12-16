@@ -165,6 +165,9 @@ CanRepository + LogicRepository + McuRepository + SystemStateRepository
 - `VehicleAlertCenterHost` presents the global banner from active vehicle alerts.
 - `NotificationEventRepository` is a durable event inbox/history; it reconciles active and terminal events and exposes them to `NotificationCenterScreen`.
 - Maintenance due reminders are produced by `MaintenanceRepository`, not by the live vehicle `AlertEngine`. They are written to the maintenance category in `notification_events` and separately posted to Android's notification manager.
+- `NotificationCenterPolicy.attentionCount` is the top-bar bell's independent pending-attention count: every `ACTIVE` `VEHICLE` event remains counted until its producer resolves/cancels it, regardless of `isRead`; active `MAINTENANCE` and `SYSTEM` reminders count only while unread. Unknown future categories default to read-to-dismiss until their lifecycle is explicitly defined.
+- `NotificationCenterPolicy.counts(...).unread` and the `UNREAD` filter remain strictly read-state based. Do not wire the bell back to the general unread count.
+- `CockpitViewModel.openNotificationTarget` / `openExternalNotificationTarget` mark events read but do not finish them. Thus a read vehicle condition stays pending, while a read maintenance/system reminder leaves the badge but remains `ACTIVE` in the inbox until its normal completion path.
 - Banner visibility, event read state, resolved/cancelled state, badge count, Android notifications and live audio are related but separate state machines.
 
 ### Transient operation feedback

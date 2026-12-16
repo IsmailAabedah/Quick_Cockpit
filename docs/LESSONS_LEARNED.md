@@ -35,3 +35,13 @@ This file records verified implementation lessons that should shape future maint
 - Preserve Material Switch's native interaction path. Invoke its existing checked-change callback first, then schedule the optional click acknowledgement; do not replace the Switch's toggle pipeline with a custom press/release adapter.
 - Treat a workflow run cancelled by `cancel-in-progress` as a cancellation, not a code failure. Group related file and documentation changes and validate the exact final PR head SHA.
 
+
+
+## 2026-12-16 — Notification badge tracks pending attention, not unread state
+
+- `isRead` and event `status` represent different facts. Opening an inbox row calls `markRead`; it must not implicitly resolve or cancel an underlying event.
+- Active `VEHICLE` records represent conditions that remain actionable until their producer changes their lifecycle to `RESOLVED` or `CANCELLED`. Keep them in the top-bar badge even after reading.
+- Active `MAINTENANCE` and `SYSTEM` reminder/information records are read-to-dismiss for badge purposes: count them while unread, then stop counting after reading while retaining the active record in the inbox until its normal completion.
+- Keep the general unread filter/count independent from the top-bar attention count. Do not use `counts(...).unread` as a substitute for the bell's pending count.
+- Implement the distinction as a pure policy over existing category, status and read fields. No schema migration or mutation of `markRead` / `finishEvent` is needed.
+- Regression tests should mix active read/unread vehicle events, active read/unread reminders, and terminal rows, then prove reading and resolving each type change only the intended count.

@@ -602,7 +602,8 @@ fun CockpitModeTile(
     icon: ImageVector? = null,
     subtitle: String? = null,
     accentColor: Color = MaterialTheme.colorScheme.primary,
-    enabled: Boolean = true
+    enabled: Boolean = true,
+    testTag: String? = null
 ) {
     val isDark = MaterialTheme.colorScheme.surface.luminance() < 0.35f
     val tokens = LocalCockpitDesignTokens.current
@@ -639,6 +640,9 @@ fun CockpitModeTile(
                 role = Role.RadioButton,
                 onClick = onClick
             )
+            // Keep an explicit test/accessibility tag on the clickable node itself instead
+            // of placing it outside a semantics-merging parent modifier.
+            .then(if (testTag.isNullOrBlank()) Modifier else Modifier.testTag(testTag))
             .padding(horizontal = 10.dp, vertical = 8.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(3.dp)

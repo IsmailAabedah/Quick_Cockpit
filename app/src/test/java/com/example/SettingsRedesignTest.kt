@@ -329,13 +329,22 @@ class SettingsRedesignTest {
                 Shadows.shadowOf(Looper.getMainLooper()).idle()
                 !vm.settings.value.weatherUseVehicleLocation
             }
+            val baghdadCityTag = "settings_weather_city_Baghdad"
             composeTestRule.waitUntil(timeoutMillis = 5_000L) {
                 Shadows.shadowOf(Looper.getMainLooper()).idle()
-                composeTestRule.onAllNodesWithTag("settings_weather_city_Baghdad")
-                    .fetchSemanticsNodes().isNotEmpty()
+                composeTestRule.onAllNodesWithTag(
+                    baghdadCityTag,
+                    useUnmergedTree = true
+                ).fetchSemanticsNodes().isNotEmpty()
             }
 
-            composeTestRule.onNodeWithTag("settings_weather_city_Baghdad").performScrollTo().performClick()
+            // A selectable/clickable tile may expose its test tag on the outer semantics node
+            // while the merged tree exposes the RadioButton role node. Use the actual tagged
+            // tile node so this test verifies composition and remains independent of merging.
+            composeTestRule.onNodeWithTag(
+                baghdadCityTag,
+                useUnmergedTree = true
+            ).performScrollTo().assertIsDisplayed().performClick()
             composeTestRule.waitUntil(timeoutMillis = 5_000L) {
                 Shadows.shadowOf(Looper.getMainLooper()).idle()
                 !vm.settings.value.weatherUseVehicleLocation &&

@@ -153,7 +153,17 @@ fun NotificationCenterScreen(
         ) {
             if (visibleEvents.isEmpty()) {
                 item(key = "empty_notifications") {
-                    EmptyNotificationsState(filter = filter, language = settings.language)
+                    Box(
+                        modifier = Modifier
+                            .fillParentMaxSize()
+                            .testTag("notification_empty_state_viewport"),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        EmptyNotificationsState(
+                            filter = filter,
+                            language = settings.language
+                        )
+                    }
                 }
             } else {
                 items(visibleEvents, key = { it.id }) { event ->
@@ -296,7 +306,10 @@ private fun NotificationEventRow(
 @Composable
 private fun EmptyNotificationsState(filter: NotificationFilter, language: AppLanguage) {
     Column(
-        modifier = Modifier.fillMaxWidth().padding(vertical = 30.dp, horizontal = 16.dp),
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 30.dp, horizontal = 16.dp)
+            .testTag("notification_empty_state"),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {

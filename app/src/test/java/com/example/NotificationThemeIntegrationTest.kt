@@ -43,6 +43,77 @@ class NotificationThemeIntegrationTest {
     @get:Rule
     val composeTestRule = createAndroidComposeRule<MainActivity>()
 
+
+    @Test
+    fun emptyNotificationStateIsCenteredInTheRemainingPageAreaAcrossAllThemes() {
+        val palettes = listOf(
+            ThemePalette.MIDNIGHT_LUXURY,
+            ThemePalette.OBSIDIAN_SPORT,
+            ThemePalette.CHAMPAGNE_TITANIUM,
+            ThemePalette.DAYLIGHT_SILVER
+        )
+
+        palettes.forEach { palette ->
+            val settings = LauncherSettings(
+                language = AppLanguage.AR,
+                palette = palette
+            )
+
+            composeTestRule.activity.setContent {
+                QuickCockpitTheme(settings = settings) {
+                    CompositionLocalProvider(
+                        LocalCockpitMetrics provides CockpitViewportMetrics(
+                            widthDp = 634f,
+                            heightDp = 400f
+                        )
+                    ) {
+                        Box(modifier = Modifier.size(width = 634.dp, height = 400.dp)) {
+                            NotificationCenterScreen(
+                                events = emptyList(),
+                                filter = NotificationFilter.ALL,
+                                onFilterChange = {},
+                                listState = rememberLazyListState(),
+                                anchorEventId = null,
+                                anchorScrollOffset = 0,
+                                onScrollAnchorChange = { _, _ -> },
+                                settings = settings,
+                                strings = LocalizedStrings.get(AppLanguage.AR),
+                                onOpenEvent = {},
+                                modifier = Modifier.fillMaxSize()
+                            )
+                        }
+                    }
+                }
+            }
+
+            composeTestRule.waitForIdle()
+
+            composeTestRule.onNodeWithTag("notification_filter_all").assertIsDisplayed()
+            composeTestRule.onNodeWithTag("notification_event_list").assertIsDisplayed()
+            composeTestRule.onNodeWithTag("notification_empty_state").assertIsDisplayed()
+            composeTestRule.onNodeWithTag("notification_empty_state_viewport").assertIsDisplayed()
+            composeTestRule.onNodeWithText("لا توجد إشعارات قيد المتابعة").assertIsDisplayed()
+
+            val listBounds = composeTestRule.onNodeWithTag("notification_event_list")
+                .fetchSemanticsNode().boundsInRoot
+            val emptyStateBounds = composeTestRule.onNodeWithTag("notification_empty_state")
+                .fetchSemanticsNode().boundsInRoot
+
+            assertEquals(
+                "Empty state must be horizontally centered in the list area for $palette",
+                listBounds.centerX,
+                emptyStateBounds.centerX,
+                1f
+            )
+            assertEquals(
+                "Empty state must be vertically centered in the list area for $palette",
+                listBounds.centerY,
+                emptyStateBounds.centerY,
+                1f
+            )
+        }
+    }
+
     @Test
     fun alertBannerAndNotificationCardsRemainUsableAcrossAllFourThemes() {
         val palettes = listOf(

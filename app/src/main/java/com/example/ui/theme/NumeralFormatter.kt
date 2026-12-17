@@ -13,6 +13,38 @@ import java.util.TimeZone
 
 object NumeralFormatter {
 
+    /**
+     * Converts digits entered with Arabic-Indic or Persian keyboards into the ASCII
+     * representation used by numeric parsers and persisted input values.
+     *
+     * Arabic decimal/grouping separators are normalized as well, so a value such as
+     * "١٬٢٣٤٫٥" becomes "1234.5" before validation.
+     */
+    fun normalizeInputDigits(input: String): String {
+        val normalized = StringBuilder(input.length)
+        input.forEach { character ->
+            when (character) {
+                in '\u0660'..'\u0669' -> normalized.append('0' + (character - '\u0660'))
+                in '\u06F0'..'\u06F9' -> normalized.append('0' + (character - '\u06F0'))
+                '\u066B' -> normalized.append('.')
+                '\u066C' -> Unit
+                '\u2212' -> normalized.append('-')
+                else -> normalized.append(character)
+            }
+        }
+        return normalized.toString()
+    }
+
+    /**
+     * Wraps a normal Compose String onValueChange callback with localized-digit
+     * normalization. Apply this to editable text fields across all screens.
+     */
+    fun normalizedInputCallback(
+        onValueChange: (String) -> Unit
+    ): (String) -> Unit = { input ->
+        onValueChange(normalizeInputDigits(input))
+    }
+
     fun formatDigits(input: String, style: NumeralStyle): String {
         val arabicIndic = charArrayOf('٠', '١', '٢', '٣', '٤', '٥', '٦', '٧', '٨', '٩')
         val sb = StringBuilder(input.length)

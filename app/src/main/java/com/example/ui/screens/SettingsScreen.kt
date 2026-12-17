@@ -1,5 +1,7 @@
 package com.example.ui.screens
 
+import com.example.ui.theme.NumeralFormatter
+
 import com.example.ui.touch.touchFeedbackClickable
 
 import com.example.ui.touch.rememberTouchFeedbackInteractionSource
@@ -302,7 +304,7 @@ fun SettingsScreen(
                 }
                 BasicTextField(
                     value = searchQuery,
-                    onValueChange = { q -> searchQuery = q },
+                    onValueChange = NumeralFormatter.normalizedInputCallback { q -> searchQuery = q },
                     singleLine = true,
                     textStyle = MaterialTheme.typography.bodyMedium.copy(color = MaterialTheme.colorScheme.onSurface),
                     cursorBrush = SolidColor(primary),

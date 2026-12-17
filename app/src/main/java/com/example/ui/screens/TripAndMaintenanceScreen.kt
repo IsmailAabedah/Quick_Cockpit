@@ -1999,7 +1999,7 @@ private fun MaintenanceTab(
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedTextField(
                     value = intervalKmText,
-                    onValueChange = { intervalKmText = it.filter(Char::isDigit) },
+                    onValueChange = NumeralFormatter.normalizedInputCallback { intervalKmText = it.filter(Char::isDigit) },
                     modifier = Modifier.weight(1f).testTag("maintenance_edit_interval_km"),
                     label = { Text(when (lang) { AppLanguage.AR -> "الفاصل (كم)"; AppLanguage.EN -> "Interval (km)"; AppLanguage.FA -> "بازه (کیلومتر)" }, maxLines = 1) },
                     singleLine = true,
@@ -2007,7 +2007,7 @@ private fun MaintenanceTab(
                 )
                 OutlinedTextField(
                     value = intervalDaysText,
-                    onValueChange = { intervalDaysText = it.filter(Char::isDigit) },
+                    onValueChange = NumeralFormatter.normalizedInputCallback { intervalDaysText = it.filter(Char::isDigit) },
                     modifier = Modifier.weight(1f).testTag("maintenance_edit_interval_days"),
                     label = { Text(when (lang) { AppLanguage.AR -> "الفاصل (أيام)"; AppLanguage.EN -> "Interval (days)"; AppLanguage.FA -> "بازه (روز)" }, maxLines = 1) },
                     singleLine = true,
@@ -2016,7 +2016,7 @@ private fun MaintenanceTab(
             }
             OutlinedTextField(
                 value = notesText,
-                onValueChange = { notesText = it.take(1000) },
+                onValueChange = NumeralFormatter.normalizedInputCallback { notesText = it.take(1000) },
                 modifier = Modifier.fillMaxWidth().testTag("maintenance_edit_notes"),
                 label = { Text(when (lang) { AppLanguage.AR -> "ملاحظات عامة"; AppLanguage.EN -> "General notes"; AppLanguage.FA -> "یادداشت عمومی" }) },
                 minLines = 1,
@@ -2100,7 +2100,7 @@ private fun MaintenanceTab(
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedTextField(
                     value = serviceDateText,
-                    onValueChange = { serviceDateText = it.filter { ch -> ch.isDigit() || ch == '-' }.take(10) },
+                    onValueChange = NumeralFormatter.normalizedInputCallback { serviceDateText = it.filter { ch -> ch.isDigit() || ch == '-' }.take(10) },
                     modifier = Modifier.weight(1.25f).testTag("maintenance_service_date"),
                     label = { Text(when (lang) {
                         AppLanguage.AR -> "التاريخ YYYY-MM-DD"
@@ -2113,7 +2113,7 @@ private fun MaintenanceTab(
                 )
                 OutlinedTextField(
                     value = serviceOdoText,
-                    onValueChange = { serviceOdoText = it.filter { ch -> ch.isDigit() || ch == '.' } },
+                    onValueChange = NumeralFormatter.normalizedInputCallback { serviceOdoText = it.filter { ch -> ch.isDigit() || ch == '.' } },
                     modifier = Modifier.weight(1f).testTag("maintenance_service_odo"),
                     label = { Text(when (lang) {
                         AppLanguage.AR -> "العداد كم (اختياري)"
@@ -2126,7 +2126,7 @@ private fun MaintenanceTab(
                 )
                 OutlinedTextField(
                     value = serviceCostText,
-                    onValueChange = { serviceCostText = it.filter { ch -> ch.isDigit() || ch == '.' } },
+                    onValueChange = NumeralFormatter.normalizedInputCallback { serviceCostText = it.filter { ch -> ch.isDigit() || ch == '.' } },
                     modifier = Modifier.weight(0.85f).testTag("maintenance_service_cost"),
                     label = { Text(when (lang) {
                         AppLanguage.AR -> "التكلفة"
@@ -2152,7 +2152,7 @@ private fun MaintenanceTab(
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedTextField(
                         value = serviceIntervalKmText,
-                        onValueChange = { serviceIntervalKmText = it.filter(Char::isDigit) },
+                        onValueChange = NumeralFormatter.normalizedInputCallback { serviceIntervalKmText = it.filter(Char::isDigit) },
                         modifier = Modifier.weight(1f).testTag("maintenance_service_interval_km"),
                         label = { Text(when (lang) {
                             AppLanguage.AR -> "كل كم؟"
@@ -2165,7 +2165,7 @@ private fun MaintenanceTab(
                     )
                     OutlinedTextField(
                         value = serviceIntervalDaysText,
-                        onValueChange = { serviceIntervalDaysText = it.filter(Char::isDigit) },
+                        onValueChange = NumeralFormatter.normalizedInputCallback { serviceIntervalDaysText = it.filter(Char::isDigit) },
                         modifier = Modifier.weight(1f).testTag("maintenance_service_interval_days"),
                         label = { Text(when (lang) {
                             AppLanguage.AR -> "كل كم يوم؟"
@@ -2181,7 +2181,7 @@ private fun MaintenanceTab(
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedTextField(
                     value = serviceWorkshopText,
-                    onValueChange = { serviceWorkshopText = it.take(120) },
+                    onValueChange = NumeralFormatter.normalizedInputCallback { serviceWorkshopText = it.take(120) },
                     modifier = Modifier.weight(1f).testTag("maintenance_service_workshop"),
                     label = { Text(when (lang) {
                         AppLanguage.AR -> "مركز الصيانة (اختياري)"
@@ -2193,7 +2193,7 @@ private fun MaintenanceTab(
                 )
                 OutlinedTextField(
                     value = serviceNotesText,
-                    onValueChange = { serviceNotesText = it.take(1000) },
+                    onValueChange = NumeralFormatter.normalizedInputCallback { serviceNotesText = it.take(1000) },
                     modifier = Modifier.weight(1f).testTag("maintenance_service_notes"),
                     label = { Text(when (lang) {
                         AppLanguage.AR -> "الأعمال والقطع المستبدلة / ملاحظات"
@@ -2316,7 +2316,7 @@ private fun MaintenanceTab(
         ) {
             OutlinedTextField(
                 value = customTitleText,
-                onValueChange = { customTitleText = it.take(80) },
+                onValueChange = NumeralFormatter.normalizedInputCallback { customTitleText = it.take(80) },
                 modifier = Modifier.fillMaxWidth().testTag("maintenance_add_title"),
                 label = { Text(when (lang) { AppLanguage.AR -> "اسم البند"; AppLanguage.EN -> "Item name"; AppLanguage.FA -> "نام مورد" }) },
                 singleLine = true,
@@ -2325,7 +2325,7 @@ private fun MaintenanceTab(
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedTextField(
                     value = customIntervalKmText,
-                    onValueChange = { customIntervalKmText = it.filter(Char::isDigit) },
+                    onValueChange = NumeralFormatter.normalizedInputCallback { customIntervalKmText = it.filter(Char::isDigit) },
                     modifier = Modifier.weight(1f).testTag("maintenance_add_interval_km"),
                     label = { Text(when (lang) { AppLanguage.AR -> "الفاصل كم (اختياري)"; AppLanguage.EN -> "Interval km (optional)"; AppLanguage.FA -> "بازه کیلومتر (اختیاری)" }, maxLines = 1) },
                     singleLine = true,
@@ -2333,7 +2333,7 @@ private fun MaintenanceTab(
                 )
                 OutlinedTextField(
                     value = customIntervalDaysText,
-                    onValueChange = { customIntervalDaysText = it.filter(Char::isDigit) },
+                    onValueChange = NumeralFormatter.normalizedInputCallback { customIntervalDaysText = it.filter(Char::isDigit) },
                     modifier = Modifier.weight(1f).testTag("maintenance_add_interval_days"),
                     label = { Text(when (lang) { AppLanguage.AR -> "الفاصل أيام (اختياري)"; AppLanguage.EN -> "Interval days (optional)"; AppLanguage.FA -> "بازه روز (اختیاری)" }, maxLines = 1) },
                     singleLine = true,
@@ -2451,7 +2451,7 @@ private fun CompactFuelField(
         }
         BasicTextField(
             value = value,
-            onValueChange = onValueChange,
+            onValueChange = NumeralFormatter.normalizedInputCallback(onValueChange),
             singleLine = true,
             textStyle = MaterialTheme.typography.bodySmall.copy(color = MaterialTheme.colorScheme.onSurface),
             cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),

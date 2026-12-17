@@ -275,9 +275,13 @@ class MaintenanceScreenLayoutTest {
             (phoneNameBounds.bottom - phoneNameBounds.top) >= 44.dp
         )
         composeTestRule.onNodeWithTag("phone_favorite_name").performTextClearance()
-        composeTestRule.onNodeWithTag("phone_favorite_name").performTextInput("Ali")
-        composeTestRule.onNodeWithTag("phone_favorite_name").assertTextContains("Ali")
-        composeTestRule.onNodeWithTag("phone_favorite_number").performScrollTo().assertIsDisplayed()
+        composeTestRule.onNodeWithTag("phone_favorite_name").performTextInput("Ali ۱۲")
+        composeTestRule.onNodeWithTag("phone_favorite_name").assertTextContains("Ali 12")
+        val phoneNumberField = composeTestRule.onNodeWithTag("phone_favorite_number")
+        phoneNumberField.performScrollTo().assertIsDisplayed()
+        phoneNumberField.performTextClearance()
+        phoneNumberField.performTextInput("۰۹۱۲۳۴۵۶۷۸۹")
+        phoneNumberField.assertTextContains("09123456789")
         composeTestRule.onNodeWithTag("phone_favorite_add").assertExists()
     }
 
@@ -351,8 +355,8 @@ class MaintenanceScreenLayoutTest {
             "Navigation save place field must not collapse under large IME; bounds=$navNameBounds",
             (navNameBounds.bottom - navNameBounds.top) >= 44.dp
         )
-        composeTestRule.onNodeWithTag("nav_save_place_name").performTextInput("Garage")
-        composeTestRule.onNodeWithTag("nav_save_place_name").assertTextContains("Garage")
+        composeTestRule.onNodeWithTag("nav_save_place_name").performTextInput("Garage ۱۲")
+        composeTestRule.onNodeWithTag("nav_save_place_name").assertTextContains("Garage 12")
     }
 
     @Test
@@ -477,6 +481,18 @@ class MaintenanceScreenLayoutTest {
         composeTestRule.onNodeWithTag("maintenance_form_dialog").assertIsDisplayed()
         composeTestRule.onNodeWithTag("maintenance_service_notes")
             .assertTextContains("Oil and filter")
+
+        val odometerField = composeTestRule.onNodeWithTag("maintenance_service_odo")
+        odometerField.performScrollTo().assertIsDisplayed()
+        odometerField.performTextClearance()
+        odometerField.performTextInput("٤٥٠٠٠")
+        odometerField.assertTextContains("45000")
+
+        val costField = composeTestRule.onNodeWithTag("maintenance_service_cost")
+        costField.performScrollTo().assertIsDisplayed()
+        costField.performTextClearance()
+        costField.performTextInput("۱۲٫۵")
+        costField.assertTextContains("12.5")
     }
 
     @Test

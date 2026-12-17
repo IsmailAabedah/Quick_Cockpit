@@ -245,11 +245,18 @@ fun AppDrawerScreen(
             title = { Text(target.label) },
             text = { Text(target.packageName) },
             confirmButton = {
-                TextButton(onClick = {
-                    onToggleFavorite(target)
-                    actionTarget = null
-                }, interactionSource = rememberTouchFeedbackInteractionSource()) {
-                    Text(strings.favoriteToggle)
+                TextButton(
+                    modifier = Modifier.testTag("app_favorite_action_button"),
+                    onClick = {
+                        onToggleFavorite(target)
+                        actionTarget = null
+                    },
+                    interactionSource = rememberTouchFeedbackInteractionSource()
+                ) {
+                    Text(
+                        if (target.isFavorite) strings.removeFromFavorites
+                        else strings.addToFavorites
+                    )
                 }
             },
             dismissButton = {

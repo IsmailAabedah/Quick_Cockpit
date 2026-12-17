@@ -32,35 +32,36 @@
 
 ## Invariants checked
 
-- [ ] Global alert banner remains in its original layout position and continues to consume real viewport height.
-- [ ] Circular style alone uses the custom measured layout.
-- [ ] Non-circular style order, spacing, card padding and interaction callback remain unchanged.
-- [ ] Actual title and badge bounds remain clear of the visible circle in RTL and LTR.
-- [ ] Gearbox surface remains within the padded card and the dial ends at its top.
-- [ ] Compact and ultra-compact constraints do not cause negative sizes, label/gear overlap or card overflow.
-- [ ] No CAN, telemetry, gear mapping, warning, media, navigation or hardware integration semantics are changed.
-- [ ] 952×600 / approximately 634×400 dp viewport assumptions and supported languages/themes are covered by regression tests.
+- [x] Global alert banner remains in its original layout position and continues to consume real viewport height.
+- [x] Circular style alone uses the custom measured layout.
+- [x] Non-circular style order, spacing, card padding and interaction callback remain unchanged.
+- [x] Actual title and badge bounds remain clear of the visible circle in RTL and LTR.
+- [x] Gearbox surface remains within the padded card and the dial ends at its top.
+- [x] Compact and ultra-compact constraints do not cause negative sizes, label/gear overlap or card overflow.
+- [x] No CAN, telemetry, gear mapping, warning, media, navigation or hardware integration semantics are changed.
+- [x] 952×600 / approximately 634×400 dp viewport assumptions and supported languages/themes are covered by regression tests.
 
 ## Validation actually completed
 
 | Check | Exact command / workflow | Result |
 |---|---|---|
 | Source and call-path review | `PremiumHomeDashboard.kt`, `CockpitSurfaces.kt`, `Gauges.kt`, dashboard callers and existing tests | Reviewed on the base SHA above. |
-| Focused Compose/Robolectric tests | `:app:testDebugUnitTest` | Pending exact PR head CI. |
-| Full unit/Robolectric suite | `:app:testDebugUnitTest` | Pending. |
-| Android Lint | `:app:lintDebug` | Pending. |
-| Debug APK build | `:app:assembleDebug` | Pending. |
-| APK verification/artifact | Normal PR workflow | Pending. |
+| Focused Compose/Robolectric tests | `:app:testDebugUnitTest` | **Passed** on exact PR head `c461482ab9291a4cb16a068e13393d4e74de679e` (workflow #50158319713); unit/Robolectric report artifact uploaded. |
+| Full unit/Robolectric suite | `:app:testDebugUnitTest` | **Passed** (same exact-head workflow #50158319713). |
+| Android Lint | `:app:lintDebug` | **Passed** (workflow #50158319713). |
+| Debug APK build | `:app:assembleDebug` | **Passed** (workflow #50158319713). |
+| APK verification/artifact | Normal PR workflow | **Passed**: APK verification and upload succeeded. Debug APK artifact #17165610886 (37,920,674 bytes; expires 2026-12-31); test report artifact #17165156985 (expires 2026-12-24). |
 | Physical head unit | Actual 952×600 px unit | Not performed. |
 
 ## Delivery
 
 - Branch: `circular-speedometer-header-row-origin-20261218`.
-- PR: pending.
-- Exact PR head SHA: pending.
-- CI workflow run: pending.
-- Merge commit: not performed.
-- Final main SHA: not applicable; this PR is not being merged as part of this request.
+- PR: [#156](https://github.com/IsmailAabedah/Quick_Cockpit/pull/156) — merged by Squash.
+- Exact validated PR head SHA: `c461482ab9291a4cb16a068e13393d4e74de679e`.
+- Pre-merge CI: [workflow #50158319713](https://github.com/IsmailAabedah/Quick_Cockpit/actions/runs/50158319713) — succeeded on the exact head; tests, lint, APK build, APK verification and artifact uploads all passed.
+- Merge commit: `8b3db602c22daa507dbe82ff65a604247c7ada63`.
+- Final `main` SHA after merge: `8b3db602c22daa507dbe82ff65a604247c7ada63`.
+- Post-merge push workflow: [#50160304912](https://github.com/IsmailAabedah/Quick_Cockpit/actions/runs/50160304912) uses the repository's already-validated-merge detection; it does not replace the successful pre-merge gate.
 
 ## Remaining limitations
 

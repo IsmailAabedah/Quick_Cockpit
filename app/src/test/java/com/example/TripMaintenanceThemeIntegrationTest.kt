@@ -216,7 +216,9 @@ class TripMaintenanceThemeIntegrationTest {
         composeTestRule.onNodeWithTag("open_fuel_entry_form").performClick()
         composeTestRule.onNodeWithTag("fuel_entry_full_tank").assertIsDisplayed().performClick()
         composeTestRule.onNodeWithTag("fuel_entry_liters").performTextInput("35")
+        composeTestRule.onNodeWithTag("fuel_entry_odometer").performTextClearance()
         composeTestRule.onNodeWithTag("fuel_entry_odometer").performTextInput("45010")
+        composeTestRule.onNodeWithTag("fuel_entry_odometer").assertTextContains("45010")
         composeTestRule.onNodeWithTag("save_fuel_log_btn").performClick()
         composeTestRule.waitUntil(timeoutMillis = 10_000L) { savedRecords.size == 2 }
 

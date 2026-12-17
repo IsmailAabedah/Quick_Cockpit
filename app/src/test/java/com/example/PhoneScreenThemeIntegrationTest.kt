@@ -331,8 +331,7 @@ class PhoneScreenThemeIntegrationTest {
                                         )
                                     }
                                     CockpitPageViewport(
-                                        modifier = Modifier.weight(1f).fillMaxWidth(),
-                                        minimumLayoutScale = 0.94f
+                                        modifier = Modifier.weight(1f).fillMaxWidth()
                                     ) {
                                         Row(
                                             modifier = Modifier.fillMaxSize(),
@@ -374,6 +373,8 @@ class PhoneScreenThemeIntegrationTest {
                         )
                     }
                     composeTestRule.onNodeWithTag("phone_screen_content").assertIsDisplayed()
+                    composeTestRule.onNodeWithTag("phone_factory_app_icon", useUnmergedTree = true)
+                        .assertIsDisplayed()
 
                     val rootBounds = composeTestRule.onNodeWithTag("phone_alert_test_root")
                         .fetchSemanticsNode().boundsInRoot
@@ -381,9 +382,19 @@ class PhoneScreenThemeIntegrationTest {
                         .fetchSemanticsNode().boundsInRoot
                     val toolbarBounds = composeTestRule.onNodeWithTag("phone_toolbar_panel")
                         .fetchSemanticsNode().boundsInRoot
-                    val dialPanelBounds = composeTestRule.onNodeWithTag("phone_dialpad_panel")
-                        .fetchSemanticsNode().boundsInRoot
+                    val dialPanelBounds = composeTestRule.onNodeWithTag(
+                        "phone_dialpad_panel",
+                        useUnmergedTree = true
+                    ).fetchSemanticsNode().boundsInRoot
+                    val dialContentBounds = composeTestRule.onNodeWithTag(
+                        "phone_dialpad_content",
+                        useUnmergedTree = true
+                    ).fetchSemanticsNode().boundsInRoot
                     val libraryPanelBounds = composeTestRule.onNodeWithTag("phone_library_panel")
+                        .fetchSemanticsNode().boundsInRoot
+                    val refreshBounds = composeTestRule.onNodeWithTag("phone_refresh_data")
+                        .fetchSemanticsNode().boundsInRoot
+                    val firstTabBounds = composeTestRule.onNodeWithTag("phone_tab_contacts")
                         .fetchSemanticsNode().boundsInRoot
 
                     val measuredTags = listOf(
@@ -436,6 +447,23 @@ class PhoneScreenThemeIntegrationTest {
                         kotlin.math.abs(dialPanelBounds.top - libraryPanelBounds.top) <= 1f &&
                             kotlin.math.abs(dialPanelBounds.bottom - libraryPanelBounds.bottom) <= 1f
                     )
+                    val numberRowTopInset = composeTestRule.onNodeWithTag("phone_number_entry_row")
+                        .fetchSemanticsNode().boundsInRoot.top - dialPanelBounds.top
+                    val libraryTabsTopInset = composeTestRule.onNodeWithTag("phone_library_tabs_row")
+                        .fetchSemanticsNode().boundsInRoot.top - libraryPanelBounds.top
+                    assertTrue(
+                        "The first dial row must have a visible top inset from the card frame",
+                        numberRowTopInset >= 8f
+                    )
+                    assertTrue(
+                        "The library tabs must have a visible top inset from the card frame",
+                        libraryTabsTopInset >= 8f
+                    )
+                    assertTrue(
+                        "Refresh control frame must match neighboring tab height and remain narrower",
+                        kotlin.math.abs(refreshBounds.height - firstTabBounds.height) <= 1f &&
+                            refreshBounds.width < firstTabBounds.width
+                    )
 
                     val numberRowBounds = composeTestRule.onNodeWithTag("phone_number_entry_row")
                         .fetchSemanticsNode().boundsInRoot
@@ -463,13 +491,24 @@ class PhoneScreenThemeIntegrationTest {
                         .fetchSemanticsNode().boundsInRoot
                     val searchBounds = composeTestRule.onNodeWithTag("phone_contacts_search")
                         .fetchSemanticsNode().boundsInRoot
+                    val searchPlaceholderBounds = composeTestRule.onNodeWithTag(
+                        "phone_contacts_search_placeholder",
+                        useUnmergedTree = true
+                    ).fetchSemanticsNode().boundsInRoot
+                    assertTrue(
+                        "The Arabic search placeholder must remain fully inside the reduced search field",
+                        searchPlaceholderBounds.top >= searchBounds.top - 1f &&
+                            searchPlaceholderBounds.bottom <= searchBounds.bottom + 1f &&
+                            searchPlaceholderBounds.left >= searchBounds.left - 1f &&
+                            searchPlaceholderBounds.right <= searchBounds.right + 1f
+                    )
                     assertTrue(
                         "The search field must have clear vertical separation from the tabs",
                         searchBounds.top - tabsBounds.bottom >= 5f
                     )
                     assertTrue(
-                        "The search field must be shorter than the old full-height field",
-                        searchBounds.height <= 74f
+                        "The search field must remain below Material's stock 56dp field height",
+                        searchBounds.height < 84f
                     )
                     assertTrue(
                         "The search field must be inset from both edges of the library card",
@@ -493,6 +532,18 @@ class PhoneScreenThemeIntegrationTest {
                         "Call and Redial must be separated and retain their RTL order",
                         dialBounds.center.x > redialBounds.center.x &&
                             dialBounds.left - redialBounds.right >= 8f
+                    )
+                    val cardContentBottomInset = dialPanelBounds.bottom - dialContentBounds.bottom
+                    val actionContentBottomGap = dialContentBounds.bottom - maxOf(dialBounds.bottom, redialBounds.bottom)
+                    assertTrue(
+                        "The dial panel must keep a deliberate internal bottom inset while filling the card; " +
+                            "contentBottomInset=$cardContentBottomInset panel=$dialPanelBounds content=$dialContentBounds",
+                        cardContentBottomInset in 6f..22f
+                    )
+                    assertTrue(
+                        "Call and Redial must finish at the bottom of the dial content area instead of leaving a blank footer; " +
+                            "contentGap=$actionContentBottomGap content=$dialContentBounds call=$dialBounds redial=$redialBounds",
+                        actionContentBottomGap in -1f..2f
                     )
 
                     assertTrue(

@@ -8,6 +8,7 @@ import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTextClearance
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.performScrollTo
 import androidx.lifecycle.ViewModelProvider
@@ -44,7 +45,7 @@ class TripMaintenanceThemeIntegrationTest {
     )
 
     @Test
-    fun fuelEntryInlineFormRetainsInputAfterTextEntry() {
+    fun fuelEntryNormalizesArabicAndPersianDigitsBeforeValidationAndSave() {
         composeTestRule.onNodeWithTag("nav_trip").performClick()
         composeTestRule.waitUntil(timeoutMillis = 10_000L) {
             composeTestRule.onAllNodesWithTag("tab_fuel").fetchSemanticsNodes().isNotEmpty()
@@ -54,10 +55,26 @@ class TripMaintenanceThemeIntegrationTest {
             composeTestRule.onAllNodesWithTag("open_fuel_entry_form").fetchSemanticsNodes().isNotEmpty()
         }
         composeTestRule.onNodeWithTag("open_fuel_entry_form").performClick()
-        composeTestRule.onNodeWithTag("fuel_entry_liters").performTextInput("12.5")
-        composeTestRule.onNodeWithTag("fuel_entry_liters").assertIsDisplayed()
-        composeTestRule.onNodeWithTag("fuel_entry_liters").assertTextContains("12.5")
-        composeTestRule.onNodeWithTag("save_fuel_log_btn").assertIsDisplayed()
+
+        val litersField = composeTestRule.onNodeWithTag("fuel_entry_liters")
+        litersField.performTextInput("۱۲٫۵")
+        litersField.assertIsDisplayed()
+        litersField.assertTextContains("12.5")
+
+        val odometerField = composeTestRule.onNodeWithTag("fuel_entry_odometer")
+        odometerField.performTextClearance()
+        odometerField.performTextInput("٤٥٠٠٠")
+        odometerField.assertTextContains("45000")
+
+        val costField = composeTestRule.onNodeWithTag("fuel_entry_cost")
+        costField.performTextInput("۱٬۲۵۰")
+        costField.assertTextContains("1250")
+
+        composeTestRule.onNodeWithTag("save_fuel_log_btn").assertIsDisplayed().performClick()
+        composeTestRule.waitUntil(timeoutMillis = 10_000L) {
+            composeTestRule.onAllNodesWithTag("fuel_history_list").fetchSemanticsNodes().isNotEmpty()
+        }
+        composeTestRule.onNodeWithTag("fuel_history_list").assertIsDisplayed()
     }
 
     @Test

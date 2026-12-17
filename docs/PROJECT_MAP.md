@@ -1,6 +1,6 @@
 # Quick Cockpit — Project Map
 
-_Baseline source inspected from main at commit 4e396f6085a1a0854d8d81b99b47205a69829ddf (2026-12-17), after Notification Center empty-state centering PR #149 was merged. This is an orientation map, not a substitute for inspecting current source._
+_Baseline source inspected from main at commit 326326de4d555f6a731e3221b0e70c505b884cdc (2026-12-17), after Arabic/Persian input-normalization PR #150 was merged. This is an orientation map, not a substitute for inspecting current source._
 
 ## 1. Product and runtime profile
 
@@ -221,6 +221,10 @@ Room is created by `AppDatabase`; feature repositories own their queries and pol
 - **Critical focus invariant:** every focused text field must retain the same Compose parent chain when the live available height changes. A maxHeight / compact-IME threshold may adjust dimensions, spacing and typography only; it must not switch between compact/regular branches that remove and recreate or reparent focused fields.
 - The affected modal forms use one stable scrollable Column containing their title, fields and action row. MaintenanceFormDialog is shared by maintenance-schedule editing, custom maintenance-item creation, and service-record add/edit. PhoneScreen applies the same stable-tree rule to favorite add/edit, and NavigationScreen applies it to saved-place creation.
 - Fuel entry remains inline in FuelLogTab with its existing scrollable form region. Phone contacts/call-history search, navigation search, Settings search and App Drawer search remain inline page fields; they are separate input paths and must not be moved into dialogs as an IME workaround.
+- **Input digit normalization:** every editable Compose text field that participates in app input uses `NumeralFormatter.normalizedInputCallback` at its `onValueChange` boundary. It converts Arabic-Indic digits (U+0660–U+0669) and Persian digits (U+06F0–U+06F9) to ASCII before existing field filters, validation, or state updates. It also maps the Arabic decimal separator (U+066B) to `.`, removes the Arabic thousands separator (U+066C), and normalizes the Unicode minus sign (U+2212).
+- The wrapper is applied to inline fuel fields through `CompactFuelField`, maintenance schedule/service/custom-item fields, navigation saved-place and destination-search fields, phone favorite/contact-search fields, Settings search, and App Drawer search. Existing per-field character limits and filters remain in place and run after normalization.
+- Keep input normalization separate from output presentation: `NumeralFormatter.formatDigits` continues to choose the displayed numeral style for gauges and read-only values. Do not alter live CAN/vehicle values or display formatting when changing user-input handling.
+- `NumeralFormatterInputTest`, `TripMaintenanceThemeIntegrationTest` and `MaintenanceScreenLayoutTest` cover localized digits, Arabic decimal/group separators, saving a fuel refill, and representative maintenance, phone and navigation fields.
 - MaintenanceScreenLayoutTest adds touch/focus regression coverage for the phone-favorite, navigation-save-place and maintenance-service modal forms. Each starts at 320dp, focuses a field by touch, contracts the host viewport to 124dp and asserts focus, visibility and text-entry retention on API 25 and API 36. The standalone fallback's soft-input window policy is tested separately. These automated checks model viewport contraction; they do not by themselves claim physical keyboard geometry.
 
 ## 7. UI design and responsive system

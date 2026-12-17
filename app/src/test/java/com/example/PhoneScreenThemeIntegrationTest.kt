@@ -294,151 +294,236 @@ class PhoneScreenThemeIntegrationTest {
     }
 
     @Test
-    fun dialAndRedialButtonsStayInsideThePhoneViewportWhenAnAlertBannerIsPresent() {
+    fun phoneLayoutKeepsIntentionalSpacingAndFitsWithAndWithoutGlobalAlertBanner() {
         palettes.forEach { palette ->
             listOf(false, true).forEach { phoneConnected ->
-                val settings = LauncherSettings(language = AppLanguage.AR, palette = palette)
-                val probe = PhoneProbeSummary(
-                    phoneConnected = phoneConnected,
-                    connectionStatus = if (phoneConnected) {
-                        BluetoothConnectionStatus.CONNECTED
-                    } else {
-                        BluetoothConnectionStatus.DISCONNECTED
-                    },
-                    phoneAddressAvailable = phoneConnected,
-                    contactsStatus = PhoneDataStatus.DISCONNECTED,
-                    callLogStatus = PhoneDataStatus.DISCONNECTED
-                )
+                listOf(false, true).forEach { alertVisible ->
+                    val settings = LauncherSettings(language = AppLanguage.AR, palette = palette)
+                    val probe = PhoneProbeSummary(
+                        phoneConnected = phoneConnected,
+                        connectionStatus = if (phoneConnected) {
+                            BluetoothConnectionStatus.CONNECTED
+                        } else {
+                            BluetoothConnectionStatus.DISCONNECTED
+                        },
+                        phoneAddressAvailable = phoneConnected,
+                        contactsStatus = PhoneDataStatus.DISCONNECTED,
+                        callLogStatus = PhoneDataStatus.DISCONNECTED
+                    )
 
-                composeTestRule.activity.setContent {
-                    QuickCockpitTheme(settings = settings) {
-                        Box(
-                            modifier = Modifier
-                                .size(width = 634.67.dp, height = 400.dp)
-                                .testTag("phone_alert_test_root")
-                        ) {
-                            Column(
-                                modifier = Modifier.fillMaxSize().padding(horizontal = 6.dp, vertical = 4.dp),
-                                verticalArrangement = Arrangement.spacedBy(6.dp)
+                    composeTestRule.activity.setContent {
+                        QuickCockpitTheme(settings = settings) {
+                            Box(
+                                modifier = Modifier
+                                    .size(width = 634.67.dp, height = 400.dp)
+                                    .testTag("phone_alert_test_root")
                             ) {
-                                Spacer(Modifier.fillMaxWidth().height(44.dp))
-                                Spacer(
-                                    Modifier.fillMaxWidth()
-                                        .height(32.dp)
-                                        .testTag("phone_test_global_alert_banner")
-                                )
-                                CockpitPageViewport(
-                                    modifier = Modifier.weight(1f).fillMaxWidth()
+                                Column(
+                                    modifier = Modifier.fillMaxSize().padding(horizontal = 6.dp, vertical = 4.dp),
+                                    verticalArrangement = Arrangement.spacedBy(6.dp)
                                 ) {
-                                    Row(
-                                        modifier = Modifier.fillMaxSize(),
-                                        horizontalArrangement = Arrangement.spacedBy(6.dp)
-                                    ) {
-                                        Spacer(Modifier.width(54.dp).fillMaxHeight())
-                                        PhoneScreen(
-                                            probeSummary = probe,
-                                            favorites = emptyList(),
-                                            settings = settings,
-                                            directControlAvailable = phoneConnected,
-                                            directControlProbeComplete = phoneConnected,
-                                            replaceLeadingPlusWith00 = false,
-                                            onPlusModeChange = {},
-                                            onOpenFactoryBtSettings = {},
-                                            onLaunchPhoneLink = {},
-                                            onDialNumber = { _, _ -> },
-                                            onCallCommand = {},
-                                            onAddFavorite = { _, _ -> },
-                                            onUpdateFavorite = { _, _, _ -> },
-                                            onDeleteFavorite = {},
-                                            onRefreshPhoneData = {},
-                                            modifier = Modifier.weight(1f).fillMaxHeight()
+                                    Spacer(Modifier.fillMaxWidth().height(44.dp))
+                                    if (alertVisible) {
+                                        Spacer(
+                                            Modifier.fillMaxWidth()
+                                                .height(32.dp)
+                                                .testTag("phone_test_global_alert_banner")
                                         )
+                                    }
+                                    CockpitPageViewport(
+                                        modifier = Modifier.weight(1f).fillMaxWidth(),
+                                        minimumLayoutScale = 0.94f
+                                    ) {
+                                        Row(
+                                            modifier = Modifier.fillMaxSize(),
+                                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                        ) {
+                                            Spacer(Modifier.width(54.dp).fillMaxHeight())
+                                            PhoneScreen(
+                                                probeSummary = probe,
+                                                favorites = emptyList(),
+                                                settings = settings,
+                                                directControlAvailable = phoneConnected,
+                                                directControlProbeComplete = phoneConnected,
+                                                replaceLeadingPlusWith00 = false,
+                                                onPlusModeChange = {},
+                                                onOpenFactoryBtSettings = {},
+                                                onLaunchPhoneLink = {},
+                                                onDialNumber = { _, _ -> },
+                                                onCallCommand = {},
+                                                onAddFavorite = { _, _ -> },
+                                                onUpdateFavorite = { _, _, _ -> },
+                                                onDeleteFavorite = {},
+                                                onRefreshPhoneData = {},
+                                                modifier = Modifier.weight(1f).fillMaxHeight()
+                                            )
+                                        }
                                     }
                                 }
                             }
                         }
                     }
-                }
 
-                composeTestRule.waitForIdle()
-                composeTestRule.onNodeWithTag("phone_test_global_alert_banner").assertIsDisplayed()
-                composeTestRule.onNodeWithTag("phone_screen_content").assertIsDisplayed()
-
-                val rootBounds = composeTestRule.onNodeWithTag("phone_alert_test_root")
-                    .fetchSemanticsNode().boundsInRoot
-                val screenBounds = composeTestRule.onNodeWithTag("phone_screen_content")
-                    .fetchSemanticsNode().boundsInRoot
-                val dialPanelBounds = composeTestRule.onNodeWithTag("phone_dialpad_panel")
-                    .fetchSemanticsNode().boundsInRoot
-                val libraryPanelBounds = composeTestRule.onNodeWithTag("phone_library_panel")
-                    .fetchSemanticsNode().boundsInRoot
-                val measuredTags = listOf(
-                    "phone_number_display",
-                    "phone_dial_options_button",
-                    "phone_key_0_0",
-                    "phone_key_1_0",
-                    "phone_key_2_0",
-                    "phone_key_3_0",
-                    "phone_dial_button",
-                    "phone_redial_button"
-                )
-                val measuredBounds = measuredTags.joinToString("; ") { measuredTag ->
-                    val bounds = composeTestRule.onNodeWithTag(measuredTag)
-                        .fetchSemanticsNode().boundsInRoot
-                    "$measuredTag=${bounds.top}..${bounds.bottom} (h=${bounds.height})"
-                }
-
-                fun assertInside(tag: String, parentTop: Float, parentBottom: Float) {
-                    val node = composeTestRule.onNodeWithTag(tag)
-                    val bounds = node.fetchSemanticsNode().boundsInRoot
-                    assertTrue(
-                        "$tag must remain fully visible inside its panel for $palette (phoneConnected=$phoneConnected); " +
-                            "itemTop=${bounds.top}, itemBottom=${bounds.bottom}, " +
-                            "panelTop=$parentTop, panelBottom=$parentBottom, " +
-                            "itemHeight=${bounds.height}, " +
-                            "screen=${screenBounds.top}..${screenBounds.bottom}, " +
-                            "root=${rootBounds.top}..${rootBounds.bottom}; " +
-                            "measurements=$measuredBounds",
-                        bounds.top >= parentTop - 1f && bounds.bottom <= parentBottom + 1f
-                    )
-                    assertTrue(
-                        "$tag must remain inside the alert-reduced phone page for $palette (phoneConnected=$phoneConnected)",
-                        bounds.top >= screenBounds.top - 1f && bounds.bottom <= screenBounds.bottom + 1f
-                    )
-                    node.assertIsDisplayed()
-                }
-
-                assertTrue(
-                    "The factory call window owns call controls; the launcher must not render a duplicate call bar",
-                    composeTestRule.onAllNodesWithTag("phone_active_call_bar").fetchSemanticsNodes().isEmpty()
-                )
-
-                listOf(
-                    "phone_number_display",
-                    "phone_dial_button",
-                    "phone_redial_button",
-                    "phone_backspace_button",
-                    "phone_dial_options_button"
-                ).forEach { assertInside(it, dialPanelBounds.top, dialPanelBounds.bottom) }
-                for (row in 0..3) {
-                    for (column in 0..2) {
-                        assertInside(
-                            "phone_key_${row}_${column}",
-                            dialPanelBounds.top,
-                            dialPanelBounds.bottom
+                    composeTestRule.waitForIdle()
+                    if (alertVisible) {
+                        composeTestRule.onNodeWithTag("phone_test_global_alert_banner").assertIsDisplayed()
+                    } else {
+                        assertTrue(
+                            "No global alert banner should be composed in the clear state",
+                            composeTestRule.onAllNodesWithTag("phone_test_global_alert_banner").fetchSemanticsNodes().isEmpty()
                         )
                     }
+                    composeTestRule.onNodeWithTag("phone_screen_content").assertIsDisplayed()
+
+                    val rootBounds = composeTestRule.onNodeWithTag("phone_alert_test_root")
+                        .fetchSemanticsNode().boundsInRoot
+                    val screenBounds = composeTestRule.onNodeWithTag("phone_screen_content")
+                        .fetchSemanticsNode().boundsInRoot
+                    val toolbarBounds = composeTestRule.onNodeWithTag("phone_toolbar_panel")
+                        .fetchSemanticsNode().boundsInRoot
+                    val dialPanelBounds = composeTestRule.onNodeWithTag("phone_dialpad_panel")
+                        .fetchSemanticsNode().boundsInRoot
+                    val libraryPanelBounds = composeTestRule.onNodeWithTag("phone_library_panel")
+                        .fetchSemanticsNode().boundsInRoot
+
+                    val measuredTags = listOf(
+                        "phone_number_entry_row",
+                        "phone_number_display",
+                        "phone_backspace_button",
+                        "phone_dial_options_button",
+                        "phone_key_0_0",
+                        "phone_key_1_0",
+                        "phone_key_2_0",
+                        "phone_key_3_0",
+                        "phone_dial_button",
+                        "phone_redial_button",
+                        "phone_contacts_search"
+                    )
+                    val measuredBounds = measuredTags.joinToString("; ") { measuredTag ->
+                        val bounds = composeTestRule.onNodeWithTag(measuredTag)
+                            .fetchSemanticsNode().boundsInRoot
+                        "$measuredTag=${bounds.left}..${bounds.right}, ${bounds.top}..${bounds.bottom}"
+                    }
+
+                    fun assertInside(tag: String, parent: androidx.compose.ui.geometry.Rect) {
+                        val bounds = composeTestRule.onNodeWithTag(tag)
+                            .fetchSemanticsNode().boundsInRoot
+                        assertTrue(
+                            "$tag must remain inside its parent for $palette, phoneConnected=$phoneConnected, alertVisible=$alertVisible; " +
+                                "item=${bounds.left},${bounds.top}..${bounds.right},${bounds.bottom}; " +
+                                "parent=$parent; screen=$screenBounds; root=$rootBounds; measurements=$measuredBounds",
+                            bounds.left >= parent.left - 1f &&
+                                bounds.right <= parent.right + 1f &&
+                                bounds.top >= parent.top - 1f &&
+                                bounds.bottom <= parent.bottom + 1f
+                        )
+                        assertTrue(
+                            "$tag must stay within the measured phone viewport",
+                            bounds.left >= screenBounds.left - 1f &&
+                                bounds.right <= screenBounds.right + 1f &&
+                                bounds.top >= screenBounds.top - 1f &&
+                                bounds.bottom <= screenBounds.bottom + 1f
+                        )
+                        composeTestRule.onNodeWithTag(tag).assertIsDisplayed()
+                    }
+
+                    assertTrue(
+                        "The toolbar must have a deliberate gap before the content panels",
+                        dialPanelBounds.top - toolbarBounds.bottom >= 7f
+                    )
+                    assertTrue(
+                        "The two main panels must remain aligned on one row",
+                        kotlin.math.abs(dialPanelBounds.top - libraryPanelBounds.top) <= 1f &&
+                            kotlin.math.abs(dialPanelBounds.bottom - libraryPanelBounds.bottom) <= 1f
+                    )
+
+                    val numberRowBounds = composeTestRule.onNodeWithTag("phone_number_entry_row")
+                        .fetchSemanticsNode().boundsInRoot
+                    val numberBounds = composeTestRule.onNodeWithTag("phone_number_display")
+                        .fetchSemanticsNode().boundsInRoot
+                    val deleteBounds = composeTestRule.onNodeWithTag("phone_backspace_button")
+                        .fetchSemanticsNode().boundsInRoot
+                    val optionsBounds = composeTestRule.onNodeWithTag("phone_dial_options_button")
+                        .fetchSemanticsNode().boundsInRoot
+                    assertTrue(
+                        "In Arabic RTL, advanced options must be visually to the left of Delete",
+                        optionsBounds.center.x < deleteBounds.center.x
+                    )
+                    assertTrue(
+                        "Advanced options and Delete must share the number-entry row",
+                        kotlin.math.abs(optionsBounds.center.y - deleteBounds.center.y) <= 2f &&
+                            optionsBounds.top >= numberRowBounds.top - 1f &&
+                            optionsBounds.bottom <= numberRowBounds.bottom + 1f &&
+                            deleteBounds.top >= numberRowBounds.top - 1f &&
+                            deleteBounds.bottom <= numberRowBounds.bottom + 1f &&
+                            numberBounds.center.y in numberRowBounds.top..numberRowBounds.bottom
+                    )
+
+                    val tabsBounds = composeTestRule.onNodeWithTag("phone_library_tabs_row")
+                        .fetchSemanticsNode().boundsInRoot
+                    val searchBounds = composeTestRule.onNodeWithTag("phone_contacts_search")
+                        .fetchSemanticsNode().boundsInRoot
+                    assertTrue(
+                        "The search field must have clear vertical separation from the tabs",
+                        searchBounds.top - tabsBounds.bottom >= 5f
+                    )
+                    assertTrue(
+                        "The search field must be shorter than the old full-height field",
+                        searchBounds.height <= 74f
+                    )
+                    assertTrue(
+                        "The search field must be inset from both edges of the library card",
+                        searchBounds.left - libraryPanelBounds.left >= 6f &&
+                            libraryPanelBounds.right - searchBounds.right >= 6f
+                    )
+
+                    val firstKey = composeTestRule.onNodeWithTag("phone_key_0_0")
+                        .fetchSemanticsNode().boundsInRoot
+                    val secondRowKey = composeTestRule.onNodeWithTag("phone_key_1_0")
+                        .fetchSemanticsNode().boundsInRoot
+                    assertTrue(
+                        "Keypad rows must have a visible gap",
+                        secondRowKey.top - firstKey.bottom >= 4f
+                    )
+                    val dialBounds = composeTestRule.onNodeWithTag("phone_dial_button")
+                        .fetchSemanticsNode().boundsInRoot
+                    val redialBounds = composeTestRule.onNodeWithTag("phone_redial_button")
+                        .fetchSemanticsNode().boundsInRoot
+                    assertTrue(
+                        "Call and Redial must be separated and retain their RTL order",
+                        dialBounds.center.x > redialBounds.center.x &&
+                            dialBounds.left - redialBounds.right >= 8f
+                    )
+
+                    assertTrue(
+                        "The factory call window owns call controls; the launcher must not render a duplicate call bar",
+                        composeTestRule.onAllNodesWithTag("phone_active_call_bar").fetchSemanticsNodes().isEmpty()
+                    )
+
+                    listOf(
+                        "phone_number_display",
+                        "phone_backspace_button",
+                        "phone_dial_options_button",
+                        "phone_dial_button",
+                        "phone_redial_button"
+                    ).forEach { assertInside(it, dialPanelBounds) }
+                    for (row in 0..3) {
+                        for (column in 0..2) {
+                            assertInside("phone_key_${row}_${column}", dialPanelBounds)
+                        }
+                    }
+                    listOf(
+                        "phone_refresh_data",
+                        "phone_tab_contacts",
+                        "phone_tab_history",
+                        "phone_tab_favorites"
+                    ).forEach { assertInside(it, libraryPanelBounds) }
+                    assertInside("phone_contacts_search", libraryPanelBounds)
+                    listOf(
+                        "phone_bt_settings",
+                        "phone_link_button"
+                    ).forEach { assertInside(it, screenBounds) }
                 }
-                listOf(
-                    "phone_refresh_data",
-                    "phone_tab_contacts",
-                    "phone_tab_history",
-                    "phone_tab_favorites"
-                ).forEach { assertInside(it, libraryPanelBounds.top, libraryPanelBounds.bottom) }
-                listOf(
-                    "phone_bt_settings",
-                    "phone_link_button"
-                ).forEach { assertInside(it, screenBounds.top, screenBounds.bottom) }
             }
         }
     }

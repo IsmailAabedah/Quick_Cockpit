@@ -114,6 +114,7 @@ val LocalCockpitMetrics = staticCompositionLocalOf { CockpitViewportMetrics() }
 @Composable
 fun CockpitPageViewport(
     modifier: Modifier = Modifier,
+    minimumLayoutScale: Float = 0.88f,
     content: @Composable BoxScope.() -> Unit
 ) {
     BoxWithConstraints(modifier) {
@@ -124,8 +125,8 @@ fun CockpitPageViewport(
         }
         // Scale geometry continuously as the alert/top-bar stack consumes height.
         // Counter-scale fontScale so sp text remains the same physical size.
-        val compactLayoutScale = remember(pageMetrics.heightDp) {
-            pageMetrics.compactLayoutScale
+        val compactLayoutScale = remember(pageMetrics.heightDp, minimumLayoutScale) {
+            pageMetrics.compactLayoutScale.coerceAtLeast(minimumLayoutScale.coerceIn(0.88f, 1f))
         }
         val hostDensity = LocalDensity.current
         val routeDensity = remember(hostDensity, compactLayoutScale) {

@@ -450,7 +450,8 @@ fun CockpitRoot(viewModel: CockpitViewModel) {
                             }
 
                             CockpitPageViewport(
-                                modifier = Modifier.weight(1f).fillMaxWidth()
+                                modifier = Modifier.weight(1f).fillMaxWidth(),
+                                minimumLayoutScale = if (currentRoute == CockpitRoute.PHONE) 0.94f else 0.88f
                             ) {
                                 val pageMetrics = LocalCockpitMetrics.current
                                 Row(

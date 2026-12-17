@@ -1242,7 +1242,7 @@ class CockpitViewModel(application: Application) : AndroidViewModel(application)
             } ?: return@launch
             if (updated) {
                 scheduleBackupAfterMutationSafely()
-                emitFeedback(LauncherFeedbackMessage.FUEL_UPDATED)
+                emitFeedback(if (fullTank) LauncherFeedbackMessage.FUEL_MARKED_FULL else LauncherFeedbackMessage.FUEL_MARKED_PARTIAL)
             } else emitFeedback(LauncherFeedbackMessage.FUEL_ACTION_FAILED, LauncherFeedbackKind.ERROR)
         }
     }

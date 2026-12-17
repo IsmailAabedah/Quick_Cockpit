@@ -65,11 +65,19 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -719,11 +727,6 @@ private fun FuelLogTab(
         AppLanguage.EN -> "Partial refill"
         AppLanguage.FA -> "سوخت‌گیری جزئی"
     }
-    val toggleFillTypeDescription = when (lang) {
-        AppLanguage.AR -> "تغيير نوع التعبئة"
-        AppLanguage.EN -> "Change refill type"
-        AppLanguage.FA -> "تغییر نوع سوخت‌گیری"
-    }
     val deleteEntryDescription = when (lang) {
         AppLanguage.AR -> "حذف سجل التعبئة"
         AppLanguage.EN -> "Delete fuel entry"
@@ -1125,7 +1128,6 @@ private fun FuelLogTab(
                                         settings = settings,
                                         fullLabel = fullLabel,
                                         partialLabel = partialLabel,
-                                        toggleFillTypeDescription = toggleFillTypeDescription,
                                         deleteEntryDescription = deleteEntryDescription,
                                         onToggleFullTank = { onUpdateFuelLogFullTank(log.id, !log.fullTank) },
                                         onDelete = { pendingFuelDeleteId = log.id }
@@ -1358,12 +1360,72 @@ private fun FuelLogTab(
 }
 
 @Composable
+private fun FuelFillStatusIcon(
+    isFullTank: Boolean,
+    tint: Color,
+    modifier: Modifier = Modifier
+) {
+    Canvas(modifier = modifier) {
+        val unit = size.minDimension
+        val strokeWidth = unit * 0.085f
+        val bodyLeft = size.width * 0.16f
+        val bodyTop = size.height * 0.25f
+        val bodyWidth = size.width * 0.54f
+        val bodyHeight = size.height * 0.65f
+        val bodyRight = bodyLeft + bodyWidth
+        val bodyBottom = bodyTop + bodyHeight
+        val inset = strokeWidth * 1.35f
+        val innerLeft = bodyLeft + inset
+        val innerRight = bodyRight - inset
+        val innerTop = bodyTop + inset
+        val innerBottom = bodyBottom - inset
+        val innerHeight = (innerBottom - innerTop).coerceAtLeast(0f)
+        val fillFraction = if (isFullTank) 0.86f else 0.42f
+        val fillTop = innerBottom - innerHeight * fillFraction
+
+        // Draw the fuel level first so the tank outline stays crisp in both states.
+        drawRoundRect(
+            color = tint,
+            topLeft = Offset(innerLeft, fillTop),
+            size = Size(innerRight - innerLeft, innerBottom - fillTop),
+            cornerRadius = CornerRadius(unit * 0.035f)
+        )
+        drawRoundRect(
+            color = tint,
+            topLeft = Offset(bodyLeft, bodyTop),
+            size = Size(bodyWidth, bodyHeight),
+            cornerRadius = CornerRadius(unit * 0.11f),
+            style = Stroke(width = strokeWidth)
+        )
+        drawRoundRect(
+            color = tint,
+            topLeft = Offset(bodyLeft + bodyWidth * 0.34f, size.height * 0.08f),
+            size = Size(bodyWidth * 0.32f, bodyTop - size.height * 0.08f),
+            cornerRadius = CornerRadius(strokeWidth * 0.7f),
+            style = Stroke(width = strokeWidth)
+        )
+
+        val hose = Path().apply {
+            moveTo(bodyRight, bodyTop + bodyHeight * 0.14f)
+            lineTo(size.width * 0.84f, bodyTop + bodyHeight * 0.14f)
+            lineTo(size.width * 0.84f, bodyTop + bodyHeight * 0.52f)
+            lineTo(size.width * 0.94f, bodyTop + bodyHeight * 0.61f)
+            lineTo(size.width * 0.94f, bodyBottom - bodyHeight * 0.08f)
+        }
+        drawPath(
+            path = hose,
+            color = tint,
+            style = Stroke(width = strokeWidth, cap = StrokeCap.Round)
+        )
+    }
+}
+
+@Composable
 private fun FuelLogHistoryCard(
     log: FuelLogEntity,
     settings: LauncherSettings,
     fullLabel: String,
     partialLabel: String,
-    toggleFillTypeDescription: String,
     deleteEntryDescription: String,
     onToggleFullTank: () -> Unit,
     onDelete: () -> Unit
@@ -1406,6 +1468,23 @@ private fun FuelLogHistoryCard(
         AppLanguage.FA -> "ثبت نشده"
     }
     val noteText = log.note.trim()
+    val toggleFillTypeDescription = when (settings.language) {
+        AppLanguage.AR -> if (log.fullTank) {
+            "$fullLabel؛ اضغط لتغييرها إلى جزئية"
+        } else {
+            "$partialLabel؛ اضغط لتغييرها إلى كاملة"
+        }
+        AppLanguage.EN -> if (log.fullTank) {
+            "$fullLabel; tap to mark as partial"
+        } else {
+            "$partialLabel; tap to mark as full"
+        }
+        AppLanguage.FA -> if (log.fullTank) {
+            "$fullLabel؛ برای تغییر به جزئی ضربه بزنید"
+        } else {
+            "$partialLabel؛ برای تغییر به باک کامل ضربه بزنید"
+        }
+    }
 
     Row(
         modifier = Modifier
@@ -1475,13 +1554,16 @@ private fun FuelLogHistoryCard(
         ) {
             IconButton(
                 onClick = onToggleFullTank,
-                modifier = Modifier.size(38.dp).testTag("fuel_log_type_toggle_${log.id}"),
-            interactionSource = rememberTouchFeedbackInteractionSource()) {
-                Icon(
-                    imageVector = if (log.fullTank) Icons.Filled.CheckCircle else Icons.Filled.LocalGasStation,
-                    contentDescription = toggleFillTypeDescription,
-                    tint = if (log.fullTank) semantic.good else MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.size(18.dp)
+                modifier = Modifier
+                    .size(38.dp)
+                    .testTag("fuel_log_type_toggle_${log.id}")
+                    .semantics { contentDescription = toggleFillTypeDescription },
+                interactionSource = rememberTouchFeedbackInteractionSource()
+            ) {
+                FuelFillStatusIcon(
+                    isFullTank = log.fullTank,
+                    tint = if (log.fullTank) semantic.good else MaterialTheme.colorScheme.secondary,
+                    modifier = Modifier.size(20.dp)
                 )
             }
             IconButton(

@@ -4,6 +4,7 @@ import android.os.Looper
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
@@ -26,6 +27,25 @@ import org.robolectric.annotation.Config
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [36], qualifiers = "land-hdpi-952x600")
 class TripMaintenanceThemeIntegrationTest {
+
+    private fun fuelTypeToggleDescription(language: AppLanguage, fullTank: Boolean): String =
+        when (language) {
+            AppLanguage.AR -> if (fullTank) {
+                "تعبئة كاملة؛ اضغط لتغييرها إلى جزئية"
+            } else {
+                "تعبئة جزئية؛ اضغط لتغييرها إلى كاملة"
+            }
+            AppLanguage.EN -> if (fullTank) {
+                "Full tank; tap to mark as partial"
+            } else {
+                "Partial refill; tap to mark as full"
+            }
+            AppLanguage.FA -> if (fullTank) {
+                "باک کامل؛ برای تغییر به جزئی ضربه بزنید"
+            } else {
+                "سوخت‌گیری جزئی؛ برای تغییر به باک کامل ضربه بزنید"
+            }
+        }
 
     @get:Rule
     val composeTestRule = createAndroidComposeRule<MainActivity>()
@@ -75,6 +95,32 @@ class TripMaintenanceThemeIntegrationTest {
             composeTestRule.onAllNodesWithTag("fuel_history_list").fetchSemanticsNodes().isNotEmpty()
         }
         composeTestRule.onNodeWithTag("fuel_history_list").assertIsDisplayed()
+
+        val language = ViewModelProvider(composeTestRule.activity)[CockpitViewModel::class.java]
+            .settings.value.language
+        val partialDescription = fuelTypeToggleDescription(language, fullTank = false)
+        val fullDescription = fuelTypeToggleDescription(language, fullTank = true)
+        composeTestRule.waitUntil(timeoutMillis = 10_000L) {
+            composeTestRule.onAllNodesWithContentDescription(partialDescription)
+                .fetchSemanticsNodes().isNotEmpty()
+        }
+        composeTestRule.onAllNodesWithContentDescription(partialDescription)
+            .onFirst()
+            .performScrollTo()
+            .performClick()
+        composeTestRule.waitUntil(timeoutMillis = 10_000L) {
+            composeTestRule.onAllNodesWithContentDescription(fullDescription)
+                .fetchSemanticsNodes().isNotEmpty()
+        }
+
+        composeTestRule.onAllNodesWithContentDescription(fullDescription)
+            .onFirst()
+            .performScrollTo()
+            .performClick()
+        composeTestRule.waitUntil(timeoutMillis = 10_000L) {
+            composeTestRule.onAllNodesWithContentDescription(partialDescription)
+                .fetchSemanticsNodes().isNotEmpty()
+        }
     }
 
     @Test

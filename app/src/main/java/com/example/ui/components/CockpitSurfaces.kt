@@ -106,22 +106,25 @@ data class CockpitViewportMetrics(
 val LocalCockpitMetrics = staticCompositionLocalOf { CockpitViewportMetrics() }
 
 /**
- * Provides every route with metrics measured from its actual remaining viewport,
- * after the top status strip and optional global alert banner have been laid out.
- * This keeps compact-height decisions and shared spacing tokens in sync with the
- * space a screen can really use, rather than the full physical display height.
+ * Provides a route with metrics measured from its actual remaining viewport.
+ * A nested route viewport may override only the width metric with the measured
+ * full-shell width; its height always comes from this viewport's real constraints.
  */
 @Composable
 fun CockpitPageViewport(
     modifier: Modifier = Modifier,
     minimumLayoutScale: Float = 0.88f,
+    widthMetricsOverrideDp: Float? = null,
     content: @Composable BoxScope.() -> Unit
 ) {
     BoxWithConstraints(modifier) {
         // Capture the real remaining viewport using the host density before
         // applying any compression to descendant dp-based geometry.
-        val pageMetrics = remember(maxWidth, maxHeight) {
-            CockpitViewportMetrics(widthDp = maxWidth.value, heightDp = maxHeight.value)
+        val pageMetrics = remember(maxWidth, maxHeight, widthMetricsOverrideDp) {
+            CockpitViewportMetrics(
+                widthDp = widthMetricsOverrideDp ?: maxWidth.value,
+                heightDp = maxHeight.value
+            )
         }
         // Scale geometry continuously as the alert/top-bar stack consumes height.
         // Counter-scale fontScale so sp text remains the same physical size.

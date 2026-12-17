@@ -430,44 +430,60 @@ fun CockpitRoot(viewModel: CockpitViewModel) {
                                 pendingNotificationCount = NotificationCenterPolicy.attentionCount(notificationEvents)
                             )
 
-                            if (activeAlerts.isNotEmpty()) {
-                                VehicleAlertCenterHost(
-                                    activeAlerts = activeAlerts,
-                                    vehicleState = vehicleState,
-                                    settings = settings,
-                                    strings = strings,
-                                    onOpenNotificationCenter = {
-                                        notificationFilter = NotificationFilter.ALL
-                                        notificationAnchorEventId = NotificationCenterPolicy
-                                            .visibleEvents(notificationEvents, NotificationFilter.ALL)
-                                            .firstOrNull()
-                                            ?.id
-                                        notificationAnchorScrollOffset = 0
-                                        notificationScrollRequestId++
-                                        viewModel.handleNotificationBellClick()
-                                    }
-                                )
-                            }
-
-                            CockpitPageViewport(
+                            BoxWithConstraints(
                                 modifier = Modifier.weight(1f).fillMaxWidth()
                             ) {
-                                val pageMetrics = LocalCockpitMetrics.current
-                                Row(
-                                    modifier = Modifier.fillMaxSize(),
-                                    horizontalArrangement = Arrangement.spacedBy(pageMetrics.sectionGap)
-                                ) {
-                                CockpitNavRail(
-                                    currentRoute = currentRoute,
-                                    strings = strings,
-                                    showSettingsShortcut = !settings.topBarShowSettings,
-                                    onNavigate = { viewModel.navigateTo(it) }
-                                )
+                                val pageShellMetrics = remember(maxWidth, maxHeight) {
+                                    CockpitViewportMetrics(
+                                        widthDp = maxWidth.value,
+                                        heightDp = maxHeight.value
+                                    )
+                                }
+                                CompositionLocalProvider(LocalCockpitMetrics provides pageShellMetrics) {
+                                    Row(
+                                        modifier = Modifier.fillMaxSize(),
+                                        horizontalArrangement = Arrangement.spacedBy(pageShellMetrics.sectionGap)
+                                    ) {
+                                        CockpitNavRail(
+                                            currentRoute = currentRoute,
+                                            strings = strings,
+                                            showSettingsShortcut = !settings.topBarShowSettings,
+                                            onNavigate = { viewModel.navigateTo(it) }
+                                        )
 
-                                CockpitAnimatedContent(
-                                    targetState = currentRoute,
-                                    modifier = Modifier.weight(1f).fillMaxHeight()
-                                ) { route ->
+                                        Column(
+                                            modifier = Modifier.weight(1f).fillMaxHeight(),
+                                            verticalArrangement = Arrangement.spacedBy(metrics.sectionGap)
+                                        ) {
+                                            if (activeAlerts.isNotEmpty()) {
+                                                CompositionLocalProvider(LocalCockpitMetrics provides metrics) {
+                                                    VehicleAlertCenterHost(
+                                                        activeAlerts = activeAlerts,
+                                                        vehicleState = vehicleState,
+                                                        settings = settings,
+                                                        strings = strings,
+                                                        onOpenNotificationCenter = {
+                                                            notificationFilter = NotificationFilter.ALL
+                                                            notificationAnchorEventId = NotificationCenterPolicy
+                                                                .visibleEvents(notificationEvents, NotificationFilter.ALL)
+                                                                .firstOrNull()
+                                                                ?.id
+                                                            notificationAnchorScrollOffset = 0
+                                                            notificationScrollRequestId++
+                                                            viewModel.handleNotificationBellClick()
+                                                        }
+                                                    )
+                                                }
+                                            }
+
+                                            CockpitPageViewport(
+                                                modifier = Modifier.weight(1f).fillMaxWidth(),
+                                                widthMetricsOverrideDp = pageShellMetrics.widthDp
+                                            ) {
+                                                CockpitAnimatedContent(
+                                                    targetState = currentRoute,
+                                                    modifier = Modifier.fillMaxSize()
+                                                ) { route ->
                                     when (route) {
                                         CockpitRoute.NOTIFICATION_CENTER -> NotificationCenterScreen(
                                             events = notificationEvents,
@@ -739,11 +755,14 @@ fun CockpitRoot(viewModel: CockpitViewModel) {
                                     onExportUsb = { viewModel.exportDiagnosticsToUsb() },
                                     onClearLogs = { viewModel.clearDiagnosticLogs() }
                                 )
+                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
                             }
                         }
-                    }
-                }
-                }
                     }
                 }
 

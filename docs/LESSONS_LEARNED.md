@@ -95,3 +95,11 @@ This file records verified implementation lessons that should shape future maint
 - Give each action its own localized resource/value in every supported language. Do not reuse an ambiguous one-word label such as “Favorite” for both directions.
 - Regression tests should exercise both transitions (not favorite → favorite → not favorite), reopen the contextual menu after each state update, and cover every presentation mode that exposes the menu (grid and list). Verify all supported locales.
 - A successful build alone is insufficient for a state-dependent menu fix: assert the actual text presented by the reopened menu and verify the callback receives the previous state in both directions.
+
+
+## 2026-12-17 — Center empty states in the remaining LazyColumn viewport
+
+- An empty-state item inside a `LazyColumn` is measured from its content by default. It therefore sits at the list's start instead of occupying the available page area.
+- When the list is empty, use the item scope's `fillParentMaxSize()` on a parent container and align the existing empty-state group with `Alignment.Center`. This centers it within the list viewport that remains after the filter/header row has been measured, without guessing a fixed vertical offset.
+- Keep the header/filter row outside the list and apply the fill behavior only to the empty item. Do not change the sizing or placement of actual notification rows, scroll anchors, filter state, or the global vehicle-alert banner.
+- Regression tests should render the empty list at the compact 634×400 dp viewport and compare the actual empty-state group's horizontal and vertical centers with the event-list viewport's centers. Check each visual theme and assert the intended localized message is still present; a visibility-only assertion does not prove centering.

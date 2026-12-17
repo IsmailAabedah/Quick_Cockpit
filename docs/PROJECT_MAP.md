@@ -1,6 +1,6 @@
 # Quick Cockpit — Project Map
 
-_Baseline source inspected from main at commit f27a27e57a98173737fc269eec9be001ab495f88 (2026-12-17), after state-aware App Drawer favorite actions PR #148 was merged. This is an orientation map, not a substitute for inspecting current source._
+_Baseline source inspected from main at commit 4e396f6085a1a0854d8d81b99b47205a69829ddf (2026-12-17), after Notification Center empty-state centering PR #149 was merged. This is an orientation map, not a substitute for inspecting current source._
 
 ## 1. Product and runtime profile
 

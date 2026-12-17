@@ -1,6 +1,6 @@
 # Quick Cockpit — Project Map
 
-_Baseline source inspected from main at commit f31c08b9d98bd88bc3c385e8aeefe301a5ec003a (2026-12-17), after IME-focused form stability PR #147 was merged. This is an orientation map, not a substitute for inspecting current source._
+_Baseline source inspected from main at commit f27a27e57a98173737fc269eec9be001ab495f88 (2026-12-17), after state-aware App Drawer favorite actions PR #148 was merged. This is an orientation map, not a substitute for inspecting current source._
 
 ## 1. Product and runtime profile
 

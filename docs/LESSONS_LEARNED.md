@@ -86,3 +86,12 @@ This file records verified implementation lessons that should shape future maint
 - Put a narrow `paths-ignore` filter directly on both `push` and `pull_request` for `docs/**`, `.github/workflows/**` and the root `README.md`. This prevents a run from being created when every changed file is ignored.
 - Keep the ignored set narrow: if even one application, Gradle, manifest, resource or asset path changes in the same commit/PR, the full tests, lint and APK gate must run. Keep manual dispatch for intentional verification, not routine documentation edits.
 - Record this rule in `WORKING_RULES.md` and `CI_AND_MERGE_POLICY.md` so future edits preserve it.
+
+
+## 2026-12-17 — Favorite menu labels must describe the next action
+
+- A contextual menu action should say what pressing it will do, not merely repeat the current state. For favorites, show `Add to favorites` when `isFavorite == false` and `Remove from favorites` when `isFavorite == true`.
+- Derive the label from the same state-bearing item passed to the action callback. Keep the toggle/persistence path unchanged unless the request explicitly includes behavior changes; this avoids splitting presentation state from the actual favorite state.
+- Give each action its own localized resource/value in every supported language. Do not reuse an ambiguous one-word label such as “Favorite” for both directions.
+- Regression tests should exercise both transitions (not favorite → favorite → not favorite), reopen the contextual menu after each state update, and cover every presentation mode that exposes the menu (grid and list). Verify all supported locales.
+- A successful build alone is insufficient for a state-dependent menu fix: assert the actual text presented by the reopened menu and verify the callback receives the previous state in both directions.

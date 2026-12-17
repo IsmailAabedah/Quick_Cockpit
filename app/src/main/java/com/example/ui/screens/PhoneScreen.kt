@@ -12,6 +12,7 @@ import com.example.ui.components.CockpitImeAwareDialog
 import com.example.ui.components.CockpitPrimaryButton
 import com.example.ui.components.CockpitSecondaryButton
 import com.example.ui.components.LocalCockpitMetrics
+import com.example.ui.theme.LocalCockpitDesignTokens
 import com.example.ui.theme.LocalCockpitSemanticColors
 
 import androidx.compose.foundation.Canvas
@@ -19,6 +20,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -193,36 +195,17 @@ fun PhoneScreen(
     val compactViewport = pageHeightDp < 340f
     val alertReducedViewport = pageHeightDp < 320f
     val panelPadding = if (alertReducedViewport) 5.dp else if (compactViewport) 6.dp else 8.dp
-    val panelTopInset = if (compactViewport) 4.dp else 5.dp
-    val dialPanelBottomInset = if (alertReducedViewport) 3.dp else if (compactViewport) 4.dp else 5.dp
+    // CockpitGlassCard applies its content padding uniformly; do not stack a separate
+    // top/bottom offset on only two sides of the phone cards.
     val headerPanelGap = if (alertReducedViewport) 8.dp else if (compactViewport) 9.dp else 10.dp
     val panelHorizontalGap = if (alertReducedViewport) 7.dp else if (compactViewport) 8.dp else 10.dp
-    val dialKeyGap = if (alertReducedViewport) 4.dp else if (compactViewport) 5.dp else 7.dp
-    val dialKeyHorizontalGap = if (alertReducedViewport) 7.dp else if (compactViewport) 8.dp else 10.dp
+    val dialKeyGap = if (alertReducedViewport) 3.dp else if (compactViewport) 4.dp else 5.dp
+    val dialKeyHorizontalGap = if (alertReducedViewport) 7.dp else if (compactViewport) 8.dp else 9.dp
     val callButtonGap = if (alertReducedViewport) 10.dp else if (compactViewport) 12.dp else 14.dp
     val libraryPanelGap = if (alertReducedViewport) 7.dp else if (compactViewport) 8.dp else 9.dp
     // Keep the search surface below the stock 56dp field height while preserving a
     // complete Arabic placeholder line instead of clipping it at 44dp.
     val searchFieldHeight = if (alertReducedViewport) 50.dp else if (compactViewport) 52.dp else 54.dp
-    val numberFieldHeight = when {
-        alertReducedViewport -> 32.dp
-        compactViewport -> 34.dp
-        else -> 42.dp
-    }
-    val dialKeyHeight = when {
-        alertReducedViewport -> 26.dp
-        compactViewport -> 26.dp
-        else -> 32.dp
-    }
-
-    // Compact vertical sizing follows the remaining panel height, just as the dashboard
-    // distributes its grid cells; the interactive call actions remain clearly legible.
-    val callActionHeight = when {
-        alertReducedViewport -> 32.dp
-        compactViewport -> 34.dp
-        else -> 36.dp
-    }
-
     Column(
         modifier.fillMaxSize().testTag("phone_screen_content")
     ) {
@@ -313,17 +296,29 @@ fun PhoneScreen(
                 }
                 Spacer(Modifier.weight(1f))
                 // This recovery shortcut remains enabled so a disconnected phone can be reconnected.
-                IconButton(onClick = onOpenFactoryBtSettings, modifier = Modifier.size(if (alertReducedViewport) 34.dp else 38.dp).testTag("phone_bt_settings"), interactionSource = rememberTouchFeedbackInteractionSource()) {
+                CockpitSecondaryButton(
+                    onClick = onOpenFactoryBtSettings,
+                    modifier = Modifier.size(if (alertReducedViewport) 34.dp else 38.dp)
+                        .testTag("phone_bt_settings"),
+                    contentPadding = PaddingValues(0.dp)
+                ) {
                     Icon(
                         Icons.AutoMirrored.Filled.OpenInNew,
-                        tr("فتح تطبيق المصنع", "Open factory app", "باز کردن برنامه کارخانه"),
-                        modifier = Modifier.testTag("phone_factory_app_icon")
+                        contentDescription = tr("فتح تطبيق المصنع", "Open factory app", "باز کردن برنامه کارخانه"),
+                        modifier = Modifier.size(20.dp).testTag("phone_factory_app_icon")
                     )
                 }
-                IconButton(onClick = onLaunchPhoneLink, enabled = phoneConnected && probeSummary.phoneAddressAvailable, modifier = Modifier.size(if (alertReducedViewport) 34.dp else 38.dp).testTag("phone_link_button"), interactionSource = rememberTouchFeedbackInteractionSource()) {
+                CockpitSecondaryButton(
+                    onClick = onLaunchPhoneLink,
+                    enabled = phoneConnected && probeSummary.phoneAddressAvailable,
+                    modifier = Modifier.size(if (alertReducedViewport) 34.dp else 38.dp)
+                        .testTag("phone_link_button"),
+                    contentPadding = PaddingValues(0.dp)
+                ) {
                     Icon(
                         Icons.Filled.ScreenShare,
-                        tr("انعكاس شاشة الهاتف", "Phone screen mirroring", "نمایش صفحه تلفن")
+                        contentDescription = tr("انعكاس شاشة الهاتف", "Phone screen mirroring", "نمایش صفحه تلفن"),
+                        modifier = Modifier.size(20.dp)
                     )
                 }
             }
@@ -340,200 +335,301 @@ fun PhoneScreen(
                 contentPadding = panelPadding,
                 applyProfileMinimumContentPadding = false
             ) {
-                CompositionLocalProvider(
-                    LocalMinimumInteractiveComponentSize provides
-                        48.dp
+                // Allocate the keypad from the card's measured inner height. This uses all
+                // available space in the clear state and naturally contracts with the alert.
+                BoxWithConstraints(
+                    Modifier.fillMaxSize().testTag("phone_dialpad_content")
                 ) {
-                Column(
-                    Modifier.fillMaxSize().padding(
-                        top = panelTopInset,
-                        bottom = dialPanelBottomInset
-                    ).testTag("phone_dialpad_content"),
-                    verticalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Row(
-                        Modifier.fillMaxWidth().height(numberFieldHeight)
-                            .clip(MaterialTheme.shapes.extraSmall)
-                            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.58f))
-                            .padding(start = 9.dp, end = 7.dp)
-                            .testTag("phone_number_entry_row"),
-                        verticalAlignment = Alignment.CenterVertically
+                    val numberFieldHeight = (maxHeight * 0.17f).coerceIn(
+                        if (alertReducedViewport) 34.dp else 38.dp,
+                        if (alertReducedViewport) 40.dp else 46.dp
+                    )
+                    // Custom cockpit controls are visually sized by their theme token, while
+                    // their complete interaction area is reserved by the parent 48dp action row.
+                    val callActionVisualHeight = maxOf(
+                        (maxHeight * 0.14f).coerceIn(32.dp, 40.dp),
+                        LocalCockpitDesignTokens.current.controlHeight
+                    )
+                    val callActionHitTargetHeight = 48.dp
+                    val dialSectionGap = if (alertReducedViewport) 3.dp else 4.dp
+                    val dialKeyTextStyle = if (alertReducedViewport) {
+                        MaterialTheme.typography.titleMedium
+                    } else {
+                        MaterialTheme.typography.titleLarge
+                    }
+
+                    Column(
+                        Modifier.fillMaxSize(),
+                        verticalArrangement = Arrangement.spacedBy(dialSectionGap)
                     ) {
-                        BasicTextField(
-                            value = dialNumber,
-                            onValueChange = {},
-                            readOnly = true,
-                            singleLine = true,
-                            textStyle = MaterialTheme.typography.titleMedium.copy(
-                                color = MaterialTheme.colorScheme.onSurface,
-                                textAlign = TextAlign.Center,
-                                textDirection = TextDirection.Ltr
-                            ),
-                            modifier = Modifier.weight(1f).testTag("phone_number_display"),
-                            decorationBox = { inner ->
-                                Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-                                    if (dialNumber.isEmpty()) {
-                                        Text(
-                                            tr("أدخل الرقم", "Enter number", "شماره را وارد کنید"),
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                            style = MaterialTheme.typography.bodyMedium
-                                        )
-                                    }
-                                    inner()
-                                }
-                            }
-                        )
-                        IconButton(
-                            onClick = { dialNumber = dialNumber.dropLast(1) },
-                            enabled = canControl && dialNumber.isNotEmpty(),
-                            modifier = Modifier.size(32.dp).testTag("phone_backspace_button"),
-                        interactionSource = rememberTouchFeedbackInteractionSource()) {
-                            Icon(Icons.Filled.Backspace, contentDescription = tr("حذف", "Delete", "حذف"), modifier = Modifier.size(17.dp))
-                        }
-                        Box {
-                            IconButton(
-                                onClick = { dialOptionsExpanded = true },
-                                modifier = Modifier.size(32.dp).testTag("phone_dial_options_button"),
-                            interactionSource = rememberTouchFeedbackInteractionSource()) {
-                                Icon(Icons.Filled.MoreVert, tr("خيارات الاتصال", "Dial options", "گزینه‌های شماره‌گیری"), modifier = Modifier.size(18.dp))
-                            }
-                            DropdownMenu(
-                                expanded = dialOptionsExpanded,
-                                onDismissRequest = { dialOptionsExpanded = false }
-                            ) {
-                                DropdownMenuItem(
-                                    text = {
-                                        Text(
-                                            if (!replaceLeadingPlusWith00) "✓ " + tr("إرسال + كما هي", "Send + as-is", "ارسال + بدون تغییر")
-                                            else tr("إرسال + كما هي", "Send + as-is", "ارسال + بدون تغییر")
-                                        )
-                                    },
-                                    onClick = {
-                                        onPlusModeChange(false)
-                                        dialOptionsExpanded = false
-                                    },
-                                interactionSource = rememberTouchFeedbackInteractionSource())
-                                DropdownMenuItem(
-                                    text = {
-                                        Text(
-                                            if (replaceLeadingPlusWith00) "✓ " + tr("تحويل + إلى 00", "Convert + to 00", "تبدیل + به 00")
-                                            else tr("تحويل + إلى 00", "Convert + to 00", "تبدیل + به 00")
-                                        )
-                                    },
-                                    onClick = {
-                                        onPlusModeChange(true)
-                                        dialOptionsExpanded = false
-                                    },
-                                interactionSource = rememberTouchFeedbackInteractionSource())
-                                if (!advancedCommandsAcknowledged) {
-                                    DropdownMenuItem(
-                                        text = { Text(tr("خيارات الهاتف المتقدمة…", "Advanced phone options…", "گزینه‌های پیشرفته تلفن…")) },
-                                        onClick = {
-                                            dialOptionsExpanded = false
-                                            showAdvancedWarning = true
-                                        },
-                                    interactionSource = rememberTouchFeedbackInteractionSource())
-                                } else {
-                                    DropdownMenuItem(
-                                        text = { Text(tr("رد المكالمة الواردة يدويًا", "Manually answer incoming call", "پاسخ دستی به تماس")) },
-                                        onClick = {
-                                            dialOptionsExpanded = false
-                                            pendingConfirmedCommand = PhoneSerialCommand.ANSWER_INCOMING
-                                        },
-                                    interactionSource = rememberTouchFeedbackInteractionSource())
-                                    DropdownMenuItem(
-                                        text = { Text(tr("رفض المكالمة الواردة يدويًا", "Manually reject incoming call", "رد دستی تماس")) },
-                                        onClick = {
-                                            dialOptionsExpanded = false
-                                            pendingConfirmedCommand = PhoneSerialCommand.REJECT_INCOMING
-                                        },
-                                    interactionSource = rememberTouchFeedbackInteractionSource())
-                                    DropdownMenuItem(
-                                        text = { Text(tr("بدء وضع الاقتران", "Start pairing mode", "شروع حالت جفت‌سازی")) },
-                                        onClick = {
-                                            dialOptionsExpanded = false
-                                            pendingConfirmedCommand = PhoneSerialCommand.START_PAIRING_MODE
-                                        },
-                                    interactionSource = rememberTouchFeedbackInteractionSource())
-                                    DropdownMenuItem(
-                                        text = { Text(tr("إلغاء وضع الاقتران", "Cancel pairing mode", "لغو حالت جفت‌سازی")) },
-                                        onClick = {
-                                            dialOptionsExpanded = false
-                                            pendingConfirmedCommand = PhoneSerialCommand.CANCEL_PAIRING_MODE
-                                        },
-                                    interactionSource = rememberTouchFeedbackInteractionSource())
-                                    DropdownMenuItem(
-                                        text = { Text(tr("بدء البحث عن جهاز", "Start device search", "شروع جست‌وجوی دستگاه")) },
-                                        onClick = {
-                                            dialOptionsExpanded = false
-                                            pendingConfirmedCommand = PhoneSerialCommand.START_DEVICE_SEARCH
-                                        },
-                                    interactionSource = rememberTouchFeedbackInteractionSource())
-                                    DropdownMenuItem(
-                                        text = { Text(tr("إيقاف البحث عن جهاز", "Stop device search", "توقف جست‌وجوی دستگاه")) },
-                                        onClick = {
-                                            dialOptionsExpanded = false
-                                            pendingConfirmedCommand = PhoneSerialCommand.STOP_DEVICE_SEARCH
-                                        },
-                                    interactionSource = rememberTouchFeedbackInteractionSource())
-                                }
-                            }
-                        }
-                    }
-                    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
-                        Column(verticalArrangement = Arrangement.spacedBy(dialKeyGap)) {
-                            PHONE_DIAL_PAD_ROWS.forEachIndexed { rowIndex, row ->
-                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(dialKeyHorizontalGap)) {
-                                    row.forEachIndexed { columnIndex, key ->
-                                        OutlinedButton(
-                                            onClick = {
-                                                if (key == "⌫") dialNumber = dialNumber.dropLast(1)
-                                                else if (dialNumber.length < 24 && (key != "+" || dialNumber.isEmpty())) dialNumber += key
-                                            },
-                                            enabled = canControl,
-                                            modifier = Modifier.weight(1f).requiredHeight(dialKeyHeight).testTag("phone_key_${rowIndex}_${columnIndex}"),
-                                            contentPadding = PaddingValues(0.dp),
-                                            shape = MaterialTheme.shapes.extraSmall,
-                                        interactionSource = rememberTouchFeedbackInteractionSource()) { Text(key, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold) }
-                                    }
-                                }
-                            }
-                        }
-                    }
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(callButtonGap)) {
-                        val semantic = LocalCockpitSemanticColors.current
-                        CockpitPrimaryButton(
-                            text = tr("اتصال", "Call", "تماس"),
-                            icon = Icons.Filled.Call,
-                            onClick = { dial(dialNumber) },
-                            enabled = canControl && dialNumber.isNotBlank(),
-                            accentColor = semantic.good,
-                            contentColor = semantic.onGood,
-                            modifier = Modifier.weight(1.35f).requiredHeight(callActionHeight).testTag("phone_dial_button"),
-                            contentPadding = PaddingValues(horizontal = 6.dp, vertical = 0.dp)
-                        )
-                        CockpitSecondaryButton(
-                            onClick = { pendingConfirmedCommand = PhoneSerialCommand.REDIAL_LAST },
-                            enabled = canControl,
-                            modifier = Modifier.weight(1f).requiredHeight(callActionHeight).testTag("phone_redial_button"),
-                            contentPadding = PaddingValues(horizontal = 6.dp, vertical = 0.dp)
+                        CompositionLocalProvider(
+                            LocalMinimumInteractiveComponentSize provides minOf(48.dp, numberFieldHeight)
                         ) {
-                            Icon(Icons.Filled.CallMade, null, Modifier.size(15.dp))
-                            Text(tr("إعادة", "Redial", "مجدد"), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                            Row(
+                                Modifier.fillMaxWidth().height(numberFieldHeight)
+                                    .clip(MaterialTheme.shapes.extraSmall)
+                                    .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.58f))
+                                    .testTag("phone_number_entry_row")
+                                    .padding(start = 9.dp, end = 7.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                BasicTextField(
+                                    value = dialNumber,
+                                    onValueChange = {},
+                                    readOnly = true,
+                                    singleLine = true,
+                                    textStyle = MaterialTheme.typography.titleLarge.copy(
+                                        color = MaterialTheme.colorScheme.onSurface,
+                                        textAlign = TextAlign.Center,
+                                        textDirection = TextDirection.Ltr
+                                    ),
+                                    modifier = Modifier.weight(1f).testTag("phone_number_display"),
+                                    decorationBox = { inner ->
+                                        Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                                            if (dialNumber.isEmpty()) {
+                                                Text(
+                                                    tr("أدخل الرقم", "Enter number", "شماره را وارد کنید"),
+                                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                    style = MaterialTheme.typography.bodyMedium
+                                                )
+                                            }
+                                            inner()
+                                        }
+                                    }
+                                )
+                                IconButton(
+                                    onClick = { dialNumber = dialNumber.dropLast(1) },
+                                    enabled = canControl && dialNumber.isNotEmpty(),
+                                    modifier = Modifier.size(34.dp).testTag("phone_backspace_button"),
+                                    interactionSource = rememberTouchFeedbackInteractionSource()
+                                ) {
+                                    Icon(
+                                        Icons.Filled.Backspace,
+                                        contentDescription = tr("حذف", "Delete", "حذف"),
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                }
+                                Box {
+                                    IconButton(
+                                        onClick = { dialOptionsExpanded = true },
+                                        modifier = Modifier.size(34.dp).testTag("phone_dial_options_button"),
+                                        interactionSource = rememberTouchFeedbackInteractionSource()
+                                    ) {
+                                        Icon(
+                                            Icons.Filled.MoreVert,
+                                            contentDescription = tr("خيارات الاتصال", "Dial options", "گزینه‌های شماره‌گیری"),
+                                            modifier = Modifier.size(19.dp)
+                                        )
+                                    }
+                                    DropdownMenu(
+                                        expanded = dialOptionsExpanded,
+                                        onDismissRequest = { dialOptionsExpanded = false }
+                                    ) {
+                                        DropdownMenuItem(
+                                            text = {
+                                                Text(
+                                                    if (!replaceLeadingPlusWith00) "✓ " + tr("إرسال + كما هي", "Send + as-is", "ارسال + بدون تغییر")
+                                                    else tr("إرسال + كما هي", "Send + as-is", "ارسال + بدون تغییر")
+                                                )
+                                            },
+                                            onClick = {
+                                                onPlusModeChange(false)
+                                                dialOptionsExpanded = false
+                                            },
+                                            interactionSource = rememberTouchFeedbackInteractionSource()
+                                        )
+                                        DropdownMenuItem(
+                                            text = {
+                                                Text(
+                                                    if (replaceLeadingPlusWith00) "✓ " + tr("تحويل + إلى 00", "Convert + to 00", "تبدیل + به 00")
+                                                    else tr("تحويل + إلى 00", "Convert + to 00", "تبدیل + به 00")
+                                                )
+                                            },
+                                            onClick = {
+                                                onPlusModeChange(true)
+                                                dialOptionsExpanded = false
+                                            },
+                                            interactionSource = rememberTouchFeedbackInteractionSource()
+                                        )
+                                        if (!advancedCommandsAcknowledged) {
+                                            DropdownMenuItem(
+                                                text = { Text(tr("خيارات الهاتف المتقدمة…", "Advanced phone options…", "گزینه‌های پیشرفته تلفن…")) },
+                                                onClick = {
+                                                    dialOptionsExpanded = false
+                                                    showAdvancedWarning = true
+                                                },
+                                                interactionSource = rememberTouchFeedbackInteractionSource()
+                                            )
+                                        } else {
+                                            DropdownMenuItem(
+                                                text = { Text(tr("رد المكالمة الواردة يدويًا", "Manually answer incoming call", "پاسخ دستی به تماس")) },
+                                                onClick = {
+                                                    dialOptionsExpanded = false
+                                                    pendingConfirmedCommand = PhoneSerialCommand.ANSWER_INCOMING
+                                                },
+                                                interactionSource = rememberTouchFeedbackInteractionSource()
+                                            )
+                                            DropdownMenuItem(
+                                                text = { Text(tr("رفض المكالمة الواردة يدويًا", "Manually reject incoming call", "رد دستی تماس")) },
+                                                onClick = {
+                                                    dialOptionsExpanded = false
+                                                    pendingConfirmedCommand = PhoneSerialCommand.REJECT_INCOMING
+                                                },
+                                                interactionSource = rememberTouchFeedbackInteractionSource()
+                                            )
+                                            DropdownMenuItem(
+                                                text = { Text(tr("بدء وضع الاقتران", "Start pairing mode", "شروع حالت جفت‌سازی")) },
+                                                onClick = {
+                                                    dialOptionsExpanded = false
+                                                    pendingConfirmedCommand = PhoneSerialCommand.START_PAIRING_MODE
+                                                },
+                                                interactionSource = rememberTouchFeedbackInteractionSource()
+                                            )
+                                            DropdownMenuItem(
+                                                text = { Text(tr("إلغاء وضع الاقتران", "Cancel pairing mode", "لغو حالت جفت‌سازی")) },
+                                                onClick = {
+                                                    dialOptionsExpanded = false
+                                                    pendingConfirmedCommand = PhoneSerialCommand.CANCEL_PAIRING_MODE
+                                                },
+                                                interactionSource = rememberTouchFeedbackInteractionSource()
+                                            )
+                                            DropdownMenuItem(
+                                                text = { Text(tr("بدء البحث عن جهاز", "Start device search", "شروع جست‌وجوی دستگاه")) },
+                                                onClick = {
+                                                    dialOptionsExpanded = false
+                                                    pendingConfirmedCommand = PhoneSerialCommand.START_DEVICE_SEARCH
+                                                },
+                                                interactionSource = rememberTouchFeedbackInteractionSource()
+                                            )
+                                            DropdownMenuItem(
+                                                text = { Text(tr("إيقاف البحث عن جهاز", "Stop device search", "توقف جست‌وجوی دستگاه")) },
+                                                onClick = {
+                                                    dialOptionsExpanded = false
+                                                    pendingConfirmedCommand = PhoneSerialCommand.STOP_DEVICE_SEARCH
+                                                },
+                                                interactionSource = rememberTouchFeedbackInteractionSource()
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                        // The keypad receives the exact remaining height after the number
+                        // row and full-height Call/Redial hit-target row have been reserved.
+                        // Four equal weighted rows adapt to the alert-reduced viewport without
+                        // a fixed-height floor that could push controls outside this card.
+                        val keypadRowsModifier = Modifier.weight(1f)
+                            .fillMaxWidth()
+                            .testTag("phone_keypad_rows")
+                        CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+                            Column(
+                                modifier = keypadRowsModifier,
+                                verticalArrangement = Arrangement.spacedBy(dialKeyGap)
+                            ) {
+                                PHONE_DIAL_PAD_ROWS.forEachIndexed { rowIndex, row ->
+                                    Row(
+                                        Modifier.weight(1f)
+                                            .fillMaxWidth()
+                                            .testTag("phone_keypad_row_${rowIndex}"),
+                                        horizontalArrangement = Arrangement.spacedBy(dialKeyHorizontalGap)
+                                    ) {
+                                        row.forEachIndexed { columnIndex, key ->
+                                            val keyShape = MaterialTheme.shapes.extraSmall
+                                            Box(
+                                                modifier = Modifier.weight(1f)
+                                                    .fillMaxHeight()
+                                                    .clip(keyShape)
+                                                    .background(
+                                                        MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.32f)
+                                                    )
+                                                    .border(
+                                                        1.dp,
+                                                        MaterialTheme.colorScheme.outlineVariant.copy(
+                                                            alpha = if (canControl) 1f else 0.45f
+                                                        ),
+                                                        keyShape
+                                                    )
+                                                    .touchFeedbackClickable(
+                                                        enabled = canControl,
+                                                        role = Role.Button
+                                                    ) {
+                                                        if (key == "⌫") dialNumber = dialNumber.dropLast(1)
+                                                        else if (dialNumber.length < 24 && (key != "+" || dialNumber.isEmpty())) {
+                                                            dialNumber += key
+                                                        }
+                                                    }
+                                                    .testTag("phone_key_${rowIndex}_${columnIndex}"),
+                                                contentAlignment = Alignment.Center
+                                            ) {
+                                                Text(
+                                                    key,
+                                                    modifier = Modifier.testTag("phone_key_label_${rowIndex}_${columnIndex}"),
+                                                    style = dialKeyTextStyle,
+                                                    fontWeight = FontWeight.SemiBold,
+                                                    color = MaterialTheme.colorScheme.onSurface.copy(
+                                                        alpha = if (canControl) 1f else 0.38f
+                                                    ),
+                                                    maxLines = 1
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                        CompositionLocalProvider(
+                            LocalMinimumInteractiveComponentSize provides callActionHitTargetHeight
+                        ) {
+                            Row(
+                                Modifier.fillMaxWidth()
+                                    .height(callActionHitTargetHeight)
+                                    .testTag("phone_dial_actions_row"),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(callButtonGap)
+                            ) {
+                                val semantic = LocalCockpitSemanticColors.current
+                                CockpitPrimaryButton(
+                                    text = tr("اتصال", "Call", "تماس"),
+                                    icon = Icons.Filled.Call,
+                                    onClick = { dial(dialNumber) },
+                                    enabled = canControl && dialNumber.isNotBlank(),
+                                    accentColor = semantic.good,
+                                    contentColor = semantic.onGood,
+                                    modifier = Modifier.weight(1.35f)
+                                        .height(callActionVisualHeight)
+                                        .testTag("phone_dial_button"),
+                                    contentPadding = PaddingValues(horizontal = 6.dp, vertical = 0.dp)
+                                )
+                                CockpitSecondaryButton(
+                                    onClick = { pendingConfirmedCommand = PhoneSerialCommand.REDIAL_LAST },
+                                    enabled = canControl,
+                                    modifier = Modifier.weight(1f)
+                                        .height(callActionVisualHeight)
+                                        .testTag("phone_redial_button"),
+                                    contentPadding = PaddingValues(horizontal = 6.dp, vertical = 0.dp)
+                                ) {
+                                    Icon(Icons.Filled.CallMade, null, Modifier.size(15.dp))
+                                    Text(
+                                        tr("إعادة", "Redial", "مجدد"),
+                                        style = MaterialTheme.typography.labelLarge,
+                                        fontWeight = FontWeight.SemiBold,
+                                        maxLines = 1
+                                    )
+                                }
+                            }
                         }
                     }
-                }
                 }
             }
-
             CockpitGlassCard(
                 modifier = Modifier.weight(1.28f).fillMaxHeight().testTag("phone_library_panel"),
                 contentPadding = panelPadding,
                 applyProfileMinimumContentPadding = false
             ) {
                 val tabHeight = if (alertReducedViewport) 30.dp else 34.dp
+                val refreshWidth = if (alertReducedViewport) 38.dp else if (compactViewport) 40.dp else 42.dp
                 Column(
-                    Modifier.fillMaxSize().padding(top = panelTopInset),
+                    Modifier.fillMaxSize(),
                     verticalArrangement = Arrangement.spacedBy(libraryPanelGap)
                 ) {
                     Row(Modifier.fillMaxWidth().testTag("phone_library_tabs_row"), horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -566,60 +662,17 @@ fun PhoneScreen(
                             enabled = phoneConnected && probeSummary.phoneAddressAvailable &&
                                 probeSummary.contactsStatus != PhoneDataStatus.LOADING &&
                                 probeSummary.callLogStatus != PhoneDataStatus.LOADING,
-                            modifier = Modifier.size(tabHeight).testTag("phone_refresh_data"),
+                            modifier = Modifier.width(refreshWidth).height(tabHeight).testTag("phone_refresh_data"),
                             contentPadding = PaddingValues(0.dp)
                         ) {
                             Icon(
                                 Icons.Filled.Refresh,
                                 contentDescription = tr("تحديث الأسماء والسجل", "Refresh contacts and call history", "به‌روزرسانی مخاطبین و سابقه تماس"),
-                                modifier = Modifier.size(19.dp)
+                                modifier = Modifier.size(21.dp)
                             )
                         }
                     }
-                    if (tab == PhoneLibraryTab.FAVORITES) {
-                        Row(
-                            Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            Column(
-                                Modifier.weight(1f),
-                                verticalArrangement = Arrangement.spacedBy(1.dp)
-                            ) {
-                                Text(
-                                    tr("جهات الاتصال المفضلة", "Favorite contacts", "مخاطبین برگزیده"),
-                                    style = MaterialTheme.typography.titleSmall,
-                                    fontWeight = FontWeight.SemiBold,
-                                    maxLines = 1
-                                )
-                                Text(
-                                    tr(
-                                        "${favorites.size} جهة",
-                                        "${favorites.size} favorites",
-                                        "${favorites.size} مخاطب"
-                                    ),
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    maxLines = 1
-                                )
-                            }
-                            Button(
-                                onClick = {
-                                    editingFavoriteId = null
-                                    favoriteName = ""
-                                    favoriteNumber = ""
-                                    showFavoriteDialog = true
-                                },
-                                modifier = Modifier.height(38.dp).testTag("phone_favorite_open_add"),
-                                contentPadding = PaddingValues(horizontal = 13.dp, vertical = 0.dp),
-                                shape = MaterialTheme.shapes.small,
-                            interactionSource = rememberTouchFeedbackInteractionSource()) {
-                                Icon(Icons.Filled.Add, null, Modifier.size(17.dp))
-                                Spacer(Modifier.width(4.dp))
-                                Text(tr("إضافة", "Add", "افزودن"))
-                            }
-                        }
-                    } else {
+                    if (tab != PhoneLibraryTab.FAVORITES) {
                         val activeQuery = if (tab == PhoneLibraryTab.CONTACTS) contactsQuery else historyQuery
                         OutlinedTextField(
                             activeQuery,
@@ -655,7 +708,10 @@ fun PhoneScreen(
                     Box(Modifier.weight(1f).fillMaxWidth()) {
                         when {
                             tab == PhoneLibraryTab.FAVORITES -> {
-                                Column(Modifier.fillMaxSize()) {
+                                Column(
+                                    Modifier.fillMaxSize(),
+                                    verticalArrangement = Arrangement.spacedBy(libraryPanelGap)
+                                ) {
                                     if (favorites.isEmpty()) {
                                         Box(
                                             Modifier.weight(1f).fillMaxWidth(),
@@ -702,17 +758,42 @@ fun PhoneScreen(
                                             }
                                         }
                                     }
-                                    Text(
-                                        tr(
-                                            "المفضّلات محفوظة على الجهاز، حتى عند انقطاع الهاتف.",
-                                            "Favorites stay on this device, even when the phone disconnects.",
-                                            "مخاطبان برگزیده روی دستگاه می‌مانند، حتی هنگام قطع اتصال تلفن."
-                                        ),
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
+                                    CompositionLocalProvider(
+                                        LocalLayoutDirection provides LayoutDirection.Ltr
+                                    ) {
+                                        Row(
+                                            Modifier.fillMaxWidth().testTag("phone_favorite_footer"),
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                            CockpitPrimaryButton(
+                                                text = tr("إضافة", "Add", "افزودن"),
+                                                onClick = {
+                                                    editingFavoriteId = null
+                                                    favoriteName = ""
+                                                    favoriteNumber = ""
+                                                    showFavoriteDialog = true
+                                                },
+                                                modifier = Modifier.height(38.dp)
+                                                    .testTag("phone_favorite_open_add"),
+                                                icon = Icons.Filled.Add,
+                                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp)
+                                            )
+                                            Spacer(Modifier.weight(1f))
+                                            Text(
+                                                tr(
+                                                    "${favorites.size} جهة",
+                                                    "${favorites.size} favorites",
+                                                    "${favorites.size} مخاطب"
+                                                ),
+                                                modifier = Modifier.widthIn(min = 48.dp)
+                                                    .testTag("phone_favorite_count"),
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                maxLines = 1,
+                                                textAlign = TextAlign.End
+                                            )
+                                        }
+                                    }
                                 }
                             }
                             tab == PhoneLibraryTab.CONTACTS &&

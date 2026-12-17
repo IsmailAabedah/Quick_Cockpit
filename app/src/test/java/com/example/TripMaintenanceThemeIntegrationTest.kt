@@ -1,6 +1,11 @@
 package com.example
 
 import android.os.Looper
+import androidx.activity.compose.setContent
+import androidx.compose.foundation.layout.size
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.ViewModelProvider
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createAndroidComposeRule

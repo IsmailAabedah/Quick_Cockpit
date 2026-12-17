@@ -4,11 +4,9 @@ import android.os.Looper
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
-import androidx.compose.ui.test.assertDoesNotExist
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.onAllNodesWithTag
-import androidx.compose.ui.test.onNode
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performTouchInput
@@ -93,7 +91,7 @@ class TripMaintenanceThemeIntegrationTest {
         val iconTag = "fuel_log_type_icon_${savedLog.id}"
         val icon = composeTestRule.onNodeWithTag(iconTag)
         icon.assertIsDisplayed()
-        composeTestRule.onNode(hasTestTag(iconTag) and hasClickAction()).assertDoesNotExist()
+        assertTrue(composeTestRule.onAllNodes(hasTestTag(iconTag) and hasClickAction()).fetchSemanticsNodes().isEmpty())
 
         // Touching the visual indicator must not change the saved entry or produce a toggle action.
         icon.performTouchInput { click() }
@@ -131,7 +129,7 @@ class TripMaintenanceThemeIntegrationTest {
         val iconTag = "fuel_log_type_icon_${savedLog.id}"
         composeTestRule.onNodeWithTag(iconTag).assertIsDisplayed()
         composeTestRule.onNodeWithContentDescription("تعبئة كاملة").assertIsDisplayed()
-        composeTestRule.onNode(hasTestTag(iconTag) and hasClickAction()).assertDoesNotExist()
+        assertTrue(composeTestRule.onAllNodes(hasTestTag(iconTag) and hasClickAction()).fetchSemanticsNodes().isEmpty())
     }
 
     @Test

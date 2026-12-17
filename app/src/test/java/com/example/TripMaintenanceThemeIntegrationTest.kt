@@ -225,6 +225,10 @@ class TripMaintenanceThemeIntegrationTest {
         val fullLog = savedRecords.single { it.fullTank }
         assertEquals(35.0, fullLog.liters, 0.001)
         assertEquals(45_010.0, fullLog.odometerKm, 0.001)
+        composeTestRule.waitUntil(timeoutMillis = 10_000L) {
+            composeTestRule.onAllNodesWithTag("fuel_log_type_icon_${fullLog.id}")
+                .fetchSemanticsNodes().isNotEmpty()
+        }
         assertFuelHistoryIconIsReadOnly(fullLog, savedRecords)
     }
 

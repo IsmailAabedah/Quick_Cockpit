@@ -319,8 +319,9 @@ class TripRepository(
         deleted
     }
 
-    private suspend fun tickOneSecond() = archiveRestoreMutex.withLock {
-        if (archiveRestoreInProgress) return@withLock
+    private suspend fun tickOneSecond() {
+        archiveRestoreMutex.withLock {
+            if (archiveRestoreInProgress) return@withLock
         val now = System.currentTimeMillis()
         val nowElapsedMs = SystemClock.elapsedRealtime()
         val powerSignal = lastVehicleState.powerMode
@@ -337,17 +338,17 @@ class TripRepository(
         } else if (activeTripEntity != null && powerFresh && power == PowerMode.OFF) {
             // Power OFF is acted on only while the power signal itself is fresh.
             endCurrentTrip()
-            return
+            return@withLock
         }
 
-        val trip = activeTripEntity ?: return
+        val trip = activeTripEntity ?: return@withLock
         val dtSec = if (lastTickElapsedMs > 0L) {
             ((nowElapsedMs - lastTickElapsedMs) / 1_000L).coerceIn(0L, 2L)
         } else {
             1L
         }
         lastTickElapsedMs = nowElapsedMs
-        if (dtSec <= 0L) return
+        if (dtSec <= 0L) return@withLock
 
         val speed = freshSpeedKmh(now)
         if (speed != null && speed > maxSpeed) maxSpeed = speed
@@ -424,6 +425,7 @@ class TripRepository(
             endLat = updated.endLat,
             endLon = updated.endLon
         )
+        }
     }
 
     private suspend fun createNewTrip(nowMs: Long) {

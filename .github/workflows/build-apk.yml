@@ -120,8 +120,8 @@ jobs:
           fi
 
       - name: Run unit tests
-        # The full suite normally finishes in about 2.5–3 minutes; per-test limits expose stalls early.
-        timeout-minutes: 5
+        # Allow the expanded Compose/Robolectric UI coverage to complete; individual waits still fail fast.
+        timeout-minutes: 8
         env:
           JAVA_TOOL_OPTIONS: -Djava.awt.headless=true
         run: |

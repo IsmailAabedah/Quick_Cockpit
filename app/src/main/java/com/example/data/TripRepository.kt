@@ -286,12 +286,6 @@ class TripRepository(
         ) > 0L
     }
 
-    suspend fun updateFuelLogFullTank(id: Long, fullTank: Boolean): Boolean = archiveRestoreMutex.withLock {
-        if (archiveRestoreInProgress) return@withLock false
-        val current = fuelLogDao.getById(id) ?: return@withLock false
-        fuelLogDao.update(current.copy(fullTank = fullTank)) > 0
-    }
-
     suspend fun deleteFuelLog(id: Long): Boolean = archiveRestoreMutex.withLock {
         if (archiveRestoreInProgress) return@withLock false
         fuelLogDao.deleteById(id) > 0

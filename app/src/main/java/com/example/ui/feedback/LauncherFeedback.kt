@@ -60,7 +60,6 @@ enum class LauncherFeedbackMessage {
     TRIP_DELETE_FAILED,
     TRIP_ACTION_FAILED,
     FUEL_SAVED,
-    FUEL_UPDATED,
     FUEL_DELETED,
     FUEL_ACTION_FAILED,
     MAINTENANCE_ITEM_ADDED,
@@ -176,7 +175,6 @@ object LauncherFeedbackText {
             LauncherFeedbackMessage.TRIP_DELETE_FAILED -> Triple("تعذر حذف الرحلة", "Unable to delete trip", "حذف سفر ممکن نشد")
             LauncherFeedbackMessage.TRIP_ACTION_FAILED -> Triple("تعذر تنفيذ عملية الرحلة", "Unable to complete the trip operation", "انجام عملیات سفر ممکن نشد")
             LauncherFeedbackMessage.FUEL_SAVED -> Triple("تم حفظ سجل تعبئة الوقود", "Fuel entry saved", "سوخت‌گیری ذخیره شد")
-            LauncherFeedbackMessage.FUEL_UPDATED -> Triple("تم تحديث سجل الوقود", "Fuel entry updated", "سوابق سوخت به‌روزرسانی شد")
             LauncherFeedbackMessage.FUEL_DELETED -> Triple("تم حذف سجل الوقود", "Fuel entry deleted", "سابقه سوخت حذف شد")
             LauncherFeedbackMessage.FUEL_ACTION_FAILED -> Triple("تعذر حفظ أو تحديث سجل الوقود", "Unable to save or update the fuel entry", "ذخیره یا به‌روزرسانی سابقه سوخت ممکن نشد")
             LauncherFeedbackMessage.MAINTENANCE_ITEM_ADDED -> Triple("تمت إضافة بند الصيانة", "Maintenance item added", "مورد سرویس اضافه شد")

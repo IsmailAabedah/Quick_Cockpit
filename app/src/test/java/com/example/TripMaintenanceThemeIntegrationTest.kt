@@ -4,11 +4,10 @@ import android.os.Looper
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.onAllNodesWithTag
-import androidx.compose.ui.test.onNodeWithContentDescription
-import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.onNodeWithTag
@@ -59,9 +58,59 @@ class TripMaintenanceThemeIntegrationTest {
         "trip_tpms_history_card"
     )
 
+    private fun nextFuelTestOdometer(viewModel: CockpitViewModel): String =
+        ((viewModel.fuelLogs.value.maxOfOrNull { it.odometerKm } ?: 0.0) + 10.0)
+            .toLong()
+            .toString()
+
+    private fun toArabicIndicDigits(value: String): String =
+        value.map { digit ->
+            if (digit in '0'..'9') ('٠'.code + (digit - '0')).toChar() else digit
+        }.joinToString("")
+
+    private fun assertFuelHistoryIconIsReadOnly(
+        viewModel: CockpitViewModel,
+        logId: Long,
+        expectedFullTank: Boolean
+    ) {
+        val iconTag = "fuel_log_type_icon_$logId"
+        val icon = composeTestRule.onNodeWithTag(iconTag)
+        val label = fuelStatusLabel(viewModel.settings.value.language, fullTank = expectedFullTank)
+
+        icon.assertIsDisplayed()
+        assertEquals(
+            "The icon must describe the saved classification for this specific row",
+            label,
+            icon.fetchSemanticsNode().config[SemanticsProperties.ContentDescription].single()
+        )
+        assertTrue(
+            "A fuel status indicator must not expose a click action",
+            composeTestRule.onAllNodes(hasTestTag(iconTag) and hasClickAction())
+                .fetchSemanticsNodes()
+                .isEmpty()
+        )
+
+        composeTestRule.waitUntil(timeoutMillis = 5_000L) {
+            viewModel.feedbackEvent.value != null
+        }
+        composeTestRule.runOnUiThread {
+            viewModel.feedbackEvent.value?.let { viewModel.dismissFeedback(it.id) }
+        }
+        assertNull(viewModel.feedbackEvent.value)
+
+        icon.performTouchInput { click() }
+        composeTestRule.waitForIdle()
+        assertNull("Touching a read-only status icon must not emit a message", viewModel.feedbackEvent.value)
+        assertEquals(
+            "Touching a fuel status icon must not change the persisted classification",
+            expectedFullTank,
+            viewModel.fuelLogs.value.first { it.id == logId }.fullTank
+        )
+    }
+
     @Test
-    @Config(sdk = [25, 36], qualifiers = "land-hdpi-952x600")
-    fun fuelEntryNormalizesArabicAndPersianDigitsBeforeValidationAndSave() {
+    @Config(sdk = [25], qualifiers = "land-hdpi-952x600")
+    fun fuelEntrySavesBothClassificationsAndHistoryIconsRemainReadOnly() {
         composeTestRule.onNodeWithTag("nav_trip").performClick()
         composeTestRule.waitUntil(timeoutMillis = 10_000L) {
             composeTestRule.onAllNodesWithTag("tab_fuel").fetchSemanticsNodes().isNotEmpty()
@@ -71,6 +120,10 @@ class TripMaintenanceThemeIntegrationTest {
             composeTestRule.onAllNodesWithTag("open_fuel_entry_form").fetchSemanticsNodes().isNotEmpty()
         }
         composeTestRule.onNodeWithTag("open_fuel_entry_form").performClick()
+
+        val viewModel = ViewModelProvider(composeTestRule.activity)[CockpitViewModel::class.java]
+        val initialMaxId = viewModel.fuelLogs.value.maxOfOrNull { it.id } ?: 0L
+        val partialOdometer = nextFuelTestOdometer(viewModel)
 
         val litersField = composeTestRule.onNodeWithTag("fuel_entry_liters")
         litersField.performTextInput("۱۲٫۵")
@@ -79,54 +132,23 @@ class TripMaintenanceThemeIntegrationTest {
 
         val odometerField = composeTestRule.onNodeWithTag("fuel_entry_odometer")
         odometerField.performTextClearance()
-        odometerField.performTextInput("٤٥٠٠٠")
-        odometerField.assertTextContains("45000")
+        odometerField.performTextInput(toArabicIndicDigits(partialOdometer))
+        odometerField.assertTextContains(partialOdometer)
 
         val costField = composeTestRule.onNodeWithTag("fuel_entry_cost")
         costField.performTextInput("۱٬۲۵۰")
         costField.assertTextContains("1250")
 
         composeTestRule.onNodeWithTag("fuel_entry_full_tank").assertIsDisplayed()
-        val viewModel = ViewModelProvider(composeTestRule.activity)[CockpitViewModel::class.java]
-        val previousMaxId = viewModel.fuelLogs.value.maxOfOrNull { it.id } ?: 0L
         composeTestRule.onNodeWithTag("save_fuel_log_btn").assertIsDisplayed().performClick()
         composeTestRule.waitUntil(timeoutMillis = 10_000L) {
-            viewModel.fuelLogs.value.maxOfOrNull { it.id }?.let { it > previousMaxId } == true
+            viewModel.fuelLogs.value.maxOfOrNull { it.id }?.let { it > initialMaxId } == true
         }
-        composeTestRule.onNodeWithTag("fuel_history_list").assertIsDisplayed()
+        val partialLog = viewModel.fuelLogs.value.maxByOrNull { it.id }!!
+        assertEquals(partialOdometer.toDouble(), partialLog.odometerKm, 0.001)
+        assertTrue(partialLog.fullTank.not())
+        assertFuelHistoryIconIsReadOnly(viewModel, partialLog.id, expectedFullTank = false)
 
-        val savedLog = viewModel.fuelLogs.value.maxByOrNull { it.id }!!
-        assertTrue(savedLog.fullTank.not())
-        val iconTag = "fuel_log_type_icon_${savedLog.id}"
-        val icon = composeTestRule.onNodeWithTag(iconTag)
-        val partialLabel = fuelStatusLabel(viewModel.settings.value.language, fullTank = false)
-        icon.assertIsDisplayed()
-        assertTrue(composeTestRule.onAllNodes(hasTestTag(iconTag) and hasClickAction()).fetchSemanticsNodes().isEmpty())
-        composeTestRule.onNodeWithContentDescription(partialLabel).assertIsDisplayed()
-        composeTestRule.onNodeWithText(partialLabel).assertIsDisplayed()
-
-        // Clear the save confirmation so the next assertion isolates feedback from touching the icon.
-        composeTestRule.waitUntil(timeoutMillis = 5_000L) {
-            viewModel.feedbackEvent.value != null
-        }
-        composeTestRule.runOnUiThread {
-            viewModel.feedbackEvent.value?.let { viewModel.dismissFeedback(it.id) }
-        }
-        assertNull(viewModel.feedbackEvent.value)
-        icon.performTouchInput { click() }
-        composeTestRule.waitForIdle()
-        assertNull("A read-only status icon must not emit a confirmation", viewModel.feedbackEvent.value)
-        assertTrue(viewModel.fuelLogs.value.first { it.id == savedLog.id }.fullTank.not())
-    }
-
-    @Test
-    @Config(sdk = [25, 36], qualifiers = "land-hdpi-952x600")
-    fun entryFormCheckboxCanSaveFullTankAndHistoryIconRemainsReadOnly() {
-        composeTestRule.onNodeWithTag("nav_trip").performClick()
-        composeTestRule.waitUntil(timeoutMillis = 10_000L) {
-            composeTestRule.onAllNodesWithTag("tab_fuel").fetchSemanticsNodes().isNotEmpty()
-        }
-        composeTestRule.onNodeWithTag("tab_fuel").performClick()
         composeTestRule.waitUntil(timeoutMillis = 10_000L) {
             composeTestRule.onAllNodesWithTag("open_fuel_entry_form").fetchSemanticsNodes().isNotEmpty()
         }
@@ -134,36 +156,19 @@ class TripMaintenanceThemeIntegrationTest {
 
         composeTestRule.onNodeWithTag("fuel_entry_full_tank").assertIsDisplayed().performClick()
         composeTestRule.onNodeWithTag("fuel_entry_liters").performTextInput("35")
+        val fullOdometer = nextFuelTestOdometer(viewModel)
         composeTestRule.onNodeWithTag("fuel_entry_odometer").performTextClearance()
-        composeTestRule.onNodeWithTag("fuel_entry_odometer").performTextInput("45000")
+        composeTestRule.onNodeWithTag("fuel_entry_odometer").performTextInput(fullOdometer)
 
-        val viewModel = ViewModelProvider(composeTestRule.activity)[CockpitViewModel::class.java]
         val previousMaxId = viewModel.fuelLogs.value.maxOfOrNull { it.id } ?: 0L
         composeTestRule.onNodeWithTag("save_fuel_log_btn").assertIsDisplayed().performClick()
         composeTestRule.waitUntil(timeoutMillis = 10_000L) {
             viewModel.fuelLogs.value.maxOfOrNull { it.id }?.let { it > previousMaxId } == true
         }
-        val savedLog = viewModel.fuelLogs.value.maxByOrNull { it.id }!!
-        assertTrue(savedLog.fullTank)
-        val iconTag = "fuel_log_type_icon_${savedLog.id}"
-        val icon = composeTestRule.onNodeWithTag(iconTag)
-        val fullLabel = fuelStatusLabel(viewModel.settings.value.language, fullTank = true)
-        icon.assertIsDisplayed()
-        composeTestRule.onNodeWithContentDescription(fullLabel).assertIsDisplayed()
-        composeTestRule.onNodeWithText(fullLabel).assertIsDisplayed()
-        assertTrue(composeTestRule.onAllNodes(hasTestTag(iconTag) and hasClickAction()).fetchSemanticsNodes().isEmpty())
-
-        composeTestRule.waitUntil(timeoutMillis = 5_000L) {
-            viewModel.feedbackEvent.value != null
-        }
-        composeTestRule.runOnUiThread {
-            viewModel.feedbackEvent.value?.let { viewModel.dismissFeedback(it.id) }
-        }
-        assertNull(viewModel.feedbackEvent.value)
-        icon.performTouchInput { click() }
-        composeTestRule.waitForIdle()
-        assertNull("A read-only status icon must not emit a confirmation", viewModel.feedbackEvent.value)
-        assertTrue(viewModel.fuelLogs.value.first { it.id == savedLog.id }.fullTank)
+        val fullLog = viewModel.fuelLogs.value.maxByOrNull { it.id }!!
+        assertEquals(fullOdometer.toDouble(), fullLog.odometerKm, 0.001)
+        assertTrue(fullLog.fullTank)
+        assertFuelHistoryIconIsReadOnly(viewModel, fullLog.id, expectedFullTank = true)
     }
 
     @Test

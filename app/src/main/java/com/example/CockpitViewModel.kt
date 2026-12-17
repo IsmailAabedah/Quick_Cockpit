@@ -1235,18 +1235,6 @@ class CockpitViewModel(application: Application) : AndroidViewModel(application)
         }
     }
 
-    fun updateFuelLogFullTank(id: Long, fullTank: Boolean) {
-        viewModelScope.launch(Dispatchers.IO) {
-            val updated = executeSafely("FuelLogs", "Update fuel entry", LauncherFeedbackMessage.FUEL_ACTION_FAILED) {
-                app.tripRepository.updateFuelLogFullTank(id, fullTank)
-            } ?: return@launch
-            if (updated) {
-                scheduleBackupAfterMutationSafely()
-                emitFeedback(if (fullTank) LauncherFeedbackMessage.FUEL_MARKED_FULL else LauncherFeedbackMessage.FUEL_MARKED_PARTIAL)
-            } else emitFeedback(LauncherFeedbackMessage.FUEL_ACTION_FAILED, LauncherFeedbackKind.ERROR)
-        }
-    }
-
     fun deleteFuelLog(id: Long) = viewModelScope.launch(Dispatchers.IO) {
         val deleted = executeSafely("FuelLogs", "Delete fuel entry", LauncherFeedbackMessage.FUEL_ACTION_FAILED) {
             app.tripRepository.deleteFuelLog(id)

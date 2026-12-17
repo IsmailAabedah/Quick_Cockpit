@@ -414,7 +414,6 @@ class MaintenanceScreenLayoutTest {
                             onClearTrips = {},
                             onDeleteTrip = {},
                             onAddFuelLog = { _, _, _, _, _ -> },
-                            onUpdateFuelLogFullTank = { _, _ -> },
                             onDeleteFuelLog = {},
                             onUpdateMaintenance = {},
                             onToggleMaintenanceNotifications = {},

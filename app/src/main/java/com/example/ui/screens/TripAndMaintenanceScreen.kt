@@ -142,7 +142,6 @@ fun TripAndMaintenanceScreen(
     onClearTrips: () -> Unit,
     onDeleteTrip: (Long) -> Unit,
     onAddFuelLog: (Double, Double?, Double, Boolean, String) -> Unit,
-    onUpdateFuelLogFullTank: (Long, Boolean) -> Unit,
     onDeleteFuelLog: (Long) -> Unit,
     onUpdateMaintenance: (MaintenanceEntity) -> Unit,
     onToggleMaintenanceNotifications: (MaintenanceEntity) -> Unit,
@@ -223,7 +222,6 @@ fun TripAndMaintenanceScreen(
                     settings = settings,
                     strings = strings,
                     onAddFuelLog = onAddFuelLog,
-                    onUpdateFuelLogFullTank = onUpdateFuelLogFullTank,
                     onDeleteFuelLog = onDeleteFuelLog
                 )
                 2 -> MaintenanceTab(
@@ -658,7 +656,6 @@ private fun FuelLogTab(
     settings: LauncherSettings,
     strings: CockpitStrings,
     onAddFuelLog: (Double, Double?, Double, Boolean, String) -> Unit,
-    onUpdateFuelLogFullTank: (Long, Boolean) -> Unit,
     onDeleteFuelLog: (Long) -> Unit
 ) {
     val lang = settings.language
@@ -996,7 +993,9 @@ private fun FuelLogTab(
                                         fullTank = it
                                         fuelFormError = null
                                     },
-                                interactionSource = rememberTouchFeedbackInteractionSource())
+                                    modifier = Modifier.testTag("fuel_entry_full_tank"),
+                                    interactionSource = rememberTouchFeedbackInteractionSource()
+                                )
                                 Text(
                                     fullLabel,
                                     style = MaterialTheme.typography.bodySmall,
@@ -1129,7 +1128,6 @@ private fun FuelLogTab(
                                         fullLabel = fullLabel,
                                         partialLabel = partialLabel,
                                         deleteEntryDescription = deleteEntryDescription,
-                                        onToggleFullTank = { onUpdateFuelLogFullTank(log.id, !log.fullTank) },
                                         onDelete = { pendingFuelDeleteId = log.id }
                                     )
                                 }
@@ -1427,7 +1425,6 @@ private fun FuelLogHistoryCard(
     fullLabel: String,
     partialLabel: String,
     deleteEntryDescription: String,
-    onToggleFullTank: () -> Unit,
     onDelete: () -> Unit
 ) {
     val semantic = LocalCockpitSemanticColors.current
@@ -1468,24 +1465,6 @@ private fun FuelLogHistoryCard(
         AppLanguage.FA -> "ثبت نشده"
     }
     val noteText = log.note.trim()
-    val toggleFillTypeDescription = when (settings.language) {
-        AppLanguage.AR -> if (log.fullTank) {
-            "$fullLabel؛ اضغط لتغييرها إلى جزئية"
-        } else {
-            "$partialLabel؛ اضغط لتغييرها إلى كاملة"
-        }
-        AppLanguage.EN -> if (log.fullTank) {
-            "$fullLabel; tap to mark as partial"
-        } else {
-            "$partialLabel; tap to mark as full"
-        }
-        AppLanguage.FA -> if (log.fullTank) {
-            "$fullLabel؛ برای تغییر به جزئی ضربه بزنید"
-        } else {
-            "$partialLabel؛ برای تغییر به باک کامل ضربه بزنید"
-        }
-    }
-
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -1552,18 +1531,19 @@ private fun FuelLogHistoryCard(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(4.dp)
         ) {
-            IconButton(
-                onClick = onToggleFullTank,
-                modifier = Modifier
-                    .size(38.dp)
-                    .testTag("fuel_log_type_toggle_${log.id}")
-                    .semantics { contentDescription = toggleFillTypeDescription },
-                interactionSource = rememberTouchFeedbackInteractionSource()
+            Box(
+                modifier = Modifier.size(38.dp),
+                contentAlignment = Alignment.Center
             ) {
                 FuelFillStatusIcon(
                     isFullTank = log.fullTank,
                     tint = if (log.fullTank) semantic.good else MaterialTheme.colorScheme.secondary,
-                    modifier = Modifier.size(20.dp)
+                    modifier = Modifier
+                        .size(20.dp)
+                        .testTag("fuel_log_type_icon_${log.id}")
+                        .semantics {
+                            contentDescription = if (log.fullTank) fullLabel else partialLabel
+                        }
                 )
             }
             IconButton(

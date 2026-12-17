@@ -32,36 +32,38 @@
 
 ## Invariants checked
 
-- [ ] Alert source, count/severity, click-through and notification-center destination remain unchanged.
-- [ ] Top status strip action order/position remains unchanged.
-- [ ] Navigation rail item set and configured width remain unchanged; its vertical bounds are independent of banner visibility.
-- [ ] 952×600 landscape / approximately 634×400 dp compact viewport.
-- [ ] Arabic RTL; Persian/English page content and existing localized banner presentation.
-- [ ] Route viewport responsive metrics and banner-visible/hidden behavior.
-- [ ] CAN, freshness, warning semantics and hardware integrations unchanged.
+- [x] Alert source, count/severity, click-through and notification-center destination remain unchanged; only their layout parent changed.
+- [x] Top status strip action order/position remains unchanged.
+- [x] Navigation rail item set and callbacks are unchanged; automated bounds checks confirm that it retains the full page-shell height independently of banner visibility.
+- [x] Head-unit landscape geometry represented by a 952×600 px / approximately 634×400 dp RTL test fixture.
+- [x] Arabic RTL geometry explicitly tested. Persian/English localization strings and banner content were not changed; separate language-specific geometry fixtures were not added.
+- [x] Route viewport retains measured remaining height, and banner-visible/hidden states are both covered by the regression test.
+- [x] No CAN parser, signal freshness, warning semantics or hardware integration code was changed.
 
 ## Validation actually completed
 
 | Check | Exact command / workflow | Result |
 |---|---|---|
 | Source/diff review | GitHub PR diff | Reviewed; no route-switch or unrelated alert logic changes |
-| Focused layout test | `:app:testDebugUnitTest --tests com.example.CockpitUiRedesignTest` | Pending |
-| Full unit/Robolectric suite | `:app:testDebugUnitTest` | Pending |
-| Android Lint | `:app:lintDebug` | Pending |
-| Debug APK build / verification | `:app:assembleDebug` + workflow APK verification | Pending |
-| PR CI | Exact PR head SHA and workflow URL | Pending |
+| Focused layout test | `:app:testDebugUnitTest` (includes `CockpitUiRedesignTest`) | Passed |
+| Full unit/Robolectric suite | `:app:testDebugUnitTest` | Passed |
+| Android Lint | `:app:lintDebug` | Passed |
+| Debug APK build / verification | `:app:assembleDebug` + workflow APK verification | Passed |
+| PR CI | Head `a783668c240ce52c2334760f5316a720b5ca3561`, run [#50173285708](https://github.com/IsmailAabedah/Quick_Cockpit/actions/runs/50173285708) | Passed; run completed successfully |
 | Physical head unit | 952×600 px device | Not performed |
 
 ## Delivery
 
 - Branch: `global-alert-content-column-20261218`
 - PR: https://github.com/IsmailAabedah/Quick_Cockpit/pull/157
-- PR head SHA validated: Pending
-- Merge commit SHA: Pending
-- Final main SHA verified: Pending
+- PR head SHA validated: `a783668c240ce52c2334760f5316a720b5ca3561`
+- Merge commit SHA: `5ecca622dc4461d924c30c4f924ee468562da5c1`
+- Final main SHA verified: `5ecca622dc4461d924c30c4f924ee468562da5c1`
+- Debug APK artifact: `17172315712` (37,923,978 bytes; expires 2026-12-31)
+- Unit test reports artifact: `17172315398` (165,012 bytes; expires 2026-12-24)
 
 ## Remaining limitations / follow-up
 
-- Intermediate test compilation exposed a missing `fillMaxHeight` test import; it was added. The existing dial/gear assertions are host-density calibrated, so the new shell-geometry fixture sets `minimumLayoutScale = 1f` while retaining the true measured remaining viewport height.
-- Automated layout bounds are Robolectric evidence, not a substitute for checking the final banner width and nav-rail touch behavior on the 952×600 head unit.
-- Physical-device rendering and interaction remain to be checked.
+- An intermediate test compilation exposed a missing `fillMaxHeight` test import; it was corrected before the successful final CI run. The new shell fixture sets `minimumLayoutScale = 1f` only to preserve the pre-existing host-density dial/gear geometry assertions while still measuring the alert-reduced height.
+- Automated layout bounds are Robolectric evidence, not a substitute for checking the final banner width and nav-rail touch behavior on the physical 952×600 head unit.
+- Physical-device rendering and interaction have not been performed.

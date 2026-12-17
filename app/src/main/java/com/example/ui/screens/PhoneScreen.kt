@@ -41,7 +41,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Apps
+import androidx.compose.material.icons.automirrored.filled.OpenInNew
 import androidx.compose.material.icons.filled.Backspace
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Bluetooth
@@ -193,27 +193,35 @@ fun PhoneScreen(
     val compactViewport = pageHeightDp < 340f
     val alertReducedViewport = pageHeightDp < 320f
     val panelPadding = if (alertReducedViewport) 5.dp else if (compactViewport) 6.dp else 8.dp
+    val panelTopInset = if (compactViewport) 4.dp else 5.dp
+    val dialPanelBottomInset = if (alertReducedViewport) 3.dp else if (compactViewport) 4.dp else 5.dp
     val headerPanelGap = if (alertReducedViewport) 8.dp else if (compactViewport) 9.dp else 10.dp
     val panelHorizontalGap = if (alertReducedViewport) 7.dp else if (compactViewport) 8.dp else 10.dp
-    val dialPanelGap = if (alertReducedViewport) 5.dp else if (compactViewport) 6.dp else 7.dp
-    val dialKeyGap = if (alertReducedViewport) 5.dp else if (compactViewport) 6.dp else 7.dp
+    val dialKeyGap = if (alertReducedViewport) 4.dp else if (compactViewport) 5.dp else 7.dp
     val dialKeyHorizontalGap = if (alertReducedViewport) 7.dp else if (compactViewport) 8.dp else 10.dp
     val callButtonGap = if (alertReducedViewport) 10.dp else if (compactViewport) 12.dp else 14.dp
     val libraryPanelGap = if (alertReducedViewport) 7.dp else if (compactViewport) 8.dp else 9.dp
-    val searchFieldHeight = if (alertReducedViewport) 44.dp else if (compactViewport) 46.dp else 48.dp
+    // Keep the search surface below the stock 56dp field height while preserving a
+    // complete Arabic placeholder line instead of clipping it at 44dp.
+    val searchFieldHeight = if (alertReducedViewport) 50.dp else if (compactViewport) 52.dp else 54.dp
     val numberFieldHeight = when {
-        alertReducedViewport -> 36.dp
-        compactViewport -> 39.dp
+        alertReducedViewport -> 32.dp
+        compactViewport -> 34.dp
         else -> 42.dp
     }
     val dialKeyHeight = when {
-        alertReducedViewport -> 30.dp
-        compactViewport -> 31.dp
+        alertReducedViewport -> 26.dp
+        compactViewport -> 26.dp
         else -> 32.dp
     }
 
-    // Keep the primary and secondary call actions visually distinct but comfortably separated.
-    val callActionHeight = 36.dp
+    // Compact vertical sizing follows the remaining panel height, just as the dashboard
+    // distributes its grid cells; the interactive call actions remain clearly legible.
+    val callActionHeight = when {
+        alertReducedViewport -> 32.dp
+        compactViewport -> 34.dp
+        else -> 36.dp
+    }
 
     Column(
         modifier.fillMaxSize().testTag("phone_screen_content")
@@ -306,7 +314,11 @@ fun PhoneScreen(
                 Spacer(Modifier.weight(1f))
                 // This recovery shortcut remains enabled so a disconnected phone can be reconnected.
                 IconButton(onClick = onOpenFactoryBtSettings, modifier = Modifier.size(if (alertReducedViewport) 34.dp else 38.dp).testTag("phone_bt_settings"), interactionSource = rememberTouchFeedbackInteractionSource()) {
-                    Icon(Icons.Filled.Apps, tr("فتح تطبيق المصنع", "Open factory app", "باز کردن برنامه کارخانه"))
+                    Icon(
+                        Icons.AutoMirrored.Filled.OpenInNew,
+                        tr("فتح تطبيق المصنع", "Open factory app", "باز کردن برنامه کارخانه"),
+                        modifier = Modifier.testTag("phone_factory_app_icon")
+                    )
                 }
                 IconButton(onClick = onLaunchPhoneLink, enabled = phoneConnected && probeSummary.phoneAddressAvailable, modifier = Modifier.size(if (alertReducedViewport) 34.dp else 38.dp).testTag("phone_link_button"), interactionSource = rememberTouchFeedbackInteractionSource()) {
                     Icon(
@@ -332,7 +344,13 @@ fun PhoneScreen(
                     LocalMinimumInteractiveComponentSize provides
                         48.dp
                 ) {
-                Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(dialPanelGap)) {
+                Column(
+                    Modifier.fillMaxSize().padding(
+                        top = panelTopInset,
+                        bottom = dialPanelBottomInset
+                    ).testTag("phone_dialpad_content"),
+                    verticalArrangement = Arrangement.SpaceBetween
+                ) {
                     Row(
                         Modifier.fillMaxWidth().height(numberFieldHeight)
                             .clip(MaterialTheme.shapes.extraSmall)
@@ -514,7 +532,10 @@ fun PhoneScreen(
                 applyProfileMinimumContentPadding = false
             ) {
                 val tabHeight = if (alertReducedViewport) 30.dp else 34.dp
-                Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(libraryPanelGap)) {
+                Column(
+                    Modifier.fillMaxSize().padding(top = panelTopInset),
+                    verticalArrangement = Arrangement.spacedBy(libraryPanelGap)
+                ) {
                     Row(Modifier.fillMaxWidth().testTag("phone_library_tabs_row"), horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) {
                         CockpitFilterChip(
                             label = tr("الأسماء", "Contacts", "مخاطبین"),
@@ -540,13 +561,14 @@ fun PhoneScreen(
                             labelStyle = MaterialTheme.typography.labelMedium,
                             modifier = Modifier.weight(1f).height(tabHeight).testTag("phone_tab_favorites")
                         )
-                        IconButton(
+                        CockpitSecondaryButton(
                             onClick = onRefreshPhoneData,
                             enabled = phoneConnected && probeSummary.phoneAddressAvailable &&
                                 probeSummary.contactsStatus != PhoneDataStatus.LOADING &&
                                 probeSummary.callLogStatus != PhoneDataStatus.LOADING,
                             modifier = Modifier.size(tabHeight).testTag("phone_refresh_data"),
-                        interactionSource = rememberTouchFeedbackInteractionSource()) {
+                            contentPadding = PaddingValues(0.dp)
+                        ) {
                             Icon(
                                 Icons.Filled.Refresh,
                                 contentDescription = tr("تحديث الأسماء والسجل", "Refresh contacts and call history", "به‌روزرسانی مخاطبین و سابقه تماس"),
@@ -621,8 +643,10 @@ fun PhoneScreen(
                                     } else {
                                         tr("بحث في سجل المكالمات", "Search call history", "جست‌وجو در سابقه تماس")
                                     },
-                                    style = MaterialTheme.typography.labelSmall,
-                                    maxLines = 1
+                                    modifier = Modifier.testTag("phone_contacts_search_placeholder"),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    maxLines = 1,
+                                    softWrap = false
                                 )
                             }
                         )

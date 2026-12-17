@@ -296,16 +296,16 @@ class PhoneScreenThemeIntegrationTest {
     @Test
     fun dialAndRedialButtonsStayInsideThePhoneViewportWhenAnAlertBannerIsPresent() {
         palettes.forEach { palette ->
-            listOf(false, true).forEach { activeCall ->
+            listOf(false, true).forEach { phoneConnected ->
                 val settings = LauncherSettings(language = AppLanguage.AR, palette = palette)
                 val probe = PhoneProbeSummary(
-                    phoneConnected = activeCall,
-                    connectionStatus = if (activeCall) {
+                    phoneConnected = phoneConnected,
+                    connectionStatus = if (phoneConnected) {
                         BluetoothConnectionStatus.CONNECTED
                     } else {
                         BluetoothConnectionStatus.DISCONNECTED
                     },
-                    phoneAddressAvailable = activeCall,
+                    phoneAddressAvailable = phoneConnected,
                     contactsStatus = PhoneDataStatus.DISCONNECTED,
                     callLogStatus = PhoneDataStatus.DISCONNECTED
                 )
@@ -339,8 +339,8 @@ class PhoneScreenThemeIntegrationTest {
                                             probeSummary = probe,
                                             favorites = emptyList(),
                                             settings = settings,
-                                            directControlAvailable = activeCall,
-                                            directControlProbeComplete = activeCall,
+                                            directControlAvailable = phoneConnected,
+                                            directControlProbeComplete = phoneConnected,
                                             replaceLeadingPlusWith00 = false,
                                             onPlusModeChange = {},
                                             onOpenFactoryBtSettings = {},
@@ -392,7 +392,7 @@ class PhoneScreenThemeIntegrationTest {
                     val node = composeTestRule.onNodeWithTag(tag)
                     val bounds = node.fetchSemanticsNode().boundsInRoot
                     assertTrue(
-                        "$tag must remain fully visible inside its panel for $palette (activeCall=$activeCall); " +
+                        "$tag must remain fully visible inside its panel for $palette (phoneConnected=$phoneConnected); " +
                             "itemTop=${bounds.top}, itemBottom=${bounds.bottom}, " +
                             "panelTop=$parentTop, panelBottom=$parentBottom, " +
                             "itemHeight=${bounds.height}, " +
@@ -402,7 +402,7 @@ class PhoneScreenThemeIntegrationTest {
                         bounds.top >= parentTop - 1f && bounds.bottom <= parentBottom + 1f
                     )
                     assertTrue(
-                        "$tag must remain inside the alert-reduced phone page for $palette (activeCall=$activeCall)",
+                        "$tag must remain inside the alert-reduced phone page for $palette (phoneConnected=$phoneConnected)",
                         bounds.top >= screenBounds.top - 1f && bounds.bottom <= screenBounds.bottom + 1f
                     )
                     node.assertIsDisplayed()

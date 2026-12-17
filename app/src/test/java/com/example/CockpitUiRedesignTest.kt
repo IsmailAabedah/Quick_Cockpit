@@ -257,25 +257,67 @@ class CockpitUiRedesignTest {
             speedGearBounds.top >= speedGaugeBounds.bottom - 1f &&
                 speedGearBounds.bottom <= speedTileBounds.bottom + 1f
         )
-        val speedHeaderBounds = composeTestRule.onNodeWithTag(
-            "dashboard_speed_section_header",
+        val speedContentBounds = composeTestRule.onNodeWithTag(
+            "dashboard_speed_content_region",
+            useUnmergedTree = true
+        ).fetchSemanticsNode().boundsInRoot
+        val speedTitleBounds = composeTestRule.onNodeWithTag(
+            "dashboard_speed_header_title",
+            useUnmergedTree = true
+        ).fetchSemanticsNode().boundsInRoot
+        val speedBadgeBounds = composeTestRule.onNodeWithTag(
+            "dashboard_speed_header_badge",
+            useUnmergedTree = true
+        ).fetchSemanticsNode().boundsInRoot
+        val speedGearSurfaceBounds = composeTestRule.onNodeWithTag(
+            "dashboard_speed_gear_surface",
             useUnmergedTree = true
         ).fetchSemanticsNode().boundsInRoot
         val dialCanvasBounds = composeTestRule.onNodeWithTag(
             "circular_speedometer_dial_canvas",
             useUnmergedTree = true
         ).fetchSemanticsNode().boundsInRoot
-        val dialRadius = minOf(dialCanvasBounds.width, dialCanvasBounds.height) / 2f
-        val visibleDialTop = dialCanvasBounds.center.y - dialRadius
-        val visibleDialBottom = dialCanvasBounds.center.y + dialRadius
+        val dialDiameter = minOf(dialCanvasBounds.width, dialCanvasBounds.height)
+        val visibleDialLeft = dialCanvasBounds.center.x - dialDiameter / 2f
+        val visibleDialRight = dialCanvasBounds.center.x + dialDiameter / 2f
+        val visibleDialTop = dialCanvasBounds.center.y - dialDiameter / 2f
+        val visibleDialBottom = dialCanvasBounds.center.y + dialDiameter / 2f
         val density = composeTestRule.activity.resources.displayMetrics.density
-        val headerToDialClearanceDp = (visibleDialTop - speedHeaderBounds.bottom) / density
-        val dialToGearClearanceDp = (speedGearBounds.top - visibleDialBottom) / density
+        val expectedDialCenterY = (speedContentBounds.top + speedGearSurfaceBounds.top) / 2f
+
         assertTrue(
-            "The visible dial must be vertically balanced between its section header and gearbox labels; " +
-                "top=$headerToDialClearanceDp dp bottom=$dialToGearClearanceDp dp " +
-                "header=$speedHeaderBounds dial=$dialCanvasBounds gear=$speedGearBounds",
-            kotlin.math.abs(headerToDialClearanceDp - dialToGearClearanceDp) <= 1f
+            "Circular gauge viewport must begin at the header-row top and stop at the gearbox surface top; " +
+                "gauge=$speedGaugeBounds content=$speedContentBounds gearSurface=$speedGearSurfaceBounds",
+            kotlin.math.abs(speedGaugeBounds.top - speedContentBounds.top) <= 1.5f &&
+                kotlin.math.abs(speedGaugeBounds.bottom - speedGearSurfaceBounds.top) <= 1.5f
+        )
+        assertTrue(
+            "The dial must be centred from the header-row top to the gearbox surface top; " +
+                "dial=$dialCanvasBounds content=$speedContentBounds gearSurface=$speedGearSurfaceBounds",
+            kotlin.math.abs(dialCanvasBounds.center.y - expectedDialCenterY) <= 1.5f * density &&
+                visibleDialTop >= speedContentBounds.top - 1f &&
+                visibleDialBottom <= speedGearSurfaceBounds.top + 1f
+        )
+        val dialOverlapsTitle =
+            visibleDialLeft < speedTitleBounds.right &&
+                visibleDialRight > speedTitleBounds.left &&
+                visibleDialTop < speedTitleBounds.bottom &&
+                visibleDialBottom > speedTitleBounds.top
+        val dialOverlapsBadge =
+            visibleDialLeft < speedBadgeBounds.right &&
+                visibleDialRight > speedBadgeBounds.left &&
+                visibleDialTop < speedBadgeBounds.bottom &&
+                visibleDialBottom > speedBadgeBounds.top
+        assertTrue(
+            "The visible circle must remain clear of the measured title and source badge; " +
+                "dial=$dialCanvasBounds title=$speedTitleBounds badge=$speedBadgeBounds",
+            !dialOverlapsTitle && !dialOverlapsBadge
+        )
+        assertTrue(
+            "The gearbox wrapper must remain fully inside the padded speed content.",
+            speedGearSurfaceBounds.top >= speedContentBounds.top &&
+                speedGearSurfaceBounds.bottom <= speedContentBounds.bottom + 1f &&
+                kotlin.math.abs(speedGearSurfaceBounds.height - 32f * density) <= 1.5f * density
         )
         val requiredTags = listOf(
             "dashboard_speed_tile",

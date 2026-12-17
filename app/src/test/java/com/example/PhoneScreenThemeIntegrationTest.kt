@@ -277,12 +277,12 @@ class PhoneScreenThemeIntegrationTest {
         assertTrue("The factory shortcut remains to the left of the status cluster", settingsButton.center.x < battery.center.x)
 
         composeTestRule.onNodeWithTag("phone_contact_name_contact-1").assertIsDisplayed()
-        composeTestRule.onNodeWithTag("phone_contact_number_text_contact-1_0").assertIsDisplayed()
-        composeTestRule.onNodeWithTag("phone_contact_call_contact-1_0").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("phone_contact_number_text_contact-1_0", useUnmergedTree = true).assertIsDisplayed()
+        composeTestRule.onNodeWithTag("phone_contact_call_contact-1_0", useUnmergedTree = true).assertIsDisplayed()
         composeTestRule.onNodeWithTag("phone_contact_favorite_contact-1_0").assertIsDisplayed()
-        val numberText = composeTestRule.onNodeWithTag("phone_contact_number_text_contact-1_0")
+        val numberText = composeTestRule.onNodeWithTag("phone_contact_number_text_contact-1_0", useUnmergedTree = true)
             .fetchSemanticsNode().boundsInRoot
-        val callAction = composeTestRule.onNodeWithTag("phone_contact_call_contact-1_0")
+        val callAction = composeTestRule.onNodeWithTag("phone_contact_call_contact-1_0", useUnmergedTree = true)
             .fetchSemanticsNode().boundsInRoot
         val favoriteAction = composeTestRule.onNodeWithTag("phone_contact_favorite_contact-1_0")
             .fetchSemanticsNode().boundsInRoot

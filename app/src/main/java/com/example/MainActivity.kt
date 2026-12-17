@@ -251,7 +251,6 @@ fun CockpitRoot(viewModel: CockpitViewModel) {
     val radioFavorites by viewModel.radioFavorites.collectAsStateWithLifecycle()
     val phoneFavorites by viewModel.phoneFavorites.collectAsStateWithLifecycle()
     val phonePlusAs00 by viewModel.phonePlusAs00.collectAsStateWithLifecycle()
-    val phoneCallStartedAtElapsedMs by viewModel.phoneCallStartedAtElapsedMs.collectAsStateWithLifecycle()
     val phoneProbeSummary by viewModel.phoneProbeSummary.collectAsStateWithLifecycle()
     val adaptersMap by viewModel.adapters.collectAsStateWithLifecycle()
     val logs by viewModel.logs.collectAsStateWithLifecycle()
@@ -652,16 +651,13 @@ fun CockpitRoot(viewModel: CockpitViewModel) {
                                 )
 
                                 CockpitRoute.PHONE -> PhoneScreen(
-                                    mediaState = mediaState,
                                     probeSummary = phoneProbeSummary,
                                     favorites = phoneFavorites,
                                     settings = settings,
                                     directControlAvailable = mediaState.btControlAvailable,
                                     directControlProbeComplete = mediaState.btControlProbeComplete,
                                     replaceLeadingPlusWith00 = phonePlusAs00,
-                                    callStartedAtElapsedMs = phoneCallStartedAtElapsedMs,
                                     onPlusModeChange = { viewModel.setPhonePlusAs00(it) },
-                                    onOpenFactoryBtDialer = { viewModel.openFactoryBtDialer() },
                                     onOpenFactoryBtSettings = { viewModel.openFactoryBtSettings() },
                                     onLaunchPhoneLink = { viewModel.launchEasyConnected(7) },
                                     onDialNumber = { number, plusAs00 -> viewModel.dialPhoneNumber(number, plusAs00) },

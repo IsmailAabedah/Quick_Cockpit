@@ -116,8 +116,6 @@ class CockpitViewModel(application: Application) : AndroidViewModel(application)
     val phoneFavorites: StateFlow<List<PhoneFavorite>> = _phoneFavorites.asStateFlow()
     private val _phonePlusAs00 = MutableStateFlow(false)
     val phonePlusAs00: StateFlow<Boolean> = _phonePlusAs00.asStateFlow()
-    private val _phoneCallStartedAtElapsedMs = MutableStateFlow<Long?>(null)
-    val phoneCallStartedAtElapsedMs: StateFlow<Long?> = _phoneCallStartedAtElapsedMs.asStateFlow()
     private var nextPhoneFavoriteId = run {
         val lowestExistingId = _phoneFavorites.value.minOfOrNull { it.id }
         if (lowestExistingId == null || lowestExistingId == Long.MIN_VALUE) -1L else lowestExistingId - 1L
@@ -234,23 +232,6 @@ class CockpitViewModel(application: Application) : AndroidViewModel(application)
     }
 
     init {
-        viewModelScope.launch {
-            combine(
-                mediaState,
-                app.phoneIntegrationRepository.probeSummary
-            ) { media, phone ->
-                media.btCallPhase == BtCallPhase.OUTGOING_OR_ACTIVE && phone.phoneConnected
-            }.collect { callActive ->
-                val hasStart = _phoneCallStartedAtElapsedMs.value != null
-                when {
-                    callActive && !hasStart ->
-                        _phoneCallStartedAtElapsedMs.value = SystemClock.elapsedRealtime()
-                    !callActive && hasStart ->
-                        _phoneCallStartedAtElapsedMs.value = null
-                }
-            }
-        }
-
         viewModelScope.launch(Dispatchers.IO) {
             val curBrightness = app.connectivityRepository.readScreenBrightness()
             app.settingsRepository.saveInitialBrightness(curBrightness)

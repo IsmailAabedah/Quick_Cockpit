@@ -69,6 +69,7 @@ import androidx.compose.material3.LocalMinimumInteractiveComponentSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -208,6 +209,9 @@ fun PhoneScreen(
         compactViewport -> 31.dp
         else -> 32.dp
     }
+
+    // Standard call/redial action height; there is no longer an in-launcher active-call toolbar.
+    val callActionHeight = 36.dp
 
     Column(
         modifier.fillMaxSize().testTag("phone_screen_content"),

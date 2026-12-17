@@ -63,8 +63,9 @@ class TripMaintenanceThemeIntegrationTest {
     private fun setFuelHistoryScreenContent(savedRecords: MutableList<com.example.data.FuelLogEntity>) {
         var nextId = 1L
         composeTestRule.activity.setContent {
-            val fuelLogs = androidx.compose.runtime.remember {
-                androidx.compose.runtime.mutableStateListOf<com.example.data.FuelLogEntity>()
+            // Mirror the immutable list snapshots emitted by the repository's StateFlow.
+            val fuelLogsState = androidx.compose.runtime.remember {
+                androidx.compose.runtime.mutableStateOf<List<com.example.data.FuelLogEntity>>(emptyList())
             }
             val settings = LauncherSettings(language = AppLanguage.AR)
             com.example.ui.theme.QuickCockpitTheme(settings = settings) {
@@ -80,7 +81,7 @@ class TripMaintenanceThemeIntegrationTest {
                             liveTrip = com.example.model.LiveTripMetrics(),
                             tripHistory = emptyList(),
                             tpmsHistory = emptyList(),
-                            fuelLogs = fuelLogs,
+                            fuelLogs = fuelLogsState.value,
                             maintenanceItems = emptyList(),
                             maintenanceHistory = emptyList(),
                             notificationsPermissionGranted = true,
@@ -108,11 +109,11 @@ class TripMaintenanceThemeIntegrationTest {
                                     note = note
                                 )
                                 nextId += 1L
-                                fuelLogs.add(record)
+                                fuelLogsState.value = fuelLogsState.value + record
                                 savedRecords.add(record)
                             },
                             onDeleteFuelLog = { id ->
-                                fuelLogs.removeAll { it.id == id }
+                                fuelLogsState.value = fuelLogsState.value.filterNot { it.id == id }
                                 savedRecords.removeAll { it.id == id }
                             },
                             onUpdateMaintenance = {},

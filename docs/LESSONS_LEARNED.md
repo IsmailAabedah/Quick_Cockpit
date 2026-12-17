@@ -124,6 +124,17 @@ This file records verified implementation lessons that should shape future maint
 - The full workflow covers 411 tests, Android Lint, and Debug APK verification. Physical head-unit behavior was not tested as part of this change.
 
 
+
+## 2026-12-17 — Phone page spacing, RTL dial options and alert-responsive sizing
+
+- The page viewport is already shortened when the global alert banner is inserted above it. CockpitPageViewport then applies a height-derived geometry density (minimum 0.88) while counter-scaling fontScale. This second compression can make fixed controls and gaps disproportionately tight relative to readable text. Do not remove or overlay the banner to address the effect.
+- Give the PHONE route a narrowly scoped 0.94 minimum geometry scale. This limits the second-stage geometry reduction while still allowing a measured 6% compact adjustment; keep the shared default (0.88) for all other routes. The route-specific floor must be verified with the banner present and absent, and should not be raised globally.
+- On a compact split-panel screen, use independent responsive spacing tokens for toolbar-to-panel gap, gaps inside each panel, keypad row/column gaps, and Call/Redial separation. Separate the top status card from the weighted panel row with an explicit spacer; do not rely on a tiny generic Arrangement.spacedBy that also affects unrelated child pairs.
+- When moving an RTL action into a row, reason from actual LayoutDirection and child order. In the number-entry row, place BasicTextField, Backspace, then MoreVert: the final MoreVert control is visually left of Delete in Arabic RTL. Test measured centers and same-row vertical bounds, not only tag presence.
+- A compact search field should be constrained by a deliberate fixed responsive height and horizontal inset. Preserve its existing normalized input callback, state owner, locale behavior and test tag; add a tab-row tag so the tab/search gap can be asserted independently.
+- Test both connected/disconnected phone states, alert/banner visible/hidden, and all four theme profiles. Assert actual bounds for the toolbar/panel gap, panel alignment, action order, search inset/height, keypad spacing, call-action gap and containment. Test only the PHONE route density override to ensure the shared viewport's other callers keep their default.
+- The exact PR #153 head 51f5984cabc2577e700ac3a027f2a25f7dcda28e passed 412 tests (0 failures, 0 errors, 0 skipped), Android Lint, Debug APK build, APK verification and artifact upload in workflow run #50035273453. Physical head-unit interaction was not performed.
+
 ## 2026-12-17 — Phone header duplication, external call UI and RTL contact alignment
 
 - Two header shortcuts entered the factory Bluetooth app through different factory actions, but the owner observed the same factory window from both. Keep one recovery entry point: the Bluetooth settings action is still useful while disconnected, whereas the duplicate factory-dialer shortcut added no separate usable destination. Do not remove the underlying factory launch/recovery APIs when only the duplicate UI affordance is being removed.

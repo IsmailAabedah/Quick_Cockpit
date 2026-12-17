@@ -1,6 +1,6 @@
 # Quick Cockpit — Project Map
 
-_Baseline source inspected from main at commit 326326de4d555f6a731e3221b0e70c505b884cdc (2026-12-17), after Arabic/Persian input-normalization PR #150 was merged. This is an orientation map, not a substitute for inspecting current source._
+_Baseline source inspected from main at commit 2685c46aecd82bfaebe6c0f7bf02488d5aca1e32 after phone-page layout PR #153 was merged (2026-12-17). This is an orientation map, not a substitute for inspecting current source._
 
 ## 1. Product and runtime profile
 
@@ -165,6 +165,17 @@ CanRepository + LogicRepository + McuRepository + SystemStateRepository
 - When connected, the header groups the connection label, signal indicator, a thin separator, and battery indicator. Signal/battery values remain sourced from `PhoneProbeSummary`; the separator appears only when both readings exist.
 - The factory phone application owns its foreground call UI. The launcher no longer renders a second active-call control bar or maintains a call-start timer solely for that bar. Keep the normal dial/advanced command callbacks, serial command pacing, call safeguards, and floating-return visibility policy unchanged.
 - In contact rows, the contact name remains above the phone number. The number is right-aligned with `TextAlign.End`; the call hit area and separate favorite action remain in their established left-side positions in Arabic RTL. When testing icon/text descendants inside a clickable Compose parent, use the unmerged semantics tree for child-specific tags; the merged tree exposes the parent action instead.
+
+#### Phone page layout and compact viewport
+
+- The phone page starts with a dedicated status/shortcut card, followed by a responsive gap before the two weighted content panels. The toolbar-to-panels gap is 8/9/10 dp for alert-reduced/compact/regular phone viewports; the panels retain a separate horizontal gap.
+- The dial options MoreVert menu is in the number-entry row, visually immediately to the left of Backspace/Delete in Arabic RTL. Its menu actions and callbacks are the existing ones; there is no extra options-only row above the number field.
+- The Contacts/History/Favorites tab row and the library body use their own vertical spacing. The search field is inset horizontally by 5 dp and uses a 44/46/48 dp responsive height; preserve the existing normalized input callback, tab-specific state and search semantics.
+- Keypad rows/columns and the Call/Redial controls use independent responsive gaps. Keep their original touch targets and callbacks; improve visual separation through spacing rather than shrinking the actions.
+- The factory-app shortcut still uses the phone_bt_settings tag and openFactoryBtSettings() callback, but its glyph/description now indicate opening the factory app rather than toggling Bluetooth. Phone Link remains the ScreenShare action using launchEasyConnected(7).
+- Alert-driven compression: the global alert banner remains between TopStatusStrip and the weighted page viewport and continues to consume real height. CockpitPageViewport normally derives geometry scale from measured height ((heightDp / 340).coerceIn(0.88, 1.0)) and counter-scales font size. The PHONE route sets a 0.94 minimum geometry scale so the already-shortened page is not compressed again as aggressively as 0.88; the default remains 0.88 for every other route. The 0.94 floor is route-specific and must not be generalized without validating the other screens.
+- PhoneScreenThemeIntegrationTest.phoneLayoutKeepsIntentionalSpacingAndFitsWithAndWithoutGlobalAlertBanner checks the actual measured bounds of the toolbar, panels, number row, advanced menu, search field and keypad in all four design profiles, connected/disconnected states, and banner-visible/hidden states. This is a geometry regression test, not a claim of physical head-unit validation.
+
 
 ### Floating return button and external-window recovery
 

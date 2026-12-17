@@ -336,19 +336,14 @@ class PhoneScreenThemeIntegrationTest {
                                     ) {
                                         Spacer(Modifier.width(54.dp).fillMaxHeight())
                                         PhoneScreen(
-                                            mediaState = if (activeCall) {
-                                                MediaState(btCallPhase = BtCallPhase.OUTGOING_OR_ACTIVE)
-                                            } else {
-                                                MediaState()
-                                            },
                                             probeSummary = probe,
                                             favorites = emptyList(),
                                             settings = settings,
                                             directControlAvailable = activeCall,
                                             directControlProbeComplete = activeCall,
                                             replaceLeadingPlusWith00 = false,
-                                                        onPlusModeChange = {},
-                                                        onOpenFactoryBtSettings = {},
+                                            onPlusModeChange = {},
+                                            onOpenFactoryBtSettings = {},
                                             onLaunchPhoneLink = {},
                                             onDialNumber = { _, _ -> },
                                             onCallCommand = {},

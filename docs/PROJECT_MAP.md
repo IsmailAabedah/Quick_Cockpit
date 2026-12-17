@@ -159,6 +159,13 @@ CanRepository + LogicRepository + McuRepository + SystemStateRepository
 
 `MediaSourceCoordinator` joins USB, Bluetooth and Radio repositories with the existing Logic/MCU/SystemState integrations. Phone integration and connection state have their own repository/policy paths. Existing factory-app launches, source-selection logic, command pacing, call safeguards and vehicle-motion gating must be traced before changes.
 
+- `MainActivity.CockpitRoot` composes `PhoneScreen` with `phoneProbeSummary`, persisted favorites and ViewModel callbacks. `PhoneScreen` owns the dial pad and the Contacts / History / Favorites library.
+- The phone header has one factory Bluetooth recovery shortcut, tagged `phone_bt_settings`, wired to `CockpitViewModel.openFactoryBtSettings()`. It stays enabled while disconnected so the user can reopen the factory Bluetooth surface and reconnect. Do not reintroduce the duplicate factory-dialer button on this header.
+- The Phone Link action is `phone_link_button`, wired to `launchEasyConnected(7)`. Its `ScreenShare` glyph is a presentation cue; preserve the established EasyConnected launch path.
+- When connected, the header groups the connection label, signal indicator, a thin separator, and battery indicator. Signal/battery values remain sourced from `PhoneProbeSummary`; the separator appears only when both readings exist.
+- The factory phone application owns its foreground call UI. The launcher no longer renders a second active-call control bar or maintains a call-start timer solely for that bar. Keep the normal dial/advanced command callbacks, serial command pacing, call safeguards, and floating-return visibility policy unchanged.
+- In contact rows, the contact name remains above the phone number. The number is right-aligned with `TextAlign.End`; the call hit area and separate favorite action remain in their established left-side positions in Arabic RTL. When testing icon/text descendants inside a clickable Compose parent, use the unmerged semantics tree for child-specific tags; the merged tree exposes the parent action instead.
+
 ### Floating return button and external-window recovery
 
 - `FloatingReturnController` owns visibility policy. The overlay is suppressed while the launcher is foreground, in reverse, during a known active call, and during the reverse-exit grace interval. Preserve these safety conditions.

@@ -183,3 +183,11 @@ This file records verified implementation lessons that should shape future maint
 - Scope the custom subcomposition to `GaugeStyle.CIRCULAR` only. Preserve the existing non-circular Column, spacing, padding, gauge, gearbox and `touchFeedbackClickable` callback path unchanged.
 - Regression checks assert the visible circular dial bounds, not only its wide layout rectangle; compare the circle against both actual header item bounds and the gearbox surface. Cover all four visual profiles, Arabic/Persian/English placement, a narrow stacked fallback, an alert-reduced viewport, and unchanged non-circular styles. Use the density actually installed by the test fixture.
 - Physical device rendering remains a separate acceptance check; a passing Compose/Robolectric suite cannot establish the final appearance on the 952×600 head unit.
+
+
+## 2026-12-18 — Keep the global alert banner inside the route-content column
+
+- The former root `Column` placed the full-width alert banner above the page viewport. Because the navigation rail and route screen shared that viewport in a `Row`, the banner crossed the rail's horizontal area and its height reduced the shared viewport, compressing the rail as well as the page.
+- Keep a full-height measured page shell beside the existing rail. Measure the shell after the top status strip, provide its metrics to the rail without applying the route's compact density, and place the alert at the top of the route-content `Column`. A nested measured `CockpitPageViewport` below the banner then consumes only route height.
+- Do not use a guessed width, fixed x-offset or hardcoded rail width. Derive the banner width from the actual weighted route-content column. Preserve the old route width metrics when a nested viewport becomes horizontally narrower by passing the measured full-shell width as its metrics width override. Keep the banner on the pre-existing root metrics so its visual treatment does not change.
+- Regression tests should use RTL explicitly and compare banner, route-column, rail and shell bounds. Toggle the banner off and prove the rail bounds remain stable while the route viewport regains the reserved height. Cover compact head-unit geometry and keep physical-device validation separate from Robolectric evidence.

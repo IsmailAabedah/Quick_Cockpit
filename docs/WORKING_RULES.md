@@ -16,10 +16,11 @@ These rules capture the project owner's standing constraints and the agreed impl
 
 ### Global alert banner and screen geometry
 
-- The global vehicle-alert banner is part of the normal `CockpitRoot` vertical layout, after `TopStatusStrip` and before the weighted `CockpitPageViewport`.
-- It appears when active alerts exist and consumes real vertical space. The page height is the remaining measured space, not the full screen height.
-- Never overlap, hide, clip, remove, duplicate or cover the banner to make another component fit. Preserve its insertion point, click-through to the notification center, count/severity semantics and active-alert source unless the user explicitly asks to change alert behavior.
-- Every dashboard/page sizing change must reason about both banner-visible and banner-hidden states. Use the existing viewport metrics rather than fixed offsets based on an assumed banner state.
+- The global vehicle-alert banner is part of the normal `CockpitRoot` page shell, below `TopStatusStrip` and at the top of the route-content column beside the full-height `CockpitNavRail`.
+- Its width is limited to the route-content column; in the Arabic RTL layout it begins immediately to the left of the right-hand navigation rail and never spans over or reduces the rail's touch targets.
+- When active, it consumes real vertical space from the route-content viewport only. Keep a nested `CockpitPageViewport` below it so route metrics and responsive geometry still use the actual remaining height; the navigation rail remains at the full page-shell height and shell metrics.
+- Never overlap, hide, clip, remove, duplicate or cover the banner. Preserve its click-through to the notification center, count/severity semantics and active-alert source unless the user explicitly asks to change alert behavior.
+- Every dashboard/page sizing change must reason about both banner-visible and banner-hidden states. Use measured parent/child constraints and the established viewport metrics, never a fixed horizontal offset or an assumed banner state.
 - Do not change the top strip's action order, meaning, callbacks or position as a side effect of another feature.
 
 ### Transient operation feedback

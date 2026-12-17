@@ -4,18 +4,24 @@ import android.os.Looper
 import com.example.CockpitRoute
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.assertCountEquals
@@ -40,6 +46,7 @@ import com.example.model.GaugeStyle
 import com.example.model.LauncherSettings
 import com.example.model.VehicleState
 import com.example.ui.components.CockpitViewportMetrics
+import com.example.ui.components.CockpitPageViewport
 import com.example.ui.components.CockpitNavRail
 import com.example.ui.components.LocalCockpitMetrics
 import com.example.ui.components.VehicleAlertCenterHost
@@ -151,67 +158,95 @@ class CockpitUiRedesignTest {
             triggeredAtMs = 10L
         )
 
+        val alertState = mutableStateOf(listOf(activeAlert))
         composeTestRule.activity.setContent {
             MaterialTheme {
                 CompositionLocalProvider(
-                    LocalCockpitMetrics provides CockpitViewportMetrics(widthDp = 634f, heightDp = 400f)
+                    LocalCockpitMetrics provides CockpitViewportMetrics(widthDp = 634f, heightDp = 400f),
+                    LocalLayoutDirection provides LayoutDirection.Rtl
                 ) {
-                    // Constrain the test root to the actual 952x600 hdpi head-unit viewport
-                    // converted to dp. This makes the alert banner consume real screen space.
+                    // Constrain the fixture to the head unit's 952x600 px / 634x400 dp viewport.
                     Box(modifier = Modifier.size(width = 634.dp, height = 400.dp)) {
-                    Column(
-                        modifier = Modifier.fillMaxSize().padding(horizontal = 6.dp, vertical = 4.dp),
-                        verticalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        // Match the fixed top status strip area used by the real root layout.
-                        Box(Modifier.fillMaxWidth().height(44.dp))
-                        VehicleAlertCenterHost(
-                            activeAlerts = listOf(activeAlert),
-                            vehicleState = VehicleState(),
-                            settings = LauncherSettings(language = AppLanguage.AR),
-                            strings = LocalizedStrings.get(AppLanguage.AR),
-                            onOpenNotificationCenter = {}
-                        )
-                        Row(
-                            modifier = Modifier.weight(1f).fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        Column(
+                            modifier = Modifier.fillMaxSize().padding(horizontal = 6.dp, vertical = 4.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
-                            CockpitNavRail(
-                                currentRoute = CockpitRoute.DASHBOARD,
-                                strings = LocalizedStrings.get(AppLanguage.AR),
-                                onNavigate = {}
-                            )
-                            Box(modifier = Modifier.weight(1f).fillMaxSize()) {
-                            DashboardScreen(
-                                vehicleState = VehicleState(),
-                                mediaState = com.example.model.MediaState(),
-                                liveTrip = com.example.model.LiveTripMetrics(),
-                                settings = LauncherSettings(
-                                    layout = DashboardLayoutType.LUXURY_COCKPIT,
-                                    gaugeStyle = GaugeStyle.CIRCULAR,
-                                    homeCustomLayoutEnabled = false,
-                                    showVehicleGraphic = true,
-                                    showMediaCard = true,
-                                    showTripCard = true,
-                                    homeShowNavShortcut = true
-                                ),
-                                previewLayout = null,
-                                strings = LocalizedStrings.get(AppLanguage.AR),
-                                loadAppIcon = { _, _ -> null },
-                                onApplyPreview = {},
-                                onCancelPreview = {},
-                                onSelectMediaSource = {},
-                                onPlayPause = {},
-                                onNext = {},
-                                onPrev = {},
-                                onOpenFactoryMedia = {},
-                                onLaunchNav = {},
-                                onLaunchPhoneLink = {},
-                                onNavigate = {}
-                            )
+                            Box(Modifier.fillMaxWidth().height(44.dp))
+
+                            BoxWithConstraints(
+                                modifier = Modifier.weight(1f).fillMaxWidth().testTag("alert_page_shell")
+                            ) {
+                                val rootMetrics = LocalCockpitMetrics.current
+                                val pageShellMetrics = CockpitViewportMetrics(
+                                    widthDp = maxWidth.value,
+                                    heightDp = maxHeight.value
+                                )
+                                CompositionLocalProvider(LocalCockpitMetrics provides pageShellMetrics) {
+                                    Row(
+                                        modifier = Modifier.fillMaxSize(),
+                                        horizontalArrangement = Arrangement.spacedBy(pageShellMetrics.sectionGap)
+                                    ) {
+                                        CockpitNavRail(
+                                            currentRoute = CockpitRoute.DASHBOARD,
+                                            strings = LocalizedStrings.get(AppLanguage.AR),
+                                            onNavigate = {},
+                                            modifier = Modifier.testTag("alert_nav_rail")
+                                        )
+                                        Column(
+                                            modifier = Modifier.weight(1f).fillMaxHeight()
+                                                .testTag("alert_content_column"),
+                                            verticalArrangement = Arrangement.spacedBy(rootMetrics.sectionGap)
+                                        ) {
+                                            if (alertState.value.isNotEmpty()) {
+                                                CompositionLocalProvider(LocalCockpitMetrics provides rootMetrics) {
+                                                    VehicleAlertCenterHost(
+                                                        activeAlerts = alertState.value,
+                                                        vehicleState = VehicleState(),
+                                                        settings = LauncherSettings(language = AppLanguage.AR),
+                                                        strings = LocalizedStrings.get(AppLanguage.AR),
+                                                        onOpenNotificationCenter = {}
+                                                    )
+                                                }
+                                            }
+                                            CockpitPageViewport(
+                                                modifier = Modifier.weight(1f).fillMaxWidth()
+                                                    .testTag("alert_route_viewport"),
+                                                minimumLayoutScale = 1f,
+                                                widthMetricsOverrideDp = pageShellMetrics.widthDp
+                                            ) {
+                                                DashboardScreen(
+                                                    vehicleState = VehicleState(),
+                                                    mediaState = com.example.model.MediaState(),
+                                                    liveTrip = com.example.model.LiveTripMetrics(),
+                                                    settings = LauncherSettings(
+                                                        layout = DashboardLayoutType.LUXURY_COCKPIT,
+                                                        gaugeStyle = GaugeStyle.CIRCULAR,
+                                                        homeCustomLayoutEnabled = false,
+                                                        showVehicleGraphic = true,
+                                                        showMediaCard = true,
+                                                        showTripCard = true,
+                                                        homeShowNavShortcut = true
+                                                    ),
+                                                    previewLayout = null,
+                                                    strings = LocalizedStrings.get(AppLanguage.AR),
+                                                    loadAppIcon = { _, _ -> null },
+                                                    onApplyPreview = {},
+                                                    onCancelPreview = {},
+                                                    onSelectMediaSource = {},
+                                                    onPlayPause = {},
+                                                    onNext = {},
+                                                    onPrev = {},
+                                                    onOpenFactoryMedia = {},
+                                                    onLaunchNav = {},
+                                                    onLaunchPhoneLink = {},
+                                                    onNavigate = {}
+                                                    )
+                                            }
+                                        }
+                                    }
+                                }
                             }
                         }
-                    }
                     }
                 }
             }
@@ -345,6 +380,49 @@ class CockpitUiRedesignTest {
                     itemBounds.bottom <= containerBounds.bottom + 1f
             )
         }
+
+        val shellBounds = composeTestRule.onNodeWithTag("alert_page_shell")
+            .fetchSemanticsNode().boundsInRoot
+        val contentColumnBounds = composeTestRule.onNodeWithTag("alert_content_column")
+            .fetchSemanticsNode().boundsInRoot
+        val railBoundsBeforeClear = composeTestRule.onNodeWithTag("alert_nav_rail")
+            .fetchSemanticsNode().boundsInRoot
+        val routeBoundsBeforeClear = composeTestRule.onNodeWithTag("alert_route_viewport")
+            .fetchSemanticsNode().boundsInRoot
+        assertTrue(
+            "The alert banner must fill the route-content column without crossing over the RTL navigation rail; " +
+                "banner=$bannerBounds content=$contentColumnBounds rail=$railBoundsBeforeClear",
+            kotlin.math.abs(bannerBounds.left - contentColumnBounds.left) <= 1f &&
+                kotlin.math.abs(bannerBounds.right - contentColumnBounds.right) <= 1f &&
+                bannerBounds.right < railBoundsBeforeClear.left
+        )
+        assertTrue(
+            "The navigation rail must retain the full page-shell height while the alert is visible; " +
+                "shell=$shellBounds rail=$railBoundsBeforeClear",
+            railBoundsBeforeClear.top <= shellBounds.top + 1f &&
+                railBoundsBeforeClear.bottom >= shellBounds.bottom - 1f
+        )
+
+        composeTestRule.runOnUiThread { alertState.value = emptyList() }
+        composeTestRule.waitForIdle()
+        composeTestRule.onAllNodesWithTag("vehicle_alert_global_banner").assertCountEquals(0)
+        val railBoundsAfterClear = composeTestRule.onNodeWithTag("alert_nav_rail")
+            .fetchSemanticsNode().boundsInRoot
+        val routeBoundsAfterClear = composeTestRule.onNodeWithTag("alert_route_viewport")
+            .fetchSemanticsNode().boundsInRoot
+        assertTrue(
+            "Clearing an alert must not resize or shift the navigation rail; before=$railBoundsBeforeClear after=$railBoundsAfterClear",
+            kotlin.math.abs(railBoundsBeforeClear.left - railBoundsAfterClear.left) <= 1f &&
+                kotlin.math.abs(railBoundsBeforeClear.top - railBoundsAfterClear.top) <= 1f &&
+                kotlin.math.abs(railBoundsBeforeClear.right - railBoundsAfterClear.right) <= 1f &&
+                kotlin.math.abs(railBoundsBeforeClear.bottom - railBoundsAfterClear.bottom) <= 1f
+        )
+        assertTrue(
+            "Clearing the banner must return the reserved height to the route viewport; " +
+                "before=$routeBoundsBeforeClear after=$routeBoundsAfterClear",
+            routeBoundsAfterClear.height > routeBoundsBeforeClear.height + 1f &&
+                routeBoundsAfterClear.top < routeBoundsBeforeClear.top
+        )
     }
 
     @Test

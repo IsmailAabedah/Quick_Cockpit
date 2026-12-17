@@ -41,6 +41,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Apps
 import androidx.compose.material.icons.filled.Backspace
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Bluetooth
@@ -191,14 +192,15 @@ fun PhoneScreen(
     val pageHeightDp = LocalCockpitMetrics.current.heightDp
     val compactViewport = pageHeightDp < 340f
     val alertReducedViewport = pageHeightDp < 320f
-    val screenGap = if (alertReducedViewport) 3.dp else if (compactViewport) 4.dp else 6.dp
     val panelPadding = if (alertReducedViewport) 5.dp else if (compactViewport) 6.dp else 8.dp
-    val panelGap = if (alertReducedViewport) 3.dp else if (compactViewport) 4.dp else 5.dp
-    val dialHeaderHeight = when {
-        alertReducedViewport -> 22.dp
-        compactViewport -> 24.dp
-        else -> 26.dp
-    }
+    val headerPanelGap = if (alertReducedViewport) 8.dp else if (compactViewport) 9.dp else 10.dp
+    val panelHorizontalGap = if (alertReducedViewport) 7.dp else if (compactViewport) 8.dp else 10.dp
+    val dialPanelGap = if (alertReducedViewport) 5.dp else if (compactViewport) 6.dp else 7.dp
+    val dialKeyGap = if (alertReducedViewport) 5.dp else if (compactViewport) 6.dp else 7.dp
+    val dialKeyHorizontalGap = if (alertReducedViewport) 7.dp else if (compactViewport) 8.dp else 10.dp
+    val callButtonGap = if (alertReducedViewport) 10.dp else if (compactViewport) 12.dp else 14.dp
+    val libraryPanelGap = if (alertReducedViewport) 7.dp else if (compactViewport) 8.dp else 9.dp
+    val searchFieldHeight = if (alertReducedViewport) 44.dp else if (compactViewport) 46.dp else 48.dp
     val numberFieldHeight = when {
         alertReducedViewport -> 36.dp
         compactViewport -> 39.dp
@@ -210,15 +212,14 @@ fun PhoneScreen(
         else -> 32.dp
     }
 
-    // Standard call/redial action height; there is no longer an in-launcher active-call toolbar.
+    // Keep the primary and secondary call actions visually distinct but comfortably separated.
     val callActionHeight = 36.dp
 
     Column(
-        modifier.fillMaxSize().testTag("phone_screen_content"),
-        verticalArrangement = Arrangement.spacedBy(screenGap)
+        modifier.fillMaxSize().testTag("phone_screen_content")
     ) {
         CockpitGlassCard(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier.fillMaxWidth().testTag("phone_toolbar_panel"),
             contentPadding = 0.dp,
             applyProfileMinimumContentPadding = false
         ) {
@@ -305,7 +306,7 @@ fun PhoneScreen(
                 Spacer(Modifier.weight(1f))
                 // This recovery shortcut remains enabled so a disconnected phone can be reconnected.
                 IconButton(onClick = onOpenFactoryBtSettings, modifier = Modifier.size(if (alertReducedViewport) 34.dp else 38.dp).testTag("phone_bt_settings"), interactionSource = rememberTouchFeedbackInteractionSource()) {
-                    Icon(Icons.Filled.Bluetooth, tr("إعدادات البلوتوث", "Bluetooth settings", "تنظیمات بلوتوث"))
+                    Icon(Icons.Filled.Apps, tr("فتح تطبيق المصنع", "Open factory app", "باز کردن برنامه کارخانه"))
                 }
                 IconButton(onClick = onLaunchPhoneLink, enabled = phoneConnected && probeSummary.phoneAddressAvailable, modifier = Modifier.size(if (alertReducedViewport) 34.dp else 38.dp).testTag("phone_link_button"), interactionSource = rememberTouchFeedbackInteractionSource()) {
                     Icon(
@@ -316,7 +317,12 @@ fun PhoneScreen(
             }
         }
 
-        Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(if (alertReducedViewport) 5.dp else 7.dp)) {
+        Spacer(Modifier.height(headerPanelGap))
+
+        Row(
+            Modifier.weight(1f).fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(panelHorizontalGap)
+        ) {
             CockpitGlassCard(
                 modifier = Modifier.weight(1.02f).fillMaxHeight().testTag("phone_dialpad_panel"),
                 contentPadding = panelPadding,
@@ -326,16 +332,50 @@ fun PhoneScreen(
                     LocalMinimumInteractiveComponentSize provides
                         48.dp
                 ) {
-                Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(panelGap)) {
+                Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(dialPanelGap)) {
                     Row(
-                        Modifier.fillMaxWidth().height(dialHeaderHeight),
+                        Modifier.fillMaxWidth().height(numberFieldHeight)
+                            .clip(MaterialTheme.shapes.extraSmall)
+                            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.58f))
+                            .padding(start = 9.dp, end = 7.dp)
+                            .testTag("phone_number_entry_row"),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Spacer(Modifier.weight(1f))
+                        BasicTextField(
+                            value = dialNumber,
+                            onValueChange = {},
+                            readOnly = true,
+                            singleLine = true,
+                            textStyle = MaterialTheme.typography.titleMedium.copy(
+                                color = MaterialTheme.colorScheme.onSurface,
+                                textAlign = TextAlign.Center,
+                                textDirection = TextDirection.Ltr
+                            ),
+                            modifier = Modifier.weight(1f).testTag("phone_number_display"),
+                            decorationBox = { inner ->
+                                Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                                    if (dialNumber.isEmpty()) {
+                                        Text(
+                                            tr("أدخل الرقم", "Enter number", "شماره را وارد کنید"),
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            style = MaterialTheme.typography.bodyMedium
+                                        )
+                                    }
+                                    inner()
+                                }
+                            }
+                        )
+                        IconButton(
+                            onClick = { dialNumber = dialNumber.dropLast(1) },
+                            enabled = canControl && dialNumber.isNotEmpty(),
+                            modifier = Modifier.size(32.dp).testTag("phone_backspace_button"),
+                        interactionSource = rememberTouchFeedbackInteractionSource()) {
+                            Icon(Icons.Filled.Backspace, contentDescription = tr("حذف", "Delete", "حذف"), modifier = Modifier.size(17.dp))
+                        }
                         Box {
                             IconButton(
                                 onClick = { dialOptionsExpanded = true },
-                                modifier = Modifier.size(27.dp).testTag("phone_dial_options_button"),
+                                modifier = Modifier.size(32.dp).testTag("phone_dial_options_button"),
                             interactionSource = rememberTouchFeedbackInteractionSource()) {
                                 Icon(Icons.Filled.MoreVert, tr("خيارات الاتصال", "Dial options", "گزینه‌های شماره‌گیری"), modifier = Modifier.size(18.dp))
                             }
@@ -422,49 +462,10 @@ fun PhoneScreen(
                             }
                         }
                     }
-                    Row(
-                        Modifier.fillMaxWidth().height(numberFieldHeight)
-                            .clip(MaterialTheme.shapes.extraSmall)
-                            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.58f))
-                            .padding(start = 9.dp, end = 3.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        BasicTextField(
-                            value = dialNumber,
-                            onValueChange = {},
-                            readOnly = true,
-                            singleLine = true,
-                            textStyle = MaterialTheme.typography.titleMedium.copy(
-                                color = MaterialTheme.colorScheme.onSurface,
-                                textAlign = TextAlign.Center,
-                                textDirection = TextDirection.Ltr
-                            ),
-                            modifier = Modifier.weight(1f).testTag("phone_number_display"),
-                            decorationBox = { inner ->
-                                Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-                                    if (dialNumber.isEmpty()) {
-                                        Text(
-                                            tr("أدخل الرقم", "Enter number", "شماره را وارد کنید"),
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                            style = MaterialTheme.typography.bodyMedium
-                                        )
-                                    }
-                                    inner()
-                                }
-                            }
-                        )
-                        IconButton(
-                            onClick = { dialNumber = dialNumber.dropLast(1) },
-                            enabled = canControl && dialNumber.isNotEmpty(),
-                            modifier = Modifier.size(32.dp).testTag("phone_backspace_button"),
-                        interactionSource = rememberTouchFeedbackInteractionSource()) {
-                            Icon(Icons.Filled.Backspace, contentDescription = tr("حذف", "Delete", "حذف"), modifier = Modifier.size(17.dp))
-                        }
-                    }
                     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
-                        Column(verticalArrangement = Arrangement.spacedBy(panelGap)) {
+                        Column(verticalArrangement = Arrangement.spacedBy(dialKeyGap)) {
                             PHONE_DIAL_PAD_ROWS.forEachIndexed { rowIndex, row ->
-                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(if (alertReducedViewport) 5.dp else 7.dp)) {
+                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(dialKeyHorizontalGap)) {
                                     row.forEachIndexed { columnIndex, key ->
                                         OutlinedButton(
                                             onClick = {
@@ -481,7 +482,7 @@ fun PhoneScreen(
                             }
                         }
                     }
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(if (alertReducedViewport) 6.dp else 8.dp)) {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(callButtonGap)) {
                         val semantic = LocalCockpitSemanticColors.current
                         CockpitPrimaryButton(
                             text = tr("اتصال", "Call", "تماس"),
@@ -513,8 +514,8 @@ fun PhoneScreen(
                 applyProfileMinimumContentPadding = false
             ) {
                 val tabHeight = if (alertReducedViewport) 30.dp else 34.dp
-                Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(panelGap)) {
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(libraryPanelGap)) {
+                    Row(Modifier.fillMaxWidth().testTag("phone_library_tabs_row"), horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) {
                         CockpitFilterChip(
                             label = tr("الأسماء", "Contacts", "مخاطبین"),
                             selected = tab == PhoneLibraryTab.CONTACTS,
@@ -603,10 +604,14 @@ fun PhoneScreen(
                             NumeralFormatter.normalizedInputCallback { value ->
                                 if (tab == PhoneLibraryTab.CONTACTS) contactsQuery = value else historyQuery = value
                             },
-                            modifier = Modifier.fillMaxWidth().heightIn(min = if (alertReducedViewport) 48.dp else 56.dp).testTag(
-                                if (tab == PhoneLibraryTab.CONTACTS) "phone_contacts_search" else "phone_history_search"
-                            ),
+                            modifier = Modifier.fillMaxWidth()
+                                .padding(horizontal = 5.dp)
+                                .height(searchFieldHeight)
+                                .testTag(
+                                    if (tab == PhoneLibraryTab.CONTACTS) "phone_contacts_search" else "phone_history_search"
+                                ),
                             singleLine = true,
+                            shape = MaterialTheme.shapes.small,
                             textStyle = MaterialTheme.typography.bodySmall,
                             leadingIcon = { Icon(Icons.Filled.Search, null, Modifier.size(17.dp)) },
                             placeholder = {

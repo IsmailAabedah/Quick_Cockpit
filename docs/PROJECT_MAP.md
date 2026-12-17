@@ -100,6 +100,14 @@ The current `MainActivity.CockpitRoot` route switch composes these screens:
 | `NOTIFICATION_CENTER` | `NotificationCenterScreen` |
 
 The dashboard route is further divided in `DashboardScreen.kt`; it selects one of six dashboard layout presets and delegates the active home composition to `PremiumHomeDashboard`. The six presets are preferences, not six design themes.
+### Speed tile and circular gauge layout
+
+- `SpeedHomeTile` owns the speed card. `SEGMENTED`, `DIGITAL` and `MINIMALIST` keep the established `CockpitSectionHeader` → weighted `AdaptiveSpeedometer` → `GearSelectorStrip` Column.
+- `CIRCULAR` alone uses a weighted measured layout: title and source badge are measured independently in opposing header positions, and the centre-lane width is based on the wider measured item plus a safe gap on both sides.
+- In centre-lane mode, the circular gauge viewport begins at the **top of the header row** (inside the card's real content padding) and ends at the top of the fixed gearbox surface. The circle uses the empty middle between the two header items without using the card's outer padding.
+- If the measured horizontal centre lane is too narrow, the circular gauge stacks below the complete header. Both modes use live card constraints; they do not assume the global alert banner is absent. A compact tile can reduce the fixed gearbox slot to preserve header-to-gear separation.
+- Geometry checks measure the actual title, badge, circular dial canvas, content viewport and gearbox wrapper in RTL/LTR, across four profiles, with an alert-reduced viewport and narrow/short fixtures. Automated tests do not replace physical head-unit validation.
+
 
 ## 5. Source tree by responsibility
 

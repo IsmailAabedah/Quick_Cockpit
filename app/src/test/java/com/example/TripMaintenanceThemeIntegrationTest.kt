@@ -58,10 +58,14 @@ class TripMaintenanceThemeIntegrationTest {
         "trip_tpms_history_card"
     )
 
-    private fun nextFuelTestOdometer(viewModel: CockpitViewModel): String =
-        ((viewModel.fuelLogs.value.maxOfOrNull { it.odometerKm } ?: 0.0) + 10.0)
+    private fun nextFuelTestOdometer(viewModel: CockpitViewModel): String {
+        val latestFuelOdometer = viewModel.fuelLogs.value.maxOfOrNull { it.odometerKm } ?: 0.0
+        val currentVehicleOdometer = com.example.data.MaintenanceSchedulePolicy
+            .resolveCurrentOdometerKm(viewModel.vehicleState.value, viewModel.settings.value) ?: 0.0
+        return (maxOf(latestFuelOdometer, currentVehicleOdometer) + 10.0)
             .toLong()
             .toString()
+    }
 
     private fun toArabicIndicDigits(value: String): String =
         value.map { digit ->
@@ -157,8 +161,10 @@ class TripMaintenanceThemeIntegrationTest {
         composeTestRule.onNodeWithTag("fuel_entry_full_tank").assertIsDisplayed().performClick()
         composeTestRule.onNodeWithTag("fuel_entry_liters").performTextInput("35")
         val fullOdometer = nextFuelTestOdometer(viewModel)
-        composeTestRule.onNodeWithTag("fuel_entry_odometer").performTextClearance()
-        composeTestRule.onNodeWithTag("fuel_entry_odometer").performTextInput(fullOdometer)
+        val fullOdometerField = composeTestRule.onNodeWithTag("fuel_entry_odometer")
+        fullOdometerField.performTextClearance()
+        fullOdometerField.performTextInput(fullOdometer)
+        fullOdometerField.assertTextContains(fullOdometer)
 
         val previousMaxId = viewModel.fuelLogs.value.maxOfOrNull { it.id } ?: 0L
         composeTestRule.onNodeWithTag("save_fuel_log_btn").assertIsDisplayed().performClick()

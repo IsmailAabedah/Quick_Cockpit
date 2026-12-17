@@ -101,14 +101,14 @@ class NotificationThemeIntegrationTest {
 
             assertEquals(
                 "Empty state must be horizontally centered in the list area for $palette",
-                listBounds.centerX,
-                emptyStateBounds.centerX,
+                (listBounds.left + listBounds.right) / 2f,
+                (emptyStateBounds.left + emptyStateBounds.right) / 2f,
                 1f
             )
             assertEquals(
                 "Empty state must be vertically centered in the list area for $palette",
-                listBounds.centerY,
-                emptyStateBounds.centerY,
+                (listBounds.top + listBounds.bottom) / 2f,
+                (emptyStateBounds.top + emptyStateBounds.bottom) / 2f,
                 1f
             )
         }

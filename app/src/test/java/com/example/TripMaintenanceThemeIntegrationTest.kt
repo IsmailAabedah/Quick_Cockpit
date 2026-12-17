@@ -22,6 +22,7 @@ import com.example.model.AppLanguage
 import com.example.model.LauncherSettings
 import com.example.model.ThemePalette
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -33,6 +34,13 @@ import org.robolectric.annotation.Config
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [36], qualifiers = "land-hdpi-952x600")
 class TripMaintenanceThemeIntegrationTest {
+
+    private fun fuelStatusLabel(language: AppLanguage, fullTank: Boolean): String =
+        when (language) {
+            AppLanguage.AR -> if (fullTank) "تعبئة كاملة" else "تعبئة جزئية"
+            AppLanguage.EN -> if (fullTank) "Full tank" else "Partial refill"
+            AppLanguage.FA -> if (fullTank) "باک کامل" else "سوخت‌گیری جزئی"
+        }
 
     @get:Rule
     val composeTestRule = createAndroidComposeRule<MainActivity>()
@@ -52,6 +60,7 @@ class TripMaintenanceThemeIntegrationTest {
     )
 
     @Test
+    @Config(sdk = [25, 36], qualifiers = "land-hdpi-952x600")
     fun fuelEntryNormalizesArabicAndPersianDigitsBeforeValidationAndSave() {
         composeTestRule.onNodeWithTag("nav_trip").performClick()
         composeTestRule.waitUntil(timeoutMillis = 10_000L) {
@@ -90,18 +99,25 @@ class TripMaintenanceThemeIntegrationTest {
         assertTrue(savedLog.fullTank.not())
         val iconTag = "fuel_log_type_icon_${savedLog.id}"
         val icon = composeTestRule.onNodeWithTag(iconTag)
+        val partialLabel = fuelStatusLabel(viewModel.settings.value.language, fullTank = false)
         icon.assertIsDisplayed()
         assertTrue(composeTestRule.onAllNodes(hasTestTag(iconTag) and hasClickAction()).fetchSemanticsNodes().isEmpty())
+        composeTestRule.onNodeWithContentDescription(partialLabel).assertIsDisplayed()
+        composeTestRule.onNodeWithText(partialLabel).assertIsDisplayed()
 
-        // Touching the visual indicator must not change the saved entry or produce a toggle action.
+        // Clear the save confirmation so the next assertion isolates feedback from touching the icon.
+        composeTestRule.runOnUiThread {
+            viewModel.feedbackEvent.value?.let { viewModel.dismissFeedback(it.id) }
+        }
+        assertNull(viewModel.feedbackEvent.value)
         icon.performTouchInput { click() }
         composeTestRule.waitForIdle()
-        composeTestRule.onNodeWithContentDescription("تعبئة جزئية").assertIsDisplayed()
-        composeTestRule.onNodeWithText("تعبئة جزئية").assertIsDisplayed()
+        assertNull("A read-only status icon must not emit a confirmation", viewModel.feedbackEvent.value)
         assertTrue(viewModel.fuelLogs.value.first { it.id == savedLog.id }.fullTank.not())
     }
 
     @Test
+    @Config(sdk = [25, 36], qualifiers = "land-hdpi-952x600")
     fun entryFormCheckboxCanSaveFullTankAndHistoryIconRemainsReadOnly() {
         composeTestRule.onNodeWithTag("nav_trip").performClick()
         composeTestRule.waitUntil(timeoutMillis = 10_000L) {
@@ -127,9 +143,21 @@ class TripMaintenanceThemeIntegrationTest {
         val savedLog = viewModel.fuelLogs.value.maxByOrNull { it.id }!!
         assertTrue(savedLog.fullTank)
         val iconTag = "fuel_log_type_icon_${savedLog.id}"
-        composeTestRule.onNodeWithTag(iconTag).assertIsDisplayed()
-        composeTestRule.onNodeWithContentDescription("تعبئة كاملة").assertIsDisplayed()
+        val icon = composeTestRule.onNodeWithTag(iconTag)
+        val fullLabel = fuelStatusLabel(viewModel.settings.value.language, fullTank = true)
+        icon.assertIsDisplayed()
+        composeTestRule.onNodeWithContentDescription(fullLabel).assertIsDisplayed()
+        composeTestRule.onNodeWithText(fullLabel).assertIsDisplayed()
         assertTrue(composeTestRule.onAllNodes(hasTestTag(iconTag) and hasClickAction()).fetchSemanticsNodes().isEmpty())
+
+        composeTestRule.runOnUiThread {
+            viewModel.feedbackEvent.value?.let { viewModel.dismissFeedback(it.id) }
+        }
+        assertNull(viewModel.feedbackEvent.value)
+        icon.performTouchInput { click() }
+        composeTestRule.waitForIdle()
+        assertNull("A read-only status icon must not emit a confirmation", viewModel.feedbackEvent.value)
+        assertTrue(viewModel.fuelLogs.value.first { it.id == savedLog.id }.fullTank)
     }
 
     @Test

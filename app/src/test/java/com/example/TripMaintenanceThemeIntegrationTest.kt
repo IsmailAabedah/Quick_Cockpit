@@ -106,6 +106,9 @@ class TripMaintenanceThemeIntegrationTest {
         composeTestRule.onNodeWithText(partialLabel).assertIsDisplayed()
 
         // Clear the save confirmation so the next assertion isolates feedback from touching the icon.
+        composeTestRule.waitUntil(timeoutMillis = 5_000L) {
+            viewModel.feedbackEvent.value != null
+        }
         composeTestRule.runOnUiThread {
             viewModel.feedbackEvent.value?.let { viewModel.dismissFeedback(it.id) }
         }
@@ -150,6 +153,9 @@ class TripMaintenanceThemeIntegrationTest {
         composeTestRule.onNodeWithText(fullLabel).assertIsDisplayed()
         assertTrue(composeTestRule.onAllNodes(hasTestTag(iconTag) and hasClickAction()).fetchSemanticsNodes().isEmpty())
 
+        composeTestRule.waitUntil(timeoutMillis = 5_000L) {
+            viewModel.feedbackEvent.value != null
+        }
         composeTestRule.runOnUiThread {
             viewModel.feedbackEvent.value?.let { viewModel.dismissFeedback(it.id) }
         }

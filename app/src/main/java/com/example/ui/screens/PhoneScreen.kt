@@ -52,15 +52,12 @@ import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.CallReceived
 import androidx.compose.material.icons.filled.Cancel
 import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.Mic
-import androidx.compose.material.icons.filled.MicOff
 import androidx.compose.material.icons.filled.MoreVert
-import androidx.compose.material.icons.filled.PhoneAndroid
 import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.ScreenShare
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.StarBorder
 import androidx.compose.material.icons.filled.Search
-import androidx.compose.material.icons.filled.SwapHoriz
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.DropdownMenu
@@ -79,7 +76,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -102,9 +98,6 @@ import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
-import android.os.SystemClock
-import kotlinx.coroutines.delay
-import java.util.Locale
 import com.example.media.DiscoveredCallLogEntry
 import com.example.media.DiscoveredContact
 import com.example.media.PhoneDataStatus
@@ -114,24 +107,19 @@ import com.example.model.BluetoothConnectionStatus
 import com.example.media.PhoneSerialCommand
 import com.example.media.PhoneNumberPolicy
 import com.example.model.AppLanguage
-import com.example.model.BtCallPhase
 import com.example.model.LauncherSettings
-import com.example.model.MediaState
 
 private enum class PhoneLibraryTab { CONTACTS, HISTORY, FAVORITES }
 
 @Composable
 fun PhoneScreen(
-    mediaState: MediaState,
     probeSummary: PhoneProbeSummary,
     favorites: List<PhoneFavorite>,
     settings: LauncherSettings,
     directControlAvailable: Boolean,
     directControlProbeComplete: Boolean,
     replaceLeadingPlusWith00: Boolean,
-    callStartedAtElapsedMs: Long?,
     onPlusModeChange: (Boolean) -> Unit,
-    onOpenFactoryBtDialer: () -> Unit,
     onOpenFactoryBtSettings: () -> Unit,
     onLaunchPhoneLink: () -> Unit,
     onDialNumber: (String, Boolean) -> Unit,
@@ -149,24 +137,6 @@ fun PhoneScreen(
     val phoneConnectionUnknown = probeSummary.connectionStatus == BluetoothConnectionStatus.UNKNOWN
     val canControl = phoneConnected && probeSummary.phoneAddressAvailable &&
         directControlProbeComplete && directControlAvailable
-    val confirmedCallActive = mediaState.btCallPhase == BtCallPhase.OUTGOING_OR_ACTIVE && phoneConnected
-    val callDurationMs by produceState(initialValue = 0L, confirmedCallActive, callStartedAtElapsedMs) {
-        if (confirmedCallActive && callStartedAtElapsedMs != null) {
-            while (true) {
-                value = (SystemClock.elapsedRealtime() - callStartedAtElapsedMs).coerceAtLeast(0L)
-                delay(1_000L)
-            }
-        } else {
-            value = 0L
-        }
-    }
-    val totalCallSeconds = callDurationMs / 1_000L
-    val formattedCallDuration = String.format(
-        Locale.US,
-        "%02d:%02d",
-        totalCallSeconds / 60L,
-        totalCallSeconds % 60L
-    )
     var dialNumber by rememberSaveable { mutableStateOf("") }
     var contactsQuery by rememberSaveable { mutableStateOf("") }
     var historyQuery by rememberSaveable { mutableStateOf("") }
@@ -221,50 +191,27 @@ fun PhoneScreen(
     val pageHeightDp = LocalCockpitMetrics.current.heightDp
     val compactViewport = pageHeightDp < 340f
     val alertReducedViewport = pageHeightDp < 320f
-    // An active call adds a second full-width control bar above the dialer. Tighten
-    // the dial pad one additional step in this combined state so Call/Redial remain
-    // visible without scrolling or dropping any of the keypad controls.
-    val activeCallAlertViewport = alertReducedViewport && confirmedCallActive
-    val screenGap = when {
-        activeCallAlertViewport -> 2.dp
-        alertReducedViewport -> 3.dp
-        compactViewport -> 4.dp
-        else -> 6.dp
-    }
-    val panelPadding = when {
-        activeCallAlertViewport -> 3.dp
-        alertReducedViewport -> 5.dp
-        compactViewport -> 6.dp
-        else -> 8.dp
-    }
-    val panelGap = when {
-        activeCallAlertViewport -> 2.dp
-        alertReducedViewport -> 3.dp
-        compactViewport -> 4.dp
-        else -> 5.dp
-    }
+    val screenGap = if (alertReducedViewport) 3.dp else if (compactViewport) 4.dp else 6.dp
+    val panelPadding = if (alertReducedViewport) 5.dp else if (compactViewport) 6.dp else 8.dp
+    val panelGap = if (alertReducedViewport) 3.dp else if (compactViewport) 4.dp else 5.dp
     val dialHeaderHeight = when {
-        activeCallAlertViewport -> 18.dp
         alertReducedViewport -> 22.dp
         compactViewport -> 24.dp
         else -> 26.dp
     }
     val numberFieldHeight = when {
-        activeCallAlertViewport -> 32.dp
         alertReducedViewport -> 36.dp
         compactViewport -> 39.dp
         else -> 42.dp
     }
     val dialKeyHeight = when {
-        activeCallAlertViewport -> 26.dp
         alertReducedViewport -> 30.dp
         compactViewport -> 31.dp
         else -> 32.dp
     }
-    val callActionHeight = if (activeCallAlertViewport) 32.dp else 36.dp
-    // Active-call tools use less vertical chrome only when the alert has already
-    // reduced the viewport; this returns room to the full dial keypad below.
-    val activeCallActionHeight = if (activeCallAlertViewport) 24.dp else 40.dp
+
+    // Standard call/redial action height; there is no longer an in-launcher active-call toolbar.
+    val callActionHeight = 36.dp
 
     Column(
         modifier.fillMaxSize().testTag("phone_screen_content"),
@@ -290,7 +237,7 @@ fun PhoneScreen(
                             phoneDisconnected -> MaterialTheme.colorScheme.error.copy(alpha = 0.12f)
                             else -> MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.12f)
                         }
-                    ),
+                    ).testTag("phone_connection_bluetooth_icon"),
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
@@ -302,13 +249,18 @@ fun PhoneScreen(
                         }
                     )
                 }
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                Row(
+                    modifier = Modifier.testTag("phone_status_group"),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
                     Text(
                         when {
                             phoneConnected -> tr("الهاتف متصل", "Phone connected", "تلفن متصل است")
                             phoneDisconnected -> tr("الهاتف غير متصل", "Phone disconnected", "تلفن متصل نیست")
                             else -> tr("جارٍ التحقق من الاتصال", "Checking connection", "در حال بررسی اتصال")
                         },
+                        modifier = Modifier.testTag("phone_connected_label"),
                         style = MaterialTheme.typography.titleSmall,
                         fontWeight = FontWeight.Bold,
                         color = when {
@@ -318,109 +270,48 @@ fun PhoneScreen(
                         },
                         maxLines = 1
                     )
-                }
-                if (phoneConnected) {
-                    probeSummary.signalLevel?.let { level ->
-                        PhoneSignalIndicator(
-                            level = level,
-                            description = tr(
-                                "قوة إشارة الهاتف: $level من 5",
-                                "Phone signal strength: $level of 5",
-                                "قدرت آنتن تلفن: $level از ۵"
+                    if (phoneConnected) {
+                        val signalLevel = probeSummary.signalLevel
+                        val batteryLevel = probeSummary.batteryLevel
+                        signalLevel?.let { level ->
+                            PhoneSignalIndicator(
+                                level = level,
+                                description = tr(
+                                    "قوة إشارة الهاتف: $level من 5",
+                                    "Phone signal strength: $level of 5",
+                                    "قدرت آنتن تلفن: $level از ۵"
+                                )
                             )
-                        )
-                    }
-                    probeSummary.batteryLevel?.let { level ->
-                        PhoneBatteryIndicator(
-                            level = level,
-                            description = tr(
-                                "مستوى بطارية الهاتف: $level من 5",
-                                "Phone battery level: $level of 5",
-                                "سطح باتری تلفن: $level از ۵"
+                        }
+                        if (signalLevel != null && batteryLevel != null) {
+                            Box(
+                                Modifier.size(width = 1.dp, height = 14.dp)
+                                    .background(MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.72f))
+                                    .testTag("phone_status_divider")
                             )
-                        )
+                        }
+                        batteryLevel?.let { level ->
+                            PhoneBatteryIndicator(
+                                level = level,
+                                description = tr(
+                                    "مستوى بطارية الهاتف: $level من 5",
+                                    "Phone battery level: $level of 5",
+                                    "سطح باتری تلفن: $level از ۵"
+                                )
+                            )
+                        }
                     }
                 }
+                Spacer(Modifier.weight(1f))
                 // This recovery shortcut remains enabled so a disconnected phone can be reconnected.
                 IconButton(onClick = onOpenFactoryBtSettings, modifier = Modifier.size(if (alertReducedViewport) 34.dp else 38.dp).testTag("phone_bt_settings"), interactionSource = rememberTouchFeedbackInteractionSource()) {
                     Icon(Icons.Filled.Bluetooth, tr("إعدادات البلوتوث", "Bluetooth settings", "تنظیمات بلوتوث"))
                 }
-                IconButton(
-                    onClick = onOpenFactoryBtDialer,
-                    enabled = canControl,
-                    modifier = Modifier.size(if (alertReducedViewport) 34.dp else 38.dp).testTag("open_factory_dialer_btn"),
-                interactionSource = rememberTouchFeedbackInteractionSource()) {
-                    Icon(Icons.Filled.PhoneAndroid, tr("لوحة المصنع", "Factory phone", "شماره‌گیر کارخانه"))
-                }
                 IconButton(onClick = onLaunchPhoneLink, enabled = phoneConnected && probeSummary.phoneAddressAvailable, modifier = Modifier.size(if (alertReducedViewport) 34.dp else 38.dp).testTag("phone_link_button"), interactionSource = rememberTouchFeedbackInteractionSource()) {
-                    Icon(Icons.Filled.SwapHoriz, "Phone Link")
-                }
-            }
-        }
-
-        if (confirmedCallActive) {
-            Surface(
-                Modifier.fillMaxWidth().testTag("phone_active_call_bar"),
-                shape = MaterialTheme.shapes.medium,
-                color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.72f)
-            ) {
-                CompositionLocalProvider(
-                    LocalMinimumInteractiveComponentSize provides
-                        if (activeCallAlertViewport) activeCallActionHeight else 48.dp
-                ) {
-                Row(
-                    Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = if (alertReducedViewport) 2.dp else 4.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(if (alertReducedViewport) 3.dp else 5.dp)
-                ) {
-                    Icon(Icons.Filled.Call, null, tint = MaterialTheme.colorScheme.primary)
-                    Text("${tr("مكالمة جارية", "Call in progress", "تماس در حال انجام")} · $formattedCallDuration", Modifier.weight(1f), fontWeight = FontWeight.Bold, maxLines = 1)
-                    CockpitSecondaryButton(
-                        onClick = { onCallCommand(PhoneSerialCommand.MUTE_MICROPHONE) },
-                        enabled = canControl,
-                        modifier = Modifier.requiredHeight(activeCallActionHeight).testTag("phone_call_mute_button"),
-                        contentPadding = PaddingValues(horizontal = 7.dp, vertical = 0.dp)
-                    ) {
-                        Icon(Icons.Filled.MicOff, null, Modifier.size(14.dp))
-                        Text(tr("كتم", "Mute", "قطع"), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold, maxLines = 1)
-                    }
-                    CockpitSecondaryButton(
-                        onClick = { onCallCommand(PhoneSerialCommand.UNMUTE_MICROPHONE) },
-                        enabled = canControl,
-                        modifier = Modifier.requiredHeight(activeCallActionHeight).testTag("phone_call_unmute_button"),
-                        contentPadding = PaddingValues(horizontal = 7.dp, vertical = 0.dp)
-                    ) {
-                        Icon(Icons.Filled.Mic, null, Modifier.size(14.dp))
-                        Text(tr("فتح", "Unmute", "وصل"), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold, maxLines = 1)
-                    }
-                    CockpitSecondaryButton(
-                        onClick = { onCallCommand(PhoneSerialCommand.AUDIO_TO_PHONE) },
-                        enabled = canControl,
-                        modifier = Modifier.requiredHeight(activeCallActionHeight).testTag("phone_call_audio_phone_button"),
-                        contentPadding = PaddingValues(horizontal = 7.dp, vertical = 0.dp)
-                    ) {
-                        Text(tr("الهاتف", "Phone", "تلفن"), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold, maxLines = 1)
-                    }
-                    CockpitSecondaryButton(
-                        onClick = { onCallCommand(PhoneSerialCommand.AUDIO_TO_CAR) },
-                        enabled = canControl,
-                        modifier = Modifier.requiredHeight(activeCallActionHeight).testTag("phone_call_audio_car_button"),
-                        contentPadding = PaddingValues(horizontal = 7.dp, vertical = 0.dp)
-                    ) {
-                        Text(tr("السيارة", "Car", "خودرو"), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold, maxLines = 1)
-                    }
-                    val semantic = LocalCockpitSemanticColors.current
-                    CockpitPrimaryButton(
-                        text = tr("إنهاء", "End", "پایان"),
-                        icon = Icons.Filled.CallEnd,
-                        onClick = { onCallCommand(PhoneSerialCommand.END_CALL) },
-                        enabled = canControl,
-                        accentColor = semantic.critical,
-                        contentColor = semantic.onCritical,
-                        modifier = Modifier.requiredHeight(activeCallActionHeight).testTag("phone_call_end_button"),
-                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp)
+                    Icon(
+                        Icons.Filled.ScreenShare,
+                        tr("انعكاس شاشة الهاتف", "Phone screen mirroring", "نمایش صفحه تلفن")
                     )
-                }
                 }
             }
         }
@@ -433,7 +324,7 @@ fun PhoneScreen(
             ) {
                 CompositionLocalProvider(
                     LocalMinimumInteractiveComponentSize provides
-                        if (activeCallAlertViewport) 0.dp else 48.dp
+                        48.dp
                 ) {
                 Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(panelGap)) {
                     Row(
@@ -1225,6 +1116,7 @@ private fun PhoneSignalIndicator(level: Int, description: String) {
     Canvas(
         modifier = Modifier
             .size(width = 23.dp, height = 16.dp)
+            .testTag("phone_signal_indicator")
             .semantics { contentDescription = description }
     ) {
         val heights = listOf(4.dp, 6.5.dp, 9.dp, 11.5.dp, 14.dp).map { it.toPx() }
@@ -1258,6 +1150,7 @@ private fun PhoneBatteryIndicator(level: Int, description: String) {
     Canvas(
         modifier = Modifier
             .size(width = 27.dp, height = 16.dp)
+            .testTag("phone_battery_indicator")
             .semantics { contentDescription = description }
     ) {
         val inset = 1.dp.toPx()
@@ -1341,7 +1234,7 @@ private fun PhoneContactRow(
         phoneContactDisplayName(contact)?.let { displayName ->
             Text(
                 displayName,
-                Modifier.padding(bottom = 1.dp),
+                Modifier.padding(bottom = 1.dp).testTag("phone_contact_name_${contact.id}"),
                 fontWeight = FontWeight.SemiBold,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
@@ -1367,24 +1260,30 @@ private fun PhoneContactRow(
                 ) {
                     Text(
                         number,
-                        Modifier.weight(1f),
+                        Modifier.weight(1f).testTag("phone_contact_number_text_${contact.id}_$index"),
                         style = MaterialTheme.typography.bodySmall.copy(textDirection = TextDirection.Ltr),
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        textAlign = TextAlign.End,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
-                    CockpitIconContainer(
-                        containerSize = 34.dp,
-                        highlighted = canDialNumber,
-                        contentPadding = 6.dp
+                    Box(
+                        Modifier.size(34.dp).testTag("phone_contact_call_${contact.id}_$index"),
+                        contentAlignment = Alignment.Center
                     ) {
-                        Icon(
-                            Icons.Filled.Call,
-                            contentDescription = null,
-                            tint = if (canDialNumber) MaterialTheme.colorScheme.primary
-                                else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.45f),
-                            modifier = Modifier.size(19.dp)
-                        )
+                        CockpitIconContainer(
+                            containerSize = 34.dp,
+                            highlighted = canDialNumber,
+                            contentPadding = 6.dp
+                        ) {
+                            Icon(
+                                Icons.Filled.Call,
+                                contentDescription = null,
+                                tint = if (canDialNumber) MaterialTheme.colorScheme.primary
+                                    else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.45f),
+                                modifier = Modifier.size(19.dp)
+                            )
+                        }
                     }
                 }
                 if (onAddFavorite != null) {

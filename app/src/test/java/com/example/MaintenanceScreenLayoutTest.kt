@@ -221,7 +221,6 @@ class MaintenanceScreenLayoutTest {
                         modifier = androidx.compose.ui.Modifier.size(width = 634.dp, height = 400.dp)
                     ) {
                         com.example.ui.screens.PhoneScreen(
-                            mediaState = com.example.model.MediaState(),
                             probeSummary = com.example.media.PhoneProbeSummary(),
                             favorites = listOf(
                                 com.example.media.PhoneFavorite(id = 71L, name = "Home", number = "09111111111")
@@ -230,9 +229,7 @@ class MaintenanceScreenLayoutTest {
                             directControlAvailable = false,
                             directControlProbeComplete = true,
                             replaceLeadingPlusWith00 = false,
-                            callStartedAtElapsedMs = null,
                             onPlusModeChange = {},
-                            onOpenFactoryBtDialer = {},
                             onOpenFactoryBtSettings = {},
                             onLaunchPhoneLink = {},
                             onDialNumber = { _, _ -> },

@@ -20,19 +20,19 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextClearance
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.unit.dp
+import com.example.media.DiscoveredContact
 import com.example.media.PhoneDataStatus
 import com.example.media.PhoneFavorite
 import com.example.media.PhoneProbeSummary
 import com.example.model.AppLanguage
 import com.example.model.BluetoothConnectionStatus
-import com.example.model.BtCallPhase
 import com.example.model.LauncherSettings
-import com.example.model.MediaState
 import com.example.model.ThemePalette
 import com.example.ui.components.CockpitPageViewport
 import com.example.ui.components.CockpitViewportMetrics
@@ -93,7 +93,6 @@ class PhoneScreenThemeIntegrationTest {
                                 .testTag("phone_theme_test_viewport")
                         ) {
                             PhoneScreen(
-                                mediaState = MediaState(),
                                 probeSummary = probe,
                                 favorites = listOf(
                                     PhoneFavorite(
@@ -106,9 +105,7 @@ class PhoneScreenThemeIntegrationTest {
                                 directControlAvailable = false,
                                 directControlProbeComplete = false,
                                 replaceLeadingPlusWith00 = false,
-                                callStartedAtElapsedMs = null,
                                 onPlusModeChange = {},
-                                onOpenFactoryBtDialer = {},
                                 onOpenFactoryBtSettings = { bluetoothSettingsOpenCount++ },
                                 onLaunchPhoneLink = {},
                                 onDialNumber = { _, _ -> },
@@ -131,6 +128,11 @@ class PhoneScreenThemeIntegrationTest {
             composeTestRule.onNodeWithTag("phone_number_display").assertIsDisplayed()
             composeTestRule.onNodeWithTag("phone_key_0_0").assertIsNotEnabled()
 
+            composeTestRule.onNodeWithTag("phone_bt_settings").assertIsDisplayed()
+            assertTrue(
+                "Only one factory Bluetooth/phone window shortcut should be rendered",
+                composeTestRule.onAllNodesWithTag("open_factory_dialer_btn").fetchSemanticsNodes().isEmpty()
+            )
             composeTestRule.onNodeWithTag("phone_bt_settings").performClick()
             assertEquals(
                 "Bluetooth recovery shortcut must remain active for $palette",
@@ -190,18 +192,120 @@ class PhoneScreenThemeIntegrationTest {
     }
 
     @Test
+    fun phoneStatusAndContactRowsKeepTheirRtlAlignment() {
+        val settings = LauncherSettings(language = AppLanguage.AR, palette = ThemePalette.MIDNIGHT_LUXURY)
+        val probe = PhoneProbeSummary(
+            phoneConnected = true,
+            connectionStatus = BluetoothConnectionStatus.CONNECTED,
+            phoneAddressAvailable = true,
+            batteryLevel = 3,
+            signalLevel = 4,
+            contactsStatus = PhoneDataStatus.AVAILABLE,
+            callLogStatus = PhoneDataStatus.EMPTY,
+            contacts = listOf(
+                DiscoveredContact(
+                    id = "contact-1",
+                    name = "جهة اتصال اختبار",
+                    numbers = listOf("09123456789")
+                )
+            )
+        )
+
+        composeTestRule.activity.setContent {
+            QuickCockpitTheme(settings = settings) {
+                CompositionLocalProvider(
+                    LocalCockpitMetrics provides CockpitViewportMetrics(
+                        widthDp = 634f,
+                        heightDp = 400f
+                    )
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(width = 634.dp, height = 400.dp)
+                            .testTag("phone_status_contact_test_root")
+                    ) {
+                        PhoneScreen(
+                            probeSummary = probe,
+                            favorites = emptyList(),
+                            settings = settings,
+                            directControlAvailable = true,
+                            directControlProbeComplete = true,
+                            replaceLeadingPlusWith00 = false,
+                            onPlusModeChange = {},
+                            onOpenFactoryBtSettings = {},
+                            onLaunchPhoneLink = {},
+                            onDialNumber = { _, _ -> },
+                            onCallCommand = {},
+                            onAddFavorite = { _, _ -> },
+                            onUpdateFavorite = { _, _, _ -> },
+                            onDeleteFavorite = {},
+                            onRefreshPhoneData = {},
+                            modifier = Modifier.fillMaxSize()
+                        )
+                    }
+                }
+            }
+        }
+
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("phone_status_contact_test_root").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("phone_tab_contacts").performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("phone_bt_settings").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("phone_link_button").assertIsDisplayed()
+        assertTrue(
+            "The duplicate factory dialer shortcut must stay removed",
+            composeTestRule.onAllNodesWithTag("open_factory_dialer_btn").fetchSemanticsNodes().isEmpty()
+        )
+
+        val connectionIcon = composeTestRule.onNodeWithTag("phone_connection_bluetooth_icon")
+            .fetchSemanticsNode().boundsInRoot
+        val connectionLabel = composeTestRule.onNodeWithTag("phone_connected_label")
+            .fetchSemanticsNode().boundsInRoot
+        val signal = composeTestRule.onNodeWithTag("phone_signal_indicator")
+            .fetchSemanticsNode().boundsInRoot
+        val divider = composeTestRule.onNodeWithTag("phone_status_divider")
+            .fetchSemanticsNode().boundsInRoot
+        val battery = composeTestRule.onNodeWithTag("phone_battery_indicator")
+            .fetchSemanticsNode().boundsInRoot
+        val settingsButton = composeTestRule.onNodeWithTag("phone_bt_settings")
+            .fetchSemanticsNode().boundsInRoot
+        assertTrue("Bluetooth icon is to the right of the connection text", connectionIcon.center.x > connectionLabel.center.x)
+        assertTrue("Battery appears before the separator in RTL", battery.center.x < divider.center.x)
+        assertTrue("The separator sits between battery and signal in RTL", divider.center.x < signal.center.x)
+        assertTrue("Signal is next to the right-side connection label", signal.center.x < connectionLabel.center.x)
+        assertTrue("The factory shortcut remains to the left of the status cluster", settingsButton.center.x < battery.center.x)
+
+        composeTestRule.onNodeWithTag("phone_contact_name_contact-1").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("phone_contact_number_text_contact-1_0", useUnmergedTree = true).assertIsDisplayed()
+        composeTestRule.onNodeWithTag("phone_contact_call_contact-1_0", useUnmergedTree = true).assertIsDisplayed()
+        composeTestRule.onNodeWithTag("phone_contact_favorite_contact-1_0").assertIsDisplayed()
+        val numberText = composeTestRule.onNodeWithTag("phone_contact_number_text_contact-1_0", useUnmergedTree = true)
+            .fetchSemanticsNode().boundsInRoot
+        val callAction = composeTestRule.onNodeWithTag("phone_contact_call_contact-1_0", useUnmergedTree = true)
+            .fetchSemanticsNode().boundsInRoot
+        val favoriteAction = composeTestRule.onNodeWithTag("phone_contact_favorite_contact-1_0")
+            .fetchSemanticsNode().boundsInRoot
+        val nameText = composeTestRule.onNodeWithTag("phone_contact_name_contact-1")
+            .fetchSemanticsNode().boundsInRoot
+        assertTrue("The number occupies the right side above the call affordance", numberText.center.x > callAction.center.x)
+        assertTrue("Call and favorite actions remain to the left of the number", callAction.center.x > favoriteAction.center.x)
+        assertTrue("The number remains below its contact name", numberText.center.y > nameText.center.y)
+    }
+
+    @Test
     fun dialAndRedialButtonsStayInsideThePhoneViewportWhenAnAlertBannerIsPresent() {
         palettes.forEach { palette ->
-            listOf(false, true).forEach { activeCall ->
+            listOf(false, true).forEach { phoneConnected ->
                 val settings = LauncherSettings(language = AppLanguage.AR, palette = palette)
                 val probe = PhoneProbeSummary(
-                    phoneConnected = activeCall,
-                    connectionStatus = if (activeCall) {
+                    phoneConnected = phoneConnected,
+                    connectionStatus = if (phoneConnected) {
                         BluetoothConnectionStatus.CONNECTED
                     } else {
                         BluetoothConnectionStatus.DISCONNECTED
                     },
-                    phoneAddressAvailable = activeCall,
+                    phoneAddressAvailable = phoneConnected,
                     contactsStatus = PhoneDataStatus.DISCONNECTED,
                     callLogStatus = PhoneDataStatus.DISCONNECTED
                 )
@@ -232,20 +336,13 @@ class PhoneScreenThemeIntegrationTest {
                                     ) {
                                         Spacer(Modifier.width(54.dp).fillMaxHeight())
                                         PhoneScreen(
-                                            mediaState = if (activeCall) {
-                                                MediaState(btCallPhase = BtCallPhase.OUTGOING_OR_ACTIVE)
-                                            } else {
-                                                MediaState()
-                                            },
                                             probeSummary = probe,
                                             favorites = emptyList(),
                                             settings = settings,
-                                            directControlAvailable = activeCall,
-                                            directControlProbeComplete = activeCall,
+                                            directControlAvailable = phoneConnected,
+                                            directControlProbeComplete = phoneConnected,
                                             replaceLeadingPlusWith00 = false,
-                                            callStartedAtElapsedMs = null,
                                             onPlusModeChange = {},
-                                            onOpenFactoryBtDialer = {},
                                             onOpenFactoryBtSettings = {},
                                             onLaunchPhoneLink = {},
                                             onDialNumber = { _, _ -> },
@@ -275,21 +372,16 @@ class PhoneScreenThemeIntegrationTest {
                     .fetchSemanticsNode().boundsInRoot
                 val libraryPanelBounds = composeTestRule.onNodeWithTag("phone_library_panel")
                     .fetchSemanticsNode().boundsInRoot
-                val measuredTags = buildList {
-                    if (activeCall) add("phone_active_call_bar")
-                    addAll(
-                        listOf(
-                            "phone_number_display",
-                            "phone_dial_options_button",
-                            "phone_key_0_0",
-                            "phone_key_1_0",
-                            "phone_key_2_0",
-                            "phone_key_3_0",
-                            "phone_dial_button",
-                            "phone_redial_button"
-                        )
-                    )
-                }
+                val measuredTags = listOf(
+                    "phone_number_display",
+                    "phone_dial_options_button",
+                    "phone_key_0_0",
+                    "phone_key_1_0",
+                    "phone_key_2_0",
+                    "phone_key_3_0",
+                    "phone_dial_button",
+                    "phone_redial_button"
+                )
                 val measuredBounds = measuredTags.joinToString("; ") { measuredTag ->
                     val bounds = composeTestRule.onNodeWithTag(measuredTag)
                         .fetchSemanticsNode().boundsInRoot
@@ -300,7 +392,7 @@ class PhoneScreenThemeIntegrationTest {
                     val node = composeTestRule.onNodeWithTag(tag)
                     val bounds = node.fetchSemanticsNode().boundsInRoot
                     assertTrue(
-                        "$tag must remain fully visible inside its panel for $palette (activeCall=$activeCall); " +
+                        "$tag must remain fully visible inside its panel for $palette (phoneConnected=$phoneConnected); " +
                             "itemTop=${bounds.top}, itemBottom=${bounds.bottom}, " +
                             "panelTop=$parentTop, panelBottom=$parentBottom, " +
                             "itemHeight=${bounds.height}, " +
@@ -310,26 +402,16 @@ class PhoneScreenThemeIntegrationTest {
                         bounds.top >= parentTop - 1f && bounds.bottom <= parentBottom + 1f
                     )
                     assertTrue(
-                        "$tag must remain inside the alert-reduced phone page for $palette (activeCall=$activeCall)",
+                        "$tag must remain inside the alert-reduced phone page for $palette (phoneConnected=$phoneConnected)",
                         bounds.top >= screenBounds.top - 1f && bounds.bottom <= screenBounds.bottom + 1f
                     )
                     node.assertIsDisplayed()
                 }
 
-                if (activeCall) {
-                    val activeCallBounds = composeTestRule.onNodeWithTag("phone_active_call_bar")
-                        .fetchSemanticsNode().boundsInRoot
-                    assertInside("phone_active_call_bar", screenBounds.top, screenBounds.bottom)
-                    listOf(
-                        "phone_call_mute_button",
-                        "phone_call_unmute_button",
-                        "phone_call_audio_phone_button",
-                        "phone_call_audio_car_button",
-                        "phone_call_end_button"
-                    ).forEach {
-                        assertInside(it, activeCallBounds.top, activeCallBounds.bottom)
-                    }
-                }
+                assertTrue(
+                    "The factory call window owns call controls; the launcher must not render a duplicate call bar",
+                    composeTestRule.onAllNodesWithTag("phone_active_call_bar").fetchSemanticsNodes().isEmpty()
+                )
 
                 listOf(
                     "phone_number_display",
@@ -355,7 +437,6 @@ class PhoneScreenThemeIntegrationTest {
                 ).forEach { assertInside(it, libraryPanelBounds.top, libraryPanelBounds.bottom) }
                 listOf(
                     "phone_bt_settings",
-                    "open_factory_dialer_btn",
                     "phone_link_button"
                 ).forEach { assertInside(it, screenBounds.top, screenBounds.bottom) }
             }

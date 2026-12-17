@@ -573,7 +573,7 @@ class CockpitUiRedesignTest {
 
         composeTestRule.onNodeWithTag("nav_phone").assertIsDisplayed().performClick()
         composeTestRule.waitForIdle()
-        composeTestRule.onNodeWithTag("open_factory_dialer_btn").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("phone_bt_settings").assertIsDisplayed()
 
         composeTestRule.onNodeWithTag("nav_apps").performClick()
         composeTestRule.waitForIdle()

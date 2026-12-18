@@ -685,7 +685,11 @@ class CockpitViewModel(application: Application) : AndroidViewModel(application)
     fun setMcuSoundKey(key: String, value: Int) {
         viewModelScope.launch(Dispatchers.IO) {
             val ok = executeSafely("McuAudio", "Write sound setting", LauncherFeedbackMessage.MCU_WRITE_UNCONFIRMED) {
-                app.mcuRepository.writeConfirmedSoundKey(key, value)
+                if (key == "SYS_VOL") {
+                    app.masterVolumeCoordinator.setMasterVolume(value)
+                } else {
+                    app.mcuRepository.writeConfirmedSoundKey(key, value)
+                }
             } ?: return@launch
             if (!ok) {
                 app.mcuRepository.refreshAll()
@@ -738,6 +742,34 @@ class CockpitViewModel(application: Application) : AndroidViewModel(application)
                 app.mcuRepository.restoreInitialAudioSettings()
             } ?: return@launch
             if (ok) {
+                val streamSynced = executeSafely(
+                    "McuAudio",
+                    "Synchronize restored master volume with STREAM_MUSIC",
+                    LauncherFeedbackMessage.AUDIO_RESTORE_FAILED
+                ) {
+                    app.masterVolumeCoordinator.synchronizeStreamWithMcu()
+                } ?: return@launch
+                if (!streamSynced) {
+                    app.mcuRepository.refreshAll()
+                    emitFeedback(LauncherFeedbackMessage.AUDIO_RESTORE_FAILED, LauncherFeedbackKind.ERROR)
+                    return@launch
+                }
+
+                // The factory VolumeReceiver clears MCU mute on any STREAM_MUSIC change.
+                // Reapply the saved mute value so the restore operation remains complete.
+                val muteRestored = executeSafely(
+                    "McuAudio",
+                    "Restore saved mute state after master-volume synchronization",
+                    LauncherFeedbackMessage.AUDIO_RESTORE_FAILED
+                ) {
+                    app.mcuRepository.restoreInitialMuteStateAfterMasterVolumeSync()
+                } ?: return@launch
+                if (!muteRestored) {
+                    app.mcuRepository.refreshAll()
+                    emitFeedback(LauncherFeedbackMessage.AUDIO_RESTORE_FAILED, LauncherFeedbackKind.ERROR)
+                    return@launch
+                }
+
                 val restored = app.mcuRepository.audioSettings.value
                 val restoredPreset = AudioEqPreset.entries.firstOrNull { preset ->
                     preset != AudioEqPreset.CUSTOM &&

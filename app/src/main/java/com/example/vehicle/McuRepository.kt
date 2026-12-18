@@ -373,6 +373,16 @@ class McuRepository(
     }
 
     /**
+     * A STREAM_MUSIC change is mirrored by the factory receiver, which also clears MCU mute
+     * when it was active. After restoring the factory audio snapshot and aligning STREAM_MUSIC,
+     * reapply the snapshot's original mute state so Restore preserves all audio settings.
+     */
+    suspend fun restoreInitialMuteStateAfterMasterVolumeSync(): Boolean = audioCommandMutex.withLock {
+        val initialMute = savedInitialSoundSnapshot?.get("SYS_MUTE") ?: return@withLock false
+        writeConfirmedSoundKeyLocked("SYS_MUTE", initialMute)
+    }
+
+    /**
      * Queue the factory navigation-voice state command. This head unit reports
      * Build.PRODUCT=aosp_zh_dragon; ZhongHong ProductUtils maps it to NXP4330 ProductId 1.
      * MainLogic therefore uses SystemProxy.notifyNaviVoiceToMcu() directly on MCU Domain 3.

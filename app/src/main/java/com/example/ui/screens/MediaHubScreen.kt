@@ -70,6 +70,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.text.style.TextAlign
@@ -247,9 +248,21 @@ fun MediaHubScreen(
     ) {
         if (audioPanelVisible) {
             Row(
-                modifier = Modifier.fillMaxWidth().height(36.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 4.dp)
+                    .height(42.dp)
+                    .clip(MaterialTheme.shapes.medium)
+                    .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.34f))
+                    .border(
+                        1.dp,
+                        MaterialTheme.colorScheme.outline.copy(alpha = 0.34f),
+                        MaterialTheme.shapes.medium
+                    )
+                    .padding(horizontal = 8.dp)
+                    .testTag("media_audio_toolbar"),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 Text(
                     text = audioPageTitle,
@@ -258,17 +271,18 @@ fun MediaHubScreen(
                     letterSpacing = 0.3.sp,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f)
+                    modifier = Modifier.weight(1f).testTag("media_audio_toolbar_title")
                 )
-                IconButton(
-                    onClick = { audioPanelVisible = false },
+                Box(
                     modifier = Modifier
                         .size(36.dp)
                         .clip(MaterialTheme.shapes.small)
                         .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.16f))
                         .border(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.45f), MaterialTheme.shapes.small)
+                        .touchFeedbackClickable(role = Role.Button) { audioPanelVisible = false }
                         .testTag("media_audio_back_button"),
-                interactionSource = rememberTouchFeedbackInteractionSource()) {
+                    contentAlignment = Alignment.Center
+                ) {
                     Icon(
                         Icons.AutoMirrored.Filled.ArrowBack,
                         contentDescription = if (lang == AppLanguage.AR) "العودة إلى الوسائط" else "Back to media",

@@ -54,6 +54,10 @@ enum class AudioEqPreset(
     VOCAL_CLEAR(bass = 6, mid = 10, treble = 9),
     CRYSTAL_HIFI(bass = 9, mid = 8, treble = 11),
     DYNAMIC_DRIVE(bass = 10, mid = 9, treble = 10),
+    ROCK(bass = 11, mid = 8, treble = 11),
+    JAZZ(bass = 9, mid = 10, treble = 9),
+    CLASSICAL(bass = 8, mid = 9, treble = 11),
+    SPOKEN_WORD(bass = 6, mid = 11, treble = 10),
     CUSTOM(bass = 7, mid = 7, treble = 7)
 }
 

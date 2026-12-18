@@ -227,3 +227,12 @@ This file records verified implementation lessons that should shape future maint
 - On the verified factory path, changing Android `STREAM_MUSIC` causes the factory receiver to mirror `SYS_VOL` and clear `SYS_MUTE` when mute was active. That side effect is factory behavior, not an extra mute action from the launcher.
 - A restore operation that aligns `STREAM_MUSIC` after restoring the MCU snapshot must reapply the snapshot's original `SYS_MUTE` value afterward; otherwise, restoring the volume can silently undo the user's saved mute setting.
 - Keep this sequence explicit and ordered. Future restore regression coverage should assert both the final stream/`SYS_VOL` value and the final saved `SYS_MUTE` value, including the already-aligned stream no-op case. Do not infer mute preservation merely because the volume read-back succeeded.
+
+
+## 2026-12-18 — Keep the audio-control toolbar outside the scrollable body
+
+- The Media Hub audio panel owns a fixed title/back row and a separate weighted AudioControlScreen scroll body. Keep the toolbar outside the inner verticalScroll; moving it into the body makes the back action disappear while the user adjusts lower controls.
+- Keep master volume limited to the title/value/mute row and the minus/slider/plus row. The 0–30 range remains enforced by AudioControlPolicy; continue to send the established SYS_VOL path and do not reintroduce a separate MCU volume writer.
+- Preset profiles are enum-backed settings mapped only to the already-confirmed bass, SYS_MID and treb keys. Any new preset must stay within the existing 0–14 range and use McuRepository.applyEqPreset() so the three-band confirmation/rollback behavior remains intact. The custom equalizer is visible only for AudioEqPreset.CUSTOM.
+- Reuse SettingsSectionBlock for new page-local foldable groups, with an explicit stable section key and collapsed default. Do not create a second accordion implementation or store transient open/closed state in persistent settings unless persistence is requested.
+- Include the audio panel itself in compressed-viewport regression coverage: the header must keep a stable measured position while the inner body scrolls, and the control sections must remain reachable in the height left after the global alert banner.

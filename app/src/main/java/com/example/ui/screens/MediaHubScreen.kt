@@ -724,6 +724,25 @@ private fun RadioTab(
                             color = if (active) semantic.good else semantic.muted
                         )
                     }
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        Button(
+                            onClick = { onSwitchBand(false) },
+                            enabled = isAm && !rad.isAutoScanning,
+                            modifier = Modifier.width(35.dp).height(if (compact) 25.dp else 29.dp)
+                                .testTag("radio_band_fm_button"),
+                            contentPadding = PaddingValues(horizontal = 2.dp, vertical = 0.dp)
+                        ) { Text("FM", fontSize = 10.sp, maxLines = 1) }
+                        Button(
+                            onClick = { onSwitchBand(true) },
+                            enabled = !isAm && !rad.isAutoScanning,
+                            modifier = Modifier.width(35.dp).height(if (compact) 25.dp else 29.dp)
+                                .testTag("radio_band_am_button"),
+                            contentPadding = PaddingValues(horizontal = 2.dp, vertical = 0.dp)
+                        ) { Text("AM", fontSize = 10.sp, maxLines = 1) }
+                    }
                     IconButton(
                         onClick = onOpenFactory,
                         modifier = Modifier.size(if (compact) 30.dp else 38.dp).testTag("radio_factory_button"),
@@ -734,24 +753,6 @@ private fun RadioTab(
                             tint = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
-                }
-
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    Button(
-                        onClick = { onSwitchBand(false) },
-                        enabled = isAm && !rad.isAutoScanning,
-                        modifier = Modifier.weight(1f).height(if (compact) 29.dp else 34.dp).testTag("radio_band_fm_button"),
-                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp)
-                    ) { Text("FM", maxLines = 1) }
-                    Button(
-                        onClick = { onSwitchBand(true) },
-                        enabled = !isAm && !rad.isAutoScanning,
-                        modifier = Modifier.weight(1f).height(if (compact) 29.dp else 34.dp).testTag("radio_band_am_button"),
-                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp)
-                    ) { Text("AM", maxLines = 1) }
                 }
 
                 CockpitMetricSurface(

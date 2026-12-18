@@ -202,3 +202,28 @@ This file records verified implementation lessons that should shape future maint
 - Restore is a multi-step consistency operation: after the existing MCU snapshot restore is confirmed, align `STREAM_MUSIC` to restored `SYS_VOL`, then reapply the original `SYS_MUTE` snapshot. The factory receiver intentionally clears MCU mute when a stream-3 volume change occurs; without the final mute restoration, an audio restore could silently lose its saved mute state.
 - Preserve the separate audio paths: Bluetooth call volume uses `STREAM_VOICE_CALL` / `SYS_BTVOL`, navigation uses its own stream / `SYS_GPSVOL`, and Bluetooth serial/USB/media-source logic is not involved. Do not intercept or replay steering-wheel volume keys. The factory's normal behavior of unmuting after a master-stream change remains unchanged.
 - Regression tests should cover changed-stream factory mirroring, no-op reconciliation and no-op equality, unavailable MCU reads, stream maximum bounds, lack of direct-write fallback on mirror failure, debounced broker refresh, 0–30 clamping, and post-restore stream/mute consistency. A passing unit/Robolectric/CI run does not prove physical Binder/factory receiver behavior on the head unit; record device testing separately.
+
+
+## 2026-12-18 — Avoid JVM setter collisions in Kotlin test doubles
+
+- A mutable Kotlin property such as `var volume: Int` generates a JVM setter named `setVolume(int)`. If the same fake class implements an interface with a method of that name and signature, the test source fails with `CONFLICTING_JVM_DECLARATIONS` before any test executes.
+- Give fake-state properties names that describe their role but do not duplicate interface mutators, for example `currentValue` when the interface already exposes `setVolume(value)`.
+- When a CI test step fails, inspect the compiler/test log and identify whether tests actually started. A compile-time failure is not a behavioral test failure; fix the test double at its source, then rerun the full test task.
+
+## 2026-12-18 — Validate CI against the exact final pull-request head
+
+- A commit pushed while an earlier PR workflow is running can leave multiple workflow runs associated with different commit SHAs. The older run may fail even after its specific source issue has been corrected in a newer commit.
+- Before accepting or diagnosing a result, compare the workflow run's `head_sha` with the current PR head SHA. Only a completed successful run for the exact final head validates that PR version.
+- Do not merge based on an earlier run's green Lint/build steps if its unit tests failed, and do not report an older run's failure as the result for a corrected head. Wait for the exact-head gate to complete.
+
+## 2026-12-18 — Batch related GitHub edits before triggering CI
+
+- For one implementation task, prepare and review the complete set of related file changes, then commit them together (tree/commit or one coherent PR update) rather than creating a separate contents-API commit for each file.
+- Sequential single-file commits create avoidable commit noise, repeatedly update the PR head and can queue obsolete CI runs. They also make it harder to distinguish the final validation result from runs against intermediate states.
+- Preserve separate commits only when they represent genuinely independent, reviewable changes or when a correction is intentionally isolated after a failed validation.
+
+## 2026-12-18 — Preserve all saved audio state when synchronizing the master stream
+
+- On the verified factory path, changing Android `STREAM_MUSIC` causes the factory receiver to mirror `SYS_VOL` and clear `SYS_MUTE` when mute was active. That side effect is factory behavior, not an extra mute action from the launcher.
+- A restore operation that aligns `STREAM_MUSIC` after restoring the MCU snapshot must reapply the snapshot's original `SYS_MUTE` value afterward; otherwise, restoring the volume can silently undo the user's saved mute setting.
+- Keep this sequence explicit and ordered. Future restore regression coverage should assert both the final stream/`SYS_VOL` value and the final saved `SYS_MUTE` value, including the already-aligned stream no-op case. Do not infer mute preservation merely because the volume read-back succeeded.

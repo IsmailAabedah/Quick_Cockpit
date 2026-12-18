@@ -296,3 +296,11 @@ This file records verified implementation lessons that should shape future maint
 - With the existing 4 dp Row spacing, the dedicated 16 dp spacer yields a 20 dp local separation. At the minimum 0.88 compact scale this remains 17.6 host dp; still assert the actual bounds because the measured hit/visual bounds, not source values, decide whether the gap is sufficient.
 - In compact CockpitPageViewport density, Compose regression tests should measure the value-to-mute gap, plus-to-value gap, horizontal card insets, same-row alignment and slider width in the host coordinate space across all four themes.
 - A layout-only correction must leave SYS_VOL, SYS_MUTE, SYS_LOUD command routes, the 0–30 range and connection gating unchanged. Do not broaden this task into MCU, Bluetooth, USB, radio, steering-wheel or CAN changes.
+
+## 2026-12-19 — Align a subtitle with a heading that has a leading icon
+
+- When a card places an icon-plus-title header above a subtitle-only control row, the text can appear horizontally offset even though both composables are start-aligned: the header text begins after its icon and icon/text gap, while the subtitle begins at the row's full text-column edge.
+- Preserve the header icon and the switch/control position. Add an optional directional start inset to the shared row's **text column only**, defaulting to zero so existing callers remain unchanged. Calculate the inset from the header icon width + header icon/text gap - the existing row's own start padding. In this card, 19 dp + 7 dp - 4 dp = 22 dp.
+- Do not pad the whole switch row to solve a text alignment issue; that would also move the switch and alter its hit target/available width.
+- Regression tests should compare the actual measured text bounds at the reading-start edge (right edge for Arabic RTL; logical start for other layout directions) with a small pixel tolerance, across the four theme profiles. Keep the existing vertical-centering and callback assertions too.
+- This is presentation-only: preserve the section title, switch placement, subtitle content and SYS_LOUD mapping. Physical head-unit appearance remains a separate validation step.

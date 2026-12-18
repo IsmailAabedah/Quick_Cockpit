@@ -20,8 +20,8 @@
 
 ## Implementation
 
-- Files changed: AudioControlScreen.kt, MediaHubScreen.kt, SettingsModels.kt, MediaHubThemeIntegrationTest.kt, PROJECT_MAP.md, LESSONS_LEARNED.md.
-- Summary: compact two-row volume card; 48 dp fixed title/back toolbar with a 48 dp hit target; two-row preset grid with Rock/Jazz/Classical/Spoken Word presets; custom-only equalizer; foldable closed-by-default cabin distribution; a non-duplicated Loudness label/explanation. No new hardware protocol keys or audio path was introduced.
+- Files changed: AudioControlScreen.kt, MediaHubScreen.kt, SettingsModels.kt, MediaHubThemeIntegrationTest.kt, CockpitUiRedesignTest.kt, MaintenanceRepositoryNotificationTest.kt, PROJECT_MAP.md, LESSONS_LEARNED.md, and this dated change record.
+- Summary: compact two-row volume card; fixed title/back toolbar whose measured back target remains 48 physical dp even under compact route density; two-row preset grid with Rock/Jazz/Classical/Spoken Word presets; custom-only equalizer; foldable closed-by-default cabin distribution; a non-duplicated Loudness label/explanation. No new hardware protocol keys or audio path was introduced.
 - Rejected or reverted approach: did not put the back toolbar inside the vertical scroll; did not create new MCU commands or a custom accordion.
 
 ## Invariants checked
@@ -42,15 +42,16 @@
 | Initial PR test compile | :app:testDebugUnitTest on head 3cebcbfe4472e2febc5cdb2f56acb140e99b5195 | Failed before test execution: unsupported assertDoesNotExist import; corrected with a pinned-API semantics-node absence check. |
 | Full PR gate, run #1028 | [Build Android APK](https://github.com/IsmailAabedah/Quick_Cockpit/actions/runs/50299499489), head `8cafc366c73fefc152d089f727e7c6ccf957cf0c` | Failed: 433 tests, 3 failures. Lint and Debug APK assembly passed; APK verification and upload were skipped. |
 | Corrective PR gate, run #1029 | [Build Android APK](https://github.com/IsmailAabedah/Quick_Cockpit/actions/runs/50303935895), head `34120776fd8022c296eed9825189ad71e6cfd069` | Failed: 433 tests, 1 failure. The 48dp physical back target and Maintenance Room teardown failures no longer reproduced. Android Lint and Debug APK assembly passed; APK verification/upload were skipped because of the remaining test failure. |
-| Remaining failure — asynchronous preset state | `CockpitUiRedesignTest.audioControlCenterFitsCompactHeadUnitAndUsesTheVehicleZeroToThirtyScale` | The test tapped Custom and immediately searched for the conditional EQ card. `CockpitViewModel.applyEqPreset(CUSTOM)` persists through `viewModelScope`/IO and publishes the settings update asynchronously; `waitForIdle()` alone does not wait for that repository operation. Added a bounded wait for the actual EQ semantics node while idling the Robolectric main looper. |
-| Next exact-head PR validation | Full `.github/workflows/build-apk.yml` | Pending after the wait-condition correction; the final exact PR head must pass all tests, Android Lint, Debug APK verification and upload. |
+| Correction — asynchronous preset state | `CockpitUiRedesignTest.audioControlCenterFitsCompactHeadUnitAndUsesTheVehicleZeroToThirtyScale` | Replaced the immediate post-click lookup with a bounded wait for the actual EQ semantics node while advancing the Robolectric main looper. This ensures the DataStore/StateFlow update has reached the rendered screen before the test inspects it. |
+| Final exact-head PR gate, run #1030 | [Build Android APK](https://github.com/IsmailAabedah/Quick_Cockpit/actions/runs/50304924825), head `c154fc38196d219030303d27793b5b203741b292` | Success: 433 tests passed (0 failures, 0 errors, 0 skipped); Android Lint passed; Debug APK assembly passed; APK verification passed; Debug APK artifact upload passed. |
+| Physical head unit | Not performed | No manual device/emulator testing requested or claimed. |
 | Physical head unit | Not performed | No manual device/emulator testing requested or claimed. |
 
 ## Delivery
 
 - Branch: redesign/audio-settings
 - PR: #160 (open; not merged)
-- PR head SHA validated: Pending — run #1029 covered `34120776fd8022c296eed9825189ad71e6cfd069` but its test gate failed
+- PR head SHA validated: `c154fc38196d219030303d27793b5b203741b292` (run #1030 passed the full gate)
 - Merge commit SHA: Pending
 - Final main SHA verified: Pending
 
@@ -58,4 +59,4 @@
 
 - Untested behavior: actual MCU/Binder interactions and visual rendering on the physical head unit.
 - Device-specific uncertainty: platform/vendor Slider touch behavior and factory firmware response require device validation; the source-level command path is unchanged.
-- Known follow-up: none unless exact-head automated tests expose a regression.
+- Known follow-up: physical-head-unit rendering and real MCU/Binder interactions remain unverified; the automated gate validates the current code revision only.

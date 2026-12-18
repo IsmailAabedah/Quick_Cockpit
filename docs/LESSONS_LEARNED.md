@@ -242,3 +242,21 @@ This file records verified implementation lessons that should shape future maint
 - For absence checks, query onAllNodesWithTag(tag).fetchSemanticsNodes() and assert the returned collection is empty. This proves the conditionally composed control is removed from the semantics tree without requiring a newer assertion helper.
 - For scrollable screens, call performScrollTo() before asserting a child is displayed. Also prove that scrolling actually moved the body while the fixed toolbar stayed at the same bounds; merely asserting the toolbar still exists does not exercise the pinned-toolbar requirement.
 - Preserve the complete interactive hit target when replacing Material IconButton with a custom surface. Keep the visual glyph/card compact if desired, but provide a full 48 dp clickable parent and test its measured bounds.
+
+## 2026-12-18 — Preserve physical hit targets inside compact route density
+
+- `CockpitPageViewport` deliberately scales descendant geometry by `CockpitViewportMetrics.compactLayoutScale`. A control declared as `48.dp` inside that local density can therefore measure below 48 dp against the host density even though its source modifier says 48 dp.
+- When a specific interactive target must remain at least 48 host dp, compensate its local dp size by dividing by the measured compact scale (for example, `48.dp / metrics.compactLayoutScale`). Apply this only to the target/container that owns the requirement; do not disable compact density for the whole route or enlarge unrelated controls.
+- Regression coverage must compare the target's measured root bounds to the host test density, including compact-height viewports and all theme palettes. The value in source code is not proof of the final measured hit area.
+
+## 2026-12-18 — Wait for asynchronous settings writes in Compose integration tests
+
+- `ComposeTestRule.waitForIdle()` waits for Compose to become idle; it does not guarantee that a repository write launched on `Dispatchers.IO` has completed or that its resulting `StateFlow` update has been rendered.
+- After an interaction that saves settings asynchronously (for example, selecting `AudioEqPreset.CUSTOM` through `CockpitViewModel`), wait for the observable UI result with a bounded `waitUntil` predicate. In Robolectric, advance the main looper in the predicate when the UI update is posted there.
+- Prefer waiting for the actual semantic node/state over fixed sleeps. Keep the timeout bounded so a real failure still produces a useful test result.
+
+## 2026-12-18 — Join repository test scopes before closing Room databases
+
+- Calling `CoroutineScope.cancel()` requests cancellation but does not wait for child coroutines running on an IO dispatcher to finish. A child may still be completing a Room transaction after the test's `@After` method closes its in-memory database.
+- In repository test fixtures, capture the scope's root `Job`, call `cancelAndJoin()` before closing the database, and keep database lifetime longer than every coroutine that can access it.
+- When a later test fails with `UncaughtExceptionsBeforeTest`, inspect suppressed exceptions and the preceding test's teardown; the visible failure may be a leaked asynchronous operation from the prior fixture, not the test named at the top of the report.

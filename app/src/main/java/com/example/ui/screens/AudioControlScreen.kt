@@ -110,11 +110,6 @@ internal fun AudioControlScreen(
         AppLanguage.EN -> "FRONT / REAR FADE"
         AppLanguage.FA -> "توازن جلو / عقب"
     }
-    val featuresTitle = when (lang) {
-        AppLanguage.AR -> "تحسينات الصوت"
-        AppLanguage.EN -> "SOUND ENHANCEMENTS"
-        AppLanguage.FA -> "بهبودهای صدا"
-    }
     val advancedTitle = when (lang) {
         AppLanguage.AR -> "إعدادات متقدمة"
         AppLanguage.EN -> "Advanced settings"
@@ -200,128 +195,115 @@ internal fun AudioControlScreen(
             highlighted = true,
             contentPadding = 7.dp
         ) {
-            Column(
-                modifier = Modifier.fillMaxWidth(),
-                verticalArrangement = Arrangement.spacedBy(16.dp)
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 10.dp)
+                    .testTag("audio_master_volume_control_row"),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(4.dp)
             ) {
-                Row(
+                Text(
+                    text = masterLabel,
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                    softWrap = false,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.testTag("audio_master_volume_title")
+                )
+                IconButton(
+                    onClick = {
+                        val next = AudioControlPolicy.clampMasterVolume(masterVolume.toInt() - 1)
+                        masterVolume = next.toFloat()
+                        onSetMcuSoundKey("SYS_VOL", next)
+                    },
+                    enabled = connected && masterVolume.toInt() > AudioControlPolicy.MASTER_VOLUME_MIN,
                     modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 8.dp)
-                        .testTag("audio_master_volume_header_row"),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(7.dp)
+                        .size(32.dp)
+                        .clip(MaterialTheme.shapes.small)
+                        .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f))
+                        .testTag("audio_master_volume_down"),
+                    interactionSource = rememberTouchFeedbackInteractionSource()
                 ) {
-                    Text(
-                        text = masterLabel,
-                        style = MaterialTheme.typography.titleSmall,
-                        fontWeight = FontWeight.Bold,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f).testTag("audio_master_volume_title")
+                    Icon(
+                        Icons.Filled.Remove,
+                        contentDescription = if (lang == AppLanguage.AR) "خفض الصوت" else "Volume down",
+                        tint = MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier.size(18.dp)
                     )
-                    Text(
-                        text = "${masterVolume.toInt()} / ${AudioControlPolicy.MASTER_VOLUME_MAX}",
-                        style = MaterialTheme.typography.labelLarge,
-                        fontWeight = FontWeight.Bold,
-                        color = primary,
-                        modifier = Modifier
-                            .clip(MaterialTheme.shapes.extraSmall)
-                            .background(primary.copy(alpha = 0.12f))
-                            .border(1.dp, primary.copy(alpha = 0.38f), MaterialTheme.shapes.extraSmall)
-                            .padding(horizontal = 8.dp, vertical = 3.dp)
-                            .testTag("audio_master_volume_value")
-                    )
-                    IconButton(
-                        onClick = { onSetMcuSoundKey("SYS_MUTE", if (mcuAudio.isMuted) 0 else 1) },
-                        enabled = connected,
-                        modifier = Modifier
-                            .size(32.dp)
-                            .clip(MaterialTheme.shapes.small)
-                            .background(primary.copy(alpha = if (mcuAudio.isMuted) 0.24f else 0.12f))
-                            .border(1.dp, primary.copy(alpha = 0.42f), MaterialTheme.shapes.small)
-                            .testTag("audio_master_mute_button"),
-                        interactionSource = rememberTouchFeedbackInteractionSource()
-                    ) {
-                        Icon(
-                            imageVector = if (mcuAudio.isMuted) Icons.Filled.VolumeUp else Icons.Filled.VolumeOff,
-                            contentDescription = when (lang) {
-                                AppLanguage.AR -> "تبديل كتم الصوت"
-                                AppLanguage.EN -> "Toggle mute"
-                                AppLanguage.FA -> "تغییر قطع صدا"
-                            },
-                            tint = primary,
-                            modifier = Modifier.size(19.dp)
-                        )
-                    }
                 }
-
-                Row(
+                Slider(
+                    value = masterVolume,
+                    onValueChange = { masterVolume = it },
+                    onValueChangeFinished = {
+                        if (connected) {
+                            onSetMcuSoundKey(
+                                "SYS_VOL",
+                                AudioControlPolicy.clampMasterVolume(masterVolume.toInt())
+                            )
+                        }
+                    },
+                    valueRange = AudioControlPolicy.MASTER_VOLUME_MIN.toFloat()..AudioControlPolicy.MASTER_VOLUME_MAX.toFloat(),
+                    steps = AudioControlPolicy.MASTER_VOLUME_MAX - 1,
+                    enabled = connected,
+                    modifier = Modifier.weight(1f).testTag("audio_master_volume_slider")
+                )
+                IconButton(
+                    onClick = {
+                        val next = AudioControlPolicy.clampMasterVolume(masterVolume.toInt() + 1)
+                        masterVolume = next.toFloat()
+                        onSetMcuSoundKey("SYS_VOL", next)
+                    },
+                    enabled = connected && masterVolume.toInt() < AudioControlPolicy.MASTER_VOLUME_MAX,
                     modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 8.dp)
-                        .testTag("audio_master_volume_control_row"),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        .size(32.dp)
+                        .clip(MaterialTheme.shapes.small)
+                        .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f))
+                        .testTag("audio_master_volume_up"),
+                    interactionSource = rememberTouchFeedbackInteractionSource()
                 ) {
-                    IconButton(
-                        onClick = {
-                            val next = AudioControlPolicy.clampMasterVolume(masterVolume.toInt() - 1)
-                            masterVolume = next.toFloat()
-                            onSetMcuSoundKey("SYS_VOL", next)
-                        },
-                        enabled = connected && masterVolume.toInt() > AudioControlPolicy.MASTER_VOLUME_MIN,
-                        modifier = Modifier
-                            .size(32.dp)
-                            .clip(MaterialTheme.shapes.small)
-                            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f))
-                            .testTag("audio_master_volume_down"),
-                        interactionSource = rememberTouchFeedbackInteractionSource()
-                    ) {
-                        Icon(
-                            Icons.Filled.Remove,
-                            contentDescription = if (lang == AppLanguage.AR) "خفض الصوت" else "Volume down",
-                            tint = MaterialTheme.colorScheme.onSurface,
-                            modifier = Modifier.size(18.dp)
-                        )
-                    }
-                    Slider(
-                        value = masterVolume,
-                        onValueChange = { masterVolume = it },
-                        onValueChangeFinished = {
-                            if (connected) {
-                                onSetMcuSoundKey(
-                                    "SYS_VOL",
-                                    AudioControlPolicy.clampMasterVolume(masterVolume.toInt())
-                                )
-                            }
-                        },
-                        valueRange = AudioControlPolicy.MASTER_VOLUME_MIN.toFloat()..AudioControlPolicy.MASTER_VOLUME_MAX.toFloat(),
-                        steps = AudioControlPolicy.MASTER_VOLUME_MAX - 1,
-                        enabled = connected,
-                        modifier = Modifier.weight(1f).testTag("audio_master_volume_slider")
+                    Icon(
+                        Icons.Filled.Add,
+                        contentDescription = if (lang == AppLanguage.AR) "رفع الصوت" else "Volume up",
+                        tint = MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier.size(18.dp)
                     )
-                    IconButton(
-                        onClick = {
-                            val next = AudioControlPolicy.clampMasterVolume(masterVolume.toInt() + 1)
-                            masterVolume = next.toFloat()
-                            onSetMcuSoundKey("SYS_VOL", next)
+                }
+                Spacer(Modifier.width(10.dp))
+                Text(
+                    text = "${masterVolume.toInt()} / ${AudioControlPolicy.MASTER_VOLUME_MAX}",
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.Bold,
+                    color = primary,
+                    modifier = Modifier
+                        .clip(MaterialTheme.shapes.extraSmall)
+                        .background(primary.copy(alpha = 0.12f))
+                        .border(1.dp, primary.copy(alpha = 0.38f), MaterialTheme.shapes.extraSmall)
+                        .padding(horizontal = 8.dp, vertical = 3.dp)
+                        .testTag("audio_master_volume_value")
+                )
+                IconButton(
+                    onClick = { onSetMcuSoundKey("SYS_MUTE", if (mcuAudio.isMuted) 0 else 1) },
+                    enabled = connected,
+                    modifier = Modifier
+                        .size(32.dp)
+                        .clip(MaterialTheme.shapes.small)
+                        .background(primary.copy(alpha = if (mcuAudio.isMuted) 0.24f else 0.12f))
+                        .border(1.dp, primary.copy(alpha = 0.42f), MaterialTheme.shapes.small)
+                        .testTag("audio_master_mute_button"),
+                    interactionSource = rememberTouchFeedbackInteractionSource()
+                ) {
+                    Icon(
+                        imageVector = if (mcuAudio.isMuted) Icons.Filled.VolumeUp else Icons.Filled.VolumeOff,
+                        contentDescription = when (lang) {
+                            AppLanguage.AR -> "تبديل كتم الصوت"
+                            AppLanguage.EN -> "Toggle mute"
+                            AppLanguage.FA -> "تغییر قطع صدا"
                         },
-                        enabled = connected && masterVolume.toInt() < AudioControlPolicy.MASTER_VOLUME_MAX,
-                        modifier = Modifier
-                            .size(32.dp)
-                            .clip(MaterialTheme.shapes.small)
-                            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f))
-                            .testTag("audio_master_volume_up"),
-                        interactionSource = rememberTouchFeedbackInteractionSource()
-                    ) {
-                        Icon(
-                            Icons.Filled.Add,
-                            contentDescription = if (lang == AppLanguage.AR) "رفع الصوت" else "Volume up",
-                            tint = MaterialTheme.colorScheme.onSurface,
-                            modifier = Modifier.size(18.dp)
-                        )
-                    }
+                        tint = primary,
+                        modifier = Modifier.size(19.dp)
+                    )
                 }
             }
         }
@@ -507,13 +489,9 @@ internal fun AudioControlScreen(
 
         CockpitGlassCard(
             modifier = Modifier.fillMaxWidth().testTag("audio_enhancements_card"),
-            contentPadding = 9.dp,
+            contentPadding = 6.dp,
             accentColor = MaterialTheme.colorScheme.tertiary
         ) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                Icon(Icons.Filled.VolumeUp, contentDescription = null, tint = MaterialTheme.colorScheme.tertiary, modifier = Modifier.size(19.dp))
-                Text(featuresTitle, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
-            }
             CockpitSwitchRow(
                 label = "",
                 subtitle = when (lang) {

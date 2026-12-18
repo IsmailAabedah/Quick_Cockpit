@@ -587,35 +587,56 @@ class MediaHubThemeIntegrationTest {
             val volumeBounds = composeTestRule.onNodeWithTag("audio_master_volume_card")
                 .fetchSemanticsNode().boundsInRoot
             assertTrue(
-                "The compact master-volume card should not retain the old tall footer/padding for $palette",
-                volumeBounds.height <= with(composeTestRule.density) { 132.dp.toPx() }
+                "The single-row master-volume card should be compact for $palette",
+                volumeBounds.height <= with(composeTestRule.density) { 90.dp.toPx() }
             )
+            val masterRowBounds = composeTestRule.onNodeWithTag("audio_master_volume_control_row")
+                .fetchSemanticsNode().boundsInRoot
             val titleBounds = composeTestRule.onNodeWithTag("audio_master_volume_title")
                 .fetchSemanticsNode().boundsInRoot
             val valueBounds = composeTestRule.onNodeWithTag("audio_master_volume_value")
                 .fetchSemanticsNode().boundsInRoot
             val muteBounds = composeTestRule.onNodeWithTag("audio_master_mute_button")
                 .fetchSemanticsNode().boundsInRoot
+            val volumeDownBounds = composeTestRule.onNodeWithTag("audio_master_volume_down")
+                .fetchSemanticsNode().boundsInRoot
             val volumeUpBounds = composeTestRule.onNodeWithTag("audio_master_volume_up")
                 .fetchSemanticsNode().boundsInRoot
+            val sliderBounds = composeTestRule.onNodeWithTag("audio_master_volume_slider")
+                .fetchSemanticsNode().boundsInRoot
             val minimumHorizontalInset = with(composeTestRule.density) { 12.dp.toPx() }
-            assertTrue("Master volume title must be on the right in Arabic RTL for $palette", titleBounds.center.x > valueBounds.center.x)
-            assertTrue("Volume value must sit between title and mute button for $palette", valueBounds.center.x > muteBounds.center.x)
+            val minimumPlusValueGap = with(composeTestRule.density) { 10.dp.toPx() }
+            assertTrue("Master volume title must remain on the far right in Arabic RTL for $palette", titleBounds.center.x > volumeDownBounds.center.x)
+            assertTrue("The minus button must precede the slider in Arabic RTL for $palette", volumeDownBounds.center.x > sliderBounds.center.x)
+            assertTrue("The slider must precede the plus button in Arabic RTL for $palette", sliderBounds.center.x > volumeUpBounds.center.x)
+            assertTrue("The plus button must be separated from the value pill for $palette", volumeUpBounds.left - valueBounds.right >= minimumPlusValueGap)
+            assertTrue("The value must sit between the plus and mute controls for $palette", valueBounds.center.x > muteBounds.center.x)
             assertTrue(
                 "Master volume title must have breathing room from the right card edge for $palette",
                 volumeBounds.right - titleBounds.right >= minimumHorizontalInset
             )
             assertTrue(
-                "Mute button must be inset from the left card edge for $palette",
+                "Mute button must have breathing room from the left card edge for $palette",
                 muteBounds.left - volumeBounds.left >= minimumHorizontalInset
             )
+            val rowCenterY = masterRowBounds.center.y
+            listOf(
+                "title" to titleBounds,
+                "minus" to volumeDownBounds,
+                "slider" to sliderBounds,
+                "plus" to volumeUpBounds,
+                "value" to valueBounds,
+                "mute" to muteBounds
+            ).forEach { (control, bounds) ->
+                assertTrue(
+                    "The $control control must share the single master-volume row vertically for $palette",
+                    kotlin.math.abs(bounds.center.y - rowCenterY) <= 2f
+                )
+            }
             assertTrue(
-                "Volume-up button must be inset from the left card edge for $palette",
-                volumeUpBounds.left - volumeBounds.left >= minimumHorizontalInset
-            )
-            assertTrue(
-                "The mute button and volume-up button below it must have a visible vertical gap for $palette",
-                volumeUpBounds.top - muteBounds.bottom >= with(composeTestRule.density) { 12.dp.toPx() }
+                "The compact slider must remain useful while no longer spanning almost the whole card for $palette",
+                sliderBounds.width >= with(composeTestRule.density) { 150.dp.toPx() } &&
+                    sliderBounds.width <= masterRowBounds.width * 0.75f
             )
 
             assertTagAbsent("audio_equalizer_card")
@@ -673,6 +694,16 @@ class MediaHubThemeIntegrationTest {
                 masterCardTopAfterScroll < masterCardTopBeforeScroll
             )
             composeTestRule.onNodeWithTag("audio_enhancements_card").performScrollTo().assertIsDisplayed()
+            val enhancementBounds = composeTestRule.onNodeWithTag("audio_enhancements_card")
+                .fetchSemanticsNode().boundsInRoot
+            assertTrue(
+                "The redundant enhancement heading must not occupy a second line for $palette",
+                composeTestRule.onAllNodesWithText("تحسينات الصوت").fetchSemanticsNodes().isEmpty()
+            )
+            assertTrue(
+                "The subtitle-and-switch enhancement card must stay compact for $palette",
+                enhancementBounds.height <= with(composeTestRule.density) { 80.dp.toPx() }
+            )
             assertTrue(
                 "The redundant Loudness title must be absent while its explanation remains",
                 composeTestRule.onAllNodesWithText("خاصية Loudness").fetchSemanticsNodes().isEmpty()

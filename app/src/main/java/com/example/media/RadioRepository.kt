@@ -172,7 +172,7 @@ class RadioRepository(
                 val band = _state.value.band
                 if (radioFavoriteDao?.getForBand(band).orEmpty().isNotEmpty()) return@withLock
                 val locked = directionalSeekLocked(forward)
-                val restore = if (locked && _state.value.hasSignal) _state.value.frequencyRaw else null
+                val restore = if (locked) _state.value.frequencyRaw.takeIf { it in validRange(band) } else null
                 runApsScanLocked(band, restore)
             }
         }
@@ -302,12 +302,12 @@ class RadioRepository(
             if (!scanCompleted && !stopSent) {
                 mcuRepository.sendRadioCommand(McuRepository.DOMAIN_RADIO, JSONObject().put("stop_scan", 0))
             }
-            repeat(10) {
+            for (attempt in 0 until 10) {
                 delay(180L)
                 val json = mcuRepository.readDomain1Radio()
                 if (json != null) {
                     updateFromSnapshot(json)
-                    if (!RadioSnapshotParser.parse(json).isAutoScanning) return@repeat
+                    if (!RadioSnapshotParser.parse(json).isAutoScanning) break
                 }
             }
             activeApsBand = null

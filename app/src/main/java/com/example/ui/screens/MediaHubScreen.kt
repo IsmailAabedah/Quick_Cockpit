@@ -78,6 +78,7 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.data.RadioFavoriteEntity
+import com.example.media.RadioPresetNavigationPolicy
 import com.example.model.AppLanguage
 import com.example.model.AudioEqPreset
 import com.example.model.LauncherSettings
@@ -855,7 +856,7 @@ private fun RadioTab(
                             label = if (isAm) "−9" else "−0.1",
                             compact = compact,
                             ultraCompact = metrics.isUltraCompactHeight,
-                            onClick = { tuneBy(-10) },
+                            onClick = { tuneBy(-frequencyStep) },
                             buttonTag = "radio_tune_decrease_button",
                             labelTag = "radio_tune_decrease_label"
                         )
@@ -882,7 +883,7 @@ private fun RadioTab(
                             label = if (isAm) "+9" else "+0.1",
                             compact = compact,
                             ultraCompact = metrics.isUltraCompactHeight,
-                            onClick = { tuneBy(10) },
+                            onClick = { tuneBy(frequencyStep) },
                             buttonTag = "radio_tune_increase_button",
                             labelTag = "radio_tune_increase_label"
                         )

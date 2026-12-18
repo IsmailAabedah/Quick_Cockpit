@@ -34,7 +34,7 @@ class MasterVolumeCoordinatorTest {
         runCurrent()
 
         assertTrue(result.await())
-        assertEquals(10, stream.volume)
+        assertEquals(10, stream.currentValue)
         assertEquals(listOf(10), stream.writes)
         assertEquals(10, mcu.volume)
         assertTrue("Changed stream path must not direct-write SYS_VOL", mcu.directWrites.isEmpty())
@@ -108,7 +108,7 @@ class MasterVolumeCoordinatorTest {
         runCurrent()
 
         assertFalse(result.await())
-        assertEquals(11, stream.volume)
+        assertEquals(11, stream.currentValue)
         assertEquals(7, mcu.volume)
         assertTrue(mcu.directWrites.isEmpty())
     }
@@ -149,7 +149,7 @@ class MasterVolumeCoordinatorTest {
         runCurrent()
 
         assertTrue(result.await())
-        assertEquals(6, stream.volume)
+        assertEquals(6, stream.currentValue)
         assertEquals(listOf(6), stream.writes)
         assertEquals(6, mcu.volume)
         assertTrue(mcu.directWrites.isEmpty())
@@ -169,14 +169,14 @@ class MasterVolumeCoordinatorTest {
         advanceTimeBy(220L)
         runCurrent()
         assertTrue(lower.await())
-        assertEquals(0, stream.volume)
+        assertEquals(0, stream.currentValue)
 
         val upper = async { coordinator.setMasterVolume(50) }
         runCurrent()
         advanceTimeBy(220L)
         runCurrent()
         assertTrue(upper.await())
-        assertEquals(30, stream.volume)
+        assertEquals(30, stream.currentValue)
         assertTrue(mcu.directWrites.isEmpty())
     }
 
@@ -196,15 +196,15 @@ class MasterVolumeCoordinatorTest {
         initialVolume: Int,
         var maximum: Int = 30
     ) : MasterVolumeStream {
-        var volume: Int = initialVolume
+        var currentValue: Int = initialVolume
         val writes = mutableListOf<Int>()
         var onSetVolume: ((Int) -> Unit)? = null
 
-        override fun currentVolume(): Int = volume
+        override fun currentVolume(): Int = currentValue
         override fun maximumVolume(): Int = maximum
         override fun setVolume(value: Int) {
             writes += value
-            volume = value
+            currentValue = value
             onSetVolume?.invoke(value)
         }
     }

@@ -44,16 +44,16 @@
 | Corrective PR gate, run #1029 | [Build Android APK](https://github.com/IsmailAabedah/Quick_Cockpit/actions/runs/50303935895), head `34120776fd8022c296eed9825189ad71e6cfd069` | Failed: 433 tests, 1 failure. The 48dp physical back target and Maintenance Room teardown failures no longer reproduced. Android Lint and Debug APK assembly passed; APK verification/upload were skipped because of the remaining test failure. |
 | Correction — asynchronous preset state | `CockpitUiRedesignTest.audioControlCenterFitsCompactHeadUnitAndUsesTheVehicleZeroToThirtyScale` | Replaced the immediate post-click lookup with a bounded wait for the actual EQ semantics node while advancing the Robolectric main looper. This ensures the DataStore/StateFlow update has reached the rendered screen before the test inspects it. |
 | Final exact-head PR gate, run #1030 | [Build Android APK](https://github.com/IsmailAabedah/Quick_Cockpit/actions/runs/50304924825), head `c154fc38196d219030303d27793b5b203741b292` | Success: 433 tests passed (0 failures, 0 errors, 0 skipped); Android Lint passed; Debug APK assembly passed; APK verification passed; Debug APK artifact upload passed. |
-| Physical head unit | Not performed | No manual device/emulator testing requested or claimed. |
+| Post-merge push check, run #1032 | [Build Android APK](https://github.com/IsmailAabedah/Quick_Cockpit/actions/runs/50307615808), merge commit `e18ac677bbc31e274e6a7678a365b20f995f9a2d` | Success: verified the associated PR had already passed the full PR gate on code head `c154fc38196d219030303d27793b5b203741b292`; the workflow intentionally skipped a duplicate APK build. |
 | Physical head unit | Not performed | No manual device/emulator testing requested or claimed. |
 
 ## Delivery
 
 - Branch: redesign/audio-settings
-- PR: #160 (open; not merged)
+- PR: #160 (closed; merged on 2026-12-18)
 - PR head SHA validated: `c154fc38196d219030303d27793b5b203741b292` (run #1030 passed the full gate)
-- Merge commit SHA: Pending
-- Final main SHA verified: Pending
+- Merge commit SHA: `e18ac677bbc31e274e6a7678a365b20f995f9a2d`
+- Final main SHA verified: `e18ac677bbc31e274e6a7678a365b20f995f9a2d`
 
 ## Remaining limitations / follow-up
 

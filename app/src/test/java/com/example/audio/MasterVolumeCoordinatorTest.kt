@@ -41,6 +41,34 @@ class MasterVolumeCoordinatorTest {
     }
 
     @Test
+    fun alreadySynchronizedNoOpDoesNotIssueAnMcuWrite() = runTest {
+        val broker = MutableStateFlow<Int?>(null)
+        val mcu = FakeMcu(initialVolume = 10)
+        val stream = FakeStream(initialVolume = 10)
+        val coordinator = coordinator(stream, mcu, broker)
+
+        assertTrue(coordinator.setMasterVolume(10))
+
+        assertTrue(stream.writes.isEmpty())
+        assertTrue(mcu.directWrites.isEmpty())
+        assertEquals(1, mcu.readCount)
+    }
+
+    @Test
+    fun requestAboveStreamMaximumFailsWithoutChangingEitherSide() = runTest {
+        val broker = MutableStateFlow<Int?>(null)
+        val mcu = FakeMcu(initialVolume = 7)
+        val stream = FakeStream(initialVolume = 7, maximum = 12)
+        val coordinator = coordinator(stream, mcu, broker)
+
+        assertFalse(coordinator.setMasterVolume(25))
+
+        assertTrue(stream.writes.isEmpty())
+        assertTrue(mcu.directWrites.isEmpty())
+        assertEquals(7, mcu.volume)
+    }
+
+    @Test
     fun unchangedStreamUsesConfirmedMcuReconciliationOnlyWhenValuesDiffer() = runTest {
         val broker = MutableStateFlow<Int?>(null)
         val mcu = FakeMcu(initialVolume = 8)
@@ -165,9 +193,10 @@ class MasterVolumeCoordinatorTest {
     )
 
     private class FakeStream(
-        var volume: Int,
+        initialVolume: Int,
         var maximum: Int = 30
     ) : MasterVolumeStream {
+        var volume: Int = initialVolume
         val writes = mutableListOf<Int>()
         var onSetVolume: ((Int) -> Unit)? = null
 
@@ -181,8 +210,9 @@ class MasterVolumeCoordinatorTest {
     }
 
     private class FakeMcu(
-        var volume: Int?
+        initialVolume: Int?
     ) : MasterVolumeMcuPort {
+        var volume: Int? = initialVolume
         val directWrites = mutableListOf<Int>()
         var readCount = 0
 

@@ -755,6 +755,21 @@ class CockpitViewModel(application: Application) : AndroidViewModel(application)
                     return@launch
                 }
 
+                // The factory VolumeReceiver clears MCU mute on any STREAM_MUSIC change.
+                // Reapply the saved mute value so the restore operation remains complete.
+                val muteRestored = executeSafely(
+                    "McuAudio",
+                    "Restore saved mute state after master-volume synchronization",
+                    LauncherFeedbackMessage.AUDIO_RESTORE_FAILED
+                ) {
+                    app.mcuRepository.restoreInitialMuteStateAfterMasterVolumeSync()
+                } ?: return@launch
+                if (!muteRestored) {
+                    app.mcuRepository.refreshAll()
+                    emitFeedback(LauncherFeedbackMessage.AUDIO_RESTORE_FAILED, LauncherFeedbackKind.ERROR)
+                    return@launch
+                }
+
                 val restored = app.mcuRepository.audioSettings.value
                 val restoredPreset = AudioEqPreset.entries.firstOrNull { preset ->
                     preset != AudioEqPreset.CUSTOM &&

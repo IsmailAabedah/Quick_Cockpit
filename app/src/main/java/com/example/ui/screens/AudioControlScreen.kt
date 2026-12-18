@@ -519,6 +519,7 @@ internal fun AudioControlScreen(
             CockpitSwitchRow(
                 modifier = Modifier.testTag("audio_loudness_row"),
                 label = "",
+                textStartInset = 22.dp,
                 subtitle = when (lang) {
                     AppLanguage.AR -> "يعوّض انخفاض الجهير تلقائياً عند خفض مستوى الصوت."
                     AppLanguage.EN -> "Automatically compensates for reduced bass at lower volume."

@@ -66,6 +66,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.ui.theme.CockpitDesignProfile
@@ -451,7 +452,8 @@ fun CockpitSwitchRow(
     icon: ImageVector? = null,
     switchTestTag: String? = null,
     accentColor: Color = MaterialTheme.colorScheme.primary,
-    enabled: Boolean = true
+    enabled: Boolean = true,
+    textStartInset: Dp = 0.dp
 ) {
     val isDark = MaterialTheme.colorScheme.surface.luminance() < 0.35f
     val isMidnight = LocalCockpitThemeSpec.current.designProfile == CockpitDesignProfile.MIDNIGHT_LUXURY
@@ -490,7 +492,7 @@ fun CockpitSwitchRow(
                     modifier = Modifier.size(18.dp)
                 )
             }
-            Column(modifier = Modifier.weight(1f)) {
+            Column(modifier = Modifier.weight(1f).padding(start = textStartInset)) {
                 if (label.isNotBlank()) {
                     Text(
                         text = label,

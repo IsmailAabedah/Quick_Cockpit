@@ -723,6 +723,13 @@ class MediaHubThemeIntegrationTest {
                 "يعوّض انخفاض الجهير تلقائياً عند خفض مستوى الصوت.",
                 useUnmergedTree = true
             ).fetchSemanticsNode().boundsInRoot
+            val enhancementTitleBounds = composeTestRule.onNodeWithTag("audio_enhancements_title")
+                .fetchSemanticsNode().boundsInRoot
+            val textStartTolerance = with(composeTestRule.density) { 2.dp.toPx() }
+            assertTrue(
+                "In Arabic RTL, the Loudness description must start directly beneath the section title text, not beneath its leading icon; title=$enhancementTitleBounds, subtitle=$loudnessSubtitleBounds",
+                kotlin.math.abs(enhancementTitleBounds.right - loudnessSubtitleBounds.right) <= textStartTolerance
+            )
             assertTrue(
                 "With its blank label omitted, the Loudness subtitle must be vertically centered in the switch row for $palette",
                 kotlin.math.abs(loudnessSubtitleBounds.center.y - loudnessRowBounds.center.y) <= 2f

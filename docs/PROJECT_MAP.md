@@ -267,6 +267,17 @@ Room is created by `AppDatabase`; feature repositories own their queries and pol
 - `NumeralFormatterInputTest`, `TripMaintenanceThemeIntegrationTest` and `MaintenanceScreenLayoutTest` cover localized digit normalization and fuel-entry classification propagation (including passive full/partial history icons), plus representative maintenance, phone and navigation fields. The full/partial screen fixture is deterministic and callback-backed; use a separate DAO/repository test when Room persistence itself is the subject.
 - MaintenanceScreenLayoutTest adds touch/focus regression coverage for the phone-favorite, navigation-save-place and maintenance-service modal forms. Each starts at 320dp, focuses a field by touch, contracts the host viewport to 124dp and asserts focus, visibility and text-entry retention on API 25 and API 36. The standalone fallback's soft-input window policy is tested separately. These automated checks model viewport contraction; they do not by themselves claim physical keyboard geometry.
 
+
+## Master-volume synchronization (verified head-unit path)
+
+- The audio control centre still calls `CockpitViewModel.setMcuSoundKey`. That ViewModel routes only `SYS_VOL` through `audio/MasterVolumeCoordinator`; all other MCU sound keys retain the existing `McuRepository.writeConfirmedSoundKey` path.
+- `MasterVolumeCoordinator` owns only Android `AudioManager.STREAM_MUSIC` master-volume synchronization. The factory `MainLogic.VolumeReceiver` observes its volume-change broadcast and mirrors the result into MCU Domain 2 `SYS_VOL`. The coordinator confirms the final value with a fresh `McuRepository.readDomain2Sound()`; it does not intercept steering-wheel keys or write SystemState2 broker values.
+- `SystemStateRepository.state.volume` is used only as a debounced trigger after a physical factory volume event. The coordinator re-reads MCU Domain 2 to refresh `McuRepository.audioSettings`; the broker notification itself is not copied as authoritative audio state.
+- If `STREAM_MUSIC` already equals the requested slider value, Android may send no volume-change broadcast. Only in this no-op case can the coordinator reconcile a different MCU `SYS_VOL` with the existing confirmed write operation. When the stream was changed, a missing factory mirror is reported as unconfirmed and is never hidden by a direct-MCU fallback.
+- After `McuRepository.restoreInitialAudioSettings()` confirms its snapshot, `CockpitViewModel.restoreMcuAudio()` aligns `STREAM_MUSIC` with restored `SYS_VOL`, then re-applies the saved `SYS_MUTE`. That final mute step is required because the factory receiver clears MCU mute on a master-stream volume change.
+- Keep Bluetooth call stream / `SYS_BTVOL`, navigation audio stream / `SYS_GPSVOL`, Bluetooth serial commands, USB media, source coordination, Logic media keys, radio, CAN and steering-wheel key handling separate and unchanged.
+- Focused regression coverage lives in `audio/MasterVolumeCoordinatorTest.kt`; the normal `Build Android APK` workflow remains the required pre-merge gate.
+
 ## 7. UI design and responsive system
 
 - The code exposes exactly four cockpit design profiles: Midnight Luxury, Obsidian Sport, Champagne Titanium and Daylight Silver.

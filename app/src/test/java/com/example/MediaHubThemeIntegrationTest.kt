@@ -9,12 +9,19 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import com.example.model.AppLanguage
+import com.example.model.AudioEqPreset
 import com.example.model.LauncherSettings
 import com.example.model.McuAudioSettings
 import com.example.model.MediaSourceType
@@ -55,10 +62,14 @@ class MediaHubThemeIntegrationTest {
         tunedFrequencies: MutableList<Int> = mutableListOf(),
         phoneLaunches: MutableList<Int> = mutableListOf(),
         radioActions: MutableList<String> = mutableListOf(),
-        savedRadioFrequencies: MutableList<Int> = mutableListOf()
+        savedRadioFrequencies: MutableList<Int> = mutableListOf(),
+        audioPresets: MutableList<AudioEqPreset> = mutableListOf(),
+        audioState: McuAudioSettings = McuAudioSettings(),
+        audioWrites: MutableList<Pair<String, Int>> = mutableListOf()
     ) {
         composeTestRule.activity.setContent {
-            QuickCockpitTheme(settings = settings) {
+            var displayedSettings by remember(settings) { mutableStateOf(settings) }
+            QuickCockpitTheme(settings = displayedSettings) {
                 Box(
                     modifier = Modifier
                         .size(width = 562.dp, height = viewportHeight)
@@ -76,7 +87,7 @@ class MediaHubThemeIntegrationTest {
                                 updatedAtMs = 1L
                             ),
                             vehicleState = VehicleState(),
-                            settings = settings,
+                            settings = displayedSettings,
                             radioFavorites = emptyList(),
                             strings = LocalizedStrings.get(AppLanguage.AR),
                             onSelectSource = { selectedSources += it },
@@ -95,9 +106,12 @@ class MediaHubThemeIntegrationTest {
                             onOpenFactoryPicture = {},
                             onOpenFactoryAux = {},
                             onLaunchEasyConnected = { phoneLaunches += it },
-                            mcuAudio = McuAudioSettings(),
-                            onSetMcuSoundKey = { _, _ -> },
-                            onApplyEqPreset = { _ -> },
+                            mcuAudio = audioState,
+                            onSetMcuSoundKey = { key, value -> audioWrites += key to value },
+                            onApplyEqPreset = { preset ->
+                                audioPresets += preset
+                                displayedSettings = displayedSettings.copy(audioEqPreset = preset)
+                            },
                             onRestoreMcuAudio = {},
                             onTriggerBeep = {},
                             onOpenFactorySound = {},
@@ -108,6 +122,11 @@ class MediaHubThemeIntegrationTest {
                 }
             }
         }
+    }
+
+    private fun assertTagAbsent(tag: String) {
+        val nodes = composeTestRule.onAllNodesWithTag(tag).fetchSemanticsNodes()
+        assertTrue("Expected no node with tag '$tag', but found ${nodes.size}", nodes.isEmpty())
     }
 
     @Test
@@ -507,4 +526,139 @@ class MediaHubThemeIntegrationTest {
         assertTrue("Player button must remain inside its card for $palette", playerButton.left >= playerCard.left && playerButton.right <= playerCard.right && playerButton.bottom <= playerCard.bottom + 1f)
         assertTrue("Gallery button must remain inside its card for $palette", galleryButton.left >= galleryCard.left && galleryButton.right <= galleryCard.right && galleryButton.bottom <= galleryCard.bottom + 1f)
     }
+
+    @Test
+    fun redesignedAudioControlsStayPinnedCompactAndModeAwareAcrossThemes() {
+        palettes.forEach { palette ->
+            val appliedPresets = mutableListOf<AudioEqPreset>()
+            val audioWrites = mutableListOf<Pair<String, Int>>()
+            val settings = LauncherSettings(
+                language = AppLanguage.AR,
+                palette = palette,
+                autoDetectMediaSource = false,
+                preferredMediaSource = MediaSourceType.RADIO,
+                audioEqPreset = AudioEqPreset.STANDARD
+            )
+            renderMediaHub(
+                settings = settings,
+                viewportHeight = 252.dp,
+                audioPresets = appliedPresets,
+                audioState = McuAudioSettings(isMcuReachable = true),
+                audioWrites = audioWrites
+            )
+            composeTestRule.waitForIdle()
+            composeTestRule.onNodeWithTag("media_audio_open_button").performClick()
+            composeTestRule.waitForIdle()
+
+            composeTestRule.onNodeWithTag("media_audio_toolbar").assertIsDisplayed()
+            composeTestRule.onNodeWithTag("media_audio_back_button").assertIsDisplayed()
+            val viewportBounds = composeTestRule.onNodeWithTag("media_hub_test_viewport")
+                .fetchSemanticsNode().boundsInRoot
+            val toolbarBounds = composeTestRule.onNodeWithTag("media_audio_toolbar")
+                .fetchSemanticsNode().boundsInRoot
+            assertTrue("Audio toolbar must remain inside the compressed route viewport for $palette", toolbarBounds.top >= viewportBounds.top && toolbarBounds.bottom <= viewportBounds.bottom)
+            composeTestRule.onNodeWithTag("audio_master_volume_card").assertIsDisplayed()
+            composeTestRule.onNodeWithTag("audio_master_volume_title").assertIsDisplayed()
+            composeTestRule.onNodeWithTag("audio_master_volume_value").assertIsDisplayed()
+            composeTestRule.onNodeWithTag("audio_master_mute_button").assertIsDisplayed()
+            composeTestRule.onNodeWithTag("audio_master_volume_control_row").assertIsDisplayed()
+            composeTestRule.onNodeWithTag("audio_master_volume_down").assertIsDisplayed()
+            composeTestRule.onNodeWithTag("audio_master_volume_slider").assertIsDisplayed()
+            composeTestRule.onNodeWithTag("audio_master_volume_up").assertIsDisplayed()
+
+            composeTestRule.onNodeWithTag("audio_master_mute_button").performClick()
+            composeTestRule.onNodeWithTag("audio_master_volume_down").performClick()
+            composeTestRule.onNodeWithTag("audio_master_volume_up").performClick()
+            assertEquals(
+                "Mute, volume-down and volume-up must retain their established MCU keys for $palette",
+                listOf("SYS_MUTE" to 1, "SYS_VOL" to 9, "SYS_VOL" to 10),
+                audioWrites.takeLast(3)
+            )
+
+            val backBounds = composeTestRule.onNodeWithTag("media_audio_back_button")
+                .fetchSemanticsNode().boundsInRoot
+            assertTrue(
+                "The back action must preserve a 48dp physical touch target for $palette; measured=$backBounds",
+                backBounds.width >= with(composeTestRule.density) { 48.dp.toPx() } - 1f &&
+                    backBounds.height >= with(composeTestRule.density) { 48.dp.toPx() } - 1f
+            )
+
+            val volumeBounds = composeTestRule.onNodeWithTag("audio_master_volume_card")
+                .fetchSemanticsNode().boundsInRoot
+            assertTrue(
+                "The compact master-volume card should not retain the old tall footer/padding for $palette",
+                volumeBounds.height <= with(composeTestRule.density) { 132.dp.toPx() }
+            )
+            val titleBounds = composeTestRule.onNodeWithTag("audio_master_volume_title")
+                .fetchSemanticsNode().boundsInRoot
+            val valueBounds = composeTestRule.onNodeWithTag("audio_master_volume_value")
+                .fetchSemanticsNode().boundsInRoot
+            val muteBounds = composeTestRule.onNodeWithTag("audio_master_mute_button")
+                .fetchSemanticsNode().boundsInRoot
+            assertTrue("Master volume title must be on the right in Arabic RTL for $palette", titleBounds.center.x > valueBounds.center.x)
+            assertTrue("Volume value must sit between title and mute button for $palette", valueBounds.center.x > muteBounds.center.x)
+
+            assertTagAbsent("audio_equalizer_card")
+            assertTagAbsent("audio_balance_slider")
+            assertTagAbsent("audio_fade_slider")
+            composeTestRule.onNodeWithTag("audio_eq_preset_CUSTOM").performScrollTo().performClick()
+            composeTestRule.waitForIdle()
+            assertEquals(AudioEqPreset.CUSTOM, appliedPresets.last())
+            composeTestRule.onNodeWithTag("audio_equalizer_card").performScrollTo().assertIsDisplayed()
+
+            composeTestRule.onNodeWithTag("audio_eq_preset_ROCK").performScrollTo().assertIsDisplayed()
+            composeTestRule.onNodeWithTag("audio_eq_preset_CLASSICAL").performScrollTo().assertIsDisplayed()
+            composeTestRule.onNodeWithTag("audio_eq_preset_JAZZ").performScrollTo().performClick()
+            composeTestRule.waitForIdle()
+            assertEquals(AudioEqPreset.JAZZ, appliedPresets.last())
+            assertTagAbsent("audio_equalizer_card")
+
+            composeTestRule.onNodeWithTag("settings_section_audio-spatial").performScrollTo().performClick()
+            composeTestRule.waitForIdle()
+            composeTestRule.onNodeWithTag("audio_balance_slider").performScrollTo().assertIsDisplayed()
+            composeTestRule.onNodeWithTag("audio_fade_slider").performScrollTo().assertIsDisplayed()
+            composeTestRule.onNodeWithTag("settings_section_audio-spatial").performScrollTo().performClick()
+            composeTestRule.waitForIdle()
+            assertTagAbsent("audio_balance_slider")
+            assertTagAbsent("audio_fade_slider")
+
+            composeTestRule.onNodeWithTag("audio_master_volume_card").performScrollTo()
+            val pinnedToolbarBeforeScroll = composeTestRule.onNodeWithTag("media_audio_toolbar")
+                .fetchSemanticsNode().boundsInRoot
+            val masterCardTopBeforeScroll = composeTestRule.onNodeWithTag("audio_master_volume_card")
+                .fetchSemanticsNode().boundsInRoot.top
+            composeTestRule.onNodeWithTag("audio_advanced_toggle").performScrollTo().performClick()
+            composeTestRule.waitForIdle()
+            composeTestRule.onNodeWithTag("audio_touch_beep_switch").performScrollTo().assertIsDisplayed()
+            composeTestRule.onNodeWithTag("media_audio_toolbar").assertIsDisplayed()
+            composeTestRule.onNodeWithTag("media_audio_back_button").assertIsDisplayed()
+            val pinnedToolbarAfterScroll = composeTestRule.onNodeWithTag("media_audio_toolbar")
+                .fetchSemanticsNode().boundsInRoot
+            assertEquals(
+                "Audio title/back toolbar must remain fixed while the settings body scrolls for $palette",
+                pinnedToolbarBeforeScroll.top,
+                pinnedToolbarAfterScroll.top,
+                1f
+            )
+            assertEquals(
+                "Pinned toolbar height must not change while scrolling for $palette",
+                pinnedToolbarBeforeScroll.height,
+                pinnedToolbarAfterScroll.height,
+                1f
+            )
+            val masterCardTopAfterScroll = composeTestRule.onNodeWithTag("audio_master_volume_card")
+                .fetchSemanticsNode().boundsInRoot.top
+            assertTrue(
+                "The audio body must actually scroll beneath the fixed toolbar for $palette",
+                masterCardTopAfterScroll < masterCardTopBeforeScroll
+            )
+            composeTestRule.onNodeWithTag("audio_enhancements_card").performScrollTo().assertIsDisplayed()
+
+            composeTestRule.onNodeWithTag("media_audio_back_button").performClick()
+            composeTestRule.waitForIdle()
+            composeTestRule.onNodeWithTag("media_source_toolbar").assertIsDisplayed()
+        }
+    }
+
+
 }

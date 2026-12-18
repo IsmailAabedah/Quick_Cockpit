@@ -123,6 +123,7 @@ The dashboard route is further divided in `DashboardScreen.kt`; it selects one o
 | `data/` | Room database/entities, DataStore-backed settings and repositories for trips, maintenance, navigation, connectivity, weather, app catalogue, TPMS history, notifications and backups. |
 | `data/backup/` | Backup archive codec, modules, scheduling, import, preview and restore coordination. |
 | `media/` | Bluetooth A2DP acquisition/control, USB media, radio, phone integration, and media source coordination. |
+| `ui/screens/AudioControlScreen.kt` | Scrollable audio controls embedded in `MediaHubScreen`; the title/back toolbar is a fixed sibling above the body. Presets gate the custom three-band EQ; cabin balance/fade reuses the local `SettingsSectionBlock` accordion. |
 | `model/` | Shared state/data models and pure policies for vehicle, settings, media, navigation, trips, GPS freshness and audio. |
 | `service/` | Android services/receivers, floating return button, accessibility bridge, USB eject guard and lights-exit reminder. |
 | `ui/alerts/` | Conversion of active alert state into localized presentation. |

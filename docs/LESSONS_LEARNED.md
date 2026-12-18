@@ -227,3 +227,36 @@ This file records verified implementation lessons that should shape future maint
 - On the verified factory path, changing Android `STREAM_MUSIC` causes the factory receiver to mirror `SYS_VOL` and clear `SYS_MUTE` when mute was active. That side effect is factory behavior, not an extra mute action from the launcher.
 - A restore operation that aligns `STREAM_MUSIC` after restoring the MCU snapshot must reapply the snapshot's original `SYS_MUTE` value afterward; otherwise, restoring the volume can silently undo the user's saved mute setting.
 - Keep this sequence explicit and ordered. Future restore regression coverage should assert both the final stream/`SYS_VOL` value and the final saved `SYS_MUTE` value, including the already-aligned stream no-op case. Do not infer mute preservation merely because the volume read-back succeeded.
+
+## 2026-12-18 — Keep the audio-control toolbar outside the scrollable body
+
+- The Media Hub audio panel owns a fixed title/back row and a separate weighted AudioControlScreen scroll body. Keep the toolbar outside the inner verticalScroll; moving it into the body makes the back action disappear while the user adjusts lower controls.
+- Keep master volume limited to the title/value/mute row and the minus/slider/plus row. The 0–30 range remains enforced by AudioControlPolicy; continue to send the established SYS_VOL path and do not reintroduce a separate MCU volume writer.
+- Preset profiles are enum-backed settings mapped only to the already-confirmed bass, SYS_MID and treb keys. Any new preset must stay within the existing 0–14 range and use McuRepository.applyEqPreset() so the three-band confirmation/rollback behavior remains intact. The custom equalizer is visible only for AudioEqPreset.CUSTOM.
+- Reuse SettingsSectionBlock for new page-local foldable groups, with an explicit stable section key and collapsed default. Do not create a second accordion implementation or store transient open/closed state in persistent settings unless persistence is requested.
+- Include the audio panel itself in compressed-viewport regression coverage: the header must keep a stable measured position while the inner body scrolls, and the control sections must remain reachable in the height left after the global alert banner.
+
+## 2026-12-18 — Match Compose UI test assertions to the pinned test API
+
+- Do not import an assertion extension based on a newer or different Compose UI test reference. Compile-time API availability is determined by the repository's resolved Compose BOM; assertDoesNotExist is not available through the pinned androidx.compose.ui.test package in this project.
+- For absence checks, query onAllNodesWithTag(tag).fetchSemanticsNodes() and assert the returned collection is empty. This proves the conditionally composed control is removed from the semantics tree without requiring a newer assertion helper.
+- For scrollable screens, call performScrollTo() before asserting a child is displayed. Also prove that scrolling actually moved the body while the fixed toolbar stayed at the same bounds; merely asserting the toolbar still exists does not exercise the pinned-toolbar requirement.
+- Preserve the complete interactive hit target when replacing Material IconButton with a custom surface. Keep the visual glyph/card compact if desired, but provide a full 48 dp clickable parent and test its measured bounds.
+
+## 2026-12-18 — Preserve physical hit targets inside compact route density
+
+- `CockpitPageViewport` deliberately scales descendant geometry by `CockpitViewportMetrics.compactLayoutScale`. A control declared as `48.dp` inside that local density can therefore measure below 48 dp against the host density even though its source modifier says 48 dp.
+- When a specific interactive target must remain at least 48 host dp, compensate its local dp size by dividing by the measured compact scale (for example, `48.dp / metrics.compactLayoutScale`). Apply this only to the target/container that owns the requirement; do not disable compact density for the whole route or enlarge unrelated controls.
+- Regression coverage must compare the target's measured root bounds to the host test density, including compact-height viewports and all theme palettes. The value in source code is not proof of the final measured hit area.
+
+## 2026-12-18 — Wait for asynchronous settings writes in Compose integration tests
+
+- `ComposeTestRule.waitForIdle()` waits for Compose to become idle; it does not guarantee that a repository write launched on `Dispatchers.IO` has completed or that its resulting `StateFlow` update has been rendered.
+- After an interaction that saves settings asynchronously (for example, selecting `AudioEqPreset.CUSTOM` through `CockpitViewModel`), wait for the observable UI result with a bounded `waitUntil` predicate. In Robolectric, advance the main looper in the predicate when the UI update is posted there.
+- Prefer waiting for the actual semantic node/state over fixed sleeps. Keep the timeout bounded so a real failure still produces a useful test result.
+
+## 2026-12-18 — Join repository test scopes before closing Room databases
+
+- Calling `CoroutineScope.cancel()` requests cancellation but does not wait for child coroutines running on an IO dispatcher to finish. A child may still be completing a Room transaction after the test's `@After` method closes its in-memory database.
+- In repository test fixtures, capture the scope's root `Job`, call `cancelAndJoin()` before closing the database, and keep database lifetime longer than every coroutine that can access it.
+- When a later test fails with `UncaughtExceptionsBeforeTest`, inspect suppressed exceptions and the preceding test's teardown; the visible failure may be a leaked asynchronous operation from the prior fixture, not the test named at the top of the report.

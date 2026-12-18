@@ -532,6 +532,7 @@ class MediaHubThemeIntegrationTest {
         palettes.forEach { palette ->
             val appliedPresets = mutableListOf<AudioEqPreset>()
             val audioWrites = mutableListOf<Pair<String, Int>>()
+            val initialAudioState = McuAudioSettings(isMcuReachable = true)
             val settings = LauncherSettings(
                 language = AppLanguage.AR,
                 palette = palette,
@@ -543,7 +544,7 @@ class MediaHubThemeIntegrationTest {
                 settings = settings,
                 viewportHeight = 252.dp,
                 audioPresets = appliedPresets,
-                audioState = McuAudioSettings(isMcuReachable = true),
+                audioState = initialAudioState,
                 audioWrites = audioWrites
             )
             composeTestRule.waitForIdle()
@@ -681,7 +682,7 @@ class MediaHubThemeIntegrationTest {
             composeTestRule.onNodeWithTag("audio_loudness_switch").assertIsDisplayed().performClick()
             assertEquals(
                 "Removing the Loudness title must not change its SYS_LOUD control path",
-                "SYS_LOUD" to if (audioState.isLoudness) 0 else 1,
+                "SYS_LOUD" to if (initialAudioState.isLoudness) 0 else 1,
                 audioWrites.last()
             )
 

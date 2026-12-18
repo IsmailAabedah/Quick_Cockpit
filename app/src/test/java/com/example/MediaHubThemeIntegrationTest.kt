@@ -578,7 +578,7 @@ class MediaHubThemeIntegrationTest {
             val backBounds = composeTestRule.onNodeWithTag("media_audio_back_button")
                 .fetchSemanticsNode().boundsInRoot
             assertTrue(
-                "The back action must preserve a 48dp touch target for $palette",
+                "The back action must preserve a 48dp physical touch target for $palette; measured=$backBounds",
                 backBounds.width >= with(composeTestRule.density) { 48.dp.toPx() } - 1f &&
                     backBounds.height >= with(composeTestRule.density) { 48.dp.toPx() } - 1f
             )

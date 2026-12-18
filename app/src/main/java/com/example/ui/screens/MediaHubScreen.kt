@@ -174,6 +174,9 @@ fun MediaHubScreen(
     var audioPanelVisible by remember(forceUsbMediaTab) { mutableStateOf(false) }
     val lang = settings.language
     val metrics = LocalCockpitMetrics.current
+    // CockpitPageViewport scales descendant dp geometry in compressed layouts. Compensate here
+    // so this safety-relevant navigation hit target remains 48 physical dp on the head unit.
+    val audioToolbarTouchTarget = 48.dp / metrics.compactLayoutScale
     val semantic = LocalCockpitSemanticColors.current
     val linkActive = mediaState.easyConnLinkActive || mediaState.easyConnMirrorActive
 
@@ -251,7 +254,7 @@ fun MediaHubScreen(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 4.dp)
-                    .height(48.dp)
+                    .height(audioToolbarTouchTarget)
                     .clip(MaterialTheme.shapes.medium)
                     .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.34f))
                     .border(
@@ -275,7 +278,7 @@ fun MediaHubScreen(
                 )
                 Box(
                     modifier = Modifier
-                        .size(48.dp)
+                        .size(audioToolbarTouchTarget)
                         .touchFeedbackClickable(role = Role.Button) { audioPanelVisible = false }
                         .testTag("media_audio_back_button"),
                     contentAlignment = Alignment.Center

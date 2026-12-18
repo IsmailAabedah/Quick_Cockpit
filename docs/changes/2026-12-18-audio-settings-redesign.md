@@ -39,11 +39,13 @@
 
 | Check | Exact command / workflow | Result |
 |---|---|---|
-| Initial PR test compile | :app:testDebugUnitTest on head 3cebcbfe4472e2febc5cdb2f56acb140e99b5195 | Failed before test execution: unsupported assertDoesNotExist import; Lint and Debug APK compilation passed. Corrected by querying all tagged semantics nodes and asserting an empty collection. |
-| Unit/Robolectric suite | .github/workflows/build-apk.yml | Pending exact PR head |
-| Android Lint | :app:lintDebug | Pending exact PR head |
-| Debug APK build / verification | :app:assembleDebug + APK verification | Pending exact PR head |
-| PR CI (include run URL and exact head SHA) | Full PR gate | Pending exact PR head |
+| Initial PR test compile | :app:testDebugUnitTest on head 3cebcbfe4472e2febc5cdb2f56acb140e99b5195 | Failed before test execution: unsupported assertDoesNotExist import; corrected with a pinned-API semantics-node absence check. |
+| Full PR gate, run #1028 | [Build Android APK](https://github.com/IsmailAabedah/Quick_Cockpit/actions/runs/50299499489), head `8cafc366c73fefc152d089f727e7c6ccf957cf0c` | Failed: 433 tests, 3 failures. Lint and Debug APK assembly passed; APK verification and upload were skipped because the unit-test step failed. |
+| Failure 1 — stale audio UI test | `CockpitUiRedesignTest.audioControlCenterFitsCompactHeadUnitAndUsesTheVehicleZeroToThirtyScale` | Expected removed `audio_master_volume_max_label`, always-visible equalizer, and initially expanded cabin sliders. Updating regression coverage to assert the slider's 0..30 semantics, Custom-only EQ and explicit cabin expansion. |
+| Failure 2 — back hit area | `MediaHubThemeIntegrationTest.redesignedAudioControlsStayPinnedCompactAndModeAwareAcrossThemes` | Logical 48dp was compressed by `CockpitPageViewport`'s 0.88 compact density. Compensating the local dp size by the measured compact scale keeps a physical 48dp target. |
+| Failure 3 — test fixture teardown | `MaintenanceScreenLayoutTest.maintenanceToolbarAndAddDialogFitHeadUnitLayout` | Suppressed Room exception showed an IO coroutine still ending a transaction after `MaintenanceRepositoryNotificationTest.tearDown` closed its in-memory database. Teardown now cancels and joins the scope before database close. |
+| Corrective PR head validation | Full `.github/workflows/build-apk.yml` | Pending after the corrective commit; exact new PR head must pass all test, Lint, APK verification and upload steps. |
+| Physical head unit | Not performed | No manual device/emulator testing requested or claimed. |
 | Physical head unit | Not performed | No manual device/emulator testing requested or claimed |
 
 ## Delivery

@@ -10,8 +10,9 @@ import com.example.data.MaintenanceRepository
 import com.example.data.NotificationEventRepository
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.cancel
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.flow.first
 import org.junit.After
@@ -46,7 +47,10 @@ class MaintenanceRepositoryNotificationTest {
 
     @After
     fun tearDown() {
-        scope.cancel()
+        // MaintenanceRepository may still be finishing a Room transaction on its IO dispatcher.
+        // Cancel and join the scope before closing the in-memory database it owns.
+        val scopeJob = scope.coroutineContext[Job]
+        runBlocking { scopeJob?.cancelAndJoin() }
         database.close()
     }
 

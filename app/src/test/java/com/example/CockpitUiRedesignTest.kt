@@ -723,18 +723,37 @@ class CockpitUiRedesignTest {
         composeTestRule.onNodeWithTag("audio_master_volume_down").assertIsDisplayed()
         composeTestRule.onNodeWithTag("audio_master_volume_up").assertIsDisplayed()
         composeTestRule.onNodeWithTag("audio_master_mute_button").assertIsDisplayed()
-        val maxVolumeTexts = composeTestRule.onNodeWithTag("audio_master_volume_max_label")
-            .assertIsDisplayed()
+        val volumeRange = composeTestRule.onNodeWithTag("audio_master_volume_slider")
             .fetchSemanticsNode()
-            .config[SemanticsProperties.Text]
-        assertTrue(maxVolumeTexts.any { it.text == "30" })
+            .config[SemanticsProperties.ProgressBarRangeInfo]
+            .range
+        assertTrue(
+            "The master slider must retain the vehicle's 0..30 range",
+            volumeRange.start == 0f && volumeRange.endInclusive == 30f
+        )
+        assertTrue(
+            "The compact two-row master card must not reintroduce the removed maximum footer",
+            composeTestRule.onAllNodesWithTag("audio_master_volume_max_label")
+                .fetchSemanticsNodes().isEmpty()
+        )
         composeTestRule.onNodeWithTag("audio_eq_presets_card").performScrollTo().assertIsDisplayed()
         composeTestRule.onNodeWithTag("audio_eq_preset_STANDARD").assertIsDisplayed()
 
+        assertTrue(
+            "The manual equalizer must stay hidden for a built-in profile",
+            composeTestRule.onAllNodesWithTag("audio_equalizer_card")
+                .fetchSemanticsNodes().isEmpty()
+        )
+        composeTestRule.onNodeWithTag("audio_eq_preset_CUSTOM").performScrollTo().performClick()
+        composeTestRule.waitForIdle()
         composeTestRule.onNodeWithTag("audio_equalizer_card").performScrollTo().assertIsDisplayed()
         composeTestRule.onNodeWithTag("audio_eq_bass_slider").performScrollTo().assertIsDisplayed()
         composeTestRule.onNodeWithTag("audio_eq_mid_slider").performScrollTo().assertIsDisplayed()
         composeTestRule.onNodeWithTag("audio_eq_treble_slider").performScrollTo().assertIsDisplayed()
+
+        composeTestRule.onNodeWithTag("settings_section_audio-spatial")
+            .performScrollTo().performClick()
+        composeTestRule.waitForIdle()
         composeTestRule.onNodeWithTag("audio_balance_slider").performScrollTo().assertIsDisplayed()
         composeTestRule.onNodeWithTag("audio_fade_slider").performScrollTo().assertIsDisplayed()
 
@@ -742,7 +761,7 @@ class CockpitUiRedesignTest {
         composeTestRule.onNodeWithTag("media_audio_back_button").assertIsDisplayed().performClick()
         composeTestRule.waitForIdle()
         composeTestRule.onNodeWithTag("media_tab_radio").assertIsDisplayed()
-        composeTestRule.onNodeWithTag("audio_control_screen").assertDoesNotExist()
+        composeTestRule.onAllNodesWithTag("audio_control_screen").assertCountEquals(0)
     }
 
     @Test

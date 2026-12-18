@@ -40,18 +40,19 @@
 |---|---|---|
 | Initial PR gate, run #50309763761 | [Build Android APK](https://github.com/IsmailAabedah/Quick_Cockpit/actions/runs/50309763761), head `5a86808e625940ab149d3d5b136eac7b303794d9` | Failed before test execution: `compileDebugUnitTestKotlin` reported unresolved reference `audioState` in the new test. Android Lint and Debug APK assembly passed; APK verification/upload were skipped. |
 | Scope correction | Commit `22c7b7e8da197f80dc294c251634610eb14db72e` | Declared `initialAudioState` in the test scope, passed it into the render helper and used it for the expected SYS_LOUD value. |
-| Final exact-head PR gate | Pending | To be updated after the current PR head `22c7b7e8da197f80dc294c251634610eb14db72e` completes its full workflow. |
+| Final exact-head PR gate, run #1035 | [Build Android APK](https://github.com/IsmailAabedah/Quick_Cockpit/actions/runs/50310797730), exact head `22c7b7e8da197f80dc294c251634610eb14db72e` | Success: Unit tests, Android Lint, Debug APK assembly, APK verification and artifact upload all succeeded. Both workflow jobs completed successfully; debug APK and unit-test report artifacts were uploaded. |
 | Physical head unit | Not performed | No manual device/emulator test is claimed. |
 
 ## Delivery
 
 - Branch: `polish/audio-panel-spacing`
-- PR: [#161 — Refine master-volume spacing and Loudness display](https://github.com/IsmailAabedah/Quick_Cockpit/pull/161) (open at record creation)
+- PR: [#161 — Refine master-volume spacing and Loudness display](https://github.com/IsmailAabedah/Quick_Cockpit/pull/161) (merged on 2026-12-18)
 - PR head at record creation: `22c7b7e8da197f80dc294c251634610eb14db72e`
-- Merge commit SHA: Pending
-- Final main SHA verified: Pending
+- Merge commit SHA: `68f272d2fbe6f774b187b7edf4837499afdeeb8b`
+- Final main SHA verified: `68f272d2fbe6f774b187b7edf4837499afdeeb8b`
 
 ## Remaining limitations / follow-up
 
 - Actual visual rendering on the physical 952×600 head unit remains unverified.
 - The automated test verifies Compose geometry and callback routing; it does not prove real vehicle MCU/Binder response.
+- PR #161 was squash-merged after the exact-head CI gate passed. Merge commit: `68f272d2fbe6f774b187b7edf4837499afdeeb8b`.

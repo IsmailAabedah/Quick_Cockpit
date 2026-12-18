@@ -278,3 +278,10 @@ This file records verified implementation lessons that should shape future maint
 
 - A value passed as an argument to a rendering helper is not automatically visible in the caller's test body. Do not reference the helper parameter name from assertions outside that helper.
 - When assertions need the initial fixture state after rendering, declare the fixture once in the test scope, pass that same instance into the render helper, and assert against that local instance. This avoids a Kotlin compile failure and guarantees the test checks the state actually rendered.
+
+
+## 2026-12-18 — Require the final exact-head gate before merging a UI regression fix
+
+- An earlier workflow attempt can fail because of a test-source compile error even when Android Lint and APK assembly pass. Fix the actual test compile error and validate the new exact head; do not infer success from partial steps or from a previous successful SHA.
+- Record the final gate's exact commit SHA and each required stage: unit tests, lint, APK build, APK verification and artifact upload. Only then merge with an expected-head SHA to prevent a race against unvalidated changes.
+- Keep physical head-unit validation explicitly separate from automated Compose geometry and callback tests; successful CI does not prove real MCU/Binder behavior.

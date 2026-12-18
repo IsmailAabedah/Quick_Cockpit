@@ -1,6 +1,6 @@
 # Quick Cockpit — Project Map
 
-_Baseline source inspected from main at commit e18ac677bbc31e274e6a7678a365b20f995f9a2d after Media Hub audio settings PR #160 was merged (2026-12-18). This is an orientation map, not a substitute for inspecting current source._
+_Baseline source inspected from main at commit 68f272d2fbe6f774b187b7edf4837499afdeeb8b after master-volume spacing and Loudness display PR #161 were merged (2026-12-18). This is an orientation map, not a substitute for inspecting current source._
 
 ## 1. Product and runtime profile
 

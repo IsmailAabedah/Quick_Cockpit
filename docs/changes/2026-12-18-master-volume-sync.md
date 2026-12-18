@@ -31,11 +31,11 @@ No changes were made to `BluetoothRepository`, USB media, `MediaSourceCoordinato
 
 ## Validation status
 
-- Focused coordinator unit tests: added; execution is delegated to the PR's Build Android APK gate.
-- Android Lint, Debug APK assembly, APK verification and artifact upload: pending the exact final PR head.
-- Source/diff review: completed for the four application/test files and the wiring path.
-- Physical head-unit and manual emulator testing: not performed, per the owner's no-manual-test preference. Binder/factory receiver behavior therefore remains to be confirmed by the normal CI evidence and, separately, by future device validation if the owner chooses it.
-- Final test/build results, final PR head SHA and merge SHA will be filled in after the gate and merge outcome are known.
+- The full `:app:testDebugUnitTest` suite passed on the exact final PR head; the nine focused coordinator regression tests are included in that run.
+- Android Lint, Debug APK assembly, APK verification and Debug APK artifact upload all passed in Build Android APK workflow run #1022.
+- Source/diff review was completed for the application, MCU restore, coordinator, test and documentation paths.
+- Physical head-unit and manual emulator testing were not performed, in accordance with the owner's preference. CI confirms compilation, automated tests, static analysis and APK packaging; live Binder/factory receiver behavior on the head unit was not physically exercised.
+- The exact final PR head, workflow run, artifact checksum and merge SHA are recorded in the section below.
 
 
 ## Final validation and merge

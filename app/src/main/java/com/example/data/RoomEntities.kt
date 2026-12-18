@@ -99,7 +99,10 @@ data class NotificationEventEntity(
     @ColumnInfo(defaultValue = "''") val details: String = ""
 )
 
-@Entity(tableName = "radio_favorites")
+@Entity(
+    tableName = "radio_favorites",
+    indices = [Index(value = ["band", "frequencyRaw"], unique = true)]
+)
 data class RadioFavoriteEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
     val band: Int,

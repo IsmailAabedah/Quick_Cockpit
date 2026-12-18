@@ -167,6 +167,9 @@ CanRepository + LogicRepository + McuRepository + SystemStateRepository
 
 `MediaSourceCoordinator` joins USB, Bluetooth and Radio repositories with the existing Logic/MCU/SystemState integrations. Phone integration and connection state have their own repository/policy paths. Existing factory-app launches, source-selection logic, command pacing, call safeguards and vehicle-motion gating must be traced before changes.
 
+- Radio-only station behavior is owned by `RadioRepository`, `RadioSnapshotParser` and `RadioPresetNavigationPolicy`. Keep directional seek state separate from APS scan state; serialize radio tune/seek/scan commands, and only persist stations reported as legal by the MCU. The dashboard's radio previous/next actions use saved presets; USB and Bluetooth retain their existing generic and dedicated transport paths.
+- `McuRepository` receives the optional Domain 1 radio data-change callback and retains explicit readback polling as a fallback. This listener is radio-only; do not route or reinterpret Domain 2 Bluetooth/USB media-button events as part of radio changes. APS/left-seek callback behavior still requires physical head-unit validation.
+
 - `MainActivity.CockpitRoot` composes `PhoneScreen` with `phoneProbeSummary`, persisted favorites and ViewModel callbacks. `PhoneScreen` owns the dial pad and the Contacts / History / Favorites library.
 - The phone header has one factory Bluetooth recovery shortcut, tagged `phone_bt_settings`, wired to `CockpitViewModel.openFactoryBtSettings()`. It stays enabled while disconnected so the user can reopen the factory Bluetooth surface and reconnect. Do not reintroduce the duplicate factory-dialer button on this header.
 - The Phone Link action is `phone_link_button`, wired to `launchEasyConnected(7)`. Its `ScreenShare` glyph is a presentation cue; preserve the established EasyConnected launch path.

@@ -22,7 +22,8 @@ object RadioSnapshotParser {
         }
         val isOff = json.optString("_wrapper_status", "").equals("off", ignoreCase = true)
         val isSeeking = json.booleanValue("RADIO_SREACH_STATE")
-        val isAutoScanning = json.booleanValue("aps") || json.optInt("scan", 0) == 1
+        // In RadioInfo, "aps" is full-band APS; "scan" is a separate MCU scan indication.
+        val isAutoScanning = json.booleanValue("aps")
         val playState = json.optInt("RADIO_PLAYSTATE", 0)
 
         return RadioState(

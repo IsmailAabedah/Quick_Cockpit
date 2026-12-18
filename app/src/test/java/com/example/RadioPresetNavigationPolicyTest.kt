@@ -103,6 +103,14 @@ class RadioPresetNavigationPolicyTest {
         assertTrue(fm.isSeeking)
         assertFalse(fm.isAutoScanning)
         assertTrue(fm.isScanning)
+        val independentMcuScan = RadioSnapshotParser.parse(
+            JSONObject()
+                .put("freq", 10510)
+                .put("getfreq", 10510)
+                .put("aps", 0)
+                .put("scan", 1)
+        )
+        assertFalse(independentMcuScan.isAutoScanning)
 
         val am = RadioSnapshotParser.parse(
             JSONObject()

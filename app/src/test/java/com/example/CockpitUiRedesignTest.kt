@@ -745,7 +745,11 @@ class CockpitUiRedesignTest {
                 .fetchSemanticsNodes().isEmpty()
         )
         composeTestRule.onNodeWithTag("audio_eq_preset_CUSTOM").performScrollTo().performClick()
-        composeTestRule.waitForIdle()
+        composeTestRule.waitUntil(timeoutMillis = 5_000L) {
+            Shadows.shadowOf(Looper.getMainLooper()).idle()
+            composeTestRule.onAllNodesWithTag("audio_equalizer_card")
+                .fetchSemanticsNodes().isNotEmpty()
+        }
         composeTestRule.onNodeWithTag("audio_equalizer_card").performScrollTo().assertIsDisplayed()
         composeTestRule.onNodeWithTag("audio_eq_bass_slider").performScrollTo().assertIsDisplayed()
         composeTestRule.onNodeWithTag("audio_eq_mid_slider").performScrollTo().assertIsDisplayed()

@@ -40,19 +40,17 @@
 | Check | Exact command / workflow | Result |
 |---|---|---|
 | Initial PR test compile | :app:testDebugUnitTest on head 3cebcbfe4472e2febc5cdb2f56acb140e99b5195 | Failed before test execution: unsupported assertDoesNotExist import; corrected with a pinned-API semantics-node absence check. |
-| Full PR gate, run #1028 | [Build Android APK](https://github.com/IsmailAabedah/Quick_Cockpit/actions/runs/50299499489), head `8cafc366c73fefc152d089f727e7c6ccf957cf0c` | Failed: 433 tests, 3 failures. Lint and Debug APK assembly passed; APK verification and upload were skipped because the unit-test step failed. |
-| Failure 1 — stale audio UI test | `CockpitUiRedesignTest.audioControlCenterFitsCompactHeadUnitAndUsesTheVehicleZeroToThirtyScale` | Expected removed `audio_master_volume_max_label`, always-visible equalizer, and initially expanded cabin sliders. Updating regression coverage to assert the slider's 0..30 semantics, Custom-only EQ and explicit cabin expansion. |
-| Failure 2 — back hit area | `MediaHubThemeIntegrationTest.redesignedAudioControlsStayPinnedCompactAndModeAwareAcrossThemes` | Logical 48dp was compressed by `CockpitPageViewport`'s 0.88 compact density. Compensating the local dp size by the measured compact scale keeps a physical 48dp target. |
-| Failure 3 — test fixture teardown | `MaintenanceScreenLayoutTest.maintenanceToolbarAndAddDialogFitHeadUnitLayout` | Suppressed Room exception showed an IO coroutine still ending a transaction after `MaintenanceRepositoryNotificationTest.tearDown` closed its in-memory database. Teardown now cancels and joins the scope before database close. |
-| Corrective PR head validation | Full `.github/workflows/build-apk.yml` | Pending after the corrective commit; exact new PR head must pass all test, Lint, APK verification and upload steps. |
+| Full PR gate, run #1028 | [Build Android APK](https://github.com/IsmailAabedah/Quick_Cockpit/actions/runs/50299499489), head `8cafc366c73fefc152d089f727e7c6ccf957cf0c` | Failed: 433 tests, 3 failures. Lint and Debug APK assembly passed; APK verification and upload were skipped. |
+| Corrective PR gate, run #1029 | [Build Android APK](https://github.com/IsmailAabedah/Quick_Cockpit/actions/runs/50303935895), head `34120776fd8022c296eed9825189ad71e6cfd069` | Failed: 433 tests, 1 failure. The 48dp physical back target and Maintenance Room teardown failures no longer reproduced. Android Lint and Debug APK assembly passed; APK verification/upload were skipped because of the remaining test failure. |
+| Remaining failure — asynchronous preset state | `CockpitUiRedesignTest.audioControlCenterFitsCompactHeadUnitAndUsesTheVehicleZeroToThirtyScale` | The test tapped Custom and immediately searched for the conditional EQ card. `CockpitViewModel.applyEqPreset(CUSTOM)` persists through `viewModelScope`/IO and publishes the settings update asynchronously; `waitForIdle()` alone does not wait for that repository operation. Added a bounded wait for the actual EQ semantics node while idling the Robolectric main looper. |
+| Next exact-head PR validation | Full `.github/workflows/build-apk.yml` | Pending after the wait-condition correction; the final exact PR head must pass all tests, Android Lint, Debug APK verification and upload. |
 | Physical head unit | Not performed | No manual device/emulator testing requested or claimed. |
-| Physical head unit | Not performed | No manual device/emulator testing requested or claimed |
 
 ## Delivery
 
 - Branch: redesign/audio-settings
-- PR: Pending
-- PR head SHA validated: Pending
+- PR: #160 (open; not merged)
+- PR head SHA validated: Pending — run #1029 covered `34120776fd8022c296eed9825189ad71e6cfd069` but its test gate failed
 - Merge commit SHA: Pending
 - Final main SHA verified: Pending
 

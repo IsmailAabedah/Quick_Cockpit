@@ -595,8 +595,27 @@ class MediaHubThemeIntegrationTest {
                 .fetchSemanticsNode().boundsInRoot
             val muteBounds = composeTestRule.onNodeWithTag("audio_master_mute_button")
                 .fetchSemanticsNode().boundsInRoot
+            val volumeUpBounds = composeTestRule.onNodeWithTag("audio_master_volume_up")
+                .fetchSemanticsNode().boundsInRoot
+            val minimumHorizontalInset = with(composeTestRule.density) { 12.dp.toPx() }
             assertTrue("Master volume title must be on the right in Arabic RTL for $palette", titleBounds.center.x > valueBounds.center.x)
             assertTrue("Volume value must sit between title and mute button for $palette", valueBounds.center.x > muteBounds.center.x)
+            assertTrue(
+                "Master volume title must have breathing room from the right card edge for $palette",
+                volumeBounds.right - titleBounds.right >= minimumHorizontalInset
+            )
+            assertTrue(
+                "Mute button must be inset from the left card edge for $palette",
+                muteBounds.left - volumeBounds.left >= minimumHorizontalInset
+            )
+            assertTrue(
+                "Volume-up button must be inset from the left card edge for $palette",
+                volumeUpBounds.left - volumeBounds.left >= minimumHorizontalInset
+            )
+            assertTrue(
+                "The mute button and volume-up button below it must have a visible vertical gap for $palette",
+                volumeUpBounds.top - muteBounds.bottom >= with(composeTestRule.density) { 12.dp.toPx() }
+            )
 
             assertTagAbsent("audio_equalizer_card")
             assertTagAbsent("audio_balance_slider")
@@ -653,6 +672,18 @@ class MediaHubThemeIntegrationTest {
                 masterCardTopAfterScroll < masterCardTopBeforeScroll
             )
             composeTestRule.onNodeWithTag("audio_enhancements_card").performScrollTo().assertIsDisplayed()
+            assertTrue(
+                "The redundant Loudness title must be absent while its explanation remains",
+                composeTestRule.onAllNodesWithText("خاصية Loudness").fetchSemanticsNodes().isEmpty()
+            )
+            composeTestRule.onNodeWithText("يعوّض انخفاض الجهير تلقائياً عند خفض مستوى الصوت.")
+                .assertIsDisplayed()
+            composeTestRule.onNodeWithTag("audio_loudness_switch").assertIsDisplayed().performClick()
+            assertEquals(
+                "Removing the Loudness title must not change its SYS_LOUD control path",
+                "SYS_LOUD" to if (audioState.isLoudness) 0 else 1,
+                audioWrites.last()
+            )
 
             composeTestRule.onNodeWithTag("media_audio_back_button").performClick()
             composeTestRule.waitForIdle()

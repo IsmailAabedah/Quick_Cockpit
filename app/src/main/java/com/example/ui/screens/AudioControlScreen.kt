@@ -202,10 +202,13 @@ internal fun AudioControlScreen(
         ) {
             Column(
                 modifier = Modifier.fillMaxWidth(),
-                verticalArrangement = Arrangement.spacedBy(3.dp)
+                verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 Row(
-                    modifier = Modifier.fillMaxWidth().testTag("audio_master_volume_header_row"),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 8.dp)
+                        .testTag("audio_master_volume_header_row"),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(7.dp)
                 ) {
@@ -254,7 +257,10 @@ internal fun AudioControlScreen(
                 }
 
                 Row(
-                    modifier = Modifier.fillMaxWidth().testTag("audio_master_volume_control_row"),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 8.dp)
+                        .testTag("audio_master_volume_control_row"),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
@@ -509,11 +515,7 @@ internal fun AudioControlScreen(
                 Text(featuresTitle, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
             }
             CockpitSwitchRow(
-                label = when (lang) {
-                    AppLanguage.AR -> "خاصية Loudness"
-                    AppLanguage.EN -> "Loudness"
-                    AppLanguage.FA -> "ویژگی Loudness"
-                },
+                label = "",
                 subtitle = when (lang) {
                     AppLanguage.AR -> "يعوّض انخفاض الجهير تلقائياً عند خفض مستوى الصوت."
                     AppLanguage.EN -> "Automatically compensates for reduced bass at lower volume."

@@ -88,6 +88,70 @@ class BackupRestoreCoordinator(
         }
     }
 
+
+    suspend fun createBackup(
+        destination: File,
+        selectedModuleIds: Set<String> = registry.ids()
+    ): BackupResult = operationMutex.withLock {
+        runCatching {
+            recoverPendingRestoreInternal()
+            val modules = resolveSelectedModules(selectedModuleIds)
+            val createdAt = System.currentTimeMillis()
+            val payloads = capturePayloads(modules, createdAt)
+            val parent = destination.absoluteFile.parentFile
+                ?: throw IllegalArgumentException("Invalid backup destination")
+            val directory = parent.canonicalFile
+            if (!directory.isDirectory ||
+                !BackupStorageRepository(context).probeWriteAccess(directory)
+            ) {
+                throw IllegalStateException("Backup destination folder is unavailable or failed its write verification")
+            }
+            if (!destination.name.endsWith(".qcbak", ignoreCase = true) ||
+                destination.exists() || destination.isDirectory
+            ) {
+                throw IllegalStateException("Backup file already exists or has an invalid name")
+            }
+            val finalFile = File(directory, destination.name)
+            if (finalFile.exists() || finalFile.canonicalFile.parentFile != directory) {
+                throw IllegalStateException("Backup destination is not safe")
+            }
+
+            val archiveFile = createArchiveFile(payloads, createdAt)
+            val pendingFile = File(directory, "." + destination.name + "." + UUID.randomUUID() + ".pending")
+            try {
+                validateArchiveFile(archiveFile)
+                FileOutputStream(pendingFile).use { output ->
+                    FileInputStream(archiveFile).use { input -> input.copyTo(output) }
+                    output.flush()
+                    output.fd.sync()
+                }
+                validateArchiveFile(pendingFile)
+                if (finalFile.exists() || !pendingFile.renameTo(finalFile)) {
+                    throw IllegalStateException("Could not safely finalize the backup file")
+                }
+                try {
+                    validateArchiveFile(finalFile)
+                } catch (failure: Throwable) {
+                    finalFile.delete()
+                    throw failure
+                }
+                val archiveId = FileInputStream(finalFile).use { BackupArchiveCodec.read(it).archiveId }
+                BackupResult(
+                    success = true,
+                    archiveId = archiveId,
+                    moduleCount = modules.size,
+                    recordCount = modules.sumOf { it.recordCount(payloads.getValue(it.id).second) }
+                )
+            } finally {
+                archiveFile.delete()
+                pendingFile.delete()
+            }
+        }.getOrElse { error ->
+            if (error is CancellationException) throw error
+            BackupResult(success = false, error = error.message ?: "Backup failed")
+        }
+    }
+
     suspend fun createAutomaticBackup(folderUri: Uri, retentionCount: Int): BackupResult = operationMutex.withLock {
         var tempFile: File? = null
         try {
@@ -114,12 +178,48 @@ class BackupRestoreCoordinator(
             tempFile?.delete()
         }
     }
+
+    suspend fun createAutomaticBackup(folder: File, retentionCount: Int): BackupResult = operationMutex.withLock {
+        var tempFile: File? = null
+        try {
+            recoverPendingRestoreInternal()
+            val modules = registry.all()
+            val createdAt = System.currentTimeMillis()
+            val payloads = capturePayloads(modules, createdAt)
+            val archiveFile = createArchiveFile(payloads, createdAt)
+            tempFile = archiveFile
+            validateArchiveFile(archiveFile)
+            val archiveId = FileInputStream(archiveFile).use { BackupArchiveCodec.read(it).archiveId }
+            storageManager.storeSnapshot(folder, archiveFile, retentionCount)
+            BackupResult(
+                success = true,
+                archiveId = archiveId,
+                moduleCount = modules.size,
+                recordCount = modules.sumOf { it.recordCount(payloads.getValue(it.id).second) }
+            )
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (failure: Throwable) {
+            BackupResult(success = false, error = failure.message ?: "Automatic backup failed")
+        } finally {
+            tempFile?.delete()
+        }
+    }
+
     suspend fun previewRestore(source: Uri): BackupPreview = operationMutex.withLock {
         recoverPendingRestoreInternal()
-        val archive = readArchive(source)
+        buildPreview(readArchive(source))
+    }
+
+    suspend fun previewRestore(source: File): BackupPreview = operationMutex.withLock {
+        recoverPendingRestoreInternal()
+        buildPreview(readArchive(source))
+    }
+
+    private suspend fun buildPreview(archive: BackupArchive): BackupPreview {
         val known = validateKnownModules(archive)
         val unknown = archive.modulePayloads.keys.filter { registry.get(it) == null }.sorted()
-        BackupPreview(
+        return BackupPreview(
             archiveId = archive.archiveId,
             createdAtMs = archive.createdAtMs,
             appVersion = archive.appVersion,
@@ -149,6 +249,16 @@ class BackupRestoreCoordinator(
     suspend fun restore(
         source: Uri,
         selectedModuleIds: Set<String>
+    ): RestoreResult = restoreInternal(selectedModuleIds) { readArchive(source) }
+
+    suspend fun restore(
+        source: File,
+        selectedModuleIds: Set<String>
+    ): RestoreResult = restoreInternal(selectedModuleIds) { readArchive(source) }
+
+    private suspend fun restoreInternal(
+        selectedModuleIds: Set<String>,
+        sourceReader: () -> BackupArchive
     ): RestoreResult = operationMutex.withLock {
         var safetyFile: File? = null
         var restoreStarted = false
@@ -159,7 +269,7 @@ class BackupRestoreCoordinator(
         var selectedModuleIdsForRollback: Set<String> = emptySet()
         try {
             recoverPendingRestoreInternal()
-            val archive = readArchive(source)
+            val archive = sourceReader()
             if (archive.appVersionCode > BuildConfig.VERSION_CODE.toLong()) {
                 throw BackupValidationException("This backup was created by a newer app version. Update Quick Cockpit before restoring it.")
             }
@@ -489,6 +599,18 @@ class BackupRestoreCoordinator(
         val input = context.contentResolver.openInputStream(uri)
             ?: throw IllegalStateException("Could not open the selected backup file")
         val archive = input.use { legacyImporter.read(it) }
+        val unknown = archive.modulePayloads.keys.filter { registry.get(it) == null }.sorted()
+        return archive.copy(unknownModuleIds = unknown)
+    }
+
+    private fun readArchive(file: File): BackupArchive {
+        if (!file.isFile || !file.canRead()) {
+            throw IllegalStateException("The selected backup file is unavailable")
+        }
+        if (file.length() > BackupArchiveCodec.MAX_ARCHIVE_BYTES) {
+            throw BackupValidationException("The selected backup file is too large")
+        }
+        val archive = FileInputStream(file).use { legacyImporter.read(it) }
         val unknown = archive.modulePayloads.keys.filter { registry.get(it) == null }.sorted()
         return archive.copy(unknownModuleIds = unknown)
     }

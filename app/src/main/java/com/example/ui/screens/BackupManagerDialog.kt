@@ -142,11 +142,26 @@ internal fun BackupManagerDialog(
                     Spacer(Modifier.height(4.dp))
                     Text(
                         text(
-                            if (state.hasDestination) "مجلد النسخ التلقائي محدد." else "لم يُحدد مجلد للنسخ التلقائي.",
-                            if (state.hasDestination) "Automatic backup folder selected." else "No automatic backup folder selected."
+                            when {
+                                !state.hasDestination -> "لم يُحدد مجلد للنسخ التلقائي."
+                                state.destinationAvailable -> "مجلد النسخ التلقائي محدد ومتاح."
+                                else -> "المجلد محفوظ، لكنه غير متاح حالياً. تحقق من توصيل وحدة التخزين."
+                            },
+                            when {
+                                !state.hasDestination -> "No automatic backup folder selected."
+                                state.destinationAvailable -> "Automatic backup folder selected and available."
+                                else -> "The saved folder is currently unavailable. Check the storage connection."
+                            },
+                            when {
+                                !state.hasDestination -> "پوشه پشتیبان خودکار انتخاب نشده است."
+                                state.destinationAvailable -> "پوشه پشتیبان خودکار انتخاب و در دسترس است."
+                                else -> "پوشه ذخیره شده اما اکنون در دسترس نیست؛ اتصال حافظه را بررسی کنید."
+                            }
                         ),
                         style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        color = if (state.hasDestination && !state.destinationAvailable) {
+                            MaterialTheme.colorScheme.error
+                        } else MaterialTheme.colorScheme.onSurfaceVariant
                     )
                     OutlinedButton(
                         onClick = onChooseFolder,
@@ -170,7 +185,7 @@ internal fun BackupManagerDialog(
                         }
                         Switch(
                             checked = state.autoBackupEnabled,
-                            enabled = !state.isBusy && state.hasDestination,
+                            enabled = !state.isBusy && (state.autoBackupEnabled || (state.hasDestination && state.destinationAvailable)),
                             onCheckedChange = rememberTouchFeedbackCheckedChange(onToggleAutoBackup)
                         )
                     }

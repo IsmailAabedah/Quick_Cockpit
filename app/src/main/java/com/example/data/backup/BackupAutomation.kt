@@ -19,6 +19,7 @@ import kotlinx.coroutines.launch
 import org.json.JSONObject
 import java.io.File
 import java.io.FileInputStream
+import java.io.FileOutputStream
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -32,6 +33,42 @@ class BackupSettingsStore(context: Context) {
 
     fun destinationUri(): Uri? =
         prefs.getString(KEY_DESTINATION_URI, null)?.let { runCatching { Uri.parse(it) }.getOrNull() }
+
+    fun destinationLocation(): BackupLocation? =
+        prefs.getString(KEY_DESTINATION_LOCATION, null)?.let { raw ->
+            runCatching {
+                val json = JSONObject(raw)
+                BackupLocation(
+                    rootId = json.getString("rootId"),
+                    relativePath = json.optString("relativePath", "")
+                )
+            }.getOrNull()
+        }
+
+    fun hasConfiguredDestination(): Boolean =
+        destinationUri() != null || destinationLocation() != null
+
+    fun isDestinationAvailable(): Boolean {
+        destinationUri()?.let { uri ->
+            return runCatching {
+                val documentId = DocumentsContract.getTreeDocumentId(uri)
+                val documentUri = DocumentsContract.buildDocumentUriUsingTree(uri, documentId)
+                appContext.contentResolver.query(
+                    documentUri,
+                    arrayOf(DocumentsContract.Document.COLUMN_DOCUMENT_ID),
+                    null,
+                    null,
+                    null
+                )?.use { it.moveToFirst() } == true
+            }.getOrDefault(false)
+        }
+        val location = destinationLocation() ?: return false
+        return runCatching {
+            val directory = BackupStorageRepository(appContext)
+                .resolveDirectory(location.rootId, location.relativePath)
+            BackupStorageRepository(appContext).probeWriteAccess(directory)
+        }.getOrDefault(false)
+    }
 
     fun isAutoBackupEnabled(): Boolean = prefs.getBoolean(KEY_AUTO_ENABLED, false)
 
@@ -48,7 +85,23 @@ class BackupSettingsStore(context: Context) {
             android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION or
                 android.content.Intent.FLAG_GRANT_WRITE_URI_PERMISSION
         )
-        prefs.edit().putString(KEY_DESTINATION_URI, uri.toString()).apply()
+        prefs.edit()
+            .remove(KEY_DESTINATION_LOCATION)
+            .putString(KEY_DESTINATION_URI, uri.toString())
+            .apply()
+    }
+
+    fun setDestination(location: BackupLocation) {
+        // Validate the persisted identity/path shape here; resolve it against mounted storage
+        // whenever it is used, so unplugged USB volumes never silently fall back elsewhere.
+        val validated = BackupLocation(location.rootId, location.relativePath)
+        val json = JSONObject()
+            .put("rootId", validated.rootId)
+            .put("relativePath", validated.relativePath)
+        prefs.edit()
+            .remove(KEY_DESTINATION_URI)
+            .putString(KEY_DESTINATION_LOCATION, json.toString())
+            .apply()
     }
 
     fun setAutoBackupEnabled(enabled: Boolean) {
@@ -67,6 +120,7 @@ class BackupSettingsStore(context: Context) {
     companion object {
         private const val PREFS_NAME = "quick_cockpit_backup_settings"
         private const val KEY_DESTINATION_URI = "destination_tree_uri"
+        private const val KEY_DESTINATION_LOCATION = "destination_location"
         private const val KEY_AUTO_ENABLED = "auto_backup_enabled"
         private const val KEY_RETENTION_COUNT = "retention_count"
         private const val KEY_LAST_BACKUP_AT = "last_backup_at_ms"
@@ -80,7 +134,7 @@ class BackupScheduler(context: Context) {
         appContext.getSystemService(Context.JOB_SCHEDULER_SERVICE) as JobScheduler
 
     fun refreshSchedule(settings: BackupSettingsStore) {
-        if (!settings.isAutoBackupEnabled() || settings.destinationUri() == null) {
+        if (!settings.isAutoBackupEnabled() || !settings.hasConfiguredDestination()) {
             jobScheduler.cancel(PERIODIC_JOB_ID)
             jobScheduler.cancel(CHANGED_JOB_ID)
             return
@@ -99,7 +153,7 @@ class BackupScheduler(context: Context) {
     }
 
     fun scheduleAfterImportantChange(settings: BackupSettingsStore) {
-        if (!settings.isAutoBackupEnabled() || settings.destinationUri() == null) return
+        if (!settings.isAutoBackupEnabled() || !settings.hasConfiguredDestination()) return
         val component = ComponentName(appContext, BackupAutoJobService::class.java)
         val changed = JobInfo.Builder(CHANGED_JOB_ID, component)
             .setPersisted(true)
@@ -179,6 +233,66 @@ class BackupStorageManager(private val context: Context) {
         }
         pruneSnapshots(treeUri, treeDocumentId, retentionCount.coerceIn(5, 20))
         return committed
+    }
+
+
+    /**
+     * Atomic filesystem variant for Android 6–9 devices where the system document picker is
+     * absent or unusable. Pending and final files are created in the same directory; an existing
+     * backup is never overwritten, and only this app's automatic-backup names are pruned.
+     */
+    fun storeSnapshot(folder: File, archiveFile: File, retentionCount: Int): File {
+        val directory = folder.canonicalFile
+        if (!directory.isDirectory || !directory.canRead() ||
+            !BackupStorageRepository(context).probeWriteAccess(directory)
+        ) {
+            throw IllegalStateException("Automatic backup folder is unavailable or failed its write verification")
+        }
+        val timestamp = SimpleDateFormat("yyyyMMdd-HHmmss-SSS", Locale.US).apply {
+            timeZone = TimeZone.getTimeZone("UTC")
+        }.format(Date())
+        val finalFile = File(directory, FILE_PREFIX + timestamp + ".qcbak")
+        val pendingFile = File(directory, FILE_PREFIX + timestamp + ".pending")
+        if (finalFile.exists() || pendingFile.exists()) {
+            throw IllegalStateException("An automatic backup with this timestamp already exists")
+        }
+
+        try {
+            FileOutputStream(pendingFile).use { output ->
+                FileInputStream(archiveFile).use { input -> input.copyTo(output) }
+                output.flush()
+                output.fd.sync()
+            }
+            FileInputStream(pendingFile).use { BackupArchiveCodec.read(it) }
+            if (finalFile.exists() || !pendingFile.renameTo(finalFile)) {
+                throw IllegalStateException("Could not atomically finalize the automatic backup")
+            }
+            try {
+                FileInputStream(finalFile).use { BackupArchiveCodec.read(it) }
+            } catch (failure: Throwable) {
+                finalFile.delete()
+                throw failure
+            }
+        } catch (failure: Throwable) {
+            pendingFile.delete()
+            throw failure
+        }
+
+        pruneSnapshots(directory, retentionCount.coerceIn(5, 20))
+        return finalFile
+    }
+
+    private fun pruneSnapshots(folder: File, retentionCount: Int) {
+        val children = folder.listFiles() ?: return
+        val pending = children.filter {
+            it.isFile && it.name.startsWith(FILE_PREFIX) && it.name.endsWith(".pending")
+        }
+        pending.forEach { it.delete() }
+        children.asSequence()
+            .filter { it.isFile && it.name.startsWith(FILE_PREFIX) && it.name.endsWith(".qcbak") }
+            .sortedByDescending { it.name }
+            .drop(retentionCount)
+            .forEach { it.delete() }
     }
 
     private fun writeAndVerify(destination: Uri, archiveFile: File) {
@@ -272,15 +386,29 @@ class BackupAutoJobService : JobService() {
         val job = serviceScope.launch(start = CoroutineStart.LAZY) {
             try {
                 val settings = app.backupSettingsStore
-                val destination = settings.destinationUri()
-                if (!settings.isAutoBackupEnabled() || destination == null) {
+                val destinationUri = settings.destinationUri()
+                val destinationLocation = settings.destinationLocation()
+                if (!settings.isAutoBackupEnabled() ||
+                    (destinationUri == null && destinationLocation == null)
+                ) {
                     jobFinished(params, false)
                     return@launch
                 }
-                val result = app.backupRestoreCoordinator.createAutomaticBackup(
-                    destination,
-                    settings.retentionCount()
-                )
+                val result = if (destinationUri != null) {
+                    app.backupRestoreCoordinator.createAutomaticBackup(
+                        destinationUri,
+                        settings.retentionCount()
+                    )
+                } else {
+                    val location = destinationLocation
+                        ?: throw IllegalStateException("Automatic backup destination is missing")
+                    val folder = BackupStorageRepository(this@BackupAutoJobService)
+                        .resolveDirectory(location.rootId, location.relativePath)
+                    app.backupRestoreCoordinator.createAutomaticBackup(
+                        folder,
+                        settings.retentionCount()
+                    )
+                }
                 if (result.success) {
                     settings.recordBackupSuccess(System.currentTimeMillis())
                     jobFinished(params, false)

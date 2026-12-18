@@ -124,7 +124,20 @@ fun CockpitImeAwareDialog(
     onDismissRequest: () -> Unit,
     content: @Composable BoxWithConstraintsScope.() -> Unit
 ) {
-    val modalHost = LocalCockpitModalHost.current
+    CockpitImeAwareDialog(
+        onDismissRequest = onDismissRequest,
+        useHostOverlay = true,
+        content = content
+    )
+}
+
+@Composable
+fun CockpitImeAwareDialog(
+    onDismissRequest: () -> Unit,
+    useHostOverlay: Boolean,
+    content: @Composable BoxWithConstraintsScope.() -> Unit
+) {
+    val modalHost = if (useHostOverlay) LocalCockpitModalHost.current else null
     if (modalHost != null) {
         val currentOnDismiss by rememberUpdatedState(onDismissRequest)
         val currentContent by rememberUpdatedState(content)

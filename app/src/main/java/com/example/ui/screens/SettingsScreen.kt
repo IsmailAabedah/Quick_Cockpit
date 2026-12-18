@@ -1,5 +1,6 @@
 package com.example.ui.screens
 
+import android.os.Build
 import com.example.ui.theme.NumeralFormatter
 
 import com.example.ui.touch.touchFeedbackClickable
@@ -10,6 +11,8 @@ import com.example.ui.touch.rememberTouchFeedbackCheckedChange
 import com.example.ui.components.CockpitIconContainer
 
 import com.example.data.backup.BackupUiState
+import com.example.data.backup.BackupFileBrowserMode
+import com.example.data.backup.BackupLocation
 import com.example.ui.components.CockpitAnimatedContent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -85,6 +88,7 @@ import com.example.ui.components.SettingsSectionBlock
 import com.example.ui.strings.CockpitStrings
 import com.example.ui.strings.LocalizedStrings
 import com.example.ui.theme.LocalCockpitDesignTokens
+import java.io.File
 
 private data class SettingsSearchTarget(
     val title: String,
@@ -139,6 +143,9 @@ fun SettingsScreen(
     onSetCentralBackupRetention: (Int) -> Unit,
     onDismissCentralBackupMessage: () -> Unit,
     onRefreshCentralBackupStatus: () -> Unit,
+    onCreateCentralBackupFile: (File, Set<String>) -> Unit,
+    onPreviewCentralRestoreFile: (File) -> Unit,
+    onChooseCentralBackupLocation: (BackupLocation) -> Unit,
     vehicleIlluminationOn: Boolean = false,
     hasLiveIlluminationSignal: Boolean = false,
     modifier: Modifier = Modifier
@@ -146,6 +153,9 @@ fun SettingsScreen(
     var selectedCategory by remember { mutableIntStateOf(0) }
     var searchQuery by rememberSaveable { mutableStateOf("") }
     var showBackupManager by remember { mutableStateOf(false) }
+    var backupBrowserMode by remember { mutableStateOf<BackupFileBrowserMode?>(null) }
+    var pendingFileBackupModules by remember { mutableStateOf(emptySet<String>()) }
+    val usesDirectBackupBrowser = Build.VERSION.SDK_INT <= 28
     val metrics = LocalCockpitMetrics.current
     val tokens = LocalCockpitDesignTokens.current
     val compact = metrics.isCompactHeadUnit
@@ -731,15 +741,58 @@ fun SettingsScreen(
         BackupManagerDialog(
             settings = settings,
             state = backupUiState,
-            onDismiss = { showBackupManager = false },
-            onCreateBackup = onCreateCentralBackup,
-            onChooseRestore = onChooseCentralRestore,
+            onDismiss = {
+                showBackupManager = false
+                onDismissCentralRestorePreview()
+            },
+            onCreateBackup = { moduleIds ->
+                if (usesDirectBackupBrowser) {
+                    pendingFileBackupModules = moduleIds
+                    backupBrowserMode = BackupFileBrowserMode.SAVE_FILE
+                } else {
+                    onCreateCentralBackup(moduleIds)
+                }
+            },
+            onChooseRestore = {
+                if (usesDirectBackupBrowser) {
+                    backupBrowserMode = BackupFileBrowserMode.RESTORE_FILE
+                } else {
+                    onChooseCentralRestore()
+                }
+            },
             onConfirmRestore = onConfirmCentralRestore,
             onCancelRestorePreview = onDismissCentralRestorePreview,
-            onChooseFolder = onChooseCentralBackupFolder,
+            onChooseFolder = {
+                if (usesDirectBackupBrowser) {
+                    backupBrowserMode = BackupFileBrowserMode.SELECT_AUTO_BACKUP_FOLDER
+                } else {
+                    onChooseCentralBackupFolder()
+                }
+            },
             onToggleAutoBackup = onToggleCentralAutoBackup,
             onSetRetention = onSetCentralBackupRetention,
             onDismissMessage = onDismissCentralBackupMessage
+        )
+    }
+    backupBrowserMode?.let { mode ->
+        BackupFileBrowserDialog(
+            mode = mode,
+            settings = settings,
+            onDismissRequest = { backupBrowserMode = null },
+            onFileSelected = { file ->
+                when (mode) {
+                    BackupFileBrowserMode.SAVE_FILE ->
+                        onCreateCentralBackupFile(file, pendingFileBackupModules)
+                    BackupFileBrowserMode.RESTORE_FILE ->
+                        onPreviewCentralRestoreFile(file)
+                    BackupFileBrowserMode.SELECT_AUTO_BACKUP_FOLDER -> Unit
+                }
+                backupBrowserMode = null
+            },
+            onFolderSelected = { location ->
+                onChooseCentralBackupLocation(location)
+                backupBrowserMode = null
+            }
         )
     }
 }

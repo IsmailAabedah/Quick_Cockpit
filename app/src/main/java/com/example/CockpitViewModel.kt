@@ -16,6 +16,7 @@ import com.example.data.MaintenanceSchedulePolicy
 import com.example.data.NotificationEventEntity
 import com.example.data.RadioFavoriteEntity
 import com.example.data.backup.BackupUiState
+import com.example.data.backup.BackupLocation
 import com.example.media.BluetoothMusicCommand
 import com.example.media.PhoneFavorite
 import com.example.media.PhoneNumberPolicy
@@ -83,13 +84,15 @@ class CockpitViewModel(application: Application) : AndroidViewModel(application)
         BackupUiState(
             availableModuleIds = app.backupRestoreCoordinator.availableModules().map { it.id },
             autoBackupEnabled = app.backupSettingsStore.isAutoBackupEnabled(),
-            hasDestination = app.backupSettingsStore.destinationUri() != null,
+            hasDestination = app.backupSettingsStore.hasConfiguredDestination(),
             retentionCount = app.backupSettingsStore.retentionCount(),
+            destinationAvailable = false,
             lastBackupAtMs = app.backupSettingsStore.lastBackupAtMs()
         )
     )
     val backupUiState: StateFlow<BackupUiState> = _backupUiState.asStateFlow()
     private var pendingCentralRestoreUri: Uri? = null
+    private var pendingCentralRestoreFile: File? = null
 
 
     val vehicleState = app.vehicleCoordinator.vehicleState
@@ -1313,18 +1316,46 @@ class CockpitViewModel(application: Application) : AndroidViewModel(application)
         }
     }
 
+    fun createCentralBackup(file: File, moduleIds: Set<String>) {
+        viewModelScope.launch(Dispatchers.IO) {
+            _backupUiState.value = _backupUiState.value.copy(isBusy = true, message = null)
+            try {
+                val result = app.backupRestoreCoordinator.createBackup(file, moduleIds)
+                _backupUiState.value = _backupUiState.value.copy(
+                    isBusy = false,
+                    message = if (result.success) {
+                        "${localizedUiText("تم إنشاء النسخة والتحقق منها", "Backup created and verified", "نسخه پشتیبان ایجاد و بررسی شد")} (${result.recordCount})"
+                    } else {
+                        localizedUiText("تعذر إنشاء النسخة الاحتياطية", "Unable to create the backup", "ایجاد نسخه پشتیبان ممکن نشد")
+                    }
+                )
+            } catch (cancelled: CancellationException) {
+                _backupUiState.value = _backupUiState.value.copy(isBusy = false)
+                throw cancelled
+            } catch (failure: Exception) {
+                app.diagnostics.log("BackupRestore", "ERROR", "Filesystem backup creation failed: ${failure.message}")
+                _backupUiState.value = _backupUiState.value.copy(
+                    isBusy = false,
+                    message = localizedUiText("تعذر إنشاء النسخة الاحتياطية", "Unable to create the backup", "ایجاد نسخه پشتیبان ممکن نشد")
+                )
+            }
+        }
+    }
+
     fun previewCentralRestore(uri: Uri) {
         viewModelScope.launch(Dispatchers.IO) {
             _backupUiState.value = _backupUiState.value.copy(isBusy = true, message = null, preview = null)
             try {
                 val preview = app.backupRestoreCoordinator.previewRestore(uri)
                 pendingCentralRestoreUri = uri
+                pendingCentralRestoreFile = null
                 _backupUiState.value = _backupUiState.value.copy(isBusy = false, preview = preview, message = null)
             } catch (cancelled: CancellationException) {
                 _backupUiState.value = _backupUiState.value.copy(isBusy = false)
                 throw cancelled
             } catch (failure: Exception) {
                 pendingCentralRestoreUri = null
+                pendingCentralRestoreFile = null
                 app.diagnostics.log("BackupRestore", "WARN", "Backup preview failed: ${failure.message}")
                 _backupUiState.value = _backupUiState.value.copy(
                     isBusy = false,
@@ -1334,13 +1365,43 @@ class CockpitViewModel(application: Application) : AndroidViewModel(application)
         }
     }
 
+    fun previewCentralRestore(file: File) {
+        viewModelScope.launch(Dispatchers.IO) {
+            _backupUiState.value = _backupUiState.value.copy(isBusy = true, message = null, preview = null)
+            try {
+                val preview = app.backupRestoreCoordinator.previewRestore(file)
+                pendingCentralRestoreFile = file
+                pendingCentralRestoreUri = null
+                _backupUiState.value = _backupUiState.value.copy(isBusy = false, preview = preview, message = null)
+            } catch (cancelled: CancellationException) {
+                _backupUiState.value = _backupUiState.value.copy(isBusy = false)
+                throw cancelled
+            } catch (failure: Exception) {
+                pendingCentralRestoreFile = null
+                pendingCentralRestoreUri = null
+                app.diagnostics.log("BackupRestore", "WARN", "Filesystem backup preview failed: ${failure.message}")
+                _backupUiState.value = _backupUiState.value.copy(
+                    isBusy = false,
+                    message = localizedUiText("الملف غير صالح أو غير مدعوم", "The selected file is invalid or unsupported", "فایل انتخاب‌شده نامعتبر یا پشتیبانی‌نشده است")
+                )
+            }
+        }
+    }
+
     fun confirmCentralRestore(moduleIds: Set<String>) {
-        val uri = pendingCentralRestoreUri ?: return
+        val uri = pendingCentralRestoreUri
+        val file = pendingCentralRestoreFile
+        if (uri == null && file == null) return
         viewModelScope.launch(Dispatchers.IO) {
             _backupUiState.value = _backupUiState.value.copy(isBusy = true, message = null)
             try {
-                val result = app.backupRestoreCoordinator.restore(uri, moduleIds)
+                val result = if (uri != null) {
+                    app.backupRestoreCoordinator.restore(uri, moduleIds)
+                } else {
+                    app.backupRestoreCoordinator.restore(requireNotNull(file), moduleIds)
+                }
                 pendingCentralRestoreUri = null
+                pendingCentralRestoreFile = null
                 if (result.success) {
                     _phoneFavorites.value = app.phoneFavoritesStore.load()
                     val lowest = _phoneFavorites.value.minOfOrNull { it.id }
@@ -1383,10 +1444,12 @@ class CockpitViewModel(application: Application) : AndroidViewModel(application)
                 _backupUiState.value = _backupUiState.value.copy(isBusy = false, preview = null, message = message)
             } catch (cancelled: CancellationException) {
                 pendingCentralRestoreUri = null
+                pendingCentralRestoreFile = null
                 _backupUiState.value = _backupUiState.value.copy(isBusy = false)
                 throw cancelled
             } catch (failure: Exception) {
                 pendingCentralRestoreUri = null
+                pendingCentralRestoreFile = null
                 app.diagnostics.log("BackupRestore", "ERROR", "Restore operation failed: ${failure.message}")
                 _backupUiState.value = _backupUiState.value.copy(
                     isBusy = false,
@@ -1399,16 +1462,22 @@ class CockpitViewModel(application: Application) : AndroidViewModel(application)
 
     fun dismissCentralRestorePreview() {
         pendingCentralRestoreUri = null
+        pendingCentralRestoreFile = null
         _backupUiState.value = _backupUiState.value.copy(preview = null)
     }
 
     fun refreshCentralBackupStatus() {
-        _backupUiState.value = _backupUiState.value.copy(
-            autoBackupEnabled = app.backupSettingsStore.isAutoBackupEnabled(),
-            hasDestination = app.backupSettingsStore.destinationUri() != null,
-            retentionCount = app.backupSettingsStore.retentionCount(),
-            lastBackupAtMs = app.backupSettingsStore.lastBackupAtMs()
-        )
+        viewModelScope.launch(Dispatchers.IO) {
+            val hasDestination = app.backupSettingsStore.hasConfiguredDestination()
+            val destinationAvailable = app.backupSettingsStore.isDestinationAvailable()
+            _backupUiState.value = _backupUiState.value.copy(
+                autoBackupEnabled = app.backupSettingsStore.isAutoBackupEnabled(),
+                hasDestination = hasDestination,
+                destinationAvailable = destinationAvailable,
+                retentionCount = app.backupSettingsStore.retentionCount(),
+                lastBackupAtMs = app.backupSettingsStore.lastBackupAtMs()
+            )
+        }
     }
 
     fun dismissBackupMessage() {
@@ -1419,7 +1488,10 @@ class CockpitViewModel(application: Application) : AndroidViewModel(application)
         viewModelScope.launch(Dispatchers.IO) {
             try {
                 app.backupSettingsStore.setDestination(uri)
-                _backupUiState.value = _backupUiState.value.copy(hasDestination = true)
+                _backupUiState.value = _backupUiState.value.copy(
+                    hasDestination = app.backupSettingsStore.hasConfiguredDestination(),
+                    destinationAvailable = app.backupSettingsStore.isDestinationAvailable()
+                )
                 try {
                     app.backupScheduler.refreshSchedule(app.backupSettingsStore)
                     _backupUiState.value = _backupUiState.value.copy(
@@ -1438,7 +1510,49 @@ class CockpitViewModel(application: Application) : AndroidViewModel(application)
             } catch (failure: Exception) {
                 app.diagnostics.log("BackupSettings", "WARN", "Unable to select backup folder: ${failure.message}")
                 _backupUiState.value = _backupUiState.value.copy(
-                    hasDestination = app.backupSettingsStore.destinationUri() != null,
+                    hasDestination = app.backupSettingsStore.hasConfiguredDestination(),
+                    destinationAvailable = app.backupSettingsStore.isDestinationAvailable(),
+                    message = localizedUiText("تعذر تحديد مجلد النسخ الاحتياطي", "Unable to select the backup folder", "انتخاب پوشه پشتیبان ممکن نشد")
+                )
+            }
+        }
+    }
+
+    fun configureCentralBackupFolder(location: BackupLocation) {
+        viewModelScope.launch(Dispatchers.IO) {
+            try {
+                val storage = com.example.data.backup.BackupStorageRepository(app)
+                val directory = storage.resolveDirectory(location.rootId, location.relativePath)
+                if (!storage.probeWriteAccess(directory)) {
+                    throw IllegalStateException("Selected backup folder failed the write verification")
+                }
+                app.backupSettingsStore.setDestination(location)
+                val available = app.backupSettingsStore.isDestinationAvailable()
+                if (!available) throw IllegalStateException("Selected backup folder is no longer available")
+                _backupUiState.value = _backupUiState.value.copy(
+                    hasDestination = true,
+                    destinationAvailable = true
+                )
+                try {
+                    app.backupScheduler.refreshSchedule(app.backupSettingsStore)
+                    _backupUiState.value = _backupUiState.value.copy(
+                        message = localizedUiText("تم تحديد مجلد النسخ الاحتياطي", "Backup folder selected", "پوشه پشتیبان انتخاب شد")
+                    )
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (failure: Exception) {
+                    app.diagnostics.log("BackupScheduler", "WARN", "Filesystem backup folder selected but schedule refresh failed: ${failure.message}")
+                    _backupUiState.value = _backupUiState.value.copy(
+                        message = localizedUiText("تم تحديد المجلد، لكن تعذر تحديث جدول النسخ التلقائي", "Folder selected, but the automatic backup schedule could not be refreshed", "پوشه انتخاب شد، اما به‌روزرسانی زمان‌بندی پشتیبان‌گیری خودکار ممکن نشد")
+                    )
+                }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (failure: Exception) {
+                app.diagnostics.log("BackupSettings", "WARN", "Unable to select filesystem backup folder: ${failure.message}")
+                _backupUiState.value = _backupUiState.value.copy(
+                    hasDestination = app.backupSettingsStore.hasConfiguredDestination(),
+                    destinationAvailable = app.backupSettingsStore.isDestinationAvailable(),
                     message = localizedUiText("تعذر تحديد مجلد النسخ الاحتياطي", "Unable to select the backup folder", "انتخاب پوشه پشتیبان ممکن نشد")
                 )
             }

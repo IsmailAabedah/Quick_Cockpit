@@ -260,3 +260,21 @@ This file records verified implementation lessons that should shape future maint
 - Calling `CoroutineScope.cancel()` requests cancellation but does not wait for child coroutines running on an IO dispatcher to finish. A child may still be completing a Room transaction after the test's `@After` method closes its in-memory database.
 - In repository test fixtures, capture the scope's root `Job`, call `cancelAndJoin()` before closing the database, and keep database lifetime longer than every coroutine that can access it.
 - When a later test fails with `UncaughtExceptionsBeforeTest`, inspect suppressed exceptions and the preceding test's teardown; the visible failure may be a leaked asynchronous operation from the prior fixture, not the test named at the top of the report.
+
+
+## 2026-12-18 — Measure control spacing after compact viewport scaling
+
+- `CockpitPageViewport` scales descendant geometry by the active compact-layout factor. A local `Arrangement.spacedBy(8.dp)` becomes only 7.04 host dp at the 0.88 minimum scale; it cannot satisfy a measured 12 dp visual-gap requirement.
+- For spacing that has a minimum physical/host-dp requirement, calculate against the smallest permitted scale before choosing the local dp value. In this case 16 local dp leaves about 14 host dp at scale 0.88.
+- Include the shared card content inset when calculating effective horizontal padding, then assert the actual child/card bounds in Compose tests across every design profile. Source-level padding values alone do not prove the rendered spacing.
+
+## 2026-12-18 — Omit optional row labels instead of composing empty text
+
+- `CockpitSwitchRow` always rendered its title `Text`, so passing an empty string removed the visible wording but still reserved a title line and kept the subtitle lower than intended.
+- When a row is intentionally subtitle-only, skip the title node when `label.isBlank()`; continue rendering the subtitle, full-row click target and Switch unchanged.
+- Check the call sites before changing a shared component. In the audio-panel change, the Loudness row was the only caller with an intentionally blank label; other settings rows keep their titles. Regression coverage should verify both subtitle visibility and the original switch callback/key.
+
+## 2026-12-18 — Keep Compose test fixtures in the test's lexical scope
+
+- A value passed as an argument to a rendering helper is not automatically visible in the caller's test body. Do not reference the helper parameter name from assertions outside that helper.
+- When assertions need the initial fixture state after rendering, declare the fixture once in the test scope, pass that same instance into the render helper, and assert against that local instance. This avoids a Kotlin compile failure and guarantees the test checks the state actually rendered.

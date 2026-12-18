@@ -1,6 +1,6 @@
 # Quick Cockpit — Project Map
 
-_Baseline source inspected from main at commit d49fcc537cc73d2f71bcd011290931df429f44a4 after phone-page layout PR #154 was merged (2026-12-17). This is an orientation map, not a substitute for inspecting current source._
+_Baseline source inspected from main at commit e18ac677bbc31e274e6a7678a365b20f995f9a2d after Media Hub audio settings PR #160 was merged (2026-12-18). This is an orientation map, not a substitute for inspecting current source._
 
 ## 1. Product and runtime profile
 

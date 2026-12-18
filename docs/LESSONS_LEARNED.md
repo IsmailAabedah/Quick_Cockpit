@@ -285,3 +285,13 @@ This file records verified implementation lessons that should shape future maint
 - An earlier workflow attempt can fail because of a test-source compile error even when Android Lint and APK assembly pass. Fix the actual test compile error and validate the new exact head; do not infer success from partial steps or from a previous successful SHA.
 - Record the final gate's exact commit SHA and each required stage: unit tests, lint, APK build, APK verification and artifact upload. Only then merge with an expected-head SHA to prevent a race against unvalidated changes.
 - Keep physical head-unit validation explicitly separate from automated Compose geometry and callback tests; successful CI does not prove real MCU/Binder behavior.
+
+
+## 2026-12-19 — Remove the actual extra audio row and measure controls in one RTL layout
+
+- Hiding an empty label inside a shared row component does not remove a separate heading composed by its parent card. When a requested height reduction appears ineffective, inspect the complete parent-to-child composition tree, including any icon/title row above the component; test the entire card's measured height and the absence of the outer heading.
+- For a subtitle-only feature such as Loudness, remove the redundant parent heading row as well as the child title, but preserve the explanatory subtitle, Switch, full-row hit target, enabled state and the original MCU callback/key. Keep the existing SYS_LOUD mapping unchanged.
+- Two vertically stacked RTL rows can leave two unrelated controls (for example mute and volume-up) at the same physical edge even when each row has horizontal padding. If the intended controls belong to one visual control group, place them in one direction-aware Row and verify the actual order and bounds.
+- The master-volume row order in Arabic RTL is title, volume-down, weighted slider, volume-up, explicit spacer, numeric value, then mute. A deliberate gap after volume-up separates the slider control group from the value/mute group; measure this gap and the card insets against root bounds rather than relying on local dp declarations.
+- In compact CockpitPageViewport density, source dp values are scaled. Compose regression tests should measure all controls' horizontal order, same-row vertical alignment, edge insets, button-to-value gap, slider width and card height in the host coordinate space, across the supported theme profiles.
+- A layout-only correction must leave existing transport/control callbacks and synchronization ownership untouched. Keep SYS_VOL and SYS_MUTE command routes, the 0–30 range and connection gating unchanged; do not broaden a visual task into MCU, Bluetooth, USB, radio, steering-wheel or CAN changes.

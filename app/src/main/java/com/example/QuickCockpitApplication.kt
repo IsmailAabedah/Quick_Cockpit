@@ -2,8 +2,13 @@ package com.example
 
 import android.app.Application
 import android.content.ComponentCallbacks2
+import android.content.Context
 import android.content.Intent
+import android.media.AudioManager
 import android.os.Build
+import com.example.audio.AndroidMusicMasterVolumeStream
+import com.example.audio.MasterVolumeCoordinator
+import com.example.audio.MasterVolumeMcuPort
 import com.example.alerts.AlertEngine
 import com.example.alerts.ArabicAudioManager
 import com.example.data.AppCatalogRepository
@@ -41,6 +46,7 @@ import com.example.ui.touch.CockpitTouchFeedbackController
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 
@@ -74,6 +80,24 @@ class QuickCockpitApplication : Application() {
     val logicRepository by lazy { LogicRepository(diagnostics, appScope) }
     val mcuRepository by lazy { McuRepository(diagnostics, appScope) }
     val systemStateRepository by lazy { SystemStateRepository(this, diagnostics, appScope) }
+    val masterVolumeCoordinator by lazy {
+        val audioManager = getSystemService(Context.AUDIO_SERVICE) as AudioManager
+        MasterVolumeCoordinator(
+            stream = AndroidMusicMasterVolumeStream(audioManager),
+            mcu = object : MasterVolumeMcuPort {
+                override fun readMasterVolume(): Int? =
+                    if (mcuRepository.readDomain2Sound()) mcuRepository.audioSettings.value.volume else null
+
+                override suspend fun writeMasterVolumeConfirmed(value: Int): Boolean =
+                    mcuRepository.writeConfirmedSoundKey("SYS_VOL", value)
+            },
+            brokerVolume = systemStateRepository.state.map { it.volume },
+            scope = appScope,
+            onDiagnostic = { level, message ->
+                diagnostics.log("MasterVolumeCoordinator", level, message)
+            }
+        )
+    }
     val simulationProvider by lazy { SimulationVehicleProvider(appScope) }
 
     val vehicleCoordinator by lazy {
@@ -197,6 +221,7 @@ class QuickCockpitApplication : Application() {
             mcuRepository.setNavigationVoiceActive(active)
         }
         vehicleCoordinator.start()
+        masterVolumeCoordinator.start()
         tpmsHistoryRepository.start()
         mediaCoordinator.start()
         phoneIntegrationRepository.start()

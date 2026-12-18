@@ -1,6 +1,6 @@
 # Quick Cockpit — Project Map
 
-_Baseline source inspected from main at commit 68f272d2fbe6f774b187b7edf4837499afdeeb8b after master-volume spacing and Loudness display PR #161 were merged (2026-12-18). This is an orientation map, not a substitute for inspecting current source._
+_Baseline source inspected from main at commit 527d414fd8ad0bb70022c4fb74a21fc73b9a51cb after audio master-volume row layout and enhancement-card height PR #163 were merged (2026-12-19). This is an orientation map, not a substitute for inspecting current source._
 
 ## 1. Product and runtime profile
 

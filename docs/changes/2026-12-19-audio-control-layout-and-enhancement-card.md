@@ -75,3 +75,10 @@
 - Actual visual appearance on the 952×600 physical head unit remains unverified.
 - Automated UI tests verify layout bounds and callback routing; they do not prove a real audio MCU accepted commands or that Binder/hardware state changed.
 - No changes were made to hardware-facing audio synchronization or any unrelated media/vehicle subsystem.
+
+
+## Follow-up correction — PR #165 (2026-12-19)
+
+- The previous implementation removed the parent "تحسينات الصوت" heading, but the user's intended request was to keep that heading and remove only the blank title line inside the Loudness switch row. PR #165 restores the section heading/icon and retains CockpitSwitchRow(label = "") so the blank child title is not composed.
+- The previous master-volume layout checked only that the number was left of the mute control; it did not enforce a minimum clear gap. PR #165 inserts a dedicated 16 dp Spacer after the value badge and before mute, and the four-theme test measures valueBounds.left - muteBounds.right against a 12 host dp minimum.
+- Exact validated PR head: ce27f5c0aa7f3ed1e98d25fe906f4c5b7624543c. Exact-head workflow run #1040 passed unit tests, Android Lint, Debug APK build, APK verification and artifact upload. The follow-up correction was squash-merged as 4827f486f7c779d7c813217a7e825fea2466ba6f.

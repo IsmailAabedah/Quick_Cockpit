@@ -110,6 +110,11 @@ internal fun AudioControlScreen(
         AppLanguage.EN -> "FRONT / REAR FADE"
         AppLanguage.FA -> "توازن جلو / عقب"
     }
+    val featuresTitle = when (lang) {
+        AppLanguage.AR -> "تحسينات الصوت"
+        AppLanguage.EN -> "SOUND ENHANCEMENTS"
+        AppLanguage.FA -> "بهبودهای صدا"
+    }
     val advancedTitle = when (lang) {
         AppLanguage.AR -> "إعدادات متقدمة"
         AppLanguage.EN -> "Advanced settings"
@@ -283,6 +288,7 @@ internal fun AudioControlScreen(
                         .padding(horizontal = 8.dp, vertical = 3.dp)
                         .testTag("audio_master_volume_value")
                 )
+                Spacer(Modifier.width(16.dp))
                 IconButton(
                     onClick = { onSetMcuSoundKey("SYS_MUTE", if (mcuAudio.isMuted) 0 else 1) },
                     enabled = connected,
@@ -492,7 +498,26 @@ internal fun AudioControlScreen(
             contentPadding = 6.dp,
             accentColor = MaterialTheme.colorScheme.tertiary
         ) {
+            Row(
+                modifier = Modifier.testTag("audio_enhancements_header"),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(7.dp)
+            ) {
+                Icon(
+                    Icons.Filled.VolumeUp,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.tertiary,
+                    modifier = Modifier.size(19.dp)
+                )
+                Text(
+                    text = featuresTitle,
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.testTag("audio_enhancements_title")
+                )
+            }
             CockpitSwitchRow(
+                modifier = Modifier.testTag("audio_loudness_row"),
                 label = "",
                 subtitle = when (lang) {
                     AppLanguage.AR -> "يعوّض انخفاض الجهير تلقائياً عند خفض مستوى الصوت."

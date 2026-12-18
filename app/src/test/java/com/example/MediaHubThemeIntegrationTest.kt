@@ -606,11 +606,16 @@ class MediaHubThemeIntegrationTest {
                 .fetchSemanticsNode().boundsInRoot
             val minimumHorizontalInset = with(composeTestRule.density) { 12.dp.toPx() }
             val minimumPlusValueGap = with(composeTestRule.density) { 10.dp.toPx() }
+            val minimumMuteValueGap = with(composeTestRule.density) { 12.dp.toPx() }
             assertTrue("Master volume title must remain on the far right in Arabic RTL for $palette", titleBounds.center.x > volumeDownBounds.center.x)
             assertTrue("The minus button must precede the slider in Arabic RTL for $palette", volumeDownBounds.center.x > sliderBounds.center.x)
             assertTrue("The slider must precede the plus button in Arabic RTL for $palette", sliderBounds.center.x > volumeUpBounds.center.x)
             assertTrue("The plus button must be separated from the value pill for $palette", volumeUpBounds.left - valueBounds.right >= minimumPlusValueGap)
             assertTrue("The value must sit between the plus and mute controls for $palette", valueBounds.center.x > muteBounds.center.x)
+            assertTrue(
+                "Mute must have at least 12 host dp of clear space from the numeric value frame for $palette; actual=${valueBounds.left - muteBounds.right}px",
+                valueBounds.left - muteBounds.right >= minimumMuteValueGap
+            )
             assertTrue(
                 "Master volume title must have breathing room from the right card edge for $palette",
                 volumeBounds.right - titleBounds.right >= minimumHorizontalInset
@@ -696,20 +701,32 @@ class MediaHubThemeIntegrationTest {
             composeTestRule.onNodeWithTag("audio_enhancements_card").performScrollTo().assertIsDisplayed()
             val enhancementBounds = composeTestRule.onNodeWithTag("audio_enhancements_card")
                 .fetchSemanticsNode().boundsInRoot
+            composeTestRule.onNodeWithTag("audio_enhancements_header").assertIsDisplayed()
+            composeTestRule.onNodeWithTag("audio_enhancements_title").assertIsDisplayed()
             assertTrue(
-                "The redundant enhancement heading must not occupy a second line for $palette",
-                composeTestRule.onAllNodesWithText("تحسينات الصوت").fetchSemanticsNodes().isEmpty()
+                "The intended Sound Enhancements section heading must remain visible for $palette",
+                composeTestRule.onAllNodesWithText("تحسينات الصوت").fetchSemanticsNodes().isNotEmpty()
             )
             assertTrue(
-                "The subtitle-and-switch enhancement card must stay compact for $palette",
-                enhancementBounds.height <= with(composeTestRule.density) { 80.dp.toPx() }
+                "The enhancement card must stay compact after restoring only its heading for $palette",
+                enhancementBounds.height <= with(composeTestRule.density) { 100.dp.toPx() }
             )
             assertTrue(
-                "The redundant Loudness title must be absent while its explanation remains",
+                "The separate, empty Loudness title must remain absent",
                 composeTestRule.onAllNodesWithText("خاصية Loudness").fetchSemanticsNodes().isEmpty()
             )
-            composeTestRule.onNodeWithText("يعوّض انخفاض الجهير تلقائياً عند خفض مستوى الصوت.")
-                .assertIsDisplayed()
+            val loudnessRowBounds = composeTestRule.onNodeWithTag(
+                "audio_loudness_row",
+                useUnmergedTree = true
+            ).fetchSemanticsNode().boundsInRoot
+            val loudnessSubtitleBounds = composeTestRule.onNodeWithText(
+                "يعوّض انخفاض الجهير تلقائياً عند خفض مستوى الصوت.",
+                useUnmergedTree = true
+            ).fetchSemanticsNode().boundsInRoot
+            assertTrue(
+                "With its blank label omitted, the Loudness subtitle must be vertically centered in the switch row for $palette",
+                kotlin.math.abs(loudnessSubtitleBounds.center.y - loudnessRowBounds.center.y) <= 2f
+            )
             composeTestRule.onNodeWithTag("audio_loudness_switch").assertIsDisplayed().performClick()
             assertEquals(
                 "Removing the Loudness title must not change its SYS_LOUD control path",

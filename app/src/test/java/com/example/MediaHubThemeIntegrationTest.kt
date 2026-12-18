@@ -531,6 +531,7 @@ class MediaHubThemeIntegrationTest {
     fun redesignedAudioControlsStayPinnedCompactAndModeAwareAcrossThemes() {
         palettes.forEach { palette ->
             val appliedPresets = mutableListOf<AudioEqPreset>()
+            val audioWrites = mutableListOf<Pair<String, Int>>()
             val settings = LauncherSettings(
                 language = AppLanguage.AR,
                 palette = palette,
@@ -621,17 +622,14 @@ class MediaHubThemeIntegrationTest {
             assertTagAbsent("audio_balance_slider")
             assertTagAbsent("audio_fade_slider")
 
-            composeTestRule.onNodeWithTag("audio_advanced_toggle").performScrollTo().performClick()
-            composeTestRule.waitForIdle()
-            composeTestRule.onNodeWithTag("audio_touch_beep_switch").performScrollTo().assertIsDisplayed()
+            composeTestRule.onNodeWithTag("audio_master_volume_card").performScrollTo()
             val pinnedToolbarBeforeScroll = composeTestRule.onNodeWithTag("media_audio_toolbar")
                 .fetchSemanticsNode().boundsInRoot
             val masterCardTopBeforeScroll = composeTestRule.onNodeWithTag("audio_master_volume_card")
                 .fetchSemanticsNode().boundsInRoot.top
-            composeTestRule.onNodeWithTag("audio_advanced_toggle").performScrollTo()
+            composeTestRule.onNodeWithTag("audio_advanced_toggle").performScrollTo().performClick()
             composeTestRule.waitForIdle()
-            composeTestRule.onNodeWithTag("audio_advanced_toggle").assertIsDisplayed()
-            composeTestRule.onNodeWithTag("audio_enhancements_card").performScrollTo().assertIsDisplayed()
+            composeTestRule.onNodeWithTag("audio_touch_beep_switch").performScrollTo().assertIsDisplayed()
             composeTestRule.onNodeWithTag("media_audio_toolbar").assertIsDisplayed()
             composeTestRule.onNodeWithTag("media_audio_back_button").assertIsDisplayed()
             val pinnedToolbarAfterScroll = composeTestRule.onNodeWithTag("media_audio_toolbar")
@@ -654,6 +652,7 @@ class MediaHubThemeIntegrationTest {
                 "The audio body must actually scroll beneath the fixed toolbar for $palette",
                 masterCardTopAfterScroll < masterCardTopBeforeScroll
             )
+            composeTestRule.onNodeWithTag("audio_enhancements_card").performScrollTo().assertIsDisplayed()
 
             composeTestRule.onNodeWithTag("media_audio_back_button").performClick()
             composeTestRule.waitForIdle()

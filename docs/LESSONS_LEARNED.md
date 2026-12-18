@@ -228,7 +228,6 @@ This file records verified implementation lessons that should shape future maint
 - A restore operation that aligns `STREAM_MUSIC` after restoring the MCU snapshot must reapply the snapshot's original `SYS_MUTE` value afterward; otherwise, restoring the volume can silently undo the user's saved mute setting.
 - Keep this sequence explicit and ordered. Future restore regression coverage should assert both the final stream/`SYS_VOL` value and the final saved `SYS_MUTE` value, including the already-aligned stream no-op case. Do not infer mute preservation merely because the volume read-back succeeded.
 
-
 ## 2026-12-18 — Keep the audio-control toolbar outside the scrollable body
 
 - The Media Hub audio panel owns a fixed title/back row and a separate weighted AudioControlScreen scroll body. Keep the toolbar outside the inner verticalScroll; moving it into the body makes the back action disappear while the user adjusts lower controls.
@@ -236,3 +235,10 @@ This file records verified implementation lessons that should shape future maint
 - Preset profiles are enum-backed settings mapped only to the already-confirmed bass, SYS_MID and treb keys. Any new preset must stay within the existing 0–14 range and use McuRepository.applyEqPreset() so the three-band confirmation/rollback behavior remains intact. The custom equalizer is visible only for AudioEqPreset.CUSTOM.
 - Reuse SettingsSectionBlock for new page-local foldable groups, with an explicit stable section key and collapsed default. Do not create a second accordion implementation or store transient open/closed state in persistent settings unless persistence is requested.
 - Include the audio panel itself in compressed-viewport regression coverage: the header must keep a stable measured position while the inner body scrolls, and the control sections must remain reachable in the height left after the global alert banner.
+
+## 2026-12-18 — Match Compose UI test assertions to the pinned test API
+
+- Do not import an assertion extension based on a newer or different Compose UI test reference. Compile-time API availability is determined by the repository's resolved Compose BOM; assertDoesNotExist is not available through the pinned androidx.compose.ui.test package in this project.
+- For absence checks, query onAllNodesWithTag(tag).fetchSemanticsNodes() and assert the returned collection is empty. This proves the conditionally composed control is removed from the semantics tree without requiring a newer assertion helper.
+- For scrollable screens, call performScrollTo() before asserting a child is displayed. Also prove that scrolling actually moved the body while the fixed toolbar stayed at the same bounds; merely asserting the toolbar still exists does not exercise the pinned-toolbar requirement.
+- Preserve the complete interactive hit target when replacing Material IconButton with a custom surface. Keep the visual glyph/card compact if desired, but provide a full 48 dp clickable parent and test its measured bounds.

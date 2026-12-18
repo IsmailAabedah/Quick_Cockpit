@@ -510,14 +510,14 @@ internal fun AudioControlScreen(
             }
             CockpitSwitchRow(
                 label = when (lang) {
-                    AppLanguage.AR -> "تعويض الجهير عند خفض الصوت"
-                    AppLanguage.EN -> "Low-volume bass compensation"
-                    AppLanguage.FA -> "جبران بیس در صدای کم"
+                    AppLanguage.AR -> "خاصية Loudness"
+                    AppLanguage.EN -> "Loudness"
+                    AppLanguage.FA -> "ویژگی Loudness"
                 },
                 subtitle = when (lang) {
-                    AppLanguage.AR -> "يحافظ على حضور الجهير تلقائياً عند الاستماع بمستوى منخفض."
-                    AppLanguage.EN -> "Automatically restores bass presence at lower listening levels."
-                    AppLanguage.FA -> "در سطح صدای پایین، حضور بیس را به‌صورت خودکار حفظ می‌کند."
+                    AppLanguage.AR -> "يعوّض انخفاض الجهير تلقائياً عند خفض مستوى الصوت."
+                    AppLanguage.EN -> "Automatically compensates for reduced bass at lower volume."
+                    AppLanguage.FA -> "کاهش بیس را هنگام کم بودن صدا به‌طور خودکار جبران می‌کند."
                 },
                 checked = mcuAudio.isLoudness,
                 enabled = connected,

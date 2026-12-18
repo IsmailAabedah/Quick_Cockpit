@@ -14,14 +14,14 @@
 ## Planned result before coding
 
 - Expected before-state: redundant volume row and excessive vertical space, fixed toolbar with minimal edge clearance, always-visible equalizer, non-collapsible cabin settings.
-- Expected after-state: two-row compact master control; padded 42 dp sticky title/back toolbar; profile heading separated from a balanced two-row profile grid; custom EQ only for Custom; cabin section closed initially using the shared Settings accordion; concise bass-compensation option; advanced factory/beep controls unchanged.
+- Expected after-state: two-row compact master control; padded 48 dp sticky title/back toolbar with a 48 dp hit target; profile heading separated from a balanced two-row profile grid; custom EQ only for Custom; cabin section closed initially using the shared Settings accordion; a short Loudness feature label plus one explanatory line; advanced factory/beep controls unchanged.
 - Layout/behavior budget: 952×600 landscape / about 634×400 dp; inner audio body is the only scrolling region; keep fixed toolbar outside it; maintain RTL order (title right, value/mute left; minus-slider-plus from right to left); cards use existing theme surfaces and adaptive compact padding; compressed viewport must retain toolbar while scrolling body.
 - Nearby behavior that must remain unchanged: SYS_VOL uses the existing master-volume coordinator; mute remains SYS_MUTE; EQ preset selection continues using only bass, SYS_MID, treb; cabin sliders continue to write audiobal and audiofade; Loudness uses SYS_LOUD; Advanced callbacks remain unchanged.
 
 ## Implementation
 
 - Files changed: AudioControlScreen.kt, MediaHubScreen.kt, SettingsModels.kt, MediaHubThemeIntegrationTest.kt, PROJECT_MAP.md, LESSONS_LEARNED.md.
-- Summary: compact two-row volume card, padded sticky toolbar, two-row preset grid with Rock/Jazz/Classical/Spoken Word presets, custom-only equalizer, foldable closed-by-default cabin distribution, and clarified low-volume bass compensation copy. No new hardware protocol keys or audio path was introduced.
+- Summary: compact two-row volume card; 48 dp fixed title/back toolbar with a 48 dp hit target; two-row preset grid with Rock/Jazz/Classical/Spoken Word presets; custom-only equalizer; foldable closed-by-default cabin distribution; a non-duplicated Loudness label/explanation. No new hardware protocol keys or audio path was introduced.
 - Rejected or reverted approach: did not put the back toolbar inside the vertical scroll; did not create new MCU commands or a custom accordion.
 
 ## Invariants checked
@@ -39,7 +39,7 @@
 
 | Check | Exact command / workflow | Result |
 |---|---|---|
-| Focused test | :app:testDebugUnitTest (includes MediaHubThemeIntegrationTest) | Pending exact PR head |
+| Initial PR test compile | :app:testDebugUnitTest on head 3cebcbfe4472e2febc5cdb2f56acb140e99b5195 | Failed before test execution: unsupported assertDoesNotExist import; Lint and Debug APK compilation passed. Corrected by querying all tagged semantics nodes and asserting an empty collection. |
 | Unit/Robolectric suite | .github/workflows/build-apk.yml | Pending exact PR head |
 | Android Lint | :app:lintDebug | Pending exact PR head |
 | Debug APK build / verification | :app:assembleDebug + APK verification | Pending exact PR head |

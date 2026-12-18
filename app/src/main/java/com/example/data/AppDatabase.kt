@@ -190,11 +190,20 @@ interface TpmsHistoryDao {
 
 @Dao
 interface RadioFavoriteDao {
-    @Query("SELECT * FROM radio_favorites ORDER BY frequencyRaw ASC")
+    @Query("SELECT * FROM radio_favorites ORDER BY band ASC, frequencyRaw ASC")
     fun observeAll(): Flow<List<RadioFavoriteEntity>>
+
+    @Query("SELECT * FROM radio_favorites WHERE band = :band ORDER BY frequencyRaw ASC")
+    suspend fun getForBand(band: Int): List<RadioFavoriteEntity>
+
+    @Query("SELECT * FROM radio_favorites WHERE band = :band AND frequencyRaw = :frequencyRaw LIMIT 1")
+    suspend fun findByBandAndFrequency(band: Int, frequencyRaw: Int): RadioFavoriteEntity?
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insert(fav: RadioFavoriteEntity): Long
+
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insertIfAbsent(fav: RadioFavoriteEntity): Long
 
     @Query("DELETE FROM radio_favorites WHERE id = :id")
     suspend fun deleteById(id: Long): Int
@@ -276,7 +285,7 @@ interface AppPreferenceDao {
         AppPreferenceEntity::class,
         TpmsHistoryEntity::class
     ],
-    version = 8,
+    version = 9,
     exportSchema = false
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -427,6 +436,15 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        val MIGRATION_8_9 = object : androidx.room.migration.Migration(8, 9) {
+            override fun migrate(db: androidx.sqlite.db.SupportSQLiteDatabase) {
+                db.execSQL(
+                    "CREATE UNIQUE INDEX IF NOT EXISTS index_radio_favorites_band_frequencyRaw " +
+                        "ON radio_favorites(band, frequencyRaw)"
+                )
+            }
+        }
+
         fun getInstance(context: Context): AppDatabase {
             return INSTANCE ?: synchronized(this) {
                 INSTANCE ?: Room.databaseBuilder(
@@ -434,7 +452,7 @@ abstract class AppDatabase : RoomDatabase() {
                     AppDatabase::class.java,
                     "quick_cockpit.db"
                 )
-                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8)
+                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9)
                     .fallbackToDestructiveMigration(false)
                     .build()
                     .also { INSTANCE = it }

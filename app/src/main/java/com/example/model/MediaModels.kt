@@ -75,8 +75,18 @@ data class RadioState(
     val signalLevel: Int = 0,
     val hasSignal: Boolean = false,
     val isScanning: Boolean = false,
+    val isSeeking: Boolean = false,
+    val isAutoScanning: Boolean = false,
     val isPlaying: Boolean = false,
-    val isAvailable: Boolean = false
+    val isAvailable: Boolean = false,
+    val isLoc: Boolean = false,
+    val isStereoEnabled: Boolean = false,
+    val isStereo: Boolean = false,
+    val isRdsEnabled: Boolean = false,
+    val afState: Int = 0,
+    val taEnabled: Boolean = false,
+    val pty: Int = 0,
+    val hasTrafficProgramme: Boolean = false
 ) {
     val formattedFrequency: String
         get() = when {

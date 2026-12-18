@@ -1,5 +1,6 @@
 package com.example.vehicle
 
+import android.os.Binder
 import android.os.IBinder
 import android.os.Parcel
 import com.example.model.AdapterHealth
@@ -38,6 +39,9 @@ class McuRepository(
         const val TX_GET_TEST = 2
         const val TX_OBTAIN_INFO = 3
         const val TX_SEND_INFO = 4
+        const val TX_REGISTER_DATA_CHANGED_LISTENER = 5
+        const val DATA_CHANGED_LISTENER_DESCRIPTOR = "android.zhonghong.IDataChangedListener"
+        const val TX_DATA_CHANGED = 2
 
         const val DOMAIN_RADIO = 1
         const val DOMAIN_SOUND = 2
@@ -61,6 +65,43 @@ class McuRepository(
 
     private val _radioJson = MutableStateFlow<JSONObject?>(null)
     val radioJson: StateFlow<JSONObject?> = _radioJson.asStateFlow()
+
+    @Volatile
+    private var radioDataListenerRegistered = false
+
+    /** Radio-only Domain 1 listener using the same callback contract as the factory radio app. */
+    private val radioDataChangedListener = object : Binder() {
+        init {
+            attachInterface(null, DATA_CHANGED_LISTENER_DESCRIPTOR)
+        }
+
+        override fun onTransact(code: Int, data: Parcel, reply: Parcel?, flags: Int): Boolean {
+            if (code == IBinder.INTERFACE_TRANSACTION) {
+                reply?.writeString(DATA_CHANGED_LISTENER_DESCRIPTOR)
+                return true
+            }
+            if (code != TX_DATA_CHANGED) return super.onTransact(code, data, reply, flags)
+            return try {
+                data.enforceInterface(DATA_CHANGED_LISTENER_DESCRIPTOR)
+                val message = data.readInt()
+                data.readInt() // vendor ext0
+                data.readInt() // vendor ext1
+                if (message == DOMAIN_RADIO && data.dataAvail() >= 12) {
+                    val length = data.readInt()
+                    val type = data.readInt()
+                    if (type == 1 && length in 1..262_144 && data.dataAvail() >= length + 4) {
+                        val bytes = ByteArray(length)
+                        data.readByteArray(bytes)
+                        parseNestedMcuJson(bytes)?.let { _radioJson.value = it }
+                    }
+                }
+                true
+            } catch (t: Throwable) {
+                diagnostics.log("McuRepository", "WARN", "Radio Domain 1 callback parse failed: ${t.message}")
+                true
+            }
+        }
+    }
 
     private val _mcuSourceId = MutableStateFlow<Int?>(null)
     val mcuSourceId: StateFlow<Int?> = _mcuSourceId.asStateFlow()
@@ -158,6 +199,7 @@ class McuRepository(
             return
         }
         mcuBinder = binder
+        registerRadioDataChangedListener(binder)
         val soundOk = readDomain2Sound()
         readDomain1Radio()
         readDomain3System()
@@ -342,6 +384,34 @@ class McuRepository(
             startNavigationVoiceWorkerIfNeeded()
         }
         worker?.start()
+    }
+
+    private fun registerRadioDataChangedListener(binder: IBinder) {
+        if (radioDataListenerRegistered || !binder.isBinderAlive) return
+        val data = Parcel.obtain()
+        val reply = Parcel.obtain()
+        try {
+            data.writeInterfaceToken(INTERFACE_DESCRIPTOR)
+            data.writeInt(DOMAIN_RADIO)
+            data.writeStrongBinder(radioDataChangedListener)
+            val transacted = binder.transact(TX_REGISTER_DATA_CHANGED_LISTENER, data, reply, 0)
+            val registered = if (transacted && reply.dataSize() >= 4) {
+                reply.setDataPosition(0)
+                reply.readInt() == 1
+            } else false
+            radioDataListenerRegistered = registered
+            diagnostics.log(
+                "McuRepository",
+                if (registered) "INFO" else "WARN",
+                "Radio Domain 1 data listener registered=$registered; readback polling remains enabled"
+            )
+        } catch (t: Throwable) {
+            radioDataListenerRegistered = false
+            diagnostics.log("McuRepository", "WARN", "Radio Domain 1 listener registration failed: ${t.message}")
+        } finally {
+            data.recycle()
+            reply.recycle()
+        }
     }
 
     suspend fun sendRadioCommand(domain: Int, payload: JSONObject): Boolean {

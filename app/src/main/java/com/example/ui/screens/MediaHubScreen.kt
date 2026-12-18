@@ -122,6 +122,11 @@ fun MediaHubScreen(
     onPlayPause: () -> Unit,
     onNext: () -> Unit,
     onPrev: () -> Unit,
+    onRadioSeekNext: () -> Unit,
+    onRadioSeekPrev: () -> Unit,
+    onSwitchRadioBand: (Boolean) -> Unit,
+    onStartRadioAutoScan: () -> Unit,
+    onStopRadioAutoScan: () -> Unit,
     onBtPlayPause: () -> Unit = onPlayPause,
     onBtStop: () -> Unit = {},
     onBtNext: () -> Unit = onNext,
@@ -494,8 +499,11 @@ fun MediaHubScreen(
                         onPlayPause = onPlayPause,
                         onTuneFm = onTuneFm,
                         onTuneAm = onTuneAm,
-                        onSeekNext = onNext,
-                        onSeekPrev = onPrev,
+                        onSeekNext = onRadioSeekNext,
+                        onSeekPrev = onRadioSeekPrev,
+                        onSwitchBand = onSwitchRadioBand,
+                        onStartApsScan = onStartRadioAutoScan,
+                        onStopApsScan = onStopRadioAutoScan,
                         onSaveFav = onSaveRadioFavorite,
                         onDeleteFav = onDeleteRadioFavorite,
                         onOpenFactory = onOpenFactoryRadio
@@ -555,6 +563,9 @@ private fun RadioTab(
     onTuneAm: (Int) -> Unit,
     onSeekNext: () -> Unit,
     onSeekPrev: () -> Unit,
+    onSwitchBand: (Boolean) -> Unit,
+    onStartApsScan: () -> Unit,
+    onStopApsScan: () -> Unit,
     onSaveFav: (Int, Int, String) -> Unit,
     onDeleteFav: (Long) -> Unit,
     onOpenFactory: () -> Unit
@@ -567,10 +578,18 @@ private fun RadioTab(
     val semantic = LocalCockpitSemanticColors.current
     val active = mediaState.activeSource == MediaSourceType.RADIO
     val mutedTick = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.34f)
-    var sliderFm by remember(rad.frequencyRaw) {
-        mutableStateOf(
-            if (rad.frequencyRaw in 8750..10800) rad.frequencyRaw.toFloat() else 9800f
+    val isAm = rad.band == 3
+    val frequencyMin = if (isAm) 522 else 8750
+    val frequencyMax = if (isAm) 1620 else 10800
+    val frequencyStep = if (isAm) 9 else 10
+    var sliderFrequency by remember(rad.band, rad.frequencyRaw) {
+        mutableFloatStateOf(
+            rad.frequencyRaw.takeIf { it in frequencyMin..frequencyMax }?.toFloat()
+                ?: if (isAm) 999f else 9800f
         )
+    }
+    val orderedFavorites = remember(favorites) {
+        favorites.sortedWith(compareBy<RadioFavoriteEntity> { it.band }.thenBy { it.frequencyRaw })
     }
 
     val stationDetails = listOf(rad.stationName, rad.radioText)
@@ -583,9 +602,9 @@ private fun RadioTab(
         AppLanguage.FA -> if (active) "فعال" else "غیرفعال"
     }
     val tunerTitle = when (lang) {
-        AppLanguage.AR -> "موالف FM"
-        AppLanguage.EN -> "FM TUNER"
-        AppLanguage.FA -> "گیرنده FM"
+        AppLanguage.AR -> if (isAm) "موالف AM" else "موالف FM"
+        AppLanguage.EN -> if (isAm) "AM TUNER" else "FM TUNER"
+        AppLanguage.FA -> if (isAm) "گیرنده AM" else "گیرنده FM"
     }
     val tuneHint = when (lang) {
         AppLanguage.AR -> "التردد"
@@ -626,9 +645,9 @@ private fun RadioTab(
         AppLanguage.FA -> "ذخیره ایستگاه"
     }
     val scanText = when (lang) {
-        AppLanguage.AR -> if (rad.isScanning) "إيقاف المسح" else "مسح تلقائي"
-        AppLanguage.EN -> if (rad.isScanning) "Stop scan" else "Auto scan"
-        AppLanguage.FA -> if (rad.isScanning) "توقف اسکن" else "اسکن خودکار"
+        AppLanguage.AR -> if (rad.isAutoScanning) "إيقاف المسح" else "مسح المحطات"
+        AppLanguage.EN -> if (rad.isAutoScanning) "Stop scan" else "Auto scan"
+        AppLanguage.FA -> if (rad.isAutoScanning) "توقف اسکن" else "اسکن خودکار"
     }
     val favoritesTitle = when (lang) {
         AppLanguage.AR -> "المحطات المفضلة"
@@ -642,10 +661,11 @@ private fun RadioTab(
     }
 
     fun tuneBy(delta: Int) {
-        val current = ((sliderFm.toInt() + 5) / 10) * 10
-        val next = (current + delta).coerceIn(8750, 10800)
-        sliderFm = next.toFloat()
-        onTuneFm(next)
+        val snapped = frequencyMin +
+            (((sliderFrequency.toInt() - frequencyMin + frequencyStep / 2) / frequencyStep) * frequencyStep)
+        val next = (snapped + delta).coerceIn(frequencyMin, frequencyMax)
+        sliderFrequency = next.toFloat()
+        if (isAm) onTuneAm(next) else onTuneFm(next)
     }
 
     Row(
@@ -715,6 +735,24 @@ private fun RadioTab(
                     }
                 }
 
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Button(
+                        onClick = { onSwitchBand(false) },
+                        enabled = isAm && !rad.isAutoScanning,
+                        modifier = Modifier.weight(1f).height(if (compact) 29.dp else 34.dp).testTag("radio_band_fm_button"),
+                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp)
+                    ) { Text("FM", maxLines = 1) }
+                    Button(
+                        onClick = { onSwitchBand(true) },
+                        enabled = !isAm && !rad.isAutoScanning,
+                        modifier = Modifier.weight(1f).height(if (compact) 29.dp else 34.dp).testTag("radio_band_am_button"),
+                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp)
+                    ) { Text("AM", maxLines = 1) }
+                }
+
                 CockpitMetricSurface(
                     modifier = Modifier.fillMaxWidth(),
                     accentColor = primary,
@@ -781,7 +819,7 @@ private fun RadioTab(
                             letterSpacing = 0.4.sp
                         )
                         Text(
-                            text = "0.1 MHz",
+                            text = if (isAm) "9 kHz" else "0.1 MHz",
                             style = MaterialTheme.typography.labelSmall,
                             color = primary,
                             fontWeight = FontWeight.Bold
@@ -814,7 +852,7 @@ private fun RadioTab(
                         horizontalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
                         RadioFineTuneButton(
-                            label = "−0.1",
+                            label = if (isAm) "−9" else "−0.1",
                             compact = compact,
                             ultraCompact = metrics.isUltraCompactHeight,
                             onClick = { tuneBy(-10) },
@@ -822,14 +860,15 @@ private fun RadioTab(
                             labelTag = "radio_tune_decrease_label"
                         )
                         Slider(
-                            value = sliderFm,
-                            onValueChange = { sliderFm = it },
+                            value = sliderFrequency,
+                            onValueChange = { sliderFrequency = it },
                             onValueChangeFinished = {
-                                val stepped = ((sliderFm.toInt() + 5) / 10) * 10
-                                onTuneFm(stepped)
+                                val stepped = frequencyMin +
+                                    (((sliderFrequency.toInt() - frequencyMin + frequencyStep / 2) / frequencyStep) * frequencyStep)
+                                if (isAm) onTuneAm(stepped) else onTuneFm(stepped)
                             },
-                            valueRange = 8750f..10800f,
-                            steps = 204,
+                            valueRange = frequencyMin.toFloat()..frequencyMax.toFloat(),
+                            steps = (((frequencyMax - frequencyMin) / frequencyStep) - 1).coerceAtLeast(0),
                             colors = SliderDefaults.colors(
                                 thumbColor = primary,
                                 activeTrackColor = primary,
@@ -840,7 +879,7 @@ private fun RadioTab(
                             modifier = Modifier.weight(1f).height(if (compact) 26.dp else 31.dp).testTag("radio_tune_slider")
                         )
                         RadioFineTuneButton(
-                            label = "+0.1",
+                            label = if (isAm) "+9" else "+0.1",
                             compact = compact,
                             ultraCompact = metrics.isUltraCompactHeight,
                             onClick = { tuneBy(10) },
@@ -853,8 +892,16 @@ private fun RadioTab(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
-                            Text("87.5", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            Text("108.0 MHz", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text(
+                                text = if (isAm) "522" else "87.5",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            Text(
+                                text = if (isAm) "1620 kHz" else "108.0 MHz",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
                         }
                     }
                 }
@@ -887,8 +934,10 @@ private fun RadioTab(
                 )
                 CockpitSecondaryButton(
                     onClick = {
-                        val frequency = ((sliderFm.toInt() + 5) / 10) * 10
-                        onSaveFav(0, frequency, String.format(java.util.Locale.US, "%.1f FM", frequency / 100.0))
+                        val frequency = rad.frequencyRaw
+                        val label = if (isAm) "$frequency kHz AM"
+                            else String.format(java.util.Locale.US, "%.1f FM", frequency / 100.0)
+                        if (frequency > 0) onSaveFav(rad.band, frequency, label)
                     },
                     modifier = Modifier.fillMaxWidth()
                         .height(when {
@@ -911,6 +960,16 @@ private fun RadioTab(
                         fontWeight = FontWeight.SemiBold,
                         maxLines = 1
                     )
+                }
+                Button(
+                    onClick = if (rad.isAutoScanning) onStopApsScan else onStartApsScan,
+                    enabled = rad.isAutoScanning || (!rad.isSeeking && rad.frequencyRaw > 0),
+                    modifier = Modifier.fillMaxWidth()
+                        .height(if (metrics.isUltraCompactHeight) 34.dp else 40.dp)
+                        .testTag("radio_aps_scan_button"),
+                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)
+                ) {
+                    Text(scanText, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
                 if (favorites.isEmpty()) {
                     Box(
@@ -941,7 +1000,7 @@ private fun RadioTab(
                         modifier = Modifier.weight(1f).fillMaxWidth(),
                         verticalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
-                        items(favorites, key = { it.id }) { favorite ->
+                        items(orderedFavorites, key = { it.id }) { favorite ->
                             val current = rad.frequencyRaw == favorite.frequencyRaw && rad.band == favorite.band
                             val frequencyLabel = if (favorite.band == 0) {
                                 String.format(java.util.Locale.US, "%.1f FM", favorite.frequencyRaw / 100.0)
@@ -972,12 +1031,18 @@ private fun RadioTab(
                             ) {
                                 Box(
                                     modifier = Modifier
-                                        .size(29.dp)
+                                        .size(width = 36.dp, height = 29.dp)
                                         .clip(MaterialTheme.shapes.extraSmall)
                                         .background(if (current) primary.copy(alpha = 0.20f) else primary.copy(alpha = 0.09f)),
                                     contentAlignment = Alignment.Center
                                 ) {
-                                    Icon(Icons.Filled.Radio, null, tint = primary, modifier = Modifier.size(16.dp))
+                                    Text(
+                                        text = RadioPresetNavigationPolicy.bankLabel(orderedFavorites, favorite),
+                                        color = primary,
+                                        fontSize = 9.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        maxLines = 1
+                                    )
                                 }
                                 Column(
                                     modifier = Modifier.weight(1f),

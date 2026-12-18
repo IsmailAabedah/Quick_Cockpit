@@ -20,6 +20,7 @@ import com.example.media.BluetoothMusicCommand
 import com.example.media.PhoneFavorite
 import com.example.media.PhoneNumberPolicy
 import com.example.media.PhoneSerialCommand
+import com.example.media.RadioPresetNavigationPolicy
 import com.example.model.AppInfo
 import com.example.model.AudioEqPreset
 import com.example.model.BtCallPhase
@@ -318,11 +319,11 @@ class CockpitViewModel(application: Application) : AndroidViewModel(application)
     fun onAndroidKeyDown(keyCode: Int): Boolean {
         return when (keyCode) {
             android.view.KeyEvent.KEYCODE_MEDIA_NEXT -> {
-                mediaNext()
+                dashboardMediaNext()
                 true
             }
             android.view.KeyEvent.KEYCODE_MEDIA_PREVIOUS -> {
-                mediaPrev()
+                dashboardMediaPrev()
                 true
             }
             android.view.KeyEvent.KEYCODE_MEDIA_STOP -> {
@@ -589,6 +590,34 @@ class CockpitViewModel(application: Application) : AndroidViewModel(application)
     fun mediaStop() = app.mediaCoordinator.stopCurrent()
     fun mediaNext() = app.mediaCoordinator.nextCurrent()
     fun mediaPrev() = app.mediaCoordinator.prevCurrent()
+
+    /** Dashboard and Android keys divert only Radio to saved presets; all other sources keep the old route. */
+    fun dashboardMediaNext() = stepDashboardMedia(forward = true)
+    fun dashboardMediaPrev() = stepDashboardMedia(forward = false)
+
+    private fun stepDashboardMedia(forward: Boolean) {
+        val current = mediaState.value
+        if (!RadioPresetNavigationPolicy.usesSavedPresets(current.activeSource)) {
+            if (forward) mediaNext() else mediaPrev()
+            return
+        }
+        val radio = current.radio
+        val target = RadioPresetNavigationPolicy.nextStation(
+            favorites = radioFavorites.value,
+            band = radio.band,
+            currentFrequency = radio.frequencyRaw,
+            forward = forward
+        )
+        if (target != null) app.radioRepository.tuneBandFrequency(target.band, target.frequencyRaw)
+        else app.radioRepository.seekAndPopulatePresets(forward)
+    }
+
+    fun radioSeekNext() = app.radioRepository.seekNext()
+    fun radioSeekPrev() = app.radioRepository.seekPrev()
+    fun startRadioAutoScan() = app.radioRepository.startAutoScan()
+    fun stopRadioAutoScan() = app.radioRepository.stopAutoScan()
+    fun switchRadioBand(toAm: Boolean) = app.radioRepository.switchBand(toAm)
+
     fun btPlayPause() = app.mediaCoordinator.btPlayPause()
     fun btStop() = app.mediaCoordinator.btStop()
     fun btNext() = app.mediaCoordinator.btNext()

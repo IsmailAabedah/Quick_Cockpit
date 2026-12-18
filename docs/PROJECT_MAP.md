@@ -1,6 +1,6 @@
 # Quick Cockpit — Project Map
 
-_Baseline source inspected from main at commit 4827f486f7c779d7c813217a7e825fea2466ba6f after restoring the audio enhancement section heading and separating the mute control from the volume-value badge in PR #165 (2026-12-19). This is an orientation map, not a substitute for inspecting current source._
+_Baseline source inspected from main at commit 23290a667b83135421fd4278f0ec916a45c8b50d after aligning the Loudness description start with the audio enhancement heading in PR #167 (2026-12-19). This is an orientation map, not a substitute for inspecting current source._
 
 ## 1. Product and runtime profile
 

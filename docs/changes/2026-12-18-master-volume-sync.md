@@ -36,3 +36,13 @@ No changes were made to `BluetoothRepository`, USB media, `MediaSourceCoordinato
 - Source/diff review: completed for the four application/test files and the wiring path.
 - Physical head-unit and manual emulator testing: not performed, per the owner's no-manual-test preference. Binder/factory receiver behavior therefore remains to be confirmed by the normal CI evidence and, separately, by future device validation if the owner chooses it.
 - Final test/build results, final PR head SHA and merge SHA will be filled in after the gate and merge outcome are known.
+
+
+## Final validation and merge
+
+- **Final PR head:** `9cc8564540fa94e4eb1c34c9a4ec5168e0571b8e`.
+- **Build Android APK workflow:** run #1022, ID `50269857809`, completed successfully on that exact PR head.
+- **Validated steps:** full `:app:testDebugUnitTest` suite passed; Android Lint passed; Debug APK assembly passed; APK existence/verification passed; Debug APK artifact upload passed. Unit-test reports were also uploaded.
+- **Debug APK artifact:** `quick-cockpit-debug-apk`, artifact ID `17215028991`, SHA-256 `7bc00242c0ab1435157a5a6a58b1008835311b5ddc379e368adf49308874cd31`.
+- **Merged:** PR #159 was squash-merged into `main` as commit `aa45acabe8085031b08fc31dc131e94e1858d2ff`.
+- **Physical device/manual validation:** not performed, in accordance with the owner's preference. CI confirms application compilation, automated test suite, static analysis and APK packaging; it does not establish live Binder/factory receiver behavior on the head unit.

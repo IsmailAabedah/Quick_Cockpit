@@ -439,6 +439,12 @@ abstract class AppDatabase : RoomDatabase() {
         val MIGRATION_8_9 = object : androidx.room.migration.Migration(8, 9) {
             override fun migrate(db: androidx.sqlite.db.SupportSQLiteDatabase) {
                 db.execSQL(
+                    "DELETE FROM radio_favorites " +
+                        "WHERE id NOT IN (" +
+                        "SELECT MIN(id) FROM radio_favorites GROUP BY band, frequencyRaw" +
+                        ")"
+                )
+                db.execSQL(
                     "CREATE UNIQUE INDEX IF NOT EXISTS index_radio_favorites_band_frequencyRaw " +
                         "ON radio_favorites(band, frequencyRaw)"
                 )

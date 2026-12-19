@@ -296,8 +296,6 @@ class MediaHubThemeIntegrationTest {
                 .fetchSemanticsNode().boundsInRoot
             val favoritesPanelBounds = composeTestRule.onNodeWithTag("radio_favorites_panel")
                 .fetchSemanticsNode().boundsInRoot
-            val radioDeckBounds = composeTestRule.onNodeWithTag("radio_transport_deck")
-                .fetchSemanticsNode().boundsInRoot
             assertTrue(
                 "Radio controls should have a full transport-strip height for $palette",
                 radioDeckBounds.height >= with(composeTestRule.density) { 54.dp.toPx() }

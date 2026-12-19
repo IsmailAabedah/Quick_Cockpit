@@ -97,7 +97,8 @@ data class BackupUiState(
     val autoBackupEnabled: Boolean = false,
     val hasDestination: Boolean = false,
     val retentionCount: Int = 10,
-    val lastBackupAtMs: Long = 0L
+    val lastBackupAtMs: Long = 0L,
+    val destinationAvailable: Boolean = false
 )
 
 internal object BackupJsonEquality {

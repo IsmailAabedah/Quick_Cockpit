@@ -304,3 +304,15 @@ This file records verified implementation lessons that should shape future maint
 - Do not pad the whole switch row to solve a text alignment issue; that would also move the switch and alter its hit target/available width.
 - Regression tests should compare the actual measured text bounds at the reading-start edge (right edge for Arabic RTL; logical start for other layout directions) with a small pixel tolerance, across the four theme profiles. Keep the existing vertical-centering and callback assertions too.
 - This is presentation-only: preserve the section title, switch placement, subtitle content and SYS_LOUD mapping. Physical head-unit appearance remains a separate validation step.
+
+
+## 2026-12-19 — Keep backup file access platform-scoped and volume-aware
+
+- A system document picker that does not launch on a legacy head unit is not repaired by adding broad storage privileges. Keep SAF for API 29+ (especially with a modern target SDK) and use a backup-only direct-file browser only on API 23–28, where the existing READ/WRITE runtime permissions have their legacy meaning.
+- Treat restore and write permissions separately. Browsing/restoring needs read access; saving or selecting an automatic destination needs a real temporary write → fsync → read-back → delete probe. `File.canWrite()` is only a preliminary hint, never a successful write test.
+- Identify removable storage by a stable logical root ID and a relative folder path. Resolve it again whenever it is browsed or an automatic job executes. Confirm that a USB mount is actually present; an empty mount-point directory is not an attached drive. When the saved volume disappears, report it as unavailable and never silently use another root.
+- Keep the file browser separate from media discovery and playback. Sharing a physical path such as `/storage/udisk1` with the USB media implementation does not justify changing its scan, mount, permission, or transport lifecycle.
+- Use canonical-path containment and reject traversal/symlink escapes. A restore browser should show only supported backup formats and pass selected files through the existing codec/importer; it should not become a general-purpose file manager with arbitrary file operations.
+- Automatic retention is a destructive operation: delete only files bearing the application's exact generated automatic-backup prefix and suffix. Never include manually named backups or unrelated user files.
+- On compact landscape screens, keep folder navigation and long lists in a weighted scroll region while the filename editor and commit actions remain fixed. Keep the editor in the same Compose subtree during IME resize, and test the actual compressed viewport rather than assuming a source-level maxHeight is enough.
+- A Robolectric filesystem test proves path and archive logic, not the head unit's mount table or USB write policy. Physical validation must separately test internal storage, each USB socket, disconnect/reconnect, permissions, the keyboard and rendered Arabic RTL.

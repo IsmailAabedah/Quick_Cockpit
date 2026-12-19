@@ -736,6 +736,15 @@ fun CockpitRoot(viewModel: CockpitViewModel) {
                                     onSetCentralBackupRetention = { viewModel.setCentralBackupRetention(it) },
                                     onDismissCentralBackupMessage = { viewModel.dismissBackupMessage() },
                                     onRefreshCentralBackupStatus = { viewModel.refreshCentralBackupStatus() },
+                                    onCreateCentralBackupFile = { file, moduleIds ->
+                                        viewModel.createCentralBackup(file, moduleIds)
+                                    },
+                                    onPreviewCentralRestoreFile = { file ->
+                                        viewModel.previewCentralRestore(file)
+                                    },
+                                    onChooseCentralBackupLocation = { location ->
+                                        viewModel.configureCentralBackupFolder(location)
+                                    },
                                     vehicleIlluminationOn = vehicleState.isIlluminationOn,
                                     hasLiveIlluminationSignal = hasLiveIlluminationSignal,
                                 )

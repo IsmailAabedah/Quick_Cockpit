@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.BoxWithConstraintsScope
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.windowInsetsPadding
@@ -124,7 +123,20 @@ fun CockpitImeAwareDialog(
     onDismissRequest: () -> Unit,
     content: @Composable BoxWithConstraintsScope.() -> Unit
 ) {
-    val modalHost = LocalCockpitModalHost.current
+    CockpitImeAwareDialog(
+        onDismissRequest = onDismissRequest,
+        useHostOverlay = true,
+        content = content
+    )
+}
+
+@Composable
+fun CockpitImeAwareDialog(
+    onDismissRequest: () -> Unit,
+    useHostOverlay: Boolean,
+    content: @Composable BoxWithConstraintsScope.() -> Unit
+) {
+    val modalHost = if (useHostOverlay) LocalCockpitModalHost.current else null
     if (modalHost != null) {
         val currentOnDismiss by rememberUpdatedState(onDismissRequest)
         val currentContent by rememberUpdatedState(content)
@@ -173,7 +185,9 @@ fun CockpitImeAwareDialog(
         val insetModifier = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)
         } else {
-            Modifier.fillMaxSize().statusBarsPadding().imePadding()
+            // The dialog window already resizes above the IME on API 23–30. Applying
+            // imePadding here as well subtracts the keyboard height twice on legacy units.
+            Modifier.fillMaxSize().statusBarsPadding()
         }
 
         BoxWithConstraints(

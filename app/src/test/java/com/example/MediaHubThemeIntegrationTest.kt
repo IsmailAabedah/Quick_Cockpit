@@ -328,6 +328,21 @@ class MediaHubThemeIntegrationTest {
                     radioDeckBounds.bottom <= tunerPanelBounds.bottom + 1f &&
                     radioDeckBounds.bottom <= viewportBounds.bottom + 1f
             )
+            val deckLeftInset = radioDeckBounds.left - tunerPanelBounds.left
+            val deckRightInset = tunerPanelBounds.right - radioDeckBounds.right
+            val deckBottomInset = tunerPanelBounds.bottom - radioDeckBounds.bottom
+            assertEquals(
+                "The radio action frame must keep equal left and right margins for $palette",
+                deckLeftInset,
+                deckRightInset,
+                1.5f
+            )
+            assertEquals(
+                "The bottom margin of the radio action frame must match its horizontal margins for $palette",
+                deckLeftInset,
+                deckBottomInset,
+                1.5f
+            )
             assertTrue(
                 "The radio deck must remain visually separated from the tuning controls for $palette",
                 radioDeckBounds.top - radioTuningBounds.bottom >= with(composeTestRule.density) { 10.dp.toPx() }
@@ -521,7 +536,7 @@ class MediaHubThemeIntegrationTest {
                 autoDetectMediaSource = false,
                 preferredMediaSource = MediaSourceType.RADIO
             )
-            renderMediaHub(settings = settings, viewportHeight = 284.dp)
+            renderMediaHub(settings = settings, viewportHeight = 240.dp)
             composeTestRule.waitForIdle()
 
             val viewportBounds = composeTestRule.onNodeWithTag("media_hub_test_viewport")
@@ -643,6 +658,22 @@ class MediaHubThemeIntegrationTest {
                 "Radio transport strip must remain tappable with the global alert visible for $palette",
                 compressedRadioDeck.height >= with(composeTestRule.density) { 41.dp.toPx() }
             )
+            composeTestRule.onNodeWithTag("radio_tuning_scroll_viewport").assertIsDisplayed()
+            // The adjustment panel may need to scroll in the tighter alert viewport, but
+            // the action deck must remain pinned and fully visible while its last control is reached.
+            composeTestRule.onNodeWithTag("radio_tune_increase_button")
+                .performScrollTo()
+                .assertIsDisplayed()
+            val deckAfterTuningScroll = composeTestRule.onNodeWithTag("radio_transport_deck")
+                .fetchSemanticsNode().boundsInRoot
+            assertEquals(
+                "Scrolling the tuning controls must not move the pinned radio action deck for $palette",
+                compressedDeckBounds.bottom,
+                deckAfterTuningScroll.bottom,
+                1f
+            )
+            composeTestRule.onNodeWithTag("radio_save_favorite_button").assertIsDisplayed()
+            composeTestRule.onNodeWithTag("radio_aps_scan_button").assertIsDisplayed()
 
             composeTestRule.onNodeWithTag("media_tab_usb").performClick()
             composeTestRule.waitForIdle()

@@ -29,6 +29,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -732,7 +733,7 @@ private fun RadioTab(
                 // In the short host-window case, the compact page toolbar and the tuner
                 // card leave less room than the route-level "compact" class implies.
                 // Base this second-stage layout on the card's measured interior height.
-                val tightRadioLayout = !metrics.isUltraCompactHeight && maxHeight < 280.dp
+                val tightRadioLayout = maxHeight < 280.dp
                 Column(
                     modifier = Modifier.fillMaxSize(),
                     verticalArrangement = Arrangement.spacedBy(
@@ -875,28 +876,35 @@ private fun RadioTab(
 
                 Column(
                     modifier = Modifier
+                        .weight(1f)
                         .fillMaxWidth()
-                        .clip(MaterialTheme.shapes.medium)
-                        .background(
-                            Brush.verticalGradient(
-                                listOf(
-                                    primary.copy(alpha = 0.075f),
-                                    MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.28f)
+                        .verticalScroll(rememberScrollState())
+                        .testTag("radio_tuning_scroll_viewport")
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(MaterialTheme.shapes.medium)
+                            .background(
+                                Brush.verticalGradient(
+                                    listOf(
+                                        primary.copy(alpha = 0.075f),
+                                        MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.28f)
+                                    )
                                 )
                             )
-                        )
-                        .border(
-                            1.dp,
-                            primary.copy(alpha = 0.16f),
-                            MaterialTheme.shapes.medium
-                        )
-                        .padding(
-                            horizontal = if (compact) 7.dp else 9.dp,
-                            vertical = if (tightRadioLayout) 1.dp else if (compact) 4.dp else 7.dp
-                        )
-                        .testTag("radio_tuning_controls"),
-                    verticalArrangement = Arrangement.spacedBy(1.dp)
-                ) {
+                            .border(
+                                1.dp,
+                                primary.copy(alpha = 0.16f),
+                                MaterialTheme.shapes.medium
+                            )
+                            .padding(
+                                horizontal = if (compact) 7.dp else 9.dp,
+                                vertical = if (tightRadioLayout) 1.dp else if (compact) 4.dp else 7.dp
+                            )
+                            .testTag("radio_tuning_controls"),
+                        verticalArrangement = Arrangement.spacedBy(1.dp)
+                    ) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically,
@@ -998,6 +1006,7 @@ private fun RadioTab(
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
+                    }
                     }
                 }
 

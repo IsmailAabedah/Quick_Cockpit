@@ -10,6 +10,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import java.io.ByteArrayOutputStream
 import java.io.File
+import java.nio.file.Files
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [25])
@@ -18,7 +19,7 @@ class BackupStorageManagerFileTest {
     @Test
     fun automaticFilesystemSnapshotsAreVerifiedAndRetentionTouchesOnlyManagedFiles() {
         val context = RuntimeEnvironment.getApplication()
-        val folder = createTempDir(prefix = "qcb-auto-backup-")
+        val folder = Files.createTempDirectory("qcb-auto-backup-").toFile()
         val archive = File(folder, "source.qcbak")
         val manualBackup = File(folder, "Family-backup.qcbak").apply { writeText("keep") }
         val stalePending = File(folder, "QuickCockpit-Auto-Backup-stale.pending").apply { writeText("stale") }

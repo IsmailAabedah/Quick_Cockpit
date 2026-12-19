@@ -10,6 +10,7 @@ import org.robolectric.RuntimeEnvironment
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import java.io.File
+import java.nio.file.Files
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [25])
@@ -113,7 +114,7 @@ class BackupStorageRepositoryTest {
 
     @Test
     fun canonicalContainmentRejectsSiblingDirectoriesAndAcceptsDescendants() {
-        val parent = createTempDir(prefix = "qcb-root-")
+        val parent = Files.createTempDirectory("qcb-root-").toFile()
         val nested = File(parent, "folder").apply { mkdirs() }
         val sibling = File(parent.parentFile, parent.name + "-outside").apply { mkdirs() }
         try {

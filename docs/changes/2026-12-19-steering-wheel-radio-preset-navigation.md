@@ -48,20 +48,20 @@
 
 | Check | Exact command / workflow | Result |
 |---|---|---|
-| Focused test | `:app:testDebugUnitTest --tests com.example.RadioPresetNavigationPolicyTest` | Pending exact-head CI |
-| Unit/Robolectric suite | `:app:testDebugUnitTest` | Pending exact-head CI |
-| Android Lint | Build Android APK workflow | Pending exact-head CI |
-| Debug APK build / verification | Build Android APK workflow | Pending exact-head CI |
-| PR CI (include run URL and exact head SHA) | Build Android APK workflow | Pending exact-head CI |
-| Physical head unit (describe actual check; otherwise write Not performed) | Device steering buttons, USB/BT routing and FM/AM tuner | Not performed |
+| Focused test | Included in `./gradlew :app:testDebugUnitTest --stacktrace --console=plain` | Passed as part of the full unit/Robolectric task; not run as a separate filtered invocation |
+| Unit/Robolectric suite | Workflow #1053, step `Run unit tests`: `./gradlew :app:testDebugUnitTest --stacktrace --console=plain` | Passed |
+| Android Lint | Workflow #1053, step `Run Android Lint`: `./gradlew :app:lintDebug --stacktrace --console=plain` | Passed |
+| Debug APK build / verification | Workflow #1053, steps `Build Debug APK` (`./gradlew :app:assembleDebug --stacktrace --console=plain`) and `Verify APK` | Passed; expected Debug APK found |
+| PR CI (include run URL and exact head SHA) | [Build Android APK #1053](https://github.com/IsmailAabedah/Quick_Cockpit/actions/runs/50505086925); exact head `7de52923054465fc84ec8a30a923bc24777a44ac` | All steps passed, including test reports and Debug APK artifact upload |
+| Physical head unit (describe actual check; otherwise write Not performed) | Device steering buttons, USB/BT routing and FM/AM tuner | Not performed; automated CI does not verify the vendor Logic event payload or MCU tuner response |
 
 ## Delivery
 
 - Branch: `fix/steering-wheel-radio-presets-20261219`
-- PR: Pending creation.
-- PR head SHA validated: Pending.
-- Merge commit SHA: Pending.
-- Final main SHA verified: Pending.
+- PR: [#170](https://github.com/IsmailAabedah/Quick_Cockpit/pull/170) — merged.
+- PR head SHA validated: `7de52923054465fc84ec8a30a923bc24777a44ac`.
+- Merge commit SHA: `96245172cba0a2d4e56726f4c46fff9d1d503425`.
+- Final main SHA verified before this documentation close-out: `96245172cba0a2d4e56726f4c46fff9d1d503425`; the close-out documentation commit follows separately.
 
 ## Remaining limitations / follow-up
 

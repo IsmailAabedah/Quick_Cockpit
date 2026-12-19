@@ -1,6 +1,6 @@
 # Quick Cockpit — Project Map
 
-_Baseline source inspected from main at commit 23290a667b83135421fd4278f0ec916a45c8b50d after aligning the Loudness description start with the audio enhancement heading in PR #167 (2026-12-19). This is an orientation map, not a substitute for inspecting current source._
+_Baseline source inspected from main at merge commit 96245172cba0a2d4e56726f4c46fff9d1d503425 after routing steering-wheel Radio NEXT/PREVIOUS through the shared saved-preset path in PR #170 (2026-12-19). This is an orientation map, not a substitute for inspecting current source._
 
 ## 1. Product and runtime profile
 

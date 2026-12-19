@@ -48,7 +48,7 @@
 
 | Check | Exact command / workflow | Result |
 |---|---|---|
-| Focused parser test | `./gradlew :app:testDebugUnitTest --tests com.example.RadioSnapshotParserTest --stacktrace --console=plain` | Pending |
+| Focused parser test | `./gradlew :app:testDebugUnitTest --tests com.example.RadioSnapshotParserTest --stacktrace --console=plain` | Pending; initial PR run identified an Android org.json stub/mock issue, corrected by running this test under Robolectric |
 | Unit/Robolectric suite | `./gradlew :app:testDebugUnitTest --stacktrace --console=plain` | Pending |
 | Android Lint | `./gradlew :app:lintDebug --stacktrace --console=plain` | Pending |
 | Debug APK build / verification | `./gradlew :app:assembleDebug --stacktrace --console=plain`; verify `app/build/outputs/apk/debug/*.apk` | Pending |

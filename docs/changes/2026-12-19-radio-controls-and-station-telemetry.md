@@ -31,7 +31,7 @@
   - docs/changes/2026-12-19-radio-controls-and-station-telemetry.md
 - Moved Save and APS search into the original right-side transport deck as actions four/five; left-side card now contains saved stations only.
 - Changed the visible APS wording to “بحث المحطات” / localized equivalents; start/stop callbacks, enabled gating and repository command path remain the same.
-- Always shows station metadata and a fallback string where RDS fields are empty. Shows signalLevel as the raw MCU value with a good/muted signal-presence tint; no guessed scale.
+- Always shows station metadata and a fallback string where RDS fields are empty. Shows signalLevel as the raw MCU value with a good/muted signal-presence tint only when the MCU key exists; missing telemetry is shown as a dash, not an invented zero.
 - Added parser coverage and Compose geometry/callback/empty-RDS coverage.
 
 ## Invariants checked
@@ -65,6 +65,6 @@
 
 ## Remaining limitations / follow-up
 
-- signlevel is displayed as the raw MCU number; its unit/range and any suitable bar thresholds remain unverified.
+- signlevel is displayed as the raw MCU number only when present; its unit/range and any suitable bar thresholds remain unverified. A missing key is displayed as a dash, not as zero.
 - If the physical MCU does not supply RADIO_NAME or RADIO_TEXT for a tuned station, the UI will correctly show “اسم المحطة غير متاح”; the parser cannot synthesize an RDS station name.
 - Physical API25 head-unit appearance, RDS availability and MCU telemetry values must be checked separately from Robolectric/CI.

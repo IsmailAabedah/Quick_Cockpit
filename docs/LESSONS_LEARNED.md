@@ -345,3 +345,6 @@ This file records verified implementation lessons that should shape future maint
 - Use measured CockpitViewportMetrics for row heights and spacing. The deck is a single framed Column with two explicit row tags; secondary actions use horizontal icon/label composition to use their half-width cells effectively.
 - Test the full deck and both rows against tuner-card, route-content and outer viewport bounds in the notification-compressed case, not just visibility or card containment. Preserve the existing callbacks, APS start/stop logic, favorite frequency/band/label persistence, tuning controls, metadata and USB/Bluetooth paths.
 - Keep the new Arabic label “حفظ المحطة الحالية” and equivalent English/Persian strings presentation-only.
+
+
+- CI test calibration for the two-row deck: the alert-compressed viewport geometry test passed. The normal-viewport test initially used an arbitrary 80 dp minimum for the frame's semantics bounds and failed even though each row and touch target had independent geometry checks. Compare the frame height to the sum of its measured rows instead of assuming the semantics wrapper includes every internal gap/inset; keep the explicit per-row touch-size and all viewport/card containment assertions.

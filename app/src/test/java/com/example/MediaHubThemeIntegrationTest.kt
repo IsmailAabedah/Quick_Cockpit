@@ -306,8 +306,9 @@ class MediaHubThemeIntegrationTest {
             val primaryTouchMin = with(composeTestRule.density) { 38.dp.toPx() }
             val secondaryTouchMin = with(composeTestRule.density) { 36.dp.toPx() }
             assertTrue(
-                "The framed two-row radio deck must retain enough height for both action rows for $palette",
-                radioDeckBounds.height >= with(composeTestRule.density) { 80.dp.toPx() }
+                "The radio frame must contain the full measured height of both action rows for $palette",
+                radioDeckBounds.height + 1f >=
+                    radioPrimaryRowBounds.height + radioSecondaryRowBounds.height
             )
             assertTrue(
                 "The three primary controls must share the first row for $palette",

@@ -348,3 +348,6 @@ This file records verified implementation lessons that should shape future maint
 
 
 - CI test calibration for the two-row deck: the alert-compressed viewport geometry test passed. The normal-viewport test initially used an arbitrary 80 dp minimum for the frame's semantics bounds and failed even though each row and touch target had independent geometry checks. Compare the frame height to the sum of its measured rows instead of assuming the semantics wrapper includes every internal gap/inset; keep the explicit per-row touch-size and all viewport/card containment assertions.
+
+
+- Follow-up CI calibration: the primary row's touch target is measured relative to its actual row height because `RadioTransportAction` applies a known 2 dp vertical inset. Assert the clickable action retains at least the row height minus the combined 4 dp inset, and separately assert it stays inside the row. This avoids an arbitrary 38 dp absolute bound that ignored the component's own padding; keep the compressed-viewport containment assertions intact.

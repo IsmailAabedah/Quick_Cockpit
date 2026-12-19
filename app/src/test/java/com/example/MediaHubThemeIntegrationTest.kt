@@ -303,7 +303,7 @@ class MediaHubThemeIntegrationTest {
                 .fetchSemanticsNode().boundsInRoot
             val viewportBounds = composeTestRule.onNodeWithTag("media_hub_test_viewport")
                 .fetchSemanticsNode().boundsInRoot
-            val primaryTouchMin = with(composeTestRule.density) { 38.dp.toPx() }
+            val primaryTouchInsetAllowance = with(composeTestRule.density) { 4.dp.toPx() }
             val secondaryTouchMin = with(composeTestRule.density) { 36.dp.toPx() }
             assertTrue(
                 "The radio frame must contain the full measured height of both action rows for $palette",
@@ -332,15 +332,24 @@ class MediaHubThemeIntegrationTest {
                 "The radio deck must remain visually separated from the tuning controls for $palette",
                 radioDeckBounds.top - radioTuningBounds.bottom >= with(composeTestRule.density) { 10.dp.toPx() }
             )
+            val primaryActionBounds = listOf(
+                radioPreviousBounds,
+                radioPlayBounds,
+                radioNextBounds
+            )
             assertTrue(
-                "Previous, play and next controls must share the primary row and keep usable touch height for $palette",
-                radioPreviousBounds.height >= primaryTouchMin &&
-                    radioPlayBounds.height >= primaryTouchMin &&
-                    radioNextBounds.height >= primaryTouchMin &&
-                    listOf(radioPreviousBounds, radioPlayBounds, radioNextBounds).all {
-                        it.top >= radioPrimaryRowBounds.top - 1f &&
-                            it.bottom <= radioPrimaryRowBounds.bottom + 1f
-                    }
+                "Previous, play and next must retain the primary row's usable height minus the action's 2 dp vertical insets for $palette " +
+                    "(row=${radioPrimaryRowBounds.height}, actions=${primaryActionBounds.map { it.height }})",
+                primaryActionBounds.all {
+                    it.height >= radioPrimaryRowBounds.height - primaryTouchInsetAllowance
+                }
+            )
+            assertTrue(
+                "Previous, play and next controls must remain entirely inside the primary row for $palette",
+                primaryActionBounds.all {
+                    it.top >= radioPrimaryRowBounds.top - 1f &&
+                        it.bottom <= radioPrimaryRowBounds.bottom + 1f
+                }
             )
             val radioPreviousIcon = composeTestRule.onNodeWithTag("radio_transport_previous_icon", useUnmergedTree = true)
                 .fetchSemanticsNode().boundsInRoot

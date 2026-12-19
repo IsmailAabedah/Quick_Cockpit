@@ -1,6 +1,6 @@
 # Quick Cockpit — Project Map
 
-_Baseline source inspected from main at merge commit 96245172cba0a2d4e56726f4c46fff9d1d503425 after routing steering-wheel Radio NEXT/PREVIOUS through the shared saved-preset path in PR #170 (2026-12-19). This is an orientation map, not a substitute for inspecting current source._
+_Baseline source inspected from main at merge commit 2612b0ecec93e2fbc4c3ddf04ad7638d753d1eba after consolidating RadioTab tuner actions and exposing station/signal telemetry in PR #171 (2026-12-19). This is an orientation map, not a substitute for inspecting current source._
 
 ## 1. Product and runtime profile
 

@@ -42,26 +42,26 @@
 - [x] Media Hub USB/Bluetooth tabs, key mappings, repositories and serial paths untouched.
 - [x] MCU Domain 1/4 command payloads, pacing, RadioRepository seek/APS logic untouched.
 - [x] CAN, vehicle alerts, top strip, navigation and dashboard unchanged.
-- [x] Arabic RTL ordering, four palettes and alert-reduced viewport geometry covered by Compose tests (subject to CI outcome below).
+- [x] Arabic RTL ordering, all four palettes and alert-reduced viewport geometry passed the Compose integration tests in the full CI run.
 
 ## Validation actually completed
 
 | Check | Exact command / workflow | Result |
 |---|---|---|
-| Focused parser test | `./gradlew :app:testDebugUnitTest --tests com.example.RadioSnapshotParserTest --stacktrace --console=plain` | Pending; initial PR run identified an Android org.json stub/mock issue, corrected by running this test under Robolectric |
-| Unit/Robolectric suite | `./gradlew :app:testDebugUnitTest --stacktrace --console=plain` | Pending |
-| Android Lint | `./gradlew :app:lintDebug --stacktrace --console=plain` | Pending |
-| Debug APK build / verification | `./gradlew :app:assembleDebug --stacktrace --console=plain`; verify `app/build/outputs/apk/debug/*.apk` | Pending |
-| PR CI (exact head SHA) | Build Android APK workflow | Pending |
+| Focused parser test | Included in `./gradlew :app:testDebugUnitTest --stacktrace --console=plain` under Robolectric; no separate filtered invocation | Passed as part of the full unit/Robolectric suite on exact PR head `04a7ec1a01bad559e819d458d8e263fee99a4f58` |
+| Unit/Robolectric suite | Workflow #1058, `Run unit tests`: `./gradlew :app:testDebugUnitTest --stacktrace --console=plain` | Passed |
+| Android Lint | Workflow #1058, `Run Android Lint`: `./gradlew :app:lintDebug --stacktrace --console=plain` | Passed |
+| Debug APK build / verification | Workflow #1058, `Build Debug APK` (`./gradlew :app:assembleDebug --stacktrace --console=plain`) and `Verify APK` | Passed; APK found and uploaded as workflow artifact |
+| PR CI (exact head SHA) | [Build Android APK #1058](https://github.com/IsmailAabedah/Quick_Cockpit/actions/runs/50507939875); exact head `04a7ec1a01bad559e819d458d8e263fee99a4f58` | All steps passed: unit/Robolectric tests, Android Lint, Debug APK build, APK verification and artifact upload |
 | Physical head unit | Radio RDS/name and signal-level behavior; five-action hit targets | Not performed |
 
 ## Delivery
 
 - Branch: feat/radio-controls-station-signal-ui-20261219
-- PR:
-- PR head SHA validated:
-- Merge commit SHA:
-- Final main SHA verified:
+- PR: [#171](https://github.com/IsmailAabedah/Quick_Cockpit/pull/171) — merged by squash.
+- PR head SHA validated: `04a7ec1a01bad559e819d458d8e263fee99a4f58`.
+- Merge commit SHA: `2612b0ecec93e2fbc4c3ddf04ad7638d753d1eba`.
+- Final main SHA verified at merge: `2612b0ecec93e2fbc4c3ddf04ad7638d753d1eba`; the documentation close-out commit follows separately.
 
 ## Remaining limitations / follow-up
 

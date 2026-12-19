@@ -140,4 +140,42 @@ class RadioPresetNavigationPolicyTest {
             )
         )
     }
+
+    @Test
+    fun steeringWheelRadioNavigationRequiresTheEventAndCurrentSourceToAgree() {
+        assertTrue(
+            RadioPresetNavigationPolicy.isCurrentRadioSteeringEvent(
+                eventSourceId = MediaSourceType.RADIO.logicSourceId,
+                currentLogicSourceId = MediaSourceType.RADIO.logicSourceId,
+                activeSource = MediaSourceType.RADIO
+            )
+        )
+
+        // A delayed Radio event must not move the currently active USB source.
+        assertFalse(
+            RadioPresetNavigationPolicy.isCurrentRadioSteeringEvent(
+                eventSourceId = MediaSourceType.RADIO.logicSourceId,
+                currentLogicSourceId = MediaSourceType.USB_MUSIC.logicSourceId,
+                activeSource = MediaSourceType.USB_MUSIC
+            )
+        )
+
+        // A delayed event from another source must not seek the currently active Radio source.
+        assertFalse(
+            RadioPresetNavigationPolicy.isCurrentRadioSteeringEvent(
+                eventSourceId = MediaSourceType.USB_MUSIC.logicSourceId,
+                currentLogicSourceId = MediaSourceType.RADIO.logicSourceId,
+                activeSource = MediaSourceType.RADIO
+            )
+        )
+
+        // A sticky/optimistic Radio label is insufficient when Logic has already left Radio.
+        assertFalse(
+            RadioPresetNavigationPolicy.isCurrentRadioSteeringEvent(
+                eventSourceId = MediaSourceType.RADIO.logicSourceId,
+                currentLogicSourceId = MediaSourceType.NONE.logicSourceId,
+                activeSource = MediaSourceType.RADIO
+            )
+        )
+    }
 }

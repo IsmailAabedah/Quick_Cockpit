@@ -291,8 +291,8 @@ class MediaSourceCoordinator(
 
     fun onLogicMediaButton(event: LogicRepository.LogicMediaButtonEvent) {
         when (event.keyCode) {
-            KeyEvent.KEYCODE_MEDIA_NEXT, 87, 90 -> nextCurrent()
-            KeyEvent.KEYCODE_MEDIA_PREVIOUS, 88, 89 -> prevCurrent()
+            KeyEvent.KEYCODE_MEDIA_NEXT, 87, 90 -> stepFromSteeringWheel(event, forward = true)
+            KeyEvent.KEYCODE_MEDIA_PREVIOUS, 88, 89 -> stepFromSteeringWheel(event, forward = false)
             KeyEvent.KEYCODE_MEDIA_STOP, 86 -> stopCurrent()
             KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE,
             KeyEvent.KEYCODE_MEDIA_PLAY,
@@ -300,6 +300,38 @@ class MediaSourceCoordinator(
             KeyEvent.KEYCODE_HEADSETHOOK,
             85, 79, 126, 127 -> playPauseCurrent()
         }
+    }
+
+    /**
+     * Radio steering keys must use the same saved-preset path as the dashboard.
+     * The Logic callback carries the source captured when the physical key was pressed.
+     * If either that source or the current source says Radio while the other disagrees,
+     * treat the event as stale instead of accidentally seeking Radio or skipping another source.
+     *
+     * For every non-radio source, preserve the pre-existing generic transport route unchanged.
+     */
+    private fun stepFromSteeringWheel(
+        event: LogicRepository.LogicMediaButtonEvent,
+        forward: Boolean
+    ) {
+        val current = _mediaState.value
+        val eventOrCurrentIsRadio =
+            event.sourceId == MediaSourceType.RADIO.logicSourceId ||
+                current.activeSource == MediaSourceType.RADIO
+
+        if (eventOrCurrentIsRadio) {
+            if (RadioPresetNavigationPolicy.isCurrentRadioSteeringEvent(
+                    eventSourceId = event.sourceId,
+                    currentLogicSourceId = current.rawLogicSourceId,
+                    activeSource = current.activeSource
+                )
+            ) {
+                radioRepository.stepToSavedPreset(forward)
+            }
+            return
+        }
+
+        if (forward) nextCurrent() else prevCurrent()
     }
 
     fun selectSource(

@@ -114,6 +114,34 @@ class MasterVolumeCoordinatorTest {
     }
 
     @Test
+    fun platformRejectingStreamChangeDoesNotWriteMcuOrReportSuccess() = runTest {
+        val broker = MutableStateFlow<Int?>(null)
+        val mcu = FakeMcu(initialVolume = 7)
+        val stream = FakeStream(initialVolume = 7).apply {
+            setFailure = SecurityException("permission denied")
+        }
+        val diagnostics = mutableListOf<String>()
+        val coordinator = MasterVolumeCoordinator(
+            stream = stream,
+            mcu = mcu,
+            brokerVolume = broker,
+            scope = backgroundScope,
+            ioDispatcher = StandardTestDispatcher(testScheduler),
+            onDiagnostic = { _, message -> diagnostics += message }
+        )
+
+        val result = async { coordinator.setMasterVolume(12) }
+        runCurrent()
+
+        assertFalse(result.await())
+        assertEquals(7, stream.currentValue)
+        assertTrue(stream.writes.isEmpty())
+        assertEquals(7, mcu.volume)
+        assertTrue("A rejected stream change must not write MCU SYS_VOL directly", mcu.directWrites.isEmpty())
+        assertTrue(diagnostics.any { it.contains("Unable to set STREAM_MUSIC master volume") })
+    }
+
+    @Test
     fun physicalVolumeBrokerEventDebouncesAndRefreshesMcuInsteadOfWritingBrokerValue() = runTest {
         val broker = MutableStateFlow<Int?>(null)
         val mcu = FakeMcu(initialVolume = 14)
@@ -199,10 +227,12 @@ class MasterVolumeCoordinatorTest {
         var currentValue: Int = initialVolume
         val writes = mutableListOf<Int>()
         var onSetVolume: ((Int) -> Unit)? = null
+        var setFailure: Exception? = null
 
         override fun currentVolume(): Int = currentValue
         override fun maximumVolume(): Int = maximum
         override fun setVolume(value: Int) {
+            setFailure?.let { throw it }
             writes += value
             currentValue = value
             onSetVolume?.invoke(value)

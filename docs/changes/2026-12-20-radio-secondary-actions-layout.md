@@ -7,8 +7,8 @@
 
 ## Starting state and cause
 
-- Current observed behavior: All five radio actions occupied one horizontal transport strip. The deck used a single 48/58/64 dp row, and the 2 secondary actions competed for the same narrow width as seek and play/pause.
-- Evidence and root cause: `MediaHubScreen.kt`, `RadioTransportDeck`; the five controls were laid out as direct weighted children of one `Row`. The app's `CockpitViewportMetrics` distinguishes normal, compact and ultra-compact remaining heights; the global alert reduces route height before the screen is measured.
+- Current observed behavior: All five radio actions occupied one horizontal transport strip. The deck used a single 48/58/64 dp row, and the 2 secondary actions competed for the same narrow width as seek and play/pause. After the two-row redesign, a 320 dp host window clamped the nominal 342 dp test fixture; the tuner card's compact children consumed more height than remained, so the lower row measured only 16 dp.
+- Evidence and root cause: Initial cause: `MediaHubScreen.kt`, `RadioTransportDeck`; five controls were laid out as direct weighted children of one `Row`. Follow-up measured cause: the parent `RadioTab` `Column` placed header, metric, fine-tuning and transport deck sequentially. In the 320 dp host window, the earlier compact sections left only 16 dp for the lower row; `Column` silently constrained the deck's declared 38 dp child. Run #1066 diagnostics showed `row=16dp`, `save=16dp`, `search=16dp`, `frame=60dp`, `tuner=254.67dp`, `viewport=320dp`. The issue was vertical budget exhaustion, not a clickable padding inset.
 - Relevant parent/caller/shared-component path: `MainActivity.CockpitRoot` → `CockpitPageViewport` → `MediaHubScreen` → `RadioTab` → `RadioTransportDeck`. The RTL tuner panel fills the measured route height; its sibling is the saved-stations panel.
 
 ## Planned result before coding
@@ -21,7 +21,7 @@
 ## Implementation
 
 - Files changed: `MediaHubScreen.kt`, `MediaHubThemeIntegrationTest.kt`, `PROJECT_MAP.md`, `LESSONS_LEARNED.md`, this change record.
-- Summary of the minimal change: Replace the single weighted row with a rounded Column containing two explicit action rows; keep seek/play/next vertical icon/label layout and place save/search in wider horizontal icon/label buttons. Localize the new current-station save label.
+- Summary of the minimal change: Replace the single weighted row with a rounded Column containing two explicit action rows; keep seek/play/next vertical icon/label layout and place save/search in wider horizontal icon/label buttons. Localize the new current-station save label. Then add a second-stage measured-height compact mode inside the tuner card for short host windows: reclaim vertical room from nonessential gaps, frequency/tuning insets and fine-tune dimensions while keeping the source toolbar, readout, station/signal information, tuning controls and both action rows visible. The lower row keeps a 40 dp local height in this case, above 36 host dp after route density scaling.
 - Rejected or reverted approach: Do not add a separate card or move controls to the favorites panel; the user's request is specifically a second row inside the existing deck frame.
 
 ## Invariants checked
@@ -57,6 +57,6 @@
 
 ## Remaining limitations / follow-up
 
-- Untested behavior: Await automated Compose geometry checks for normal and notification-compressed viewports.
+- Untested behavior: Validate the measured-height 320 dp host-window case and the 284 dp ultra-compact notification viewport across all four themes; full PR CI pending.
 - Device-specific uncertainty: Actual API 25 head-unit touch ergonomics and physical notification-banner rendering remain unverified.
-- Known follow-up: Verify that the two-row deck remains fully contained at the compact remaining height before merging.
+- Known follow-up: Verify that both rows retain their host-coordinate touch heights while the deck remains inside the tuner card and viewport, then complete the exact-head CI gate before merging.

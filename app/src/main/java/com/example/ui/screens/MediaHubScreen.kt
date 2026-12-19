@@ -246,6 +246,7 @@ fun MediaHubScreen(
         verticalArrangement = Arrangement.spacedBy(
             when {
                 metrics.isUltraCompactHeight -> 4.dp
+                metrics.heightDp >= 320f && metrics.heightDp < 350f -> 4.dp
                 metrics.isCompactHeadUnit -> 6.dp
                 else -> 10.dp
             }
@@ -725,18 +726,24 @@ private fun RadioTab(
             modifier = Modifier.weight(1.12f).fillMaxHeight().testTag("radio_tuner_panel"),
             accentColor = primary,
             highlighted = active,
-            contentPadding = if (compact) 7.dp else 12.dp
+            contentPadding = if (compact) 6.dp else 12.dp
         ) {
-            Column(
-                modifier = Modifier.fillMaxSize(),
-                verticalArrangement = Arrangement.spacedBy(
-                    when {
-                        metrics.isUltraCompactHeight -> 3.dp
-                        compact -> 6.dp
-                        else -> 8.dp
-                    }
-                )
-            ) {
+            BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+                // In the short host-window case, the compact page toolbar and the tuner
+                // card leave less room than the route-level "compact" class implies.
+                // Base this second-stage layout on the card's measured interior height.
+                val tightRadioLayout = !metrics.isUltraCompactHeight && maxHeight < 280.dp
+                Column(
+                    modifier = Modifier.fillMaxSize(),
+                    verticalArrangement = Arrangement.spacedBy(
+                        when {
+                            metrics.isUltraCompactHeight -> 3.dp
+                            tightRadioLayout -> 3.dp
+                            compact -> 6.dp
+                            else -> 8.dp
+                        }
+                    )
+                ) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
@@ -806,7 +813,7 @@ private fun RadioTab(
                 CockpitMetricSurface(
                     modifier = Modifier.fillMaxWidth(),
                     accentColor = primary,
-                    contentPadding = if (compact) 6.dp else 9.dp
+                    contentPadding = if (tightRadioLayout) 4.dp else if (compact) 6.dp else 9.dp
                 ) {
                 Column(
                     modifier = Modifier.fillMaxWidth(),
@@ -815,7 +822,7 @@ private fun RadioTab(
                     Text(
                         text = rad.formattedFrequency,
                         fontFamily = DigitalSpeedFontFamily,
-                        fontSize = if (compact) 32.sp else 42.sp,
+                        fontSize = if (tightRadioLayout) 28.sp else if (compact) 32.sp else 42.sp,
                         fontWeight = FontWeight.Bold,
                         color = primary,
                         letterSpacing = (-0.8).sp,
@@ -883,7 +890,10 @@ private fun RadioTab(
                             primary.copy(alpha = 0.16f),
                             MaterialTheme.shapes.medium
                         )
-                        .padding(horizontal = if (compact) 7.dp else 9.dp, vertical = if (compact) 4.dp else 7.dp)
+                        .padding(
+                            horizontal = if (compact) 7.dp else 9.dp,
+                            vertical = if (tightRadioLayout) 1.dp else if (compact) 4.dp else 7.dp
+                        )
                         .testTag("radio_tuning_controls"),
                     verticalArrangement = Arrangement.spacedBy(1.dp)
                 ) {
@@ -910,7 +920,7 @@ private fun RadioTab(
                     Canvas(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(if (compact) 5.dp else 14.dp)
+                            .height(if (tightRadioLayout) 3.dp else if (compact) 5.dp else 14.dp)
                             .padding(horizontal = 5.dp)
                     ) {
                         val ticks = 41
@@ -936,6 +946,7 @@ private fun RadioTab(
                             label = if (isAm) "−9" else "−0.1",
                             compact = compact,
                             ultraCompact = metrics.isUltraCompactHeight,
+                            tightCompactHeight = tightRadioLayout,
                             onClick = { tuneBy(-frequencyStep) },
                             buttonTag = "radio_tune_decrease_button",
                             labelTag = "radio_tune_decrease_label"
@@ -957,12 +968,15 @@ private fun RadioTab(
                                 activeTickColor = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.68f),
                                 inactiveTickColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.22f)
                             ),
-                            modifier = Modifier.weight(1f).height(if (compact) 26.dp else 31.dp).testTag("radio_tune_slider")
+                            modifier = Modifier.weight(1f)
+                                .height(if (tightRadioLayout) 24.dp else if (compact) 26.dp else 31.dp)
+                                .testTag("radio_tune_slider")
                         )
                         RadioFineTuneButton(
                             label = if (isAm) "+9" else "+0.1",
                             compact = compact,
                             ultraCompact = metrics.isUltraCompactHeight,
+                            tightCompactHeight = tightRadioLayout,
                             onClick = { tuneBy(frequencyStep) },
                             buttonTag = "radio_tune_increase_button",
                             labelTag = "radio_tune_increase_label"
@@ -1000,9 +1014,11 @@ private fun RadioTab(
                     onPlayPauseOrActivate = if (active) onPlayPause else onActivate,
                     onNext = onSeekNext,
                     onSaveFavorite = ::saveCurrentFavorite,
-                    onScan = if (rad.isAutoScanning) onStopApsScan else onStartApsScan
+                    onScan = if (rad.isAutoScanning) onStopApsScan else onStartApsScan,
+                    tightCompactHeight = tightRadioLayout
                 )
 
+                }
             }
         }
 
@@ -1878,6 +1894,7 @@ private fun RadioFineTuneButton(
     label: String,
     compact: Boolean,
     ultraCompact: Boolean,
+    tightCompactHeight: Boolean,
     onClick: () -> Unit,
     buttonTag: String,
     labelTag: String
@@ -1886,7 +1903,14 @@ private fun RadioFineTuneButton(
     Box(
         modifier = Modifier
             .width(if (compact) 50.dp else 58.dp)
-            .height(if (ultraCompact) 30.dp else if (compact) 34.dp else 40.dp)
+            .height(
+                when {
+                    ultraCompact -> 30.dp
+                    tightCompactHeight -> 30.dp
+                    compact -> 34.dp
+                    else -> 40.dp
+                }
+            )
             .clip(shape)
             .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.56f))
             .border(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.58f), shape)
@@ -2186,7 +2210,8 @@ private fun RadioTransportDeck(
     onPlayPauseOrActivate: () -> Unit,
     onNext: () -> Unit,
     onSaveFavorite: () -> Unit,
-    onScan: () -> Unit
+    onScan: () -> Unit,
+    tightCompactHeight: Boolean = false
 ) {
     val metrics = LocalCockpitMetrics.current
     val compact = metrics.isCompactHeadUnit
@@ -2198,10 +2223,11 @@ private fun RadioTransportDeck(
     }
     val secondaryRowHeight = when {
         ultraCompact -> 34.dp
+        tightCompactHeight -> 40.dp
         compact -> 38.dp
         else -> 42.dp
     }
-    val rowGap = if (ultraCompact) 2.dp else 3.dp
+    val rowGap = if (ultraCompact || tightCompactHeight) 2.dp else 3.dp
     val frameTopPadding = when {
         ultraCompact -> 5.dp
         compact -> 8.dp

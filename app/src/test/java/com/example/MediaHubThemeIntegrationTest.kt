@@ -375,7 +375,8 @@ class MediaHubThemeIntegrationTest {
             )
             assertTrue(
                 "Save current station and APS search must share the lower row and retain usable touch height for $palette " +
-                    "(row=${radioSecondaryRowBounds.height / composeTestRule.density.density}dp, " +
+                    "(primary=${radioPrimaryRowBounds.height / composeTestRule.density.density}dp, " +
+                    "row=${radioSecondaryRowBounds.height / composeTestRule.density.density}dp, " +
                     "save=${saveFavoriteBounds.height / composeTestRule.density.density}dp, " +
                     "search=${apsSearchBounds.height / composeTestRule.density.density}dp, " +
                     "frame=${radioDeckBounds.height / composeTestRule.density.density}dp, " +

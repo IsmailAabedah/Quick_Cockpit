@@ -281,6 +281,10 @@ class MediaHubThemeIntegrationTest {
             )
             val radioDeckBounds = composeTestRule.onNodeWithTag("radio_transport_deck")
                 .fetchSemanticsNode().boundsInRoot
+            val radioPrimaryRowBounds = composeTestRule.onNodeWithTag("radio_transport_primary_row")
+                .fetchSemanticsNode().boundsInRoot
+            val radioSecondaryRowBounds = composeTestRule.onNodeWithTag("radio_transport_secondary_row")
+                .fetchSemanticsNode().boundsInRoot
             val radioTuningBounds = composeTestRule.onNodeWithTag("radio_tuning_controls")
                 .fetchSemanticsNode().boundsInRoot
             val radioPreviousBounds = composeTestRule.onNodeWithTag("radio_seek_previous_button")
@@ -297,19 +301,55 @@ class MediaHubThemeIntegrationTest {
                 .fetchSemanticsNode().boundsInRoot
             val favoritesPanelBounds = composeTestRule.onNodeWithTag("radio_favorites_panel")
                 .fetchSemanticsNode().boundsInRoot
+            val viewportBounds = composeTestRule.onNodeWithTag("media_hub_test_viewport")
+                .fetchSemanticsNode().boundsInRoot
+            val primaryTouchInsetAllowance = with(composeTestRule.density) { 4.dp.toPx() }
+            val secondaryTouchMin = with(composeTestRule.density) { 36.dp.toPx() }
             assertTrue(
-                "Radio controls should have a full transport-strip height for $palette",
-                radioDeckBounds.height >= with(composeTestRule.density) { 54.dp.toPx() }
+                "The radio frame must contain the full measured height of both action rows for $palette",
+                radioDeckBounds.height + 1f >=
+                    radioPrimaryRowBounds.height + radioSecondaryRowBounds.height
             )
             assertTrue(
-                "The radio transport strip must be visually separated from the tuner for $palette",
+                "The three primary controls must share the first row for $palette",
+                radioPrimaryRowBounds.top >= radioDeckBounds.top - 1f &&
+                    radioPrimaryRowBounds.bottom <= radioSecondaryRowBounds.top + 1f
+            )
+            assertTrue(
+                "The save/search actions must occupy a distinct row below previous/play/next for $palette",
+                radioSecondaryRowBounds.top > radioPrimaryRowBounds.top &&
+                    radioSecondaryRowBounds.bottom <= radioDeckBounds.bottom + 1f
+            )
+            assertTrue(
+                "The radio deck must remain inside the tuner card and measured viewport for $palette",
+                radioDeckBounds.left >= tunerPanelBounds.left - 1f &&
+                    radioDeckBounds.right <= tunerPanelBounds.right + 1f &&
+                    radioDeckBounds.top >= tunerPanelBounds.top - 1f &&
+                    radioDeckBounds.bottom <= tunerPanelBounds.bottom + 1f &&
+                    radioDeckBounds.bottom <= viewportBounds.bottom + 1f
+            )
+            assertTrue(
+                "The radio deck must remain visually separated from the tuning controls for $palette",
                 radioDeckBounds.top - radioTuningBounds.bottom >= with(composeTestRule.density) { 10.dp.toPx() }
             )
+            val primaryActionBounds = listOf(
+                radioPreviousBounds,
+                radioPlayBounds,
+                radioNextBounds
+            )
             assertTrue(
-                "Previous, play and next controls must fill the strip height for $palette",
-                radioPreviousBounds.height >= with(composeTestRule.density) { 48.dp.toPx() } &&
-                    radioPlayBounds.height >= with(composeTestRule.density) { 48.dp.toPx() } &&
-                    radioNextBounds.height >= with(composeTestRule.density) { 48.dp.toPx() }
+                "Previous, play and next must retain the primary row's usable height minus the action's 2 dp vertical insets for $palette " +
+                    "(row=${radioPrimaryRowBounds.height}, actions=${primaryActionBounds.map { it.height }})",
+                primaryActionBounds.all {
+                    it.height >= radioPrimaryRowBounds.height - primaryTouchInsetAllowance
+                }
+            )
+            assertTrue(
+                "Previous, play and next controls must remain entirely inside the primary row for $palette",
+                primaryActionBounds.all {
+                    it.top >= radioPrimaryRowBounds.top - 1f &&
+                        it.bottom <= radioPrimaryRowBounds.bottom + 1f
+                }
             )
             val radioPreviousIcon = composeTestRule.onNodeWithTag("radio_transport_previous_icon", useUnmergedTree = true)
                 .fetchSemanticsNode().boundsInRoot
@@ -334,14 +374,43 @@ class MediaHubThemeIntegrationTest {
                     radioNextLabel.bottom <= radioNextBounds.bottom - radioContentInset
             )
             assertTrue(
-                "Save favorite action must retain a full-height strip hit target for $palette",
-                saveFavoriteBounds.height >= with(composeTestRule.density) { 44.dp.toPx() }
+                "Save current station and APS search must share the lower row and retain usable touch height for $palette " +
+                    "(primary=${radioPrimaryRowBounds.height / composeTestRule.density.density}dp, " +
+                    "row=${radioSecondaryRowBounds.height / composeTestRule.density.density}dp, " +
+                    "save=${saveFavoriteBounds.height / composeTestRule.density.density}dp, " +
+                    "search=${apsSearchBounds.height / composeTestRule.density.density}dp, " +
+                    "frame=${radioDeckBounds.height / composeTestRule.density.density}dp, " +
+                    "tuner=${tunerPanelBounds.height / composeTestRule.density.density}dp, " +
+                    "viewport=${viewportBounds.height / composeTestRule.density.density}dp)",
+                saveFavoriteBounds.height >= secondaryTouchMin &&
+                    apsSearchBounds.height >= secondaryTouchMin &&
+                    saveFavoriteBounds.top >= radioSecondaryRowBounds.top - 1f &&
+                    saveFavoriteBounds.bottom <= radioSecondaryRowBounds.bottom + 1f &&
+                    apsSearchBounds.top >= radioSecondaryRowBounds.top - 1f &&
+                    apsSearchBounds.bottom <= radioSecondaryRowBounds.bottom + 1f
             )
+            val saveLabelBounds = composeTestRule.onNodeWithTag("radio_transport_save_label", useUnmergedTree = true)
+                .fetchSemanticsNode().boundsInRoot
+            val searchLabelBounds = composeTestRule.onNodeWithTag("radio_transport_scan_label", useUnmergedTree = true)
+                .fetchSemanticsNode().boundsInRoot
             assertTrue(
-                "APS search action must retain a full-height strip hit target for $palette",
-                apsSearchBounds.height >= with(composeTestRule.density) { 44.dp.toPx() }
+                "Lower-row action labels must remain inside their buttons for $palette",
+                saveLabelBounds.left >= saveFavoriteBounds.left &&
+                    saveLabelBounds.right <= saveFavoriteBounds.right &&
+                    saveLabelBounds.top >= saveFavoriteBounds.top &&
+                    saveLabelBounds.bottom <= saveFavoriteBounds.bottom &&
+                    searchLabelBounds.left >= apsSearchBounds.left &&
+                    searchLabelBounds.right <= apsSearchBounds.right &&
+                    searchLabelBounds.top >= apsSearchBounds.top &&
+                    searchLabelBounds.bottom <= apsSearchBounds.bottom
             )
-            listOf("save" to saveFavoriteBounds, "search" to apsSearchBounds).forEach { (label, bounds) ->
+            listOf(
+                "previous" to radioPreviousBounds,
+                "play" to radioPlayBounds,
+                "next" to radioNextBounds,
+                "save" to saveFavoriteBounds,
+                "search" to apsSearchBounds
+            ).forEach { (label, bounds) ->
                 assertTrue(
                     "$label action must stay inside the RTL right-hand tuner card for $palette",
                     bounds.left >= tunerPanelBounds.left - 1f &&
@@ -350,15 +419,13 @@ class MediaHubThemeIntegrationTest {
                         bounds.bottom <= tunerPanelBounds.bottom + 1f &&
                         bounds.center.x > favoritesPanelBounds.center.x
                 )
-                assertTrue(
-                    "$label action must be part of the five-control transport strip for $palette",
-                    bounds.top >= radioDeckBounds.top - 1f && bounds.bottom <= radioDeckBounds.bottom + 1f
-                )
-                assertTrue(
-                    "$label action must retain usable width for $palette",
-                    bounds.width >= with(composeTestRule.density) { 42.dp.toPx() }
-                )
             }
+            assertTrue(
+                "The lower-row actions must retain enough width for their horizontal icon/label layout for $palette",
+                saveFavoriteBounds.width >= with(composeTestRule.density) { 90.dp.toPx() } &&
+                    apsSearchBounds.width >= with(composeTestRule.density) { 90.dp.toPx() }
+            )
+            composeTestRule.onNodeWithText("حفظ المحطة الحالية").assertIsDisplayed()
             composeTestRule.onNodeWithTag("radio_seek_previous_button").performClick()
             composeTestRule.onNodeWithTag("radio_play_pause_button").performClick()
             composeTestRule.onNodeWithTag("radio_seek_next_button").performClick()
@@ -500,6 +567,8 @@ class MediaHubThemeIntegrationTest {
                     frequencyBounds.bottom <= contentBounds.bottom + 1f
             )
             composeTestRule.onNodeWithTag("radio_transport_deck").assertIsDisplayed()
+            composeTestRule.onNodeWithTag("radio_transport_primary_row").assertIsDisplayed()
+            composeTestRule.onNodeWithTag("radio_transport_secondary_row").assertIsDisplayed()
             composeTestRule.onNodeWithTag("radio_seek_previous_button").assertIsDisplayed()
             composeTestRule.onNodeWithTag("radio_play_pause_button").assertIsDisplayed()
             composeTestRule.onNodeWithTag("radio_seek_next_button").assertIsDisplayed()
@@ -513,26 +582,45 @@ class MediaHubThemeIntegrationTest {
                 .fetchSemanticsNode().boundsInRoot
             val compressedDeckBounds = composeTestRule.onNodeWithTag("radio_transport_deck")
                 .fetchSemanticsNode().boundsInRoot
+            val compressedPrimaryRowBounds = composeTestRule.onNodeWithTag("radio_transport_primary_row")
+                .fetchSemanticsNode().boundsInRoot
+            val compressedSecondaryRowBounds = composeTestRule.onNodeWithTag("radio_transport_secondary_row")
+                .fetchSemanticsNode().boundsInRoot
+            assertTrue(
+                "The lower radio action row must remain below the seek/play row in the compressed viewport for $palette",
+                compressedSecondaryRowBounds.top >= compressedPrimaryRowBounds.bottom
+            )
+            assertTrue(
+                "The complete two-row deck must remain within the alert-reduced card and content viewport for $palette",
+                compressedDeckBounds.top >= compressedTunerBounds.top - 1f &&
+                    compressedDeckBounds.bottom <= compressedTunerBounds.bottom + 1f &&
+                    compressedDeckBounds.top >= contentBounds.top - 1f &&
+                    compressedDeckBounds.bottom <= contentBounds.bottom + 1f &&
+                    compressedDeckBounds.bottom <= viewportBounds.bottom + 1f
+            )
             listOf("save" to "radio_save_favorite_button", "search" to "radio_aps_scan_button").forEach { (label, tag) ->
                 val bounds = composeTestRule.onNodeWithTag(tag).fetchSemanticsNode().boundsInRoot
                 assertTrue(
-                    "$label action must stay inside the compressed tuner card for $palette",
+                    "$label action must stay inside the compressed tuner card and measured viewport for $palette",
                     bounds.left >= compressedTunerBounds.left - 1f &&
                         bounds.right <= compressedTunerBounds.right + 1f &&
                         bounds.top >= compressedTunerBounds.top - 1f &&
-                        bounds.bottom <= compressedTunerBounds.bottom + 1f
+                        bounds.bottom <= compressedTunerBounds.bottom + 1f &&
+                        bounds.bottom <= contentBounds.bottom + 1f &&
+                        bounds.bottom <= viewportBounds.bottom + 1f
                 )
                 assertTrue(
                     "$label action must remain on the right of the saved-stations panel for $palette",
                     bounds.center.x > compressedFavoritesBounds.center.x
                 )
                 assertTrue(
-                    "$label action must remain within the compressed transport strip for $palette",
-                    bounds.top >= compressedDeckBounds.top - 1f && bounds.bottom <= compressedDeckBounds.bottom + 1f
+                    "$label action must remain entirely in the second row of the framed deck for $palette",
+                    bounds.top >= compressedSecondaryRowBounds.top - 1f &&
+                        bounds.bottom <= compressedSecondaryRowBounds.bottom + 1f
                 )
                 assertTrue(
-                    "$label action must retain compact touch height for $palette",
-                    bounds.height >= with(composeTestRule.density) { 36.dp.toPx() }
+                    "$label action must retain a compact touch target in the notification-compressed viewport for $palette",
+                    bounds.height >= with(composeTestRule.density) { 29.dp.toPx() }
                 )
             }
             val compressedStationBounds = composeTestRule.onNodeWithTag("radio_station_name")

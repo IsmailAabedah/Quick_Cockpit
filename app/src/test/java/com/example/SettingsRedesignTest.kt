@@ -52,6 +52,47 @@ class SettingsRedesignTest {
         }
     }
 
+    /**
+     * The screensaver's infinite glow transition must not auto-advance while its overlay is removed.
+     * Freeze Compose's test clock and advance frames explicitly until the overlay is gone.
+     */
+    private fun dismissScreensaverAndAwait(vm: CockpitViewModel) {
+        val previousAutoAdvance = composeTestRule.mainClock.autoAdvance
+        composeTestRule.mainClock.autoAdvance = false
+        try {
+            vm.dismissScreensaver()
+            composeTestRule.waitUntil(timeoutMillis = 5_000L) {
+                composeTestRule.mainClock.advanceTimeByFrame()
+                Shadows.shadowOf(Looper.getMainLooper()).idle()
+                !vm.screensaverVisible.value &&
+                    composeTestRule.onAllNodesWithTag("screensaver_overlay").fetchSemanticsNodes().isEmpty() &&
+                    composeTestRule.onAllNodesWithTag("nav_settings").fetchSemanticsNodes().isNotEmpty()
+            }
+        } finally {
+            composeTestRule.mainClock.autoAdvance = previousAutoAdvance
+        }
+    }
+
+    /**
+     * Exercise a real screensaver composition while its infinite animation is frozen, then dismiss it.
+     */
+    private fun exerciseAnimatedScreensaverDismissal(vm: CockpitViewModel) {
+        val previousAutoAdvance = composeTestRule.mainClock.autoAdvance
+        composeTestRule.mainClock.autoAdvance = false
+        try {
+            vm.showScreensaver()
+            composeTestRule.waitUntil(timeoutMillis = 5_000L) {
+                composeTestRule.mainClock.advanceTimeByFrame()
+                Shadows.shadowOf(Looper.getMainLooper()).idle()
+                vm.screensaverVisible.value &&
+                    composeTestRule.onAllNodesWithTag("screensaver_overlay").fetchSemanticsNodes().isNotEmpty()
+            }
+            dismissScreensaverAndAwait(vm)
+        } finally {
+            composeTestRule.mainClock.autoAdvance = previousAutoAdvance
+        }
+    }
+
     @Test
     fun resolveDaylightStateWorksForAutoWithHeadlightsAndClockFallback() {
         // Explicit Day/Night override clock and CAN signals
@@ -109,15 +150,13 @@ class SettingsRedesignTest {
 
     @Test
     fun separatedDayNightAndGaugeStyleUpdateDashboardAndResetRequiresConfirmation() {
-        composeTestRule.waitForIdle()
         val vm = ViewModelProvider(composeTestRule.activity)[CockpitViewModel::class.java]
         val sStringsAr = LocalizedStrings.settings(AppLanguage.AR)
         val stringsAr = LocalizedStrings.get(AppLanguage.AR)
 
         try {
-            // Dismiss any active overlay directly so it cannot consume the Settings tap.
-            vm.dismissScreensaver()
-            composeTestRule.waitForIdle()
+            // Exercise the infinite-animation overlay using the frozen-clock pattern used by its UI integration test.
+            exerciseAnimatedScreensaverDismissal(vm)
             assertFalse(vm.screensaverVisible.value)
 
             composeTestRule.onNodeWithTag("nav_settings").performClick()
@@ -146,7 +185,6 @@ class SettingsRedesignTest {
 
             // Verify Dashboard renders AdaptiveSpeedometer without error in Day mode + Digital style
             composeTestRule.onNodeWithTag("nav_home").assertIsDisplayed().performClick()
-            composeTestRule.waitForIdle()
             composeTestRule.waitUntil(timeoutMillis = 5_000L) {
                 Shadows.shadowOf(Looper.getMainLooper()).idle()
                 vm.currentRoute.value == CockpitRoute.DASHBOARD &&
@@ -156,21 +194,18 @@ class SettingsRedesignTest {
 
             // Return to Settings -> Category 5 (Vehicle, System & Privacy) and check safe Reset Confirmation Dialog
             composeTestRule.onNodeWithTag("nav_settings").performClick()
-            composeTestRule.waitForIdle()
             composeTestRule.waitUntil(timeoutMillis = 5_000L) {
                 Shadows.shadowOf(Looper.getMainLooper()).idle()
                 composeTestRule.onAllNodesWithTag("settings_cat_5").fetchSemanticsNodes().isNotEmpty()
             }
             composeTestRule.onNodeWithTag("settings_cat_5").performScrollTo().assertIsDisplayed().performClick()
             composeTestRule.onNodeWithText(sStringsAr.settingsVehicleSystem).assertIsDisplayed()
-            composeTestRule.waitForIdle()
             composeTestRule.onNodeWithTag("settings_section_vehicle-data").performScrollTo().performClick()
             composeTestRule.waitUntil(timeoutMillis = 5_000L) {
                 Shadows.shadowOf(Looper.getMainLooper()).idle()
                 composeTestRule.onAllNodesWithTag("settings_reset_trigger_btn").fetchSemanticsNodes().isNotEmpty()
             }
             composeTestRule.onNodeWithTag("settings_reset_trigger_btn").performScrollTo().assertIsDisplayed().performClick()
-            composeTestRule.waitForIdle()
             composeTestRule.waitUntil(timeoutMillis = 5_000L) {
                 Shadows.shadowOf(Looper.getMainLooper()).idle()
                 composeTestRule.onAllNodesWithText(sStringsAr.confirmResetTitle).fetchSemanticsNodes().isNotEmpty()
@@ -180,7 +215,11 @@ class SettingsRedesignTest {
             // Settings should NOT be reset until user confirms
             assertEquals(GaugeStyle.DIGITAL, vm.settings.value.gaugeStyle)
             composeTestRule.onNodeWithText(stringsAr.cancel).performClick()
-            composeTestRule.waitForIdle()
+            composeTestRule.waitUntil(timeoutMillis = 5_000L) {
+                composeTestRule.mainClock.advanceTimeByFrame()
+                Shadows.shadowOf(Looper.getMainLooper()).idle()
+                composeTestRule.onAllNodesWithText(sStringsAr.confirmResetTitle).fetchSemanticsNodes().isEmpty()
+            }
             assertEquals(DayNightMode.DAY, vm.settings.value.dayNightMode)
         } finally {
             resetSettingsAndAwait(vm)
@@ -190,11 +229,9 @@ class SettingsRedesignTest {
 
     @Test
     fun settingsAccordionAndSearchNavigateToTheExactGroup() {
-        composeTestRule.waitForIdle()
         val vm = ViewModelProvider(composeTestRule.activity)[CockpitViewModel::class.java]
         try {
-            vm.dismissScreensaver()
-            composeTestRule.waitForIdle()
+            dismissScreensaverAndAwait(vm)
             composeTestRule.onNodeWithTag("nav_settings").performClick()
             composeTestRule.waitUntil(timeoutMillis = 5_000L) {
                 Shadows.shadowOf(Looper.getMainLooper()).idle()
@@ -232,12 +269,10 @@ class SettingsRedesignTest {
 
     @Test
     fun tripAndAlertHistoryDeletionRequireSeparateConfirmation() {
-        composeTestRule.waitForIdle()
         val vm = ViewModelProvider(composeTestRule.activity)[CockpitViewModel::class.java]
         val stringsAr = LocalizedStrings.get(AppLanguage.AR)
         try {
-            vm.dismissScreensaver()
-            composeTestRule.waitForIdle()
+            dismissScreensaverAndAwait(vm)
             composeTestRule.onNodeWithTag("nav_settings").performClick()
             composeTestRule.waitUntil(timeoutMillis = 5_000L) {
                 Shadows.shadowOf(Looper.getMainLooper()).idle()
@@ -254,7 +289,7 @@ class SettingsRedesignTest {
             composeTestRule.onNodeWithText("مسح أرشيف التنبيهات؟").assertIsDisplayed()
             composeTestRule.onNodeWithText(stringsAr.cancel).performClick()
         } finally {
-            composeTestRule.waitForIdle()
+            vm.dismissScreensaver()
         }
     }
 
@@ -264,11 +299,9 @@ class SettingsRedesignTest {
      */
     @Test
     fun remoteKeySensitivityAppearsOnlyWhenTheExperimentalAlertIsEnabled() {
-        composeTestRule.waitForIdle()
         val vm = ViewModelProvider(composeTestRule.activity)[CockpitViewModel::class.java]
         try {
-            vm.dismissScreensaver()
-            composeTestRule.waitForIdle()
+            dismissScreensaverAndAwait(vm)
             composeTestRule.onNodeWithTag("nav_settings").performClick()
             composeTestRule.waitUntil(timeoutMillis = 5_000L) {
                 Shadows.shadowOf(Looper.getMainLooper()).idle()
@@ -295,7 +328,6 @@ class SettingsRedesignTest {
 
     @Test
     fun fixedWeatherCityPersistsCoordinatesAndDisablesVehicleGpsMode() {
-        composeTestRule.waitForIdle()
         val vm = ViewModelProvider(composeTestRule.activity)[CockpitViewModel::class.java]
         try {
             // Do not rely on DataStore state left by another Robolectric test method.
@@ -305,8 +337,7 @@ class SettingsRedesignTest {
                 Shadows.shadowOf(Looper.getMainLooper()).idle()
                 setupJob.isCompleted && vm.settings.value.weatherUseVehicleLocation
             }
-            vm.dismissScreensaver()
-            composeTestRule.waitForIdle()
+            dismissScreensaverAndAwait(vm)
             composeTestRule.onNodeWithTag("nav_settings").performClick()
             composeTestRule.waitUntil(timeoutMillis = 5_000L) {
                 Shadows.shadowOf(Looper.getMainLooper()).idle()
@@ -363,7 +394,6 @@ class SettingsRedesignTest {
 
     @Test
     fun viewModelSettingsUpdatePublishesDayNightChange() {
-        composeTestRule.waitForIdle()
         val vm = ViewModelProvider(composeTestRule.activity)[CockpitViewModel::class.java]
         try {
             val completionFailure = java.util.concurrent.atomic.AtomicReference<Throwable?>(null)

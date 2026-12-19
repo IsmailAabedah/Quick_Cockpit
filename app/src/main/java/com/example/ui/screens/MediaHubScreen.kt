@@ -246,6 +246,7 @@ fun MediaHubScreen(
         verticalArrangement = Arrangement.spacedBy(
             when {
                 metrics.isUltraCompactHeight -> 4.dp
+                metrics.heightDp >= 320f && metrics.heightDp < 350f -> 4.dp
                 metrics.isCompactHeadUnit -> 6.dp
                 else -> 10.dp
             }
@@ -682,9 +683,9 @@ private fun RadioTab(
         AppLanguage.FA -> "جستجوی بعدی"
     }
     val saveLabel = when (lang) {
-        AppLanguage.AR -> "حفظ المحطة"
-        AppLanguage.EN -> "Save station"
-        AppLanguage.FA -> "ذخیره ایستگاه"
+        AppLanguage.AR -> "حفظ المحطة الحالية"
+        AppLanguage.EN -> "Save current station"
+        AppLanguage.FA -> "ذخیره ایستگاه فعلی"
     }
     val scanText = when (lang) {
         AppLanguage.AR -> if (rad.isAutoScanning) "إيقاف البحث" else "بحث المحطات"
@@ -725,18 +726,24 @@ private fun RadioTab(
             modifier = Modifier.weight(1.12f).fillMaxHeight().testTag("radio_tuner_panel"),
             accentColor = primary,
             highlighted = active,
-            contentPadding = if (compact) 7.dp else 12.dp
+            contentPadding = if (compact) 6.dp else 12.dp
         ) {
-            Column(
-                modifier = Modifier.fillMaxSize(),
-                verticalArrangement = Arrangement.spacedBy(
-                    when {
-                        metrics.isUltraCompactHeight -> 3.dp
-                        compact -> 6.dp
-                        else -> 8.dp
-                    }
-                )
-            ) {
+            BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+                // In the short host-window case, the compact page toolbar and the tuner
+                // card leave less room than the route-level "compact" class implies.
+                // Base this second-stage layout on the card's measured interior height.
+                val tightRadioLayout = !metrics.isUltraCompactHeight && maxHeight < 280.dp
+                Column(
+                    modifier = Modifier.fillMaxSize(),
+                    verticalArrangement = Arrangement.spacedBy(
+                        when {
+                            metrics.isUltraCompactHeight -> 3.dp
+                            tightRadioLayout -> 3.dp
+                            compact -> 6.dp
+                            else -> 8.dp
+                        }
+                    )
+                ) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
@@ -806,7 +813,7 @@ private fun RadioTab(
                 CockpitMetricSurface(
                     modifier = Modifier.fillMaxWidth(),
                     accentColor = primary,
-                    contentPadding = if (compact) 6.dp else 9.dp
+                    contentPadding = if (tightRadioLayout) 4.dp else if (compact) 6.dp else 9.dp
                 ) {
                 Column(
                     modifier = Modifier.fillMaxWidth(),
@@ -815,7 +822,7 @@ private fun RadioTab(
                     Text(
                         text = rad.formattedFrequency,
                         fontFamily = DigitalSpeedFontFamily,
-                        fontSize = if (compact) 32.sp else 42.sp,
+                        fontSize = if (tightRadioLayout) 28.sp else if (compact) 32.sp else 42.sp,
                         fontWeight = FontWeight.Bold,
                         color = primary,
                         letterSpacing = (-0.8).sp,
@@ -883,7 +890,10 @@ private fun RadioTab(
                             primary.copy(alpha = 0.16f),
                             MaterialTheme.shapes.medium
                         )
-                        .padding(horizontal = if (compact) 7.dp else 9.dp, vertical = if (compact) 4.dp else 7.dp)
+                        .padding(
+                            horizontal = if (compact) 7.dp else 9.dp,
+                            vertical = if (tightRadioLayout) 1.dp else if (compact) 4.dp else 7.dp
+                        )
                         .testTag("radio_tuning_controls"),
                     verticalArrangement = Arrangement.spacedBy(1.dp)
                 ) {
@@ -910,7 +920,7 @@ private fun RadioTab(
                     Canvas(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(if (compact) 5.dp else 14.dp)
+                            .height(if (tightRadioLayout) 3.dp else if (compact) 5.dp else 14.dp)
                             .padding(horizontal = 5.dp)
                     ) {
                         val ticks = 41
@@ -936,6 +946,7 @@ private fun RadioTab(
                             label = if (isAm) "−9" else "−0.1",
                             compact = compact,
                             ultraCompact = metrics.isUltraCompactHeight,
+                            tightCompactHeight = tightRadioLayout,
                             onClick = { tuneBy(-frequencyStep) },
                             buttonTag = "radio_tune_decrease_button",
                             labelTag = "radio_tune_decrease_label"
@@ -957,12 +968,15 @@ private fun RadioTab(
                                 activeTickColor = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.68f),
                                 inactiveTickColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.22f)
                             ),
-                            modifier = Modifier.weight(1f).height(if (compact) 26.dp else 31.dp).testTag("radio_tune_slider")
+                            modifier = Modifier.weight(1f)
+                                .height(if (tightRadioLayout) 24.dp else if (compact) 26.dp else 31.dp)
+                                .testTag("radio_tune_slider")
                         )
                         RadioFineTuneButton(
                             label = if (isAm) "+9" else "+0.1",
                             compact = compact,
                             ultraCompact = metrics.isUltraCompactHeight,
+                            tightCompactHeight = tightRadioLayout,
                             onClick = { tuneBy(frequencyStep) },
                             buttonTag = "radio_tune_increase_button",
                             labelTag = "radio_tune_increase_label"
@@ -1000,9 +1014,11 @@ private fun RadioTab(
                     onPlayPauseOrActivate = if (active) onPlayPause else onActivate,
                     onNext = onSeekNext,
                     onSaveFavorite = ::saveCurrentFavorite,
-                    onScan = if (rad.isAutoScanning) onStopApsScan else onStartApsScan
+                    onScan = if (rad.isAutoScanning) onStopApsScan else onStartApsScan,
+                    tightCompactHeight = tightRadioLayout
                 )
 
+                }
             }
         }
 
@@ -1878,6 +1894,7 @@ private fun RadioFineTuneButton(
     label: String,
     compact: Boolean,
     ultraCompact: Boolean,
+    tightCompactHeight: Boolean,
     onClick: () -> Unit,
     buttonTag: String,
     labelTag: String
@@ -1886,7 +1903,14 @@ private fun RadioFineTuneButton(
     Box(
         modifier = Modifier
             .width(if (compact) 50.dp else 58.dp)
-            .height(if (ultraCompact) 30.dp else if (compact) 34.dp else 40.dp)
+            .height(
+                when {
+                    ultraCompact -> 30.dp
+                    tightCompactHeight -> 30.dp
+                    compact -> 34.dp
+                    else -> 40.dp
+                }
+            )
             .clip(shape)
             .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.56f))
             .border(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.58f), shape)
@@ -2186,89 +2210,119 @@ private fun RadioTransportDeck(
     onPlayPauseOrActivate: () -> Unit,
     onNext: () -> Unit,
     onSaveFavorite: () -> Unit,
-    onScan: () -> Unit
+    onScan: () -> Unit,
+    tightCompactHeight: Boolean = false
 ) {
     val metrics = LocalCockpitMetrics.current
     val compact = metrics.isCompactHeadUnit
     val ultraCompact = metrics.isUltraCompactHeight
-    val deckHeight = when {
-        ultraCompact -> 48.dp
-        compact -> 58.dp
-        else -> 64.dp
+    val primaryRowHeight = when {
+        ultraCompact -> 36.dp
+        compact -> 40.dp
+        else -> 44.dp
     }
-    // Five actions share this strip; compact typography preserves their touch width.
+    val secondaryRowHeight = when {
+        ultraCompact -> 34.dp
+        tightCompactHeight -> 40.dp
+        compact -> 38.dp
+        else -> 42.dp
+    }
+    val rowGap = if (ultraCompact || tightCompactHeight) 2.dp else 3.dp
+    val frameTopPadding = when {
+        ultraCompact -> 5.dp
+        compact -> 8.dp
+        else -> 10.dp
+    }
     val iconSize = if (ultraCompact) 12.dp else if (compact) 14.dp else 16.dp
     val labelSize = if (ultraCompact) 8.sp else if (compact) 9.sp else 10.sp
     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
-        Row(
+        Column(
             modifier = Modifier
-                .padding(top = if (ultraCompact) 6.dp else if (compact) 8.dp else 10.dp)
+                .padding(top = frameTopPadding)
                 .fillMaxWidth()
-                .height(deckHeight)
                 .clip(MaterialTheme.shapes.medium)
                 .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.34f))
                 .border(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.52f), MaterialTheme.shapes.medium)
                 .testTag("radio_transport_deck")
                 .padding(2.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(2.dp)
+            verticalArrangement = Arrangement.spacedBy(rowGap)
         ) {
-            RadioTransportAction(
-                label = previousLabel,
-                icon = Icons.Filled.SkipPrevious,
-                iconSize = iconSize,
-                labelSize = labelSize,
-                primary = false,
-                onClick = onPrevious,
-                testTagPrefix = "radio_transport_previous",
-                modifier = Modifier.weight(1f).fillMaxHeight().testTag("radio_seek_previous_button")
-            )
-            RadioTransportAction(
-                label = playLabel,
-                icon = when {
-                    !isActive -> Icons.Filled.Radio
-                    isPlaying -> Icons.Filled.Pause
-                    else -> Icons.Filled.PlayArrow
-                },
-                iconSize = iconSize,
-                labelSize = labelSize,
-                primary = true,
-                onClick = onPlayPauseOrActivate,
-                testTagPrefix = "radio_transport_play",
-                modifier = Modifier.weight(1.15f).fillMaxHeight()
-                    .testTag(if (isActive) "radio_play_pause_button" else "radio_activate_button")
-            )
-            RadioTransportAction(
-                label = nextLabel,
-                icon = Icons.Filled.SkipNext,
-                iconSize = iconSize,
-                labelSize = labelSize,
-                primary = false,
-                onClick = onNext,
-                testTagPrefix = "radio_transport_next",
-                modifier = Modifier.weight(1f).fillMaxHeight().testTag("radio_seek_next_button")
-            )
-            RadioTransportAction(
-                label = saveLabel,
-                icon = Icons.Filled.Star,
-                iconSize = iconSize,
-                labelSize = labelSize,
-                primary = false,
-                onClick = onSaveFavorite,
-                testTagPrefix = "radio_transport_save",
-                modifier = Modifier.weight(1f).fillMaxHeight().testTag("radio_save_favorite_button")
-            )
-            RadioTransportAction(
-                label = scanLabel,
-                icon = Icons.Filled.Search,
-                iconSize = iconSize,
-                labelSize = labelSize,
-                primary = false,
-                enabled = scanEnabled,
-                onClick = onScan,
-                testTagPrefix = "radio_transport_scan",
-                modifier = Modifier.weight(1f).fillMaxHeight().testTag("radio_aps_scan_button")
-            )
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(primaryRowHeight)
+                    .testTag("radio_transport_primary_row"),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(2.dp)
+            ) {
+                RadioTransportAction(
+                    label = previousLabel,
+                    icon = Icons.Filled.SkipPrevious,
+                    iconSize = iconSize,
+                    labelSize = labelSize,
+                    primary = false,
+                    onClick = onPrevious,
+                    testTagPrefix = "radio_transport_previous",
+                    modifier = Modifier.weight(1f).fillMaxHeight().testTag("radio_seek_previous_button")
+                )
+                RadioTransportAction(
+                    label = playLabel,
+                    icon = when {
+                        !isActive -> Icons.Filled.Radio
+                        isPlaying -> Icons.Filled.Pause
+                        else -> Icons.Filled.PlayArrow
+                    },
+                    iconSize = iconSize,
+                    labelSize = labelSize,
+                    primary = true,
+                    onClick = onPlayPauseOrActivate,
+                    testTagPrefix = "radio_transport_play",
+                    modifier = Modifier.weight(1.15f).fillMaxHeight()
+                        .testTag(if (isActive) "radio_play_pause_button" else "radio_activate_button")
+                )
+                RadioTransportAction(
+                    label = nextLabel,
+                    icon = Icons.Filled.SkipNext,
+                    iconSize = iconSize,
+                    labelSize = labelSize,
+                    primary = false,
+                    onClick = onNext,
+                    testTagPrefix = "radio_transport_next",
+                    modifier = Modifier.weight(1f).fillMaxHeight().testTag("radio_seek_next_button")
+                )
+            }
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(secondaryRowHeight)
+                    .testTag("radio_transport_secondary_row"),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(2.dp)
+            ) {
+                RadioTransportAction(
+                    label = saveLabel,
+                    icon = Icons.Filled.Star,
+                    iconSize = iconSize,
+                    labelSize = labelSize,
+                    primary = false,
+                    horizontal = true,
+                    onClick = onSaveFavorite,
+                    testTagPrefix = "radio_transport_save",
+                    modifier = Modifier.weight(1f).fillMaxHeight().testTag("radio_save_favorite_button")
+                )
+                RadioTransportAction(
+                    label = scanLabel,
+                    icon = Icons.Filled.Search,
+                    iconSize = iconSize,
+                    labelSize = labelSize,
+                    primary = false,
+                    enabled = scanEnabled,
+                    horizontal = true,
+                    onClick = onScan,
+                    testTagPrefix = "radio_transport_scan",
+                    modifier = Modifier.weight(1f).fillMaxHeight().testTag("radio_aps_scan_button")
+                )
+            }
         }
     }
 }
@@ -2283,7 +2337,8 @@ private fun RadioTransportAction(
     enabled: Boolean = true,
     onClick: () -> Unit,
     testTagPrefix: String,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    horizontal: Boolean = false
 ) {
     val shape = MaterialTheme.shapes.small
     val primaryColor = MaterialTheme.colorScheme.primary
@@ -2298,29 +2353,55 @@ private fun RadioTransportAction(
             .border(1.dp, borderColor, shape)
             .alpha(if (enabled) 1f else 0.42f)
             .touchFeedbackClickable(enabled = enabled, role = Role.Button, onClick = onClick)
-            .padding(horizontal = 2.dp, vertical = 2.dp),
+            .padding(horizontal = 2.dp, vertical = if (horizontal) 0.dp else 2.dp),
         contentAlignment = Alignment.Center
     ) {
-        Column(
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(1.dp)
-        ) {
-            Icon(
-                imageVector = icon,
-                contentDescription = null,
-                tint = if (primary) primaryColor else MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.size(iconSize).testTag("${testTagPrefix}_icon")
-            )
-            Text(
-                text = label,
-                modifier = Modifier.testTag("${testTagPrefix}_label"),
-                fontSize = labelSize,
-                fontWeight = FontWeight.SemiBold,
-                color = if (primary) primaryColor else MaterialTheme.colorScheme.onSurface,
-                maxLines = 1,
-                softWrap = false,
-                overflow = TextOverflow.Ellipsis
-            )
+        if (horizontal) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.Center,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = null,
+                    tint = if (primary) primaryColor else MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(iconSize).testTag("${testTagPrefix}_icon")
+                )
+                Text(
+                    text = label,
+                    modifier = Modifier.weight(1f).testTag("${testTagPrefix}_label"),
+                    fontSize = labelSize,
+                    fontWeight = FontWeight.SemiBold,
+                    color = if (primary) primaryColor else MaterialTheme.colorScheme.onSurface,
+                    maxLines = 1,
+                    softWrap = false,
+                    textAlign = TextAlign.Center,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+        } else {
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(1.dp)
+            ) {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = null,
+                    tint = if (primary) primaryColor else MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(iconSize).testTag("${testTagPrefix}_icon")
+                )
+                Text(
+                    text = label,
+                    modifier = Modifier.testTag("${testTagPrefix}_label"),
+                    fontSize = labelSize,
+                    fontWeight = FontWeight.SemiBold,
+                    color = if (primary) primaryColor else MaterialTheme.colorScheme.onSurface,
+                    maxLines = 1,
+                    softWrap = false,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
         }
     }
 }

@@ -2327,7 +2327,7 @@ private fun RadioTransportAction(
             .border(1.dp, borderColor, shape)
             .alpha(if (enabled) 1f else 0.42f)
             .touchFeedbackClickable(enabled = enabled, role = Role.Button, onClick = onClick)
-            .padding(horizontal = 2.dp, vertical = 2.dp),
+            .padding(horizontal = 2.dp, vertical = if (horizontal) 0.dp else 2.dp),
         contentAlignment = Alignment.Center
     ) {
         if (horizontal) {

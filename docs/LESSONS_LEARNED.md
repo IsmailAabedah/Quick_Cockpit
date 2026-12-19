@@ -351,3 +351,6 @@ This file records verified implementation lessons that should shape future maint
 
 
 - Follow-up CI calibration: the primary row's touch target is measured relative to its actual row height because `RadioTransportAction` applies a known 2 dp vertical inset. Assert the clickable action retains at least the row height minus the combined 4 dp inset, and separately assert it stays inside the row. This avoids an arbitrary 38 dp absolute bound that ignored the component's own padding; keep the compressed-viewport containment assertions intact.
+
+
+- Radio secondary actions: horizontal save/search buttons must not inherit the 2 dp vertical content inset used by the stacked primary buttons. That inset reduced the measured clickable semantics height below the lower-row target (38 dp row measured as 34 dp). Keep the lower-row clickable area at the full row height with horizontal-only inner padding; this improves the actual hit target without increasing deck height or consuming more of the alert-reduced viewport. Keep the 36 dp regular target and 29 dp compressed target assertions.

@@ -42,6 +42,7 @@ import androidx.compose.material.icons.filled.PhoneAndroid
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Radio
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.SkipNext
 import androidx.compose.material.icons.filled.SkipPrevious
 import androidx.compose.material.icons.filled.Star
@@ -64,6 +65,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
@@ -617,9 +619,25 @@ private fun RadioTab(
     }
 
     val stationDetails = listOf(rad.stationName, rad.radioText)
+        .map { it.trim() }
         .filter { it.isNotBlank() }
         .distinct()
         .joinToString("  •  ")
+    val stationDisplay = stationDetails.ifBlank {
+        when (lang) {
+            AppLanguage.AR -> "اسم المحطة غير متاح"
+            AppLanguage.EN -> "STATION NAME UNAVAILABLE"
+            AppLanguage.FA -> "نام ایستگاه در دسترس نیست"
+        }
+    }
+    val signalLabel = when (lang) {
+        AppLanguage.AR -> "قوة الإشارة"
+        AppLanguage.EN -> "SIGNAL"
+        AppLanguage.FA -> "قدرت سیگنال"
+    }
+    // Vendor signlevel units/range are undocumented; display the MCU value without normalization.
+    val signalDisplay = if (rad.isAvailable && rad.frequencyRaw > 0) rad.signalLevel.toString() else "—"
+    val signalTint = if (rad.hasSignal) semantic.good else semantic.muted
     val statusLabel = when (lang) {
         AppLanguage.AR -> if (active) "نشط" else "غير نشط"
         AppLanguage.EN -> if (active) "ACTIVE" else "INACTIVE"
@@ -669,9 +687,9 @@ private fun RadioTab(
         AppLanguage.FA -> "ذخیره ایستگاه"
     }
     val scanText = when (lang) {
-        AppLanguage.AR -> if (rad.isAutoScanning) "إيقاف المسح" else "مسح المحطات"
-        AppLanguage.EN -> if (rad.isAutoScanning) "Stop scan" else "Auto scan"
-        AppLanguage.FA -> if (rad.isAutoScanning) "توقف اسکن" else "اسکن خودکار"
+        AppLanguage.AR -> if (rad.isAutoScanning) "إيقاف البحث" else "بحث المحطات"
+        AppLanguage.EN -> if (rad.isAutoScanning) "Stop search" else "Search stations"
+        AppLanguage.FA -> if (rad.isAutoScanning) "توقف جستجو" else "جستجوی ایستگاه‌ها"
     }
     val favoritesTitle = when (lang) {
         AppLanguage.AR -> "المحطات المفضلة"
@@ -690,6 +708,13 @@ private fun RadioTab(
         val next = (snapped + delta).coerceIn(frequencyMin, frequencyMax)
         sliderFrequency = next.toFloat()
         if (isAm) onTuneAm(next) else onTuneFm(next)
+    }
+
+    fun saveCurrentFavorite() {
+        val frequency = rad.frequencyRaw
+        val label = if (isAm) "$frequency kHz AM"
+            else String.format(java.util.Locale.US, "%.1f FM", frequency / 100.0)
+        if (frequency > 0) onSaveFav(rad.band, frequency, label)
     }
 
     Row(
@@ -798,14 +823,45 @@ private fun RadioTab(
                         overflow = TextOverflow.Clip,
                         modifier = Modifier.testTag("radio_frequency_display")
                     )
-                    if (stationDetails.isNotBlank()) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().testTag("radio_station_signal_row"),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
                         Text(
-                            text = stationDetails,
+                            text = stationDisplay,
+                            modifier = Modifier.weight(1f).testTag("radio_station_name"),
                             style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            color = MaterialTheme.colorScheme.onSurface,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(3.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.Radio,
+                                contentDescription = signalLabel,
+                                tint = signalTint,
+                                modifier = Modifier.size(if (compact) 13.dp else 15.dp)
+                            )
+                            Text(
+                                text = signalLabel,
+                                style = MaterialTheme.typography.labelSmall,
+                                fontSize = if (compact) 8.sp else 9.sp,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1
+                            )
+                            Text(
+                                text = signalDisplay,
+                                modifier = Modifier.testTag("radio_signal_level"),
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.Bold,
+                                color = signalTint,
+                                maxLines = 1
+                            )
+                        }
                     }
                 }
                 }
@@ -935,11 +991,16 @@ private fun RadioTab(
                     previousLabel = prevLabel,
                     playLabel = if (active) playDescription else activateLabel,
                     nextLabel = nextLabel,
+                    saveLabel = saveLabel,
+                    scanLabel = scanText,
+                    scanEnabled = rad.isAutoScanning || (!rad.isSeeking && rad.frequencyRaw > 0),
                     isPlaying = rad.isPlaying,
                     isActive = active,
                     onPrevious = onSeekPrev,
                     onPlayPauseOrActivate = if (active) onPlayPause else onActivate,
-                    onNext = onSeekNext
+                    onNext = onSeekNext,
+                    onSaveFavorite = ::saveCurrentFavorite,
+                    onScan = if (rad.isAutoScanning) onStopApsScan else onStartApsScan
                 )
 
             }
@@ -957,45 +1018,6 @@ private fun RadioTab(
                     title = favoritesTitle,
                     badge = favorites.size.toString()
                 )
-                CockpitSecondaryButton(
-                    onClick = {
-                        val frequency = rad.frequencyRaw
-                        val label = if (isAm) "$frequency kHz AM"
-                            else String.format(java.util.Locale.US, "%.1f FM", frequency / 100.0)
-                        if (frequency > 0) onSaveFav(rad.band, frequency, label)
-                    },
-                    modifier = Modifier.fillMaxWidth()
-                        .height(when {
-                            metrics.isUltraCompactHeight -> 40.dp
-                            compact -> 48.dp
-                            else -> 52.dp
-                        })
-                        .testTag("radio_save_favorite_button"),
-                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 3.dp)
-                ) {
-                    Icon(
-                        Icons.Filled.Star,
-                        contentDescription = strings.favorites,
-                        tint = primary,
-                        modifier = Modifier.size(if (metrics.isUltraCompactHeight) 16.dp else 19.dp)
-                    )
-                    Text(
-                        saveLabel,
-                        fontSize = if (metrics.isUltraCompactHeight) 10.sp else if (compact) 12.sp else 13.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        maxLines = 1
-                    )
-                }
-                Button(
-                    onClick = if (rad.isAutoScanning) onStopApsScan else onStartApsScan,
-                    enabled = rad.isAutoScanning || (!rad.isSeeking && rad.frequencyRaw > 0),
-                    modifier = Modifier.fillMaxWidth()
-                        .height(if (metrics.isUltraCompactHeight) 34.dp else 40.dp)
-                        .testTag("radio_aps_scan_button"),
-                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)
-                ) {
-                    Text(scanText, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                }
                 if (favorites.isEmpty()) {
                     Box(
                         modifier = Modifier.weight(1f).fillMaxWidth(),
@@ -2155,11 +2177,16 @@ private fun RadioTransportDeck(
     previousLabel: String,
     playLabel: String,
     nextLabel: String,
+    saveLabel: String,
+    scanLabel: String,
+    scanEnabled: Boolean,
     isPlaying: Boolean,
     isActive: Boolean,
     onPrevious: () -> Unit,
     onPlayPauseOrActivate: () -> Unit,
-    onNext: () -> Unit
+    onNext: () -> Unit,
+    onSaveFavorite: () -> Unit,
+    onScan: () -> Unit
 ) {
     val metrics = LocalCockpitMetrics.current
     val compact = metrics.isCompactHeadUnit
@@ -2169,8 +2196,9 @@ private fun RadioTransportDeck(
         compact -> 58.dp
         else -> 64.dp
     }
-    val iconSize = if (ultraCompact) 15.dp else if (compact) 18.dp else 20.dp
-    val labelSize = if (ultraCompact) 10.sp else if (compact) 12.sp else 13.sp
+    // Five actions share this strip; compact typography preserves their touch width.
+    val iconSize = if (ultraCompact) 12.dp else if (compact) 14.dp else 16.dp
+    val labelSize = if (ultraCompact) 8.sp else if (compact) 9.sp else 10.sp
     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
         Row(
             modifier = Modifier
@@ -2181,9 +2209,9 @@ private fun RadioTransportDeck(
                 .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.34f))
                 .border(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.52f), MaterialTheme.shapes.medium)
                 .testTag("radio_transport_deck")
-                .padding(3.dp),
+                .padding(2.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(4.dp)
+            horizontalArrangement = Arrangement.spacedBy(2.dp)
         ) {
             RadioTransportAction(
                 label = previousLabel,
@@ -2220,6 +2248,27 @@ private fun RadioTransportDeck(
                 testTagPrefix = "radio_transport_next",
                 modifier = Modifier.weight(1f).fillMaxHeight().testTag("radio_seek_next_button")
             )
+            RadioTransportAction(
+                label = saveLabel,
+                icon = Icons.Filled.Star,
+                iconSize = iconSize,
+                labelSize = labelSize,
+                primary = false,
+                onClick = onSaveFavorite,
+                testTagPrefix = "radio_transport_save",
+                modifier = Modifier.weight(1f).fillMaxHeight().testTag("radio_save_favorite_button")
+            )
+            RadioTransportAction(
+                label = scanLabel,
+                icon = Icons.Filled.Search,
+                iconSize = iconSize,
+                labelSize = labelSize,
+                primary = false,
+                enabled = scanEnabled,
+                onClick = onScan,
+                testTagPrefix = "radio_transport_scan",
+                modifier = Modifier.weight(1f).fillMaxHeight().testTag("radio_aps_scan_button")
+            )
         }
     }
 }
@@ -2231,6 +2280,7 @@ private fun RadioTransportAction(
     iconSize: androidx.compose.ui.unit.Dp,
     labelSize: androidx.compose.ui.unit.TextUnit,
     primary: Boolean,
+    enabled: Boolean = true,
     onClick: () -> Unit,
     testTagPrefix: String,
     modifier: Modifier = Modifier
@@ -2246,13 +2296,14 @@ private fun RadioTransportAction(
             .clip(shape)
             .background(fill)
             .border(1.dp, borderColor, shape)
-            .touchFeedbackClickable(onClick = onClick)
-            .padding(horizontal = 3.dp, vertical = 4.dp),
+            .alpha(if (enabled) 1f else 0.42f)
+            .touchFeedbackClickable(enabled = enabled, role = Role.Button, onClick = onClick)
+            .padding(horizontal = 2.dp, vertical = 2.dp),
         contentAlignment = Alignment.Center
     ) {
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(2.dp)
+            verticalArrangement = Arrangement.spacedBy(1.dp)
         ) {
             Icon(
                 imageVector = icon,

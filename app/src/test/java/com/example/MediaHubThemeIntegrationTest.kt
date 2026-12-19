@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onAllNodesWithTag
@@ -65,7 +66,16 @@ class MediaHubThemeIntegrationTest {
         savedRadioFrequencies: MutableList<Int> = mutableListOf(),
         audioPresets: MutableList<AudioEqPreset> = mutableListOf(),
         audioState: McuAudioSettings = McuAudioSettings(),
-        audioWrites: MutableList<Pair<String, Int>> = mutableListOf()
+        audioWrites: MutableList<Pair<String, Int>> = mutableListOf(),
+        radioState: RadioState = RadioState(
+            frequencyRaw = 9800,
+            isActive = true,
+            isAvailable = true,
+            stationName = "راديو الاختبار",
+            radioText = "بث مباشر",
+            signalLevel = 12,
+            hasSignal = true
+        )
     ) {
         composeTestRule.activity.setContent {
             var displayedSettings by remember(settings) { mutableStateOf(settings) }
@@ -79,11 +89,7 @@ class MediaHubThemeIntegrationTest {
                         MediaHubScreen(
                             mediaState = MediaState(
                                 activeSource = MediaSourceType.RADIO,
-                                radio = RadioState(
-                                    frequencyRaw = 9800,
-                                    isActive = true,
-                                    isAvailable = true
-                                ),
+                                radio = radioState,
                                 updatedAtMs = 1L
                             ),
                             vehicleState = VehicleState(),
@@ -96,6 +102,8 @@ class MediaHubThemeIntegrationTest {
                             onPrev = { radioActions += "previous" },
                             onTuneFm = { tunedFrequencies += it },
                             onTuneAm = { _ -> },
+                            onStartRadioAutoScan = { radioActions += "scan" },
+                            onStopRadioAutoScan = { radioActions += "stop_scan" },
                             onSaveRadioFavorite = { _, frequency, _ -> savedRadioFrequencies += frequency },
                             onDeleteRadioFavorite = { _ -> },
                             onOpenFactoryRadio = {},
@@ -171,6 +179,15 @@ class MediaHubThemeIntegrationTest {
             composeTestRule.onNodeWithTag("radio_tuner_panel").assertIsDisplayed()
             composeTestRule.onNodeWithTag("radio_favorites_panel").assertIsDisplayed()
             composeTestRule.onNodeWithTag("radio_frequency_display").assertIsDisplayed()
+            composeTestRule.onNodeWithTag("radio_station_name").assertIsDisplayed()
+            composeTestRule.onNodeWithTag("radio_signal_level").assertIsDisplayed()
+            assertTrue(
+                "Station/RDS text must appear in the tuner metric for $palette",
+                composeTestRule.onAllNodesWithText("راديو الاختبار  •  بث مباشر").fetchSemanticsNodes().isNotEmpty()
+            )
+            composeTestRule.onNodeWithText("قوة الإشارة").assertIsDisplayed()
+            composeTestRule.onNodeWithTag("radio_aps_scan_button").assertIsDisplayed()
+            composeTestRule.onNodeWithText("بحث المحطات").assertIsDisplayed()
 
             val toolbarBounds = composeTestRule.onNodeWithTag("media_source_toolbar")
                 .fetchSemanticsNode().boundsInRoot
@@ -273,6 +290,14 @@ class MediaHubThemeIntegrationTest {
                 .fetchSemanticsNode().boundsInRoot
             val saveFavoriteBounds = composeTestRule.onNodeWithTag("radio_save_favorite_button")
                 .fetchSemanticsNode().boundsInRoot
+            val apsSearchBounds = composeTestRule.onNodeWithTag("radio_aps_scan_button")
+                .fetchSemanticsNode().boundsInRoot
+            val tunerPanelBounds = composeTestRule.onNodeWithTag("radio_tuner_panel")
+                .fetchSemanticsNode().boundsInRoot
+            val favoritesPanelBounds = composeTestRule.onNodeWithTag("radio_favorites_panel")
+                .fetchSemanticsNode().boundsInRoot
+            val radioDeckBounds = composeTestRule.onNodeWithTag("radio_transport_deck")
+                .fetchSemanticsNode().boundsInRoot
             assertTrue(
                 "Radio controls should have a full transport-strip height for $palette",
                 radioDeckBounds.height >= with(composeTestRule.density) { 54.dp.toPx() }
@@ -310,14 +335,37 @@ class MediaHubThemeIntegrationTest {
                     radioNextLabel.bottom <= radioNextBounds.bottom - radioContentInset
             )
             assertTrue(
-                "Save favorite button must be comfortably tappable for $palette",
+                "Save favorite action must retain a full-height strip hit target for $palette",
                 saveFavoriteBounds.height >= with(composeTestRule.density) { 44.dp.toPx() }
             )
+            assertTrue(
+                "APS search action must retain a full-height strip hit target for $palette",
+                apsSearchBounds.height >= with(composeTestRule.density) { 44.dp.toPx() }
+            )
+            listOf("save" to saveFavoriteBounds, "search" to apsSearchBounds).forEach { (label, bounds) ->
+                assertTrue(
+                    "$label action must stay inside the RTL right-hand tuner card for $palette",
+                    bounds.left >= tunerPanelBounds.left - 1f &&
+                        bounds.right <= tunerPanelBounds.right + 1f &&
+                        bounds.top >= tunerPanelBounds.top - 1f &&
+                        bounds.bottom <= tunerPanelBounds.bottom + 1f &&
+                        bounds.center.x > favoritesPanelBounds.center.x
+                )
+                assertTrue(
+                    "$label action must be part of the five-control transport strip for $palette",
+                    bounds.top >= radioDeckBounds.top - 1f && bounds.bottom <= radioDeckBounds.bottom + 1f
+                )
+                assertTrue(
+                    "$label action must retain usable width for $palette",
+                    bounds.width >= with(composeTestRule.density) { 42.dp.toPx() }
+                )
+            }
             composeTestRule.onNodeWithTag("radio_seek_previous_button").performClick()
             composeTestRule.onNodeWithTag("radio_play_pause_button").performClick()
             composeTestRule.onNodeWithTag("radio_seek_next_button").performClick()
             composeTestRule.onNodeWithTag("radio_save_favorite_button").performClick()
-            assertEquals("Radio transport actions must retain their callbacks for $palette", listOf("previous", "play", "next"), radioActions)
+            composeTestRule.onNodeWithTag("radio_aps_scan_button").performClick()
+            assertEquals("All five radio strip actions must retain their callbacks for $palette", listOf("previous", "play", "next", "scan"), radioActions)
             assertEquals("Save favorite must preserve the selected FM value for $palette", listOf(9800), savedRadioFrequencies)
 
             composeTestRule.onNodeWithTag("media_tab_usb").performClick()
@@ -371,6 +419,31 @@ class MediaHubThemeIntegrationTest {
                 selectedSources
             )
         }
+    }
+
+    @Test
+    fun radioMetadataShowsExplicitFallbackWhenRdsFieldsAreUnavailable() {
+        val settings = LauncherSettings(
+            language = AppLanguage.AR,
+            palette = ThemePalette.MIDNIGHT_LUXURY,
+            autoDetectMediaSource = false,
+            preferredMediaSource = MediaSourceType.RADIO
+        )
+        renderMediaHub(
+            settings = settings,
+            viewportHeight = 342.dp,
+            radioState = RadioState(
+                frequencyRaw = 9800,
+                isActive = true,
+                isAvailable = true
+            )
+        )
+        composeTestRule.waitForIdle()
+
+        composeTestRule.onNodeWithTag("radio_station_name").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("radio_station_name").assertTextEquals("اسم المحطة غير متاح")
+        composeTestRule.onNodeWithTag("radio_signal_level").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("radio_signal_level").assertTextEquals("0")
     }
 
     @Test
@@ -431,6 +504,52 @@ class MediaHubThemeIntegrationTest {
             composeTestRule.onNodeWithTag("radio_seek_previous_button").assertIsDisplayed()
             composeTestRule.onNodeWithTag("radio_play_pause_button").assertIsDisplayed()
             composeTestRule.onNodeWithTag("radio_seek_next_button").assertIsDisplayed()
+            composeTestRule.onNodeWithTag("radio_save_favorite_button").assertIsDisplayed()
+            composeTestRule.onNodeWithTag("radio_aps_scan_button").assertIsDisplayed()
+            composeTestRule.onNodeWithTag("radio_station_name").assertIsDisplayed()
+            composeTestRule.onNodeWithTag("radio_signal_level").assertIsDisplayed()
+            val compressedTunerBounds = composeTestRule.onNodeWithTag("radio_tuner_panel")
+                .fetchSemanticsNode().boundsInRoot
+            val compressedFavoritesBounds = composeTestRule.onNodeWithTag("radio_favorites_panel")
+                .fetchSemanticsNode().boundsInRoot
+            val compressedDeckBounds = composeTestRule.onNodeWithTag("radio_transport_deck")
+                .fetchSemanticsNode().boundsInRoot
+            listOf("save" to "radio_save_favorite_button", "search" to "radio_aps_scan_button").forEach { (label, tag) ->
+                val bounds = composeTestRule.onNodeWithTag(tag).fetchSemanticsNode().boundsInRoot
+                assertTrue(
+                    "$label action must stay inside the compressed tuner card for $palette",
+                    bounds.left >= compressedTunerBounds.left - 1f &&
+                        bounds.right <= compressedTunerBounds.right + 1f &&
+                        bounds.top >= compressedTunerBounds.top - 1f &&
+                        bounds.bottom <= compressedTunerBounds.bottom + 1f
+                )
+                assertTrue(
+                    "$label action must remain on the right of the saved-stations panel for $palette",
+                    bounds.center.x > compressedFavoritesBounds.center.x
+                )
+                assertTrue(
+                    "$label action must remain within the compressed transport strip for $palette",
+                    bounds.top >= compressedDeckBounds.top - 1f && bounds.bottom <= compressedDeckBounds.bottom + 1f
+                )
+                assertTrue(
+                    "$label action must retain compact touch height for $palette",
+                    bounds.height >= with(composeTestRule.density) { 36.dp.toPx() }
+                )
+            }
+            val compressedStationBounds = composeTestRule.onNodeWithTag("radio_station_name")
+                .fetchSemanticsNode().boundsInRoot
+            val compressedSignalBounds = composeTestRule.onNodeWithTag("radio_signal_level")
+                .fetchSemanticsNode().boundsInRoot
+            assertTrue(
+                "Station metadata must stay inside the alert-reduced tuner card for $palette",
+                compressedStationBounds.top >= compressedTunerBounds.top - 1f &&
+                    compressedStationBounds.bottom <= compressedTunerBounds.bottom + 1f
+            )
+            assertTrue(
+                "Signal readout must stay inside the alert-reduced tuner card for $palette",
+                compressedSignalBounds.top >= compressedTunerBounds.top - 1f &&
+                    compressedSignalBounds.bottom <= compressedTunerBounds.bottom + 1f
+            )
             val compressedRadioDeck = composeTestRule.onNodeWithTag("radio_transport_deck")
                 .fetchSemanticsNode().boundsInRoot
             assertTrue(

@@ -374,7 +374,13 @@ class MediaHubThemeIntegrationTest {
                     radioNextLabel.bottom <= radioNextBounds.bottom - radioContentInset
             )
             assertTrue(
-                "Save current station and APS search must share the lower row and retain usable touch height for $palette",
+                "Save current station and APS search must share the lower row and retain usable touch height for $palette " +
+                    "(row=${radioSecondaryRowBounds.height / composeTestRule.density.density}dp, " +
+                    "save=${saveFavoriteBounds.height / composeTestRule.density.density}dp, " +
+                    "search=${apsSearchBounds.height / composeTestRule.density.density}dp, " +
+                    "frame=${radioDeckBounds.height / composeTestRule.density.density}dp, " +
+                    "tuner=${tunerPanelBounds.height / composeTestRule.density.density}dp, " +
+                    "viewport=${viewportBounds.height / composeTestRule.density.density}dp)",
                 saveFavoriteBounds.height >= secondaryTouchMin &&
                     apsSearchBounds.height >= secondaryTouchMin &&
                     saveFavoriteBounds.top >= radioSecondaryRowBounds.top - 1f &&

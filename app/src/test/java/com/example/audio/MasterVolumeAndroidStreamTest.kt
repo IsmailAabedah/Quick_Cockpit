@@ -3,6 +3,7 @@ package com.example.audio
 import android.Manifest
 import android.content.Context
 import android.content.pm.PackageManager
+import android.content.pm.PermissionInfo
 import android.media.AudioManager
 import androidx.test.core.app.ApplicationProvider
 import org.junit.Assert.assertEquals
@@ -29,9 +30,13 @@ class MasterVolumeAndroidStreamTest {
             "Master volume needs MODIFY_AUDIO_SETTINGS so the launcher can change the same global stream as the factory keys",
             requestedPermissions.contains(Manifest.permission.MODIFY_AUDIO_SETTINGS)
         )
+        val platformPermission = context.packageManager.getPermissionInfo(
+            Manifest.permission.MODIFY_AUDIO_SETTINGS,
+            0
+        )
         assertEquals(
-            PackageManager.PERMISSION_GRANTED,
-            context.checkSelfPermission(Manifest.permission.MODIFY_AUDIO_SETTINGS)
+            PermissionInfo.PROTECTION_NORMAL,
+            platformPermission.protectionLevel and PermissionInfo.PROTECTION_MASK_BASE
         )
     }
 

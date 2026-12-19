@@ -33,7 +33,7 @@ No changes to the slider UI, 0–30 clamp, SYS_MUTE, SYS_LOUD, EQ, MCU protocol,
 
 ## Validation
 
-- Added Robolectric checks that MODIFY_AUDIO_SETTINGS is present in the merged app manifest and granted on API 25 and 36.
+- Added Robolectric checks that MODIFY_AUDIO_SETTINGS is present in the merged app manifest and that Android classifies it as a NORMAL permission on API 25 and 36. Robolectric does not emulate the package installer's auto-grant for this permission, so test the platform protection level rather than checkSelfPermission.
 - Added a Robolectric check that the Android adapter changes and reads back STREAM_MUSIC without scaling its value.
 - Added a coordinator regression test: when the platform refuses the stream write, the operation fails visibly and does not silently write a different MCU-only value.
 - Existing coordinator tests continue to cover the factory mirror, the no-op-only direct reconciliation, failed mirror without direct fallback, broker refresh, restore synchronization and 0–30 bounds.

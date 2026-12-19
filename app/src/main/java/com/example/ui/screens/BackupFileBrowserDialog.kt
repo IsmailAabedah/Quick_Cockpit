@@ -160,7 +160,8 @@ internal fun BackupFileBrowserDialog(
         }
         roots = snapshot.first
         currentDirectory = snapshot.third.first
-        if (snapshot.second == null) {
+        val resolvedRoot = snapshot.second
+        if (resolvedRoot == null) {
             currentDirectory = null
             entries = emptyList()
             errorMessage = if (hasResolvedInitialRoot) {
@@ -173,8 +174,8 @@ internal fun BackupFileBrowserDialog(
             }
         } else {
             hasResolvedInitialRoot = true
-            if (snapshot.second.id != activeRootId) {
-                activeRootId = snapshot.second.id
+            if (resolvedRoot.id != activeRootId) {
+                activeRootId = resolvedRoot.id
                 relativePath = ""
                 entries = emptyList()
             } else {

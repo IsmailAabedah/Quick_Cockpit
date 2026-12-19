@@ -24,6 +24,12 @@ object RadioSnapshotParser {
         val isSeeking = json.booleanValue("RADIO_SREACH_STATE")
         // In RadioInfo, "aps" is full-band APS; "scan" is a separate MCU scan indication.
         val isAutoScanning = json.booleanValue("aps")
+        val rawSignalLevel = json.opt("signlevel")
+        val parsedSignalLevel = when (rawSignalLevel) {
+            is Number -> rawSignalLevel.toInt()
+            is String -> rawSignalLevel.trim().toIntOrNull()
+            else -> null
+        }
         val playState = json.optInt("RADIO_PLAYSTATE", 0)
 
         return RadioState(
@@ -32,7 +38,8 @@ object RadioSnapshotParser {
             frequencyRaw = frequency,
             stationName = json.optString("RADIO_NAME", ""),
             radioText = json.optString("RADIO_TEXT", ""),
-            signalLevel = json.optInt("signlevel", 0),
+            signalLevel = parsedSignalLevel ?: 0,
+            isSignalLevelAvailable = parsedSignalLevel != null,
             hasSignal = json.booleanValue("HAVESIG"),
             isScanning = isSeeking || isAutoScanning,
             isSeeking = isSeeking,

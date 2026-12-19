@@ -636,7 +636,7 @@ private fun RadioTab(
         AppLanguage.FA -> "قدرت سیگنال"
     }
     // Vendor signlevel units/range are undocumented; display the MCU value without normalization.
-    val signalDisplay = if (rad.isAvailable && rad.frequencyRaw > 0) rad.signalLevel.toString() else "—"
+    val signalDisplay = if (rad.isAvailable && rad.frequencyRaw > 0 && rad.isSignalLevelAvailable) rad.signalLevel.toString() else "—"
     val signalTint = if (rad.hasSignal) semantic.good else semantic.muted
     val statusLabel = when (lang) {
         AppLanguage.AR -> if (active) "نشط" else "غير نشط"

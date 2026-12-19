@@ -23,6 +23,7 @@ class RadioSnapshotParserTest {
         assertEquals("Radio One", state.stationName)
         assertEquals("Now playing", state.radioText)
         assertEquals(17, state.signalLevel)
+        assertTrue(state.isSignalLevelAvailable)
         assertTrue(state.hasSignal)
         assertTrue(state.isActive)
         assertTrue(state.isAvailable)
@@ -39,6 +40,7 @@ class RadioSnapshotParserTest {
         assertEquals("", state.stationName)
         assertEquals("", state.radioText)
         assertEquals(0, state.signalLevel)
+        assertFalse(state.isSignalLevelAvailable)
         assertFalse(state.hasSignal)
     }
 }

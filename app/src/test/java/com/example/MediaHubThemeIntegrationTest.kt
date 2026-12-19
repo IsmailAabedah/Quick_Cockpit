@@ -74,6 +74,7 @@ class MediaHubThemeIntegrationTest {
             stationName = "راديو الاختبار",
             radioText = "بث مباشر",
             signalLevel = 12,
+            isSignalLevelAvailable = true,
             hasSignal = true
         )
     ) {
@@ -441,7 +442,7 @@ class MediaHubThemeIntegrationTest {
         composeTestRule.onNodeWithTag("radio_station_name").assertIsDisplayed()
         composeTestRule.onNodeWithTag("radio_station_name").assertTextEquals("اسم المحطة غير متاح")
         composeTestRule.onNodeWithTag("radio_signal_level").assertIsDisplayed()
-        composeTestRule.onNodeWithTag("radio_signal_level").assertTextEquals("0")
+        composeTestRule.onNodeWithTag("radio_signal_level").assertTextEquals("—")
     }
 
     @Test

@@ -40,23 +40,23 @@
 
 | Check | Exact command / workflow | Result |
 |---|---|---|
-| Focused test | `:app:testDebugUnitTest --tests com.example.SettingsRedesignTest` | Pending new PR workflow run. |
-| Unit/Robolectric suite | `:app:testDebugUnitTest`, PR #172 workflow #1063 on `88a5d9a75f87da4d79cf6391f05d68bc9fbb74fb` | Failed: test step timed out after 8 minutes while the named settings test was running. |
-| Android Lint | PR #172 workflow #1063, exact same head | Passed: `:app:lintDebug`, BUILD SUCCESSFUL in 2m 18s. |
-| Debug APK build / verification | PR #172 workflow #1063, exact same head | `:app:assembleDebug` passed in 35s; APK verification and upload were skipped because unit tests had already failed. |
-| PR CI (include run URL and exact head SHA) | [Workflow #1063](https://github.com/IsmailAabedah/Quick_Cockpit/actions/runs/50541737700), head `88a5d9a75f87da4d79cf6391f05d68bc9fbb74fb` | Failed due to the unbounded test wait described above. Corrective run pending after this commit. |
+| Focused regression | `SettingsRedesignTest.separatedDayNightAndGaugeStyleUpdateDashboardAndResetRequiresConfirmation` within `:app:testDebugUnitTest` | Passed on the final PR head; the test composes the active infinite-animation screensaver, freezes the Compose clock and dismisses it through the bounded helper. |
+| Unit/Robolectric suite | `:app:testDebugUnitTest`, workflow #1067 on `904b1638346e5c6e4ba720893c333bec506ac3c8` | Passed: 445 tests across 83 suites, 0 failures, 0 errors. |
+| Android Lint | PR #172 workflow #1067, exact same head | Passed. |
+| Debug APK build / verification | PR #172 workflow #1067, exact same head | Build, APK verification and artifact upload all passed; `quick-cockpit-debug-apk` artifact ID `17332928209`. |
+| PR CI (include run URL and exact head SHA) | [Workflow #1067](https://github.com/IsmailAabedah/Quick_Cockpit/actions/runs/50546306663), exact head `904b1638346e5c6e4ba720893c333bec506ac3c8` | All steps succeeded. The earlier #1063 timeout is resolved without increasing the 8-minute test timeout. |
 | Physical head unit | Not performed. | Automated test synchronization evidence only. |
 
 ## Delivery
 
 - Branch: `feat/radio-secondary-controls-row-20261220`
 - PR: [#172](https://github.com/IsmailAabedah/Quick_Cockpit/pull/172)
-- PR head SHA validated: Pending corrective CI run.
-- Merge commit SHA: Not merged.
-- Final main SHA verified: Not applicable; PR remains open.
+- PR head SHA validated: `904b1638346e5c6e4ba720893c333bec506ac3c8`
+- Merge commit SHA: `092af6aae8983a46052a30315ff19a103d7bef3d`
+- Main code merge SHA verified: `092af6aae8983a46052a30315ff19a103d7bef3d`
 
 ## Remaining limitations / follow-up
 
-- Untested behavior: Full unit/Robolectric suite on the corrected test harness; await the new exact-head PR workflow. The intermediate workflow #1064 began before this frozen-clock refinement and is not the merge-gating run.
+- Untested behavior: None within the automated suite; the final run #1067 passed all 445 unit/Robolectric tests. Physical launcher/screensaver behavior on the API 25 head unit was not tested.
 - Device-specific uncertainty: Physical notification-banner appearance and radio touch ergonomics remain unverified on the API 25 head unit.
-- Known follow-up: Inspect the next workflow's unit-test completion, APK verification and artifact upload before any merge.
+- Known follow-up: Physical head-unit validation only; the exact-head CI gate passed and PR #172 is merged.

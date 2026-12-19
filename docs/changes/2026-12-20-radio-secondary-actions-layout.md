@@ -26,7 +26,7 @@
 
 ## Invariants checked
 
-- [ ] Global alert banner position, visibility, count and reserved viewport space (when relevant).
+- [x] Alert-reduced content viewport: the 284 dp reduced-viewport geometry test passed across all four themes; banner rendering/count code was not changed.
 - [x] Top strip actions/order and existing navigation rail unchanged.
 - [x] 952×600 landscape / approximately 634×400 dp compact viewport considered.
 - [x] Arabic RTL and supported Arabic, English and Persian labels.
@@ -34,29 +34,29 @@
 - [x] Six dashboard presets / combined navigation + trip information untouched.
 - [x] CAN, freshness, warning semantics and live/stale/unavailable distinctions untouched.
 - [x] Vehicle sprite interactions/overlays untouched.
-- [ ] Existing callbacks, route behavior, neighboring controls and hardware integrations (verify in tests).
+- [x] Radio callbacks, source routes, tuning/favorite behavior and neighboring media controls: covered by Compose/Robolectric tests; no USB/Bluetooth/CAN/MCU/steering-wheel integration code changed.
 
 ## Validation actually completed
 
 | Check | Exact command / workflow | Result |
 |---|---|---|
-| Focused test | | Pending |
-| Unit/Robolectric suite | | Pending |
-| Android Lint | | Pending |
-| Debug APK build / verification | | Pending |
-| PR CI (include run URL and exact head SHA) | | Pending |
-| Physical head unit | | Not performed |
+| Focused geometry/callback tests | `MediaHubThemeIntegrationTest` normal and 284 dp alert-compressed cases across all four themes | Passed; lower actions retained at least 36 host dp in the short-card case and at least 29 host dp in the ultra-compact case. |
+| Unit/Robolectric suite | `:app:testDebugUnitTest`, workflow #1067 | Passed: 445 tests across 83 suites, 0 failures, 0 errors, 0 skipped. |
+| Android Lint | `:app:lintDebug`, workflow #1067 | Passed. |
+| Debug APK build / verification | `:app:assembleDebug` and Verify APK, workflow #1067 | Passed; APK artifact uploaded as `quick-cockpit-debug-apk` (artifact ID `17332928209`). |
+| PR CI (include run URL and exact head SHA) | [Workflow #1067](https://github.com/IsmailAabedah/Quick_Cockpit/actions/runs/50546306663), exact head `904b1638346e5c6e4ba720893c333bec506ac3c8` | All steps succeeded, including test reports, lint, APK build, verification and upload. |
+| Physical head unit | Not performed. | API 25 head-unit rendering, actual global alert-banner interaction and physical touch ergonomics remain device-validation items. |
 
 ## Delivery
 
 - Branch: `feat/radio-secondary-controls-row-20261220`
-- PR: Pending
-- PR head SHA validated: Pending
-- Merge commit SHA: Pending
-- Final main SHA verified: Pending
+- PR: [#172](https://github.com/IsmailAabedah/Quick_Cockpit/pull/172) — merged.
+- PR head SHA validated: `904b1638346e5c6e4ba720893c333bec506ac3c8`
+- Merge commit SHA: `092af6aae8983a46052a30315ff19a103d7bef3d`
+- Main code merge SHA verified: `092af6aae8983a46052a30315ff19a103d7bef3d`
 
 ## Remaining limitations / follow-up
 
-- Untested behavior: Validate the measured-height 320 dp host-window case and the 284 dp ultra-compact notification viewport across all four themes; full PR CI pending.
+- Untested behavior: Physical display and touch behavior on the actual API 25 head unit. Software geometry tests passed for the measured-height short-card case and the 284 dp ultra-compact notification viewport across all four themes.
 - Device-specific uncertainty: Actual API 25 head-unit touch ergonomics and physical notification-banner rendering remain unverified.
-- Known follow-up: Verify that both rows retain their host-coordinate touch heights while the deck remains inside the tuner card and viewport, then complete the exact-head CI gate before merging.
+- Known follow-up: Physical head-unit verification only; the exact-head CI gate is complete and PR #172 is merged.

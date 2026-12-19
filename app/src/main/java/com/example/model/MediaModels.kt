@@ -73,6 +73,7 @@ data class RadioState(
     val stationName: String = "",
     val radioText: String = "",
     val signalLevel: Int = 0,
+    val isSignalLevelAvailable: Boolean = false,
     val hasSignal: Boolean = false,
     val isScanning: Boolean = false,
     val isSeeking: Boolean = false,

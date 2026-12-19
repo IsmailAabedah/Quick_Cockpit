@@ -21,7 +21,6 @@ import com.example.media.BluetoothMusicCommand
 import com.example.media.PhoneFavorite
 import com.example.media.PhoneNumberPolicy
 import com.example.media.PhoneSerialCommand
-import com.example.media.RadioPresetNavigationPolicy
 import com.example.model.AppInfo
 import com.example.model.AudioEqPreset
 import com.example.model.BtCallPhase
@@ -594,25 +593,18 @@ class CockpitViewModel(application: Application) : AndroidViewModel(application)
     fun mediaNext() = app.mediaCoordinator.nextCurrent()
     fun mediaPrev() = app.mediaCoordinator.prevCurrent()
 
-    /** Dashboard and Android keys divert only Radio to saved presets; all other sources keep the old route. */
+    /** Dashboard and Android keys use the shared radio preset path; other sources keep their old route. */
     fun dashboardMediaNext() = stepDashboardMedia(forward = true)
     fun dashboardMediaPrev() = stepDashboardMedia(forward = false)
 
     private fun stepDashboardMedia(forward: Boolean) {
-        val current = mediaState.value
-        if (!RadioPresetNavigationPolicy.usesSavedPresets(current.activeSource)) {
-            if (forward) mediaNext() else mediaPrev()
-            return
+        if (mediaState.value.activeSource == MediaSourceType.RADIO) {
+            app.radioRepository.stepToSavedPreset(forward)
+        } else if (forward) {
+            mediaNext()
+        } else {
+            mediaPrev()
         }
-        val radio = current.radio
-        val target = RadioPresetNavigationPolicy.nextStation(
-            favorites = radioFavorites.value,
-            band = radio.band,
-            currentFrequency = radio.frequencyRaw,
-            forward = forward
-        )
-        if (target != null) app.radioRepository.tuneBandFrequency(target.band, target.frequencyRaw)
-        else app.radioRepository.seekAndPopulatePresets(forward)
     }
 
     fun radioSeekNext() = app.radioRepository.seekNext()

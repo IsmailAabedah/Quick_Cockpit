@@ -2,6 +2,7 @@ package com.example.media
 
 import com.example.data.RadioFavoriteDao
 import com.example.data.RadioFavoriteEntity
+import com.example.media.RadioPresetNavigationPolicy
 import com.example.model.AdapterHealth
 import com.example.model.CapabilityConfidence
 import com.example.model.RadioState
@@ -162,18 +163,36 @@ class RadioRepository(
     }
 
     /**
-     * Used only by dashboard previous/next and Android keys when this band's preset list is empty.
-     * First seek for a receivable station, then run APS, persist legal frequencies and restore the
-     * selected station. The scan runs off the UI thread; the launcher stays interactive.
+     * Shared dashboard/steering-wheel station navigation.
+     *
+     * Saved stations are always preferred. Directional RF seek and APS are used only when the
+     * current band's saved-station list is empty, matching the dashboard's existing fallback.
+     * The full operation is serialized with manual tuning and APS by commandMutex.
      */
-    fun seekAndPopulatePresets(forward: Boolean) {
+    fun stepToSavedPreset(forward: Boolean) {
         scope.launch(ioDispatcher) {
             commandMutex.withLock {
                 val band = _state.value.band
-                if (radioFavoriteDao?.getForBand(band).orEmpty().isNotEmpty()) return@withLock
+                val favorites = radioFavoriteDao?.getForBand(band).orEmpty()
+                val target = RadioPresetNavigationPolicy.nextStation(
+                    favorites = favorites,
+                    band = band,
+                    currentFrequency = _state.value.frequencyRaw,
+                    forward = forward
+                )
+
+                if (target != null) {
+                    tuneBandFrequencyLocked(target.band, target.frequencyRaw)
+                    return@withLock
+                }
+
                 val locked = directionalSeekLocked(forward)
-                val restore = if (locked) _state.value.frequencyRaw.takeIf { it in validRange(band) } else null
-                runApsScanLocked(band, restore)
+                val restoreFrequency = if (locked) {
+                    _state.value.frequencyRaw.takeIf { it in validRange(band) }
+                } else {
+                    null
+                }
+                runApsScanLocked(band, restoreFrequency)
             }
         }
     }

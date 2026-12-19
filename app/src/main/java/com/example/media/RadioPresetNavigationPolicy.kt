@@ -10,6 +10,20 @@ import com.example.model.MediaSourceType
 object RadioPresetNavigationPolicy {
     fun usesSavedPresets(source: MediaSourceType): Boolean = source == MediaSourceType.RADIO
 
+    /**
+     * A steering-wheel media event is radio-owned only when the event's captured source,
+     * the current Logic source and the coordinator's resolved source all still identify Radio.
+     * This rejects delayed keys from a source that has already changed.
+     */
+    fun isCurrentRadioSteeringEvent(
+        eventSourceId: Int,
+        currentLogicSourceId: Int,
+        activeSource: MediaSourceType
+    ): Boolean =
+        eventSourceId == MediaSourceType.RADIO.logicSourceId &&
+            currentLogicSourceId == MediaSourceType.RADIO.logicSourceId &&
+            activeSource == MediaSourceType.RADIO
+
     fun nextStation(
         favorites: List<RadioFavoriteEntity>,
         band: Int,

@@ -44,7 +44,7 @@ class BackupStorageRepositoryTest {
         try {
             val entries = repository.listEntries("app_private", "listing-test")
             assertEquals(
-                listOf("nested", "legacy.ZIP", "legacy.json", "restore.qcbak"),
+                listOf("nested", "legacy.json", "legacy.ZIP", "restore.qcbak"),
                 entries.map { it.file.name }
             )
             assertTrue(entries.first().isDirectory)

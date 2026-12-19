@@ -81,7 +81,10 @@ class BackupStorageRepository(context: Context) {
     }
 
     private fun isMountedStorageRoot(directory: File): Boolean {
-        val path = directory.absolutePath.trimEnd(File.separatorChar)
+        val candidatePaths = listOfNotNull(
+            directory.absolutePath,
+            runCatching { directory.canonicalPath }.getOrNull()
+        ).map { it.trimEnd(File.separatorChar) }.distinct()
         val platformState = runCatching {
             Environment.getExternalStorageState(directory)
         }.getOrNull()
@@ -90,8 +93,8 @@ class BackupStorageRepository(context: Context) {
         ) return true
 
         // Some Android 7 head-unit ROMs expose USB disks as mount points rather than
-        // StorageManager volumes. Confirm the mount itself so an empty mount directory is
-        // never mistaken for a USB disk and used to write a backup onto internal storage.
+        // StorageManager volumes. Check both the visible path and its canonical target:
+        // the visible /storage path may be a symlink to /mnt/media_rw/<volume-id>.
         return runCatching {
             File("/proc/mounts").useLines { lines ->
                 lines.any { line ->
@@ -100,7 +103,9 @@ class BackupStorageRepository(context: Context) {
                         ?.replace("\\040", " ")
                         ?.replace("\\011", "\t")
                         ?.replace("\\134", "\\")
-                    mountTarget == path || mountTarget?.startsWith(path + File.separator) == true
+                    candidatePaths.any { path ->
+                        mountTarget == path || mountTarget?.startsWith(path + File.separator) == true
+                    }
                 }
             }
         }.getOrDefault(false)

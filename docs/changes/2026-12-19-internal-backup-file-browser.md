@@ -79,8 +79,8 @@
 ## Delivery
 
 - Branch: `feature/internal-backup-file-browser`
-- PR: to be recorded after opening.
-- PR head SHA validated: to be recorded after exact-head CI.
+- PR: [#169 — Add internal backup file browser for legacy head units](https://github.com/IsmailAabedah/Quick_Cockpit/pull/169).
+- PR head SHA validated: to be recorded after the final exact-head CI run.
 - Merge commit SHA: pending.
 - Final main SHA verified: pending.
 

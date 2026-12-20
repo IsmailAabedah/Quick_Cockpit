@@ -2,7 +2,6 @@ package com.example
 
 import android.os.Looper
 import androidx.activity.compose.setContent
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
@@ -10,10 +9,8 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.assertIsDisplayed
-import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
@@ -31,7 +28,7 @@ import com.example.model.WeatherState
 import com.example.ui.components.CockpitViewportMetrics
 import com.example.ui.components.LocalCockpitMetrics
 import com.example.ui.screens.ScreensaverOverlay
-import com.example.ui.screens.screensaverBackdropBrush
+import com.example.ui.screens.screensaverBackdropColors
 import com.example.ui.strings.LocalizedStrings
 import com.example.ui.theme.CockpitDesignProfile
 import com.example.ui.theme.QuickCockpitTheme
@@ -93,39 +90,42 @@ class ScreensaverThemeIntegrationTest {
     }
 
     @Test
-    fun screensaverBackdropKeepsTheCenterTranslucent() {
-        val underlayColor = Color(0xFFEA3DAB)
+    fun screensaverBackdropKeepsTheCenterTranslucentAcrossAllThemes() {
+        val accent = Color.White
+        val profiles = listOf(
+            CockpitDesignProfile.MIDNIGHT_LUXURY,
+            CockpitDesignProfile.OBSIDIAN_SPORT,
+            CockpitDesignProfile.CHAMPAGNE_TITANIUM,
+            CockpitDesignProfile.DAYLIGHT_SILVER
+        )
 
-        composeTestRule.activity.setContent {
-            Box(
-                modifier = Modifier
-                    .size(200.dp)
-                    .background(underlayColor)
-            ) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .background(
-                            screensaverBackdropBrush(
-                                profile = CockpitDesignProfile.MIDNIGHT_LUXURY,
-                                accent = Color.White,
-                                glow = 0.16f
-                            )
-                        )
-                        .testTag("screensaver_backdrop_probe")
-                )
-            }
+        profiles.forEach { profile ->
+            val colors = screensaverBackdropColors(
+                profile = profile,
+                accent = accent,
+                glow = 0.16f
+            )
+
+            assertEquals("Expected three radial stops for $profile", 3, colors.size)
+            assertEquals(
+                "The center stop must remain translucent for $profile",
+                0.16f,
+                colors.first().alpha,
+                0.001f
+            )
+            assertEquals("The middle vignette stop stays opaque for $profile", 1f, colors[1].alpha, 0.001f)
+            assertEquals("The outer vignette stop stays opaque for $profile", 1f, colors[2].alpha, 0.001f)
         }
 
-        val pixels = composeTestRule
-            .onNodeWithTag("screensaver_backdrop_probe")
-            .captureToImage()
-            .toPixelMap()
-        val center = pixels[pixels.width / 2, pixels.height / 2]
-
-        assertTrue(
-            "The screensaver center must let the underlying cockpit remain visible",
-            center.red > 0.80f && center.blue > 0.80f
+        assertEquals(
+            "Glow clamping must never make the center stop opaque",
+            0.28f,
+            screensaverBackdropColors(
+                CockpitDesignProfile.MIDNIGHT_LUXURY,
+                accent,
+                glow = 4f
+            ).first().alpha,
+            0.001f
         )
     }
 

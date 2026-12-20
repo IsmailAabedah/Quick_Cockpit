@@ -64,11 +64,11 @@ import java.util.Locale
 private val ScreensaverPanelShape = RoundedCornerShape(13.dp)
 private val ScreensaverChipShape = RoundedCornerShape(9.dp)
 
-internal fun screensaverBackdropBrush(
+internal fun screensaverBackdropColors(
     profile: CockpitDesignProfile,
     accent: Color,
     glow: Float
-): Brush {
+): List<Color> {
     val (base, middle) = when (profile) {
         CockpitDesignProfile.MIDNIGHT_LUXURY -> Color(0xFF02060C) to Color(0xFF0B1523)
         CockpitDesignProfile.OBSIDIAN_SPORT -> Color(0xFF080607) to Color(0xFF210D12)
@@ -76,16 +76,23 @@ internal fun screensaverBackdropBrush(
         CockpitDesignProfile.DAYLIGHT_SILVER -> Color(0xFF071019) to Color(0xFF182A35)
     }
 
-    // The translucent center deliberately reveals the cockpit beneath it.
-    // Do not put an opaque background behind this brush.
-    return Brush.radialGradient(
-        colors = listOf(
-            accent.copy(alpha = glow.coerceIn(0.08f, 0.28f)),
-            middle,
-            base
-        )
+    // The first radial stop is intentionally translucent to reveal the cockpit.
+    // Keep this as a separate pure function so the visual contract is testable
+    // without capturing an Android window in Robolectric.
+    return listOf(
+        accent.copy(alpha = glow.coerceIn(0.08f, 0.28f)),
+        middle,
+        base
     )
 }
+
+internal fun screensaverBackdropBrush(
+    profile: CockpitDesignProfile,
+    accent: Color,
+    glow: Float
+): Brush = Brush.radialGradient(
+    colors = screensaverBackdropColors(profile, accent, glow)
+)
 
 @Composable
 fun ScreensaverOverlay(

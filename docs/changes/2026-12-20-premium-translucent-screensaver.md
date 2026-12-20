@@ -15,7 +15,7 @@
 
 ## Implementation
 
-- Removed the opaque underlay and retained a theme-aware radial vignette whose center is translucent; added a regression test that samples a rendered pixel over a known magenta underlay.
+- Removed the opaque underlay and retained a theme-aware radial vignette whose center is translucent. The initial pixel-capture regression test failed inside Robolectric's WindowCapture.forceRedraw (2-second ComposeTimeoutException), not in application rendering. Replaced it with a deterministic test of the exact radial-stop colors consumed by the production Brush for all four profiles and both ends of the glow clamp; this avoids unsupported Android-window capture while guarding the central alpha contract.
 - Redesigned the header, digital clock hierarchy, accent rule, compact metric chips and glass-like vehicle/media panels with rounded-rectangle geometry. No centered circular plate, black disc, circular mask or circle decoration is introduced.
 - Refined the three existing styles independently: Minimal remains clock/date focused; Digital centers the clock and optional quick metrics; Luxury uses a balanced split clock/vehicle composition with a separate media strip.
 - Retained the existing four profile color families, three ScreensaverStyle values, Arabic/Persian/English labels where applicable, speed/temperature formatting, trip summary, media state, one-second clock refresh and tap-to-dismiss behavior.
@@ -29,8 +29,8 @@
 ## Validation actually completed
 
 - Source/history review: completed against main baseline 1f848a9e1a3810b09b8be0f8ed105632a1e04e9.
-- Focused screensaver test: pending exact-head CI.
-- Full unit/Robolectric suite, Android Lint, Debug APK build, APK verification and artifact upload: pending exact-head CI.
+- Focused screensaver test: a first CI attempt exposed a test-harness limitation in captureToImage/WindowCapture under Robolectric; the test now verifies the exact production gradient-stop values without capturing a window. Re-run pending on the corrected exact head.
+- Initial exact-head run #1076 on 225270f9f01c64f24cc9604c170567c96cd6306e: 446 tests across 83 suites; exactly one failure, the new screensaver pixel-capture test; all other tests passed. Android Lint and Debug APK build passed; APK verification/upload were skipped because the unit-test gate failed. Corrected exact-head full CI is pending.
 - Physical head unit visual/touch validation: Not performed.
 
 ## Delivery

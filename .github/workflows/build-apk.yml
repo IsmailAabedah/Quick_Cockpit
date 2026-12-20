@@ -19,7 +19,7 @@ on:
 
 # Supersede older runs for the same PR/branch when a newer commit arrives.
 concurrency:
-  group: quick-cockpit-android-${{ github.workflow }}-${{ github.ref }}-ci-recovery-v3
+  group: quick-cockpit-android-${{ github.workflow }}-${{ github.ref }}-ci-recovery-v4
   cancel-in-progress: true
 
 jobs:

@@ -403,3 +403,10 @@ This file records verified implementation lessons that should shape future maint
 - Extend shared composables with opt-in parameters when only one screen needs a new visual treatment. For `GearSelectorStrip`, keep `boldLabels` and `fillHeight` false by default and enable them only for the home speed tile, preserving all other call sites.
 - Keep the home gear strip in a fixed, measured 32dp surface, give every gear state an equal-width cell, and assert equal widths, uniform gaps and vertical centring. Test both the five valid positions and the unavailable marker path.
 - CI calibration for this change: the original legacy dashboard test expected the circular gauge to touch the gearbox surface, and the first non-circular test measured the outer gauge tag rather than the visible content. Update those assertions to the new intended clearance and measure the actual inner visual area; do not remove or weaken the geometry checks. Final evidence is to be recorded against the exact PR head after the documentation update.
+
+
+## 2026-12-20 — Recover a stale lint-stage Actions runner without changing build semantics
+
+- A workflow can pass unit tests and report upload yet remain indefinitely marked as in progress at Android Lint, with no updated job/run timestamps and no downloadable live job log. Repeated polling does not recover the runner.
+- When the active run is observably stale at a later gate, increment only the workflow concurrency-group recovery suffix (for example, `ci-recovery-v3` to `ci-recovery-v4`) and keep `cancel-in-progress: true`. This lets the fresh PR-head run use a separate concurrency slot rather than waiting behind the stale one.
+- Do not change task commands, test timeouts or skip gates to get green. Confirm the new run's `head_sha` matches the PR head, then require unit tests, report upload, Android Lint, Debug APK build and APK verification to pass.

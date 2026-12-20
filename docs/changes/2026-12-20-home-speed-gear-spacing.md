@@ -38,7 +38,7 @@
 - Android Lint: passed.
 - Debug APK build, APK verification and artifact upload: passed.
 - Build Android APK workflow run #1090 (exact code head `f835285a97a928c0267b8835d87f516a5059d727`): https://github.com/IsmailAabedah/Quick_Cockpit/actions/runs/50671612659
-- The lessons entry and this validation record are included in the final PR revision; final exact-head CI is pending after the documentation-only commit.
+- The workflow recovery suffix was advanced from `ci-recovery-v3` to `ci-recovery-v4` after run #1092 stopped updating at Android Lint; this changes concurrency isolation only, not build/test commands. A fresh exact-head CI run is required for the final revision.
 - Physical API 25 head-unit appearance: not re-tested in software; the owner will validate the updated spacing on the display.
 
 ## Delivery

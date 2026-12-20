@@ -1,6 +1,8 @@
 package com.example
 
 import androidx.activity.ComponentActivity
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.test.assertCountEquals
@@ -17,6 +19,11 @@ import com.example.data.backup.BackupOperation
 import com.example.data.backup.BackupUiState
 import com.example.model.LauncherSettings
 import com.example.ui.screens.BackupManagerDialog
+import com.example.ui.components.CockpitModalHostState
+import com.example.ui.components.CockpitModalOverlayHost
+import com.example.ui.components.LocalCockpitModalHost
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.remember
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -44,8 +51,11 @@ class BackupDialogWorkflowTest {
         val dismissed = AtomicReference(false)
 
         composeTestRule.setContent {
-            MaterialTheme {
-                BackupManagerDialog(
+            val modalHost = remember { CockpitModalHostState() }
+            CompositionLocalProvider(LocalCockpitModalHost provides modalHost) {
+                MaterialTheme {
+                    Box(Modifier.fillMaxSize()) {
+                        BackupManagerDialog(
                     settings = LauncherSettings(),
                     state = backupState.value,
                     onDismiss = { dismissed.set(true) },
@@ -70,8 +80,11 @@ class BackupDialogWorkflowTest {
                         )
                     },
                     onPreviewRestoreFile = {},
-                    onChooseBackupLocation = {}
-                )
+                        onChooseBackupLocation = {}
+                        )
+                        CockpitModalOverlayHost(state = modalHost)
+                    }
+                }
             }
         }
 

@@ -410,3 +410,12 @@ This file records verified implementation lessons that should shape future maint
 - A workflow can pass unit tests and report upload yet remain indefinitely marked as in progress at Android Lint, with no updated job/run timestamps and no downloadable live job log. Repeated polling does not recover the runner.
 - When the active run is observably stale at a later gate, increment only the workflow concurrency-group recovery suffix (for example, `ci-recovery-v3` to `ci-recovery-v4`) and keep `cancel-in-progress: true`. This lets the fresh PR-head run use a separate concurrency slot rather than waiting behind the stale one.
 - Do not change task commands, test timeouts or skip gates to get green. Confirm the new run's `head_sha` matches the PR head, then require unit tests, report upload, Android Lint, Debug APK build and APK verification to pass.
+
+
+## 2026-12-21 — Keep vehicle showroom action tests aligned with the visible controls
+
+- When removing a screen-level action, update every UI test that asserts its test tag or invokes it. A new focused integration test is not sufficient: older route tests and sprite-showcase tests can still encode the removed control, including repeated API 25/API 36 executions.
+- Assert both sides of the intended result: the removed tag has zero nodes, while every remaining action is still visible. For a shared vehicle preview, keep separate coverage for the visible screen controls and for the sprite renderer's drag, animation, lighting and sensor behavior.
+- Keep the removal scoped to the owning screen when the request is to remove a button rather than dismantle shared renderer capability. Inspect all callers before deleting a reusable composable parameter or lower-level camera/state-machine function.
+- To split a row evenly, give both visible children the same Modifier.weight(1f) and the same explicit height, retaining the intended gap. Test their measured bounds (not merely their existence) across the design profiles so a wrap-content control cannot become narrower unnoticed.
+- Use APIs supported by the repository's pinned Compose UI Test dependency. Here assertDoesNotExist did not compile; use onAllNodesWithTag(...).assertCountEquals(0) or inspect the fetched semantics-node count instead.

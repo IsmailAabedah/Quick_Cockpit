@@ -4,7 +4,6 @@ import androidx.activity.ComponentActivity
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.test.assertCountEquals
-import androidx.compose.ui.test.assertExists
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
@@ -90,7 +89,7 @@ class BackupDialogWorkflowTest {
             }.isSuccess
         }
         composeTestRule.onNodeWithTag("backup_new_folder_toggle").assertIsDisplayed().performClick()
-        composeTestRule.onNodeWithTag("backup_new_folder_name").assertExists()
+        composeTestRule.onNodeWithTag("backup_new_folder_name").assertIsDisplayed()
         composeTestRule.onNodeWithTag("backup_new_folder_toggle").performClick()
 
         composeTestRule.waitUntil(timeoutMillis = 5_000L) {

@@ -37,7 +37,7 @@
 - Initial code-head verification at `f835285a97a928c0267b8835d87f516a5059d727`: 447 unit tests passed across 83 suites, with 0 failures, errors or skipped tests.
 - Android Lint: passed.
 - Debug APK build, APK verification and artifact upload: passed.
-- Workflow run #1073: https://github.com/IsmailAabedah/Quick_Cockpit/actions/runs/50671612659
+- Build Android APK workflow run #1090 (exact code head `f835285a97a928c0267b8835d87f516a5059d727`): https://github.com/IsmailAabedah/Quick_Cockpit/actions/runs/50671612659
 - The lessons entry and this validation record are included in the final PR revision; final exact-head CI is pending after the documentation-only commit.
 - Physical API 25 head-unit appearance: not re-tested in software; the owner will validate the updated spacing on the display.
 

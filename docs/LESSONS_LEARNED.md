@@ -386,13 +386,6 @@ This file records verified implementation lessons that should shape future maint
 - When evidence shows a stale runner is holding the group, change the workflow concurrency-group version for the recovery run rather than repeatedly polling or extending test timeouts. Keep `cancel-in-progress: true` within the new group so later commits still supersede obsolete runs.
 - Verify the new run's `head_sha` equals the latest PR head and inspect its jobs; a queued or successful run on an older SHA is not validation of the current code.
 
-
-## 2026-12-20 — Account for Compose Color 8-bit alpha quantization in gradient tests
-
-- Compose's packed sRGB Color representation quantizes alpha to 8-bit channel values. For example, copy(alpha = 0.28f) reads back as 71 / 255 = 0.2784314, not the original input float.
-- A regression assertion using 0.001f tolerance therefore produced a false failure even though the production glow clamp remained correct and translucent. When testing packed Compose color channels, account for at least one channel step (1f / 255f) or compare against the quantized expected value.
-- Keep the production alpha bounds (0.08f..0.28f) as the invariant; do not change them to make a test with an overly strict float tolerance pass.
-
 ## 2026-12-20 — Use a fully opaque screensaver backdrop with a quiet text-safe center
 
 - A screensaver is a full-screen replacement surface, not a transparent tint over the launcher. Its base background must be fully opaque before any decorative artwork is drawn; translucent decorative strokes are acceptable only when they composite over that opaque base and cannot reveal the page underneath.

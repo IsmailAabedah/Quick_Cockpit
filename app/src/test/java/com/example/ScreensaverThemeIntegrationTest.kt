@@ -32,9 +32,9 @@ import com.example.ui.screens.screensaverBackdropPalette
 import com.example.ui.strings.LocalizedStrings
 import com.example.ui.theme.CockpitDesignProfile
 import com.example.ui.theme.QuickCockpitTheme
+import kotlin.math.pow
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
-import kotlin.math.pow
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -117,6 +117,10 @@ class ScreensaverThemeIntegrationTest {
             assertTrue(
                 "The background must stay dark enough for white clock/date text in $profile",
                 palette.backgroundStops.all { contrastRatio(Color.White, it) >= 7f }
+            )
+            assertTrue(
+                "The profile clock color must remain readable over every background layer in $profile",
+                palette.backgroundStops.all { contrastRatio(palette.accent, it) >= 4.5f }
             )
             assertTrue(
                 "The opaque panels must keep strong white-text contrast in $profile",

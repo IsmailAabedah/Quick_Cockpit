@@ -428,3 +428,12 @@ This file records verified implementation lessons that should shape future maint
 - Do not change shared dictionary values such as seatbeltBuckled or seatbeltUnbuckled to include a title. Other settings, diagnostics and alert surfaces may rely on the concise state label; qualify it only where the context needs clarification.
 - Preserve the existing freshness formatter and semantic colors when adding context. Stale values must remain visibly stale, and unavailable/unknown values should still name the signal (for example, "Seatbelt: Unavailable").
 - Add state-transition coverage for buckled, unbuckled and unavailable values in every supported language. When a UI label gains a prefix, update older exact-text assertions to match the full rendered label; a Compose text assertion may compare the complete node text rather than a substring unless substring matching is explicitly enabled.
+
+
+## 2026-12-21 — Distinguish a configured maintenance interval from a completed service baseline
+
+- A saved kilometer/day interval is schedule configuration; it is not evidence that maintenance was performed and is not, by itself, enough to calculate a countdown. Keep the edit-schedule and Record-service actions separate. Never create a history entry or fabricate a last-service date/odometer just to make a reminder status appear active.
+- When an interval exists but its required baseline is missing, show the precise missing prerequisite (record the actual last service, add its date, add its odometer, or restore the current odometer reading). Do not label the saved interval as "Not set" merely because remaining distance/time cannot yet be calculated.
+- Never let a blank Save silently clear both previously configured intervals. Keep ordinary saving available for valid intervals and for removing only one interval while another remains; clearing the whole schedule must be a distinct, explicit confirmation. State that service history and notes are retained.
+- In a compact 952×600 / approximately 634×400 dp screen, place that confirmation inside the existing scrollable, IME-aware form rather than opening a second dialog. Keep one scroll parent and test that the action remains within the form's measured width and can be scrolled into view.
+- `CockpitStatusPill` places its label in a child `Text` inside a non-merging `Row`. A test tag on the wrapper proves wrapper visibility only; assert label text against the visible text node (for example, `onNodeWithText`) rather than expecting `assertTextContains` on the wrapper tag.

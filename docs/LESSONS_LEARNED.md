@@ -419,3 +419,11 @@ This file records verified implementation lessons that should shape future maint
 - Keep the removal scoped to the owning screen when the request is to remove a button rather than dismantle shared renderer capability. Inspect all callers before deleting a reusable composable parameter or lower-level camera/state-machine function.
 - To split a row evenly, give both visible children the same Modifier.weight(1f) and the same explicit height, retaining the intended gap. Test their measured bounds (not merely their existence) across the design profiles so a wrap-content control cannot become narrower unnoticed.
 - Use APIs supported by the repository's pinned Compose UI Test dependency. Here assertDoesNotExist did not compile; use onAllNodesWithTag(...).assertCountEquals(0) or inspect the fetched semantics-node count instead.
+
+
+## 2026-12-21 — Name the signal before showing a terse safety-state value
+
+- A compact status pill must identify what a value describes. Showing only "Buckled / Unbuckled" is ambiguous when the pill is viewed away from its larger screen context; prefix it with the localized signal title at the presentation boundary (for example, "Seatbelt: Buckled").
+- Do not change shared dictionary values such as seatbeltBuckled or seatbeltUnbuckled to include a title. Other settings, diagnostics and alert surfaces may rely on the concise state label; qualify it only where the context needs clarification.
+- Preserve the existing freshness formatter and semantic colors when adding context. Stale values must remain visibly stale, and unavailable/unknown values should still name the signal (for example, "Seatbelt: Unavailable").
+- Add state-transition coverage for buckled, unbuckled and unavailable values in every supported language. When a UI label gains a prefix, update older exact-text assertions to match the full rendered label; a Compose text assertion may compare the complete node text rather than a substring unless substring matching is explicitly enabled.

@@ -149,6 +149,7 @@ class VehicleDetailsThemeIntegrationTest {
             composeTestRule.onNodeWithTag("hood_preview_toggle").assertIsDisplayed().performClick()
             composeTestRule.onNodeWithTag("vehicle_factory_settings_button").assertIsDisplayed()
             composeTestRule.onNodeWithTag("reset_camera_btn").assertDoesNotExist()
+            // Measure rendered bounds so a wrap-content chip cannot silently become narrower.
             val hoodActionWidth = composeTestRule.onNodeWithTag("hood_preview_toggle")
                 .fetchSemanticsNode().boundsInRoot.width
             val factorySettingsWidth = composeTestRule.onNodeWithTag("vehicle_factory_settings_button")

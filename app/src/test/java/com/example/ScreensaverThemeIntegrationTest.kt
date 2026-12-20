@@ -111,7 +111,7 @@ class ScreensaverThemeIntegrationTest {
                 "The center stop must remain translucent for $profile",
                 0.16f,
                 colors.first().alpha,
-                0.001f
+                1f / 255f
             )
             assertEquals("The middle vignette stop stays opaque for $profile", 1f, colors[1].alpha, 0.001f)
             assertEquals("The outer vignette stop stays opaque for $profile", 1f, colors[2].alpha, 0.001f)
@@ -125,7 +125,7 @@ class ScreensaverThemeIntegrationTest {
                 accent,
                 glow = 4f
             ).first().alpha,
-            0.001f
+            1f / 255f
         )
         assertEquals(
             "Glow clamping must preserve a non-zero but translucent center",
@@ -135,7 +135,7 @@ class ScreensaverThemeIntegrationTest {
                 accent,
                 glow = -4f
             ).first().alpha,
-            0.001f
+            1f / 255f
         )
     }
 

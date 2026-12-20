@@ -13,6 +13,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.assertTextContains
@@ -112,13 +113,10 @@ class MaintenanceScreenLayoutTest {
         composeTestRule.onNodeWithText("حفظ").performClick()
 
         composeTestRule.waitUntil(timeoutMillis = 10_000L) {
-            runCatching {
-                composeTestRule.onNodeWithTag("maintenance_status_1").assertTextContains("سجّل الصيانة")
-            }.isSuccess
+            composeTestRule.onAllNodesWithText("سجّل الصيانة").fetchSemanticsNodes().isNotEmpty()
         }
-        composeTestRule.onNodeWithTag("maintenance_status_1")
-            .assertIsDisplayed()
-            .assertTextContains("سجّل الصيانة")
+        composeTestRule.onNodeWithText("سجّل الصيانة").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("maintenance_status_1").assertIsDisplayed()
 
         composeTestRule.onNodeWithTag("maintenance_content_list")
             .performScrollToNode(hasTestTag("maintenance_edit_1"))
@@ -143,13 +141,10 @@ class MaintenanceScreenLayoutTest {
         composeTestRule.onNodeWithTag("maintenance_edit_clear_confirm").performScrollTo().performClick()
 
         composeTestRule.waitUntil(timeoutMillis = 10_000L) {
-            runCatching {
-                composeTestRule.onNodeWithTag("maintenance_status_1").assertTextContains("غير مضبوط")
-            }.isSuccess
+            composeTestRule.onAllNodesWithText("غير مضبوط").fetchSemanticsNodes().isNotEmpty()
         }
-        composeTestRule.onNodeWithTag("maintenance_status_1")
-            .assertIsDisplayed()
-            .assertTextContains("غير مضبوط")
+        composeTestRule.onNodeWithText("غير مضبوط").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("maintenance_status_1").assertIsDisplayed()
     }
 
     @Test

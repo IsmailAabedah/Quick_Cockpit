@@ -318,7 +318,7 @@ private fun BackupManagerPanel(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        text("${selectedBackup.size} / ${state.availableModuleIds.size} " + text("وحدة محددة", "modules selected", "بخش انتخاب‌شده")),
+                        text = "${selectedBackup.size} / ${state.availableModuleIds.size} " + text("وحدة محددة", "modules selected", "بخش انتخاب‌شده"),
                         modifier = Modifier.weight(1f),
                         style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -487,7 +487,7 @@ private fun BackupManagerPanel(
                                 color = MaterialTheme.colorScheme.onErrorContainer
                             )
                             Text(
-                                text("${selectedRestore.size} " + text("وحدة ستُستعاد", "modules will be restored", "بخش بازیابی می‌شود")),
+                                text = "${selectedRestore.size} " + text("وحدة ستُستعاد", "modules will be restored", "بخش بازیابی می‌شود"),
                                 style = MaterialTheme.typography.labelSmall,
                                 fontWeight = FontWeight.SemiBold,
                                 color = MaterialTheme.colorScheme.onErrorContainer
@@ -581,7 +581,7 @@ private fun BackupRestorePreviewContent(
         )
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
-                text("${selectedRestore.size} " + text("وحدة محددة للاستعادة", "modules selected for restore", "بخش برای بازیابی انتخاب شده")),
+                text = "${selectedRestore.size} " + text("وحدة محددة للاستعادة", "modules selected for restore", "بخش برای بازیابی انتخاب شده"),
                 modifier = Modifier.weight(1f),
                 style = MaterialTheme.typography.labelMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -628,7 +628,7 @@ private fun BackupRestorePreviewContent(
         }
         if (preview.unknownModuleIds.isNotEmpty()) {
             Text(
-                text("${preview.unknownModuleIds.size} " + text("وحدة اختيارية غير مدعومة في هذا الإصدار", "optional modules are not supported by this version", "بخش اختیاری در این نسخه پشتیبانی نمی‌شود")),
+                text = "${preview.unknownModuleIds.size} " + text("وحدة اختيارية غير مدعومة في هذا الإصدار", "optional modules are not supported by this version", "بخش اختیاری در این نسخه پشتیبانی نمی‌شود"),
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.error
             )

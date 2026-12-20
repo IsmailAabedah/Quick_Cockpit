@@ -225,6 +225,12 @@ internal fun BackupFileBrowserContent(
         localMessageKind = BackupMessageKind.ERROR
     }
 
+    fun clearPreviousOperationMessage() {
+        if (state.message != null && !state.isBusy) {
+            onDismissOperationMessage()
+        }
+    }
+
     fun createNewFolder() {
         val root = activeRoot ?: return
         if (operationBusy || !canWriteCurrentRoot) return
@@ -232,6 +238,7 @@ internal fun BackupFileBrowserContent(
             isPreparing = true
             onPreparationBusyChange(true)
             try {
+                clearPreviousOperationMessage()
                 localMessage = null
                 localMessageKind = null
                 val result = runCatching {
@@ -273,6 +280,7 @@ internal fun BackupFileBrowserContent(
             isPreparing = true
             onPreparationBusyChange(true)
             try {
+                clearPreviousOperationMessage()
                 localMessage = null
                 localMessageKind = null
                 val destination = runCatching {
@@ -300,6 +308,7 @@ internal fun BackupFileBrowserContent(
             isPreparing = true
             onPreparationBusyChange(true)
             try {
+                clearPreviousOperationMessage()
                 localMessage = null
                 localMessageKind = null
                 val location = runCatching {
@@ -418,6 +427,7 @@ internal fun BackupFileBrowserContent(
                                     relativePath = ""
                                     errorMessage = null
                                     localMessage = null
+                                    clearPreviousOperationMessage()
                                 }
                             },
                             enabled = !operationBusy,
@@ -441,6 +451,7 @@ internal fun BackupFileBrowserContent(
                                 relativePath = relativePath.substringBeforeLast('/', "")
                                 errorMessage = null
                                 localMessage = null
+                                clearPreviousOperationMessage()
                             }
                         },
                         enabled = !operationBusy && relativePath.isNotEmpty(),
@@ -468,6 +479,7 @@ internal fun BackupFileBrowserContent(
                                     showNewFolderEditor = !showNewFolderEditor
                                     newFolderName = ""
                                     localMessage = null
+                                    clearPreviousOperationMessage()
                                 }
                             },
                             enabled = !operationBusy && currentDirectory != null,
@@ -608,12 +620,8 @@ internal fun BackupFileBrowserContent(
             )
         }
 
-        val displayedMessage = state.message ?: localMessage ?: errorMessage
-        val displayedKind = if (state.message != null) state.messageKind else when {
-            localMessage != null -> localMessageKind
-            errorMessage != null -> BackupMessageKind.ERROR
-            else -> null
-        }
+        val displayedMessage = state.message ?: localMessage
+        val displayedKind = if (state.message != null) state.messageKind else localMessageKind
         BackupStatusPanel(
             operation = state.operation,
             isBusy = operationBusy,

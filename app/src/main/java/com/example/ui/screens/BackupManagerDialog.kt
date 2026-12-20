@@ -147,7 +147,8 @@ internal fun BackupManagerDialog(
                                 BackupFileBrowserMode.SELECT_AUTO_BACKUP_FOLDER, null -> Unit
                             }
                         },
-                        onFolderSelected = onChooseBackupLocation
+                        onFolderSelected = onChooseBackupLocation,
+                        onDismissOperationMessage = onDismissMessage
                     )
                 } else {
                     BackupManagerPanel(

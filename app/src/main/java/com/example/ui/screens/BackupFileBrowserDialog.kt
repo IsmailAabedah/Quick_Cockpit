@@ -80,7 +80,8 @@ internal fun BackupFileBrowserContent(
     modifier: Modifier = Modifier,
     onBack: () -> Unit,
     onFileSelected: (File) -> Unit,
-    onFolderSelected: (BackupLocation) -> Unit
+    onFolderSelected: (BackupLocation) -> Unit,
+    onDismissOperationMessage: () -> Unit
 ) {
     val context = LocalContext.current
     val repository = remember(context) { BackupStorageRepository(context) }
@@ -554,6 +555,9 @@ internal fun BackupFileBrowserContent(
             onDismissMessage = {
                 localMessage = null
                 localMessageKind = null
+                if (state.message != null && !state.isBusy) {
+                    onDismissOperationMessage()
+                }
             }
         )
 

@@ -4,7 +4,10 @@ import androidx.activity.ComponentActivity
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
@@ -18,12 +21,10 @@ import com.example.data.backup.BackupMessageKind
 import com.example.data.backup.BackupOperation
 import com.example.data.backup.BackupUiState
 import com.example.model.LauncherSettings
-import com.example.ui.screens.BackupManagerDialog
 import com.example.ui.components.CockpitModalHostState
 import com.example.ui.components.CockpitModalOverlayHost
 import com.example.ui.components.LocalCockpitModalHost
-import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.remember
+import com.example.ui.screens.BackupManagerDialog
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -56,31 +57,34 @@ class BackupDialogWorkflowTest {
                 MaterialTheme {
                     Box(Modifier.fillMaxSize()) {
                         BackupManagerDialog(
-                    settings = LauncherSettings(),
-                    state = backupState.value,
-                    onDismiss = { dismissed.set(true) },
-                    onCreateBackup = {},
-                    onChooseRestore = {},
-                    onConfirmRestore = {},
-                    onCancelRestorePreview = {},
-                    onChooseFolder = {},
-                    onToggleAutoBackup = {},
-                    onSetRetention = {},
-                    onDismissMessage = {
-                        backupState.value = backupState.value.copy(message = null, messageKind = null)
-                    },
-                    usesDirectBrowser = true,
-                    onCreateBackupFile = { file, _ ->
-                        selectedFile.set(file)
-                        backupState.value = backupState.value.copy(
-                            isBusy = true,
-                            operation = BackupOperation.CREATE_BACKUP,
-                            message = null,
-                            messageKind = null
-                        )
-                    },
-                    onPreviewRestoreFile = {},
-                        onChooseBackupLocation = {}
+                            settings = LauncherSettings(),
+                            state = backupState.value,
+                            onDismiss = { dismissed.set(true) },
+                            onCreateBackup = {},
+                            onChooseRestore = {},
+                            onConfirmRestore = {},
+                            onCancelRestorePreview = {},
+                            onChooseFolder = {},
+                            onToggleAutoBackup = {},
+                            onSetRetention = {},
+                            onDismissMessage = {
+                                backupState.value = backupState.value.copy(
+                                    message = null,
+                                    messageKind = null
+                                )
+                            },
+                            usesDirectBrowser = true,
+                            onCreateBackupFile = { file, _ ->
+                                selectedFile.set(file)
+                                backupState.value = backupState.value.copy(
+                                    isBusy = true,
+                                    operation = BackupOperation.CREATE_BACKUP,
+                                    message = null,
+                                    messageKind = null
+                                )
+                            },
+                            onPreviewRestoreFile = {},
+                            onChooseBackupLocation = {}
                         )
                         CockpitModalOverlayHost(state = modalHost)
                     }
@@ -88,6 +92,10 @@ class BackupDialogWorkflowTest {
             }
         }
 
+        composeTestRule.waitUntil(timeoutMillis = 5_000L) {
+            Shadows.shadowOf(android.os.Looper.getMainLooper()).idleFor(1L, TimeUnit.MILLISECONDS)
+            composeTestRule.onAllNodesWithTag("backup_dialog_root").fetchSemanticsNodes().isNotEmpty()
+        }
         composeTestRule.onNodeWithTag("backup_dialog_root").assertIsDisplayed()
         composeTestRule.onNodeWithTag("backup_create_action").performClick()
 
@@ -132,7 +140,8 @@ class BackupDialogWorkflowTest {
         }
         composeTestRule.waitUntil(timeoutMillis = 5_000L) {
             Shadows.shadowOf(android.os.Looper.getMainLooper()).idleFor(1L, TimeUnit.MILLISECONDS)
-            composeTestRule.onAllNodesWithText("تم إنشاء النسخة والتحقق منها (0)").fetchSemanticsNodes().isNotEmpty()
+            composeTestRule.onAllNodesWithText("تم إنشاء النسخة والتحقق منها (0)")
+                .fetchSemanticsNodes().isNotEmpty()
         }
         composeTestRule.onNodeWithTag("backup_browser_root").assertIsDisplayed()
         composeTestRule.onNodeWithTag("backup_dialog_root").assertIsDisplayed()

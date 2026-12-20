@@ -36,7 +36,7 @@
 
 ## Regression coverage
 
-- The screensaver palette test asserts every background and information-panel gradient stop has alpha = 1.
+- The screensaver palette test asserts every background and information-panel gradient stop has alpha = 1 and verifies the profile clock accent has sufficient contrast over the background layers.
 - It verifies high contrast for white clock/date/information text and the profile accent over every background and panel stop.
 - The integration test still exercises all three styles across all four profiles, checks visible sections, and confirms tap-to-dismiss.
 - `SettingsRedesignTest` now dismisses the animated screensaver before settings waits and uses bounded looper drains; this addresses the previously observed unrelated Robolectric hang.
@@ -44,7 +44,7 @@
 ## Validation actually completed
 
 - A previous test-harness recovery head (`b34cd305c63b913a6f0237f785412338928d358f`) passed the unit/Robolectric suite, Android Lint, Debug APK build, APK verification and artifact upload. That run validated the test/CI reliability changes, not the current opaque visual redesign.
-- Current opaque-design head `d7724d4df312cb62f62a1af642cad2cee81d22f1` triggered exact-head CI run `50593922308`; its outcome is superseded by the latest head after the added clock-accent contrast assertion. The latest head must pass the full workflow before merge.
+- First opaque-design CI run `50593922308` on head `d7724d4df312cb62f62a1af642cad2cee81d22f1` failed during Kotlin compilation because `Stroke` was imported from `androidx.compose.ui.graphics` instead of `androidx.compose.ui.graphics.drawscope`. The correct import is now in place on the newer head; the final exact-head run must pass compilation, tests, Lint, APK build, verification and upload before merge.
 - Physical API 25 rendering, sunlight readability and touch feel have not been tested on the head unit.
 
 ## Delivery

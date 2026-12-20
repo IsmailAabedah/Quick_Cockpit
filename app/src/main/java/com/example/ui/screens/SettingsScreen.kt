@@ -1,7 +1,6 @@
 package com.example.ui.screens
 
 import android.os.Build
-import com.example.ui.theme.NumeralFormatter
 
 import com.example.ui.touch.touchFeedbackClickable
 
@@ -82,6 +81,7 @@ import com.example.model.ThemePalette
 import com.example.ui.components.CockpitGlassCard
 import com.example.ui.components.CockpitSecondaryButton
 import com.example.ui.components.LocalCockpitMetrics
+import com.example.ui.theme.NumeralFormatter
 import com.example.ui.components.LocalSettingsAccordionController
 import com.example.ui.components.SettingsAccordionController
 import com.example.ui.components.SettingsSectionBlock
@@ -248,7 +248,7 @@ fun SettingsScreen(
             SettingsSearchTarget(label("إجراءات النظام المتقدمة", "Advanced system actions", "اقدامات پیشرفته سیستم"), 5, "vehicle-advanced", "واجهة المصنع خروج طوارئ factory exit")
         )
     }
-    val normalizedSearchQuery = searchQuery.trim()
+    val normalizedSearchQuery = NumeralFormatter.normalizeInputDigits(searchQuery.trim())
     val searchResults = remember(normalizedSearchQuery, searchTargets) {
         if (normalizedSearchQuery.isBlank()) emptyList()
         else searchTargets.filter { target ->
@@ -314,7 +314,7 @@ fun SettingsScreen(
                 }
                 BasicTextField(
                     value = searchQuery,
-                    onValueChange = NumeralFormatter.normalizedInputCallback { q -> searchQuery = q },
+                    onValueChange = { q -> searchQuery = q },
                     singleLine = true,
                     textStyle = MaterialTheme.typography.bodyMedium.copy(color = MaterialTheme.colorScheme.onSurface),
                     cursorBrush = SolidColor(primary),

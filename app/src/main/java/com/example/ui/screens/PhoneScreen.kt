@@ -1,6 +1,5 @@
 package com.example.ui.screens
 
-import com.example.ui.theme.NumeralFormatter
 
 import com.example.ui.touch.rememberTouchFeedbackInteractionSource
 
@@ -676,7 +675,7 @@ fun PhoneScreen(
                         val activeQuery = if (tab == PhoneLibraryTab.CONTACTS) contactsQuery else historyQuery
                         OutlinedTextField(
                             activeQuery,
-                            NumeralFormatter.normalizedInputCallback { value ->
+                            { value ->
                                 if (tab == PhoneLibraryTab.CONTACTS) contactsQuery = value else historyQuery = value
                             },
                             modifier = Modifier.fillMaxWidth()
@@ -950,7 +949,7 @@ fun PhoneScreen(
                 val formFields: @Composable () -> Unit = {
                     OutlinedTextField(
                         value = favoriteName,
-                        onValueChange = NumeralFormatter.normalizedInputCallback { favoriteName = it.take(64) },
+                        onValueChange = { favoriteName = it.take(64) },
                         modifier = Modifier
                             .fillMaxWidth()
                             .heightIn(min = if (tightImeViewport) 50.dp else 56.dp)
@@ -967,7 +966,7 @@ fun PhoneScreen(
                     )
                     OutlinedTextField(
                         value = favoriteNumber,
-                        onValueChange = NumeralFormatter.normalizedInputCallback { favoriteNumber = it.take(32) },
+                        onValueChange = { favoriteNumber = it.take(32) },
                         modifier = Modifier
                             .fillMaxWidth()
                             .heightIn(min = if (tightImeViewport) 50.dp else 56.dp)

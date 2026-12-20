@@ -34,6 +34,10 @@ class PhoneScreenPolicyTest {
             listOf("1"),
             filterPhoneContacts(contacts, "12345").map { it.id }
         )
+        assertEquals(
+            listOf("1"),
+            filterPhoneContacts(contacts, "۱۲۳۴۵").map { it.id }
+        )
         assertEquals(contacts, filterPhoneContacts(contacts, "  "))
     }
 
@@ -52,6 +56,10 @@ class PhoneScreenPolicyTest {
         assertEquals(
             listOf("3"),
             filterPhoneCallLogs(entries, "1234567").map { it.id }
+        )
+        assertEquals(
+            listOf("3"),
+            filterPhoneCallLogs(entries, "١٢٣٤٥٦٧").map { it.id }
         )
     }
 

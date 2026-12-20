@@ -14,11 +14,12 @@ import java.util.TimeZone
 object NumeralFormatter {
 
     /**
-     * Converts digits entered with Arabic-Indic or Persian keyboards into the ASCII
-     * representation used by numeric parsers and persisted input values.
+     * Converts Arabic-Indic/Persian digits and Arabic numeric separators to the
+     * canonical representation expected by numeric parsers.
      *
-     * Arabic decimal/grouping separators are normalized as well, so a value such as
-     * "١٬٢٣٤٫٥" becomes "1234.5" before validation.
+     * Call this only when validating, parsing or persisting a completed field value.
+     * Do not apply it from a TextField onValueChange callback: replacing the text
+     * during IME composition can cancel locale-specific keyboard composition/state.
      */
     fun normalizeInputDigits(input: String): String {
         val normalized = StringBuilder(input.length)
@@ -35,15 +36,13 @@ object NumeralFormatter {
         return normalized.toString()
     }
 
-    /**
-     * Wraps a normal Compose String onValueChange callback with localized-digit
-     * normalization. Apply this to editable text fields across all screens.
-     */
-    fun normalizedInputCallback(
-        onValueChange: (String) -> Unit
-    ): (String) -> Unit = { input ->
-        onValueChange(normalizeInputDigits(input))
-    }
+    /** Parse a completed integer field value without changing the text being edited. */
+    fun parseInputInt(input: String): Int? =
+        normalizeInputDigits(input).toIntOrNull()
+
+    /** Parse a completed decimal field value without changing the text being edited. */
+    fun parseInputDouble(input: String): Double? =
+        normalizeInputDigits(input).toDoubleOrNull()
 
     fun formatDigits(input: String, style: NumeralStyle): String {
         val arabicIndic = charArrayOf('٠', '١', '٢', '٣', '٤', '٥', '٦', '٧', '٨', '٩')

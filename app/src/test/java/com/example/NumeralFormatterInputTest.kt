@@ -2,6 +2,7 @@ package com.example
 
 import com.example.ui.theme.NumeralFormatter
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Test
 
 class NumeralFormatterInputTest {
@@ -35,20 +36,39 @@ class NumeralFormatterInputTest {
     }
 
     @Test
+    fun parsesLocalizedIntegersWithoutRewritingTheTypedValue() {
+        val arabicInput = "٤٥٠٠٠"
+        val persianInput = "۴۵۰۰۰"
+
+        assertEquals(45_000, NumeralFormatter.parseInputInt(arabicInput))
+        assertEquals(45_000, NumeralFormatter.parseInputInt(persianInput))
+        assertEquals("٤٥٠٠٠", arabicInput)
+        assertEquals("۴۵۰۰۰", persianInput)
+    }
+
+    @Test
+    fun parsesLocalizedDecimalsAndGroupingOnlyAtTheParsingBoundary() {
+        val arabicInput = "١٬٢٣٤٫٥"
+        val persianInput = "۱۲٫۵"
+
+        assertEquals(1_234.5, NumeralFormatter.parseInputDouble(arabicInput)!!, 0.001)
+        assertEquals(12.5, NumeralFormatter.parseInputDouble(persianInput)!!, 0.001)
+        assertEquals("١٬٢٣٤٫٥", arabicInput)
+        assertEquals("۱۲٫۵", persianInput)
+    }
+
+    @Test
+    fun normalizesMinusAndRejectsInvalidNumericInput() {
+        assertEquals(-12.5, NumeralFormatter.parseInputDouble("−۱۲٫۵")!!, 0.001)
+        assertNull(NumeralFormatter.parseInputInt("۱۲٫۵"))
+        assertNull(NumeralFormatter.parseInputDouble("۱۲٫۵٫۶"))
+    }
+
+    @Test
     fun preservesOrdinaryTextAndUnrelatedPunctuation() {
         assertEquals(
             "ورشة 123، بوابة 4",
             NumeralFormatter.normalizeInputDigits("ورشة ١٢٣، بوابة ۴")
         )
-    }
-
-    @Test
-    fun normalizedCallbackPassesCanonicalInputToStateOwner() {
-        var received = ""
-        val callback = NumeralFormatter.normalizedInputCallback { received = it }
-
-        callback("۱۲٫۵")
-
-        assertEquals("12.5", received)
     }
 }

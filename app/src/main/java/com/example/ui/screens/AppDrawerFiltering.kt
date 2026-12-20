@@ -1,16 +1,18 @@
 package com.example.ui.screens
 
 import com.example.model.AppInfo
+import com.example.ui.theme.NumeralFormatter
 
 internal fun filterAppsForDrawer(
     apps: List<AppInfo>,
     search: String,
     selectedFilter: String
 ): List<AppInfo> {
+    val normalizedSearch = NumeralFormatter.normalizeInputDigits(search)
     val filtered = apps.filter { app ->
-        val matchesSearch = search.isBlank() ||
-            app.label.contains(search, ignoreCase = true) ||
-            app.packageName.contains(search, ignoreCase = true)
+        val matchesSearch = normalizedSearch.isBlank() ||
+            app.label.contains(normalizedSearch, ignoreCase = true) ||
+            app.packageName.contains(normalizedSearch, ignoreCase = true)
         val matchesFilter = when (selectedFilter) {
             "FAV" -> app.isFavorite
             else -> true

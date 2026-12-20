@@ -4,6 +4,7 @@ import com.example.media.DiscoveredCallLogEntry
 import com.example.media.DiscoveredContact
 import com.example.media.PhoneFavorite
 import com.example.media.PhoneNumberPolicy
+import com.example.ui.theme.NumeralFormatter
 
 /**
  * The phone dial pad is intentionally laid out left-to-right even when the
@@ -20,7 +21,7 @@ internal fun filterPhoneContacts(
     contacts: List<DiscoveredContact>,
     query: String
 ): List<DiscoveredContact> {
-    val term = query.trim()
+    val term = NumeralFormatter.normalizeInputDigits(query.trim())
     if (term.isEmpty()) return contacts
     return contacts.filter { contact ->
         contact.name.contains(term, ignoreCase = true) ||
@@ -43,7 +44,7 @@ internal fun filterPhoneCallLogs(
     entries: List<DiscoveredCallLogEntry>,
     query: String
 ): List<DiscoveredCallLogEntry> {
-    val term = query.trim()
+    val term = NumeralFormatter.normalizeInputDigits(query.trim())
     if (term.isEmpty()) return entries
     return entries.filter { entry ->
         entry.name.contains(term, ignoreCase = true) ||

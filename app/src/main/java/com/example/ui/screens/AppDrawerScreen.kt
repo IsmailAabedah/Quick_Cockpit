@@ -1,6 +1,5 @@
 package com.example.ui.screens
 
-import com.example.ui.theme.NumeralFormatter
 
 import com.example.ui.touch.rememberTouchFeedbackInteractionSource
 
@@ -157,7 +156,7 @@ fun AppDrawerScreen(
                     }
                     BasicTextField(
                         value = search,
-                        onValueChange = NumeralFormatter.normalizedInputCallback { search = it },
+                        onValueChange = { search = it },
                         singleLine = true,
                         textStyle = MaterialTheme.typography.bodyMedium.copy(
                             color = MaterialTheme.colorScheme.onSurface

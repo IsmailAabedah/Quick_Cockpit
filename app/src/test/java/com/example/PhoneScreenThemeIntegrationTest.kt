@@ -192,9 +192,9 @@ class PhoneScreenThemeIntegrationTest {
             composeTestRule.onNodeWithTag("phone_favorite_name").performTextInput("Test Contact")
             composeTestRule.onNodeWithTag("phone_favorite_dialog").assertIsDisplayed()
             composeTestRule.onNodeWithTag("phone_favorite_name").assertTextContains("Test Contact")
-            composeTestRule.onNodeWithTag("phone_favorite_number").performTextInput("09123456789")
+            composeTestRule.onNodeWithTag("phone_favorite_number").performTextInput("۰۹۱۲۳۴۵۶۷۸۹")
             composeTestRule.onNodeWithTag("phone_favorite_dialog").assertIsDisplayed()
-            composeTestRule.onNodeWithTag("phone_favorite_number").assertTextContains("09123456789")
+            composeTestRule.onNodeWithTag("phone_favorite_number").assertTextContains("۰۹۱۲۳۴۵۶۷۸۹")
             composeTestRule.onNodeWithTag("phone_favorite_add").performClick()
             composeTestRule.waitForIdle()
 
@@ -214,9 +214,9 @@ class PhoneScreenThemeIntegrationTest {
             composeTestRule.onNodeWithTag("phone_favorite_dialog").assertIsDisplayed()
             composeTestRule.onNodeWithTag("phone_favorite_name").assertTextContains("Edited Favorite")
             composeTestRule.onNodeWithTag("phone_favorite_number").performTextClearance()
-            composeTestRule.onNodeWithTag("phone_favorite_number").performTextInput("09876543210")
+            composeTestRule.onNodeWithTag("phone_favorite_number").performTextInput("٠٩٨٧٦٥٤٣٢١٠")
             composeTestRule.onNodeWithTag("phone_favorite_dialog").assertIsDisplayed()
-            composeTestRule.onNodeWithTag("phone_favorite_number").assertTextContains("09876543210")
+            composeTestRule.onNodeWithTag("phone_favorite_number").assertTextContains("٠٩٨٧٦٥٤٣٢١٠")
             composeTestRule.onNodeWithTag("phone_favorite_add").performClick()
             composeTestRule.waitForIdle()
             assertEquals(

@@ -190,11 +190,11 @@ class TripMaintenanceThemeIntegrationTest {
 
         // Save a partial refill with Arabic/Persian keyboard digits.
         composeTestRule.onNodeWithTag("fuel_entry_liters").performTextInput("۱۲٫۵")
-        composeTestRule.onNodeWithTag("fuel_entry_liters").assertTextContains("12.5")
+        composeTestRule.onNodeWithTag("fuel_entry_liters").assertTextContains("۱۲٫۵")
         composeTestRule.onNodeWithTag("fuel_entry_odometer").performTextInput("٤٥٠٠٠")
-        composeTestRule.onNodeWithTag("fuel_entry_odometer").assertTextContains("45000")
+        composeTestRule.onNodeWithTag("fuel_entry_odometer").assertTextContains("٤٥٠٠٠")
         composeTestRule.onNodeWithTag("fuel_entry_cost").performTextInput("۱٬۲۵۰")
-        composeTestRule.onNodeWithTag("fuel_entry_cost").assertTextContains("1250")
+        composeTestRule.onNodeWithTag("fuel_entry_cost").assertTextContains("۱٬۲۵۰")
         composeTestRule.onNodeWithTag("fuel_entry_full_tank").assertIsDisplayed()
 
         composeTestRule.onNodeWithTag("save_fuel_log_btn").performClick()

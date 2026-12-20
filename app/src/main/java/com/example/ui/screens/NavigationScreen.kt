@@ -154,7 +154,7 @@ fun NavigationScreen(
     var saveError by rememberSaveable { mutableStateOf("") }
 
     fun launchSearch(query: String) {
-        val clean = query.trim()
+        val clean = NumeralFormatter.normalizeInputDigits(query.trim())
         if (clean.isNotEmpty()) {
             onLaunchSearch(
                 clean,
@@ -195,7 +195,7 @@ fun NavigationScreen(
                     )
                     OutlinedTextField(
                         value = newPlaceName,
-                        onValueChange = NumeralFormatter.normalizedInputCallback {
+                        onValueChange = {
                             newPlaceName = it.take(36)
                             saveError = ""
                         },
@@ -530,7 +530,7 @@ fun NavigationScreen(
 
                 OutlinedTextField(
                     value = searchQuery,
-                    onValueChange = NumeralFormatter.normalizedInputCallback { searchQuery = it.take(160) },
+                    onValueChange = { searchQuery = it.take(160) },
                     modifier = Modifier.fillMaxWidth().testTag("nav_destination_search"),
                     placeholder = { Text(ui.searchHint, maxLines = 1, overflow = TextOverflow.Ellipsis) },
                     singleLine = true,

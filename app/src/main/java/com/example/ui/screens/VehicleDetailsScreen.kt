@@ -225,7 +225,7 @@ fun VehicleDetailsScreen(
                     )
                 }
 
-                // Equal-width actions: Hood Preview and Factory Car Settings.
+                // Equal-width, equal-height actions: Hood Preview and Factory Car Settings.
                 val controlHeight = if (compact) 38.dp else 40.dp
                 Row(
                     modifier = Modifier.fillMaxWidth(),

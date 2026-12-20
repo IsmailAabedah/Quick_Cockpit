@@ -9,9 +9,9 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.assertIsDisplayed
-import androidx.compose.ui.test.assertDoesNotExist
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.unit.dp
@@ -148,7 +148,11 @@ class VehicleDetailsThemeIntegrationTest {
             composeTestRule.onNodeWithTag("vehicle_seatbelt_summary").assertIsDisplayed()
             composeTestRule.onNodeWithTag("hood_preview_toggle").assertIsDisplayed().performClick()
             composeTestRule.onNodeWithTag("vehicle_factory_settings_button").assertIsDisplayed()
-            composeTestRule.onNodeWithTag("reset_camera_btn").assertDoesNotExist()
+            assertEquals(
+                "Removed camera reset action must not be present",
+                0,
+                composeTestRule.onAllNodesWithTag("reset_camera_btn").fetchSemanticsNodes().size
+            )
             // Measure rendered bounds so a wrap-content chip cannot silently become narrower.
             val hoodActionWidth = composeTestRule.onNodeWithTag("hood_preview_toggle")
                 .fetchSemanticsNode().boundsInRoot.width

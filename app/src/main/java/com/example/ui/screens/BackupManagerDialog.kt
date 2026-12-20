@@ -258,13 +258,6 @@ private fun BackupManagerPanel(
                     overflow = TextOverflow.Ellipsis
                 )
             }
-            IconButton(
-                onClick = onDismiss,
-                enabled = !state.isBusy,
-                modifier = Modifier.size(38.dp).testTag("backup_dialog_close")
-            ) {
-                Icon(Icons.Filled.Close, contentDescription = text("إغلاق", "Close", "بستن"))
-            }
         }
 
         Column(

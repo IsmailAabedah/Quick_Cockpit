@@ -105,6 +105,20 @@ class VehicleDetailsThemeIntegrationTest {
             composeTestRule.onNodeWithTag("vehicle_seatbelt_summary")
                 .assertIsDisplayed()
                 .assertTextContains("${strings.seatbeltTitle}: ${strings.seatbeltUnbuckled}")
+
+            composeTestRule.runOnIdle {
+                vehicleState.value = vehicleState.value.copy(
+                    driverSeatbelt = SignalValue(
+                        value = SeatbeltState.UNKNOWN,
+                        status = SignalStatus.UNAVAILABLE,
+                        updatedAtMs = 300L
+                    )
+                )
+            }
+            composeTestRule.waitForIdle()
+            composeTestRule.onNodeWithTag("vehicle_seatbelt_summary")
+                .assertIsDisplayed()
+                .assertTextContains("${strings.seatbeltTitle}: ${strings.unavailable}")
         }
     }
 

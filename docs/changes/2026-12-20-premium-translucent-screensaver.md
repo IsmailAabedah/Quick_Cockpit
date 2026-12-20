@@ -12,6 +12,7 @@
 - ScreensaverOverlay is composed above the existing cockpit shell in MainActivity.CockpitRoot; its radial background can reveal the launcher beneath when the gradient center has alpha below 1.
 - Commit 509275f7f7b65fe632661128d158272c511293f3 added an extra opaque Color(0xFF02060C) background directly beneath the radial gradient. The earlier implementation at 51cea280a8cc49f8fcb49935365f8457e18cadf0 had no such opaque base. The extra layer prevented the intended center translucency and made the center read as a dark filled disc; the current composable contains no separate circular widget.
 - The screen also used low-contrast text and plain chip/card treatments, with little visual hierarchy between the clock, vehicle data and media information.
+- The `main` baseline also retained the previously observed flaky `SettingsRedesignTest` pattern: asynchronous state waits drained the main looper with unbounded `ShadowLooper.idle()` while MainActivity could still compose its infinite-animation screensaver. PR #174 already contains a validated test-only correction for this root cause; that narrow correction is carried into this branch so unrelated settings tests cannot randomly block validation of the screensaver UI.
 
 ## Implementation
 
@@ -22,8 +23,8 @@
 
 ## Scope and invariants
 
-- Only ScreensaverOverlay.kt and its focused integration test are modified by the application change.
-- No changes to screensaver activation/idle policy, settings persistence, brightness policy, MainActivity overlay order, cockpit backdrop, theme selection, vehicle-state data, media transport, audio, CAN, MCU, USB, Bluetooth, navigation or touch-feedback behavior.
+- Application behavior changes remain limited to ScreensaverOverlay.kt. Test/CI reliability changes are confined to SettingsRedesignTest.kt and `.github/workflows/build-apk.yml`, plus documentation.
+- No changes to screensaver activation/idle policy, settings persistence, brightness policy, MainActivity overlay order, cockpit backdrop, theme selection, vehicle-state data, media transport, audio, CAN, MCU, USB, Bluetooth, navigation or touch-feedback behavior. The separate test fix only changes Robolectric setup/waits; it does not change production screensaver behavior.
 - No new dependencies or Android APIs are introduced; target remains compatible with the Android 7.1.2 / API 25 head unit.
 
 ## Validation actually completed

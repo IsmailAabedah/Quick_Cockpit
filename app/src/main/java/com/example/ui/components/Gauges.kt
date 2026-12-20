@@ -293,6 +293,7 @@ fun SegmentedDigitalSpeedometer(
         Column(
             modifier = Modifier
                 .fillMaxSize()
+                .testTag("speedometer_visual_area")
                 .clip(MaterialTheme.shapes.medium)
                 .background(
                     Brush.verticalGradient(
@@ -378,6 +379,7 @@ fun DigitalHudSpeedometer(
         Column(
             modifier = Modifier
                 .fillMaxSize()
+                .testTag("speedometer_visual_area")
                 .clip(MaterialTheme.shapes.medium)
                 .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.85f))
                 .border(1.dp, primary.copy(alpha = 0.35f), MaterialTheme.shapes.medium)
@@ -446,7 +448,11 @@ fun MinimalistRingSpeedometer(
     BoxWithConstraints(modifier = modifier, contentAlignment = Alignment.Center) {
         val dialDimension = minOf(maxWidth, maxHeight)
         val valueFontSize = (dialDimension.value * 0.27f).coerceIn(23f, 42f).sp
-        Canvas(modifier = Modifier.fillMaxSize().padding(10.dp)) {
+        Box(
+            modifier = Modifier.fillMaxSize().testTag("speedometer_visual_area"),
+            contentAlignment = Alignment.Center
+        ) {
+            Canvas(modifier = Modifier.fillMaxSize().padding(10.dp)) {
             val minDim = size.minDimension
             val center = Offset(size.width / 2f, size.height / 2f)
             val stroke = minDim * 0.04f
@@ -491,6 +497,7 @@ fun MinimalistRingSpeedometer(
                 style = MaterialTheme.typography.labelLarge,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
+        }
         }
     }
 }

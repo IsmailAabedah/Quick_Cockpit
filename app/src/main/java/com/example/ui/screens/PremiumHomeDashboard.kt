@@ -624,7 +624,7 @@ internal fun SpeedHomeTile(
                         .weight(1f)
                         .fillMaxWidth()
                         .touchFeedbackClickable { onNavigate(CockpitRoute.VEHICLE_DETAILS) }
-                        .padding(top = 4.dp, bottom = 4.dp)
+                        .padding(top = 2.dp, bottom = 6.dp)
                         .testTag("dashboard_speed_gauge")
                 )
                 Box(

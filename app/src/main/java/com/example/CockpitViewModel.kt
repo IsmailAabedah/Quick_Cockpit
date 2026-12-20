@@ -1573,8 +1573,20 @@ class CockpitViewModel(application: Application) : AndroidViewModel(application)
                 try {
                     app.backupScheduler.refreshSchedule(app.backupSettingsStore)
                     finishBackupOperation(
-                        localizedUiText("تم تحديد مجلد النسخ الاحتياطي", "Backup folder selected", "پوشه پشتیبان انتخاب شد"),
-                        BackupMessageKind.SUCCESS
+                        message = if (available) {
+                            localizedUiText(
+                                "تم تحديد مجلد النسخ الاحتياطي والتحقق من الوصول إليه",
+                                "Backup folder selected and access verified",
+                                "پوشه پشتیبان انتخاب و دسترسی به آن تأیید شد"
+                            )
+                        } else {
+                            localizedUiText(
+                                "حُفظ اختيار المجلد، لكن تعذر التحقق من إمكانية الوصول إليه. تحقق من التخزين والصلاحيات.",
+                                "The folder selection was saved, but access could not be verified. Check storage and permissions.",
+                                "انتخاب پوشه ذخیره شد، اما دسترسی به آن تأیید نشد. حافظه و مجوزها را بررسی کنید."
+                            )
+                        },
+                        kind = if (available) BackupMessageKind.SUCCESS else BackupMessageKind.WARNING
                     )
                 } catch (cancelled: CancellationException) {
                     throw cancelled

@@ -10,7 +10,6 @@ import com.example.ui.touch.rememberTouchFeedbackCheckedChange
 import com.example.ui.components.CockpitIconContainer
 
 import com.example.data.backup.BackupUiState
-import com.example.data.backup.BackupFileBrowserMode
 import com.example.data.backup.BackupLocation
 import com.example.ui.components.CockpitAnimatedContent
 import androidx.compose.foundation.background
@@ -153,8 +152,6 @@ fun SettingsScreen(
     var selectedCategory by remember { mutableIntStateOf(0) }
     var searchQuery by rememberSaveable { mutableStateOf("") }
     var showBackupManager by remember { mutableStateOf(false) }
-    var backupBrowserMode by remember { mutableStateOf<BackupFileBrowserMode?>(null) }
-    var pendingFileBackupModules by remember { mutableStateOf(emptySet<String>()) }
     val usesDirectBackupBrowser = Build.VERSION.SDK_INT <= 28
     val metrics = LocalCockpitMetrics.current
     val tokens = LocalCockpitDesignTokens.current
@@ -745,208 +742,19 @@ fun SettingsScreen(
                 showBackupManager = false
                 onDismissCentralRestorePreview()
             },
-            onCreateBackup = { moduleIds ->
-                if (usesDirectBackupBrowser) {
-                    pendingFileBackupModules = moduleIds
-                    backupBrowserMode = BackupFileBrowserMode.SAVE_FILE
-                } else {
-                    onCreateCentralBackup(moduleIds)
-                }
-            },
-            onChooseRestore = {
-                if (usesDirectBackupBrowser) {
-                    backupBrowserMode = BackupFileBrowserMode.RESTORE_FILE
-                } else {
-                    onChooseCentralRestore()
-                }
-            },
+            onCreateBackup = onCreateCentralBackup,
+            onChooseRestore = onChooseCentralRestore,
             onConfirmRestore = onConfirmCentralRestore,
             onCancelRestorePreview = onDismissCentralRestorePreview,
-            onChooseFolder = {
-                if (usesDirectBackupBrowser) {
-                    backupBrowserMode = BackupFileBrowserMode.SELECT_AUTO_BACKUP_FOLDER
-                } else {
-                    onChooseCentralBackupFolder()
-                }
-            },
+            onChooseFolder = onChooseCentralBackupFolder,
             onToggleAutoBackup = onToggleCentralAutoBackup,
             onSetRetention = onSetCentralBackupRetention,
-            onDismissMessage = onDismissCentralBackupMessage
+            onDismissMessage = onDismissCentralBackupMessage,
+            usesDirectBrowser = usesDirectBackupBrowser,
+            onCreateBackupFile = onCreateCentralBackupFile,
+            onPreviewRestoreFile = onPreviewCentralRestoreFile,
+            onChooseBackupLocation = onChooseCentralBackupLocation
         )
-    }
-    backupBrowserMode?.let { mode ->
-        BackupFileBrowserDialog(
-            mode = mode,
-            settings = settings,
-            onDismissRequest = { backupBrowserMode = null },
-            onFileSelected = { file ->
-                when (mode) {
-                    BackupFileBrowserMode.SAVE_FILE ->
-                        onCreateCentralBackupFile(file, pendingFileBackupModules)
-                    BackupFileBrowserMode.RESTORE_FILE ->
-                        onPreviewCentralRestoreFile(file)
-                    BackupFileBrowserMode.SELECT_AUTO_BACKUP_FOLDER -> Unit
-                }
-                backupBrowserMode = null
-            },
-            onFolderSelected = { location ->
-                onChooseCentralBackupLocation(location)
-                backupBrowserMode = null
-            }
-        )
-    }
-}
-
-
-@Composable
-private fun HomeCockpitCustomizationCard(
-    settings: LauncherSettings,
-    onUpdateSettings: ((LauncherSettings) -> LauncherSettings) -> Unit
-) {
-    val compact = LocalCockpitMetrics.current.isCompactHeadUnit
-    val lang = settings.language
-    val allModules = listOf(
-        "speed" to when (lang) {
-            com.example.model.AppLanguage.AR -> "عداد السرعة"
-            com.example.model.AppLanguage.FA -> "سرعت‌سنج"
-            com.example.model.AppLanguage.EN -> "Speedometer"
-        },
-        "vehicle" to when (lang) {
-            com.example.model.AppLanguage.AR -> "مجسم السيارة التفاعلي"
-            com.example.model.AppLanguage.FA -> "مدل تعاملی خودرو"
-            com.example.model.AppLanguage.EN -> "Interactive vehicle model"
-        },
-        "media" to when (lang) {
-            com.example.model.AppLanguage.AR -> "مشغل الموسيقى"
-            com.example.model.AppLanguage.FA -> "پخش‌کننده موسیقی"
-            com.example.model.AppLanguage.EN -> "Media player"
-        },
-        "navigation" to when (lang) {
-            com.example.model.AppLanguage.AR -> "اختصار الملاحة"
-            com.example.model.AppLanguage.FA -> "میانبر مسیریابی"
-            com.example.model.AppLanguage.EN -> "Navigation shortcut"
-        },
-        "sensors" to when (lang) {
-            com.example.model.AppLanguage.AR -> "حالة الحساسات"
-            com.example.model.AppLanguage.FA -> "وضعیت حسگرها"
-            com.example.model.AppLanguage.EN -> "Live sensors"
-        },
-        "trip" to when (lang) {
-            com.example.model.AppLanguage.AR -> "بيانات الرحلة"
-            com.example.model.AppLanguage.FA -> "اطلاعات سفر"
-            com.example.model.AppLanguage.EN -> "Trip information"
-        }
-    )
-    val activeOrder = remember(settings.homeModuleOrder) {
-        settings.homeModuleOrder.split(",").map { it.trim() }.filter { key -> allModules.any { it.first == key } }.distinct()
-    }
-    Column(
-        modifier = Modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(if (compact) 6.dp else 8.dp)
-    ) {
-            HomeCockpitOption(
-                label = when (lang) {
-                    com.example.model.AppLanguage.AR -> "تفعيل التخطيط المخصص"
-                    com.example.model.AppLanguage.FA -> "فعال‌سازی چیدمان سفارشی"
-                    com.example.model.AppLanguage.EN -> "Use custom layout"
-                },
-                checked = settings.homeCustomLayoutEnabled,
-                onCheckedChange = { enabled ->
-                    onUpdateSettings {
-                        it.copy(
-                            homeCustomLayoutEnabled = enabled,
-                            layout = if (enabled) DashboardLayoutType.LUXURY_COCKPIT else it.layout
-                        )
-                    }
-                }
-            )
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(1.dp)
-                    .background(MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f))
-            )
-            Text(
-                text = when (lang) {
-                    com.example.model.AppLanguage.AR -> "العناصر وترتيبها"
-                    com.example.model.AppLanguage.FA -> "اجزا و ترتیب نمایش"
-                    com.example.model.AppLanguage.EN -> "Modules and order"
-                },
-                style = MaterialTheme.typography.labelLarge,
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.primary
-            )
-            allModules.forEach { (key, label) ->
-                val index = activeOrder.indexOf(key)
-                val enabled = index >= 0
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(MaterialTheme.shapes.small)
-                        .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = if (enabled) 0.30f else 0.15f))
-                        .padding(start = 8.dp, end = 4.dp, top = 2.dp, bottom = 2.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(5.dp)
-                ) {
-                    Text(
-                        text = label,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = if (enabled) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f)
-                    )
-                    IconButton(
-                        onClick = {
-                            val mutable = activeOrder.toMutableList()
-                            if (index > 0) {
-                                val previous = mutable[index - 1]
-                                mutable[index - 1] = key
-                                mutable[index] = previous
-                                onUpdateSettings { it.copy(homeModuleOrder = mutable.joinToString(",")) }
-                            }
-                        },
-                        enabled = key != "speed" && enabled && index > 0,
-                        modifier = Modifier.size(28.dp),
-                    interactionSource = rememberTouchFeedbackInteractionSource()) {
-                        Text(
-                            text = "↑",
-                            style = MaterialTheme.typography.titleMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                    IconButton(
-                        onClick = {
-                            val mutable = activeOrder.toMutableList()
-                            if (index >= 0 && index < mutable.lastIndex) {
-                                val next = mutable[index + 1]
-                                mutable[index + 1] = key
-                                mutable[index] = next
-                                onUpdateSettings { it.copy(homeModuleOrder = mutable.joinToString(",")) }
-                            }
-                        },
-                        enabled = key != "speed" && enabled && index >= 0 && index < activeOrder.lastIndex,
-                        modifier = Modifier.size(28.dp),
-                    interactionSource = rememberTouchFeedbackInteractionSource()) {
-                        Text(
-                            text = "↓",
-                            style = MaterialTheme.typography.titleMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                    Switch(
-                        checked = enabled,
-                        enabled = key != "speed",
-                        onCheckedChange = rememberTouchFeedbackCheckedChange { checked ->
-                            val mutable = activeOrder.toMutableList()
-                            if (checked && key !in mutable) mutable.add(key)
-                            if (!checked) mutable.remove(key)
-                            onUpdateSettings { it.copy(homeModuleOrder = mutable.joinToString(",")) }
-                        },
-                        modifier = Modifier.size(44.dp, 30.dp)
-                    )
-                }
-            }
     }
 }
 

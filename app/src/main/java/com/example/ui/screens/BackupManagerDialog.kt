@@ -112,8 +112,7 @@ internal fun BackupManagerDialog(
     }
 
     CockpitImeAwareDialog(
-        onDismissRequest = { navigateBack() },
-        useHostOverlay = false
+        onDismissRequest = { navigateBack() }
     ) {
         BoxWithConstraints(
             modifier = Modifier.fillMaxWidth(),

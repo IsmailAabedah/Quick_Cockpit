@@ -1,7 +1,5 @@
 package com.example.ui.screens
 
-import com.example.ui.components.CockpitIconContainer
-
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
@@ -22,6 +20,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.DirectionsCar
 import androidx.compose.material.icons.filled.MusicNote
@@ -46,6 +45,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.model.AppLanguage
 import com.example.model.LauncherSettings
 import com.example.model.LiveTripMetrics
 import com.example.model.MediaState
@@ -55,11 +55,37 @@ import com.example.model.VehicleState
 import com.example.model.WeatherState
 import com.example.ui.strings.CockpitStrings
 import com.example.ui.theme.CockpitDesignProfile
-import com.example.ui.theme.LocalCockpitThemeSpec
 import com.example.ui.theme.DigitalSpeedFontFamily
+import com.example.ui.theme.LocalCockpitThemeSpec
 import com.example.ui.theme.NumeralFormatter
 import kotlinx.coroutines.delay
 import java.util.Locale
+
+private val ScreensaverPanelShape = RoundedCornerShape(13.dp)
+private val ScreensaverChipShape = RoundedCornerShape(9.dp)
+
+internal fun screensaverBackdropBrush(
+    profile: CockpitDesignProfile,
+    accent: Color,
+    glow: Float
+): Brush {
+    val (base, middle) = when (profile) {
+        CockpitDesignProfile.MIDNIGHT_LUXURY -> Color(0xFF02060C) to Color(0xFF0B1523)
+        CockpitDesignProfile.OBSIDIAN_SPORT -> Color(0xFF080607) to Color(0xFF210D12)
+        CockpitDesignProfile.CHAMPAGNE_TITANIUM -> Color(0xFF110D08) to Color(0xFF2A2115)
+        CockpitDesignProfile.DAYLIGHT_SILVER -> Color(0xFF071019) to Color(0xFF182A35)
+    }
+
+    // The translucent center deliberately reveals the cockpit beneath it.
+    // Do not put an opaque background behind this brush.
+    return Brush.radialGradient(
+        colors = listOf(
+            accent.copy(alpha = glow.coerceIn(0.08f, 0.28f)),
+            middle,
+            base
+        )
+    )
+}
 
 @Composable
 fun ScreensaverOverlay(
@@ -79,277 +105,402 @@ fun ScreensaverOverlay(
             delay(1_000L)
         }
     }
+
     val glowTransition = rememberInfiniteTransition()
     val glow by glowTransition.animateFloat(
         initialValue = 0.12f,
-        targetValue = 0.26f,
+        targetValue = 0.22f,
         animationSpec = infiniteRepeatable(
             animation = tween(3_600),
             repeatMode = RepeatMode.Reverse
         )
     )
 
+    val accent = MaterialTheme.colorScheme.primary
+    val profile = LocalCockpitThemeSpec.current.designProfile
     val unitLabel = if (settings.speedUnit == SpeedUnit.MPH) strings.speedUnitMph else strings.speedUnitKmh
     val timeText = NumeralFormatter.formatTime(nowMs, settings.use24HourClock, settings.numeralStyle)
     val dateText = NumeralFormatter.formatDate(nowMs, settings.calendarType, settings.language, settings.numeralStyle)
     val speedText = NumeralFormatter.formatSpeed(vehicleState.speedKmh.value, settings.speedUnit, settings.numeralStyle)
     val gearText = vehicleState.gear.value?.name ?: "—"
+    val ambientText = NumeralFormatter.formatTemp(
+        vehicleState.ambientTempC.value,
+        settings.useFahrenheit,
+        settings.numeralStyle
+    )
+    val weatherText = weather.temperatureC?.let {
+        NumeralFormatter.formatTemp(it, settings.useFahrenheit, settings.numeralStyle)
+    }
     val isMinimal = settings.screensaverStyle == ScreensaverStyle.MINIMAL
     val showVehicle = settings.screensaverShowVehicleInfo && !isMinimal
     val showMedia = settings.screensaverShowMediaInfo && !isMinimal && mediaState.title.isNotBlank()
-    val showWeather = settings.screensaverShowWeatherInfo && settings.showWeatherCard && weather.temperatureC != null
-    val profile = LocalCockpitThemeSpec.current.designProfile
-    val (screensaverBase, screensaverMid) = when (profile) {
-        CockpitDesignProfile.MIDNIGHT_LUXURY -> Color(0xFF02060C) to Color(0xFF0B1523)
-        CockpitDesignProfile.OBSIDIAN_SPORT -> Color(0xFF080607) to Color(0xFF210D12)
-        CockpitDesignProfile.CHAMPAGNE_TITANIUM -> Color(0xFF110D08) to Color(0xFF2A2115)
-        CockpitDesignProfile.DAYLIGHT_SILVER -> Color(0xFF071019) to Color(0xFF182A35)
+    val showWeather = settings.screensaverShowWeatherInfo && settings.showWeatherCard && weatherText != null
+
+    val localTimeLabel = when (settings.language) {
+        AppLanguage.AR -> "الوقت المحلي"
+        AppLanguage.FA -> "ساعت محلی"
+        AppLanguage.EN -> "LOCAL TIME"
+    }
+    val tapLabel = when (settings.language) {
+        AppLanguage.AR -> "المس الشاشة للعودة"
+        AppLanguage.FA -> "برای بازگشت لمس کنید"
+        AppLanguage.EN -> "TAP TO RETURN"
     }
 
     BoxWithConstraints(
         modifier = modifier
             .fillMaxSize()
-            // The glow's center is intentionally translucent; paint an opaque base first
-            // so the launcher underneath can never bleed through the screensaver.
-            .background(screensaverBase)
-            .background(
-                Brush.radialGradient(
-                    colors = listOf(
-                        MaterialTheme.colorScheme.primary.copy(alpha = glow),
-                        screensaverMid,
-                        screensaverBase
-                    )
-                )
-            )
+            .background(screensaverBackdropBrush(profile, accent, glow))
             .clickable(onClick = onDismiss)
             .testTag("screensaver_overlay")
-            .padding(horizontal = 22.dp, vertical = 16.dp)
+            .padding(horizontal = 25.dp, vertical = 17.dp)
     ) {
         val compact = maxHeight < 410.dp || maxWidth < 740.dp
-        val clockSize = if (compact) 67.sp else 92.sp
 
         Column(
             modifier = Modifier.fillMaxSize(),
-            verticalArrangement = Arrangement.SpaceBetween
+            verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    CockpitIconContainer(
-                        containerSize = 30.dp,
-                        highlighted = true,
-                        contentPadding = 6.dp,
-                        modifier = Modifier.testTag("screensaver_brand_icon")
-                    ) {
-                        Icon(Icons.Filled.DirectionsCar, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(17.dp))
-                    }
-                    Text(
-                        "QUICK COCKPIT",
-                        style = MaterialTheme.typography.labelMedium,
-                        color = Color.White.copy(alpha = 0.68f),
-                        letterSpacing = 1.6.sp,
-                        fontWeight = FontWeight.Bold
-                    )
-                }
-                Text(
-                    text = when (settings.language) {
-                        com.example.model.AppLanguage.AR -> "المس الشاشة للعودة"
-                        com.example.model.AppLanguage.FA -> "برای بازگشت لمس کنید"
-                        com.example.model.AppLanguage.EN -> "TAP TO RETURN"
-                    },
-                    style = MaterialTheme.typography.labelSmall,
-                    color = Color.White.copy(alpha = 0.36f),
-                    letterSpacing = 0.8.sp
-                )
-            }
+            ScreensaverHeader(
+                tapLabel = tapLabel,
+                accent = accent,
+                modifier = Modifier.fillMaxWidth()
+            )
 
             when (settings.screensaverStyle) {
                 ScreensaverStyle.MINIMAL -> {
                     Column(
-                        modifier = Modifier.weight(1f).fillMaxWidth(),
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxWidth()
+                            .testTag("screensaver_clock_content"),
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.Center
                     ) {
-                        Text(
-                            timeText,
-                            fontFamily = DigitalSpeedFontFamily,
-                            fontSize = clockSize,
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.primary,
-                            maxLines = 1
-                        )
-                        Text(
-                            dateText,
-                            style = MaterialTheme.typography.titleMedium,
-                            color = Color.White.copy(alpha = 0.62f)
+                        ScreensaverClock(
+                            timeText = timeText,
+                            dateText = dateText,
+                            label = null,
+                            accent = accent,
+                            clockSize = if (compact) 78.sp else 106.sp,
+                            horizontalAlignment = Alignment.CenterHorizontally
                         )
                     }
                 }
+
                 ScreensaverStyle.DIGITAL -> {
                     Column(
-                        modifier = Modifier.weight(1f).fillMaxWidth(),
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxWidth()
+                            .testTag("screensaver_clock_content"),
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.Center
                     ) {
-                        Text(
-                            timeText,
-                            fontFamily = DigitalSpeedFontFamily,
-                            fontSize = clockSize,
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.primary,
-                            maxLines = 1
+                        ScreensaverClock(
+                            timeText = timeText,
+                            dateText = dateText,
+                            label = localTimeLabel,
+                            accent = accent,
+                            clockSize = if (compact) 68.sp else 94.sp,
+                            horizontalAlignment = Alignment.CenterHorizontally
                         )
-                        Text(dateText, style = MaterialTheme.typography.titleMedium, color = Color.White.copy(alpha = 0.62f))
-                        Spacer(Modifier.height(18.dp))
+
+                        Spacer(Modifier.height(12.dp))
+
                         if (showVehicle) {
                             Row(
                                 modifier = Modifier.testTag("screensaver_vehicle_chips"),
                                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                ScreensaverChip(Icons.Filled.Speed, "$speedText $unitLabel")
-                                ScreensaverChip(Icons.Filled.DirectionsCar, gearText)
-                                ScreensaverChip(Icons.Filled.Thermostat, NumeralFormatter.formatTemp(vehicleState.ambientTempC.value, settings.useFahrenheit, settings.numeralStyle))
+                                ScreensaverChip(Icons.Filled.Speed, "$speedText $unitLabel", accent)
+                                ScreensaverChip(Icons.Filled.DirectionsCar, gearText, accent)
+                                ScreensaverChip(Icons.Filled.Thermostat, ambientText, accent)
                             }
                         }
+
                         if (showWeather) {
                             Spacer(Modifier.height(7.dp))
                             Text(
-                                "${strings.weatherTemp}: ${NumeralFormatter.formatTemp(weather.temperatureC, settings.useFahrenheit, settings.numeralStyle)}",
+                                "${strings.weatherTemp}: $weatherText",
                                 style = MaterialTheme.typography.labelMedium,
-                                color = Color.White.copy(alpha = 0.54f)
+                                color = Color.White.copy(alpha = 0.64f),
+                                maxLines = 1
                             )
                         }
                     }
                 }
+
                 ScreensaverStyle.LUXURY -> {
                     Row(
-                        modifier = Modifier.weight(1f).fillMaxWidth(),
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxWidth()
+                            .testTag("screensaver_clock_content"),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(18.dp)
                     ) {
                         Column(
-                            modifier = Modifier.weight(1.15f),
-                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                            modifier = Modifier.weight(1.12f),
+                            verticalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
-                            Text(
-                                timeText,
-                                fontFamily = DigitalSpeedFontFamily,
-                                fontSize = clockSize,
-                                fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.primary,
-                                maxLines = 1
+                            ScreensaverClock(
+                                timeText = timeText,
+                                dateText = dateText,
+                                label = localTimeLabel,
+                                accent = accent,
+                                clockSize = if (compact) 61.sp else 84.sp,
+                                horizontalAlignment = Alignment.Start
                             )
-                            Text(
-                                dateText,
-                                style = MaterialTheme.typography.titleMedium,
-                                color = Color.White.copy(alpha = 0.62f)
-                            )
+
                             if (liveTrip.distanceKm > 0.0 || liveTrip.ignitionElapsedSec > 0L) {
+                                val tripText = when (settings.language) {
+                                    AppLanguage.AR -> "الرحلة  •  ${NumeralFormatter.formatDigits(String.format(Locale.US, "%.1f كم", liveTrip.distanceKm), settings.numeralStyle)}"
+                                    AppLanguage.FA -> "سفر  •  ${NumeralFormatter.formatDigits(String.format(Locale.US, "%.1f km", liveTrip.distanceKm), settings.numeralStyle)}"
+                                    AppLanguage.EN -> "TRIP  •  ${NumeralFormatter.formatDigits(String.format(Locale.US, "%.1f km", liveTrip.distanceKm), settings.numeralStyle)}"
+                                }
                                 Text(
-                                    text = when (settings.language) {
-                                        com.example.model.AppLanguage.AR -> "الرحلة  •  ${NumeralFormatter.formatDigits(String.format(Locale.US, "%.1f كم", liveTrip.distanceKm), settings.numeralStyle)}"
-                                        com.example.model.AppLanguage.FA -> "سفر  •  ${NumeralFormatter.formatDigits(String.format(Locale.US, "%.1f km", liveTrip.distanceKm), settings.numeralStyle)}"
-                                        com.example.model.AppLanguage.EN -> "TRIP  •  ${NumeralFormatter.formatDigits(String.format(Locale.US, "%.1f km", liveTrip.distanceKm), settings.numeralStyle)}"
-                                    },
+                                    text = tripText,
                                     style = MaterialTheme.typography.labelLarge,
-                                    color = Color.White.copy(alpha = 0.48f)
+                                    color = Color.White.copy(alpha = 0.68f),
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.testTag("screensaver_trip_summary")
                                 )
                             }
                         }
 
                         if (showVehicle) {
-                            Column(
-                                modifier = Modifier
-                                    .weight(0.88f)
-                                    .clip(MaterialTheme.shapes.large)
-                                    .background(Color.White.copy(alpha = 0.055f))
-                                    .border(1.dp, Color.White.copy(alpha = 0.10f), MaterialTheme.shapes.large)
-                                    .padding(horizontal = 14.dp, vertical = 12.dp)
-                                    .testTag("screensaver_vehicle_card"),
-                                verticalArrangement = Arrangement.spacedBy(9.dp)
-                            ) {
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.SpaceBetween
-                                ) {
-                                    Text(
-                                        text = when (settings.language) {
-                                            com.example.model.AppLanguage.AR -> "سرعة السيارة"
-                                            com.example.model.AppLanguage.FA -> "سرعت خودرو"
-                                            com.example.model.AppLanguage.EN -> "VEHICLE SPEED"
-                                        },
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = Color.White.copy(alpha = 0.48f)
-                                    )
-                                    Text(gearText, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
-                                }
-                                Text(
-                                    "$speedText $unitLabel",
-                                    fontFamily = DigitalSpeedFontFamily,
-                                    fontSize = if (compact) 31.sp else 38.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = Color.White,
-                                    maxLines = 1
-                                )
-                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                    Icon(Icons.Filled.Thermostat, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(15.dp))
-                                    Text(
-                                        "${strings.ambientTemp}: ${NumeralFormatter.formatTemp(vehicleState.ambientTempC.value, settings.useFahrenheit, settings.numeralStyle)}",
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = Color.White.copy(alpha = 0.58f),
-                                        maxLines = 1
-                                    )
-                                }
-                                if (showWeather) {
-                                    Text(
-                                        "${strings.weatherTemp}: ${NumeralFormatter.formatTemp(weather.temperatureC, settings.useFahrenheit, settings.numeralStyle)}",
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = Color.White.copy(alpha = 0.58f),
-                                        maxLines = 1
-                                    )
-                                }
-                            }
+                            ScreensaverVehiclePanel(
+                                speedText = "$speedText $unitLabel",
+                                gearText = gearText,
+                                ambientText = ambientText,
+                                weatherText = if (showWeather) weatherText else null,
+                                strings = strings,
+                                language = settings.language,
+                                accent = accent,
+                                compact = compact,
+                                modifier = Modifier.weight(0.88f)
+                            )
                         }
                     }
                 }
             }
 
             if (showMedia) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(MaterialTheme.shapes.small)
-                        .background(Color.White.copy(alpha = 0.055f))
-                        .border(1.dp, Color.White.copy(alpha = 0.08f), MaterialTheme.shapes.small)
-                        .padding(horizontal = 12.dp, vertical = 8.dp)
-                        .testTag("screensaver_media_card"),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(9.dp)
-                ) {
-                    CockpitIconContainer(
-                        containerSize = 30.dp,
-                        contentPadding = 6.dp
-                    ) {
-                        Icon(Icons.Filled.MusicNote, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(18.dp))
-                    }
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(mediaState.title, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        if (mediaState.artist.isNotBlank()) {
-                            Text(mediaState.artist, style = MaterialTheme.typography.labelSmall, color = Color.White.copy(alpha = 0.48f), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        }
-                    }
-                    Text(
-                        text = if (mediaState.isPlaying) "PLAYING" else "PAUSED",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = Color.White.copy(alpha = 0.44f)
-                    )
-                }
+                ScreensaverMediaPanel(
+                    mediaState = mediaState,
+                    accent = accent,
+                    language = settings.language,
+                    modifier = Modifier.fillMaxWidth()
+                )
             }
+        }
+    }
+}
+
+@Composable
+private fun ScreensaverHeader(
+    tapLabel: String,
+    accent: Color,
+    modifier: Modifier = Modifier
+) {
+    Row(
+        modifier = modifier.height(34.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(9.dp)
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(31.dp)
+                    .clip(ScreensaverChipShape)
+                    .background(accent.copy(alpha = 0.15f))
+                    .border(1.dp, accent.copy(alpha = 0.42f), ScreensaverChipShape),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    Icons.Filled.DirectionsCar,
+                    contentDescription = null,
+                    tint = accent,
+                    modifier = Modifier.size(17.dp)
+                )
+            }
+            Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                Text(
+                    "QUICK COCKPIT",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = Color.White.copy(alpha = 0.78f),
+                    letterSpacing = 1.6.sp,
+                    fontWeight = FontWeight.Bold
+                )
+                Text(
+                    "AUTOMOTIVE DISPLAY",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = Color.White.copy(alpha = 0.36f),
+                    letterSpacing = 1.1.sp,
+                    fontSize = 8.sp
+                )
+            }
+        }
+
+        Text(
+            tapLabel,
+            style = MaterialTheme.typography.labelSmall,
+            color = Color.White.copy(alpha = 0.48f),
+            letterSpacing = 0.3.sp,
+            maxLines = 1
+        )
+    }
+}
+
+@Composable
+private fun ScreensaverClock(
+    timeText: String,
+    dateText: String,
+    label: String?,
+    accent: Color,
+    clockSize: androidx.compose.ui.unit.TextUnit,
+    horizontalAlignment: Alignment.Horizontal
+) {
+    Column(
+        horizontalAlignment = horizontalAlignment,
+        verticalArrangement = Arrangement.spacedBy(3.dp)
+    ) {
+        if (label != null) {
+            Text(
+                label,
+                style = MaterialTheme.typography.labelSmall,
+                color = Color.White.copy(alpha = 0.54f),
+                letterSpacing = 1.1.sp,
+                fontWeight = FontWeight.SemiBold
+            )
+        }
+        Text(
+            text = timeText,
+            fontFamily = DigitalSpeedFontFamily,
+            fontSize = clockSize,
+            fontWeight = FontWeight.Bold,
+            color = accent,
+            maxLines = 1,
+            softWrap = false,
+            modifier = Modifier.testTag("screensaver_clock")
+        )
+        Box(
+            modifier = Modifier
+                .width(55.dp)
+                .height(2.dp)
+                .clip(RoundedCornerShape(2.dp))
+                .background(
+                    Brush.horizontalGradient(
+                        listOf(Color.Transparent, accent.copy(alpha = 0.95f), Color.Transparent)
+                    )
+                )
+        )
+        Text(
+            text = dateText,
+            style = MaterialTheme.typography.titleMedium,
+            color = Color.White.copy(alpha = 0.72f),
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.testTag("screensaver_date")
+        )
+    }
+}
+
+@Composable
+private fun ScreensaverVehiclePanel(
+    speedText: String,
+    gearText: String,
+    ambientText: String,
+    weatherText: String?,
+    strings: CockpitStrings,
+    language: AppLanguage,
+    accent: Color,
+    compact: Boolean,
+    modifier: Modifier = Modifier
+) {
+    Column(
+        modifier = modifier
+            .clip(ScreensaverPanelShape)
+            .background(
+                Brush.linearGradient(
+                    listOf(
+                        Color.White.copy(alpha = 0.085f),
+                        accent.copy(alpha = 0.065f),
+                        Color.White.copy(alpha = 0.035f)
+                    )
+                )
+            )
+            .border(
+                1.dp,
+                Brush.linearGradient(
+                    listOf(accent.copy(alpha = 0.36f), Color.White.copy(alpha = 0.09f))
+                ),
+                ScreensaverPanelShape
+            )
+            .padding(horizontal = if (compact) 13.dp else 17.dp, vertical = if (compact) 11.dp else 15.dp)
+            .testTag("screensaver_vehicle_card"),
+        verticalArrangement = Arrangement.spacedBy(if (compact) 7.dp else 10.dp)
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Text(
+                text = when (language) {
+                    AppLanguage.AR -> "سرعة السيارة"
+                    AppLanguage.FA -> "سرعت خودرو"
+                    AppLanguage.EN -> "VEHICLE SPEED"
+                },
+                style = MaterialTheme.typography.labelSmall,
+                color = Color.White.copy(alpha = 0.56f),
+                maxLines = 1
+            )
+            Text(
+                gearText,
+                style = MaterialTheme.typography.labelLarge,
+                color = accent,
+                fontWeight = FontWeight.Bold
+            )
+        }
+
+        Text(
+            speedText,
+            fontFamily = DigitalSpeedFontFamily,
+            fontSize = if (compact) 31.sp else 39.sp,
+            fontWeight = FontWeight.Bold,
+            color = Color.White,
+            maxLines = 1,
+            softWrap = false
+        )
+
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(7.dp)
+        ) {
+            Icon(Icons.Filled.Thermostat, null, tint = accent, modifier = Modifier.size(15.dp))
+            Text(
+                "${strings.ambientTemp}: $ambientText",
+                style = MaterialTheme.typography.labelSmall,
+                color = Color.White.copy(alpha = 0.64f),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+
+        if (weatherText != null) {
+            Text(
+                "${strings.weatherTemp}: $weatherText",
+                style = MaterialTheme.typography.labelSmall,
+                color = Color.White.copy(alpha = 0.56f),
+                maxLines = 1
+            )
         }
     }
 }
@@ -357,17 +508,99 @@ fun ScreensaverOverlay(
 @Composable
 private fun ScreensaverChip(
     icon: androidx.compose.ui.graphics.vector.ImageVector,
-    value: String
+    value: String,
+    accent: Color
 ) {
     Row(
         modifier = Modifier
-            .clip(MaterialTheme.shapes.small)
-            .background(Color.White.copy(alpha = 0.06f))
+            .clip(ScreensaverChipShape)
+            .background(Color.White.copy(alpha = 0.07f))
+            .border(1.dp, Color.White.copy(alpha = 0.12f), ScreensaverChipShape)
             .padding(horizontal = 11.dp, vertical = 7.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(6.dp)
+        horizontalArrangement = Arrangement.spacedBy(7.dp)
     ) {
-        Icon(icon, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(15.dp))
-        Text(value, style = MaterialTheme.typography.labelMedium, color = Color.White, maxLines = 1)
+        Icon(icon, null, tint = accent, modifier = Modifier.size(15.dp))
+        Text(
+            value,
+            style = MaterialTheme.typography.labelMedium,
+            color = Color.White.copy(alpha = 0.88f),
+            maxLines = 1,
+            softWrap = false
+        )
+    }
+}
+
+@Composable
+private fun ScreensaverMediaPanel(
+    mediaState: MediaState,
+    accent: Color,
+    language: AppLanguage,
+    modifier: Modifier = Modifier
+) {
+    Row(
+        modifier = modifier
+            .clip(ScreensaverPanelShape)
+            .background(
+                Brush.horizontalGradient(
+                    listOf(
+                        Color.White.copy(alpha = 0.075f),
+                        accent.copy(alpha = 0.045f),
+                        Color.White.copy(alpha = 0.035f)
+                    )
+                )
+            )
+            .border(
+                1.dp,
+                Brush.horizontalGradient(
+                    listOf(accent.copy(alpha = 0.28f), Color.White.copy(alpha = 0.08f))
+                ),
+                ScreensaverPanelShape
+            )
+            .padding(horizontal = 13.dp, vertical = 9.dp)
+            .testTag("screensaver_media_card"),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        Box(
+            modifier = Modifier
+                .size(31.dp)
+                .clip(ScreensaverChipShape)
+                .background(accent.copy(alpha = 0.14f))
+                .border(1.dp, accent.copy(alpha = 0.32f), ScreensaverChipShape),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(Icons.Filled.MusicNote, null, tint = accent, modifier = Modifier.size(17.dp))
+        }
+        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(
+                mediaState.title,
+                style = MaterialTheme.typography.labelLarge,
+                fontWeight = FontWeight.SemiBold,
+                color = Color.White,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            if (mediaState.artist.isNotBlank()) {
+                Text(
+                    mediaState.artist,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = Color.White.copy(alpha = 0.54f),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+        }
+        Text(
+            text = when (language) {
+                AppLanguage.AR -> if (mediaState.isPlaying) "يعمل" else "متوقف"
+                AppLanguage.FA -> if (mediaState.isPlaying) "در حال پخش" else "متوقف"
+                AppLanguage.EN -> if (mediaState.isPlaying) "PLAYING" else "PAUSED"
+            },
+            style = MaterialTheme.typography.labelSmall,
+            color = accent.copy(alpha = 0.92f),
+            fontWeight = FontWeight.SemiBold,
+            maxLines = 1
+        )
     }
 }

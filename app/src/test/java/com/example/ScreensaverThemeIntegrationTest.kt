@@ -2,14 +2,18 @@ package com.example
 
 import android.os.Looper
 import androidx.activity.compose.setContent
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
@@ -28,6 +32,8 @@ import com.example.ui.components.CockpitViewportMetrics
 import com.example.ui.components.LocalCockpitMetrics
 import com.example.ui.screens.ScreensaverOverlay
 import com.example.ui.strings.LocalizedStrings
+import com.example.ui.screens.screensaverBackdropBrush
+import com.example.ui.theme.CockpitDesignProfile
 import com.example.ui.theme.QuickCockpitTheme
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -84,6 +90,44 @@ class ScreensaverThemeIntegrationTest {
     private fun assertTagDisplayed(tag: String) {
         waitForTagPresence(tag, expected = true)
         composeTestRule.onNodeWithTag(tag, useUnmergedTree = true).assertIsDisplayed()
+    }
+
+
+    @Test
+    fun screensaverBackdropKeepsTheCenterTranslucent() {
+        val underlayColor = Color(0xFFEA3DAB)
+
+        composeTestRule.activity.setContent {
+            Box(
+                modifier = Modifier
+                    .size(200.dp)
+                    .background(underlayColor)
+            ) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(
+                            screensaverBackdropBrush(
+                                profile = CockpitDesignProfile.MIDNIGHT_LUXURY,
+                                accent = Color.White,
+                                glow = 0.16f
+                            )
+                        )
+                        .testTag("screensaver_backdrop_probe")
+                )
+            }
+        }
+
+        val pixels = composeTestRule
+            .onNodeWithTag("screensaver_backdrop_probe")
+            .captureToImage()
+            .toPixelMap()
+        val center = pixels[pixels.width / 2, pixels.height / 2]
+
+        assertTrue(
+            "The screensaver center must let the underlying cockpit remain visible",
+            center.red > 0.80f && center.blue > 0.80f
+        )
     }
 
     @Test

@@ -31,3 +31,9 @@
 
 - Changes are prepared on PR #174; exact-head CI validation is pending. The full unit-test suite, Android Lint, Debug APK assembly, APK verification and artifact upload must all pass on the final PR head before merge.
 - Physical head-unit validation is not part of this test-harness correction.
+
+
+## Follow-up: stale concurrency slot
+
+- The intermediary Build APK run #1074 on `5ff98700ba16e4bbd7622033f41e59c4195735a4` completed the full unit-test suite and uploaded 84 XML suites / 450 tests with zero failures/errors, but remained reported as `in_progress` at Android Lint with no job metadata update since 05:53:05Z. The final-head run #1075 on `f3f59890e2c886058110042374de5a2ecd24df70` remained `pending` with no jobs, showing that the stale run was holding the same concurrency slot.
+- Bumped the workflow concurrency-group version to `ci-recovery-v3` so the corrected exact-head validation can run independently of the orphaned earlier group. The next run must still be checked on its exact head; neither #1074's tests nor #1075's pending state prove the final code has passed.

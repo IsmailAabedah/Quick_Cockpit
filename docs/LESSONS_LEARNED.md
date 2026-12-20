@@ -392,3 +392,10 @@ This file records verified implementation lessons that should shape future maint
 - A Compose integration test can appear to hang inside a bounded waitUntil even when its timeout is only five seconds: the predicate itself calls Shadows.shadowOf(Looper.getMainLooper()).idle(), and the call may not return while an animated MainActivity surface is active. The test-task timeout then interrupts the entire Gradle test step rather than reporting the local wait condition.
 - For MainActivity tests that poll ViewModel/DataStore state, dismiss the app screensaver before the first asynchronous wait. Use a bounded idleFor(1, TimeUnit.MILLISECONDS) to process immediate main-looper posts; advance Compose frames explicitly when a frozen Compose clock is required. Keep active screensaver animation coverage in the dedicated ScreensaverThemeIntegrationTest, not mixed into unrelated settings persistence tests.
 - Preserve CI evidence when Gradle is terminated: pipe test output through tee into an artifact path and keep the report-upload step under always(). Lint and APK assembly should retain normal success gating so they do not add several minutes after a failed/timed-out unit-test step. A successful Lint or APK assembly does not override a failed unit-test gate.
+
+
+## 2026-12-20 — Isolate corrected CI from a stale Actions concurrency slot
+
+- A previous workflow run can remain reported as `in_progress` with no recent job-step updates while a newer run for the same pull-request ref remains `pending` in the same concurrency group. In that state, the new source head may be correct but its validation never starts.
+- When evidence shows a stale runner is holding the group, change the workflow concurrency-group version for the recovery run rather than repeatedly polling or extending test timeouts. Keep `cancel-in-progress: true` within the new group so later commits still supersede obsolete runs.
+- Verify the new run's `head_sha` equals the latest PR head and inspect its jobs; a queued or successful run on an older SHA is not validation of the current code.

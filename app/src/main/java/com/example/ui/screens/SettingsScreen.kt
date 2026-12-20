@@ -314,7 +314,7 @@ fun SettingsScreen(
                 }
                 BasicTextField(
                     value = searchQuery,
-                    onValueChange = NumeralFormatter.normalizedInputCallback { q -> searchQuery = q },
+                    onValueChange = { q -> searchQuery = q },
                     singleLine = true,
                     textStyle = MaterialTheme.typography.bodyMedium.copy(color = MaterialTheme.colorScheme.onSurface),
                     cursorBrush = SolidColor(primary),

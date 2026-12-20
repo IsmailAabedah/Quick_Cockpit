@@ -273,12 +273,12 @@ class MaintenanceScreenLayoutTest {
         )
         composeTestRule.onNodeWithTag("phone_favorite_name").performTextClearance()
         composeTestRule.onNodeWithTag("phone_favorite_name").performTextInput("Ali ۱۲")
-        composeTestRule.onNodeWithTag("phone_favorite_name").assertTextContains("Ali 12")
+        composeTestRule.onNodeWithTag("phone_favorite_name").assertTextContains("Ali ۱۲")
         val phoneNumberField = composeTestRule.onNodeWithTag("phone_favorite_number")
         phoneNumberField.performScrollTo().assertIsDisplayed()
         phoneNumberField.performTextClearance()
         phoneNumberField.performTextInput("۰۹۱۲۳۴۵۶۷۸۹")
-        phoneNumberField.assertTextContains("09123456789")
+        phoneNumberField.assertTextContains("۰۹۱۲۳۴۵۶۷۸۹")
         composeTestRule.onNodeWithTag("phone_favorite_add").assertExists()
     }
 
@@ -353,7 +353,7 @@ class MaintenanceScreenLayoutTest {
             (navNameBounds.bottom - navNameBounds.top) >= 44.dp
         )
         composeTestRule.onNodeWithTag("nav_save_place_name").performTextInput("Garage ۱۲")
-        composeTestRule.onNodeWithTag("nav_save_place_name").assertTextContains("Garage 12")
+        composeTestRule.onNodeWithTag("nav_save_place_name").assertTextContains("Garage ۱۲")
     }
 
     @Test
@@ -482,13 +482,13 @@ class MaintenanceScreenLayoutTest {
         odometerField.performScrollTo().assertIsDisplayed()
         odometerField.performTextClearance()
         odometerField.performTextInput("٤٥٠٠٠")
-        odometerField.assertTextContains("45000")
+        odometerField.assertTextContains("٤٥٠٠٠")
 
         val costField = composeTestRule.onNodeWithTag("maintenance_service_cost")
         costField.performScrollTo().assertIsDisplayed()
         costField.performTextClearance()
         costField.performTextInput("۱۲٫۵")
-        costField.assertTextContains("12.5")
+        costField.assertTextContains("۱۲٫۵")
     }
 
     @Test

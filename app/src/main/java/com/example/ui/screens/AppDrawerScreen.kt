@@ -157,7 +157,7 @@ fun AppDrawerScreen(
                     }
                     BasicTextField(
                         value = search,
-                        onValueChange = NumeralFormatter.normalizedInputCallback { search = it },
+                        onValueChange = { search = it },
                         singleLine = true,
                         textStyle = MaterialTheme.typography.bodyMedium.copy(
                             color = MaterialTheme.colorScheme.onSurface

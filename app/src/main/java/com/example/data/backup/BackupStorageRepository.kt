@@ -227,58 +227,6 @@ class BackupStorageRepository(context: Context) {
         return destination
     }
 
-    /**
-     * Creates one child folder under an already-resolved backup directory.
-     *
-     * The requested name is treated as a single path segment, never as a relative path.
-     * The resulting directory is re-resolved through the selected storage root and write-
-     * verified before it is returned to the browser.
-     */
-    fun createDirectory(rootId: String, parentRelativePath: String, requestedName: String): File {
-        val name = requestedName.trim()
-        require(name.isNotEmpty()) { "Folder name cannot be empty" }
-        require(name.length <= 64) { "Folder name is too long" }
-        require(name != "." && name != ".." && !name.startsWith(".")) {
-            "Folder name is not allowed"
-        }
-        require(name.none { it == '/' || it == '\\' || it.code < 0x20 || it.code == 0x7f }) {
-            "Folder name must be a single path segment"
-        }
-        require(name.trimEnd('.', ' ') == name) { "Folder name cannot end with a dot or space" }
-
-        val parent = resolveDirectory(rootId, parentRelativePath)
-        if (!probeWriteAccess(parent)) {
-            throw IllegalStateException("The selected folder is not writable")
-        }
-
-        val canonicalParent = parent.canonicalFile
-        val target = File(canonicalParent, name)
-        if (!isPathWithin(canonicalParent, target.canonicalFile) || target.exists()) {
-            throw IllegalStateException("A folder with this name already exists or the path is unsafe")
-        }
-        if (!target.mkdir()) {
-            throw IllegalStateException("Could not create the new folder")
-        }
-
-        val verified = runCatching {
-            val canonicalTarget = target.canonicalFile
-            canonicalTarget.isDirectory &&
-                canonicalTarget.parentFile == canonicalParent &&
-                isPathWithin(canonicalParent, canonicalTarget) &&
-                locationFor(rootId, canonicalTarget).relativePath.isNotEmpty() &&
-                probeWriteAccess(canonicalTarget)
-        }.getOrDefault(false)
-
-        if (!verified) {
-            val removed = !target.exists() || target.delete()
-            if (!removed) {
-                throw IllegalStateException("The new folder could not be verified or safely removed")
-            }
-            throw IllegalStateException("The new folder failed its read/write verification")
-        }
-        return target.canonicalFile
-    }
-
     fun isAppPrivateRoot(rootId: String): Boolean =
         roots().firstOrNull { it.id == rootId }?.isAppPrivate == true
 

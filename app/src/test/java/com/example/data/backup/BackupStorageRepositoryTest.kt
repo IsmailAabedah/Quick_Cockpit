@@ -82,55 +82,6 @@ class BackupStorageRepositoryTest {
     }
 
     @Test
-    fun createsVerifiedChildFolderAndListsIt() {
-        val context = RuntimeEnvironment.getApplication()
-        val repository = BackupStorageRepository(context)
-        val root = repository.roots().first { it.id == "app_private" }
-        val parent = File(root.directory, "folder-create-test").apply { mkdirs() }
-
-        try {
-            val created = repository.createDirectory("app_private", "folder-create-test", "نسخ السيارة")
-            assertTrue(created.isDirectory)
-            assertEquals(parent.canonicalFile, created.canonicalFile.parentFile)
-            assertTrue(repository.listEntries("app_private", "folder-create-test").any {
-                it.isDirectory && it.file.name == "نسخ السيارة"
-            })
-            assertTrue(repository.probeWriteAccess(created))
-        } finally {
-            parent.deleteRecursively()
-        }
-    }
-
-    @Test
-    fun rejectsDuplicateTraversalAndUnsafeFolderNamesWithoutCreatingOutsideRoot() {
-        val context = RuntimeEnvironment.getApplication()
-        val repository = BackupStorageRepository(context)
-        val root = repository.roots().first { it.id == "app_private" }
-        val parent = File(root.directory, "folder-create-guards").apply { mkdirs() }
-
-        try {
-            val created = repository.createDirectory("app_private", "folder-create-guards", "Backups")
-            assertNotNull(runCatching {
-                repository.createDirectory("app_private", "folder-create-guards", "Backups")
-            }.exceptionOrNull())
-
-            listOf("", ".", "..", ".hidden", "../outside", "nested/folder", "nested\\\\folder").forEach { invalidName ->
-                assertNotNull(
-                    "Folder name should be rejected: '$invalidName'",
-                    runCatching {
-                        repository.createDirectory("app_private", "folder-create-guards", invalidName)
-                    }.exceptionOrNull()
-                )
-            }
-            assertTrue(created.isDirectory)
-            assertFalse(File(root.directory, "outside").exists())
-        } finally {
-            parent.deleteRecursively()
-        }
-    }
-
-
-    @Test
     fun backupDestinationPersistsAStableRootAndRelativePathAndDetectsMissingFolders() {
         val context = RuntimeEnvironment.getApplication()
         context.getSharedPreferences("quick_cockpit_backup_settings", android.content.Context.MODE_PRIVATE)

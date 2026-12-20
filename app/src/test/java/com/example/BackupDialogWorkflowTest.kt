@@ -132,6 +132,7 @@ class BackupDialogWorkflowTest {
         composeTestRule.onAllNodesWithTag("backup_dialog_root").assertCountEquals(1)
         composeTestRule.onNodeWithText("جارٍ إنشاء النسخة والتحقق منها…").assertIsDisplayed()
 
+        // Completion feedback must replace progress in the fixed footer without closing the modal.
         composeTestRule.runOnUiThread {
             backupState.value = backupState.value.copy(
                 isBusy = false,

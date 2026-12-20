@@ -11,6 +11,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
@@ -131,6 +132,7 @@ class BackupDialogWorkflowTest {
         composeTestRule.onNodeWithTag("backup_browser_root").assertIsDisplayed()
         composeTestRule.onAllNodesWithTag("backup_dialog_root").assertCountEquals(1)
         composeTestRule.onNodeWithText("جارٍ إنشاء النسخة والتحقق منها…").assertIsDisplayed()
+        composeTestRule.onNodeWithText("رجوع").assertIsNotEnabled()
 
         // Completion feedback must replace progress in the fixed footer without closing the modal.
         composeTestRule.runOnUiThread {

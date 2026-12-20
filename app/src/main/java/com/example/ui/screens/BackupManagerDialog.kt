@@ -79,6 +79,7 @@ internal fun BackupManagerDialog(
 ) {
     val language = settings.language
     var browserMode by remember { mutableStateOf<BackupFileBrowserMode?>(null) }
+    var browserPreparing by remember { mutableStateOf(false) }
     var selectedBackup by remember(state.availableModuleIds) {
         mutableStateOf(state.availableModuleIds.toSet())
     }
@@ -100,7 +101,7 @@ internal fun BackupManagerDialog(
     }
 
     fun navigateBack() {
-        if (state.isBusy) return
+        if (state.isBusy || browserPreparing) return
         when {
             browserMode != null -> browserMode = null
             state.preview != null -> {
@@ -147,7 +148,8 @@ internal fun BackupManagerDialog(
                             }
                         },
                         onFolderSelected = onChooseBackupLocation,
-                        onDismissOperationMessage = onDismissMessage
+                        onDismissOperationMessage = onDismissMessage,
+                        onPreparationBusyChange = { browserPreparing = it }
                     )
                 } else {
                     BackupManagerPanel(

@@ -241,7 +241,7 @@ class BackupStorageRepository(context: Context) {
         require(name != "." && name != ".." && !name.startsWith(".")) {
             "Folder name is not allowed"
         }
-        require(name.none { it == '/' || it == '\\\\' || it.code < 0x20 || it.code == 0x7f }) {
+        require(name.none { it == '/' || it == '\\' || it.code < 0x20 || it.code == 0x7f }) {
             "Folder name must be a single path segment"
         }
         require(name.trimEnd('.', ' ') == name) { "Folder name cannot end with a dot or space" }

@@ -118,12 +118,22 @@ class ScreensaverThemeIntegrationTest {
         }
 
         assertEquals(
-            "Glow clamping must never make the center stop opaque",
+            "Glow clamping must not make the center fully opaque",
             0.28f,
             screensaverBackdropColors(
                 CockpitDesignProfile.MIDNIGHT_LUXURY,
                 accent,
                 glow = 4f
+            ).first().alpha,
+            0.001f
+        )
+        assertEquals(
+            "Glow clamping must preserve a non-zero but translucent center",
+            0.08f,
+            screensaverBackdropColors(
+                CockpitDesignProfile.MIDNIGHT_LUXURY,
+                accent,
+                glow = -4f
             ).first().alpha,
             0.001f
         )

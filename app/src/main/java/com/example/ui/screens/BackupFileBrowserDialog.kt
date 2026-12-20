@@ -66,6 +66,7 @@ import com.example.data.backup.BackupStorageRoot
 import com.example.model.AppLanguage
 import com.example.model.LauncherSettings
 import com.example.ui.touch.rememberTouchFeedbackInteractionSource
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -82,7 +83,8 @@ internal fun BackupFileBrowserContent(
     onBack: () -> Unit,
     onFileSelected: (File) -> Unit,
     onFolderSelected: (BackupLocation) -> Unit,
-    onDismissOperationMessage: () -> Unit
+    onDismissOperationMessage: () -> Unit,
+    onPreparationBusyChange: (Boolean) -> Unit
 ) {
     val context = LocalContext.current
     val repository = remember(context) { BackupStorageRepository(context) }
@@ -228,33 +230,39 @@ internal fun BackupFileBrowserContent(
         if (operationBusy || !canWriteCurrentRoot) return
         scope.launch {
             isPreparing = true
-            localMessage = null
-            localMessageKind = null
-            val result = runCatching {
-                withContext(Dispatchers.IO) {
-                    repository.createDirectory(root.id, relativePath, newFolderName)
+            onPreparationBusyChange(true)
+            try {
+                localMessage = null
+                localMessageKind = null
+                val result = runCatching {
+                    withContext(Dispatchers.IO) {
+                        repository.createDirectory(root.id, relativePath, newFolderName)
+                    }
                 }
+                result.exceptionOrNull()?.let { if (it is CancellationException) throw it }
+                result.fold(
+                    onSuccess = { created ->
+                        newFolderName = ""
+                        showNewFolderEditor = false
+                        localMessage = browserText(language, "تم إنشاء المجلد: ${created.name}", "Folder created: ${created.name}", "پوشه ایجاد شد: ${created.name}")
+                        localMessageKind = BackupMessageKind.SUCCESS
+                        refreshToken++
+                    },
+                    onFailure = {
+                        setLocalError(
+                            when {
+                                newFolderName.isBlank() -> browserText(language, "أدخل اسماً للمجلد.", "Enter a folder name.", "نام پوشه را وارد کنید.")
+                                it is IllegalArgumentException || it is SecurityException ->
+                                    browserText(language, "اسم المجلد غير صالح أو يتجاوز حدود التخزين.", "The folder name is invalid or unsafe.", "نام پوشه نامعتبر یا ناامن است.")
+                                else -> browserText(language, "تعذر إنشاء المجلد أو التحقق من صلاحيته.", "The folder could not be created or verified.", "ایجاد یا بررسی پوشه ممکن نشد.")
+                            }
+                        )
+                    }
+                )
+            } finally {
+                isPreparing = false
+                onPreparationBusyChange(false)
             }
-            result.fold(
-                onSuccess = { created ->
-                    newFolderName = ""
-                    showNewFolderEditor = false
-                    localMessage = browserText(language, "تم إنشاء المجلد: ${created.name}", "Folder created: ${created.name}", "پوشه ایجاد شد: ${created.name}")
-                    localMessageKind = BackupMessageKind.SUCCESS
-                    refreshToken++
-                },
-                onFailure = {
-                    setLocalError(
-                        when {
-                            newFolderName.isBlank() -> browserText(language, "أدخل اسماً للمجلد.", "Enter a folder name.", "نام پوشه را وارد کنید.")
-                            it is IllegalArgumentException || it is SecurityException ->
-                                browserText(language, "اسم المجلد غير صالح أو يتجاوز حدود التخزين.", "The folder name is invalid or unsafe.", "نام پوشه نامعتبر یا ناامن است.")
-                            else -> browserText(language, "تعذر إنشاء المجلد أو التحقق من صلاحيته.", "The folder could not be created or verified.", "ایجاد یا بررسی پوشه ممکن نشد.")
-                        }
-                    )
-                }
-            )
-            isPreparing = false
         }
     }
 
@@ -263,18 +271,24 @@ internal fun BackupFileBrowserContent(
         if (directory == null || operationBusy || !canWriteCurrentRoot || completedSuccessfully) return
         scope.launch {
             isPreparing = true
-            localMessage = null
-            localMessageKind = null
-            val destination = runCatching {
-                withContext(Dispatchers.IO) { repository.createManualBackupFile(directory, fileName) }
-            }
-            destination.fold(
-                onSuccess = onFileSelected,
-                onFailure = {
-                    setLocalError(browserText(language, "تعذر استخدام الاسم أو المجلد. قد يكون الملف موجوداً أو لا يملك المجلد صلاحية الكتابة.", "The name or folder cannot be used. The file may already exist or the folder may not be writable.", "نام یا پوشه قابل استفاده نیست؛ شاید فایل از قبل وجود دارد یا پوشه مجوز نوشتن ندارد."))
+            onPreparationBusyChange(true)
+            try {
+                localMessage = null
+                localMessageKind = null
+                val destination = runCatching {
+                    withContext(Dispatchers.IO) { repository.createManualBackupFile(directory, fileName) }
                 }
-            )
-            isPreparing = false
+                destination.exceptionOrNull()?.let { if (it is CancellationException) throw it }
+                destination.fold(
+                    onSuccess = onFileSelected,
+                    onFailure = {
+                        setLocalError(browserText(language, "تعذر استخدام الاسم أو المجلد. قد يكون الملف موجوداً أو لا يملك المجلد صلاحية الكتابة.", "The name or folder cannot be used. The file may already exist or the folder may not be writable.", "نام یا پوشه قابل استفاده نیست؛ شاید فایل از قبل وجود دارد یا پوشه مجوز نوشتن ندارد."))
+                    }
+                )
+            } finally {
+                isPreparing = false
+                onPreparationBusyChange(false)
+            }
         }
     }
 
@@ -284,21 +298,27 @@ internal fun BackupFileBrowserContent(
         if (directory == null || root == null || operationBusy || !canWriteCurrentRoot || completedSuccessfully) return
         scope.launch {
             isPreparing = true
-            localMessage = null
-            localMessageKind = null
-            val location = runCatching {
-                withContext(Dispatchers.IO) {
-                    if (!repository.probeWriteAccess(directory)) throw IllegalStateException("Selected folder is not writable")
-                    repository.locationFor(root.id, directory)
+            onPreparationBusyChange(true)
+            try {
+                localMessage = null
+                localMessageKind = null
+                val location = runCatching {
+                    withContext(Dispatchers.IO) {
+                        if (!repository.probeWriteAccess(directory)) throw IllegalStateException("Selected folder is not writable")
+                        repository.locationFor(root.id, directory)
+                    }
                 }
+                location.exceptionOrNull()?.let { if (it is CancellationException) throw it }
+                location.fold(
+                    onSuccess = onFolderSelected,
+                    onFailure = {
+                        setLocalError(browserText(language, "لا يمكن الكتابة فعلياً في هذا المجلد. اختر مجلداً آخر أو تحقق من توصيل USB.", "A real write test failed for this folder. Choose another folder or check the USB connection.", "آزمون واقعی نوشتن در این پوشه ناموفق بود. پوشه دیگری انتخاب یا اتصال USB را بررسی کنید."))
+                    }
+                )
+            } finally {
+                isPreparing = false
+                onPreparationBusyChange(false)
             }
-            location.fold(
-                onSuccess = onFolderSelected,
-                onFailure = {
-                    setLocalError(browserText(language, "لا يمكن الكتابة فعلياً في هذا المجلد. اختر مجلداً آخر أو تحقق من توصيل USB.", "A real write test failed for this folder. Choose another folder or check the USB connection.", "آزمون واقعی نوشتن در این پوشه ناموفق بود. پوشه دیگری انتخاب یا اتصال USB را بررسی کنید."))
-                }
-            )
-            isPreparing = false
         }
     }
 

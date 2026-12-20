@@ -722,6 +722,8 @@ fun SettingsScreen(
                             onResetSettings = onResetSettings,
                             onEmergencyExit = onEmergencyExit,
                             onOpenBackupManager = {
+                                onDismissCentralBackupMessage()
+                                onDismissCentralRestorePreview()
                                 onRefreshCentralBackupStatus()
                                 showBackupManager = true
                             }

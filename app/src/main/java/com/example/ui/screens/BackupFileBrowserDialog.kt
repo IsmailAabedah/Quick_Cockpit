@@ -237,7 +237,7 @@ internal fun BackupFileBrowserContent(
                 onSuccess = { created ->
                     newFolderName = ""
                     showNewFolderEditor = false
-                    localMessage = browserText(language, "تم إنشاء المجلد: \${created.name}", "Folder created: \${created.name}", "پوشه ایجاد شد: \${created.name}")
+                    localMessage = browserText(language, "تم إنشاء المجلد: ${created.name}", "Folder created: ${created.name}", "پوشه ایجاد شد: ${created.name}")
                     localMessageKind = BackupMessageKind.SUCCESS
                     refreshToken++
                 },

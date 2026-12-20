@@ -12,7 +12,6 @@ import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
-import androidx.lifecycle.ViewModelProvider
 import com.example.data.backup.BackupLocation
 import com.example.data.backup.BackupMessageKind
 import com.example.data.backup.BackupOperation
@@ -85,10 +84,20 @@ class BackupDialogWorkflowTest {
             composeTestRule.onAllNodesWithTag("backup_browser_root").fetchSemanticsNodes().isNotEmpty()
         }
         composeTestRule.onAllNodesWithTag("backup_dialog_root").assertCountEquals(1)
+        composeTestRule.waitUntil(timeoutMillis = 5_000L) {
+            runCatching {
+                composeTestRule.onNodeWithTag("backup_new_folder_toggle").assertIsEnabled()
+            }.isSuccess
+        }
         composeTestRule.onNodeWithTag("backup_new_folder_toggle").assertIsDisplayed().performClick()
         composeTestRule.onNodeWithTag("backup_new_folder_name").assertExists()
         composeTestRule.onNodeWithTag("backup_new_folder_toggle").performClick()
 
+        composeTestRule.waitUntil(timeoutMillis = 5_000L) {
+            runCatching {
+                composeTestRule.onNodeWithTag("backup_save_here").assertIsEnabled()
+            }.isSuccess
+        }
         composeTestRule.onNodeWithTag("backup_save_here").assertIsEnabled().performClick()
         composeTestRule.waitUntil(timeoutMillis = 5_000L) {
             Shadows.shadowOf(android.os.Looper.getMainLooper()).idleFor(1L, TimeUnit.MILLISECONDS)

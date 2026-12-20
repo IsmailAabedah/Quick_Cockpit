@@ -43,16 +43,14 @@
 
 ## Validation actually completed
 
-- A previous test-harness recovery head (`b34cd305c63b913a6f0237f785412338928d358f`) passed the unit/Robolectric suite, Android Lint, Debug APK build, APK verification and artifact upload. That run validated the test/CI reliability changes, not the current opaque visual redesign.
-- First opaque-design CI run `50593922308` on head `d7724d4df312cb62f62a1af642cad2cee81d22f1` failed during Kotlin compilation because `Stroke` was imported from `androidx.compose.ui.graphics` instead of `androidx.compose.ui.graphics.drawscope`. The correct import is now in place on the newer head; the final exact-head run must pass compilation, tests, Lint, APK build, verification and upload before merge.
-- Physical API 25 rendering, sunlight readability and touch feel have not been tested on the head unit.
-
-## Delivery
-
-- Branch: `ui/premium-transparent-screensaver`.
-- PR: #175 (open; not merged).
-- Latest validation must match the final PR head SHA.
-- Merge commit: not created.
+- Exact final PR head: `d88ac7533e3a4dbd7a439e04b715e8a9df3630cb`.
+- Build Android APK run #50594133292: **success** — `:app:testDebugUnitTest`, Android Lint, Debug APK assembly, APK verification and artifact upload all completed successfully.
+- JUnit reports: **446 tests across 83 test suites, zero failures, zero errors, zero skipped**. The opaque background/panel alpha assertions and foreground contrast assertions passed across all four design profiles; the integration test covered all three screensaver styles across four palettes and tap-to-dismiss.
+- Unit-test report artifact: `quick-cockpit-unit-test-reports` (205,001 bytes).
+- Debug APK artifact: `quick-cockpit-debug-apk` (38,058,644 bytes); GitHub artifact expires 2027-01-03.
+- PR #175 was squash-merged using expected head SHA `d88ac7533e3a4dbd7a439e04b715e8a9df3630cb`.
+- Merge commit and refreshed main SHA: `0f5b0b69abf03d835ef9b9401697cff3287c4bc6`.
+- Physical API 25 appearance, sunlight readability and touch feel have **not** been tested on the actual head unit.
 
 ## Remaining limitations
 

@@ -45,6 +45,28 @@ class BackupSettingsStore(context: Context) {
             }.getOrNull()
         }
 
+    fun destinationDisplayLabel(): String? {
+        destinationLocation()?.let { location ->
+            val rootLabel = when (location.rootId) {
+                "internal" -> "Internal storage"
+                "usb1" -> "USB 1"
+                "usb2" -> "USB 2"
+                "app_private" -> "App storage"
+                else -> location.rootId
+            }
+            return if (location.relativePath.isBlank()) {
+                rootLabel
+            } else {
+                "$rootLabel / ${location.relativePath}"
+            }
+        }
+        val uri = destinationUri() ?: return null
+        return runCatching {
+            val documentId = DocumentsContract.getTreeDocumentId(uri)
+            documentId.substringAfter(':', documentId).ifBlank { "Selected folder" }
+        }.getOrDefault("Selected folder")
+    }
+
     fun hasConfiguredDestination(): Boolean =
         destinationUri() != null || destinationLocation() != null
 

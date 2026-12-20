@@ -154,7 +154,7 @@ fun NavigationScreen(
     var saveError by rememberSaveable { mutableStateOf("") }
 
     fun launchSearch(query: String) {
-        val clean = query.trim()
+        val clean = NumeralFormatter.normalizeInputDigits(query.trim())
         if (clean.isNotEmpty()) {
             onLaunchSearch(
                 clean,

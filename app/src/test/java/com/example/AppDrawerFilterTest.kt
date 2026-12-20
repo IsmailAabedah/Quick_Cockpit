@@ -71,6 +71,17 @@ class AppDrawerFilterTest {
 
         val byPackage = filterAppsForDrawer(apps, search = "com.example.old", selectedFilter = "ALL")
         assertEquals(listOf("Older app"), byPackage.map { it.label })
+
+        val numberedApp = apps[0].copy(
+            packageName = "com.example.map123",
+            label = "Map 123"
+        )
+        val byLocalizedDigits = filterAppsForDrawer(
+            apps = listOf(numberedApp),
+            search = "۱۲۳",
+            selectedFilter = "ALL"
+        )
+        assertEquals(listOf("Map 123"), byLocalizedDigits.map { it.label })
     }
 
     @Test

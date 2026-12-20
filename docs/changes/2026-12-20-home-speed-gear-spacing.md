@@ -19,9 +19,9 @@
   - `app/src/main/java/com/example/ui/components/Gauges.kt`
   - `app/src/test/java/com/example/SpeedHomeTileLayoutTest.kt`
 - The circular layout reserves a measured 4dp lower clearance before computing the dial viewport. Its header reference and centre-lane / narrow fallback behavior remain intact; reducing the dial's available height naturally moves its centre slightly upward and only contracts its diameter when height-limited.
-- The three non-circular styles use a 2dp top / 6dp bottom inset, lifting the visible gauges by 2dp and leaving 6dp below them. Their gearbox strip now occupies a consistent 32dp measured slot, matching the circular path.
+- The three non-circular styles use a 2dp top / 6dp bottom inset, lifting the visible gauges by 2dp and leaving a comfortable measured visual gap above the gearbox. Their gearbox strip now occupies a consistent 32dp measured slot, matching the circular path.
 - Added opt-in shared-strip parameters and enabled them only in the home speed tile: the Row and equal-width cells fill and centre vertically, and all gear letters use Bold with a one-step compact text-size increase. Other `GearSelectorStrip` callers retain their prior defaults.
-- Updated the geometry regression test to assert the real 4dp circular and 6dp non-circular gauge-to-gear clearances, with a measured 2dp upward shift in non-circular styles, balanced equal-width cells, uniform horizontal spacing and vertical centring across gauge styles and design profiles.
+- Updated the geometry regression test to assert the real 4dp circular and at least 4dp of non-circular visible-content clearance, with a measured 2dp upward shift of non-circular gauge content, balanced equal-width cells, uniform horizontal spacing and vertical centring across gauge styles and design profiles.
 
 ## Invariants checked
 

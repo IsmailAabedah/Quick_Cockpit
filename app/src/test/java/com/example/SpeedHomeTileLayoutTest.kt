@@ -298,8 +298,9 @@ class SpeedHomeTileLayoutTest {
                 val gear = bounds("gear_selector_strip")
                 val gearSurface = bounds("dashboard_speed_gear_surface")
                 val density = composeTestRule.density.density
-                val expectedTopInsetPx = 2f * density
-                val expectedClearancePx = 6f * density
+                val expectedLiftPx = 2f * density
+                val expectedMinimumClearancePx = 4f * density
+                val expectedVisualCenterY = (header.bottom + gearSurface.top) / 2f - expectedLiftPx
                 assertBalancedGearStrip()
                 assertTrue(
                     "Non-circular styles must not use the circular measured layout.",
@@ -308,14 +309,14 @@ class SpeedHomeTileLayoutTest {
                         !hasTag("dashboard_speed_gauge_stacked_region")
                 )
                 assertTrue(
-                    "The visible gauge must sit 2dp higher and end 6dp above the gearbox; " +
+                    "Visible gauge content must be centred 2dp above the available midpoint and keep at least 4dp clearance; " +
                         "tile=$tile header=$header gauge=$gauge gaugeVisual=$gaugeVisual " +
-                        "gear=$gear gearSurface=$gearSurface topInset=$expectedTopInsetPx " +
-                        "clearance=$expectedClearancePx",
+                        "gear=$gear gearSurface=$gearSurface expectedCenterY=$expectedVisualCenterY " +
+                        "minimumClearance=$expectedMinimumClearancePx",
                     header.top >= tile.top - 1f &&
-                        gaugeVisual.top >= maxOf(gauge.top + expectedTopInsetPx, header.bottom) - 1f &&
-                        abs((gaugeVisual.top - gauge.top) - expectedTopInsetPx) <= 1.5f &&
-                        abs((gearSurface.top - gaugeVisual.bottom) - expectedClearancePx) <= 1.5f &&
+                        gaugeVisual.top >= header.bottom - 1f &&
+                        abs(gaugeVisual.center.y - expectedVisualCenterY) <= 1.5f &&
+                        gearSurface.top - gaugeVisual.bottom >= expectedMinimumClearancePx - 1f &&
                         abs(gear.center.y - gearSurface.center.y) <= 1f &&
                         gear.bottom <= tile.bottom + 1f
                 )

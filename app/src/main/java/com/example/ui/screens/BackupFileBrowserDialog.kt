@@ -372,132 +372,143 @@ internal fun BackupFileBrowserContent(
             }
         }
 
-        if (sharedStoragePermissionRequired && !permissionGranted) {
-            Surface(color = MaterialTheme.colorScheme.secondaryContainer, shape = RoundedCornerShape(10.dp)) {
-                Row(
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 9.dp, vertical = 6.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        browserText(language, "اسمح بالوصول إلى التخزين لإظهار الذاكرة وUSB. تبقى مساحة التطبيق الخاصة متاحة دون هذه الصلاحية.", "Allow storage access to show shared storage and USB. App-private storage remains available without it.", "برای نمایش حافظه مشترک و USB اجازه دسترسی بدهید. فضای خصوصی برنامه بدون این مجوز در دسترس است."),
-                        modifier = Modifier.weight(1f),
-                        style = MaterialTheme.typography.labelSmall
-                    )
-                    TextButton(onClick = { permissionLauncher.launch(requestedStoragePermissions) }, enabled = !operationBusy) {
-                        Text(browserText(language, "سماح", "Allow", "اجازه"))
-                    }
-                }
-            }
-        }
-
-        Row(
-            modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-            horizontalArrangement = Arrangement.spacedBy(6.dp)
-        ) {
-            roots.forEach { root ->
-                FilterChip(
-                    selected = root.id == activeRootId,
-                    onClick = {
-                        if (!operationBusy) {
-                            activeRootId = root.id
-                            relativePath = ""
-                            errorMessage = null
-                            localMessage = null
-                        }
-                    },
-                    enabled = !operationBusy,
-                    label = { Text(rootLabel(root, language), maxLines = 1, overflow = TextOverflow.Ellipsis) }
-                )
-            }
-        }
-
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(3.dp)
-        ) {
-            IconButton(
-                onClick = {
-                    if (!operationBusy && relativePath.isNotEmpty()) {
-                        relativePath = relativePath.substringBeforeLast('/', "")
-                        errorMessage = null
-                        localMessage = null
-                    }
-                },
-                enabled = !operationBusy && relativePath.isNotEmpty(),
-                modifier = Modifier.size(34.dp)
-            ) {
-                Icon(Icons.Filled.ArrowBack, contentDescription = browserText(language, "المجلد الأعلى", "Parent folder", "پوشه بالاتر"))
-            }
-            Text(
-                text = buildString {
-                    append(activeRoot?.let { rootLabel(it, language) } ?: "")
-                    if (relativePath.isNotBlank()) append(" / ").append(relativePath.replace('/', '›'))
-                },
-                modifier = Modifier.weight(1f),
-                style = MaterialTheme.typography.labelMedium,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-            if (isSaveMode || isFolderMode) {
-                IconButton(
-                    onClick = {
-                        if (!operationBusy) {
-                            showNewFolderEditor = !showNewFolderEditor
-                            newFolderName = ""
-                            localMessage = null
-                        }
-                    },
-                    enabled = !operationBusy && currentDirectory != null,
-                    modifier = Modifier.size(34.dp).testTag("backup_new_folder_toggle")
-                ) {
-                    Icon(Icons.Filled.CreateNewFolder, contentDescription = browserText(language, "مجلد جديد", "New folder", "پوشه جدید"))
-                }
-            }
-            IconButton(onClick = { if (!operationBusy) refreshToken++ }, enabled = !operationBusy, modifier = Modifier.size(34.dp)) {
-                Icon(Icons.Filled.Refresh, contentDescription = browserText(language, "تحديث", "Refresh", "تازه‌سازی"))
-            }
-        }
-
-        if (showNewFolderEditor && (isSaveMode || isFolderMode)) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp)
-            ) {
-                OutlinedTextField(
-                    value = newFolderName,
-                    onValueChange = { newFolderName = it.take(64) },
-                    modifier = Modifier.weight(1f).testTag("backup_new_folder_name"),
-                    singleLine = true,
-                    enabled = !operationBusy,
-                    label = { Text(browserText(language, "اسم المجلد الجديد", "New folder name", "نام پوشه جدید")) }
-                )
-                Button(
-                    onClick = ::createNewFolder,
-                    enabled = !operationBusy && newFolderName.isNotBlank(),
-                    modifier = Modifier.height(46.dp),
-                    interactionSource = rememberTouchFeedbackInteractionSource()
-                ) {
-                    Text(browserText(language, "إنشاء", "Create", "ایجاد"))
-                }
-            }
-        }
-
-        if (activeRoot?.isAppPrivate == true) {
-            Text(
-                browserText(language, "هذه مساحة خاصة بالتطبيق؛ قد تُحذف النسخ عند إزالة اللانشر.", "This is app-private storage; backups here may be deleted when the launcher is uninstalled.", "این فضا خصوصی برنامه است؛ با حذف لانچر ممکن است نسخه‌ها پاک شوند."),
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.tertiary,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis
-            )
-        }
-
         LazyColumn(
             modifier = Modifier.fillMaxWidth().weight(1f).testTag("backup_browser_entries"),
             verticalArrangement = Arrangement.spacedBy(5.dp)
         ) {
+            if (sharedStoragePermissionRequired && !permissionGranted) {
+                item(key = "permission") {
+                    Surface(color = MaterialTheme.colorScheme.secondaryContainer, shape = RoundedCornerShape(10.dp)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth().padding(horizontal = 9.dp, vertical = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                browserText(
+                                    language,
+                                    "اسمح بالوصول إلى التخزين لإظهار الذاكرة وUSB. تبقى مساحة التطبيق الخاصة متاحة دون هذه الصلاحية.",
+                                    "Allow storage access to show shared storage and USB. App-private storage remains available without it.",
+                                    "برای نمایش حافظه مشترک و USB اجازه دسترسی بدهید. فضای خصوصی برنامه بدون این مجوز در دسترس است."
+                                ),
+                                modifier = Modifier.weight(1f),
+                                style = MaterialTheme.typography.labelSmall
+                            )
+                            TextButton(
+                                onClick = { permissionLauncher.launch(requestedStoragePermissions) },
+                                enabled = !operationBusy
+                            ) {
+                                Text(browserText(language, "سماح", "Allow", "اجازه"))
+                            }
+                        }
+                    }
+                }
+            }
+
+            item(key = "storage_roots") {
+                Row(
+                    modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    roots.forEach { root ->
+                        FilterChip(
+                            selected = root.id == activeRootId,
+                            onClick = {
+                                if (!operationBusy) {
+                                    activeRootId = root.id
+                                    relativePath = ""
+                                    errorMessage = null
+                                    localMessage = null
+                                }
+                            },
+                            enabled = !operationBusy,
+                            label = {
+                                Text(rootLabel(root, language), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            }
+                        )
+                    }
+                }
+            }
+
+            item(key = "breadcrumb") {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(3.dp)
+                ) {
+                    IconButton(
+                        onClick = {
+                            if (!operationBusy && relativePath.isNotEmpty()) {
+                                relativePath = relativePath.substringBeforeLast('/', "")
+                                errorMessage = null
+                                localMessage = null
+                            }
+                        },
+                        enabled = !operationBusy && relativePath.isNotEmpty(),
+                        modifier = Modifier.size(34.dp)
+                    ) {
+                        Icon(
+                            Icons.Filled.ArrowBack,
+                            contentDescription = browserText(language, "المجلد الأعلى", "Parent folder", "پوشه بالاتر")
+                        )
+                    }
+                    Text(
+                        text = buildString {
+                            append(activeRoot?.let { rootLabel(it, language) } ?: "")
+                            if (relativePath.isNotBlank()) append(" / ").append(relativePath.replace('/', '›'))
+                        },
+                        modifier = Modifier.weight(1f),
+                        style = MaterialTheme.typography.labelMedium,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    if (isSaveMode || isFolderMode) {
+                        IconButton(
+                            onClick = {
+                                if (!operationBusy) {
+                                    showNewFolderEditor = !showNewFolderEditor
+                                    newFolderName = ""
+                                    localMessage = null
+                                }
+                            },
+                            enabled = !operationBusy && currentDirectory != null,
+                            modifier = Modifier.size(34.dp).testTag("backup_new_folder_toggle")
+                        ) {
+                            Icon(
+                                Icons.Filled.CreateNewFolder,
+                                contentDescription = browserText(language, "مجلد جديد", "New folder", "پوشه جدید")
+                            )
+                        }
+                    }
+                    IconButton(
+                        onClick = { if (!operationBusy) refreshToken++ },
+                        enabled = !operationBusy,
+                        modifier = Modifier.size(34.dp)
+                    ) {
+                        Icon(
+                            Icons.Filled.Refresh,
+                            contentDescription = browserText(language, "تحديث", "Refresh", "تازه‌سازی")
+                        )
+                    }
+                }
+            }
+
+            if (activeRoot?.isAppPrivate == true) {
+                item(key = "private_warning") {
+                    Text(
+                        browserText(
+                            language,
+                            "هذه مساحة خاصة بالتطبيق؛ قد تُحذف النسخ عند إزالة اللانشر.",
+                            "This is app-private storage; backups here may be deleted when the launcher is uninstalled.",
+                            "این فضا خصوصی برنامه است؛ با حذف لانچر ممکن است نسخه‌ها پاک شوند."
+                        ),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.tertiary,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+            }
+
             if (isLoading || !permissionRequestCompleted) {
                 item(key = "loading") {
                     Box(Modifier.fillMaxWidth().height(64.dp), contentAlignment = Alignment.Center) {
@@ -506,13 +517,22 @@ internal fun BackupFileBrowserContent(
                 }
             } else if (errorMessage != null) {
                 item(key = "listing_error") {
-                    Text(errorMessage.orEmpty(), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.labelSmall)
+                    Text(
+                        errorMessage.orEmpty(),
+                        color = MaterialTheme.colorScheme.error,
+                        style = MaterialTheme.typography.labelSmall
+                    )
                 }
             } else if (entries.isEmpty()) {
                 item(key = "empty") {
                     Box(Modifier.fillMaxWidth().height(64.dp), contentAlignment = Alignment.Center) {
                         Text(
-                            browserText(language, "هذا المجلد فارغ أو لا يحتوي على نسخ مدعومة.", "This folder is empty or contains no supported backups.", "این پوشه خالی است یا نسخه پشتیبان پشتیبانی‌شده‌ای ندارد."),
+                            browserText(
+                                language,
+                                "هذا المجلد فارغ أو لا يحتوي على نسخ مدعومة.",
+                                "This folder is empty or contains no supported backups.",
+                                "این پوشه خالی است یا نسخه پشتیبان پشتیبانی‌شده‌ای ندارد."
+                            ),
                             style = MaterialTheme.typography.labelMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -528,7 +548,9 @@ internal fun BackupFileBrowserContent(
                             if (entry.isDirectory) {
                                 val root = activeRoot
                                 if (root != null) {
-                                    val next = runCatching { repository.locationFor(root.id, entry.file).relativePath }.getOrNull()
+                                    val next = runCatching {
+                                        repository.locationFor(root.id, entry.file).relativePath
+                                    }.getOrNull()
                                     if (next != null) {
                                         relativePath = next
                                         localMessage = null
@@ -545,7 +567,34 @@ internal fun BackupFileBrowserContent(
             }
         }
 
-        if (isSaveMode) {
+        if (showNewFolderEditor && (isSaveMode || isFolderMode)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                OutlinedTextField(
+                    value = newFolderName,
+                    onValueChange = { newFolderName = it.take(64) },
+                    modifier = Modifier.weight(1f).testTag("backup_new_folder_name"),
+                    singleLine = true,
+                    enabled = !operationBusy,
+                    label = {
+                        Text(browserText(language, "اسم المجلد الجديد", "New folder name", "نام پوشه جدید"))
+                    }
+                )
+                Button(
+                    onClick = ::createNewFolder,
+                    enabled = !operationBusy && newFolderName.isNotBlank(),
+                    modifier = Modifier.height(46.dp),
+                    interactionSource = rememberTouchFeedbackInteractionSource()
+                ) {
+                    Text(browserText(language, "إنشاء", "Create", "ایجاد"))
+                }
+            }
+        }
+
+        if (isSaveMode && !showNewFolderEditor) {
             OutlinedTextField(
                 value = fileName,
                 onValueChange = { fileName = it.take(120) },

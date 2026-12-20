@@ -1,7 +1,6 @@
 package com.example.ui.screens
 
 import android.os.Build
-import com.example.ui.theme.NumeralFormatter
 
 import com.example.ui.touch.touchFeedbackClickable
 

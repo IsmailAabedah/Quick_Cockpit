@@ -1,6 +1,5 @@
 package com.example.ui.screens
 
-import com.example.ui.theme.NumeralFormatter
 
 import com.example.ui.touch.rememberTouchFeedbackInteractionSource
 

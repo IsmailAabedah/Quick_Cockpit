@@ -305,7 +305,9 @@ class SpeedHomeTileLayoutTest {
                         !hasTag("dashboard_speed_gauge_stacked_region")
                 )
                 assertTrue(
-                    "The original header → gauge → gearbox order must remain intact.",
+                    "The original header → gauge → gearbox order must remain intact; " +
+                        "tile=$tile header=$header gauge=$gauge gear=$gear " +
+                        "gearSurface=$gearSurface clearance=$expectedClearancePx",
                     header.top >= tile.top - 1f &&
                         gauge.top >= header.bottom - 1f &&
                         gauge.bottom <= gearSurface.top - expectedClearancePx + 1f &&

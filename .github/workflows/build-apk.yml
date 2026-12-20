@@ -19,7 +19,7 @@ on:
 
 # Supersede older runs for the same PR/branch when a newer commit arrives.
 concurrency:
-  group: quick-cockpit-android-${{ github.workflow }}-${{ github.ref }}-floating-back-validation-v2
+  group: quick-cockpit-android-${{ github.workflow }}-${{ github.ref }}-ci-recovery-v3
   cancel-in-progress: true
 
 jobs:
@@ -120,21 +120,25 @@ jobs:
           fi
 
       - name: Run unit tests
-        # Allow the expanded Compose/Robolectric UI coverage to complete; individual waits still fail fast.
-        timeout-minutes: 8
+        # The full Compose/Robolectric suite can exceed 8 minutes on a cold or contended runner.
+        # Per-test waits still fail fast; leave enough time for the complete suite to write XML reports.
+        timeout-minutes: 12
         env:
           JAVA_TOOL_OPTIONS: -Djava.awt.headless=true
         run: |
           set -euo pipefail
-          echo "UNIT_TESTS_BEGIN"
-          date -u
-          if [ -f ./gradlew ]; then
-            chmod +x ./gradlew
-            ./gradlew :app:testDebugUnitTest --stacktrace --console=plain
-          else
-            gradle :app:testDebugUnitTest --stacktrace --console=plain
-          fi
-          echo "UNIT_TESTS_COMPLETE"
+          mkdir -p app/build
+          {
+            echo "UNIT_TESTS_BEGIN"
+            date -u
+            if [ -f ./gradlew ]; then
+              chmod +x ./gradlew
+              ./gradlew :app:testDebugUnitTest --stacktrace --console=plain
+            else
+              gradle :app:testDebugUnitTest --stacktrace --console=plain
+            fi
+            echo "UNIT_TESTS_COMPLETE"
+          } 2>&1 | tee app/build/ci-unit-test-output.log
 
       - name: Upload unit test reports
         if: ${{ always() && !cancelled() }}
@@ -144,12 +148,13 @@ jobs:
           path: |
             app/build/test-results/testDebugUnitTest/*.xml
             app/build/reports/tests/testDebugUnitTest/**
+            app/build/ci-unit-test-output.log
           if-no-files-found: warn
           retention-days: 7
 
-      # Keep static analysis and APK validation observable even when a test stalls.
+      # The report step above still runs after a test failure; stop the gate here rather than
+      # spending several more minutes on lint/build work that cannot make this run pass.
       - name: Run Android Lint
-        if: ${{ always() && !cancelled() }}
         timeout-minutes: 8
         env:
           JAVA_TOOL_OPTIONS: -Djava.awt.headless=true
@@ -164,7 +169,6 @@ jobs:
           echo "ANDROID_LINT_COMPLETE"
 
       - name: Build Debug APK
-        if: ${{ always() && !cancelled() }}
         timeout-minutes: 8
         env:
           JAVA_TOOL_OPTIONS: -Djava.awt.headless=true

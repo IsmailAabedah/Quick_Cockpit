@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.assertIsDisplayed
@@ -27,8 +28,11 @@ import com.example.model.WeatherState
 import com.example.ui.components.CockpitViewportMetrics
 import com.example.ui.components.LocalCockpitMetrics
 import com.example.ui.screens.ScreensaverOverlay
+import com.example.ui.screens.screensaverBackdropPalette
 import com.example.ui.strings.LocalizedStrings
+import com.example.ui.theme.CockpitDesignProfile
 import com.example.ui.theme.QuickCockpitTheme
+import kotlin.math.pow
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -84,6 +88,70 @@ class ScreensaverThemeIntegrationTest {
     private fun assertTagDisplayed(tag: String) {
         waitForTagPresence(tag, expected = true)
         composeTestRule.onNodeWithTag(tag, useUnmergedTree = true).assertIsDisplayed()
+    }
+
+    @Test
+    fun screensaverBackdropsAreOpaqueAndKeepBrightTextReadableAcrossAllThemes() {
+        val profiles = listOf(
+            CockpitDesignProfile.MIDNIGHT_LUXURY,
+            CockpitDesignProfile.OBSIDIAN_SPORT,
+            CockpitDesignProfile.CHAMPAGNE_TITANIUM,
+            CockpitDesignProfile.DAYLIGHT_SILVER
+        )
+
+        val accents = mutableListOf<Color>()
+        profiles.forEach { profile ->
+            val palette = screensaverBackdropPalette(profile)
+            accents += palette.accent
+
+            assertEquals("Expected four background layers for $profile", 4, palette.backgroundStops.size)
+            assertEquals("Expected three opaque panel layers for $profile", 3, palette.panelStops.size)
+            assertTrue(
+                "Every background color must be fully opaque for $profile",
+                palette.backgroundStops.all { it.alpha == 1f }
+            )
+            assertTrue(
+                "Every information-panel color must be fully opaque for $profile",
+                palette.panelStops.all { it.alpha == 1f }
+            )
+            assertTrue(
+                "The background must stay dark enough for white clock/date text in $profile",
+                palette.backgroundStops.all { contrastRatio(Color.White, it) >= 7f }
+            )
+            assertTrue(
+                "The profile clock color must remain readable over every background layer in $profile",
+                palette.backgroundStops.all { contrastRatio(palette.accent, it) >= 4.5f }
+            )
+            assertTrue(
+                "The opaque panels must keep strong white-text contrast in $profile",
+                palette.panelStops.all { contrastRatio(Color.White, it) >= 7f }
+            )
+            assertTrue(
+                "The profile accent must remain readable on its opaque panels in $profile",
+                palette.panelStops.all { contrastRatio(palette.accent, it) >= 4.5f }
+            )
+            assertEquals("The profile accent itself must be opaque for $profile", 1f, palette.accent.alpha, 0f)
+        }
+
+        assertEquals("Each theme needs its own visible screensaver accent", 4, accents.distinct().size)
+    }
+
+    private fun contrastRatio(foreground: Color, background: Color): Float {
+        val first = relativeLuminance(foreground)
+        val second = relativeLuminance(background)
+        val brighter = maxOf(first, second)
+        val darker = minOf(first, second)
+        return (brighter + 0.05f) / (darker + 0.05f)
+    }
+
+    private fun relativeLuminance(color: Color): Float {
+        fun linear(channel: Float): Float =
+            if (channel <= 0.04045f) channel / 12.92f
+            else ((channel + 0.055f) / 1.055f).toDouble().pow(2.4).toFloat()
+
+        return 0.2126f * linear(color.red) +
+            0.7152f * linear(color.green) +
+            0.0722f * linear(color.blue)
     }
 
     @Test
@@ -154,6 +222,8 @@ class ScreensaverThemeIntegrationTest {
 
                 composeTestRule.onNodeWithTag("screensaver_overlay").assertIsDisplayed()
                 assertTagDisplayed("screensaver_brand_icon")
+                assertTagDisplayed("screensaver_clock")
+                assertTagDisplayed("screensaver_date")
 
                 when (style) {
                     ScreensaverStyle.MINIMAL -> {

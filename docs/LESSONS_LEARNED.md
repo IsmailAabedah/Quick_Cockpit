@@ -371,3 +371,25 @@ This file records verified implementation lessons that should shape future maint
 - For a normal-state layout regression, measure the deck's left, right and bottom insets against the tuner-card bounds and assert they are equal. For the alert-compressed path, test a genuinely short `CockpitPageViewport`, keep both action rows and hit targets inside the card/viewport, reach the final fine-tuning control through the adjustment scroll region, and assert the deck's bottom coordinate does not change after scrolling. Run across all four themes.
 - Preserve the existing RadioTransportDeck actions, callbacks, APS start/stop flow, seek/tuning behavior, saved-station persistence, station telemetry and USB/Bluetooth/CAN/MCU/steering integrations. Compose geometry tests do not prove physical API 25 head-unit appearance or touch feel.
 - PR #173 passed the full `:app:testDebugUnitTest`, Android Lint, Debug APK build, APK verification and artifact upload on exact head `5b89c4f4a4872f263077907c4b49f0de40993024` in Build Android APK run #1069 (attempt 2): https://github.com/IsmailAabedah/Quick_Cockpit/actions/runs/50549160640. It was squash-merged as `00d71346bb6378dede791061065a0001c4b3289a`.
+
+
+## 2026-12-20 — Bound Robolectric main-looper drains around animated Compose content
+
+- A Compose integration test can appear to hang inside a bounded waitUntil even when its timeout is only five seconds: the predicate itself calls Shadows.shadowOf(Looper.getMainLooper()).idle(), and the call may not return while an animated MainActivity surface is active. The test-task timeout then interrupts the entire Gradle test step rather than reporting the local wait condition.
+- For MainActivity tests that poll ViewModel/DataStore state, dismiss the app screensaver before the first asynchronous wait. Use a bounded idleFor(1, TimeUnit.MILLISECONDS) to process immediate main-looper posts; advance Compose frames explicitly when a frozen Compose clock is required. Keep active screensaver animation coverage in the dedicated ScreensaverThemeIntegrationTest, not mixed into unrelated settings persistence tests.
+- Preserve CI evidence when Gradle is terminated: pipe test output through tee into an artifact path and keep the report-upload step under always(). Lint and APK assembly should retain normal success gating so they do not add several minutes after a failed/timed-out unit-test step. A successful Lint or APK assembly does not override a failed unit-test gate.
+
+
+## 2026-12-20 — Isolate corrected CI from a stale Actions concurrency slot
+
+- A previous workflow run can remain reported as `in_progress` with no recent job-step updates while a newer run for the same pull-request ref remains `pending` in the same concurrency group. In that state, the new source head may be correct but its validation never starts.
+- When evidence shows a stale runner is holding the group, change the workflow concurrency-group version for the recovery run rather than repeatedly polling or extending test timeouts. Keep `cancel-in-progress: true` within the new group so later commits still supersede obsolete runs.
+- Verify the new run's `head_sha` equals the latest PR head and inspect its jobs; a queued or successful run on an older SHA is not validation of the current code.
+
+## 2026-12-20 — Use a fully opaque screensaver backdrop with a quiet text-safe center
+
+- A screensaver is a full-screen replacement surface, not a transparent tint over the launcher. Its base background must be fully opaque before any decorative artwork is drawn; translucent decorative strokes are acceptable only when they composite over that opaque base and cannot reveal the page underneath.
+- Keep the central clock/date field low-luminance and visually quiet. Put metallic contours, diagonal rails and texture near the edges rather than behind the primary text.
+- Keep information panels and chips on opaque dark surfaces when the background contains artwork. Verify the real background and panel stop alpha values and contrast ratios for bright clock/date text plus each profile accent.
+- Preserve distinct visual identities for all four profiles while keeping every screen-saver background dark enough for readable white information, including Daylight Silver. Do not change the selected theme identity just because the screensaver uses a dark nighttime presentation.
+- Avoid perpetual glow animation when it adds no information; subtle static edge detailing is sufficient and consumes less UI work.

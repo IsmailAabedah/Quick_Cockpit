@@ -9,8 +9,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.captureToImage
@@ -31,8 +31,8 @@ import com.example.model.WeatherState
 import com.example.ui.components.CockpitViewportMetrics
 import com.example.ui.components.LocalCockpitMetrics
 import com.example.ui.screens.ScreensaverOverlay
-import com.example.ui.strings.LocalizedStrings
 import com.example.ui.screens.screensaverBackdropBrush
+import com.example.ui.strings.LocalizedStrings
 import com.example.ui.theme.CockpitDesignProfile
 import com.example.ui.theme.QuickCockpitTheme
 import org.junit.Assert.assertEquals
@@ -91,7 +91,6 @@ class ScreensaverThemeIntegrationTest {
         waitForTagPresence(tag, expected = true)
         composeTestRule.onNodeWithTag(tag, useUnmergedTree = true).assertIsDisplayed()
     }
-
 
     @Test
     fun screensaverBackdropKeepsTheCenterTranslucent() {
@@ -198,6 +197,8 @@ class ScreensaverThemeIntegrationTest {
 
                 composeTestRule.onNodeWithTag("screensaver_overlay").assertIsDisplayed()
                 assertTagDisplayed("screensaver_brand_icon")
+                assertTagDisplayed("screensaver_clock")
+                assertTagDisplayed("screensaver_date")
 
                 when (style) {
                     ScreensaverStyle.MINIMAL -> {

@@ -320,7 +320,8 @@ private fun ScreensaverHeader(
                     .size(31.dp)
                     .clip(ScreensaverChipShape)
                     .background(accent.copy(alpha = 0.15f))
-                    .border(1.dp, accent.copy(alpha = 0.42f), ScreensaverChipShape),
+                    .border(1.dp, accent.copy(alpha = 0.42f), ScreensaverChipShape)
+                    .testTag("screensaver_brand_icon"),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(

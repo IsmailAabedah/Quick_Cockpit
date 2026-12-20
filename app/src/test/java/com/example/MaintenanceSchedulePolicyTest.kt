@@ -84,10 +84,92 @@ class MaintenanceSchedulePolicyTest {
 
         val status = MaintenanceSchedulePolicy.evaluate(item, currentOdoKm = null, nowMs = 0L)
 
+        assertFalse(status.hasConfiguredSchedule)
         assertFalse(status.hasKnownSchedule)
         assertFalse(status.isDueSoon)
         assertFalse(status.isOverdue)
     }
+
+    @Test
+    fun configuredIntervalsWithoutServiceBaselineWaitForActualServiceRecord() {
+        val item = MaintenanceEntity(
+            sortOrder = 1,
+            titleKey = "maint_engine_oil_replace",
+            intervalKm = 5_000,
+            intervalDays = 180,
+            lastServiceOdoKm = null,
+            lastServiceDateMs = null
+        )
+
+        val status = MaintenanceSchedulePolicy.evaluate(item, currentOdoKm = 45_000.0, nowMs = 1_000L)
+
+        assertTrue(status.hasConfiguredSchedule)
+        assertFalse(status.hasKnownSchedule)
+        assertTrue(status.awaitingServiceRecord)
+        assertFalse(status.awaitingServiceDate)
+        assertFalse(status.awaitingServiceOdometer)
+        assertFalse(status.awaitingCurrentOdometer)
+    }
+
+    @Test
+    fun mileageIntervalWithRecordedDateButNoServiceOdometerRequestsThatReading() {
+        val item = MaintenanceEntity(
+            sortOrder = 1,
+            titleKey = "maint_engine_oil_replace",
+            intervalKm = 5_000,
+            intervalDays = null,
+            lastServiceOdoKm = null,
+            lastServiceDateMs = 2_000L
+        )
+
+        val status = MaintenanceSchedulePolicy.evaluate(item, currentOdoKm = 45_000.0, nowMs = 2_000L)
+
+        assertTrue(status.hasConfiguredSchedule)
+        assertFalse(status.hasKnownSchedule)
+        assertFalse(status.awaitingServiceRecord)
+        assertTrue(status.awaitingServiceOdometer)
+        assertFalse(status.awaitingCurrentOdometer)
+    }
+
+    @Test
+    fun calendarIntervalWithMileageSnapshotButNoServiceDateRequestsTheDate() {
+        val item = MaintenanceEntity(
+            sortOrder = 1,
+            titleKey = "maint_engine_oil_replace",
+            intervalKm = null,
+            intervalDays = 180,
+            lastServiceOdoKm = 40_000.0,
+            lastServiceDateMs = null
+        )
+
+        val status = MaintenanceSchedulePolicy.evaluate(item, currentOdoKm = null, nowMs = 2_000L)
+
+        assertTrue(status.hasConfiguredSchedule)
+        assertFalse(status.hasKnownSchedule)
+        assertTrue(status.awaitingServiceDate)
+        assertFalse(status.awaitingServiceRecord)
+    }
+
+    @Test
+    fun mileageIntervalWithServiceOdometerButNoFreshVehicleReadingWaitsForCurrentOdometer() {
+        val item = MaintenanceEntity(
+            sortOrder = 1,
+            titleKey = "maint_engine_oil_replace",
+            intervalKm = 5_000,
+            intervalDays = null,
+            lastServiceOdoKm = 40_000.0,
+            lastServiceDateMs = 2_000L
+        )
+
+        val status = MaintenanceSchedulePolicy.evaluate(item, currentOdoKm = null, nowMs = 2_000L)
+
+        assertTrue(status.hasConfiguredSchedule)
+        assertFalse(status.hasKnownSchedule)
+        assertFalse(status.awaitingServiceRecord)
+        assertFalse(status.awaitingServiceOdometer)
+        assertTrue(status.awaitingCurrentOdometer)
+    }
+
     @Test
     fun selectedOdometerPreferenceIsRespected() {
         val now = 50_000L

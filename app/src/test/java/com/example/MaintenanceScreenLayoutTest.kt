@@ -12,6 +12,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsFocused
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.getBoundsInRoot
@@ -94,6 +97,54 @@ class MaintenanceScreenLayoutTest {
             "Kilometer and day fields must not overlap",
             kmBounds.right <= daysBounds.left || daysBounds.right <= kmBounds.left
         )
+    }
+
+    @Test
+    fun maintenanceScheduleShowsPendingBaselineAndRequiresExplicitClearConfirmation() {
+        openMaintenanceTab()
+
+        composeTestRule.onNodeWithTag("maintenance_content_list")
+            .performScrollToNode(hasTestTag("maintenance_edit_1"))
+        composeTestRule.onNodeWithTag("maintenance_edit_1").performClick()
+        composeTestRule.waitForIdle()
+
+        composeTestRule.onNodeWithTag("maintenance_edit_interval_km")
+            .performTextInput("5000")
+        composeTestRule.onNodeWithText("حفظ").performClick()
+
+        composeTestRule.waitUntil(timeoutMillis = 10_000L) {
+            composeTestRule.onAllNodesWithText("سجّل الصيانة").fetchSemanticsNodes().isNotEmpty()
+        }
+        composeTestRule.onNodeWithText("سجّل الصيانة").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("maintenance_status_1").assertIsDisplayed()
+
+        composeTestRule.onNodeWithTag("maintenance_content_list")
+            .performScrollToNode(hasTestTag("maintenance_edit_1"))
+        composeTestRule.onNodeWithTag("maintenance_edit_1").performClick()
+        composeTestRule.waitForIdle()
+
+        composeTestRule.onNodeWithTag("maintenance_edit_interval_km").performTextClearance()
+        composeTestRule.onNodeWithText("حفظ").assertIsNotEnabled()
+        val dialogBounds = composeTestRule.onNodeWithTag("maintenance_form_dialog")
+            .assertIsDisplayed()
+            .getBoundsInRoot()
+        val clearAction = composeTestRule.onNodeWithTag("maintenance_edit_clear_schedule")
+            .performScrollTo()
+            .assertIsDisplayed()
+        val clearBounds = clearAction.getBoundsInRoot()
+        assertTrue(
+            "Clear action must remain inside the compact maintenance form width",
+            clearBounds.left >= dialogBounds.left && clearBounds.right <= dialogBounds.right
+        )
+        clearAction.performClick()
+        composeTestRule.onNodeWithTag("maintenance_edit_clear_warning").performScrollTo().assertIsDisplayed()
+        composeTestRule.onNodeWithTag("maintenance_edit_clear_confirm").performScrollTo().performClick()
+
+        composeTestRule.waitUntil(timeoutMillis = 10_000L) {
+            composeTestRule.onAllNodesWithText("غير مضبوط").fetchSemanticsNodes().isNotEmpty()
+        }
+        composeTestRule.onNodeWithText("غير مضبوط").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("maintenance_status_1").assertIsDisplayed()
     }
 
     @Test

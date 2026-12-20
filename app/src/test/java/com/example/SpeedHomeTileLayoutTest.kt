@@ -13,8 +13,11 @@ import androidx.compose.ui.unit.dp
 import com.example.model.AppLanguage
 import com.example.model.DashboardLayoutType
 import com.example.model.GaugeStyle
+import com.example.model.GearPosition
 import com.example.model.LauncherSettings
 import com.example.model.SpeedSource
+import com.example.model.SignalStatus
+import com.example.model.SignalValue
 import com.example.model.ThemePalette
 import com.example.model.VehicleState
 import com.example.ui.components.CockpitViewportMetrics
@@ -56,7 +59,9 @@ class SpeedHomeTileLayoutTest {
         language: AppLanguage,
         widthDp: Float = 240f,
         heightDp: Float = 180f,
-        gaugeStyle: GaugeStyle = GaugeStyle.CIRCULAR
+        gaugeStyle: GaugeStyle = GaugeStyle.CIRCULAR,
+        gearPosition: GearPosition? = null,
+        sportStep: Int? = null
     ) {
         val settings = LauncherSettings(
             language = language,
@@ -74,7 +79,13 @@ class SpeedHomeTileLayoutTest {
                 ) {
                     Box(modifier = Modifier.size(width = widthDp.dp, height = heightDp.dp)) {
                         SpeedHomeTile(
-                            vehicle = VehicleState(speedSource = SpeedSource.CAN),
+                            vehicle = VehicleState(
+                                speedSource = SpeedSource.CAN,
+                                gear = gearPosition?.let {
+                                    SignalValue(value = it, status = SignalStatus.LIVE)
+                                } ?: SignalValue(status = SignalStatus.UNKNOWN),
+                                sportStep = sportStep
+                            ),
                             settings = settings,
                             unitLabel = "كم/س",
                             strings = LocalizedStrings.get(language),
@@ -98,6 +109,49 @@ class SpeedHomeTileLayoutTest {
         useUnmergedTree = true
     ).fetchSemanticsNodes().isNotEmpty()
 
+    private fun assertBalancedGearStrip(includeUnknown: Boolean = true) {
+        val density = composeTestRule.density.density
+        val surface = bounds("dashboard_speed_gear_surface")
+        val row = bounds("gear_selector_strip")
+        val gearTags = listOf(
+            "gear_selector_item_P",
+            "gear_selector_item_R",
+            "gear_selector_item_N",
+            "gear_selector_item_D",
+            "gear_selector_item_S"
+        )
+        val itemTags = if (includeUnknown) gearTags + "gear_selector_item_UNKNOWN" else gearTags
+        val items = itemTags.map(::bounds)
+        val sortedItems = items.sortedBy { it.left }
+        val widths = sortedItems.map { it.width }
+        val gaps = sortedItems.zipWithNext { left, right -> right.left - left.right }
+
+        assertTrue(
+            "The gearbox surface must preserve its 32dp height; surface=$surface",
+            abs(surface.height - 32f * density) <= 1.5f
+        )
+        assertTrue(
+            "The gearbox row must be centred vertically inside its fixed surface; row=$row surface=$surface",
+            abs(row.center.y - surface.center.y) <= 1f
+        )
+        assertTrue(
+            "All five gear letters and the unavailable marker must have equal-width cells; widths=$widths",
+            widths.maxOrNull()!! - widths.minOrNull()!! <= 1.5f
+        )
+        assertTrue(
+            "The spacing between adjacent gear cells must be uniform; gaps=$gaps",
+            gaps.maxOrNull()!! - gaps.minOrNull()!! <= 1.5f && gaps.all { it >= 3f * density }
+        )
+        assertTrue(
+            "Every gear cell must share the same vertical centre; items=$items row=$row",
+            items.all { abs(it.center.y - row.center.y) <= 1f }
+        )
+        val labels = if (includeUnknown) listOf("P", "R", "N", "D", "S", "UNKNOWN") else listOf("P", "R", "N", "D", "S")
+        labels.forEach { gear ->
+            assertTrue("The gear label for $gear must remain present.", hasTag("gear_selector_label_$gear"))
+        }
+    }
+
     @Test
     fun circularGaugeUsesMeasuredHeaderTopAndClearCentreLaneAcrossThemesAndLanguages() {
         palettes.forEach { palette ->
@@ -111,6 +165,8 @@ class SpeedHomeTileLayoutTest {
                 val gauge = bounds("dashboard_speed_gauge")
                 val gearSurface = bounds("dashboard_speed_gear_surface")
                 val dial = bounds("circular_speedometer_dial_canvas")
+                val expectedClearancePx = 4f * composeTestRule.density.density
+                assertBalancedGearStrip()
 
                 assertTrue(
                     "A sufficiently wide tile must use the empty measured centre lane.",
@@ -120,11 +176,11 @@ class SpeedHomeTileLayoutTest {
                 assertTrue(
                     "The viewport must begin at the header row top and end at the gearbox top.",
                     abs(gauge.top - content.top) <= 1.5f &&
-                        abs(gauge.bottom - gearSurface.top) <= 1.5f
+                        abs(gauge.bottom - (gearSurface.top - expectedClearancePx)) <= 1.5f
                 )
                 assertTrue(
                     "The dial must be centred between content top and gearbox top.",
-                    abs(dial.center.y - (content.top + gearSurface.top) / 2f) <= 1.5f
+                    abs(dial.center.y - (content.top + gearSurface.top - expectedClearancePx) / 2f) <= 1.5f
                 )
 
                 val dialDiameter = minOf(dial.width, dial.height)
@@ -154,7 +210,8 @@ class SpeedHomeTileLayoutTest {
                 )
                 assertTrue(
                     "The circle must remain above the gearbox surface.",
-                    dialTop >= content.top - 1f && dialBottom <= gearSurface.top + 1f
+                    dialTop >= content.top - 1f &&
+                        dialBottom <= gearSurface.top - expectedClearancePx + 1f
                 )
             }
         }
@@ -173,6 +230,8 @@ class SpeedHomeTileLayoutTest {
         val badge = bounds("dashboard_speed_header_badge")
         val gauge = bounds("dashboard_speed_gauge")
         val gearSurface = bounds("dashboard_speed_gear_surface")
+        val expectedClearancePx = 4f * composeTestRule.density.density
+        assertBalancedGearStrip()
         assertTrue(
             "A narrow tile must stack the dial rather than overlap the side labels.",
             hasTag("dashboard_speed_gauge_stacked_region") &&
@@ -181,7 +240,7 @@ class SpeedHomeTileLayoutTest {
         assertTrue(
             "The stacked dial must start after both header items and finish before the gearbox.",
             gauge.top >= maxOf(title.bottom, badge.bottom) - 1f &&
-                gauge.bottom <= gearSurface.top + 1f &&
+                gauge.bottom <= gearSurface.top - expectedClearancePx + 1f &&
                 gearSurface.height >= 24f
         )
     }
@@ -201,11 +260,13 @@ class SpeedHomeTileLayoutTest {
         val gauge = bounds("dashboard_speed_gauge")
         val gear = bounds("dashboard_speed_gear_surface")
         val dial = bounds("circular_speedometer_dial_canvas")
+        val expectedClearancePx = 4f * composeTestRule.density.density
+        assertBalancedGearStrip()
         assertTrue(
             "The compressed viewport must use its live measured constraints.",
             abs(gauge.top - content.top) <= 1.5f &&
-                abs(gauge.bottom - gear.top) <= 1.5f &&
-                abs(dial.center.y - (content.top + gear.top) / 2f) <= 1.5f
+                abs(gauge.bottom - (gear.top - expectedClearancePx)) <= 1.5f &&
+                abs(dial.center.y - (content.top + gear.top - expectedClearancePx) / 2f) <= 1.5f
         )
         assertTrue(
             "Compressed header elements and gearbox must stay separated and contained.",
@@ -234,6 +295,9 @@ class SpeedHomeTileLayoutTest {
                 val header = bounds("dashboard_speed_section_header")
                 val gauge = bounds("dashboard_speed_gauge")
                 val gear = bounds("gear_selector_strip")
+                val gearSurface = bounds("dashboard_speed_gear_surface")
+                val expectedClearancePx = 4f * composeTestRule.density.density
+                assertBalancedGearStrip()
                 assertTrue(
                     "Non-circular styles must not use the circular measured layout.",
                     !hasTag("dashboard_speed_content_region") &&
@@ -244,9 +308,32 @@ class SpeedHomeTileLayoutTest {
                     "The original header → gauge → gearbox order must remain intact.",
                     header.top >= tile.top - 1f &&
                         gauge.top >= header.bottom - 1f &&
-                        gauge.bottom <= gear.top + 1f &&
+                        gauge.bottom <= gearSurface.top - expectedClearancePx + 1f &&
+                        abs(gear.center.y - gearSurface.center.y) <= 1f &&
                         gear.bottom <= tile.bottom + 1f
                 )
+            }
+        }
+    }
+
+    @Test
+    fun selectedFiveGearStatesStayBalancedAcrossAllStylesAndThemes() {
+        val styles = listOf(
+            GaugeStyle.CIRCULAR,
+            GaugeStyle.SEGMENTED,
+            GaugeStyle.DIGITAL,
+            GaugeStyle.MINIMALIST
+        )
+        palettes.forEach { palette ->
+            styles.forEach { style ->
+                renderTile(
+                    palette = palette,
+                    language = AppLanguage.AR,
+                    gaugeStyle = style,
+                    gearPosition = GearPosition.S,
+                    sportStep = 3
+                )
+                assertBalancedGearStrip(includeUnknown = false)
             }
         }
     }

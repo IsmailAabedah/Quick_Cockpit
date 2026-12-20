@@ -376,9 +376,6 @@ internal fun BackupFileBrowserContent(
                     overflow = TextOverflow.Ellipsis
                 )
             }
-            IconButton(onClick = onBack, enabled = !operationBusy, modifier = Modifier.size(38.dp)) {
-                Icon(Icons.Filled.ArrowBack, contentDescription = browserText(language, "العودة", "Back", "بازگشت"))
-            }
         }
 
         LazyColumn(

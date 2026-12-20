@@ -318,20 +318,25 @@ class CockpitUiRedesignTest {
         val visibleDialTop = dialCanvasBounds.center.y - dialDiameter / 2f
         val visibleDialBottom = dialCanvasBounds.center.y + dialDiameter / 2f
         val density = composeTestRule.activity.resources.displayMetrics.density
-        val expectedDialCenterY = (speedContentBounds.top + speedGearSurfaceBounds.top) / 2f
+        val expectedGearClearancePx = 4f * density
+        val expectedDialCenterY = (
+            speedContentBounds.top + speedGearSurfaceBounds.top - expectedGearClearancePx
+        ) / 2f
 
         assertTrue(
-            "Circular gauge viewport must begin at the header-row top and stop at the gearbox surface top; " +
+            "Circular gauge viewport must begin at the header-row top and stop 4dp above the gearbox; " +
                 "gauge=$speedGaugeBounds content=$speedContentBounds gearSurface=$speedGearSurfaceBounds",
             kotlin.math.abs(speedGaugeBounds.top - speedContentBounds.top) <= 1.5f &&
-                kotlin.math.abs(speedGaugeBounds.bottom - speedGearSurfaceBounds.top) <= 1.5f
+                kotlin.math.abs(
+                    speedGaugeBounds.bottom - (speedGearSurfaceBounds.top - expectedGearClearancePx)
+                ) <= 1.5f
         )
         assertTrue(
-            "The dial must be centred from the header-row top to the gearbox surface top; " +
+            "The dial must be centred inside the reduced viewport and keep 4dp gearbox clearance; " +
                 "dial=$dialCanvasBounds content=$speedContentBounds gearSurface=$speedGearSurfaceBounds",
             kotlin.math.abs(dialCanvasBounds.center.y - expectedDialCenterY) <= 1.5f * density &&
                 visibleDialTop >= speedContentBounds.top - 1f &&
-                visibleDialBottom <= speedGearSurfaceBounds.top + 1f
+                visibleDialBottom <= speedGearSurfaceBounds.top - expectedGearClearancePx + 1f
         )
         val dialOverlapsTitle =
             visibleDialLeft < speedTitleBounds.right &&

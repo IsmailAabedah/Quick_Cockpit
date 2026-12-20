@@ -293,6 +293,7 @@ fun SegmentedDigitalSpeedometer(
         Column(
             modifier = Modifier
                 .fillMaxSize()
+                .testTag("speedometer_visual_area")
                 .clip(MaterialTheme.shapes.medium)
                 .background(
                     Brush.verticalGradient(
@@ -378,6 +379,7 @@ fun DigitalHudSpeedometer(
         Column(
             modifier = Modifier
                 .fillMaxSize()
+                .testTag("speedometer_visual_area")
                 .clip(MaterialTheme.shapes.medium)
                 .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.85f))
                 .border(1.dp, primary.copy(alpha = 0.35f), MaterialTheme.shapes.medium)
@@ -446,7 +448,11 @@ fun MinimalistRingSpeedometer(
     BoxWithConstraints(modifier = modifier, contentAlignment = Alignment.Center) {
         val dialDimension = minOf(maxWidth, maxHeight)
         val valueFontSize = (dialDimension.value * 0.27f).coerceIn(23f, 42f).sp
-        Canvas(modifier = Modifier.fillMaxSize().padding(10.dp)) {
+        Box(
+            modifier = Modifier.fillMaxSize().testTag("speedometer_visual_area"),
+            contentAlignment = Alignment.Center
+        ) {
+            Canvas(modifier = Modifier.fillMaxSize().padding(10.dp)) {
             val minDim = size.minDimension
             val center = Offset(size.width / 2f, size.height / 2f)
             val stroke = minDim * 0.04f
@@ -492,6 +498,7 @@ fun MinimalistRingSpeedometer(
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
+        }
     }
 }
 
@@ -501,7 +508,9 @@ fun GearSelectorStrip(
     sportStep: Int?,
     numeralStyle: NumeralStyle,
     modifier: Modifier = Modifier,
-    compact: Boolean = false
+    compact: Boolean = false,
+    boldLabels: Boolean = false,
+    fillHeight: Boolean = false
 ) {
     val semantic = LocalCockpitSemanticColors.current
     val items = listOf(GearPosition.P, GearPosition.R, GearPosition.N, GearPosition.D, GearPosition.S)
@@ -510,7 +519,8 @@ fun GearSelectorStrip(
         contentPadding = if (compact) 4.dp else 7.dp
     ) {
     Row(
-        modifier = Modifier.fillMaxWidth().testTag("gear_selector_strip"),
+        modifier = (if (fillHeight) Modifier.fillMaxSize() else Modifier.fillMaxWidth())
+            .testTag("gear_selector_strip"),
         horizontalArrangement = Arrangement.spacedBy(if (compact) 4.dp else 6.dp, Alignment.CenterHorizontally),
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -538,6 +548,8 @@ fun GearSelectorStrip(
             Box(
                 modifier = Modifier
                     .weight(1f)
+                    .then(if (fillHeight) Modifier.fillMaxHeight() else Modifier)
+                    .testTag("gear_selector_item_" + g.name)
                     .clip(MaterialTheme.shapes.small)
                     .background(bg)
                     .padding(horizontal = 2.dp, vertical = if (compact) 2.dp else 4.dp),
@@ -545,11 +557,17 @@ fun GearSelectorStrip(
             ) {
                 Text(
                     text = label,
+                    modifier = Modifier.testTag("gear_selector_label_" + g.name),
                     style = MaterialTheme.typography.labelLarge,
-                    fontSize = if (compact) 10.sp else 11.sp,
+                    fontSize = when {
+                        boldLabels && compact -> 11.sp
+                        boldLabels -> 12.sp
+                        compact -> 10.sp
+                        else -> 11.sp
+                    },
                     maxLines = 1,
                     softWrap = false,
-                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                    fontWeight = if (boldLabels || selected) FontWeight.Bold else FontWeight.Medium,
                     color = fg
                 )
             }
@@ -558,6 +576,8 @@ fun GearSelectorStrip(
             Box(
                 modifier = Modifier
                     .weight(1f)
+                    .then(if (fillHeight) Modifier.fillMaxHeight() else Modifier)
+                    .testTag("gear_selector_item_UNKNOWN")
                     .clip(MaterialTheme.shapes.small)
                     .background(semantic.warning.copy(alpha = 0.18f))
                     .padding(vertical = if (compact) 2.dp else 4.dp),
@@ -565,8 +585,15 @@ fun GearSelectorStrip(
             ) {
                 Text(
                     text = "?",
+                    modifier = Modifier.testTag("gear_selector_label_UNKNOWN"),
                     style = MaterialTheme.typography.labelLarge,
-                    fontSize = if (compact) 10.sp else 11.sp,
+                    fontSize = when {
+                        boldLabels && compact -> 11.sp
+                        boldLabels -> 12.sp
+                        compact -> 10.sp
+                        else -> 11.sp
+                    },
+                    fontWeight = if (boldLabels) FontWeight.Bold else FontWeight.Medium,
                     color = semantic.warning
                 )
             }

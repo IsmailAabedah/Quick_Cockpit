@@ -624,16 +624,25 @@ internal fun SpeedHomeTile(
                         .weight(1f)
                         .fillMaxWidth()
                         .touchFeedbackClickable { onNavigate(CockpitRoute.VEHICLE_DETAILS) }
-                        .padding(top = 4.dp)
+                        .padding(top = 2.dp, bottom = 6.dp)
                         .testTag("dashboard_speed_gauge")
                 )
-                GearSelectorStrip(
-                    gear = vehicle.gear.value ?: GearPosition.UNKNOWN,
-                    sportStep = vehicle.sportStep,
-                    numeralStyle = settings.numeralStyle,
-                    modifier = Modifier.fillMaxWidth(),
-                    compact = true
-                )
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(32.dp)
+                        .testTag("dashboard_speed_gear_surface")
+                ) {
+                    GearSelectorStrip(
+                        gear = vehicle.gear.value ?: GearPosition.UNKNOWN,
+                        sportStep = vehicle.sportStep,
+                        numeralStyle = settings.numeralStyle,
+                        modifier = Modifier.fillMaxSize(),
+                        compact = true,
+                        boldLabels = true,
+                        fillHeight = true
+                    )
+                }
             }
         } else {
             /*
@@ -690,7 +699,9 @@ internal fun SpeedHomeTile(
                             sportStep = vehicle.sportStep,
                             numeralStyle = settings.numeralStyle,
                             modifier = Modifier.fillMaxSize(),
-                            compact = true
+                            compact = true,
+                            boldLabels = true,
+                            fillHeight = true
                         )
                     }
                 }.first().measure(
@@ -698,6 +709,11 @@ internal fun SpeedHomeTile(
                 )
 
                 val gearTop = (contentHeight - gearSurface.height).coerceAtLeast(0)
+                val gaugeGearClearancePx = minOf(
+                    4.dp.roundToPx(),
+                    (gearTop - headerHeight).coerceAtLeast(0)
+                )
+                val gaugeBottom = (gearTop - gaugeGearClearancePx).coerceAtLeast(0)
                 val overlayGaugeWidth = calculateSpeedGaugeOverlayWidthPx(
                     availableWidthPx = contentWidth,
                     leadingHeaderWidthPx = titlePlaceable.width,
@@ -715,7 +731,7 @@ internal fun SpeedHomeTile(
                 }
                 val fallbackGap = minOf(
                     fallbackGapRequested,
-                    ((gearTop - headerHeight).coerceAtLeast(0)) / 2
+                    ((gaugeBottom - headerHeight).coerceAtLeast(0)) / 2
                 )
                 val gaugeWidth = overlayGaugeWidth ?: contentWidth
 
@@ -723,9 +739,9 @@ internal fun SpeedHomeTile(
                 // inside the content inset. The circle never reaches the card edge.
                 val gaugeTop = if (useHeaderCenterLane) 0 else headerHeight + fallbackGap
                 val gaugeHeight = if (useHeaderCenterLane) {
-                    gearTop
+                    gaugeBottom
                 } else {
-                    (gearTop - headerHeight - fallbackGap * 2).coerceAtLeast(0)
+                    (gaugeBottom - headerHeight - fallbackGap * 2).coerceAtLeast(0)
                 }
                 val gauge = subcompose(SpeedHomeTileSlot.Gauge) {
                     Box(

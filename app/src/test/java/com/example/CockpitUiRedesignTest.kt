@@ -818,7 +818,7 @@ class CockpitUiRedesignTest {
             .assertTextContains("غير متاح")
         composeTestRule.onNodeWithTag("vehicle_seatbelt_summary")
             .assertIsDisplayed()
-            .assertTextContains("غير متاح")
+            .assertTextContains("حزام الأمان: غير متاح")
         composeTestRule.onNodeWithTag("hood_preview_toggle").assertIsDisplayed()
         composeTestRule.onNodeWithTag("vehicle_factory_settings_button").assertIsDisplayed()
         composeTestRule.onAllNodesWithTag("reset_camera_btn").assertCountEquals(0)

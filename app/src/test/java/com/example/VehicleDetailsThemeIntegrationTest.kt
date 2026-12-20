@@ -9,6 +9,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onAllNodesWithTag
@@ -46,6 +47,80 @@ class VehicleDetailsThemeIntegrationTest {
 
     @get:Rule
     val composeTestRule = createAndroidComposeRule<MainActivity>()
+
+    @Test
+    fun vehicleDetailsSeatbeltSummaryNamesTheBeltForBothStatesInEveryLanguage() {
+        val languages = listOf(AppLanguage.AR, AppLanguage.EN, AppLanguage.FA)
+
+        languages.forEach { language ->
+            val strings = LocalizedStrings.get(language)
+            val vehicleState = mutableStateOf(
+                VehicleState(
+                    driverSeatbelt = SignalValue(
+                        value = SeatbeltState.BUCKLED,
+                        status = SignalStatus.LIVE,
+                        updatedAtMs = 100L
+                    )
+                )
+            )
+            val settings = LauncherSettings(language = language)
+
+            composeTestRule.activity.setContent {
+                QuickCockpitTheme(settings = settings) {
+                    CompositionLocalProvider(
+                        LocalCockpitMetrics provides CockpitViewportMetrics(widthDp = 634f, heightDp = 400f)
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(width = 634.dp, height = 400.dp)
+                                .testTag("vehicle_details_seatbelt_test_viewport")
+                        ) {
+                            VehicleDetailsScreen(
+                                vehicleState = vehicleState.value,
+                                settings = settings,
+                                strings = strings,
+                                onOpenFactoryCarSettings = {},
+                                modifier = Modifier.fillMaxSize()
+                            )
+                        }
+                    }
+                }
+            }
+
+            composeTestRule.waitForIdle()
+            composeTestRule.onNodeWithTag("vehicle_seatbelt_summary")
+                .assertIsDisplayed()
+                .assertTextContains("${strings.seatbeltTitle}: ${strings.seatbeltBuckled}")
+
+            composeTestRule.runOnIdle {
+                vehicleState.value = vehicleState.value.copy(
+                    driverSeatbelt = SignalValue(
+                        value = SeatbeltState.UNBUCKLED,
+                        status = SignalStatus.LIVE,
+                        updatedAtMs = 200L
+                    )
+                )
+            }
+            composeTestRule.waitForIdle()
+            composeTestRule.onNodeWithTag("vehicle_seatbelt_summary")
+                .assertIsDisplayed()
+                .assertTextContains("${strings.seatbeltTitle}: ${strings.seatbeltUnbuckled}")
+
+            composeTestRule.runOnIdle {
+                vehicleState.value = vehicleState.value.copy(
+                    driverSeatbelt = SignalValue(
+                        value = SeatbeltState.UNKNOWN,
+                        status = SignalStatus.UNAVAILABLE,
+                        updatedAtMs = 300L
+                    )
+                )
+            }
+            composeTestRule.waitForIdle()
+            composeTestRule.onNodeWithTag("vehicle_seatbelt_summary")
+                .assertIsDisplayed()
+                .assertTextContains("${strings.seatbeltTitle}: ${strings.unavailable}")
+        }
+    }
 
     @Test
     fun vehicleDetailsSurfacesRenderAcrossAllFourThemesWithoutChangingLiveStatusPresentation() {

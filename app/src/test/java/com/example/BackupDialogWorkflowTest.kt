@@ -43,6 +43,8 @@ class BackupDialogWorkflowTest {
     @get:Rule
     val composeTestRule = createAndroidComposeRule<ComponentActivity>()
 
+    // Exercise the same in-window modal host used by MainActivity: the browser, save progress,
+    // and final result must remain stages of one modal instead of stacking Android Dialog windows.
     @Test
     fun directFileSaveKeepsOneDialogOpenThroughProgressAndResult() {
         val backupState = mutableStateOf(

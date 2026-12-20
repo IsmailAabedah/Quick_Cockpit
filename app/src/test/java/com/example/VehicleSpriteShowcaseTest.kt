@@ -364,7 +364,7 @@ class VehicleSpriteShowcaseTest {
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("vehicle_sprite_viewport").assertIsDisplayed()
         composeRule.onNodeWithTag("hood_preview_toggle").assertIsDisplayed().performClick()
-        composeRule.onNodeWithTag("reset_camera_btn").assertIsDisplayed().performClick()
+        composeRule.onNodeWithTag("vehicle_factory_settings_button").assertIsDisplayed()
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("vehicle_sprite_viewport").assertIsDisplayed()
         composeRule.onNodeWithTag("vehicle_canvas_fallback").assertDoesNotExist()

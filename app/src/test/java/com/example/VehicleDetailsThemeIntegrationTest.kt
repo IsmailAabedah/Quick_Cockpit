@@ -11,6 +11,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.unit.dp
@@ -32,6 +33,7 @@ import com.example.ui.components.LocalCockpitMetrics
 import com.example.ui.screens.VehicleDetailsScreen
 import com.example.ui.strings.LocalizedStrings
 import com.example.ui.theme.QuickCockpitTheme
+import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -145,7 +147,23 @@ class VehicleDetailsThemeIntegrationTest {
             composeTestRule.onNodeWithTag("vehicle_doors_summary").assertIsDisplayed()
             composeTestRule.onNodeWithTag("vehicle_seatbelt_summary").assertIsDisplayed()
             composeTestRule.onNodeWithTag("hood_preview_toggle").assertIsDisplayed().performClick()
-            composeTestRule.onNodeWithTag("reset_camera_btn").assertIsDisplayed().performClick()
+            composeTestRule.onNodeWithTag("vehicle_factory_settings_button").assertIsDisplayed()
+            assertEquals(
+                "Removed camera reset action must not be present",
+                0,
+                composeTestRule.onAllNodesWithTag("reset_camera_btn").fetchSemanticsNodes().size
+            )
+            // Measure rendered bounds so a wrap-content chip cannot silently become narrower.
+            val hoodActionWidth = composeTestRule.onNodeWithTag("hood_preview_toggle")
+                .fetchSemanticsNode().boundsInRoot.width
+            val factorySettingsWidth = composeTestRule.onNodeWithTag("vehicle_factory_settings_button")
+                .fetchSemanticsNode().boundsInRoot.width
+            assertEquals(
+                "Vehicle showroom actions should split the available row width equally in $palette",
+                hoodActionWidth,
+                factorySettingsWidth,
+                1f
+            )
 
             composeTestRule.runOnIdle {
                 notificationTarget.value = NotificationNavigationTarget(

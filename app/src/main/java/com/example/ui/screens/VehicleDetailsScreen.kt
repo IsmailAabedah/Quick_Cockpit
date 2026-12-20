@@ -1,7 +1,5 @@
 package com.example.ui.screens
 
-import com.example.ui.touch.rememberTouchFeedbackInteractionSource
-
 import com.example.ui.components.CockpitMetricSurface
 
 import androidx.compose.foundation.background
@@ -17,20 +15,14 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Refresh
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -68,7 +60,6 @@ import com.example.ui.components.LocalCockpitMetrics
 import com.example.ui.components.QuickSpriteVehicleViewport
 import com.example.ui.strings.CockpitStrings
 import com.example.ui.theme.DigitalSpeedFontFamily
-import com.example.ui.theme.LocalCockpitDesignTokens
 import com.example.ui.theme.LocalCockpitSemanticColors
 import com.example.ui.theme.NumeralFormatter
 
@@ -91,7 +82,6 @@ fun VehicleDetailsScreen(
         (context.applicationContext as? QuickCockpitApplication)?.diagnostics
     }
     var hoodPreviewOpen by remember { mutableStateOf(false) }
-    var resetCameraToken by remember { mutableIntStateOf(0) }
     val notificationListState = rememberLazyListState()
     var focusedNotificationTarget by remember { mutableStateOf<NotificationNavigationTarget?>(null) }
     val notificationFocusKey = focusedNotificationTarget?.entityId
@@ -151,7 +141,6 @@ fun VehicleDetailsScreen(
                     vehicleState = vehicleState,
                     animationIntensity = settings.animationIntensity,
                     hoodPreviewOpen = hoodPreviewOpen,
-                    resetCameraToken = resetCameraToken,
                     language = lang,
                     diagnostics = diagnostics,
                     showHudOverlay = true,
@@ -236,9 +225,8 @@ fun VehicleDetailsScreen(
                     )
                 }
 
-                // Controls: Hood Preview & Reset Camera + Factory Car Settings
+                // Equal-width, equal-height actions: Hood Preview and Factory Car Settings.
                 val controlHeight = if (compact) 38.dp else 40.dp
-                val controlShape = androidx.compose.foundation.shape.RoundedCornerShape(LocalCockpitDesignTokens.current.controlCornerRadius)
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -254,30 +242,11 @@ fun VehicleDetailsScreen(
                         onClick = { hoodPreviewOpen = !hoodPreviewOpen },
                         compact = compact,
                         labelStyle = MaterialTheme.typography.labelMedium,
-                        modifier = Modifier.height(controlHeight).testTag("hood_preview_toggle")
+                        modifier = Modifier.weight(1f).height(controlHeight).testTag("hood_preview_toggle")
                     )
-                    IconButton(
-                        onClick = { resetCameraToken++ },
-                        modifier = Modifier
-                            .size(controlHeight)
-                            .clip(controlShape)
-                            .background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.90f))
-                            .border(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.60f), controlShape)
-                            .testTag("reset_camera_btn"),
-                    interactionSource = rememberTouchFeedbackInteractionSource()) {
-                        Icon(
-                            imageVector = Icons.Rounded.Refresh,
-                            tint = MaterialTheme.colorScheme.onSurface,
-                            contentDescription = when (lang) {
-                                AppLanguage.AR -> "إعادة زاوية الكاميرا"
-                                AppLanguage.EN -> "Reset Camera View"
-                                AppLanguage.FA -> "بازنشانی زاویه دوربین"
-                            }
-                        )
-                    }
                     CockpitSecondaryButton(
                         onClick = onOpenFactoryCarSettings,
-                        modifier = Modifier.weight(1f).height(controlHeight),
+                        modifier = Modifier.weight(1f).height(controlHeight).testTag("vehicle_factory_settings_button"),
                         contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)
                     ) {
                         Text(strings.carSettingsLabel, style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)

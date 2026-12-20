@@ -392,3 +392,11 @@ This file records verified implementation lessons that should shape future maint
 - Compose's packed sRGB Color representation quantizes alpha to 8-bit channel values. For example, copy(alpha = 0.28f) reads back as 71 / 255 = 0.2784314, not the original input float.
 - A regression assertion using 0.001f tolerance therefore produced a false failure even though the production glow clamp remained correct and translucent. When testing packed Compose color channels, account for at least one channel step (1f / 255f) or compare against the quantized expected value.
 - Keep the production alpha bounds (0.08f..0.28f) as the invariant; do not change them to make a test with an overly strict float tolerance pass.
+
+## 2026-12-20 — Use a fully opaque screensaver backdrop with a quiet text-safe center
+
+- A screensaver is a full-screen replacement surface, not a transparent tint over the launcher. Its base background must be fully opaque before any decorative artwork is drawn; translucent decorative strokes are acceptable only when they composite over that opaque base and cannot reveal the page underneath.
+- Keep the central clock/date field low-luminance and visually quiet. Put metallic contours, diagonal rails and texture near the edges rather than behind the primary text.
+- Keep information panels and chips on opaque dark surfaces when the background contains artwork. Verify the real background and panel stop alpha values and contrast ratios for bright clock/date text plus each profile accent.
+- Preserve distinct visual identities for all four profiles while keeping every screen-saver background dark enough for readable white information, including Daylight Silver. Do not change the selected theme identity just because the screensaver uses a dark nighttime presentation.
+- Avoid perpetual glow animation when it adds no information; subtle static edge detailing is sufficient and consumes less UI work.

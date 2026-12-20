@@ -28,12 +28,13 @@ import com.example.model.WeatherState
 import com.example.ui.components.CockpitViewportMetrics
 import com.example.ui.components.LocalCockpitMetrics
 import com.example.ui.screens.ScreensaverOverlay
-import com.example.ui.screens.screensaverBackdropColors
+import com.example.ui.screens.screensaverBackdropPalette
 import com.example.ui.strings.LocalizedStrings
 import com.example.ui.theme.CockpitDesignProfile
 import com.example.ui.theme.QuickCockpitTheme
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
+import kotlin.math.pow
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -90,8 +91,7 @@ class ScreensaverThemeIntegrationTest {
     }
 
     @Test
-    fun screensaverBackdropKeepsTheCenterTranslucentAcrossAllThemes() {
-        val accent = Color.White
+    fun screensaverBackdropsAreOpaqueAndKeepBrightTextReadableAcrossAllThemes() {
         val profiles = listOf(
             CockpitDesignProfile.MIDNIGHT_LUXURY,
             CockpitDesignProfile.OBSIDIAN_SPORT,
@@ -99,44 +99,55 @@ class ScreensaverThemeIntegrationTest {
             CockpitDesignProfile.DAYLIGHT_SILVER
         )
 
+        val accents = mutableListOf<Color>()
         profiles.forEach { profile ->
-            val colors = screensaverBackdropColors(
-                profile = profile,
-                accent = accent,
-                glow = 0.16f
-            )
+            val palette = screensaverBackdropPalette(profile)
+            accents += palette.accent
 
-            assertEquals("Expected three radial stops for $profile", 3, colors.size)
-            assertEquals(
-                "The center stop must remain translucent for $profile",
-                0.16f,
-                colors.first().alpha,
-                1f / 255f
+            assertEquals("Expected four background layers for $profile", 4, palette.backgroundStops.size)
+            assertEquals("Expected three opaque panel layers for $profile", 3, palette.panelStops.size)
+            assertTrue(
+                "Every background color must be fully opaque for $profile",
+                palette.backgroundStops.all { it.alpha == 1f }
             )
-            assertEquals("The middle vignette stop stays opaque for $profile", 1f, colors[1].alpha, 0.001f)
-            assertEquals("The outer vignette stop stays opaque for $profile", 1f, colors[2].alpha, 0.001f)
+            assertTrue(
+                "Every information-panel color must be fully opaque for $profile",
+                palette.panelStops.all { it.alpha == 1f }
+            )
+            assertTrue(
+                "The background must stay dark enough for white clock/date text in $profile",
+                palette.backgroundStops.all { contrastRatio(Color.White, it) >= 7f }
+            )
+            assertTrue(
+                "The opaque panels must keep strong white-text contrast in $profile",
+                palette.panelStops.all { contrastRatio(Color.White, it) >= 7f }
+            )
+            assertTrue(
+                "The profile accent must remain readable on its opaque panels in $profile",
+                palette.panelStops.all { contrastRatio(palette.accent, it) >= 4.5f }
+            )
+            assertEquals("The profile accent itself must be opaque for $profile", 1f, palette.accent.alpha, 0f)
         }
 
-        assertEquals(
-            "Glow clamping must not make the center fully opaque",
-            0.28f,
-            screensaverBackdropColors(
-                CockpitDesignProfile.MIDNIGHT_LUXURY,
-                accent,
-                glow = 4f
-            ).first().alpha,
-            1f / 255f
-        )
-        assertEquals(
-            "Glow clamping must preserve a non-zero but translucent center",
-            0.08f,
-            screensaverBackdropColors(
-                CockpitDesignProfile.MIDNIGHT_LUXURY,
-                accent,
-                glow = -4f
-            ).first().alpha,
-            1f / 255f
-        )
+        assertEquals("Each theme needs its own visible screensaver accent", 4, accents.distinct().size)
+    }
+
+    private fun contrastRatio(foreground: Color, background: Color): Float {
+        val first = relativeLuminance(foreground)
+        val second = relativeLuminance(background)
+        val brighter = maxOf(first, second)
+        val darker = minOf(first, second)
+        return (brighter + 0.05f) / (darker + 0.05f)
+    }
+
+    private fun relativeLuminance(color: Color): Float {
+        fun linear(channel: Float): Float =
+            if (channel <= 0.04045f) channel / 12.92f
+            else ((channel + 0.055f) / 1.055f).toDouble().pow(2.4).toFloat()
+
+        return 0.2126f * linear(color.red) +
+            0.7152f * linear(color.green) +
+            0.0722f * linear(color.blue)
     }
 
     @Test

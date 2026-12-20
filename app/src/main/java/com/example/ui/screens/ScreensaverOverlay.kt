@@ -1,10 +1,5 @@
 package com.example.ui.screens
 
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -38,9 +33,15 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.Stroke
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -64,35 +65,171 @@ import java.util.Locale
 private val ScreensaverPanelShape = RoundedCornerShape(13.dp)
 private val ScreensaverChipShape = RoundedCornerShape(9.dp)
 
-internal fun screensaverBackdropColors(
-    profile: CockpitDesignProfile,
-    accent: Color,
-    glow: Float
-): List<Color> {
-    val (base, middle) = when (profile) {
-        CockpitDesignProfile.MIDNIGHT_LUXURY -> Color(0xFF02060C) to Color(0xFF0B1523)
-        CockpitDesignProfile.OBSIDIAN_SPORT -> Color(0xFF080607) to Color(0xFF210D12)
-        CockpitDesignProfile.CHAMPAGNE_TITANIUM -> Color(0xFF110D08) to Color(0xFF2A2115)
-        CockpitDesignProfile.DAYLIGHT_SILVER -> Color(0xFF071019) to Color(0xFF182A35)
+internal data class ScreensaverBackdropPalette(
+    val backgroundStops: List<Color>,
+    val panelStops: List<Color>,
+    val accent: Color,
+    val edgeLight: Color
+)
+
+/**
+ * Each screensaver gets a fully opaque, low-luminance background. The central
+ * field stays deliberately quiet behind the clock; the edge rails add profile
+ * character without crossing the primary reading area.
+ */
+internal fun screensaverBackdropPalette(profile: CockpitDesignProfile): ScreensaverBackdropPalette =
+    when (profile) {
+        CockpitDesignProfile.MIDNIGHT_LUXURY -> ScreensaverBackdropPalette(
+            backgroundStops = listOf(
+                Color(0xFF122337),
+                Color(0xFF0B1928),
+                Color(0xFF07121F),
+                Color(0xFF030912)
+            ),
+            panelStops = listOf(
+                Color(0xFF1B2B3C),
+                Color(0xFF111D2A),
+                Color(0xFF0C1520)
+            ),
+            accent = Color(0xFFF0D39A),
+            edgeLight = Color(0xFF7EA5C2)
+        )
+        CockpitDesignProfile.OBSIDIAN_SPORT -> ScreensaverBackdropPalette(
+            backgroundStops = listOf(
+                Color(0xFF1B2028),
+                Color(0xFF11161E),
+                Color(0xFF090D13),
+                Color(0xFF040609)
+            ),
+            panelStops = listOf(
+                Color(0xFF252C35),
+                Color(0xFF171E27),
+                Color(0xFF0C1118)
+            ),
+            accent = Color(0xFFFF746A),
+            edgeLight = Color(0xFFB94B48)
+        )
+        CockpitDesignProfile.CHAMPAGNE_TITANIUM -> ScreensaverBackdropPalette(
+            backgroundStops = listOf(
+                Color(0xFF282118),
+                Color(0xFF19150F),
+                Color(0xFF0D0B09),
+                Color(0xFF050505)
+            ),
+            panelStops = listOf(
+                Color(0xFF30271D),
+                Color(0xFF201A13),
+                Color(0xFF110F0C)
+            ),
+            accent = Color(0xFFEACD98),
+            edgeLight = Color(0xFFB18B53)
+        )
+        CockpitDesignProfile.DAYLIGHT_SILVER -> ScreensaverBackdropPalette(
+            backgroundStops = listOf(
+                Color(0xFF1E303C),
+                Color(0xFF142530),
+                Color(0xFF0A1720),
+                Color(0xFF050B10)
+            ),
+            panelStops = listOf(
+                Color(0xFF293D49),
+                Color(0xFF182B36),
+                Color(0xFF0D1A23)
+            ),
+            accent = Color(0xFFB8D6E2),
+            edgeLight = Color(0xFF8BAFC0)
+        )
     }
 
-    // The first radial stop is intentionally translucent to reveal the cockpit.
-    // Keep this as a separate pure function so the visual contract is testable
-    // without capturing an Android window in Robolectric.
-    return listOf(
-        accent.copy(alpha = glow.coerceIn(0.08f, 0.28f)),
-        middle,
-        base
-    )
-}
+internal fun screensaverBackdropBrush(profile: CockpitDesignProfile): Brush =
+    Brush.verticalGradient(colors = screensaverBackdropPalette(profile).backgroundStops)
 
-internal fun screensaverBackdropBrush(
-    profile: CockpitDesignProfile,
-    accent: Color,
-    glow: Float
-): Brush = Brush.radialGradient(
-    colors = screensaverBackdropColors(profile, accent, glow)
-)
+internal fun screensaverPanelBrush(profile: CockpitDesignProfile): Brush =
+    Brush.verticalGradient(colors = screensaverBackdropPalette(profile).panelStops)
+
+private fun DrawScope.drawScreensaverBackdropArtwork(palette: ScreensaverBackdropPalette) {
+    val width = size.width
+    val height = size.height
+    val thinStroke = 1.dp.toPx()
+    val edge = palette.edgeLight
+    val accent = palette.accent
+
+    // A broad, extremely subdued titanium sweep stays near the upper-right edge.
+    val upperRail = Path().apply {
+        moveTo(width * 0.66f, -height * 0.08f)
+        cubicTo(
+            width * 0.78f, height * 0.06f,
+            width * 0.88f, height * 0.11f,
+            width * 1.06f, height * 0.29f
+        )
+    }
+    drawPath(
+        upperRail,
+        color = edge.copy(alpha = 0.075f),
+        style = Stroke(width = 22.dp.toPx(), cap = StrokeCap.Round)
+    )
+    drawPath(
+        upperRail,
+        color = edge.copy(alpha = 0.24f),
+        style = Stroke(width = thinStroke, cap = StrokeCap.Round)
+    )
+
+    // The lower contour gives the composition depth while opaque information
+    // panels keep the music and trip details cleanly separated from the artwork.
+    val lowerRail = Path().apply {
+        moveTo(-width * 0.08f, height * 0.86f)
+        cubicTo(
+            width * 0.12f, height * 0.69f,
+            width * 0.25f, height * 0.72f,
+            width * 0.43f, height * 0.84f
+        )
+        cubicTo(
+            width * 0.64f, height * 0.98f,
+            width * 0.84f, height * 0.89f,
+            width * 1.08f, height * 0.70f
+        )
+    }
+    drawPath(
+        lowerRail,
+        color = edge.copy(alpha = 0.07f),
+        style = Stroke(width = 20.dp.toPx(), cap = StrokeCap.Round)
+    )
+    drawPath(
+        lowerRail,
+        color = accent.copy(alpha = 0.17f),
+        style = Stroke(width = 1.2.dp.toPx(), cap = StrokeCap.Round)
+    )
+
+    // Fine edge detailing: the broad middle remains intentionally free of texture.
+    drawLine(
+        color = edge.copy(alpha = 0.18f),
+        start = Offset(width * 0.07f, height * 0.135f),
+        end = Offset(width * 0.93f, height * 0.135f),
+        strokeWidth = thinStroke
+    )
+    drawLine(
+        color = edge.copy(alpha = 0.16f),
+        start = Offset(width * 0.11f, height * 0.875f),
+        end = Offset(width * 0.89f, height * 0.875f),
+        strokeWidth = thinStroke
+    )
+
+    for (index in 0..7) {
+        val offset = index * 5.dp.toPx()
+        drawLine(
+            color = edge.copy(alpha = 0.045f),
+            start = Offset(width * 0.015f + offset, height * 0.27f),
+            end = Offset(width * 0.075f + offset, height * 0.20f),
+            strokeWidth = 0.7.dp.toPx()
+        )
+        drawLine(
+            color = edge.copy(alpha = 0.045f),
+            start = Offset(width * 0.925f - offset, height * 0.63f),
+            end = Offset(width * 0.985f - offset, height * 0.56f),
+            strokeWidth = 0.7.dp.toPx()
+        )
+    }
+}
 
 @Composable
 fun ScreensaverOverlay(
@@ -113,18 +250,9 @@ fun ScreensaverOverlay(
         }
     }
 
-    val glowTransition = rememberInfiniteTransition()
-    val glow by glowTransition.animateFloat(
-        initialValue = 0.12f,
-        targetValue = 0.22f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(3_600),
-            repeatMode = RepeatMode.Reverse
-        )
-    )
-
-    val accent = MaterialTheme.colorScheme.primary
     val profile = LocalCockpitThemeSpec.current.designProfile
+    val backdropPalette = remember(profile) { screensaverBackdropPalette(profile) }
+    val accent = backdropPalette.accent
     val unitLabel = if (settings.speedUnit == SpeedUnit.MPH) strings.speedUnitMph else strings.speedUnitKmh
     val timeText = NumeralFormatter.formatTime(nowMs, settings.use24HourClock, settings.numeralStyle)
     val dateText = NumeralFormatter.formatDate(nowMs, settings.calendarType, settings.language, settings.numeralStyle)
@@ -157,7 +285,8 @@ fun ScreensaverOverlay(
     BoxWithConstraints(
         modifier = modifier
             .fillMaxSize()
-            .background(screensaverBackdropBrush(profile, accent, glow))
+            .background(screensaverBackdropBrush(profile))
+            .drawBehind { drawScreensaverBackdropArtwork(backdropPalette) }
             .clickable(onClick = onDismiss)
             .testTag("screensaver_overlay")
             .padding(horizontal = 25.dp, vertical = 17.dp)
@@ -171,6 +300,7 @@ fun ScreensaverOverlay(
             ScreensaverHeader(
                 tapLabel = tapLabel,
                 accent = accent,
+                profile = profile,
                 modifier = Modifier.fillMaxWidth()
             )
 
@@ -221,9 +351,9 @@ fun ScreensaverOverlay(
                                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                ScreensaverChip(Icons.Filled.Speed, "$speedText $unitLabel", accent)
-                                ScreensaverChip(Icons.Filled.DirectionsCar, gearText, accent)
-                                ScreensaverChip(Icons.Filled.Thermostat, ambientText, accent)
+                                ScreensaverChip(Icons.Filled.Speed, "$speedText $unitLabel", accent, profile)
+                                ScreensaverChip(Icons.Filled.DirectionsCar, gearText, accent, profile)
+                                ScreensaverChip(Icons.Filled.Thermostat, ambientText, accent, profile)
                             }
                         }
 
@@ -287,6 +417,7 @@ fun ScreensaverOverlay(
                                 strings = strings,
                                 language = settings.language,
                                 accent = accent,
+                                profile = profile,
                                 compact = compact,
                                 modifier = Modifier.weight(0.88f)
                             )
@@ -299,6 +430,7 @@ fun ScreensaverOverlay(
                 ScreensaverMediaPanel(
                     mediaState = mediaState,
                     accent = accent,
+                    profile = profile,
                     language = settings.language,
                     modifier = Modifier.fillMaxWidth()
                 )
@@ -311,6 +443,7 @@ fun ScreensaverOverlay(
 private fun ScreensaverHeader(
     tapLabel: String,
     accent: Color,
+    profile: CockpitDesignProfile,
     modifier: Modifier = Modifier
 ) {
     Row(
@@ -326,8 +459,8 @@ private fun ScreensaverHeader(
                 modifier = Modifier
                     .size(31.dp)
                     .clip(ScreensaverChipShape)
-                    .background(accent.copy(alpha = 0.15f))
-                    .border(1.dp, accent.copy(alpha = 0.42f), ScreensaverChipShape)
+                    .background(screensaverBackdropPalette(profile).panelStops.first())
+                    .border(1.dp, accent.copy(alpha = 0.55f), ScreensaverChipShape)
                     .testTag("screensaver_brand_icon"),
                 contentAlignment = Alignment.Center
             ) {
@@ -429,21 +562,14 @@ private fun ScreensaverVehiclePanel(
     strings: CockpitStrings,
     language: AppLanguage,
     accent: Color,
+    profile: CockpitDesignProfile,
     compact: Boolean,
     modifier: Modifier = Modifier
 ) {
     Column(
         modifier = modifier
             .clip(ScreensaverPanelShape)
-            .background(
-                Brush.linearGradient(
-                    listOf(
-                        Color.White.copy(alpha = 0.085f),
-                        accent.copy(alpha = 0.065f),
-                        Color.White.copy(alpha = 0.035f)
-                    )
-                )
-            )
+            .background(screensaverPanelBrush(profile))
             .border(
                 1.dp,
                 Brush.linearGradient(
@@ -517,13 +643,14 @@ private fun ScreensaverVehiclePanel(
 private fun ScreensaverChip(
     icon: androidx.compose.ui.graphics.vector.ImageVector,
     value: String,
-    accent: Color
+    accent: Color,
+    profile: CockpitDesignProfile
 ) {
     Row(
         modifier = Modifier
             .clip(ScreensaverChipShape)
-            .background(Color.White.copy(alpha = 0.07f))
-            .border(1.dp, Color.White.copy(alpha = 0.12f), ScreensaverChipShape)
+            .background(screensaverBackdropPalette(profile).panelStops[1])
+            .border(1.dp, accent.copy(alpha = 0.34f), ScreensaverChipShape)
             .padding(horizontal = 11.dp, vertical = 7.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(7.dp)
@@ -543,21 +670,14 @@ private fun ScreensaverChip(
 private fun ScreensaverMediaPanel(
     mediaState: MediaState,
     accent: Color,
+    profile: CockpitDesignProfile,
     language: AppLanguage,
     modifier: Modifier = Modifier
 ) {
     Row(
         modifier = modifier
             .clip(ScreensaverPanelShape)
-            .background(
-                Brush.horizontalGradient(
-                    listOf(
-                        Color.White.copy(alpha = 0.075f),
-                        accent.copy(alpha = 0.045f),
-                        Color.White.copy(alpha = 0.035f)
-                    )
-                )
-            )
+            .background(screensaverPanelBrush(profile))
             .border(
                 1.dp,
                 Brush.horizontalGradient(
@@ -574,8 +694,8 @@ private fun ScreensaverMediaPanel(
             modifier = Modifier
                 .size(31.dp)
                 .clip(ScreensaverChipShape)
-                .background(accent.copy(alpha = 0.14f))
-                .border(1.dp, accent.copy(alpha = 0.32f), ScreensaverChipShape),
+                .background(screensaverBackdropPalette(profile).panelStops.first())
+                .border(1.dp, accent.copy(alpha = 0.48f), ScreensaverChipShape),
             contentAlignment = Alignment.Center
         ) {
             Icon(Icons.Filled.MusicNote, null, tint = accent, modifier = Modifier.size(17.dp))

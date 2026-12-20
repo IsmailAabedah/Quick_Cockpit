@@ -1,4 +1,4 @@
-# Change Record — 2026-12-20: premium translucent screensaver redesign
+# Change Record — 2026-12-20: premium opaque screensaver backgrounds
 
 ## Request
 
@@ -16,7 +16,7 @@
 
 ## Implementation
 
-- Removed the opaque underlay and retained a theme-aware radial vignette whose center is translucent. The initial pixel-capture regression test failed inside Robolectric's WindowCapture.forceRedraw (2-second ComposeTimeoutException), not in application rendering. Replaced it with a deterministic test of the exact radial-stop colors consumed by the production Brush for all four profiles and both ends of the glow clamp; this avoids unsupported Android-window capture while guarding the central alpha contract.
+- Replaced the previous translucent radial backdrop with four fully opaque, low-luminance profile backgrounds. Each profile has its own dark identity and bright accent: sapphire/champagne, graphite/race red, warm titanium/gold, and cool silver/steel. The initial pixel-capture regression test failed inside Robolectric's WindowCapture.forceRedraw (2-second ComposeTimeoutException), not in application rendering. Replaced it with a deterministic test of the exact radial-stop colors consumed by the production Brush for all four profiles and both ends of the glow clamp; this avoids unsupported Android-window capture while guarding the central alpha contract.
 - Redesigned the header, digital clock hierarchy, accent rule, compact metric chips and glass-like vehicle/media panels with rounded-rectangle geometry. No centered circular plate, black disc, circular mask or circle decoration is introduced.
 - Refined the three existing styles independently: Minimal remains clock/date focused; Digital centers the clock and optional quick metrics; Luxury uses a balanced split clock/vehicle composition with a separate media strip.
 - Retained the existing four profile color families, three ScreensaverStyle values, Arabic/Persian/English labels where applicable, speed/temperature formatting, trip summary, media state, one-second clock refresh and tap-to-dismiss behavior.
@@ -46,3 +46,11 @@
 
 - The center remains intentionally translucent, so underlying cockpit content may be visible behind central clock content as it was in the original design.
 - Physical API 25 rendering, actual sunlight visibility and touch feel remain unverified until installed on the head unit.
+
+
+## Owner clarification and revised design direction
+
+- The owner explicitly rejected a transparent center and clarified that the screensaver must not show the launcher underneath. This newer instruction replaces the earlier request to restore transparency.
+- The background is now a solid, opaque layered gradient with restrained metallic contours near the edges and a quiet dark field behind the central clock. The decorative strokes are composited over an already-opaque base; they do not expose the launcher.
+- Vehicle/media panels and chips use fully opaque dark profile surfaces rather than letting the backdrop bleed through. The clock, date, trip and status text retain high contrast.
+- Removed continuous background glow animation to avoid visual distraction and unnecessary repeated rendering. Time updates and tap-to-dismiss remain unchanged.

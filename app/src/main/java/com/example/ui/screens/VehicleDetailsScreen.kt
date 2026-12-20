@@ -199,7 +199,7 @@ fun VehicleDetailsScreen(
                         beltStatus == SignalStatus.STALE -> semantic.warning
                         else -> semantic.muted
                     }
-                    val beltShort = displaySignalValue(
+                    val beltStateText = displaySignalValue(
                         signal = vehicleState.driverSeatbelt,
                         unavailableText = strings.unavailable,
                         staleLabel = signalStatusLabel(SignalStatus.STALE, lang)
@@ -211,7 +211,7 @@ fun VehicleDetailsScreen(
                         }
                     }
                     CockpitStatusPill(
-                        label = beltShort,
+                        label = "${strings.seatbeltTitle}: $beltStateText",
                         color = beltColor,
                         modifier = Modifier.weight(1f)
                             .then(

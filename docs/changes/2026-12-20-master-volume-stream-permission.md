@@ -33,9 +33,9 @@ No changes to the slider UI, 0–30 clamp, SYS_MUTE, SYS_LOUD, EQ, MCU protocol,
 
 ## Validation
 
-- Added Robolectric checks that MODIFY_AUDIO_SETTINGS is present in the merged app manifest and that Android classifies it as a NORMAL permission on API 25 and 36. Robolectric does not emulate the package installer's auto-grant for this permission, so test the platform protection level rather than checkSelfPermission.
-- Added a Robolectric check that the Android adapter changes and reads back STREAM_MUSIC without scaling its value.
+- Added a Robolectric check that MODIFY_AUDIO_SETTINGS is present in the merged app manifest on API 25 and 36. A prior attempt to inspect PackageManager.getPermissionInfo(...).protectionLevel returned -1 in Robolectric, so that unsupported framework-metadata assertion was removed; the test now verifies the manifest contract directly.
+- Added a Robolectric check that the Android adapter changes and reads back STREAM_MUSIC without scaling its value, and drains queued main-looper volume callbacks after restoring the test stream value.
 - Added a coordinator regression test: when the platform refuses the stream write, the operation fails visibly and does not silently write a different MCU-only value.
 - Existing coordinator tests continue to cover the factory mirror, the no-op-only direct reconciliation, failed mirror without direct fallback, broker refresh, restore synchronization and 0–30 bounds.
-- Full unit tests, Android Lint, Debug APK build/verification and artifact upload are required on the exact final PR head before merge.
+- The first CI run generated 84 XML suites / 450 test cases: all ten MasterVolumeCoordinatorTest cases and the Android stream adapter read/write test passed; only the two API variants of the unsupported protectionLevel assertion failed. On the corrected attempt, Run unit tests hit the configured 8-minute step timeout (23:49:17–23:57:29); Android Lint and Debug APK assembly passed, but APK verification and upload were skipped. The report-upload step had no XML files because the timed-out Gradle task did not complete. The full suite timeout was increased to 12 minutes. Full unit tests, Android Lint, Debug APK build/verification and artifact upload are still required on the exact final PR head before merge.
 - The physical head unit has not yet been retested with the corrected APK. CI cannot prove the live MainLogic.VolumeReceiver or MCU behaviour on-device.

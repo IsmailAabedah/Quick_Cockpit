@@ -120,8 +120,9 @@ jobs:
           fi
 
       - name: Run unit tests
-        # Allow the expanded Compose/Robolectric UI coverage to complete; individual waits still fail fast.
-        timeout-minutes: 8
+        # The full Compose/Robolectric suite can exceed 8 minutes on a cold or contended runner.
+        # Per-test waits still fail fast; leave enough time for the complete suite to write XML reports.
+        timeout-minutes: 12
         env:
           JAVA_TOOL_OPTIONS: -Djava.awt.headless=true
         run: |

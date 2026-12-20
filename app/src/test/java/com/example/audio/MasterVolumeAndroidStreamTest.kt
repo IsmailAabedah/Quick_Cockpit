@@ -3,14 +3,16 @@ package com.example.audio
 import android.Manifest
 import android.content.Context
 import android.content.pm.PackageManager
-import android.content.pm.PermissionInfo
 import android.media.AudioManager
+import android.os.Looper
 import androidx.test.core.app.ApplicationProvider
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
+import org.junit.After
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows
 import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
@@ -18,7 +20,7 @@ import org.robolectric.annotation.Config
 class MasterVolumeAndroidStreamTest {
 
     @Test
-    fun modifyAudioSettingsIsDeclaredAndGrantedAsANormalPermission() {
+    fun modifyAudioSettingsIsDeclaredInTheMergedAppManifest() {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val packageInfo = context.packageManager.getPackageInfo(
             context.packageName,
@@ -29,14 +31,6 @@ class MasterVolumeAndroidStreamTest {
         assertTrue(
             "Master volume needs MODIFY_AUDIO_SETTINGS so the launcher can change the same global stream as the factory keys",
             requestedPermissions.contains(Manifest.permission.MODIFY_AUDIO_SETTINGS)
-        )
-        val platformPermission = context.packageManager.getPermissionInfo(
-            Manifest.permission.MODIFY_AUDIO_SETTINGS,
-            0
-        )
-        assertEquals(
-            PermissionInfo.PROTECTION_NORMAL,
-            platformPermission.protectionLevel and PermissionInfo.PROTECTION_MASK_BASE
         )
     }
 
@@ -57,6 +51,14 @@ class MasterVolumeAndroidStreamTest {
             assertEquals(maximum, audioManager.getStreamMaxVolume(AudioManager.STREAM_MUSIC))
         } finally {
             adapter.setVolume(original)
+            // AudioManager posts volume callbacks to the main looper; drain them so they
+            // cannot leak into the next Robolectric test or trigger teardown failures.
+            Shadows.shadowOf(Looper.getMainLooper()).idle()
         }
+    }
+
+    @After
+    fun drainAudioManagerCallbacksAfterEachTest() {
+        Shadows.shadowOf(Looper.getMainLooper()).idle()
     }
 }

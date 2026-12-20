@@ -1875,6 +1875,26 @@ private fun MaintenanceTab(
                     AppLanguage.EN -> "Scheduled"
                     AppLanguage.FA -> "برنامه‌ریزی‌شده"
                 }
+                schedule.awaitingServiceRecord -> when (lang) {
+                    AppLanguage.AR -> "سجّل الصيانة"
+                    AppLanguage.EN -> "Log service"
+                    AppLanguage.FA -> "ثبت سرویس"
+                }
+                schedule.awaitingServiceDate -> when (lang) {
+                    AppLanguage.AR -> "أدخل التاريخ"
+                    AppLanguage.EN -> "Date needed"
+                    AppLanguage.FA -> "تاریخ لازم"
+                }
+                schedule.awaitingServiceOdometer -> when (lang) {
+                    AppLanguage.AR -> "عداد الخدمة"
+                    AppLanguage.EN -> "Service ODO"
+                    AppLanguage.FA -> "کیلومتر سرویس"
+                }
+                schedule.awaitingCurrentOdometer -> when (lang) {
+                    AppLanguage.AR -> "العداد غير متاح"
+                    AppLanguage.EN -> "ODO unavailable"
+                    AppLanguage.FA -> "کیلومتر ناموجود"
+                }
                 else -> when (lang) {
                     AppLanguage.AR -> "غير مضبوط"
                     AppLanguage.EN -> "Not set"
@@ -1892,6 +1912,10 @@ private fun MaintenanceTab(
                     if (item.intervalKm == null && item.intervalDays == null) add("اضبط جدول الصيانة")
                     item.lastServiceOdoKm?.let { add("آخر عداد ${it.toInt()} كم") }
                     lastServiceDate?.let { add("آخر صيانة $it") }
+                    if (schedule.awaitingServiceRecord) add("سجّل آخر صيانة لبدء احتساب المواعيد")
+                    if (schedule.awaitingServiceDate) add("أدخل تاريخ آخر صيانة لاحتساب الفاصل بالأيام")
+                    if (schedule.awaitingServiceOdometer) add("أدخل عداد آخر صيانة لاحتساب فاصل الكيلومترات")
+                    if (schedule.awaitingCurrentOdometer) add("قراءة العداد الحالية غير متاحة")
                     kmRemaining?.let { add(if (it <= 0) "متأخر ${kotlin.math.abs(it)} كم" else "متبقي $it كم") }
                     daysRemaining?.let { add(if (it <= 0) "متأخر ${kotlin.math.abs(it)} يوم" else "متبقي $it يوم") }
                     item.notes.takeIf { it.isNotBlank() }?.let { add("ملاحظة: $it") }
@@ -1902,6 +1926,10 @@ private fun MaintenanceTab(
                     if (item.intervalKm == null && item.intervalDays == null) add("Configure schedule")
                     item.lastServiceOdoKm?.let { add("Last ODO ${it.toInt()} km") }
                     lastServiceDate?.let { add("Last service $it") }
+                    if (schedule.awaitingServiceRecord) add("Log the last service to start the countdown")
+                    if (schedule.awaitingServiceDate) add("Add the last service date for the calendar interval")
+                    if (schedule.awaitingServiceOdometer) add("Add the last service odometer for the mileage interval")
+                    if (schedule.awaitingCurrentOdometer) add("Current odometer reading is unavailable")
                     kmRemaining?.let { add(if (it <= 0) "Overdue ${kotlin.math.abs(it)} km" else "$it km left") }
                     daysRemaining?.let { add(if (it <= 0) "Overdue ${kotlin.math.abs(it)} days" else "$it days left") }
                     item.notes.takeIf { it.isNotBlank() }?.let { add("Note: $it") }
@@ -1912,6 +1940,10 @@ private fun MaintenanceTab(
                     if (item.intervalKm == null && item.intervalDays == null) add("برنامه سرویس را تنظیم کنید")
                     item.lastServiceOdoKm?.let { add("آخرین کیلومتر ${it.toInt()}") }
                     lastServiceDate?.let { add("آخرین سرویس $it") }
+                    if (schedule.awaitingServiceRecord) add("آخرین سرویس را ثبت کنید تا محاسبه شروع شود")
+                    if (schedule.awaitingServiceDate) add("برای بازه روزانه، تاریخ آخرین سرویس را وارد کنید")
+                    if (schedule.awaitingServiceOdometer) add("برای بازه کیلومتری، کیلومتر آخرین سرویس را وارد کنید")
+                    if (schedule.awaitingCurrentOdometer) add("خواندن کیلومتر فعلی در دسترس نیست")
                     kmRemaining?.let { add(if (it <= 0) "${kotlin.math.abs(it)} کیلومتر عقب‌افتاده" else "$it کیلومتر مانده") }
                     daysRemaining?.let { add(if (it <= 0) "${kotlin.math.abs(it)} روز عقب‌افتاده" else "$it روز مانده") }
                     item.notes.takeIf { it.isNotBlank() }?.let { add("یادداشت: $it") }
@@ -1948,7 +1980,11 @@ private fun MaintenanceTab(
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
-                            CockpitStatusPill(label = statusLabel, color = statusColor)
+                            CockpitStatusPill(
+                                label = statusLabel,
+                                color = statusColor,
+                                modifier = Modifier.testTag("maintenance_status_${item.id}")
+                            )
                         }
                         Text(
                             subtitle,
@@ -2037,6 +2073,15 @@ private fun MaintenanceTab(
         var intervalKmText by remember(target.id) { mutableStateOf(target.intervalKm?.toString() ?: "") }
         var intervalDaysText by remember(target.id) { mutableStateOf(target.intervalDays?.toString() ?: "") }
         var notesText by remember(target.id) { mutableStateOf(target.notes) }
+        var confirmClearIntervals by remember(target.id) { mutableStateOf(false) }
+        val hasSavedIntervals = target.intervalKm != null || target.intervalDays != null
+        val bothIntervalsBlank = intervalKmText.isBlank() && intervalDaysText.isBlank()
+        val intervalKmValid = intervalKmText.isBlank() ||
+            (NumeralFormatter.parseInputInt(intervalKmText)?.let { it > 0 } == true)
+        val intervalDaysValid = intervalDaysText.isBlank() ||
+            (NumeralFormatter.parseInputInt(intervalDaysText)?.let { it > 0 } == true)
+        val canSaveSchedule = !confirmClearIntervals && intervalKmValid && intervalDaysValid &&
+            (!bothIntervalsBlank || !hasSavedIntervals)
         val title = target.customTitle.ifBlank { strings.maintNames[target.titleKey] ?: target.titleKey }
         MaintenanceFormDialog(
             title = when (lang) {
@@ -2047,6 +2092,7 @@ private fun MaintenanceTab(
             onDismiss = { editingItemId = null },
             confirmLabel = saveLabel,
             dismissLabel = strings.cancelPreview,
+            confirmEnabled = canSaveSchedule,
             onConfirm = {
                 onUpdateItem(
                     target.copy(
@@ -2065,6 +2111,7 @@ private fun MaintenanceTab(
                     modifier = Modifier.weight(1f).testTag("maintenance_edit_interval_km"),
                     label = { Text(when (lang) { AppLanguage.AR -> "الفاصل (كم)"; AppLanguage.EN -> "Interval (km)"; AppLanguage.FA -> "بازه (کیلومتر)" }, maxLines = 1) },
                     singleLine = true,
+                    isError = !intervalKmValid,
                     textStyle = MaterialTheme.typography.bodySmall
                 )
                 OutlinedTextField(
@@ -2073,9 +2120,35 @@ private fun MaintenanceTab(
                     modifier = Modifier.weight(1f).testTag("maintenance_edit_interval_days"),
                     label = { Text(when (lang) { AppLanguage.AR -> "الفاصل (أيام)"; AppLanguage.EN -> "Interval (days)"; AppLanguage.FA -> "بازه (روز)" }, maxLines = 1) },
                     singleLine = true,
+                    isError = !intervalDaysValid,
                     textStyle = MaterialTheme.typography.bodySmall
                 )
             }
+            if (hasSavedIntervals && bothIntervalsBlank && !confirmClearIntervals) {
+                Text(
+                    when (lang) {
+                        AppLanguage.AR -> "لا يمكن حفظ جدول بلا فواصل؛ استخدم «مسح الفواصل» لتأكيد تعطيله."
+                        AppLanguage.EN -> "A schedule needs at least one interval. Use Clear intervals to confirm disabling it."
+                        AppLanguage.FA -> "برنامه بدون بازه ذخیره نمی‌شود؛ برای غیرفعال‌سازی، پاک کردن بازه‌ها را تأیید کنید."
+                    },
+                    modifier = Modifier.testTag("maintenance_edit_empty_guard"),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+            Text(
+                when (lang) {
+                    AppLanguage.AR -> "إعداد الفواصل لا يسجّل صيانة منفذة؛ استخدم «تسجيل» لإضافة خدمة تمت فعلاً."
+                    AppLanguage.EN -> "Setting intervals does not log completed work; use Record for a service that was actually performed."
+                    AppLanguage.FA -> "تنظیم بازه‌ها به معنی ثبت سرویس انجام‌شده نیست؛ برای سرویس واقعی از «ثبت» استفاده کنید."
+                },
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis
+            )
             OutlinedTextField(
                 value = notesText,
                 onValueChange = { notesText = it.take(1000) },
@@ -2085,6 +2158,73 @@ private fun MaintenanceTab(
                 maxLines = 2,
                 textStyle = MaterialTheme.typography.bodySmall
             )
+            if (hasSavedIntervals) {
+                if (confirmClearIntervals) {
+                    Text(
+                        when (lang) {
+                            AppLanguage.AR -> "سيتم مسح فواصل التنبيه فقط، مع الاحتفاظ بسجل الصيانة والملاحظات."
+                            AppLanguage.EN -> "Only reminder intervals will be cleared. Service history and notes will be kept."
+                            AppLanguage.FA -> "فقط بازه‌های یادآوری پاک می‌شوند؛ سابقه سرویس و یادداشت‌ها باقی می‌مانند."
+                        },
+                        modifier = Modifier.testTag("maintenance_edit_clear_warning"),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.End,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        TextButton(
+                            onClick = { confirmClearIntervals = false },
+                            modifier = Modifier.testTag("maintenance_edit_clear_cancel"),
+                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp),
+                            interactionSource = rememberTouchFeedbackInteractionSource()
+                        ) {
+                            Text(when (lang) {
+                                AppLanguage.AR -> "إلغاء"
+                                AppLanguage.EN -> "Cancel"
+                                AppLanguage.FA -> "انصراف"
+                            })
+                        }
+                        TextButton(
+                            onClick = {
+                                onUpdateItem(target.copy(
+                                    intervalKm = null,
+                                    intervalDays = null,
+                                    notes = notesText.trim()
+                                ))
+                                editingItemId = null
+                            },
+                            modifier = Modifier.testTag("maintenance_edit_clear_confirm"),
+                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp),
+                            interactionSource = rememberTouchFeedbackInteractionSource()
+                        ) {
+                            Text(when (lang) {
+                                AppLanguage.AR -> "تأكيد المسح"
+                                AppLanguage.EN -> "Confirm clear"
+                                AppLanguage.FA -> "تأیید پاک‌سازی"
+                            })
+                        }
+                    }
+                } else {
+                    TextButton(
+                        onClick = { confirmClearIntervals = true },
+                        modifier = Modifier.align(Alignment.End)
+                            .testTag("maintenance_edit_clear_schedule"),
+                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp),
+                        interactionSource = rememberTouchFeedbackInteractionSource()
+                    ) {
+                        Text(when (lang) {
+                            AppLanguage.AR -> "مسح الفواصل"
+                            AppLanguage.EN -> "Clear intervals"
+                            AppLanguage.FA -> "پاک کردن بازه‌ها"
+                        })
+                    }
+                }
+            }
         }
     }
 

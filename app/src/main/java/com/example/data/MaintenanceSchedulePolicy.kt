@@ -16,7 +16,12 @@ data class MaintenanceScheduleStatus(
     val daysRemaining: Int?,
     val isOverdue: Boolean,
     val isDueSoon: Boolean,
-    val hasKnownSchedule: Boolean
+    val hasKnownSchedule: Boolean,
+    val hasConfiguredSchedule: Boolean = false,
+    val awaitingServiceRecord: Boolean = false,
+    val awaitingServiceDate: Boolean = false,
+    val awaitingServiceOdometer: Boolean = false,
+    val awaitingCurrentOdometer: Boolean = false
 )
 
 object MaintenanceSchedulePolicy {
@@ -66,26 +71,39 @@ object MaintenanceSchedulePolicy {
         currentOdoKm: Double?,
         nowMs: Long = System.currentTimeMillis()
     ): MaintenanceScheduleStatus {
+        val intervalKm = item.intervalKm?.takeIf { it > 0 }
+        val intervalDays = item.intervalDays?.takeIf { it > 0 }
+        val hasConfiguredSchedule = intervalKm != null || intervalDays != null
+        val serviceOdometerKm = item.lastServiceOdoKm?.takeIf { it.isFinite() && it >= 0.0 }
+        val serviceDateMs = item.lastServiceDateMs?.takeIf { it > 0L }
+        val currentOdometerKm = currentOdoKm?.takeIf { it.isFinite() && it >= 0.0 }
+
+        // Configured intervals are not evidence that a service has taken place.
+        // Keep missing baselines explicit so the UI does not label a saved interval "Not set".
+        val awaitingServiceRecord = hasConfiguredSchedule &&
+            serviceDateMs == null && serviceOdometerKm == null
+        val awaitingServiceDate = intervalDays != null &&
+            serviceDateMs == null && serviceOdometerKm != null
+        val awaitingServiceOdometer = intervalKm != null &&
+            serviceDateMs != null && serviceOdometerKm == null
+        val awaitingCurrentOdometer = intervalKm != null &&
+            serviceOdometerKm != null && currentOdometerKm == null
+
         val kmRemaining = if (
-            item.intervalKm != null &&
-            item.intervalKm > 0 &&
-            item.lastServiceOdoKm != null &&
-            currentOdoKm != null &&
-            currentOdoKm.isFinite() &&
-            currentOdoKm >= 0.0
+            intervalKm != null &&
+            serviceOdometerKm != null &&
+            currentOdometerKm != null
         ) {
-            (item.lastServiceOdoKm + item.intervalKm - currentOdoKm).toInt()
+            (serviceOdometerKm + intervalKm - currentOdometerKm).toInt()
         } else {
             null
         }
 
         val daysRemaining = if (
-            item.intervalDays != null &&
-            item.intervalDays > 0 &&
-            item.lastServiceDateMs != null &&
-            item.lastServiceDateMs > 0L
+            intervalDays != null &&
+            serviceDateMs != null
         ) {
-            val remainingMs = item.lastServiceDateMs + item.intervalDays.toLong() * DAY_MS - nowMs
+            val remainingMs = serviceDateMs + intervalDays.toLong() * DAY_MS - nowMs
             if (remainingMs >= 0L) {
                 ceil(remainingMs.toDouble() / DAY_MS).toInt()
             } else {
@@ -106,7 +124,12 @@ object MaintenanceSchedulePolicy {
             daysRemaining = daysRemaining,
             isOverdue = overdue,
             isDueSoon = dueSoon,
-            hasKnownSchedule = kmRemaining != null || daysRemaining != null
+            hasKnownSchedule = kmRemaining != null || daysRemaining != null,
+            hasConfiguredSchedule = hasConfiguredSchedule,
+            awaitingServiceRecord = awaitingServiceRecord,
+            awaitingServiceDate = awaitingServiceDate,
+            awaitingServiceOdometer = awaitingServiceOdometer,
+            awaitingCurrentOdometer = awaitingCurrentOdometer
         )
     }
 }

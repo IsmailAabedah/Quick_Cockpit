@@ -88,7 +88,7 @@ class CockpitViewModel(application: Application) : AndroidViewModel(application)
             hasDestination = app.backupSettingsStore.hasConfiguredDestination(),
             retentionCount = app.backupSettingsStore.retentionCount(),
             destinationAvailable = false,
-            destinationLabel = app.backupSettingsStore.destinationDisplayLabel(),
+            destinationLabel = centralBackupDestinationLabel(),
             lastBackupAtMs = app.backupSettingsStore.lastBackupAtMs()
         )
     )

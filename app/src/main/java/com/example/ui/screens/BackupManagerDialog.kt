@@ -159,7 +159,7 @@ internal fun BackupManagerDialog(
                         onSelectedBackupChange = { selectedBackup = it },
                         onSelectedRestoreChange = { selectedRestore = it },
                         onShowRestoreConfirmation = { showRestoreConfirmation = it },
-                        onDismiss = ::navigateBack,
+                        onDismiss = onDismiss,
                         onCreateBackup = {
                             if (selectedBackup.isNotEmpty()) {
                                 if (usesDirectBrowser) {

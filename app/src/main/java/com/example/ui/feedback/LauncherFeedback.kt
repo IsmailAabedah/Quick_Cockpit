@@ -318,8 +318,24 @@ fun LauncherFeedbackHost(
                     )
                     measuredWidthPx = (measuredWidthPx + tokenLayout.size.width).coerceAtMost(maxWidthPx)
                 }
+                val fontSizePx = with(density) { messageTextStyle.fontSize.toPx() }
+                val visibleCharacterCount = active.message.count { !it.isWhitespace() }
+                val whitespaceCount = active.message.length - visibleCharacterCount
+                // Robolectric's fallback font can return near-zero advances for several Arabic
+                // word runs. Treat a paragraph below 0.25em per visible character as invalid
+                // metrics and use a conservative 0.50em-per-character floor. On-device Compose
+                // measurements remain authoritative whenever they are within a plausible range.
+                val minimumPlausibleWidthPx = fontSizePx * 0.25f * visibleCharacterCount
+                val conservativeFallbackWidthPx = (
+                    fontSizePx * (0.50f * visibleCharacterCount + 0.25f * whitespaceCount)
+                ).toInt()
+                val widthWithFallback = if (measuredWidthPx < minimumPlausibleWidthPx) {
+                    maxOf(measuredWidthPx, conservativeFallbackWidthPx)
+                } else {
+                    measuredWidthPx
+                }
                 with(density) {
-                    (measuredWidthPx + 4.dp.roundToPx()).toDp().coerceAtLeast(1.dp).coerceAtMost(maxMessageWidth)
+                    (widthWithFallback + 4.dp.roundToPx()).toDp().coerceAtLeast(1.dp).coerceAtMost(maxMessageWidth)
                 }
             }
             val pillWidth = (messageWidth + 80.dp).coerceIn(180.dp, 500.dp)

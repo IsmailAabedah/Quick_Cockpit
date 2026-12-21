@@ -19,6 +19,8 @@ import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -106,6 +108,37 @@ data class CockpitViewportMetrics(
 val LocalCockpitMetrics = staticCompositionLocalOf { CockpitViewportMetrics() }
 
 /**
+ * Returns the pre-IME height used only for responsive geometry calculations.
+ *
+ * With adjustResize, the actual Compose constraints shrink when the keyboard opens.
+ * Adding the IME bottom inset back here keeps density, breakpoints and fixed chrome
+ * stable while the real constraints remain reduced so weighted content fits above
+ * the keyboard. WindowInsets.ime reports on API 23+ when adjustResize and edge-to-edge
+ * are configured; animation synchronization is available on API 30+.
+ *
+ * [imeBottomInsetOverride] is an explicit test seam for deterministic viewport
+ * contraction tests. Production callers should leave it null.
+ */
+@Composable
+fun cockpitViewportReferenceHeight(
+    availableHeight: Dp,
+    imeBottomInsetOverride: Dp? = null
+): Dp {
+    val imeBottomInset = imeBottomInsetOverride ?: with(LocalDensity.current) {
+        WindowInsets.ime.getBottom(this).toDp()
+    }
+    return resolveImeStableViewportHeightDp(
+        availableHeightDp = availableHeight.value,
+        imeBottomInsetDp = imeBottomInset.value
+    ).dp
+}
+
+internal fun resolveImeStableViewportHeightDp(
+    availableHeightDp: Float,
+    imeBottomInsetDp: Float
+): Float = availableHeightDp + imeBottomInsetDp.coerceAtLeast(0f)
+
+/**
  * Provides a route with metrics measured from its actual remaining viewport.
  * A nested route viewport may override only the width metric with the measured
  * full-shell width; its height always comes from this viewport's real constraints.
@@ -115,15 +148,24 @@ fun CockpitPageViewport(
     modifier: Modifier = Modifier,
     minimumLayoutScale: Float = 0.88f,
     widthMetricsOverrideDp: Float? = null,
+    preserveLayoutMetricsDuringIme: Boolean = false,
+    imeBottomInsetOverride: Dp? = null,
     content: @Composable BoxScope.() -> Unit
 ) {
     BoxWithConstraints(modifier) {
+        // Keep the measured constraints untouched, but exclude the IME from the
+        // responsive reference height when the active route is an IME-sensitive form.
+        val referenceHeight = if (preserveLayoutMetricsDuringIme) {
+            cockpitViewportReferenceHeight(maxHeight, imeBottomInsetOverride)
+        } else {
+            maxHeight
+        }
         // Capture the real remaining viewport using the host density before
         // applying any compression to descendant dp-based geometry.
-        val pageMetrics = remember(maxWidth, maxHeight, widthMetricsOverrideDp) {
+        val pageMetrics = remember(maxWidth, referenceHeight, widthMetricsOverrideDp) {
             CockpitViewportMetrics(
                 widthDp = widthMetricsOverrideDp ?: maxWidth.value,
-                heightDp = maxHeight.value
+                heightDp = referenceHeight.value
             )
         }
         // Scale geometry continuously as the alert/top-bar stack consumes height.

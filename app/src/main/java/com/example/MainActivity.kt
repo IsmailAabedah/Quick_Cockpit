@@ -62,6 +62,7 @@ import com.example.ui.components.CockpitModalOverlayHost
 import com.example.ui.components.CockpitNavRail
 import com.example.ui.components.CockpitPageViewport
 import com.example.ui.components.CockpitViewportMetrics
+import com.example.ui.components.cockpitViewportReferenceHeight
 import com.example.ui.components.LocalCockpitMetrics
 import com.example.ui.components.LocalCockpitModalHost
 import com.example.ui.components.TopStatusStrip
@@ -403,8 +404,18 @@ fun CockpitRoot(viewModel: CockpitViewModel) {
                     .padding(innerPadding)
             ) {
                 BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
-                    val metrics = remember(maxWidth, maxHeight) {
-                        CockpitViewportMetrics(widthDp = maxWidth.value, heightDp = maxHeight.value)
+                    // The IME should reduce the content viewport, not reclassify the
+                    // Phone route as a smaller physical display and resize its shell.
+                    val referenceHeight = if (currentRoute == CockpitRoute.PHONE) {
+                        cockpitViewportReferenceHeight(maxHeight)
+                    } else {
+                        maxHeight
+                    }
+                    val metrics = remember(maxWidth, referenceHeight) {
+                        CockpitViewportMetrics(
+                            widthDp = maxWidth.value,
+                            heightDp = referenceHeight.value
+                        )
                     }
                     CompositionLocalProvider(LocalCockpitMetrics provides metrics) {
                         Column(
@@ -433,10 +444,15 @@ fun CockpitRoot(viewModel: CockpitViewModel) {
                             BoxWithConstraints(
                                 modifier = Modifier.weight(1f).fillMaxWidth()
                             ) {
-                                val pageShellMetrics = remember(maxWidth, maxHeight) {
+                                val pageShellReferenceHeight = if (currentRoute == CockpitRoute.PHONE) {
+                                    cockpitViewportReferenceHeight(maxHeight)
+                                } else {
+                                    maxHeight
+                                }
+                                val pageShellMetrics = remember(maxWidth, pageShellReferenceHeight) {
                                     CockpitViewportMetrics(
                                         widthDp = maxWidth.value,
-                                        heightDp = maxHeight.value
+                                        heightDp = pageShellReferenceHeight.value
                                     )
                                 }
                                 CompositionLocalProvider(LocalCockpitMetrics provides pageShellMetrics) {
@@ -478,7 +494,9 @@ fun CockpitRoot(viewModel: CockpitViewModel) {
 
                                             CockpitPageViewport(
                                                 modifier = Modifier.weight(1f).fillMaxWidth(),
-                                                widthMetricsOverrideDp = pageShellMetrics.widthDp
+                                                widthMetricsOverrideDp = pageShellMetrics.widthDp,
+                                                preserveLayoutMetricsDuringIme =
+                                                    currentRoute == CockpitRoute.PHONE
                                             ) {
                                                 CockpitAnimatedContent(
                                                     targetState = currentRoute,

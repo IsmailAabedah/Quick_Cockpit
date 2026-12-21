@@ -704,7 +704,10 @@ fun PhoneScreen(
                         )
                     }
 
-                    Box(Modifier.weight(1f).fillMaxWidth()) {
+                    Box(
+                        Modifier.weight(1f).fillMaxWidth()
+                            .testTag("phone_library_results_viewport")
+                    ) {
                         when {
                             tab == PhoneLibraryTab.FAVORITES -> {
                                 Column(

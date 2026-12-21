@@ -231,10 +231,11 @@ fun TopStatusStrip(
                                     )
                                 )
                             }
-                            // Preserve the old frame's content inset so the date, dividers and
-                            // all other top-strip controls retain their exact measured positions.
-                            .padding(horizontal = if (compact) 5.dp else 6.dp, vertical = 1.dp)
-                            .testTag("top_clock_glow_region"),
+                            // Tag the full glow bounds before applying the preserved content inset.
+                            .testTag("top_clock_glow_region")
+                            // Keep the old frame's content inset so neighbouring strip elements
+                            // retain their exact measured positions.
+                            .padding(horizontal = if (compact) 5.dp else 6.dp, vertical = 1.dp),
                         contentAlignment = Alignment.Center
                     ) {
                         Text(

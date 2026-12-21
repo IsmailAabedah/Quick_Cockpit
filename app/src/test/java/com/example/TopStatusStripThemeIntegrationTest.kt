@@ -145,9 +145,11 @@ class TopStatusStripThemeIntegrationTest {
             val dateBounds = composeTestRule.onNodeWithTag("top_clock_date")
                 .fetchSemanticsNode().boundsInRoot
             val clockTrailingInset = clockGroupBounds.right - clockGlowBounds.right
-            assertTrue(
-                "The clock must remain in its existing rightmost slot with only the row's built-in spacing for $palette",
-                clockTrailingInset in 5f..11f
+            assertEquals(
+                "The full glow region must stay in the clock's original rightmost slot for $palette",
+                0f,
+                clockTrailingInset,
+                1.1f
             )
             assertTrue(
                 "The clock digits must remain larger than the date for $palette",

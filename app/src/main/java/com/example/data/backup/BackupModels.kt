@@ -89,6 +89,20 @@ class BackupModuleRegistry(modules: List<BackupModule>) {
     fun ids(): Set<String> = modulesById.keys
 }
 
+enum class BackupOperation {
+    CREATE_BACKUP,
+    CHECK_RESTORE_FILE,
+    RESTORE_BACKUP,
+    CONFIGURE_DESTINATION
+}
+
+enum class BackupMessageKind {
+    SUCCESS,
+    ERROR,
+    WARNING,
+    INFO
+}
+
 data class BackupUiState(
     val availableModuleIds: List<String> = emptyList(),
     val isBusy: Boolean = false,
@@ -98,7 +112,10 @@ data class BackupUiState(
     val hasDestination: Boolean = false,
     val retentionCount: Int = 10,
     val lastBackupAtMs: Long = 0L,
-    val destinationAvailable: Boolean = false
+    val destinationAvailable: Boolean = false,
+    val operation: BackupOperation? = null,
+    val messageKind: BackupMessageKind? = null,
+    val destinationLabel: String? = null
 )
 
 internal object BackupJsonEquality {

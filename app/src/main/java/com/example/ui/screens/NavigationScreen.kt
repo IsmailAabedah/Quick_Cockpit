@@ -986,6 +986,15 @@ private fun NearbyCategoryButton(
     }
 }
 
+private fun headingName(degrees: Float, ui: NavigationUiStrings): String {
+    val directions = listOf(
+        ui.north, ui.northEast, ui.east, ui.southEast,
+        ui.south, ui.southWest, ui.west, ui.northWest
+    )
+    val index = (((degrees + 22.5f) / 45f).toInt()) % directions.size
+    return directions[index]
+}
+
 @Composable
 private fun NavigationDirectionArrow(
     bearingDegrees: Float?,

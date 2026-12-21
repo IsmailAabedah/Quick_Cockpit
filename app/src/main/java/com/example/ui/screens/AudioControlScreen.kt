@@ -126,12 +126,12 @@ internal fun AudioControlScreen(
         mutableFloatStateOf(AudioControlPolicy.clampMasterVolume(mcuAudio.volume).toFloat())
     }
     var bass by remember(settings.loudnessBassBase, mcuAudio.bass, mcuAudio.stateRevision) {
-        val logicalBass = settings.loudnessBassBase.takeIf { it in 0..14 }
-            ?: AudioControlPolicy.logicalBassFromEffectiveBass(
-                effectiveBass = mcuAudio.bass,
-                reduction = settings.loudnessBassReduction,
-                loudnessEnabled = mcuAudio.isLoudness
-            )
+        val logicalBass = AudioControlPolicy.resolveLogicalBassTarget(
+            storedBase = settings.loudnessBassBase,
+            actualMcuBass = mcuAudio.bass,
+            reduction = settings.loudnessBassReduction,
+            loudnessEnabled = mcuAudio.isLoudness
+        )
         mutableFloatStateOf(logicalBass.coerceIn(0, 14).toFloat())
     }
     var loudnessBassReduction by remember(settings.loudnessBassReduction, mcuAudio.stateRevision) {

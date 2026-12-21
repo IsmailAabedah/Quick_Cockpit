@@ -36,9 +36,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -291,19 +289,6 @@ fun LauncherFeedbackHost(
                 fontSize = 13.sp,
                 fontWeight = FontWeight.SemiBold
             )
-            val textMeasurer = rememberTextMeasurer()
-            val measuredMessageWidth = remember(active.message, messageTextStyle) {
-                textMeasurer.measure(
-                    text = active.message,
-                    style = messageTextStyle,
-                    overflow = TextOverflow.Clip,
-                    softWrap = false,
-                    maxLines = 1
-                ).size.width
-            }
-            val messageWidth = with(LocalDensity.current) {
-                measuredMessageWidth.toDp().coerceAtMost(420.dp)
-            }
             Surface(
                 modifier = Modifier
                     .padding(horizontal = 8.dp, vertical = 4.dp)
@@ -333,7 +318,8 @@ fun LauncherFeedbackHost(
                     Text(
                         text = active.message,
                         modifier = Modifier
-                            .width(messageWidth)
+                            // Let Text report its own intrinsic width, capped to preserve the balanced trailing icon slot.
+                            .widthIn(max = 420.dp)
                             .testTag("launcher_feedback_message"),
                         style = messageTextStyle,
                         textAlign = TextAlign.Center,

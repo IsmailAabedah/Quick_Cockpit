@@ -6,9 +6,9 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
-import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.style.TextAlign
@@ -41,7 +41,11 @@ class LauncherFeedbackLayoutTest {
 
         composeTestRule.setContent {
             QuickCockpitTheme(settings = LauncherSettings(language = languageState.value)) {
-                Box(modifier = Modifier.size(width = 634.dp, height = 400.dp)) {
+                Box(
+                    modifier = Modifier
+                        .size(width = 634.dp, height = 400.dp)
+                        .testTag("launcher_feedback_test_root")
+                ) {
                     LauncherFeedbackHost(
                         event = eventState.value,
                         onDismiss = {},
@@ -53,36 +57,49 @@ class LauncherFeedbackLayoutTest {
         composeTestRule.waitForIdle()
 
         val shortPill = pillBounds()
-        val shortMessageBounds = messageBounds()
+        assertPillKeepsHorizontalMargins()
         assertRenderedLineIsCentered()
 
-        val longMessage = "تم حفظ بيانات الرحلة بعد التأكد من اكتمال العملية بنجاح"
+        val longArabicMessage = "تم حفظ بيانات الرحلة بعد التأكد من اكتمال العملية بنجاح"
         composeTestRule.runOnUiThread {
-            eventState.value = feedbackEvent(2L, longMessage)
+            eventState.value = feedbackEvent(2L, longArabicMessage)
         }
         composeTestRule.waitForIdle()
 
         composeTestRule.onNodeWithTag(
             "launcher_feedback_message",
             useUnmergedTree = true
-        ).assertTextEquals(longMessage)
-        val longPill = pillBounds()
-        val longMessageBounds = messageBounds()
-        val longTextLayout = messageLayout()
+        ).assertTextEquals(longArabicMessage)
+        val longArabicPill = pillBounds()
+        val longArabicLayout = messageLayout()
         assertTrue(
-            "The pill should grow with the longer message. " +
-                "Pill widths: short=${shortPill.width}px, long=${longPill.width}px. " +
-                "Text widths: short=${shortMessageBounds.width}px, long=${longMessageBounds.width}px. " +
-                "Text layout: size=${longTextLayout.size.width}px, max=${longTextLayout.layoutInput.constraints.maxWidth}px.",
-            longPill.width > shortPill.width + 30f
+            "The pill should grow with the longer Arabic message. " +
+                "Short pill=${shortPill.width}px, long pill=${longArabicPill.width}px, " +
+                "text layout=${longArabicLayout.size.width}px, " +
+                "text max=${longArabicLayout.layoutInput.constraints.maxWidth}px.",
+            longArabicPill.width > shortPill.width + 30f
         )
+        assertEquals("The Arabic feedback must remain on one line.", 1, longArabicLayout.lineCount)
+        assertPillKeepsHorizontalMargins()
         assertRenderedLineIsCentered()
 
+        val longEnglishMessage = "The operation was completed successfully and all changes were saved"
         composeTestRule.runOnUiThread {
             languageState.value = AppLanguage.EN
-            eventState.value = feedbackEvent(3L, "Operation completed successfully")
+            eventState.value = feedbackEvent(3L, longEnglishMessage)
         }
         composeTestRule.waitForIdle()
+
+        composeTestRule.onNodeWithTag(
+            "launcher_feedback_message",
+            useUnmergedTree = true
+        ).assertTextEquals(longEnglishMessage)
+        val longEnglishPill = pillBounds()
+        assertTrue(
+            "The pill should also grow with a longer English message.",
+            longEnglishPill.width > shortPill.width + 30f
+        )
+        assertPillKeepsHorizontalMargins()
         assertRenderedLineIsCentered()
     }
 
@@ -96,6 +113,11 @@ class LauncherFeedbackLayoutTest {
         useUnmergedTree = true
     ).fetchSemanticsNode().boundsInRoot
 
+    private fun rootBounds() = composeTestRule
+        .onNodeWithTag("launcher_feedback_test_root")
+        .fetchSemanticsNode()
+        .boundsInRoot
+
     private fun messageLayout(): TextLayoutResult {
         val layouts = mutableListOf<TextLayoutResult>()
         composeTestRule.onNodeWithTag(
@@ -106,6 +128,19 @@ class LauncherFeedbackLayoutTest {
         }
         assertEquals("The feedback message should expose one text layout.", 1, layouts.size)
         return layouts.single()
+    }
+
+    private fun assertPillKeepsHorizontalMargins() {
+        val root = rootBounds()
+        val pill = pillBounds()
+        assertTrue(
+            "The pill must keep at least 8dp of outer horizontal margin on the left.",
+            pill.left >= root.left + 12f
+        )
+        assertTrue(
+            "The pill must keep at least 8dp of outer horizontal margin on the right.",
+            pill.right <= root.right - 12f
+        )
     }
 
     private fun assertRenderedLineIsCentered() {

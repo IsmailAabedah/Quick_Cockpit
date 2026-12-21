@@ -1691,13 +1691,14 @@ private fun MaintenanceTab(
             null
         }
     }
+    val waitingForMaintenanceItems = notificationTarget?.subId == "maintenance_item" && items.isEmpty()
 
-    LaunchedEffect(notificationTarget?.requestId, notificationTargetItemIndex, items.isEmpty()) {
+    LaunchedEffect(notificationTarget?.requestId, notificationTargetItemIndex, waitingForMaintenanceItems) {
         val target = notificationTarget ?: return@LaunchedEffect
         focusedNotificationTarget = target
 
         // Room StateFlow starts empty. Keep the target pending until its item list is delivered.
-        if (target.subId == "maintenance_item" && items.isEmpty()) return@LaunchedEffect
+        if (waitingForMaintenanceItems) return@LaunchedEffect
 
         val targetIndex = NotificationTargetNavigationPolicy.maintenanceListIndex(
             subId = target.subId,

@@ -153,6 +153,10 @@ class SpeedHomeTileLayoutTest {
             "The 1dp visual offset must keep the row fully inside the fixed gearbox surface; row=$row surface=$surface",
             row.top >= surface.top - 1f && row.bottom <= surface.bottom + 1f
         )
+        assertTrue(
+            "Every gear cell must remain fully visible inside the fixed surface; items=$items surface=$surface",
+            items.all { it.top >= surface.top - 1f && it.bottom <= surface.bottom + 1f }
+        )
         val labels = if (includeUnknown) listOf("P", "R", "N", "D", "S", "UNKNOWN") else listOf("P", "R", "N", "D", "S")
         labels.forEach { gear ->
             assertTrue("The gear label for $gear must remain present.", hasTag("gear_selector_label_$gear"))

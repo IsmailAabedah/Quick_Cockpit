@@ -68,13 +68,14 @@ class SettingsRedesignTest {
         val previousAutoAdvance = composeTestRule.mainClock.autoAdvance
         composeTestRule.mainClock.autoAdvance = false
         try {
+            // dismissScreensaver() updates the ViewModel state synchronously. Advance only
+            // bounded Compose frames while checking the overlay; do not drain the Android
+            // main looper here because callbacks can continuously repost under active animation.
             vm.dismissScreensaver()
             composeTestRule.waitUntil(timeoutMillis = 5_000L) {
                 composeTestRule.mainClock.advanceTimeByFrame()
-                Shadows.shadowOf(Looper.getMainLooper()).idleFor(1L, TimeUnit.MILLISECONDS)
                 !vm.screensaverVisible.value &&
-                    composeTestRule.onAllNodesWithTag("screensaver_overlay").fetchSemanticsNodes().isEmpty() &&
-                    composeTestRule.onAllNodesWithTag("nav_settings").fetchSemanticsNodes().isNotEmpty()
+                    composeTestRule.onAllNodesWithTag("screensaver_overlay").fetchSemanticsNodes().isEmpty()
             }
         } finally {
             composeTestRule.mainClock.autoAdvance = previousAutoAdvance

@@ -154,6 +154,19 @@ fun MediaCard(
             }
         }
     }
+    // Keep the dedicated playback-state badge and remove a duplicate copy coming
+    // from USB artist metadata. Other media sources retain their existing behavior.
+    val usbLabels = if (mediaState.activeSource == MediaSourceType.USB_MUSIC) {
+        resolveUsbMediaCardLabels(subtitle, strings.liveBadge, mediaState.isPlaying)
+    } else {
+        null
+    }
+    val displaySubtitle = usbLabels?.artistSubtitle ?: subtitle
+    val showPlaybackBadge = if (usbLabels != null) {
+        usbLabels.playbackBadge != null
+    } else {
+        mediaState.isPlaying && subtitle != strings.liveBadge
+    }
     val spin by rememberInfiniteTransition(label = "media_cover_motion").animateFloat(
         initialValue = 0f,
         targetValue = if (mediaState.isPlaying) 360f else 0f,
@@ -324,9 +337,9 @@ fun MediaCard(
                             overflow = TextOverflow.Ellipsis,
                             softWrap = true
                         )
-                        if (subtitle.isNotBlank()) {
+                        if (displaySubtitle.isNotBlank()) {
                             Text(
-                                text = subtitle,
+                                text = displaySubtitle,
                                 fontSize = if (ultraCompact) 9.sp else if (compact) 10.sp else 12.sp,
                                 lineHeight = 13.sp,
                                 color = if (mediaState.isPlaying) semantic.good else MaterialTheme.colorScheme.onSurfaceVariant,
@@ -334,13 +347,11 @@ fun MediaCard(
                                 overflow = TextOverflow.Ellipsis
                             )
                         }
-                        if ((mediaState.isPlaying && subtitle != strings.liveBadge) ||
-                            (isBluetoothMusic && mediaState.btPlaybackStateAssumed)
-                        ) {
+                        if (showPlaybackBadge || (isBluetoothMusic && mediaState.btPlaybackStateAssumed)) {
                             val statusLabel = if (isBluetoothMusic && mediaState.btPlaybackStateAssumed) {
                                 "≈ " + if (mediaState.isPlaying) strings.liveBadge else strings.mediaNotPlaying
                             } else {
-                                strings.liveBadge
+                                usbLabels?.playbackBadge ?: strings.liveBadge
                             }
                             Text(
                                 text = statusLabel,

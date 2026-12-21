@@ -152,16 +152,27 @@ class LauncherFeedbackLayoutTest {
     private fun assertRenderedLineIsCentered() {
         val pill = pillBounds()
         val message = messageBounds()
+        val layout = messageLayout()
+        val pillCenter = (pill.left + pill.right) / 2f
+
         assertEquals(
             "The message composable must be centered on the feedback pill, not offset by its status icon.",
-            (pill.left + pill.right) / 2f,
+            pillCenter,
             (message.left + message.right) / 2f,
+            1.5f
+        )
+        val lineLeft = message.left + minOf(layout.getLineLeft(0), layout.getLineRight(0))
+        val lineRight = message.left + maxOf(layout.getLineLeft(0), layout.getLineRight(0))
+        assertEquals(
+            "The visible text line itself must be centered, not only its Text container.",
+            pillCenter,
+            (lineLeft + lineRight) / 2f,
             1.5f
         )
         assertEquals(
             "Each rendered line must use centered text alignment.",
             TextAlign.Center,
-            messageLayout().layoutInput.style.textAlign
+            layout.layoutInput.style.textAlign
         )
     }
 

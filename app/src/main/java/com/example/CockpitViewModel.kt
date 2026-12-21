@@ -924,7 +924,13 @@ class CockpitViewModel(application: Application) : AndroidViewModel(application)
                         restored.treble == preset.treble
                 } ?: AudioEqPreset.CUSTOM
                 val saved = executeSafely("Settings", "Store restored audio preset", LauncherFeedbackMessage.SETTINGS_SAVE_FAILED) {
-                    app.settingsRepository.update { it.copy(audioEqPreset = restoredPreset) }
+                    app.settingsRepository.update {
+                        it.copy(
+                            audioEqPreset = restoredPreset,
+                            loudnessBassReduction = 0,
+                            loudnessBassBase = restored.bass
+                        )
+                    }
                     Unit
                 } ?: return@launch
                 scheduleBackupAfterMutationSafely()

@@ -1,5 +1,9 @@
 package com.example.ui.feedback
 
+import android.graphics.Paint
+import android.graphics.Typeface
+import android.text.Layout
+import android.text.TextPaint
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -38,7 +42,6 @@ import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -291,22 +294,19 @@ fun LauncherFeedbackHost(
                 fontSize = 13.sp,
                 fontWeight = FontWeight.SemiBold
             )
-            val textMeasurer = rememberTextMeasurer()
-            // Spaces are break opportunities: Compose's max intrinsic width can then report
-            // only the widest word. Non-breaking spaces make the measurement represent the
-            // complete one-line phrase, while the rendered Text keeps the original wording.
-            val unwrappedMessage = active.message.replace(' ', '\u00A0')
-            val measuredMessageWidth = remember(active.message, messageTextStyle) {
-                textMeasurer.measure(
-                    text = unwrappedMessage,
-                    style = messageTextStyle,
-                    overflow = TextOverflow.Clip,
-                    softWrap = false,
-                    maxLines = 1
-                ).size.width
-            }
-            val messageWidth = with(LocalDensity.current) {
-                measuredMessageWidth.toDp().coerceAtMost(420.dp)
+            val density = LocalDensity.current
+            val messageWidth = remember(active.message, messageTextStyle, density) {
+                val paint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+                    textSize = with(density) { messageTextStyle.fontSize.toPx() }
+                    typeface = Typeface.create("sans-serif", Typeface.BOLD)
+                }
+                // Compose's intrinsic-width path reports only the widest word for this
+                // single-line Text. Android Layout.getDesiredWidth measures the full shaped
+                // paragraph, including every space, without introducing line-break constraints.
+                val fullLineWidthPx = Layout.getDesiredWidth(active.message, paint)
+                with(density) {
+                    (fullLineWidthPx + 8f).toDp().coerceAtMost(420.dp)
+                }
             }
             Surface(
                 modifier = Modifier

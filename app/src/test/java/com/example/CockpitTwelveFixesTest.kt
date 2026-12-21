@@ -287,7 +287,7 @@ class CockpitTwelveFixesTest {
             vm.selectMediaSource(MediaSourceType.BLUETOOTH_MUSIC)
         }
         composeTestRule.waitUntil(timeoutMillis = 5_000L) {
-            idleMainLooperBriefly()
+            advanceComposeFrameAndIdleMainLooper()
             vm.mediaState.value.activeSource == MediaSourceType.BLUETOOTH_MUSIC &&
                 composeTestRule.onAllNodesWithTag("media_card").fetchSemanticsNodes().isNotEmpty()
         }
@@ -295,7 +295,7 @@ class CockpitTwelveFixesTest {
         DashboardLayoutType.entries.forEach { layout ->
             composeTestRule.runOnUiThread { vm.applyDashboardLayout(layout) }
             composeTestRule.waitUntil(timeoutMillis = 5_000L) {
-                idleMainLooperBriefly()
+                advanceComposeFrameAndIdleMainLooper()
                 vm.settings.value.layout == layout &&
                     composeTestRule.onAllNodesWithTag("media_card").fetchSemanticsNodes().isNotEmpty()
             }
@@ -336,7 +336,7 @@ class CockpitTwelveFixesTest {
             }
             advanceComposeAnimationsAndWait()
             composeTestRule.waitUntil(timeoutMillis = 5_000L) {
-                idleMainLooperBriefly()
+                advanceComposeFrameAndIdleMainLooper()
                 vm.mediaState.value.activeSource == MediaSourceType.BLUETOOTH_MUSIC &&
                     vm.settings.value.showWeatherCard &&
                     composeTestRule.onAllNodesWithTag("top_weather_chip").fetchSemanticsNodes().isEmpty()
@@ -386,7 +386,7 @@ class CockpitTwelveFixesTest {
 
             composeTestRule.onNodeWithTag("nav_media").performClick()
             composeTestRule.waitUntil(timeoutMillis = 5_000L) {
-                idleMainLooperBriefly()
+                advanceComposeFrameAndIdleMainLooper()
                 composeTestRule.onAllNodesWithTag("bt_connection_title").fetchSemanticsNodes().isNotEmpty()
             }
             advanceComposeAnimationsAndWait()
@@ -410,7 +410,7 @@ class CockpitTwelveFixesTest {
                 }
             }
             composeTestRule.waitUntil(timeoutMillis = 5_000L) {
-                idleMainLooperBriefly()
+                advanceComposeFrameAndIdleMainLooper()
                 !vm.settings.value.topBarShowClock &&
                     !vm.settings.value.topBarShowSettings &&
                     !vm.settings.value.showWeatherCard &&
@@ -436,7 +436,7 @@ class CockpitTwelveFixesTest {
                 vm.updateSettings { LauncherSettings() }
             }
             composeTestRule.waitUntil(timeoutMillis = 5_000L) {
-                idleMainLooperBriefly()
+                advanceComposeFrameAndIdleMainLooper()
                 vm.settings.value.topBarShowSettings &&
                     vm.settings.value.topBarShowClock &&
                     vm.settings.value.topBarShowMediaPill
@@ -482,19 +482,19 @@ class CockpitTwelveFixesTest {
             advanceComposeAnimationsAndWait()
             composeTestRule.onNodeWithTag("settings_search_input").performTextReplacement("voice")
             composeTestRule.waitUntil(timeoutMillis = 5_000L) {
-                idleMainLooperBriefly()
+                advanceComposeFrameAndIdleMainLooper()
                 composeTestRule.onAllNodesWithTag("settings_search_result_alert-voice-engine").fetchSemanticsNodes().isNotEmpty()
             }
             composeTestRule.onNodeWithTag("settings_search_result_alert-voice-engine").performClick()
             composeTestRule.waitUntil(timeoutMillis = 5_000L) {
-                idleMainLooperBriefly()
+                advanceComposeFrameAndIdleMainLooper()
                 composeTestRule.onAllNodesWithTag("alert_voice_male_chip").fetchSemanticsNodes().isNotEmpty()
             }
             composeTestRule.onNodeWithTag("alert_voice_female_chip").performScrollTo().assertIsDisplayed()
             composeTestRule.onNodeWithTag("alert_voice_male_chip").performScrollTo().assertIsDisplayed().performClick()
             composeTestRule.onNodeWithTag("alert_speech_rate_slider").performScrollTo().assertIsDisplayed()
             composeTestRule.waitUntil(timeoutMillis = 5_000L) {
-                idleMainLooperBriefly()
+                advanceComposeFrameAndIdleMainLooper()
                 vm.settings.value.alertVoicePersona == AlertVoicePersona.NEURAL_MALE
             }
         } finally {
@@ -502,7 +502,7 @@ class CockpitTwelveFixesTest {
                 vm.updateSettings { LauncherSettings() }
             }
             composeTestRule.waitUntil(timeoutMillis = 5_000L) {
-                idleMainLooperBriefly()
+                advanceComposeFrameAndIdleMainLooper()
                 vm.settings.value.alertVoicePersona == AlertVoicePersona.NEURAL_FEMALE
             }
         }
@@ -658,6 +658,11 @@ class CockpitTwelveFixesTest {
     private fun idleMainLooperBriefly() {
         // A full main-looper drain can keep processing frames forever while MediaCard animates.
         Shadows.shadowOf(Looper.getMainLooper()).idleFor(1, TimeUnit.MILLISECONDS)
+    }
+
+    private fun advanceComposeFrameAndIdleMainLooper() {
+        composeTestRule.mainClock.advanceTimeBy(16L)
+        idleMainLooperBriefly()
     }
 
     private fun pauseComposeClockForContinuousAnimations() {

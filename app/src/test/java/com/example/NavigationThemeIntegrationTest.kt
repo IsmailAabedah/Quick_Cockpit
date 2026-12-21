@@ -88,6 +88,7 @@ class NavigationThemeIntegrationTest {
             )
             var preferredLaunchCount = 0
             var currentLocationLaunchCount = 0
+            var savedDestinationLaunchCount = 0
             var selectedNavigationPackage = ""
             var searchedQuery = ""
 
@@ -118,7 +119,7 @@ class NavigationThemeIntegrationTest {
                                 onRequestGpsPermission = {},
                                 onLaunchSearch = { query, _, _ -> searchedQuery = query },
                                 onLaunchCurrentLocation = { currentLocationLaunchCount++ },
-                                onLaunchSavedDestination = { _, _, _ -> },
+                                onLaunchSavedDestination = { _, _, _ -> savedDestinationLaunchCount++ },
                                 onSaveCurrentDestination = { _, _, _ -> true },
                                 onRenameSavedDestination = { _, _ -> true },
                                 onSetDestinationPinned = { _, _ -> true },
@@ -132,6 +133,8 @@ class NavigationThemeIntegrationTest {
 
             composeTestRule.waitForIdle()
             composeTestRule.onNodeWithTag("navigation_test_viewport").assertIsDisplayed()
+            composeTestRule.onNodeWithTag("nav_phone_link_button").assertDoesNotExist()
+            composeTestRule.onNodeWithTag("nav_gps_settings_button").assertDoesNotExist()
             composeTestRule.onNodeWithTag("nav_gps_location_card").assertIsDisplayed()
             composeTestRule.onNodeWithTag("nav_direction_compass").assertIsDisplayed()
             composeTestRule.onNodeWithTag("nav_preferred_app_selector")
@@ -143,6 +146,10 @@ class NavigationThemeIntegrationTest {
             composeTestRule.onNodeWithTag("nav_hub_launch_btn")
                 .assertIsDisplayed()
                 .performClick()
+            composeTestRule.onNodeWithTag("nav_category_fuel").performClick()
+            assertEquals("Nearby fuel category must use its provider-compatible query", "پمپ بنزین", searchedQuery)
+            composeTestRule.onNodeWithTag("nav_saved_destination_open_home").performClick()
+            assertEquals("Saved destination launch must remain connected", 1, savedDestinationLaunchCount)
             composeTestRule.onNodeWithTag("nav_current_location_btn")
                 .assertIsDisplayed()
                 .performClick()

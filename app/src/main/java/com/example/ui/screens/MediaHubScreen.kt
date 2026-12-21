@@ -24,7 +24,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -39,7 +38,6 @@ import androidx.compose.material.icons.filled.Equalizer
 import androidx.compose.material.icons.filled.Image
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.MusicNote
-import androidx.compose.material.icons.filled.PhoneAndroid
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Radio
@@ -148,7 +146,6 @@ fun MediaHubScreen(
     onOpenFactoryVideo: () -> Unit,
     onOpenFactoryPicture: () -> Unit,
     onOpenFactoryAux: () -> Unit,
-    onLaunchEasyConnected: (Int) -> Unit,
     mcuAudio: McuAudioSettings,
     onSetMcuSoundKey: (String, Int) -> Unit,
     onApplyEqPreset: (AudioEqPreset) -> Unit,
@@ -181,8 +178,6 @@ fun MediaHubScreen(
     // CockpitPageViewport scales descendant dp geometry in compressed layouts. Compensate here
     // so this safety-relevant navigation hit target remains 48 physical dp on the head unit.
     val audioToolbarTouchTarget = 48.dp / metrics.compactLayoutScale
-    val semantic = LocalCockpitSemanticColors.current
-    val linkActive = mediaState.easyConnLinkActive || mediaState.easyConnMirrorActive
 
     LaunchedEffect(settings.autoDetectMediaSource, settings.preferredMediaSource, mediaState.activeSource, mediaState.updatedAtMs) {
         val sourceSnapshotReady = !settings.autoDetectMediaSource || mediaState.updatedAtMs > 0L
@@ -212,11 +207,6 @@ fun MediaHubScreen(
         }
     }
 
-    val phoneLinkLabel = when (lang) {
-        AppLanguage.AR -> "ربط الهاتف"
-        AppLanguage.EN -> "Phone link"
-        AppLanguage.FA -> "اتصال تلفن"
-    }
     val audioPageTitle = when (lang) {
         AppLanguage.AR -> "ضبط الصوت"
         AppLanguage.EN -> "AUDIO CONTROLS"
@@ -358,14 +348,14 @@ fun MediaHubScreen(
                     .weight(1f)
                     .fillMaxHeight()
             ) {
-                val slotMinWidth = ((maxWidth - tabGap * 4) / 5f).coerceAtLeast(
+                val tabWidth = ((maxWidth - tabGap * 4) / 5f).coerceAtLeast(
                     when {
                         ultraCompact -> 68.dp
                         compactWidth -> 68.dp
                         else -> 108.dp
                     }
                 )
-                val tabModifier = Modifier.widthIn(min = slotMinWidth)
+                val tabModifier = Modifier.width(tabWidth)
                 Row(
                     modifier = Modifier
                         .fillMaxSize()
@@ -480,35 +470,6 @@ fun MediaHubScreen(
                         fontSize = if (ultraCompact) 11.sp else 13.sp,
                         fontWeight = FontWeight.SemiBold,
                         maxLines = 1
-                    )
-                }
-                CockpitSecondaryButton(
-                    onClick = { onLaunchEasyConnected(7) },
-                    highlighted = linkActive,
-                    modifier = Modifier.height(toolbarHeight).testTag("media_phone_link_button"),
-                    contentPadding = PaddingValues(horizontal = if (compactWidth) 8.dp else 11.dp, vertical = 0.dp)
-                ) {
-                    Icon(
-                        Icons.Filled.PhoneAndroid,
-                        contentDescription = null,
-                        tint = if (linkActive) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.size(if (ultraCompact) 17.dp else 20.dp)
-                    )
-                    Text(
-                        phoneLinkLabel,
-                        fontSize = if (ultraCompact) 10.sp else 12.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                    Box(
-                        modifier = Modifier
-                            .size(6.dp)
-                            .clip(CircleShape)
-                            .background(
-                                if (linkActive) semantic.good
-                                else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)
-                            )
                     )
                 }
             }

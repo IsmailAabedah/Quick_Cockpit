@@ -196,6 +196,7 @@ fun DashboardScreen(
                         onPrev = onPrev,
                         onOpenFactoryMedia = onOpenFactoryMedia,
                         onLaunchNav = onLaunchNav,
+                        onLaunchPhoneLink = onLaunchPhoneLink,
                         onNavigate = onNavigate,
                         layoutType = activeLayout
                     )

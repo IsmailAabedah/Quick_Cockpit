@@ -78,7 +78,8 @@ fun MediaCard(
     onPrev: () -> Unit,
     onOpenFactory: () -> Unit,
     modifier: Modifier = Modifier,
-    onStop: (() -> Unit)? = null
+    onStop: (() -> Unit)? = null,
+    onLaunchPhoneLink: (() -> Unit)? = null
 ) {
     val primary = MaterialTheme.colorScheme.primary
     val semantic = LocalCockpitSemanticColors.current
@@ -87,7 +88,7 @@ fun MediaCard(
         Triple(MediaSourceType.USB_MUSIC, "USB", Icons.Filled.Usb),
         Triple(MediaSourceType.BLUETOOTH_MUSIC, strings.mediaBt, Icons.Filled.BluetoothAudio),
         Triple(MediaSourceType.AUX, strings.mediaAux, Icons.Filled.Cable),
-        Triple(MediaSourceType.PHONE_LINK, strings.mediaPhoneLink, Icons.Filled.PhoneAndroid)
+        Triple(MediaSourceType.PHONE_LINK, strings.phoneLinkLaunch, Icons.Filled.PhoneAndroid)
     )
     val sourceName = when (mediaState.activeSource) {
         MediaSourceType.RADIO -> strings.mediaRadio
@@ -238,9 +239,15 @@ fun MediaCard(
                         val label = item.second
                         val icon = item.third
                         val selected = mediaState.activeSource == source
+                        // The localized screen-mirroring label is longer than the old Phone Link caption.
+                        val chipWidth = if (source == MediaSourceType.PHONE_LINK && widthDp >= 250f && !ultraCompact) {
+                            66.dp
+                        } else {
+                            sourceChipWidth
+                        }
                         Box(
                             modifier = Modifier
-                                .width(sourceChipWidth)
+                                .width(chipWidth)
                                 .height(sourceChipHeight)
                                 .clip(sourceChipShape)
                                 .background(
@@ -266,7 +273,13 @@ fun MediaCard(
                                     else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.42f),
                                     sourceChipShape
                                 )
-                                .touchFeedbackClickable { onSelectSource(source) }
+                                .touchFeedbackClickable {
+                                    if (source == MediaSourceType.PHONE_LINK && onLaunchPhoneLink != null) {
+                                        onLaunchPhoneLink()
+                                    } else {
+                                        onSelectSource(source)
+                                    }
+                                }
                                 .testTag("media_source_" + source.name.lowercase()),
                             contentAlignment = Alignment.Center
                         ) {

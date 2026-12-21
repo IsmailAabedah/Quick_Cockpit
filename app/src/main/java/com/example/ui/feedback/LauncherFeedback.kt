@@ -166,9 +166,9 @@ private fun truncateFeedbackMessage(
         val codePointLength = Character.charCount(codePoint)
         val characterType = Character.getType(codePoint)
         val advance = when (characterType) {
-            Character.NON_SPACING_MARK,
-            Character.COMBINING_SPACING_MARK,
-            Character.ENCLOSING_MARK -> 0f
+            Character.NON_SPACING_MARK.toInt(),
+            Character.COMBINING_SPACING_MARK.toInt(),
+            Character.ENCLOSING_MARK.toInt() -> 0f
             else -> if (Character.isWhitespace(codePoint)) {
                 fontSizePx * 0.30f
             } else {

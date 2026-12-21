@@ -19,6 +19,18 @@ class LazyListNavigationTest {
     }
 
     @Test
+    fun centresAnItemThatNearlyFillsTheViewportWithoutOvercorrecting() {
+        assertEquals(
+            -5,
+            centeredLazyListScrollOffset(
+                itemSize = 290,
+                viewportStartOffset = 0,
+                viewportEndOffset = 300
+            )
+        )
+    }
+
+    @Test
     fun accountsForTheMeasuredViewportStartOffset() {
         assertEquals(
             -94,

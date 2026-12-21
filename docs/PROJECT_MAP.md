@@ -1,6 +1,6 @@
 # Quick Cockpit — Project Map
 
-_Baseline source inspected from main at merge commit ffa51ac3d53c3745b63fe3c41cacd67e1f1a99eb after PR #186 balanced the home speed gear strip (2026-12-21). This is an orientation map, not a substitute for inspecting current source._
+_Baseline source inspected from main at merge commit db20158fd52ec265707538987dcfce2019aadd2d after PR #187 stabilized floating return foreground transitions (2026-12-21). This is an orientation map, not a substitute for inspecting current source._
 
 ## 1. Product and runtime profile
 
@@ -198,7 +198,9 @@ CanRepository + LogicRepository + McuRepository + SystemStateRepository
 ### Floating return button and external-window recovery
 
 - `FloatingReturnController` owns visibility policy. The overlay is suppressed while the launcher is foreground, in reverse, during a known active call, and during the reverse-exit grace interval. Preserve these safety conditions.
-- `FloatingReturnService` owns the native `WindowManager` view and the established gestures: a short tap performs Back, a long press returns to Quick Cockpit, and a drag moves the button without edge snapping. The chosen position is persisted separately in `FloatingReturnPositionStore`.
+- `FloatingReturnForegroundArbiter` is the only writer of the policy's `launcherForeground` field. `MainActivity` start/resume and a launcher-package `TYPE_WINDOW_STATE_CHANGED` event confirm foreground immediately. `onStop()` and external-package window events start the same 600 ms background candidate; repeated candidates do not restart its deadline, and a launcher event cancels it. Generic `android` / `com.android.systemui` packages are ignored.
+- `CockpitViewModel` updates overlay enablement, focus, reverse and call state, but must not pass a raw Activity foreground flag through its general settings/connectivity/vehicle/media collector. Keep foreground ownership in the arbiter so focus and data-flow emissions cannot reassert stale lifecycle state.
+- `FloatingReturnService` owns the native `WindowManager` view and the established gestures: a short tap performs Back, a long press returns to Quick Cockpit, and a drag moves the button without edge snapping. The chosen position is persisted separately in `FloatingReturnPositionStore`. The service applies stabilized policy changes immediately; do not add a second show debounce on top of the arbiter.
 - A factory/system call window can interrupt the overlay input channel while the service and view remain alive. A visible/hidden transition alone is not always enough to restore touch input. When the controller changes from hidden to visible, the service cancels any interrupted gesture and reattaches the same view and layout parameters (`removeViewImmediate` then `addView`); a guarded update/add fallback handles vendor detach differences.
 - `CockpitAccessibilityService` already observes `TYPE_WINDOW_STATE_CHANGED`. `FloatingReturnExternalWindowTracker` uses that signal without reading window content: it remembers only the previously active external package while another package covers it, ignores generic `android` / `com.android.systemui` packages as return targets, and clears the pending target when Quick Cockpit returns. On the return transition it sends a package-scoped recovery broadcast. `FloatingReturnService` debounces it and refreshes the touch window only when the button remained visible; if the button was hidden, the controller's visibility transition owns the reattach.
 - Recovery must not restart the service, recreate the button, alter its saved position, or run on every focus event. Keep it debounced and gate it with the current visibility policy so reverse/call suppression is not bypassed.

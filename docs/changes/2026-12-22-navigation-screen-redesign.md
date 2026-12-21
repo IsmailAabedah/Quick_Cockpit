@@ -32,6 +32,7 @@
   - `app/src/main/java/com/example/ui/strings/NavigationUiStrings.kt`
   - `app/src/test/java/com/example/NavigationThemeIntegrationTest.kt`
   - `app/src/test/java/com/example/NavigationRepositoryTest.kt`
+  - `app/src/test/java/com/example/NavigationUiStringsTest.kt`
   - `docs/PROJECT_MAP.md`
   - `docs/LESSONS_LEARNED.md`
   - `docs/WORKING_RULES.md`

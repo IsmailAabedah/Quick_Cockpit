@@ -234,7 +234,9 @@ class SettingsRedesignTest {
             )
             firstSectionByCategory.forEachIndexed { category, sectionKey ->
                 if (category > 0) {
-                    composeTestRule.onNodeWithTag("settings_cat_$category").performClick()
+                    composeTestRule.onNodeWithTag("settings_cat_$category")
+                        .performScrollTo()
+                        .performClick()
                 }
                 val collapsedTag = "settings_section_state_${sectionKey}_collapsed_managed"
                 composeTestRule.waitUntil(timeoutMillis = 5_000L) {

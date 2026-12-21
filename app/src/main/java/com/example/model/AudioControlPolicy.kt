@@ -10,9 +10,25 @@ internal object AudioControlPolicy {
     const val EQUALIZER_MIN = 0
     const val EQUALIZER_MAX = 14
     const val EQUALIZER_CENTER = 7
+    const val LOUDNESS_BASS_REDUCTION_MIN = 0
+    const val LOUDNESS_BASS_REDUCTION_MAX = 7
 
     fun clampMasterVolume(value: Int): Int =
         value.coerceIn(MASTER_VOLUME_MIN, MASTER_VOLUME_MAX)
+
+    fun clampLoudnessBassReduction(value: Int): Int =
+        value.coerceIn(LOUDNESS_BASS_REDUCTION_MIN, LOUDNESS_BASS_REDUCTION_MAX)
+
+    /**
+     * The MCU exposes SYS_LOUD only as an on/off switch. This bounded offset uses the
+     * already-confirmed bass EQ control to reduce excessive low-frequency output while
+     * Loudness is enabled, without changing the user's logical EQ target.
+     */
+    fun effectiveBassForLoudness(baseBass: Int, reduction: Int, loudnessEnabled: Boolean): Int {
+        val safeBase = clampCenteredValue(baseBass)
+        val safeReduction = if (loudnessEnabled) clampLoudnessBassReduction(reduction) else 0
+        return clampCenteredValue(safeBase - safeReduction)
+    }
 
     fun centeredOffset(value: Int): Int =
         value.coerceIn(EQUALIZER_MIN, EQUALIZER_MAX) - EQUALIZER_CENTER

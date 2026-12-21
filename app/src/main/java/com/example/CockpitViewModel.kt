@@ -707,7 +707,7 @@ class CockpitViewModel(application: Application) : AndroidViewModel(application)
                 } else {
                     baseBass
                 }
-                val shouldRememberBase = previousBassBase in 0..14 ||
+                val shouldRememberBase = previousBassBase !in 0..14 &&
                     beforeSettings.loudnessBassReduction > 0
                 val targetBass = AudioControlPolicy.effectiveBassForLoudness(
                     baseBass = requestedBaseBass,
@@ -773,6 +773,9 @@ class CockpitViewModel(application: Application) : AndroidViewModel(application)
                             Unit
                         }
                     }
+                    if (key == "bass" || (key == "SYS_LOUD" && shouldRememberBase)) {
+                        scheduleBackupAfterMutationSafely()
+                    }
                 }
             }
         }
@@ -799,14 +802,18 @@ class CockpitViewModel(application: Application) : AndroidViewModel(application)
                 val previousBassBase = beforeSettings.loudnessBassBase
                 val reduction = AudioControlPolicy.clampLoudnessBassReduction(value)
                 val baseBass = previousBassBase.takeIf { it in 0..14 } ?: beforeAudio.bass
-                if (reduction == previousReduction && previousBassBase in 0..14) {
-                    return@withLock
-                }
                 val effectiveBass = AudioControlPolicy.effectiveBassForLoudness(
                     baseBass = baseBass,
                     reduction = reduction,
                     loudnessEnabled = beforeAudio.isLoudness
                 )
+                if (
+                    reduction == previousReduction &&
+                    previousBassBase in 0..14 &&
+                    beforeAudio.bass == effectiveBass
+                ) {
+                    return@withLock
+                }
 
                 val saved = executeSafely(
                     "McuAudio",

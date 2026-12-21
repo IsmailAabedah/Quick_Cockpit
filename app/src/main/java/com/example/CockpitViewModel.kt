@@ -921,6 +921,31 @@ class CockpitViewModel(application: Application) : AndroidViewModel(application)
                     return@withLock
                 }
 
+                // MCU audio has already been restored and confirmed. Reset the software
+                // attenuation immediately, even if the later Android stream synchronization
+                // fails, so saved compensation never describes a state no longer applied.
+                val restored = app.mcuRepository.audioSettings.value
+                val restoredPreset = AudioEqPreset.entries.firstOrNull { preset ->
+                    preset != AudioEqPreset.CUSTOM &&
+                        restored.bass == preset.bass &&
+                        restored.mid == preset.mid &&
+                        restored.treble == preset.treble
+                } ?: AudioEqPreset.CUSTOM
+                executeSafely(
+                    "Settings",
+                    "Store restored audio preset",
+                    LauncherFeedbackMessage.SETTINGS_SAVE_FAILED
+                ) {
+                    app.settingsRepository.update {
+                        it.copy(
+                            audioEqPreset = restoredPreset,
+                            loudnessBassReduction = 0,
+                            loudnessBassBase = restored.bass
+                        )
+                    }
+                    Unit
+                } ?: return@withLock
+
                 val streamSynced = executeSafely(
                     "McuAudio",
                     "Synchronize restored master volume with STREAM_MUSIC",
@@ -948,28 +973,6 @@ class CockpitViewModel(application: Application) : AndroidViewModel(application)
                     emitFeedback(LauncherFeedbackMessage.AUDIO_RESTORE_FAILED, LauncherFeedbackKind.ERROR)
                     return@withLock
                 }
-
-                val restored = app.mcuRepository.audioSettings.value
-                val restoredPreset = AudioEqPreset.entries.firstOrNull { preset ->
-                    preset != AudioEqPreset.CUSTOM &&
-                        restored.bass == preset.bass &&
-                        restored.mid == preset.mid &&
-                        restored.treble == preset.treble
-                } ?: AudioEqPreset.CUSTOM
-                executeSafely(
-                    "Settings",
-                    "Store restored audio preset",
-                    LauncherFeedbackMessage.SETTINGS_SAVE_FAILED
-                ) {
-                    app.settingsRepository.update {
-                        it.copy(
-                            audioEqPreset = restoredPreset,
-                            loudnessBassReduction = 0,
-                            loudnessBassBase = restored.bass
-                        )
-                    }
-                    Unit
-                } ?: return@withLock
 
                 scheduleBackupAfterMutationSafely()
                 emitFeedback(LauncherFeedbackMessage.AUDIO_RESTORED)

@@ -545,6 +545,7 @@ fun CockpitRoot(viewModel: CockpitViewModel) {
                                             onPrev = { viewModel.dashboardMediaPrev() },
                                             onOpenFactoryMedia = { viewModel.openActiveFactoryMedia() },
                                             onLaunchNav = { viewModel.launchPreferredNavigation() },
+                                            onLaunchPhoneLink = { viewModel.launchEasyConnected(7) },
                                             onNavigate = { viewModel.navigateTo(it) },
                                             preferredNavApp = preferredNavApp,
                                             connectivity = connectivity,
@@ -561,7 +562,6 @@ fun CockpitRoot(viewModel: CockpitViewModel) {
                                             loadAppIcon = { pkg, act -> viewModel.loadAppIconBitmap(pkg, act) },
                                             onLaunchPreferredNav = { viewModel.launchPreferredNavigation() },
                                             onSelectPreferredNav = { viewModel.selectPreferredNavPackage(it) },
-                                            onLaunchPhoneLink = { viewModel.launchEasyConnected(7) },
                                             onOpenGpsSettings = { viewModel.openLocationSettings() },
                                             onRequestGpsPermission = {
                                                 gpsPermissionLauncher.launch(Manifest.permission.ACCESS_FINE_LOCATION)

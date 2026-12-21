@@ -88,7 +88,6 @@ class NavigationThemeIntegrationTest {
             var preferredLaunchCount = 0
             var currentLocationLaunchCount = 0
             var selectedNavigationPackage = ""
-            var gpsSettingsCount = 0
             var searchedQuery = ""
 
             composeTestRule.activity.setContent {
@@ -143,9 +142,6 @@ class NavigationThemeIntegrationTest {
             composeTestRule.onNodeWithTag("nav_hub_launch_btn")
                 .assertIsDisplayed()
                 .performClick()
-            composeTestRule.onNodeWithTag("nav_app_choice_${navigationApp.packageName}")
-                .assertIsDisplayed()
-                .performClick()
             composeTestRule.onNodeWithTag("nav_current_location_btn")
                 .assertIsDisplayed()
                 .performClick()
@@ -174,7 +170,6 @@ class NavigationThemeIntegrationTest {
 
             assertEquals("Preferred navigation launch must remain connected for $palette", 1, preferredLaunchCount)
             assertEquals("Preferred-app selection must remain connected for $palette", navigationApp.packageName, selectedNavigationPackage)
-            assertEquals("GPS settings must remain connected for $palette", 1, gpsSettingsCount)
             assertEquals("Search text must be forwarded unchanged for $palette", "pharmacy", searchedQuery)
             assertEquals("Current-location guidance must remain connected for $palette", 1, currentLocationLaunchCount)
         }

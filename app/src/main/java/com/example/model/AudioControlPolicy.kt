@@ -55,7 +55,7 @@ internal object AudioControlPolicy {
         if (storedBase in EQUALIZER_MIN..EQUALIZER_MAX) {
             val safeStored = clampCenteredValue(storedBase)
             val expected = effectiveBassForLoudness(safeStored, reduction, loudnessEnabled)
-            if (expected == safeActual) return safeStored
+            return if (expected == safeActual) safeStored else safeActual
         }
         return logicalBassFromEffectiveBass(safeActual, reduction, loudnessEnabled)
     }

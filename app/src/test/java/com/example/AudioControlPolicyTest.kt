@@ -60,6 +60,14 @@ class AudioControlPolicyTest {
     }
 
     @Test
+    fun logicalBassTargetReconcilesWhenFactoryAudioChangesTheLiveBand() {
+        assertEquals(11, AudioControlPolicy.resolveLogicalBassTarget(11, 8, 3, loudnessEnabled = true))
+        assertEquals(12, AudioControlPolicy.resolveLogicalBassTarget(11, 12, 3, loudnessEnabled = true))
+        assertEquals(9, AudioControlPolicy.resolveLogicalBassTarget(9, 9, 3, loudnessEnabled = false))
+        assertEquals(8, AudioControlPolicy.resolveLogicalBassTarget(-1, 8, 3, loudnessEnabled = false))
+    }
+
+    @Test
     fun bassReductionRemainsInsideTheMcuEqualizerRange() {
         assertEquals(0, AudioControlPolicy.effectiveBassForLoudness(3, 7, loudnessEnabled = true))
         assertEquals(7, AudioControlPolicy.effectiveBassForLoudness(14, 7, loudnessEnabled = true))

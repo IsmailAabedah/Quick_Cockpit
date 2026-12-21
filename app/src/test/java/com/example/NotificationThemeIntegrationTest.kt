@@ -8,9 +8,11 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -31,6 +33,8 @@ import com.example.ui.screens.NotificationFilter
 import com.example.ui.strings.LocalizedStrings
 import com.example.ui.theme.QuickCockpitTheme
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -115,6 +119,36 @@ class NotificationThemeIntegrationTest {
     }
 
     @Test
+    fun globalAlertBannerIsHiddenOnlyOnTheNotificationCenterRoute() {
+        val ordinaryRoutes = CockpitRoute.values().filter {
+            it != CockpitRoute.NOTIFICATION_CENTER
+        }
+        ordinaryRoutes.forEach { route ->
+            assertTrue(
+                "An active alert banner must remain visible on $route",
+                shouldShowGlobalVehicleAlertBanner(
+                    hasActiveAlerts = true,
+                    currentRoute = route
+                )
+            )
+        }
+        assertFalse(
+            "The complete notification center must not have a duplicate global banner",
+            shouldShowGlobalVehicleAlertBanner(
+                hasActiveAlerts = true,
+                currentRoute = CockpitRoute.NOTIFICATION_CENTER
+            )
+        )
+        assertFalse(
+            "No banner should be created when there are no active alerts",
+            shouldShowGlobalVehicleAlertBanner(
+                hasActiveAlerts = false,
+                currentRoute = CockpitRoute.DASHBOARD
+            )
+        )
+    }
+
+    @Test
     fun alertBannerAndNotificationCardsRemainUsableAcrossAllFourThemes() {
         val palettes = listOf(
             ThemePalette.MIDNIGHT_LUXURY,
@@ -130,6 +164,7 @@ class NotificationThemeIntegrationTest {
             message = "Front door open",
             triggeredAtMs = 10L
         )
+        val activeAlerts = listOf(activeAlert)
         val events = listOf(
             NotificationEventEntity(
                 id = 101L,
@@ -166,6 +201,7 @@ class NotificationThemeIntegrationTest {
             )
             var alertOpenCount = 0
             var openedEventId: Long? = null
+            val currentRoute = mutableStateOf(CockpitRoute.DASHBOARD)
 
             composeTestRule.activity.setContent {
                 QuickCockpitTheme(settings = settings) {
@@ -177,26 +213,37 @@ class NotificationThemeIntegrationTest {
                                 modifier = Modifier.fillMaxSize(),
                                 verticalArrangement = Arrangement.spacedBy(6.dp)
                             ) {
-                                VehicleAlertCenterHost(
-                                    activeAlerts = listOf(activeAlert),
-                                    vehicleState = VehicleState(),
-                                    settings = settings,
-                                    strings = LocalizedStrings.get(AppLanguage.AR),
-                                    onOpenNotificationCenter = { alertOpenCount++ }
-                                )
-                                NotificationCenterScreen(
-                                    events = events,
-                                    filter = NotificationFilter.ALL,
-                                    onFilterChange = {},
-                                    listState = rememberLazyListState(),
-                                    anchorEventId = null,
-                                    anchorScrollOffset = 0,
-                                    onScrollAnchorChange = { _, _ -> },
-                                    settings = settings,
-                                    strings = LocalizedStrings.get(AppLanguage.AR),
-                                    onOpenEvent = { openedEventId = it.id },
-                                    modifier = Modifier.weight(1f)
-                                )
+                                if (shouldShowGlobalVehicleAlertBanner(
+                                        hasActiveAlerts = activeAlerts.isNotEmpty(),
+                                        currentRoute = currentRoute.value
+                                    )
+                                ) {
+                                    VehicleAlertCenterHost(
+                                        activeAlerts = activeAlerts,
+                                        vehicleState = VehicleState(),
+                                        settings = settings,
+                                        strings = LocalizedStrings.get(AppLanguage.AR),
+                                        onOpenNotificationCenter = {
+                                            alertOpenCount++
+                                            currentRoute.value = CockpitRoute.NOTIFICATION_CENTER
+                                        }
+                                    )
+                                }
+                                if (currentRoute.value == CockpitRoute.NOTIFICATION_CENTER) {
+                                    NotificationCenterScreen(
+                                        events = events,
+                                        filter = NotificationFilter.ALL,
+                                        onFilterChange = {},
+                                        listState = rememberLazyListState(),
+                                        anchorEventId = null,
+                                        anchorScrollOffset = 0,
+                                        onScrollAnchorChange = { _, _ -> },
+                                        settings = settings,
+                                        strings = LocalizedStrings.get(AppLanguage.AR),
+                                        onOpenEvent = { openedEventId = it.id },
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                }
                             }
                         }
                     }
@@ -204,6 +251,22 @@ class NotificationThemeIntegrationTest {
             }
 
             composeTestRule.waitForIdle()
+            composeTestRule.onNodeWithTag("vehicle_alert_global_banner").assertIsDisplayed()
+            assertTrue(
+                "The notification center must not be composed before opening it",
+                composeTestRule.onAllNodesWithTag("notification_filter_all")
+                    .fetchSemanticsNodes().isEmpty()
+            )
+
+            composeTestRule.onNodeWithTag("vehicle_alert_global_banner").performClick()
+            assertEquals("Alert banner must still open notifications for $palette", 1, alertOpenCount)
+            composeTestRule.waitForIdle()
+
+            assertFalse(
+                "The global alert banner must disappear after entering the notification center",
+                composeTestRule.onAllNodesWithTag("vehicle_alert_global_banner")
+                    .fetchSemanticsNodes().isNotEmpty()
+            )
             listOf(
                 "notification_filter_all",
                 "notification_filter_active",
@@ -213,10 +276,6 @@ class NotificationThemeIntegrationTest {
             ).forEach { filterTag ->
                 composeTestRule.onNodeWithTag(filterTag).assertIsDisplayed()
             }
-            composeTestRule.onNodeWithTag("vehicle_alert_global_banner")
-                .assertIsDisplayed()
-                .performClick()
-            assertEquals("Alert banner must still open notifications for $palette", 1, alertOpenCount)
 
             composeTestRule.onNodeWithTag("notification_event_list").assertIsDisplayed()
             composeTestRule.onNodeWithTag("notification_event_101")

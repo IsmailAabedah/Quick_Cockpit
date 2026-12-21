@@ -684,6 +684,20 @@ class CockpitViewModel(application: Application) : AndroidViewModel(application)
     fun setMcuSoundKey(key: String, value: Int) {
         viewModelScope.launch(Dispatchers.IO) {
             audioSettingsCommandMutex.withLock {
+                if (key == "bass" || key == "SYS_LOUD") {
+                    val audioRead = executeSafely(
+                        "McuAudio",
+                        "Refresh bass state before applying Loudness compensation",
+                        LauncherFeedbackMessage.MCU_WRITE_UNCONFIRMED
+                    ) {
+                        app.mcuRepository.readDomain2Sound()
+                    } ?: return@withLock
+                    if (!audioRead) {
+                        app.mcuRepository.refreshAll()
+                        emitFeedback(LauncherFeedbackMessage.MCU_WRITE_UNCONFIRMED, LauncherFeedbackKind.WARNING)
+                        return@withLock
+                    }
+                }
                 val beforeSettings = settings.value
                 val beforeAudio = app.mcuRepository.audioSettings.value
                 val previousBassBase = beforeSettings.loudnessBassBase
@@ -767,6 +781,18 @@ class CockpitViewModel(application: Application) : AndroidViewModel(application)
     fun setLoudnessBassReduction(value: Int) {
         viewModelScope.launch(Dispatchers.IO) {
             audioSettingsCommandMutex.withLock {
+                val audioRead = executeSafely(
+                    "McuAudio",
+                    "Refresh bass state before changing Loudness reduction",
+                    LauncherFeedbackMessage.MCU_WRITE_UNCONFIRMED
+                ) {
+                    app.mcuRepository.readDomain2Sound()
+                } ?: return@withLock
+                if (!audioRead) {
+                    app.mcuRepository.refreshAll()
+                    emitFeedback(LauncherFeedbackMessage.MCU_WRITE_UNCONFIRMED, LauncherFeedbackKind.WARNING)
+                    return@withLock
+                }
                 val beforeSettings = settings.value
                 val beforeAudio = app.mcuRepository.audioSettings.value
                 val previousReduction = beforeSettings.loudnessBassReduction
@@ -839,13 +865,7 @@ class CockpitViewModel(application: Application) : AndroidViewModel(application)
                 }
 
                 val beforeSettings = settings.value
-                val beforeAudio = app.mcuRepository.audioSettings.value
                 val previousBassBase = beforeSettings.loudnessBassBase
-                val effectiveBass = AudioControlPolicy.effectiveBassForLoudness(
-                    baseBass = preset.bass,
-                    reduction = beforeSettings.loudnessBassReduction,
-                    loudnessEnabled = beforeAudio.isLoudness
-                )
                 val applied = executeSafely(
                     "McuAudio",
                     "Apply equalizer preset",
@@ -855,7 +875,10 @@ class CockpitViewModel(application: Application) : AndroidViewModel(application)
                     // distinguish it from the compensated value read back from the MCU.
                     app.settingsRepository.update { it.copy(loudnessBassBase = preset.bass) }
                     try {
-                        val result = app.mcuRepository.applyEqPreset(preset, effectiveBass)
+                        val result = app.mcuRepository.applyEqPreset(
+                            preset = preset,
+                            loudnessBassReduction = beforeSettings.loudnessBassReduction
+                        )
                         if (!result) {
                             app.settingsRepository.update { it.copy(loudnessBassBase = previousBassBase) }
                         }

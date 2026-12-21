@@ -44,20 +44,21 @@
 
 | Check | Exact command / workflow | Result |
 |---|---|---|
-| Focused test | Build Android APK #1222, exact head `f2e20e4191f95c8f3411352c890b9b0132601aa8` | Initial attempt: 493 tests completed, 2 failures in the new Phone IME regression (API 25 and 36). Second attempt failed the same geometry assertion: the test requested 400 dp but the Activity window provided a shorter measured height, then simulated 250 dp + 150 dp so it crossed a responsive breakpoint (toolbar measured 68 px before and 75 px after). Corrected the fixture to derive its baseline from the actual `BoxWithConstraints.maxHeight`, reduce that exact baseline by 150 dp, and restore the same inset for responsive metrics; Robolectric's own keyboard is hidden while focus is retained. Final validation is pending. |
-| Unit/Robolectric suite | Build Android APK PR workflow | Pending |
-| Android Lint | Build Android APK PR workflow | Pending |
-| Debug APK build / verification | Build Android APK PR workflow | Pending |
-| PR CI | Exact final PR head and workflow URL to be recorded after run | Pending |
-| Physical head unit | Search keyboard tested on physical API 25 device | Not performed |
+| Focused IME regression | `PhoneScreenImeViewportTest`, Build Android APK #1224 | Passed on both Robolectric API 25 and API 36. The test focuses the real Contacts field, hides Robolectric's platform keyboard while retaining focus, contracts the actual measured viewport by 150 dp, and confirms the field stays focused/accepts text while fixed geometry remains anchored. |
+| Viewport policy tests | `CockpitViewportImePolicyTest`, Build Android APK #1224 | 3/3 passed. |
+| Unit/Robolectric suite | Build Android APK #1224 | 493 tests passed; 0 failures, 0 errors, 0 skipped. |
+| Android Lint | Build Android APK #1224 | Passed. |
+| Debug APK build / verification | Build Android APK #1224 | Debug APK assembled, verified and uploaded successfully. Artifact ID: `17483474544`; size: `39,636,553` bytes; SHA-256: `f8db5b96a7ae6ba549d283a5fb8cde93ead49c7c03b7455f05006ccd8e5f0f60`. |
+| PR CI | [Build Android APK #1224](https://github.com/IsmailAabedah/Quick_Cockpit/actions/runs/50909035590), exact validated head `213a38829074c845d5597134e91cabd40aedfa44` | Successful; all required workflow steps completed. |
+| Physical head unit | Contacts search with the actual OEM keyboard on the 952×600 API 25 head unit | Not performed. The API 25/API 36 Compose test uses a measured viewport contraction simulation and is not a physical keyboard test. |
 
 ## Delivery
 
 - Branch: `fix/phone-ime-viewport-stability-20261222`
-- PR: Pending creation.
-- PR head SHA validated: Pending.
-- Merge commit SHA: Pending.
-- Final main SHA verified: Pending.
+- PR: [#198](https://github.com/IsmailAabedah/Quick_Cockpit/pull/198) — merged.
+- PR head SHA validated: `213a38829074c845d5597134e91cabd40aedfa44`.
+- Merge commit SHA: `019f80bebc44c88a1519a9e9a77cdf2ae35ceda9`.
+- Final main SHA verified: `019f80bebc44c88a1519a9e9a77cdf2ae35ceda9`.
 
 ## Remaining limitations / follow-up
 

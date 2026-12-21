@@ -7,11 +7,10 @@ import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CheckCircle
@@ -30,11 +29,19 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.model.AppLanguage
@@ -137,6 +144,50 @@ data class LauncherFeedbackEvent(
         LauncherFeedbackKind.ERROR -> 3_300L
     }
 )
+
+private data class LauncherFeedbackTextLayout(
+    val visibleText: String,
+    val width: Dp
+)
+
+private fun truncateFeedbackMessage(
+    message: String,
+    maxWidthPx: Int,
+    fontSizePx: Float
+): String {
+    // Reserve one em for the ellipsis and a small safety inset. The 0.62em estimate
+    // deliberately errs on the safe side when a message reaches the width cap.
+    val availableWidthPx = (maxWidthPx - fontSizePx - 4f).coerceAtLeast(fontSizePx)
+    var usedWidthPx = 0f
+    var endIndex = 0
+
+    while (endIndex < message.length) {
+        val codePoint = Character.codePointAt(message, endIndex)
+        val codePointLength = Character.charCount(codePoint)
+        val characterType = Character.getType(codePoint)
+        val advance = when (characterType) {
+            Character.NON_SPACING_MARK.toInt(),
+            Character.COMBINING_SPACING_MARK.toInt(),
+            Character.ENCLOSING_MARK.toInt() -> 0f
+            else -> if (Character.isWhitespace(codePoint)) {
+                fontSizePx * 0.30f
+            } else {
+                fontSizePx * 0.62f
+            }
+        }
+        if (usedWidthPx + advance > availableWidthPx) break
+        usedWidthPx += advance
+        endIndex += codePointLength
+    }
+
+    var prefix = message.substring(0, endIndex).trimEnd()
+    val lastWhitespace = prefix.indexOfLast { it.isWhitespace() }
+    if (lastWhitespace >= (prefix.length * 0.65f).toInt()) {
+        prefix = prefix.substring(0, lastWhitespace).trimEnd()
+    }
+    if (prefix.isEmpty()) prefix = message.take(1)
+    return "$prefix…"
+}
 
 /**
  * An active error or warning must remain visible for its full display window.
@@ -281,35 +332,120 @@ fun LauncherFeedbackHost(
                 LauncherFeedbackKind.WARNING -> semantic.warning
                 LauncherFeedbackKind.INFO -> semantic.info
             }
+            val messageTextStyle = MaterialTheme.typography.labelLarge.copy(
+                fontSize = 13.sp,
+                fontWeight = FontWeight.SemiBold
+            )
+            val density = LocalDensity.current
+            val layoutDirection = LocalLayoutDirection.current
+            val textMeasurer = rememberTextMeasurer()
+            val maxMessageWidth = 420.dp
+            val feedbackTextLayout = remember(active.message, messageTextStyle, density, layoutDirection, textMeasurer) {
+                val maxWidthPx = with(density) { maxMessageWidth.roundToPx() }
+                val safetyWidthPx = with(density) { 4.dp.roundToPx() }
+                var measuredWidthPx = 0
+                // Robolectric's non-wrapping Arabic paragraph measurement can collapse a
+                // multiword sentence to its widest word. Shape each word run separately and
+                // preserve each inter-word space as NBSP; their advances form the actual line width.
+                Regex("\\s+|\\S+").findAll(active.message).forEach { match ->
+                    val token = match.value
+                    val measurableToken = if (token.all(Char::isWhitespace)) {
+                        "\u00A0".repeat(token.length)
+                    } else {
+                        token
+                    }
+                    val tokenLayout = textMeasurer.measure(
+                        text = measurableToken,
+                        style = messageTextStyle,
+                        overflow = TextOverflow.Clip,
+                        softWrap = false,
+                        maxLines = 1,
+                        constraints = Constraints(maxWidth = maxWidthPx),
+                        layoutDirection = layoutDirection
+                    )
+                    measuredWidthPx = (measuredWidthPx + tokenLayout.size.width).coerceAtMost(maxWidthPx + 1)
+                }
+                val fontSizePx = with(density) { messageTextStyle.fontSize.toPx() }
+                val visibleCharacterCount = active.message.count { !it.isWhitespace() }
+                val whitespaceCount = active.message.length - visibleCharacterCount
+                // The API 25 Robolectric fallback font can return near-zero advances for Arabic.
+                // Reject values below 0.25em per visible character and use a bounded 0.50em/0.25em
+                // estimate only for invalid measurements; valid on-device advances stay authoritative.
+                val minimumPlausibleWidthPx = fontSizePx * 0.25f * visibleCharacterCount
+                val conservativeFallbackWidthPx = (
+                    fontSizePx * (0.50f * visibleCharacterCount + 0.25f * whitespaceCount)
+                ).toInt()
+                val widthWithFallback = if (measuredWidthPx < minimumPlausibleWidthPx) {
+                    maxOf(measuredWidthPx, conservativeFallbackWidthPx)
+                } else {
+                    measuredWidthPx
+                }
+                val needsEllipsis = widthWithFallback + safetyWidthPx > maxWidthPx
+                val visibleText = if (needsEllipsis) {
+                    truncateFeedbackMessage(active.message, maxWidthPx, fontSizePx)
+                } else {
+                    active.message
+                }
+                val widthPx = if (needsEllipsis) maxWidthPx
+                    else (widthWithFallback + safetyWidthPx).coerceAtLeast(1)
+                with(density) {
+                    LauncherFeedbackTextLayout(
+                        visibleText = visibleText,
+                        width = widthPx.coerceAtMost(maxWidthPx).toDp().coerceAtLeast(1.dp)
+                    )
+                }
+            }
+            val messageWidth = feedbackTextLayout.width
+            val pillWidth = (messageWidth + 80.dp).coerceIn(180.dp, 500.dp)
+            val contentWidth = pillWidth - 26.dp
+            val centeredSideSlot = (contentWidth - messageWidth) / 2
+            val iconStartInset = (centeredSideSlot - 27.dp).coerceAtLeast(0.dp)
             Surface(
                 modifier = Modifier
                     .padding(horizontal = 8.dp, vertical = 4.dp)
-                    .widthIn(min = 180.dp, max = 500.dp)
-                    .semantics { liveRegion = LiveRegionMode.Polite },
+                    .width(pillWidth)
+                    .semantics { liveRegion = LiveRegionMode.Polite }
+                    .testTag("launcher_feedback_pill"),
                 shape = RoundedCornerShape(22.dp),
                 color = MaterialTheme.colorScheme.surface.copy(alpha = 0.97f),
                 contentColor = MaterialTheme.colorScheme.onSurface,
                 border = BorderStroke(1.dp, accent.copy(alpha = 0.78f)),
                 shadowElevation = 9.dp
             ) {
-                Row(
-                    modifier = Modifier.padding(horizontal = 13.dp, vertical = 8.dp),
-                    horizontalArrangement = Arrangement.spacedBy(9.dp),
-                    verticalAlignment = Alignment.CenterVertically
+                val icon = when (active.kind) {
+                    LauncherFeedbackKind.SUCCESS -> Icons.Filled.CheckCircle
+                    LauncherFeedbackKind.ERROR -> Icons.Filled.Error
+                    LauncherFeedbackKind.WARNING -> Icons.Filled.Warning
+                    LauncherFeedbackKind.INFO -> Icons.Filled.Info
+                }
+                Box(
+                    modifier = Modifier
+                        .padding(horizontal = 13.dp, vertical = 8.dp)
+                        .width(contentWidth)
                 ) {
-                    val icon = when (active.kind) {
-                        LauncherFeedbackKind.SUCCESS -> Icons.Filled.CheckCircle
-                        LauncherFeedbackKind.ERROR -> Icons.Filled.Error
-                        LauncherFeedbackKind.WARNING -> Icons.Filled.Warning
-                        LauncherFeedbackKind.INFO -> Icons.Filled.Info
-                    }
-                    Icon(icon, contentDescription = null, tint = accent, modifier = Modifier.size(18.dp))
                     Text(
-                        text = active.message,
-                        style = MaterialTheme.typography.labelLarge.copy(fontSize = 13.sp),
-                        fontWeight = FontWeight.SemiBold,
+                        text = feedbackTextLayout.visibleText,
+                        modifier = Modifier
+                            .align(Alignment.Center)
+                            .width(messageWidth)
+                            .semantics { contentDescription = active.message }
+                            .testTag("launcher_feedback_message"),
+                        style = messageTextStyle,
+                        textAlign = TextAlign.Center,
+                        softWrap = false,
                         maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
+                        // A visible ellipsis is added before layout when the width is capped.
+                        // Clip is only a final guard against platform-specific pixel rounding.
+                        overflow = TextOverflow.Clip
+                    )
+                    Icon(
+                        imageVector = icon,
+                        contentDescription = null,
+                        tint = accent,
+                        modifier = Modifier
+                            .align(Alignment.CenterStart)
+                            .padding(start = iconStartInset)
+                            .size(18.dp)
                     )
                 }
             }

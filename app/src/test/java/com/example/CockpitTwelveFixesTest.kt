@@ -71,6 +71,7 @@ import org.robolectric.annotation.Config
 import org.robolectric.shadows.ShadowMediaPlayer
 import org.robolectric.shadows.util.DataSource
 import java.time.Duration
+import java.util.concurrent.TimeUnit
 import kotlin.math.abs
 
 @RunWith(RobolectricTestRunner::class)
@@ -278,7 +279,7 @@ class CockpitTwelveFixesTest {
 
     @Test
     fun mediaCardNeverClipsAndKeepsLtrTransportOrderAcrossAllSixLayoutsInRtl() {
-        composeTestRule.waitForIdle()
+        pauseComposeClockForContinuousAnimations()
         val vm = ViewModelProvider(composeTestRule.activity)[CockpitViewModel::class.java]
 
         composeTestRule.runOnUiThread {
@@ -286,7 +287,7 @@ class CockpitTwelveFixesTest {
             vm.selectMediaSource(MediaSourceType.BLUETOOTH_MUSIC)
         }
         composeTestRule.waitUntil(timeoutMillis = 5_000L) {
-            Shadows.shadowOf(Looper.getMainLooper()).idle()
+            advanceComposeFrameAndIdleMainLooper()
             vm.mediaState.value.activeSource == MediaSourceType.BLUETOOTH_MUSIC &&
                 composeTestRule.onAllNodesWithTag("media_card").fetchSemanticsNodes().isNotEmpty()
         }
@@ -294,11 +295,11 @@ class CockpitTwelveFixesTest {
         DashboardLayoutType.entries.forEach { layout ->
             composeTestRule.runOnUiThread { vm.applyDashboardLayout(layout) }
             composeTestRule.waitUntil(timeoutMillis = 5_000L) {
-                Shadows.shadowOf(Looper.getMainLooper()).idle()
+                advanceComposeFrameAndIdleMainLooper()
                 vm.settings.value.layout == layout &&
                     composeTestRule.onAllNodesWithTag("media_card").fetchSemanticsNodes().isNotEmpty()
             }
-            composeTestRule.waitForIdle()
+            advanceComposeAnimationsAndWait()
 
             assertTrue(
                 "Bluetooth home card must not show a redundant Stop button on $layout",
@@ -320,7 +321,7 @@ class CockpitTwelveFixesTest {
 
     @Test
     fun mediaHubRestoresActiveBtTabAndTopBarRemainsCompactAndOrdered() {
-        composeTestRule.waitForIdle()
+        pauseComposeClockForContinuousAnimations()
         val vm = ViewModelProvider(composeTestRule.activity)[CockpitViewModel::class.java]
 
         try {
@@ -333,9 +334,9 @@ class CockpitTwelveFixesTest {
                 vm.updateSettings { LauncherSettings().copy(language = AppLanguage.AR, showWeatherCard = true) }
                 vm.selectMediaSource(MediaSourceType.BLUETOOTH_MUSIC)
             }
-            composeTestRule.waitForIdle()
+            advanceComposeAnimationsAndWait()
             composeTestRule.waitUntil(timeoutMillis = 5_000L) {
-                Shadows.shadowOf(Looper.getMainLooper()).idle()
+                advanceComposeFrameAndIdleMainLooper()
                 vm.mediaState.value.activeSource == MediaSourceType.BLUETOOTH_MUSIC &&
                     vm.settings.value.showWeatherCard &&
                     composeTestRule.onAllNodesWithTag("top_weather_chip").fetchSemanticsNodes().isEmpty()
@@ -385,9 +386,10 @@ class CockpitTwelveFixesTest {
 
             composeTestRule.onNodeWithTag("nav_media").performClick()
             composeTestRule.waitUntil(timeoutMillis = 5_000L) {
-                Shadows.shadowOf(Looper.getMainLooper()).idle()
+                advanceComposeFrameAndIdleMainLooper()
                 composeTestRule.onAllNodesWithTag("bt_connection_title").fetchSemanticsNodes().isNotEmpty()
             }
+            advanceComposeAnimationsAndWait()
             composeTestRule.onNodeWithTag("bt_connection_title").assertIsDisplayed()
             composeTestRule.onNodeWithTag("bt_play_pause_button").assertIsDisplayed()
             composeTestRule.onNodeWithTag("bt_open_factory_button").assertIsDisplayed()
@@ -408,19 +410,19 @@ class CockpitTwelveFixesTest {
                 }
             }
             composeTestRule.waitUntil(timeoutMillis = 5_000L) {
-                Shadows.shadowOf(Looper.getMainLooper()).idle()
+                advanceComposeFrameAndIdleMainLooper()
                 !vm.settings.value.topBarShowClock &&
                     !vm.settings.value.topBarShowSettings &&
                     !vm.settings.value.showWeatherCard &&
                     composeTestRule.onAllNodesWithTag("nav_settings_rail").fetchSemanticsNodes().isNotEmpty()
             }
-            composeTestRule.waitForIdle()
+            advanceComposeAnimationsAndWait()
             composeTestRule.onNodeWithTag("top_clock_group").assertDoesNotExist()
             composeTestRule.onNodeWithTag("top_media_pill").assertDoesNotExist()
             composeTestRule.onNodeWithTag("top_weather_chip").assertDoesNotExist()
             composeTestRule.onNodeWithTag("nav_settings").assertDoesNotExist()
             composeTestRule.onNodeWithTag("nav_settings_rail").assertIsDisplayed().performClick()
-            composeTestRule.waitForIdle()
+            advanceComposeAnimationsAndWait()
 
             val scaledTopBarRect = composeTestRule.onNodeWithTag("top_status_strip").getBoundsInRoot()
             val scaledTopBarHeight = scaledTopBarRect.bottom - scaledTopBarRect.top
@@ -434,7 +436,7 @@ class CockpitTwelveFixesTest {
                 vm.updateSettings { LauncherSettings() }
             }
             composeTestRule.waitUntil(timeoutMillis = 5_000L) {
-                Shadows.shadowOf(Looper.getMainLooper()).idle()
+                advanceComposeFrameAndIdleMainLooper()
                 vm.settings.value.topBarShowSettings &&
                     vm.settings.value.topBarShowClock &&
                     vm.settings.value.topBarShowMediaPill
@@ -466,33 +468,36 @@ class CockpitTwelveFixesTest {
             speechRate = 1.25f,
             voicePersona = AlertVoicePersona.NEURAL_MALE
         )
-        Shadows.shadowOf(Looper.getMainLooper()).idle()
+        idleMainLooperBriefly()
         assertEquals(ArabicAudioClip.DRIVER_SEATBELT.maleRawResId, audio.lastPlayedRawResId)
         assertEquals(1.25f, audio.lastPlayedSpeechRate, 0.001f)
         assertEquals(AlertVoicePersona.NEURAL_MALE, audio.lastPlayedPersona)
         audio.releasePlayerAndFocus()
         scope.cancel()
 
-        composeTestRule.waitForIdle()
+        pauseComposeClockForContinuousAnimations()
         val vm = ViewModelProvider(composeTestRule.activity)[CockpitViewModel::class.java]
         try {
             composeTestRule.onNodeWithTag("nav_settings").performClick()
-            composeTestRule.waitForIdle()
+            advanceComposeAnimationsAndWait()
+            // The dashboard (and its infinite MediaCard rotation) is now disposed. Resume the
+            // normal test clock so Settings scroll/bring-into-view actions can settle normally.
+            resumeComposeClockAfterLeavingDashboard()
             composeTestRule.onNodeWithTag("settings_search_input").performTextReplacement("voice")
             composeTestRule.waitUntil(timeoutMillis = 5_000L) {
-                Shadows.shadowOf(Looper.getMainLooper()).idle()
+                advanceComposeFrameAndIdleMainLooper()
                 composeTestRule.onAllNodesWithTag("settings_search_result_alert-voice-engine").fetchSemanticsNodes().isNotEmpty()
             }
             composeTestRule.onNodeWithTag("settings_search_result_alert-voice-engine").performClick()
             composeTestRule.waitUntil(timeoutMillis = 5_000L) {
-                Shadows.shadowOf(Looper.getMainLooper()).idle()
+                advanceComposeFrameAndIdleMainLooper()
                 composeTestRule.onAllNodesWithTag("alert_voice_male_chip").fetchSemanticsNodes().isNotEmpty()
             }
             composeTestRule.onNodeWithTag("alert_voice_female_chip").performScrollTo().assertIsDisplayed()
             composeTestRule.onNodeWithTag("alert_voice_male_chip").performScrollTo().assertIsDisplayed().performClick()
             composeTestRule.onNodeWithTag("alert_speech_rate_slider").performScrollTo().assertIsDisplayed()
             composeTestRule.waitUntil(timeoutMillis = 5_000L) {
-                Shadows.shadowOf(Looper.getMainLooper()).idle()
+                advanceComposeFrameAndIdleMainLooper()
                 vm.settings.value.alertVoicePersona == AlertVoicePersona.NEURAL_MALE
             }
         } finally {
@@ -500,7 +505,7 @@ class CockpitTwelveFixesTest {
                 vm.updateSettings { LauncherSettings() }
             }
             composeTestRule.waitUntil(timeoutMillis = 5_000L) {
-                Shadows.shadowOf(Looper.getMainLooper()).idle()
+                advanceComposeFrameAndIdleMainLooper()
                 vm.settings.value.alertVoicePersona == AlertVoicePersona.NEURAL_FEMALE
             }
         }
@@ -632,19 +637,56 @@ class CockpitTwelveFixesTest {
 
     @Test
     fun bluetoothSerialTestSectionIsRemovedFromSettings() {
-        composeTestRule.waitForIdle()
+        pauseComposeClockForContinuousAnimations()
         val app = composeTestRule.activity.application as QuickCockpitApplication
         app.logicRepository.handleEvent("onSourceChanged", "3", "0")
-        Shadows.shadowOf(Looper.getMainLooper()).idle()
+        idleMainLooperBriefly()
 
         composeTestRule.onNodeWithTag("nav_settings").performClick()
-        composeTestRule.waitForIdle()
+        advanceComposeAnimationsAndWait()
         composeTestRule.onNodeWithTag("settings_cat_1").performClick()
-        composeTestRule.waitForIdle()
+        advanceComposeAnimationsAndWait()
 
         composeTestRule.onNodeWithText("التحكم بموسيقى البلوتوث")
             .assertDoesNotExist()
         composeTestRule.onNodeWithTag("bt_serial_test_toggle_play_pause")
             .assertDoesNotExist()
+    }
+
+    /**
+     * MainActivity hosts MediaCard, whose cover uses an intentional infinite rotation while
+     * playback is active. Do not let ComposeTestRule auto-advance that never-ending animation
+     * when synchronizing semantics; advance the finite initial transitions explicitly instead.
+     */
+    private fun idleMainLooperBriefly() {
+        // A full main-looper drain can keep processing frames forever while MediaCard animates.
+        Shadows.shadowOf(Looper.getMainLooper()).idleFor(1, TimeUnit.MILLISECONDS)
+    }
+
+    private fun advanceComposeFrameAndIdleMainLooper() {
+        composeTestRule.mainClock.advanceTimeBy(16L)
+        idleMainLooperBriefly()
+    }
+
+    private fun pauseComposeClockForContinuousAnimations() {
+        // Do not wait for global Compose idleness while an infinite MediaCard transition
+        // is still composed. Freeze its clock, advance one finite frame window, then only
+        // drain the Android main looper briefly.
+        composeTestRule.mainClock.autoAdvance = false
+        composeTestRule.mainClock.advanceTimeBy(500L)
+        idleMainLooperBriefly()
+    }
+
+    private fun advanceComposeAnimationsAndWait(durationMillis: Long = 500L) {
+        // The test clock is intentionally frozen from auto-advance; advance finite transitions
+        // explicitly and avoid waitForIdle() while the Dashboard's infinite rotation exists.
+        composeTestRule.mainClock.advanceTimeBy(durationMillis)
+        idleMainLooperBriefly()
+    }
+
+    private fun resumeComposeClockAfterLeavingDashboard() {
+        // Call only after navigation has removed the Dashboard and its infinite MediaCard animation.
+        composeTestRule.mainClock.autoAdvance = true
+        composeTestRule.waitForIdle()
     }
 }

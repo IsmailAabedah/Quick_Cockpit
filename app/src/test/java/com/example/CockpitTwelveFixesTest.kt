@@ -669,17 +669,23 @@ class CockpitTwelveFixesTest {
     }
 
     private fun pauseComposeClockForContinuousAnimations() {
+        // Do not wait for global Compose idleness while an infinite MediaCard transition
+        // is still composed. Freeze its clock, advance one finite frame window, then only
+        // drain the Android main looper briefly.
         composeTestRule.mainClock.autoAdvance = false
         composeTestRule.mainClock.advanceTimeBy(500L)
-        composeTestRule.waitForIdle()
+        idleMainLooperBriefly()
     }
 
     private fun advanceComposeAnimationsAndWait(durationMillis: Long = 500L) {
+        // The test clock is intentionally frozen from auto-advance; advance finite transitions
+        // explicitly and avoid waitForIdle() while the Dashboard's infinite rotation exists.
         composeTestRule.mainClock.advanceTimeBy(durationMillis)
-        composeTestRule.waitForIdle()
+        idleMainLooperBriefly()
     }
 
     private fun resumeComposeClockAfterLeavingDashboard() {
+        // Call only after navigation has removed the Dashboard and its infinite MediaCard animation.
         composeTestRule.mainClock.autoAdvance = true
         composeTestRule.waitForIdle()
     }

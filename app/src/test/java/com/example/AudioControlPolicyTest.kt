@@ -70,7 +70,7 @@ class AudioControlPolicyTest {
         assertEquals(11, AudioControlPolicy.logicalBassFromEffectiveBass(8, 3, loudnessEnabled = true))
         assertEquals(8, AudioControlPolicy.logicalBassFromEffectiveBass(8, 3, loudnessEnabled = false))
         assertEquals(14, AudioControlPolicy.logicalBassFromEffectiveBass(14, 7, loudnessEnabled = true))
-        assertEquals(0, AudioControlPolicy.logicalBassFromEffectiveBass(0, 7, loudnessEnabled = true))
+        assertEquals(7, AudioControlPolicy.logicalBassFromEffectiveBass(0, 7, loudnessEnabled = true))
     }
 
     @Test

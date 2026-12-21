@@ -34,7 +34,7 @@
   - `app/src/main/java/com/example/MainActivity.kt`
   - `app/src/test/java/com/example/AudioControlPolicyTest.kt`
   - `docs/PROJECT_MAP.md`
-  - `docs/LESSONS_LEARNED.md`
+  - `.github/workflows/build-apk.yml` (concurrency recovery suffix only; all test/build/lint gates and commands remain unchanged)
   - `docs/changes/2026-12-21-loudness-bass-compensation-control.md`
 - Summary of the minimal change:
   - Added a bounded 0..7 bass-reduction policy and localized slider shown only when `SYS_LOUD` is on and the MCU is connected.
@@ -42,7 +42,8 @@
   - Kept EQ presets and custom bass editing based on the logical bass target; the MCU receives only the compensated value while Loudness is active.
   - Added a serialized two-step MCU transition with reverse-order rollback on failure. Slider changes use the existing confirmed bass write path.
   - Reset compensation to zero after the existing factory-audio restore succeeds.
-  - Added regression tests for clamping, disabled/enabled behavior, and the MCU bass range.
+  - Added regression tests for clamping, disabled/enabled behavior, missing logical-base recovery, external/factory EQ drift reconciliation and the MCU bass range.
+  - Reconcile the stored logical bass base against the latest confirmed MCU value before changing Loudness or its reduction; factory EQ changes become a new base rather than being overwritten by a stale one.
 - Rejected approach: no undocumented MCU strength key, no Android global BassBoost effect (the actual audio session/source is not established), and no direct reuse of the EQ slider as the compensation control without keeping a separate logical bass target.
 
 ## Invariants checked
@@ -58,6 +59,8 @@
 - [x] Existing callbacks, route behavior, neighboring controls and hardware integrations: retained; new callback is optional at the end of screen signatures for source compatibility.
 
 ## Validation actually completed
+
+- The first PR build run (#1170) was cancelled by a newer branch head. The subsequent run (#1176) remained pending for more than an hour with zero jobs/check runs. The workflow concurrency suffix was advanced from `ci-recovery-v14` to `ci-recovery-v15` only; no validation command or gate was changed.
 
 | Check | Exact command / workflow | Result |
 |---|---|---|

@@ -374,7 +374,10 @@ fun NavigationScreen(
                                 onPin = {
                                     pinNotice = ""
                                     if (!onSetDestinationPinned(destination.id, !destination.isPinned)) {
-                                        pinNotice = ui.pinLimitReached
+                                        pinNotice = if (
+                                            !destination.isPinned &&
+                                            savedDestinations.count { it.isPinned } >= NavigationPinnedDestinationLimit
+                                        ) ui.pinLimitReached else ui.pinFailed
                                     }
                                 },
                                 onEdit = {
@@ -695,6 +698,7 @@ fun NavigationScreen(
 
 private const val AppCatalogNeshanPackage = "org.rajman.neshan.traffic.tehran.navigator"
 private const val NavigationSavedDestinationLimit = 16
+private const val NavigationPinnedDestinationLimit = 4
 
 @Composable
 private fun NavigationPlaceNameDialog(

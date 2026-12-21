@@ -318,11 +318,26 @@ class SettingsRedesignTest {
         val vm = ViewModelProvider(composeTestRule.activity)[CockpitViewModel::class.java]
         val stringsAr = LocalizedStrings.get(AppLanguage.AR)
         try {
+            assertFalse(vm.screensaverVisible.value)
+
+            // Dashboard can retain a playing MediaCard with an infinite animation. Freeze it
+            // before the first semantics action: performClick() waits for global Compose idle.
+            pauseClockForDashboardAnimation()
+            println("TRIP_ALERT_STAGE=dashboard_clock_paused")
+
             composeTestRule.onNodeWithTag("nav_settings").performClick()
             composeTestRule.waitUntil(timeoutMillis = 5_000L) {
-                Shadows.shadowOf(Looper.getMainLooper()).idleFor(1L, TimeUnit.MILLISECONDS)
-                vm.currentRoute.value == CockpitRoute.SETTINGS
+                advanceComposeFrameAndDrainMainLooper()
+                vm.currentRoute.value == CockpitRoute.SETTINGS &&
+                    composeTestRule.onAllNodesWithTag("settings_cat_5").fetchSemanticsNodes().isNotEmpty()
             }
+
+            // Route state may change before AnimatedContent disposes the outgoing Dashboard.
+            // Finish that finite exit while the infinite MediaCard rotation remains paused.
+            finishDashboardExitTransitionWhileClockPaused()
+            resumeClockAfterDashboardIsDisposed()
+            println("TRIP_ALERT_STAGE=settings_ready")
+
             composeTestRule.onNodeWithTag("settings_cat_5").performScrollTo().performClick()
             composeTestRule.onNodeWithTag("settings_section_vehicle-data").performScrollTo().performClick()
 
@@ -333,8 +348,29 @@ class SettingsRedesignTest {
             composeTestRule.onNodeWithTag("settings_clear_alerts_btn").performScrollTo().performClick()
             composeTestRule.onNodeWithText("مسح أرشيف التنبيهات؟").assertIsDisplayed()
             composeTestRule.onNodeWithText(stringsAr.cancel).performClick()
+            println("TRIP_ALERT_STAGE=confirmation_paths_complete")
         } finally {
-            vm.dismissScreensaver()
+            try {
+                // If an assertion fails during the initial route change, do not leave the
+                // continuous Dashboard animation running into Compose rule teardown.
+                if (vm.currentRoute.value == CockpitRoute.DASHBOARD) {
+                    pauseClockForDashboardAnimation()
+                    composeTestRule.onNodeWithTag("nav_settings").performClick()
+                    composeTestRule.waitUntil(timeoutMillis = 5_000L) {
+                        advanceComposeFrameAndDrainMainLooper()
+                        vm.currentRoute.value == CockpitRoute.SETTINGS
+                    }
+                }
+                if (
+                    vm.currentRoute.value == CockpitRoute.SETTINGS &&
+                    !composeTestRule.mainClock.autoAdvance
+                ) {
+                    finishDashboardExitTransitionWhileClockPaused()
+                    resumeClockAfterDashboardIsDisposed()
+                }
+            } finally {
+                vm.dismissScreensaver()
+            }
         }
     }
 

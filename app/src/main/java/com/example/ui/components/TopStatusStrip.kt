@@ -101,7 +101,8 @@ fun TopStatusStrip(
     val touchFeedbackController = LocalTouchFeedbackController.current
     val metrics = LocalCockpitMetrics.current
     val semantic = LocalCockpitSemanticColors.current
-    val profile = LocalCockpitThemeSpec.current.designProfile
+    val themeSpec = LocalCockpitThemeSpec.current
+    val profile = themeSpec.designProfile
     val stripShape = MaterialTheme.shapes.large
     val primaryColor = MaterialTheme.colorScheme.primary
     val secondaryColor = MaterialTheme.colorScheme.secondary
@@ -121,9 +122,14 @@ fun TopStatusStrip(
         .coerceIn(13f, 18f).sp
     val temperatureFontSize = ((if (compact) 16f else 17.5f) * elScale)
         .coerceIn(13f, 19f).sp
-    val clockFrameShape = MaterialTheme.shapes.small
-    val clockFrameFillAlpha = if (LocalCockpitThemeSpec.current.isDaylight) 0.075f else 0.12f
-    val clockFrameBorderAlpha = if (profile == CockpitDesignProfile.OBSIDIAN_SPORT) 0.50f else 0.42f
+    // The clock keeps its established type size and foreground contrast. A restrained,
+    // theme-coloured radial wash replaces the old outlined frame without changing layout.
+    val clockGlowAlpha = when (profile) {
+        CockpitDesignProfile.MIDNIGHT_LUXURY -> if (themeSpec.isDaylight) 0.105f else 0.17f
+        CockpitDesignProfile.OBSIDIAN_SPORT -> if (themeSpec.isDaylight) 0.095f else 0.15f
+        CockpitDesignProfile.CHAMPAGNE_TITANIUM -> if (themeSpec.isDaylight) 0.09f else 0.15f
+        CockpitDesignProfile.DAYLIGHT_SILVER -> if (themeSpec.isDaylight) 0.085f else 0.13f
+    }
 
     LaunchedEffect(Unit) {
         while (true) {
@@ -212,15 +218,24 @@ fun TopStatusStrip(
                 ) {
                     Box(
                         modifier = Modifier
-                            .clip(clockFrameShape)
-                            .background(primaryColor.copy(alpha = clockFrameFillAlpha))
-                            .border(
-                                1.dp,
-                                primaryColor.copy(alpha = clockFrameBorderAlpha),
-                                clockFrameShape
-                            )
-                            .padding(horizontal = if (compact) 5.dp else 6.dp, vertical = 1.dp)
-                            .testTag("top_clock_readout_frame"),
+                            .drawBehind {
+                                drawRect(
+                                    brush = Brush.radialGradient(
+                                        colorStops = arrayOf(
+                                            0.0f to primaryColor.copy(alpha = clockGlowAlpha),
+                                            0.48f to primaryColor.copy(alpha = clockGlowAlpha * 0.52f),
+                                            1.0f to Color.Transparent
+                                        ),
+                                        center = Offset(size.width * 0.5f, size.height * 0.5f),
+                                        radius = maxOf(size.width * 0.80f, size.height * 1.35f)
+                                    )
+                                )
+                            }
+                            // Tag the full glow bounds before applying the preserved content inset.
+                            .testTag("top_clock_glow_region")
+                            // Keep the old frame's content inset so neighbouring strip elements
+                            // retain their exact measured positions.
+                            .padding(horizontal = if (compact) 5.dp else 6.dp, vertical = 1.dp),
                         contentAlignment = Alignment.Center
                     ) {
                         Text(

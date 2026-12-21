@@ -34,7 +34,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [36], qualifiers = "land-hdpi-952x600")
+@Config(sdk = [25, 36], qualifiers = "land-hdpi-952x600")
 class TopStatusStripThemeIntegrationTest {
 
     @get:Rule
@@ -138,13 +138,13 @@ class TopStatusStripThemeIntegrationTest {
                 .fetchSemanticsNode().boundsInRoot
             val clockGroupBounds = composeTestRule.onNodeWithTag("top_clock_group")
                 .fetchSemanticsNode().boundsInRoot
-            val clockFrameBounds = composeTestRule.onNodeWithTag("top_clock_readout_frame")
+            val clockGlowBounds = composeTestRule.onNodeWithTag("top_clock_glow_region")
                 .fetchSemanticsNode().boundsInRoot
             val clockTextBounds = composeTestRule.onNodeWithTag("top_clock_time")
                 .fetchSemanticsNode().boundsInRoot
             val dateBounds = composeTestRule.onNodeWithTag("top_clock_date")
                 .fetchSemanticsNode().boundsInRoot
-            val clockTrailingInset = clockGroupBounds.right - clockFrameBounds.right
+            val clockTrailingInset = clockGroupBounds.right - clockGlowBounds.right
             assertTrue(
                 "The clock must remain in its existing rightmost slot with only the row's built-in spacing for $palette",
                 clockTrailingInset in 5f..11f
@@ -154,10 +154,29 @@ class TopStatusStripThemeIntegrationTest {
                 clockTextBounds.height > dateBounds.height
             )
             assertTrue(
-                "The clock frame must fit inside the unchanged compact status strip for $palette",
-                clockFrameBounds.height <= stripBounds.height - 4f &&
-                    clockFrameBounds.top >= stripBounds.top &&
-                    clockFrameBounds.bottom <= stripBounds.bottom
+                "The clock glow region must fit inside the unchanged compact status strip for $palette",
+                clockGlowBounds.height <= stripBounds.height - 4f &&
+                    clockGlowBounds.top >= stripBounds.top &&
+                    clockGlowBounds.bottom <= stripBounds.bottom
+            )
+            assertEquals(
+                "The clock glow must be centered behind the unchanged time text for $palette",
+                clockTextBounds.center.x,
+                clockGlowBounds.center.x,
+                0.75f
+            )
+            val expectedHorizontalInset = with(composeTestRule.density) { 5.dp.toPx() }
+            assertEquals(
+                "The glow must preserve the clock's original left content inset for $palette",
+                expectedHorizontalInset,
+                clockTextBounds.left - clockGlowBounds.left,
+                1.1f
+            )
+            assertEquals(
+                "The glow must preserve the clock's original right content inset for $palette",
+                expectedHorizontalInset,
+                clockGlowBounds.right - clockTextBounds.right,
+                1.1f
             )
 
             val dateText = composeTestRule.onNodeWithTag("top_clock_date")

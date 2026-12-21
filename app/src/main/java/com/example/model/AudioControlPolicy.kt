@@ -30,6 +30,16 @@ internal object AudioControlPolicy {
         return clampCenteredValue(safeBase - safeReduction)
     }
 
+    /**
+     * Recovers a logical bass target when older or imported preferences do not contain one.
+     * Only add back attenuation when the MCU currently reports Loudness as enabled.
+     */
+    fun logicalBassFromEffectiveBass(effectiveBass: Int, reduction: Int, loudnessEnabled: Boolean): Int {
+        val safeEffective = clampCenteredValue(effectiveBass)
+        val safeReduction = if (loudnessEnabled) clampLoudnessBassReduction(reduction) else 0
+        return clampCenteredValue(safeEffective + safeReduction)
+    }
+
     fun centeredOffset(value: Int): Int =
         value.coerceIn(EQUALIZER_MIN, EQUALIZER_MAX) - EQUALIZER_CENTER
 

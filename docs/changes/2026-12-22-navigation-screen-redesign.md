@@ -75,7 +75,7 @@
 
 ## Delivery
 
-- Final branch: `feat/navigation-screen-redesign-final-20261222` (single cohesive commit based on the verified main baseline)
+- Branch: `feat/navigation-screen-redesign-20261222` (all changes completed before opening the PR; squash-merge the validated result)
 - PR: Pending
 - PR head SHA validated: Pending
 - Merge commit SHA: Pending

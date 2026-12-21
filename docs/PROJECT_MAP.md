@@ -1,6 +1,6 @@
 # Quick Cockpit — Project Map
 
-_Baseline source inspected from main at merge commit db20158fd52ec265707538987dcfce2019aadd2d after PR #187 stabilized floating return foreground transitions (2026-12-21). This is an orientation map, not a substitute for inspecting current source._
+_Baseline source inspected from main at merge commit 5599ddad56ae3f7b75ee098268e1613eefd28319 after PR #188 corrected notification target positioning (2026-12-21). This is an orientation map, not a substitute for inspecting current source._
 
 ## 1. Product and runtime profile
 
@@ -215,6 +215,9 @@ CanRepository + LogicRepository + McuRepository + SystemStateRepository
 - `NotificationCenterPolicy.attentionCount` is the top-bar bell's independent pending-attention count: every `ACTIVE` `VEHICLE` event remains counted until its producer resolves/cancels it, regardless of `isRead`; active `MAINTENANCE` and `SYSTEM` reminders count only while unread. Unknown future categories default to read-to-dismiss until their lifecycle is explicitly defined.
 - `NotificationCenterPolicy.counts(...).unread` and the `UNREAD` filter remain strictly read-state based. Do not wire the bell back to the general unread count.
 - `CockpitViewModel.openNotificationTarget` / `openExternalNotificationTarget` mark events read but do not finish them. Thus a read vehicle condition stays pending, while a read maintenance/system reminder leaves the badge but remains `ACTIVE` in the inbox until its normal completion path.
+- Notification deep-link routing is resolved by `NotificationTargetNavigationPolicy`. The maintenance list's actual lazy-item order is header/status at index 0, the composite factory-reminders card at index 1, and user-maintenance rows beginning at index 2. A composite card counts as one lazy item regardless of how many reminders it renders internally.
+- `LazyListNavigation.animateScrollToItemCenteredWhenPossible` first brings the owning card into view, then centres it only when the measured card fits the usable viewport and the list can scroll in the required direction. Oversized cards and targets at a content boundary remain naturally edge-aligned; nested fixed targets such as doors, seatbelt signals and individual TPMS wheels stay highlighted inside their owning card rather than becoming synthetic list rows.
+- Keep the maintenance navigation effect keyed to the notification request, resolved target index and the narrow initial-data wait condition. Do not key it to entire maintenance/factory data lists: unrelated repository emissions must not restart a target scroll after navigation.
 - Banner visibility, event read state, resolved/cancelled state, badge count, Android notifications and live audio are related but separate state machines.
 
 ### Transient operation feedback

@@ -1,6 +1,6 @@
 # Quick Cockpit — Project Map
 
-_Baseline source inspected from main at merge commit ecc13872106b98d16f554e3de85d5016cd25291a after PR #185 unified the backup/restore modal workflow (2026-12-21). This is an orientation map, not a substitute for inspecting current source._
+_Baseline source inspected from main at merge commit ffa51ac3d53c3745b63fe3c41cacd67e1f1a99eb after PR #186 balanced the home speed gear strip (2026-12-21). This is an orientation map, not a substitute for inspecting current source._
 
 ## 1. Product and runtime profile
 
@@ -103,10 +103,12 @@ The dashboard route is further divided in `DashboardScreen.kt`; it selects one o
 ### Speed tile and circular gauge layout
 
 - `SpeedHomeTile` owns the speed card. `SEGMENTED`, `DIGITAL` and `MINIMALIST` keep the established `CockpitSectionHeader` → weighted `AdaptiveSpeedometer` → `GearSelectorStrip` Column.
+- In both circular and non-circular home speed modes, only the home-tile `GearSelectorStrip` is visually lowered by 1dp inside its unchanged 32dp gearbox surface. The two local call sites enable `boldLabels = true`; the shared component default remains false for all other screens/callers.
 - `CIRCULAR` alone uses a weighted measured layout: title and source badge are measured independently in opposing header positions, and the centre-lane width is based on the wider measured item plus a safe gap on both sides.
 - In centre-lane mode, the circular gauge viewport begins at the **top of the header row** (inside the card's real content padding) and ends at the top of the fixed gearbox surface. The circle uses the empty middle between the two header items without using the card's outer padding.
 - If the measured horizontal centre lane is too narrow, the circular gauge stacks below the complete header. Both modes use live card constraints; they do not assume the global alert banner is absent. A compact tile can reduce the fixed gearbox slot to preserve header-to-gear separation.
 - Geometry checks measure the actual title, badge, circular dial canvas, content viewport and gearbox wrapper in RTL/LTR, across four profiles, with an alert-reduced viewport and narrow/short fixtures. Automated tests do not replace physical head-unit validation.
+- `SpeedHomeTileLayoutTest` asserts the 1dp downward displacement using rounded density pixels and verifies that the row and every gear cell remain within the fixed surface; it also preserves equal cell widths, uniform gaps and selected/unavailable gear coverage.
 
 
 ## 5. Source tree by responsibility

@@ -337,19 +337,24 @@ class McuRepository(
      */
     suspend fun applyEqPreset(
         preset: AudioEqPreset,
-        effectiveBass: Int = preset.bass
+        loudnessBassReduction: Int = 0
     ): Boolean = audioCommandMutex.withLock {
-        // Take a fresh, confirmed MCU snapshot before touching any EQ band.
+        // Take a fresh, confirmed MCU snapshot before computing or touching any EQ band.
         if (!readDomain2Sound()) return@withLock false
 
         val before = _audioSettings.value
+        val effectiveBass = AudioControlPolicy.effectiveBassForLoudness(
+            baseBass = preset.bass,
+            reduction = loudnessBassReduction,
+            loudnessEnabled = before.isLoudness
+        )
         val previousValues = mapOf(
             "bass" to before.bass,
             "SYS_MID" to before.mid,
             "treb" to before.treble
         )
         val targetValues = listOf(
-            "bass" to AudioControlPolicy.clampCenteredValue(effectiveBass),
+            "bass" to effectiveBass,
             "SYS_MID" to preset.mid,
             "treb" to preset.treble
         )

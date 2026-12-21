@@ -327,7 +327,7 @@ fun LauncherFeedbackHost(
                 // measurements remain authoritative whenever they are within a plausible range.
                 val minimumPlausibleWidthPx = fontSizePx * 0.25f * visibleCharacterCount
                 val conservativeFallbackWidthPx = (
-                    fontSizePx * (0.50f * visibleCharacterCount + 0.25f * whitespaceCount)
+                    fontSizePx * (0.70f * visibleCharacterCount + 0.30f * whitespaceCount)
                 ).toInt()
                 val widthWithFallback = if (measuredWidthPx < minimumPlausibleWidthPx) {
                     maxOf(measuredWidthPx, conservativeFallbackWidthPx)
@@ -375,7 +375,9 @@ fun LauncherFeedbackHost(
                         textAlign = TextAlign.Center,
                         softWrap = false,
                         maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
+                        // Width is calculated before composition and capped. Clip avoids the
+                        // API 25/Robolectric RTL ellipsis path that returned an empty visible line.
+                        overflow = TextOverflow.Clip
                     )
                     Icon(
                         imageVector = icon,

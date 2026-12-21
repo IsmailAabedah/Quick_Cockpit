@@ -18,6 +18,7 @@ import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import org.junit.Before
 import androidx.lifecycle.ViewModelProvider
+import java.time.Duration
 import com.example.alerts.ArabicAudioClip
 import com.example.data.AppCatalogRepository
 import com.example.data.AppDatabase
@@ -75,14 +76,17 @@ class PhaseFourImprovementsTest {
 
         FloatingReturnController.update(
             enabled = true,
-            launcherForeground = false,
             hasWindowFocus = true,
             inReverse = false,
             inActiveCall = false
         )
+        assertFalse(FloatingReturnController.state.value.shouldBeVisible)
+
+        FloatingReturnController.reportLauncherLifecycleForeground(false)
+        Shadows.shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(600))
         assertTrue(FloatingReturnController.state.value.shouldBeVisible)
 
-        FloatingReturnController.update(launcherForeground = true)
+        FloatingReturnController.reportLauncherLifecycleForeground(true)
         assertFalse(FloatingReturnController.state.value.shouldBeVisible)
     }
 

@@ -261,14 +261,13 @@ class CockpitViewModel(application: Application) : AndroidViewModel(application)
                 settings,
                 connectivity,
                 vehicleState,
-                mediaState,
-                combine(_isLauncherForeground, _isWindowFocused) { fg, foc -> fg to foc }
-            ) { s, c, v, m, (fg, _) ->
+                mediaState
+            ) { s, c, v, m ->
                 app.diagnostics.setFileLoggingEnabled(s.diagnosticFileLoggingEnabled)
                 app.vehicleCoordinator.updateSettings(s)
                 app.vehicleCoordinator.updateConnectivity(c)
                 app.tripRepository.onVehicleUpdate(v, c, s)
-                syncFloatingReturnVisibility(s, v.isInReverse, m.btCallPhase, fg)
+                syncFloatingReturnVisibility(s, v.isInReverse, m.btCallPhase)
 
 
                 val lockSig = Triple(s.preventAutoBrightnessDim, s.lockedBrightnessLevel, v.isIlluminationOn)
@@ -519,14 +518,14 @@ class CockpitViewModel(application: Application) : AndroidViewModel(application)
 
     fun setLauncherForeground(foreground: Boolean) {
         _isLauncherForeground.value = foreground
+        FloatingReturnController.reportLauncherLifecycleForeground(foreground)
         if (foreground) {
             lastTouchMs = System.currentTimeMillis()
         }
         syncFloatingReturnVisibility(
             settings = settings.value,
             inReverse = vehicleState.value.isInReverse,
-            callPhase = mediaState.value.btCallPhase,
-            foreground = foreground
+            callPhase = mediaState.value.btCallPhase
         )
     }
 
@@ -539,8 +538,7 @@ class CockpitViewModel(application: Application) : AndroidViewModel(application)
         syncFloatingReturnVisibility(
             settings = settings.value,
             inReverse = vehicleState.value.isInReverse,
-            callPhase = mediaState.value.btCallPhase,
-            foreground = _isLauncherForeground.value
+            callPhase = mediaState.value.btCallPhase
         )
     }
 
@@ -2001,8 +1999,7 @@ class CockpitViewModel(application: Application) : AndroidViewModel(application)
             syncFloatingReturnVisibility(
                 settings = settings.value.copy(floatingReturnEnabled = enabled),
                 inReverse = vehicleState.value.isInReverse,
-                callPhase = mediaState.value.btCallPhase,
-                foreground = _isLauncherForeground.value
+                callPhase = mediaState.value.btCallPhase
             )
             if (!enabled || floatingReturnServiceStarted) {
                 emitFeedback(if (enabled) LauncherFeedbackMessage.FLOATING_ENABLED else LauncherFeedbackMessage.FLOATING_DISABLED)
@@ -2030,13 +2027,11 @@ class CockpitViewModel(application: Application) : AndroidViewModel(application)
     private fun syncFloatingReturnVisibility(
         settings: LauncherSettings,
         inReverse: Boolean,
-        callPhase: BtCallPhase,
-        foreground: Boolean
+        callPhase: BtCallPhase
     ) {
         val inCall = callPhase == BtCallPhase.OUTGOING_OR_ACTIVE
         FloatingReturnController.update(
             enabled = settings.floatingReturnEnabled,
-            launcherForeground = foreground,
             hasWindowFocus = _isWindowFocused.value,
             inReverse = inReverse,
             inActiveCall = inCall

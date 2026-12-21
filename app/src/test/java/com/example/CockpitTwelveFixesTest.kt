@@ -206,9 +206,11 @@ class CockpitTwelveFixesTest {
             FloatingReturnController.reset()
             FloatingReturnController.reverseExitGraceMs = 80L
 
+            FloatingReturnController.reportLauncherLifecycleForeground(false)
+            Shadows.shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(600))
+
             FloatingReturnController.update(
                 enabled = true,
-                launcherForeground = false,
                 hasWindowFocus = false,
                 inReverse = true,
                 inActiveCall = false

@@ -120,6 +120,12 @@ class CockpitAccessibilityService : AccessibilityService() {
         if (event?.eventType != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) return
 
         val observedPackage = event.packageName?.toString()?.takeIf { it.isNotBlank() }
+        if (observedPackage != null) {
+            FloatingReturnController.reportObservedWindowPackage(
+                packageName = observedPackage,
+                launcherPackageName = packageName
+            )
+        }
         if (observedPackage != null &&
             floatingReturnWindowTracker.shouldRestoreAfterReturn(
                 currentPackageName = observedPackage,
@@ -210,6 +216,79 @@ class CockpitNotificationListenerService : NotificationListenerService() {
 }
 
 /**
+ * Resolves the launcher's foreground state from lifecycle hints and observed top-window packages.
+ *
+ * Activity.onStop() and an external package event are background candidates, not an instruction
+ * to expose the overlay immediately. A single stabilization deadline filters brief OEM/window
+ * transitions. A launcher package event or a lifecycle start/resume cancels it immediately.
+ */
+internal class FloatingReturnForegroundArbiter(
+    private val handler: Handler,
+    private val backgroundDebounceMs: Long = 600L,
+    private val onForegroundChanged: (Boolean) -> Unit
+) {
+    private var foreground = true
+    private var pendingBackground: Runnable? = null
+    private var pendingBackgroundGeneration = 0L
+
+    val isForeground: Boolean
+        get() = foreground
+
+    fun reportLifecycleForeground(isForeground: Boolean) {
+        if (isForeground) {
+            confirmForeground(true)
+            return
+        }
+        // Repeated onStop callbacks must not keep pushing the same deadline into the future.
+        if (!foreground || pendingBackground != null) return
+
+        val generation = ++pendingBackgroundGeneration
+        val candidate = Runnable {
+            if (generation == pendingBackgroundGeneration) {
+                pendingBackground = null
+                commitForeground(false)
+            }
+        }
+        pendingBackground = candidate
+        if (!handler.postDelayed(candidate, backgroundDebounceMs.coerceAtLeast(0L))) {
+            pendingBackground = null
+            commitForeground(false)
+        }
+    }
+
+    fun reportWindowPackage(packageName: String?, launcherPackageName: String) {
+        val observedPackage = packageName?.trim()?.takeIf { it.isNotEmpty() } ?: return
+        when {
+            observedPackage == launcherPackageName -> confirmForeground(true)
+            observedPackage == "android" || observedPackage == "com.android.systemui" -> Unit
+            else -> reportLifecycleForeground(false)
+        }
+    }
+
+    fun reset() {
+        cancelPendingBackground()
+        foreground = true
+    }
+
+    private fun confirmForeground(value: Boolean) {
+        cancelPendingBackground()
+        commitForeground(value)
+    }
+
+    private fun cancelPendingBackground() {
+        pendingBackground?.let(handler::removeCallbacks)
+        pendingBackground = null
+        pendingBackgroundGeneration++
+    }
+
+    private fun commitForeground(value: Boolean) {
+        if (foreground == value) return
+        foreground = value
+        onForegroundChanged(value)
+    }
+}
+
+/**
  * Tracks package-window transitions without inspecting window content. When control returns to
  * an external app that was recently covered by another app (such as the factory call UI), it
  * requests a fresh WindowManager input target for the floating return button.
@@ -287,10 +366,28 @@ object FloatingReturnController {
 
     private val _state = MutableStateFlow(FloatingReturnPolicyState())
     val state = _state.asStateFlow()
+    private val foregroundArbiter = FloatingReturnForegroundArbiter(
+        handler = Handler(Looper.getMainLooper()),
+        backgroundDebounceMs = 600L
+    ) { foreground ->
+        _state.update { current ->
+            if (current.launcherForeground == foreground) current
+            else current.copy(launcherForeground = foreground)
+        }
+    }
+
+    /** Activity start/resume is authoritative and restores launcher foreground immediately. */
+    fun reportLauncherLifecycleForeground(foreground: Boolean) {
+        foregroundArbiter.reportLifecycleForeground(foreground)
+    }
+
+    /** Window packages provide independent evidence; system chrome is intentionally ignored. */
+    fun reportObservedWindowPackage(packageName: String, launcherPackageName: String) {
+        foregroundArbiter.reportWindowPackage(packageName, launcherPackageName)
+    }
 
     fun update(
         enabled: Boolean? = null,
-        launcherForeground: Boolean? = null,
         hasWindowFocus: Boolean? = null,
         inReverse: Boolean? = null,
         inActiveCall: Boolean? = null
@@ -317,7 +414,6 @@ object FloatingReturnController {
         _state.update { cur ->
             cur.copy(
                 enabled = enabled ?: cur.enabled,
-                launcherForeground = launcherForeground ?: cur.launcherForeground,
                 hasWindowFocus = hasWindowFocus ?: cur.hasWindowFocus,
                 inReverse = nextReverse,
                 inActiveCall = inActiveCall ?: cur.inActiveCall,
@@ -329,6 +425,7 @@ object FloatingReturnController {
     fun reset() {
         reverseExitGraceJob?.cancel()
         reverseExitGraceJob = null
+        foregroundArbiter.reset()
         _state.value = FloatingReturnPolicyState()
     }
 }
@@ -547,14 +644,12 @@ internal object FloatingReturnPositionStore {
  */
 class FloatingReturnService : Service() {
     companion object {
-        private const val SHOW_DEBOUNCE_MS = 500L
         private const val TOUCH_RECOVERY_DEBOUNCE_MS = 180L
         const val ACTION_RESTORE_TOUCH_WINDOW =
             "com.aistudio.quickcockpit.action.RESTORE_FLOATING_RETURN_TOUCH_WINDOW"
     }
 
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
-    private var debounceJob: Job? = null
     private var overlayRecoveryJob: Job? = null
     private var restoreReceiverRegistered = false
     private var buttonBackgroundFill: GradientDrawable? = null
@@ -900,9 +995,8 @@ class FloatingReturnService : Service() {
                     previousState = nextState
                     return@collect
                 }
-                debounceJob?.cancel()
                 if (!nextState.shouldBeVisible) {
-                    // Cancel interrupted touches immediately when a call/reverse state hides it.
+                    // Confirmed launcher foreground and safety suppressions hide the overlay at once.
                     buttonView?.let { view ->
                         val wasDragging = gestureTracker?.isDragging == true
                         if (wasDragging) layoutParams?.let(::persistButtonPosition)
@@ -914,13 +1008,10 @@ class FloatingReturnService : Service() {
                         previous = previousState,
                         current = nextState
                     )
-                    debounceJob = serviceScope.launch {
-                        delay(SHOW_DEBOUNCE_MS)
-                        if (FloatingReturnController.state.value.shouldBeVisible) {
-                            if (shouldRefreshWindow) refreshTouchWindow()
-                            buttonView?.visibility = View.VISIBLE
-                        }
-                    }
+                    // Foreground stabilization is owned by FloatingReturnController; do not
+                    // introduce a second asymmetric delay when making the button visible.
+                    if (shouldRefreshWindow) refreshTouchWindow()
+                    buttonView?.visibility = View.VISIBLE
                 }
                 previousState = nextState
             }
@@ -978,7 +1069,6 @@ class FloatingReturnService : Service() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int = START_NOT_STICKY
 
     override fun onDestroy() {
-        debounceJob?.cancel()
         overlayRecoveryJob?.cancel()
         cancelPendingLongPress()
         gestureTracker?.cancel()

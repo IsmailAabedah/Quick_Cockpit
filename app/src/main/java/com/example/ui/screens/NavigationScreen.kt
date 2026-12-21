@@ -136,13 +136,13 @@ fun NavigationScreen(
             ?: navApps.firstOrNull()
     }
     val accuracyText = connectivity.gpsAccuracyM?.let {
-        "\${ui.locationAccuracy}: ±\${NumeralFormatter.formatDigits(it.roundToInt().toString(), settings.numeralStyle)} \${ui.metersUnit}"
-    } ?: "\${ui.locationAccuracy}: —"
+        "${ui.locationAccuracy}: ±${NumeralFormatter.formatDigits(it.roundToInt().toString(), settings.numeralStyle)} ${ui.metersUnit}"
+    } ?: "${ui.locationAccuracy}: —"
     val bearing = connectivity.gpsBearingDeg?.takeIf {
         it.isFinite() && it >= 0f && it < 360f && (connectivity.gpsSpeedKmh ?: 0) >= 5
     }
     val directionText = bearing?.let { degree ->
-        "\${headingName(degree, ui)}  \${NumeralFormatter.formatDigits(degree.roundToInt().toString(), settings.numeralStyle)}°"
+        "${headingName(degree, ui)}  ${NumeralFormatter.formatDigits(degree.roundToInt().toString(), settings.numeralStyle)}°"
     }
 
     var searchQuery by rememberSaveable { mutableStateOf("") }
@@ -200,7 +200,7 @@ fun NavigationScreen(
                         overflow = TextOverflow.Ellipsis
                     )
                     Text(
-                        "\${savedDestinations.size}/\${NavigationSavedDestinationLimit}",
+                        "${savedDestinations.size}/${NavigationSavedDestinationLimit}",
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(start = 6.dp)
@@ -436,7 +436,7 @@ fun NavigationScreen(
                             )
                             if (directionText != null) {
                                 Text(
-                                    "\${ui.directionOfTravel}: $directionText",
+                                    "${ui.directionOfTravel}: $directionText",
                                     style = MaterialTheme.typography.labelSmall,
                                     color = primary,
                                     fontWeight = FontWeight.SemiBold,
@@ -854,7 +854,7 @@ private fun NavigationAppSelector(
                         onSelect(app.packageName)
                         expanded = false
                     },
-                    modifier = Modifier.testTag("nav_app_choice_\${app.packageName}")
+                    modifier = Modifier.testTag("nav_app_choice_${app.packageName}")
                 )
             }
         }
@@ -874,7 +874,7 @@ private fun SavedDestinationRow(
     val primary = MaterialTheme.colorScheme.primary
     Row(
         modifier = Modifier.fillMaxWidth()
-            .testTag("nav_saved_destination_\${destination.id}")
+            .testTag("nav_saved_destination_${destination.id}")
             .clip(MaterialTheme.shapes.medium)
             .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = if (destination.isPinned) 0.58f else 0.34f))
             .border(
@@ -905,7 +905,7 @@ private fun SavedDestinationRow(
         }
         IconButton(
             onClick = onOpen,
-            modifier = Modifier.size(38.dp).testTag("nav_saved_destination_open_\${destination.id}"),
+            modifier = Modifier.size(38.dp).testTag("nav_saved_destination_open_${destination.id}"),
             interactionSource = rememberTouchFeedbackInteractionSource()
         ) {
             Icon(Icons.Filled.Navigation, contentDescription = ui.currentPosition, tint = primary, modifier = Modifier.size(19.dp))
@@ -913,7 +913,7 @@ private fun SavedDestinationRow(
         Box {
             IconButton(
                 onClick = { expanded = true },
-                modifier = Modifier.size(38.dp).testTag("nav_saved_destination_menu_\${destination.id}"),
+                modifier = Modifier.size(38.dp).testTag("nav_saved_destination_menu_${destination.id}"),
                 interactionSource = rememberTouchFeedbackInteractionSource()
             ) {
                 Icon(Icons.Filled.MoreVert, contentDescription = ui.renamePlace, tint = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -926,7 +926,7 @@ private fun SavedDestinationRow(
                         expanded = false
                         onPin()
                     },
-                    modifier = Modifier.testTag("nav_saved_destination_pin_\${destination.id}")
+                    modifier = Modifier.testTag("nav_saved_destination_pin_${destination.id}")
                 )
                 DropdownMenuItem(
                     text = { Text(ui.renamePlace) },
@@ -935,7 +935,7 @@ private fun SavedDestinationRow(
                         expanded = false
                         onEdit()
                     },
-                    modifier = Modifier.testTag("nav_saved_destination_edit_\${destination.id}")
+                    modifier = Modifier.testTag("nav_saved_destination_edit_${destination.id}")
                 )
                 DropdownMenuItem(
                     text = { Text(ui.deleteAction) },
@@ -944,7 +944,7 @@ private fun SavedDestinationRow(
                         expanded = false
                         onDelete()
                     },
-                    modifier = Modifier.testTag("nav_saved_destination_delete_\${destination.id}")
+                    modifier = Modifier.testTag("nav_saved_destination_delete_${destination.id}")
                 )
             }
         }

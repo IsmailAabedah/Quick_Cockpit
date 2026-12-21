@@ -35,6 +35,31 @@ class AudioControlPolicyTest {
         assertEquals(14, AudioControlPolicy.clampCenteredValue(20))
     }
     @Test
+    fun loudnessBassReductionIsBoundedToSevenSteps() {
+        assertEquals(0, AudioControlPolicy.clampLoudnessBassReduction(-3))
+        assertEquals(0, AudioControlPolicy.clampLoudnessBassReduction(0))
+        assertEquals(4, AudioControlPolicy.clampLoudnessBassReduction(4))
+        assertEquals(7, AudioControlPolicy.clampLoudnessBassReduction(7))
+        assertEquals(7, AudioControlPolicy.clampLoudnessBassReduction(20))
+    }
+
+    @Test
+    fun bassReductionOnlyChangesTheEffectiveBandWhileLoudnessIsEnabled() {
+        assertEquals(11, AudioControlPolicy.effectiveBassForLoudness(11, 0, loudnessEnabled = true))
+        assertEquals(11, AudioControlPolicy.effectiveBassForLoudness(11, 5, loudnessEnabled = false))
+        assertEquals(8, AudioControlPolicy.effectiveBassForLoudness(11, 3, loudnessEnabled = true))
+        assertEquals(4, AudioControlPolicy.effectiveBassForLoudness(11, 7, loudnessEnabled = true))
+    }
+
+    @Test
+    fun bassReductionRemainsInsideTheMcuEqualizerRange() {
+        assertEquals(0, AudioControlPolicy.effectiveBassForLoudness(3, 7, loudnessEnabled = true))
+        assertEquals(7, AudioControlPolicy.effectiveBassForLoudness(14, 7, loudnessEnabled = true))
+        assertEquals(14, AudioControlPolicy.effectiveBassForLoudness(20, 0, loudnessEnabled = true))
+        assertEquals(0, AudioControlPolicy.effectiveBassForLoudness(-3, 0, loudnessEnabled = true))
+    }
+
+    @Test
     fun builtInSoundProfilesUseDistinctValuesInsideTheConfirmedMcuRange() {
         val builtIn = AudioEqPreset.entries.filter { it != AudioEqPreset.CUSTOM }
         val curves = builtIn.map { Triple(it.bass, it.mid, it.treble) }

@@ -155,6 +155,10 @@ class SettingsRedesignTest {
                 vm.currentRoute.value == CockpitRoute.SETTINGS &&
                     composeTestRule.onAllNodesWithTag("settings_section_display-day-night").fetchSemanticsNodes().isNotEmpty()
             }
+            // AnimatedContent can keep the outgoing Dashboard composed after the Settings
+            // destination first appears. Finish that finite exit while the infinite media
+            // rotation remains frozen; only then is global Compose idleness safe to await.
+            finishDashboardExitTransitionWhileClockPaused()
             resumeClockAfterDashboardIsDisposed()
             println("DAY_NIGHT_STAGE=settings_ready")
 
@@ -195,6 +199,7 @@ class SettingsRedesignTest {
                 vm.currentRoute.value == CockpitRoute.SETTINGS &&
                     composeTestRule.onAllNodesWithTag("settings_cat_5").fetchSemanticsNodes().isNotEmpty()
             }
+            finishDashboardExitTransitionWhileClockPaused()
             resumeClockAfterDashboardIsDisposed()
             println("DAY_NIGHT_STAGE=settings_ready_for_reset_confirmation")
             composeTestRule.onNodeWithTag("settings_cat_5").performScrollTo().assertIsDisplayed().performClick()
@@ -230,6 +235,7 @@ class SettingsRedesignTest {
                     advanceComposeFrameAndDrainMainLooper()
                     vm.currentRoute.value == CockpitRoute.SETTINGS
                 }
+                finishDashboardExitTransitionWhileClockPaused()
                 resumeClockAfterDashboardIsDisposed()
             }
             resetSettingsAndAwait(vm)
@@ -471,9 +477,11 @@ class SettingsRedesignTest {
 
 
     private fun pauseClockForDashboardAnimation() {
+        // The Dashboard may contain an infinite MediaCard rotation. A global idle wait here
+        // can never complete, so pause/advance Compose and drain only a bounded looper slice.
         composeTestRule.mainClock.autoAdvance = false
         composeTestRule.mainClock.advanceTimeBy(500L)
-        composeTestRule.waitForIdle()
+        Shadows.shadowOf(Looper.getMainLooper()).idleFor(1L, TimeUnit.MILLISECONDS)
     }
 
     private fun advanceComposeFrameAndDrainMainLooper() {
@@ -481,7 +489,17 @@ class SettingsRedesignTest {
         Shadows.shadowOf(Looper.getMainLooper()).idleFor(1L, TimeUnit.MILLISECONDS)
     }
 
+    private fun finishDashboardExitTransitionWhileClockPaused() {
+        // The route-state/tag predicate can become true before AnimatedContent has finished
+        // disposing the outgoing Dashboard. Advance beyond its finite exit transition while
+        // the infinite MediaCard animation is still paused.
+        composeTestRule.mainClock.advanceTimeBy(600L)
+        Shadows.shadowOf(Looper.getMainLooper()).idleFor(1L, TimeUnit.MILLISECONDS)
+    }
+
     private fun resumeClockAfterDashboardIsDisposed() {
+        // This is safe only after finishDashboardExitTransitionWhileClockPaused() and the
+        // Dashboard's outgoing content has been removed.
         composeTestRule.mainClock.autoAdvance = true
         composeTestRule.waitForIdle()
     }

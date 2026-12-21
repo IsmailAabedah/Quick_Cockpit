@@ -44,6 +44,20 @@ class AudioControlPolicyTest {
     }
 
     @Test
+    fun repeatedBassReductionCalculationsNeverCompoundThePreviousResult() {
+        val logicalBass = 11
+        val firstApplication = AudioControlPolicy.effectiveBassForLoudness(
+            logicalBass, 3, loudnessEnabled = true
+        )
+        val secondApplication = AudioControlPolicy.effectiveBassForLoudness(
+            logicalBass, 3, loudnessEnabled = true
+        )
+
+        assertEquals(8, firstApplication)
+        assertEquals(firstApplication, secondApplication)
+    }
+
+    @Test
     fun bassReductionOnlyChangesTheEffectiveBandWhileLoudnessIsEnabled() {
         assertEquals(11, AudioControlPolicy.effectiveBassForLoudness(11, 0, loudnessEnabled = true))
         assertEquals(11, AudioControlPolicy.effectiveBassForLoudness(11, 5, loudnessEnabled = false))

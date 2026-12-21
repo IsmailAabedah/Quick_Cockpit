@@ -224,7 +224,37 @@ class SettingsRedesignTest {
                 vm.currentRoute.value == CockpitRoute.SETTINGS
             }
 
-            composeTestRule.onNodeWithTag("settings_section_display-home-editor").assertIsDisplayed()
+            val firstSectionByCategory = listOf(
+                "display-home-editor",
+                "media-source",
+                "alert-voice-engine",
+                "language-interface",
+                "navigation-app",
+                "vehicle-odometer"
+            )
+            firstSectionByCategory.forEachIndexed { category, sectionKey ->
+                if (category > 0) {
+                    composeTestRule.onNodeWithTag("settings_cat_$category")
+                        .performScrollTo()
+                        .performClick()
+                }
+                val collapsedTag = "settings_section_state_${sectionKey}_collapsed_managed"
+                composeTestRule.waitUntil(timeoutMillis = 5_000L) {
+                    Shadows.shadowOf(Looper.getMainLooper()).idleFor(1L, TimeUnit.MILLISECONDS)
+                    composeTestRule.onAllNodesWithTag(collapsedTag).fetchSemanticsNodes().isNotEmpty()
+                }
+                composeTestRule.onNodeWithTag(collapsedTag).assertIsDisplayed()
+            }
+
+            // Returning to the first category still leaves its section closed until the user opens it.
+            composeTestRule.onNodeWithTag("settings_cat_0")
+                .performScrollTo()
+                .performClick()
+            composeTestRule.waitUntil(timeoutMillis = 5_000L) {
+                Shadows.shadowOf(Looper.getMainLooper()).idleFor(1L, TimeUnit.MILLISECONDS)
+                composeTestRule.onAllNodesWithTag("settings_section_state_display-home-editor_collapsed_managed")
+                    .fetchSemanticsNodes().isNotEmpty()
+            }
             composeTestRule.onNodeWithTag("settings_section_display-day-night").performScrollTo().performClick()
             composeTestRule.waitUntil(timeoutMillis = 5_000L) {
                 Shadows.shadowOf(Looper.getMainLooper()).idleFor(1L, TimeUnit.MILLISECONDS)
@@ -304,7 +334,9 @@ class SettingsRedesignTest {
                 vm.settings.value.experimentalRemoteKeyAlertEnabled &&
                     composeTestRule.onAllNodesWithTag("settings_remote_key_sensitivity_slider").fetchSemanticsNodes().isNotEmpty()
             }
-            composeTestRule.onNodeWithTag("settings_remote_key_sensitivity_slider").assertIsDisplayed()
+            composeTestRule.onNodeWithTag("settings_remote_key_sensitivity_slider")
+                .performScrollTo()
+                .assertIsDisplayed()
         } finally {
             resetSettingsAndAwait(vm)
         }
@@ -365,8 +397,14 @@ class SettingsRedesignTest {
                 composeTestRule.onAllNodesWithTag(baghdadCityTag).fetchSemanticsNodes().isNotEmpty()
             }
 
-            composeTestRule.onNodeWithTag(baghdadCityTag)
-                .performScrollTo().assertIsDisplayed().performClick()
+            // The city choices live in a horizontal scroller inside the vertically
+            // scrollable settings page. Bring that row into the viewport first, then scroll
+            // its own horizontal content to the selected city.
+            composeTestRule.onNodeWithTag("settings_weather_city_row").performScrollTo()
+            composeTestRule.waitForIdle()
+            composeTestRule.onNodeWithTag(baghdadCityTag).performScrollTo()
+            composeTestRule.waitForIdle()
+            composeTestRule.onNodeWithTag(baghdadCityTag).assertIsDisplayed().performClick()
             println("FIXED_WEATHER_STAGE=baghdad_city_clicked")
             composeTestRule.waitUntil(timeoutMillis = 5_000L) {
                 Shadows.shadowOf(Looper.getMainLooper()).idleFor(1L, TimeUnit.MILLISECONDS)

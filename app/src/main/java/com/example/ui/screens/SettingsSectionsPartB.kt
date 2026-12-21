@@ -83,7 +83,6 @@ internal fun LanguageUnitsSection(
             },
             icon = Icons.Filled.Language,
             sectionKey = "language-interface",
-            initiallyExpanded = true
         ) {
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 AppLanguage.entries.forEach { l ->
@@ -215,7 +214,6 @@ internal fun NavigationAppsSection(
             },
             icon = Icons.Filled.Navigation,
             sectionKey = "navigation-app",
-            initiallyExpanded = true
         ) {
             if (navApps.isEmpty()) {
                 Text(
@@ -542,7 +540,6 @@ internal fun VehicleSystemSection(
             },
             icon = Icons.Filled.Speed,
             sectionKey = "vehicle-odometer",
-            initiallyExpanded = true
         ) {
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OdometerPreference.entries.forEach { pref ->

@@ -632,7 +632,9 @@ internal fun DisplayAppearanceSection(
                     Triple("Muscat", 23.5880, 58.3829)
                 )
                 Row(
-                    modifier = Modifier.horizontalScroll(rememberScrollState()),
+                    modifier = Modifier
+                        .horizontalScroll(rememberScrollState())
+                        .testTag("settings_weather_city_row"),
                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     weatherCities.forEach { (cityId, latitude, longitude) ->

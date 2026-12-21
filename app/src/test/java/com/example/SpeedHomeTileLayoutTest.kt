@@ -149,6 +149,10 @@ class SpeedHomeTileLayoutTest {
             "Every gear cell must share the same vertical centre; items=$items row=$row",
             items.all { abs(it.center.y - row.center.y) <= 1f }
         )
+        assertTrue(
+            "The 1dp visual offset must keep the row fully inside the fixed gearbox surface; row=$row surface=$surface",
+            row.top >= surface.top - 1f && row.bottom <= surface.bottom + 1f
+        )
         val labels = if (includeUnknown) listOf("P", "R", "N", "D", "S", "UNKNOWN") else listOf("P", "R", "N", "D", "S")
         labels.forEach { gear ->
             assertTrue("The gear label for $gear must remain present.", hasTag("gear_selector_label_$gear"))
@@ -301,6 +305,7 @@ class SpeedHomeTileLayoutTest {
                 val gear = bounds("gear_selector_strip")
                 val gearSurface = bounds("dashboard_speed_gear_surface")
                 val density = composeTestRule.density.density
+                val expectedDownShiftPx = (1f * density).roundToInt().toFloat()
                 val expectedLiftPx = 2f * density
                 val expectedMinimumClearancePx = 4f * density
                 val expectedVisualCenterY = (header.bottom + gearSurface.top) / 2f - expectedLiftPx

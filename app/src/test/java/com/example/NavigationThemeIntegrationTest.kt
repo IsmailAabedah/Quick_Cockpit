@@ -113,7 +113,7 @@ class NavigationThemeIntegrationTest {
                                 loadAppIcon = { _, _ -> null },
                                 onLaunchPreferredNav = { preferredLaunchCount++ },
                                 onSelectPreferredNav = { selectedNavigationPackage = it },
-                                onOpenGpsSettings = { gpsSettingsCount++ },
+                                onOpenGpsSettings = {},
                                 onRequestGpsPermission = {},
                                 onLaunchSearch = { query, _, _ -> searchedQuery = query },
                                 onLaunchCurrentLocation = { currentLocationLaunchCount++ },

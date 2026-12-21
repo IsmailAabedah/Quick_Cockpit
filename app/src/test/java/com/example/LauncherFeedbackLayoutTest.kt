@@ -177,14 +177,30 @@ class LauncherFeedbackLayoutTest {
     }
 
     private fun assertCompleteSingleLine(layout: TextLayoutResult, message: String) {
+        val lineBounds = if (layout.lineCount > 0) {
+            "${layout.getLineLeft(0)}..${layout.getLineRight(0)}"
+        } else {
+            "unavailable"
+        }
+        val visibleEnd = if (layout.lineCount > 0) {
+            layout.getLineEnd(0, visibleEnd = true)
+        } else {
+            -1
+        }
         assertFalse(
-            "The complete message must be visible without horizontal or vertical overflow.",
+            "The complete message must be visible without overflow. " +
+                "widthOverflow=${layout.didOverflowWidth}, " +
+                "heightOverflow=${layout.didOverflowHeight}, " +
+                "layoutSize=${layout.size.width}x${layout.size.height}px, " +
+                "constraints=${layout.layoutInput.constraints}, " +
+                "lineBounds=$lineBounds, lineCount=${layout.lineCount}, " +
+                "visibleEnd=$visibleEnd, messageLength=${message.length}.",
             layout.hasVisualOverflow
         )
         assertEquals(
             "The complete message must fit on the rendered line.",
             message.length,
-            layout.getLineEnd(0, visibleEnd = true)
+            visibleEnd
         )
     }
 

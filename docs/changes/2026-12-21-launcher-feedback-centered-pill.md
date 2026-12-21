@@ -16,9 +16,10 @@
 
 ### Message sizing
 
-- Intrinsic-width and whole-paragraph measurements in the Robolectric Compose environment consistently returned only the widest Arabic word (55–63 physical pixels) for a multiword sentence. The Surface consequently stayed at its 180dp minimum and the displayed long phrase was clipped.
-- The earlier Android Paint measurement was not an acceptable substitute for the actual font/layout path used by Compose; it returned the same under-sized value in CI.
-- The current implementation shapes each whitespace-delimited word run through the same Compose TextMeasurer and separately preserves every whitespace run using non-breaking spaces. The word advances are then summed, capped at 420dp, and used for the real Text width. This avoids asking Compose/Robolectric for the intrinsic width of a multiword Arabic paragraph in one operation.
+- Intrinsic-width and whole-paragraph measurements in Robolectric Compose repeatedly returned only the widest Arabic word (about 55–63 physical pixels) for a multiword sentence. The initial Row/Surface therefore stayed at its 180dp minimum and clipped the message.
+- Measuring the whole phrase with non-breaking spaces, summing separately measured word runs, and measuring the complete phrase with Android Paint did not solve the underlying Robolectric font-metric failure. Run #1205 confirmed that the word-token accumulator still produced a 61px text width for the 55-character Arabic sentence on both API 25 and API 36.
+- Commit `87d7ce85f2b541c3eaa03f43e153d24bbc00348d` added a bounded fallback only when Compose's measured width is implausibly small (below 0.25em per non-whitespace character). It estimates a conservative width of 0.50em per visible character plus 0.25em per whitespace, while retaining the 420dp cap and trusting measured advances when they clear that plausibility threshold.
+- Run #1206 confirms that this fallback fixes pill growth and passes the API 36 variant, but API 25 still reports `hasVisualOverflow` after the wider Text box is laid out. The existing assertion did not identify whether Compose flagged horizontal or vertical overflow; the next test revision records both flags, actual layout size/constraints, line bounds and visible text end. This API 25 case remains unresolved pending that evidence.
 
 ### Text centring
 
@@ -55,8 +56,10 @@
 - Run #1200, head `fb5b5fc7f46fac94de0cf978c5d6efacc4087315`: media and voice-settings tests passed; Arabic pill-width assertion still failed at 63px.
 - Run #1201, head `1700803279391bd9bfc6ce158d5032ed0f55b8eb`: Android Paint measurement still returned 63px.
 - Run #1202, head `eb4da6fb2f7eba2d4ded351a0a1ac81a5ebbf34d`: the centring assertion failed (352.5px expected, 332px actual); the long Arabic pill remained 270px with a 55px Text layout. The same run later timed out in `SettingsRedesignTest.separatedDayNightAndGaugeStyleUpdateDashboardAndResetRequiresConfirmation`, after the setup markers and before the first route click returned.
-- PR head before this correction: `c4788cbb13121857dbab845898a82d50d8852f97`; Build Android APK run #1204 was queued and had not started. This correction adds the missing bounded animation/route-exit handoff and strengthens the rendered-line assertion.
-- Validation for the new head: pending. Android Lint and APK build/verification are not considered passed until the full workflow succeeds for the exact head SHA.
+- Run #1204 (head `c4788cbb13121857dbab845898a82d50d8852f97`) was cancelled automatically when the newer PR revision triggered the workflow's `cancel-in-progress` concurrency rule.
+- Run #1205, exact head `f2d23379b15e8beb425ade0d837487ea781ab805`: 482 tests, 2 failures (the Arabic pill-growth assertion on API 25 and API 36). The text width still measured 61px and the pill remained at 180dp.
+- Run #1206, exact head `87d7ce85f2b541c3eaa03f43e153d24bbc00348d`: 482 tests, 1 failure (API 25 only). The pill-growth assertion and the API 36 layout variant passed; API 25 then failed the no-overflow assertion. Android Lint, Debug APK assembly and APK verification were skipped because the unit-test task failed.
+- The current diagnostic test revision is intended to distinguish horizontal from vertical overflow on API 25. Final validation remains pending; Android Lint and APK build/verification are not considered passed until the full workflow succeeds for the exact final head SHA.
 - Physical head-unit appearance: not tested. Robolectric geometry does not prove physical API 25 rendering.
 
 ## Delivery

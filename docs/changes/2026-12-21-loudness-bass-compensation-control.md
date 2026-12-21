@@ -60,27 +60,28 @@
 
 ## Validation actually completed
 
-- The first PR build run (#1170) was cancelled by a newer branch head. The subsequent run (#1176) remained pending for more than an hour with zero jobs/check runs. The workflow concurrency suffix was advanced from `ci-recovery-v14` to `ci-recovery-v15` only; no validation command or gate was changed.
+- CI recovery history: early runs were superseded while the implementation was being corrected; run #1176 exposed one incorrect boundary-test expectation (`expected 0, actual 7`), which was corrected without changing the implementation. The workflow concurrency suffix was advanced from `ci-recovery-v14` to `ci-recovery-v15` only to release the stale queue; no test/build/lint command or gate was weakened.
 
 | Check | Exact command / workflow | Result |
 |---|---|---|
-| Focused policy tests | Added to `AudioControlPolicyTest`; PR CI pending | Pending |
-| Unit/Robolectric suite | Build Android APK PR workflow | Pending |
-| Android Lint | Build Android APK PR workflow | Pending |
-| Debug APK build / verification | Build Android APK PR workflow | Pending |
-| PR CI (include run URL and exact head SHA) | To be filled after workflow completion | Pending |
+| Focused policy tests | `AudioControlPolicyTest` within the Build Android APK PR workflow | Passed as part of the full unit/Robolectric suite |
+| Unit/Robolectric suite | Build Android APK run #1181 | Passed |
+| Android Lint | `:app:lintDebug` in run #1181 | Passed (`BUILD SUCCESSFUL`) |
+| Debug APK build / verification | Debug APK build and `Verify APK` steps in run #1181 | Passed; artifact uploaded |
+| PR CI | [Build Android APK #1181](https://github.com/IsmailAabedah/Quick_Cockpit/actions/runs/50798686864), exact PR head `f0d956e41728cd16a9109394d630e0cceb435fbe` | All required jobs/steps passed |
+| Main push verification | [Build Android APK #1182](https://github.com/IsmailAabedah/Quick_Cockpit/actions/runs/50801390940), merge commit `4690363a615b3e0d47c317cdcbf64d6b4c747671` | Passed by the workflow's already-validated-PR-merge guard; the full APK job was intentionally skipped to avoid duplicating the exact successful PR build |
 | Physical head unit | ZhongHong API 25 head unit | Not performed; audible tuning and device-specific response require physical validation. |
 
 ## Delivery
 
 - Branch: `fix/loudness-bass-compensation-20261221`
-- PR: Pending
-- PR head SHA validated: Pending
-- Merge commit SHA: Pending
-- Final main SHA verified: Pending
+- PR: [#190 — Add adjustable bass reduction to Loudness audio enhancement](https://github.com/IsmailAabedah/Quick_Cockpit/pull/190) (squash-merged 2026-12-21)
+- PR head SHA validated: `f0d956e41728cd16a9109394d630e0cceb435fbe`
+- Merge commit SHA: `4690363a615b3e0d47c317cdcbf64d6b4c747671`
+- Final `main` SHA verified: `4690363a615b3e0d47c317cdcbf64d6b4c747671`
 
 ## Remaining limitations / follow-up
 
-- Untested behavior: physical subjective sound quality, factory EQ changes made outside Quick Cockpit while compensation is active, and the actual OEM Loudness DSP response.
+- Untested behavior: physical subjective sound quality and the actual OEM Loudness DSP response. Factory EQ drift is handled by reconciling the persisted logical base with the latest confirmed MCU read; this behavior is covered by policy tests but was not tested on the physical head unit.
 - Device-specific uncertainty: current source verifies only the Boolean `SYS_LOUD` switch and the separate `bass` EQ key; it does not prove that the head unit offers a native numeric Loudness-strength property.
-- Known follow-up: compare slider steps on the real vehicle and tune the user-facing range/description only from actual listening, not from assumptions about the MCU's internal DSP.
+- Known follow-up: compare slider steps on the real vehicle and tune the user-facing range/description only from actual listening, not from assumptions about the MCU's internal DSP. The pushed `main` workflow run #1182 confirmed the merge SHA and skipped redundant rebuilding because PR #190's exact head had already passed run #1181.

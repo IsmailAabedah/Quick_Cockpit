@@ -701,19 +701,19 @@ class CockpitViewModel(application: Application) : AndroidViewModel(application)
                 val beforeSettings = settings.value
                 val beforeAudio = app.mcuRepository.audioSettings.value
                 val previousBassBase = beforeSettings.loudnessBassBase
-                val baseBass = previousBassBase.takeIf { it in 0..14 }
-                    ?: AudioControlPolicy.logicalBassFromEffectiveBass(
-                        effectiveBass = beforeAudio.bass,
-                        reduction = beforeSettings.loudnessBassReduction,
-                        loudnessEnabled = beforeAudio.isLoudness
-                    )
+                val baseBass = AudioControlPolicy.resolveLogicalBassTarget(
+                    storedBase = previousBassBase,
+                    actualMcuBass = beforeAudio.bass,
+                    reduction = beforeSettings.loudnessBassReduction,
+                    loudnessEnabled = beforeAudio.isLoudness
+                )
                 val requestedBaseBass = if (key == "bass") {
                     AudioControlPolicy.clampCenteredValue(value)
                 } else {
                     baseBass
                 }
-                val shouldRememberBase = previousBassBase !in 0..14 &&
-                    beforeSettings.loudnessBassReduction > 0
+                val shouldRememberBase = baseBass != previousBassBase &&
+                    (previousBassBase in 0..14 || beforeSettings.loudnessBassReduction > 0)
                 val targetBass = AudioControlPolicy.effectiveBassForLoudness(
                     baseBass = requestedBaseBass,
                     reduction = beforeSettings.loudnessBassReduction,
@@ -764,12 +764,12 @@ class CockpitViewModel(application: Application) : AndroidViewModel(application)
                     emitFeedback(LauncherFeedbackMessage.MCU_WRITE_UNCONFIRMED, LauncherFeedbackKind.WARNING)
                 } else if (key == "bass" || key == "SYS_MID" || key == "treb") {
                     val cur = app.mcuRepository.audioSettings.value
-                    val logicalBass = settings.value.loudnessBassBase.takeIf { it in 0..14 }
-                        ?: AudioControlPolicy.logicalBassFromEffectiveBass(
-                            effectiveBass = cur.bass,
-                            reduction = settings.value.loudnessBassReduction,
-                            loudnessEnabled = cur.isLoudness
-                        )
+                    val logicalBass = AudioControlPolicy.resolveLogicalBassTarget(
+                        storedBase = settings.value.loudnessBassBase,
+                        actualMcuBass = cur.bass,
+                        reduction = settings.value.loudnessBassReduction,
+                        loudnessEnabled = cur.isLoudness
+                    )
                     val matchesPreset = settings.value.audioEqPreset.let { p ->
                         p != AudioEqPreset.CUSTOM &&
                             logicalBass == p.bass && cur.mid == p.mid && cur.treble == p.treble
@@ -808,12 +808,12 @@ class CockpitViewModel(application: Application) : AndroidViewModel(application)
                 val previousReduction = beforeSettings.loudnessBassReduction
                 val previousBassBase = beforeSettings.loudnessBassBase
                 val reduction = AudioControlPolicy.clampLoudnessBassReduction(value)
-                val baseBass = previousBassBase.takeIf { it in 0..14 }
-                    ?: AudioControlPolicy.logicalBassFromEffectiveBass(
-                        effectiveBass = beforeAudio.bass,
-                        reduction = previousReduction,
-                        loudnessEnabled = beforeAudio.isLoudness
-                    )
+                val baseBass = AudioControlPolicy.resolveLogicalBassTarget(
+                    storedBase = previousBassBase,
+                    actualMcuBass = beforeAudio.bass,
+                    reduction = previousReduction,
+                    loudnessEnabled = beforeAudio.isLoudness
+                )
                 val effectiveBass = AudioControlPolicy.effectiveBassForLoudness(
                     baseBass = baseBass,
                     reduction = reduction,

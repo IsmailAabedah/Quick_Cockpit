@@ -40,22 +40,31 @@
 - [x] Arabic RTL, compact viewport and all four theme profiles are covered by the route-transition integration test.
 - [x] Other route content, navigation rail and notification event interactions are unchanged.
 
+## CI failure investigation and correction
+
+- The first full gate, Build Android APK [#1226](https://github.com/IsmailAabedah/Quick_Cockpit/actions/runs/50912619309), did not report a test assertion failure. The unit-test step was terminated by its 12-minute timeout.
+- The last trace marker was `SETTINGS_TEST_SETUP_DISMISS_SCREENSAVER_BEGIN` in `SettingsRedesignTest`; the matching completion marker was absent, and the test body had not started.
+- The blocking setup path called `dismissScreensaver()` (a synchronous StateFlow update) and then queried `fetchSemanticsNodes()` inside a `waitUntil` predicate. That semantics query performs Compose synchronization and can wait for global idleness while the Dashboard's continuous animation remains composed; in that case, control never returns to the outer predicate for its five-second timeout.
+- Corrective change: remove the semantics query and the unnecessary polling loop from the shared `@Before` helper. Freeze automatic clock advancement, dismiss the screensaver synchronously, advance one explicit Compose frame for recomposition, assert the ViewModel state, and restore the prior clock setting in `finally`. No production UI, alert, or screensaver behavior was changed.
+- Verification of the corrected test harness: the next single full gate for the updated PR head is pending.
+
 ## Validation actually completed
 
 | Check | Exact command / workflow | Result |
 |---|---|---|
 | Focused test | `:app:testDebugUnitTest --tests com.example.NotificationThemeIntegrationTest` | Pending final PR gate |
-| Unit/Robolectric suite | Build Android APK PR workflow | Pending |
+| Unit/Robolectric suite | Build Android APK run [#1226](https://github.com/IsmailAabedah/Quick_Cockpit/actions/runs/50912619309) on head `316c07c21679110f24d966c6076bdd750017cd44` | Timed out at 12 minutes in shared `SettingsRedesignTest` setup; no assertion failure was reported. Corrected-head gate pending. |
 | Android Lint | Build Android APK PR workflow | Pending |
 | Debug APK build / verification | Build Android APK PR workflow | Pending |
-| PR CI | Exact final PR head and workflow URL to be recorded after run | Pending |
+| PR CI | Build Android APK workflow for the corrective PR head | Pending; one full run will validate the corrected test setup and app change. |
 | Physical head unit | Global alert banner visibility checked on actual device | Not performed |
 
 ## Delivery
 
 - Branch: `fix/hide-global-alert-banner-in-notification-center-20261222`
-- PR: Pending creation.
-- PR head SHA validated: Pending.
+- PR: [#200](https://github.com/IsmailAabedah/Quick_Cockpit/pull/200).
+- Original PR head: `316c07c21679110f24d966c6076bdd750017cd44` (failed gate #1226 due to the test setup timeout above).
+- Corrective PR head SHA: Pending until the completed change-set commit is created.
 - Merge commit SHA: Pending.
 - Final main SHA verified: Pending.
 

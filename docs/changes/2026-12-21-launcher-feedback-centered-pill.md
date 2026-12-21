@@ -65,7 +65,8 @@
 - Run #1208 (head `d65d9a7ffc36a970965ea1e3413c9b831f66644e`): 482 tests passed; Android Lint, Debug APK build, APK verification and artifact upload all completed successfully. GitHub marked the overall run cancelled when a newer commit superseded it, so this is strong intermediate evidence but not the final green workflow required for delivery.
 - Run #1209 (head `febd1b0aeda42504607b5aeacda229681f3ad32e`) was cancelled when a newer revision arrived; no completed validation result is attributed to it.
 - Run #1210 (head `a989133a5cea37981e614eee453bd5b092b42eb6`): Gradle failed during Kotlin compilation before tests ran. `Character.getType()` returns Int, while the three Java `Character` mark constants are Byte; converting those constants with `.toInt()` fixes the compile-time mismatch. Lint and APK stages were skipped.
-- Final validation remains pending; Android Lint and APK build/verification are not considered passed until the full workflow succeeds for the exact final PR head SHA. Physical head-unit appearance is still not tested.
+- Run #1211, exact head `76f44ee7ab0dc648b8d17bce11d7dd4338395323`: **complete Build Android APK gate passed**. JUnit reports contain 482 tests, 0 failures, 0 errors and 0 skipped; Android Lint passed; Debug APK assembly passed; APK verification passed; and the APK artifact uploaded successfully. The downloaded APK is 39,636,548 bytes with SHA-256 `05202577bdaf89d24d2d3e1fc2c36984bfaa0ce41021940815a69e1aa5760bb6`. Workflow: https://github.com/IsmailAabedah/Quick_Cockpit/actions/runs/50881249676.
+- This result validates the implementation and Robolectric coverage on exact head `76f44ee`. The API 25 test deliberately does not use Robolectric's invalid Arabic glyph bounds as physical-rendering evidence; verify the final pill visually on the actual API 25 head unit after installing the APK.
 - Physical head-unit appearance: not tested. Robolectric geometry does not prove physical API 25 rendering.
 
 ## Delivery

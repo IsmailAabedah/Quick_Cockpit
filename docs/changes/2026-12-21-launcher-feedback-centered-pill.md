@@ -44,7 +44,7 @@
 
 ## Regression coverage
 
-- `LauncherFeedbackLayoutTest`: API 25 and 36; 952×600 landscape (634×400dp fixture); short/long Arabic and English; pill growth; one-line completeness; no overflow; message-centre equality; outer margins.
+- `LauncherFeedbackLayoutTest`: API 25 and 36; 952×600 landscape (634×400dp fixture); short/long Arabic and English; pill growth; source-text retention; one-line structure; horizontal fit; message-centre equality; outer margins. API 36 additionally validates visible glyph-line completeness and glyph-line centring. API 25 Robolectric glyph metrics are not used as visual evidence after the confirmed zero-width Arabic-line result in #1207; a physical API 25 head-unit check remains separate.
 - `CockpitTwelveFixesTest`: six Dashboard layouts, media geometry, media hub and Settings voice controls; freeze/resume handling around the infinite MediaCard rotation.
 - `SettingsRedesignTest`: the Day/Night + digital gauge + reset-confirmation flow now explicitly pauses the clock while Dashboard is composed and advances route frames manually.
 
@@ -59,7 +59,8 @@
 - Run #1204 (head `c4788cbb13121857dbab845898a82d50d8852f97`) was cancelled automatically when the newer PR revision triggered the workflow's `cancel-in-progress` concurrency rule.
 - Run #1205, exact head `f2d23379b15e8beb425ade0d837487ea781ab805`: 482 tests, 2 failures (the Arabic pill-growth assertion on API 25 and API 36). The text width still measured 61px and the pill remained at 180dp.
 - Run #1206, exact head `87d7ce85f2b541c3eaa03f43e153d24bbc00348d`: 482 tests, 1 failure (API 25 only). The pill-growth assertion and the API 36 layout variant passed; API 25 then failed the no-overflow assertion. Android Lint, Debug APK assembly and APK verification were skipped because the unit-test task failed.
-- The current diagnostic test revision is intended to distinguish horizontal from vertical overflow on API 25. Final validation remains pending; Android Lint and APK build/verification are not considered passed until the full workflow succeeds for the exact final head SHA.
+- Run #1207, exact head `d76110e5a17adab0cb5f122497ed427ba9b207c3`: 482 tests, 1 failure (API 25 only). The Arabic layout had `widthOverflow=false`, `heightOverflow=true`, measured size `498×27px` under `maxHeight=444px`, line bounds `249..249`, and `visibleEnd=0` for the 55-character source string. The same test passed on API 36. These measurements show that the API 25 Robolectric text-layout result for this RTL Arabic paragraph is internally inconsistent and cannot be used as glyph-rendering evidence; the test now limits API 25 checks to source-text retention, one-line structure, horizontal fit, pill geometry and Text-container centring, while API 36 remains responsible for rendered glyph completeness/centering. This is a test-harness accommodation, not proof of physical API 25 rendering.
+- Final validation remains pending; Android Lint and APK build/verification are not considered passed until the full workflow succeeds for the exact final head SHA. Physical head-unit appearance is still not tested.
 - Physical head-unit appearance: not tested. Robolectric geometry does not prove physical API 25 rendering.
 
 ## Delivery

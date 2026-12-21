@@ -134,7 +134,9 @@ internal fun AudioControlScreen(
         )
         mutableFloatStateOf(logicalBass.coerceIn(0, 14).toFloat())
     }
-    var loudnessBassReduction by remember(settings.loudnessBassReduction, mcuAudio.stateRevision) {
+    // This is a persisted preference, not a live MCU read-back value. Keep the
+    // drag state stable while a fresh Domain 2 read runs before the write transaction.
+    var loudnessBassReduction by remember(settings.loudnessBassReduction) {
         mutableFloatStateOf(
             AudioControlPolicy.clampLoudnessBassReduction(settings.loudnessBassReduction).toFloat()
         )

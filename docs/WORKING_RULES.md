@@ -119,6 +119,23 @@ Before creating the implementation commit or launching the full test suite:
 
 ## 4. Validation and delivery
 
+### Strict CI run discipline (mandatory)
+
+- Treat the full `Build Android APK` workflow as the final acceptance gate, not as a progress indicator. Do not push intermediate code revisions or create commits just to obtain another check while a requested change is still being implemented.
+- Complete the entire planned change set first: inspect the relevant source and tests, implement the coherent solution, update its required records, review the complete diff, and only then push/open the PR and allow the full gate to run. Prefer one cohesive final commit. If several commits are unavoidable, finish them on the task branch before opening the PR so they do not each trigger a PR synchronization run.
+- For one finalized PR head, launch only one full Android gate. Do not run an equivalent manual `workflow_dispatch`, duplicate PR, or additional full workflow merely to watch progress. A focused check is justified only when it answers a distinct question and will not duplicate the full gate.
+- The existing `.github/workflows/build-apk.yml` concurrency rule is a required safeguard: its group is scoped to the workflow and Git ref, and `cancel-in-progress: true` must remain enabled. New commits to the same PR/ref must supersede and cancel an older in-progress run; an older pending run must not hold up the latest revision. Keep different PRs/branches in separate groups. Do not add the commit SHA to the group key, because that would give each revision a different group and defeat supersession.
+- Automatic cancellation is a backstop, not a batching strategy. It can cancel only pending or still-running work; it cannot erase a completed run from GitHub history. Avoid unnecessary runs by not publishing intermediate revisions in the first place. A cancelled superseded run may remain visible in history; the latest run for the latest head is the one that matters.
+- Documentation-only changes must remain documentation-only across the entire PR diff. The workflow's `paths-ignore` rules prevent an APK build only when every changed path in the PR is ignored. A documentation-only commit added to an existing PR that still contains app/test/build changes is **not** a docs-only PR and will trigger the full Android workflow again.
+- Never append a documentation-only commit to an application PR after its full gate has passed. Either include all required documentation before the first full gate, or create a separate docs-only PR after the application PR. Do not mix a later docs-only change into a previously validated code PR.
+- Changes limited to `docs/**`, `.github/workflows/**`, or the root `README.md` must not build an APK under the current workflow filters. Preserve those filters. Do not weaken or remove them without a specific reason and an explicit explanation of the CI impact.
+- If a necessary code change arrives while a same-PR run is active, let the new head supersede it through the concurrency rule; do not start a second independent full run. If cancellation is not occurring, inspect the event/ref and concurrency group before starting anything else.
+- The final delivery gate is a successful `Build Android APK` run for the exact current PR head SHA. A success on an older SHA is stale as soon as a newer code/test/build commit is pushed. After the exact head passes, do not add further code/test/build changes without another gate; documentation needed afterward belongs in a separate docs-only PR.
+- When a run fails, inspect its failed step and logs before retrying. Fix the confirmed cause first; do not blindly queue repeated full runs. Use a failed-job-only rerun only when no source change is needed and the failure is demonstrably transient/infrastructure-related.
+
+See [CI_VALIDATION_POLICY.md](CI_VALIDATION_POLICY.md) for the operational checklist and the documented #1215/#1216 example.
+
+
 - Do not launch the Android APK build for documentation-only or CI-workflow-only changes. The normal `push` and `pull_request` triggers in `.github/workflows/build-apk.yml` must ignore `docs/**`, `.github/workflows/**` and the root `README.md`. GitHub runs the workflow when at least one changed path is not ignored, so a mixed documentation-plus-application change still receives the complete gate. Keep `workflow_dispatch` available for deliberate manual validation.
 - Start with the smallest focused test relevant to the changed feature when practical.
 - For normal implementation PRs, the existing `Build Android APK` workflow is the pre-merge gate: `:app:testDebugUnitTest`, Android Lint, Debug APK assembly, APK verification and artifact upload.

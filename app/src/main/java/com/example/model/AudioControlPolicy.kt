@@ -40,6 +40,26 @@ internal object AudioControlPolicy {
         return clampCenteredValue(safeEffective + safeReduction)
     }
 
+    /**
+     * Reuses a saved logical target only while the live MCU bass still matches its expected
+     * compensated value. A mismatch means an external/factory change or an incomplete prior
+     * write; in either case the current confirmed MCU value becomes the new logical baseline.
+     */
+    fun resolveLogicalBassTarget(
+        storedBase: Int,
+        actualMcuBass: Int,
+        reduction: Int,
+        loudnessEnabled: Boolean
+    ): Int {
+        val safeActual = clampCenteredValue(actualMcuBass)
+        if (storedBase in EQUALIZER_MIN..EQUALIZER_MAX) {
+            val safeStored = clampCenteredValue(storedBase)
+            val expected = effectiveBassForLoudness(safeStored, reduction, loudnessEnabled)
+            if (expected == safeActual) return safeStored
+        }
+        return logicalBassFromEffectiveBass(safeActual, reduction, loudnessEnabled)
+    }
+
     fun centeredOffset(value: Int): Int =
         value.coerceIn(EQUALIZER_MIN, EQUALIZER_MAX) - EQUALIZER_CENTER
 

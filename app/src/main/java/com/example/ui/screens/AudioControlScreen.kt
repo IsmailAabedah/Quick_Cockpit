@@ -69,6 +69,7 @@ internal fun AudioControlScreen(
     settings: LauncherSettings,
     mcuAudio: McuAudioSettings,
     onSetMcuSoundKey: (String, Int) -> Unit,
+    onSetLoudnessBassReduction: (Int) -> Unit,
     onApplyEqPreset: (AudioEqPreset) -> Unit,
     onRestoreMcuAudio: () -> Unit,
     onTriggerBeep: () -> Unit,
@@ -124,8 +125,14 @@ internal fun AudioControlScreen(
     var masterVolume by remember(mcuAudio.volume, mcuAudio.stateRevision) {
         mutableFloatStateOf(AudioControlPolicy.clampMasterVolume(mcuAudio.volume).toFloat())
     }
-    var bass by remember(mcuAudio.bass, mcuAudio.stateRevision) {
-        mutableFloatStateOf(mcuAudio.bass.coerceIn(0, 14).toFloat())
+    var bass by remember(settings.loudnessBassBase, mcuAudio.bass, mcuAudio.stateRevision) {
+        val logicalBass = settings.loudnessBassBase.takeIf { it in 0..14 } ?: mcuAudio.bass
+        mutableFloatStateOf(logicalBass.coerceIn(0, 14).toFloat())
+    }
+    var loudnessBassReduction by remember(settings.loudnessBassReduction, mcuAudio.stateRevision) {
+        mutableFloatStateOf(
+            AudioControlPolicy.clampLoudnessBassReduction(settings.loudnessBassReduction).toFloat()
+        )
     }
     var mid by remember(mcuAudio.mid, mcuAudio.stateRevision) {
         mutableFloatStateOf(mcuAudio.mid.coerceIn(0, 14).toFloat())
@@ -530,6 +537,33 @@ internal fun AudioControlScreen(
                 switchTestTag = "audio_loudness_switch",
                 onCheckedChange = { onSetMcuSoundKey("SYS_LOUD", if (it) 1 else 0) }
             )
+            if (mcuAudio.isLoudness) {
+                CockpitModernSlider(
+                    label = when (lang) {
+                        AppLanguage.AR -> "مقدار تخفيف الجهير"
+                        AppLanguage.EN -> "BASS REDUCTION"
+                        AppLanguage.FA -> "میزان کاهش باس"
+                    },
+                    subtitle = when (lang) {
+                        AppLanguage.AR -> "زيادة القيمة تخفّض الجهير أكثر مع بقاء التعويض مفعّلاً."
+                        AppLanguage.EN -> "Higher values reduce more bass while Loudness stays enabled."
+                        AppLanguage.FA -> "با افزایش مقدار، باس بیشتری هنگام فعال بودن جبران‌ساز کاهش می‌یابد."
+                    },
+                    valueText = "${loudnessBassReduction.toInt()} / ${AudioControlPolicy.LOUDNESS_BASS_REDUCTION_MAX}",
+                    value = loudnessBassReduction,
+                    onValueChange = { loudnessBassReduction = it },
+                    onValueChangeFinished = {
+                        onSetLoudnessBassReduction(
+                            AudioControlPolicy.clampLoudnessBassReduction(loudnessBassReduction.toInt())
+                        )
+                    },
+                    valueRange = AudioControlPolicy.LOUDNESS_BASS_REDUCTION_MIN.toFloat()..
+                        AudioControlPolicy.LOUDNESS_BASS_REDUCTION_MAX.toFloat(),
+                    steps = AudioControlPolicy.LOUDNESS_BASS_REDUCTION_MAX - 1,
+                    enabled = connected,
+                    sliderTestTag = "audio_loudness_bass_reduction_slider"
+                )
+            }
         }
 
         CockpitGlassCard(

@@ -43,7 +43,9 @@
   - Replaced the installed-app horizontal strip with a compact dropdown, keeping the existing preferred-package state and launch fallback.
   - Made GPS permission and disabled-provider actions contextual. Kept the existing GPS freshness windows and bearing/speed gate untouched.
   - Added a four-slot pin limit, local destination rename, delete confirmation, and `isPinned` support in preferences and backup JSON. Older backup records default to unpinned; over-limit new backup payloads are rejected.
-  - Updated Arabic, Persian and English action labels.
+  - Updated Arabic, Persian and English action labels and accessibility descriptions for opening a saved destination and opening its options.
+  - Suppressed the direction readout/compass entirely when no valid fresh bearing is available, rather than filling the UI with a placeholder; a disabled GPS provider uses the muted semantic color while missing permission/searching remains a warning state.
+  - Differentiated the four-pin limit from other pin persistence failures in the user-facing result.
   - Strengthened repository CI documentation with a mandatory stop when a same-ref stale run cannot be cancelled and cancellation cannot be verified.
 - No changes were made to GPS provider registration, freshness thresholds, Neshan deep-link formats, nearby-category query terms, navigation-app discovery rules, CAN/MCU/Bluetooth paths, Dashboard navigation quick-card behavior, or the global alert banner.
 
@@ -72,7 +74,7 @@
 
 ## Delivery
 
-- Branch: `feat/navigation-screen-redesign-20261222`
+- Final branch: `feat/navigation-screen-redesign-final-20261222` (single cohesive commit based on the verified main baseline)
 - PR: Pending
 - PR head SHA validated: Pending
 - Merge commit SHA: Pending

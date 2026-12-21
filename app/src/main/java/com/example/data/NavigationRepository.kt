@@ -106,7 +106,6 @@ class NavigationRepository(context: Context) {
                     .put("longitude", item.longitude)
                     .put("createdAtMs", item.createdAtMs)
                     .put("isPinned", item.isPinned)
-                    .put("isPinned", item.isPinned)
             )
         }
         return JSONObject().put("records", records)
@@ -191,5 +190,4 @@ class NavigationRepository(context: Context) {
             }
         }.getOrDefault(emptyList())
     }
-}
 }

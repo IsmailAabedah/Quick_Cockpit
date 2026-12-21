@@ -933,7 +933,7 @@ class CockpitViewModel(application: Application) : AndroidViewModel(application)
                         restored.mid == preset.mid &&
                         restored.treble == preset.treble
                 } ?: AudioEqPreset.CUSTOM
-                val settingsSaved = executeSafely(
+                executeSafely(
                     "Settings",
                     "Store restored audio preset",
                     LauncherFeedbackMessage.SETTINGS_SAVE_FAILED

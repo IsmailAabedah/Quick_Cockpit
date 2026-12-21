@@ -7,13 +7,10 @@ import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CheckCircle
@@ -45,7 +42,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import kotlin.math.ceil
 import com.example.model.AppLanguage
 import com.example.ui.theme.LocalCockpitSemanticColors
 import kotlinx.coroutines.delay
@@ -300,32 +296,40 @@ fun LauncherFeedbackHost(
             val maxMessageWidth = 420.dp
             val messageWidth = remember(active.message, messageTextStyle, density, layoutDirection, textMeasurer) {
                 val maxWidthPx = with(density) { maxMessageWidth.roundToPx() }
-                val measuredLayout = textMeasurer.measure(
-                    text = active.message,
-                    style = messageTextStyle.copy(textAlign = TextAlign.Center),
-                    overflow = TextOverflow.Clip,
-                    softWrap = false,
-                    maxLines = 1,
-                    constraints = Constraints(maxWidth = maxWidthPx),
-                    layoutDirection = layoutDirection
-                )
-                // Measure the actual Compose line at the real maximum width. Intrinsic widths
-                // and Android Paint.measureText can under-report Arabic shaped text as one word.
-                // If the complete phrase exceeds the cap, keep the cap and let the visible Text
-                // apply the same one-line ellipsis behavior.
-                val renderedLineWidthPx = if (measuredLayout.hasVisualOverflow) {
-                    maxWidthPx.toFloat()
-                } else {
-                    measuredLayout.getLineRight(0) - measuredLayout.getLineLeft(0)
+                var measuredWidthPx = 0
+                // Robolectric's non-wrapping Arabic paragraph measurement can collapse a
+                // multiword sentence to its widest word. Shape each word run separately and
+                // preserve each inter-word space as NBSP; their advances form the actual line width.
+                Regex("\\s+|\\S+").findAll(active.message).forEach { match ->
+                    val token = match.value
+                    val measurableToken = if (token.all(Char::isWhitespace)) {
+                        "\u00A0".repeat(token.length)
+                    } else {
+                        token
+                    }
+                    val tokenLayout = textMeasurer.measure(
+                        text = measurableToken,
+                        style = messageTextStyle,
+                        overflow = TextOverflow.Clip,
+                        softWrap = false,
+                        maxLines = 1,
+                        constraints = Constraints(maxWidth = maxWidthPx),
+                        layoutDirection = layoutDirection
+                    )
+                    measuredWidthPx = (measuredWidthPx + tokenLayout.size.width).coerceAtMost(maxWidthPx)
                 }
                 with(density) {
-                    ceil(renderedLineWidthPx).toInt().coerceAtLeast(1).toDp().coerceAtMost(maxMessageWidth)
+                    (measuredWidthPx + 4.dp.roundToPx()).toDp().coerceAtLeast(1.dp).coerceAtMost(maxMessageWidth)
                 }
             }
+            val pillWidth = (messageWidth + 80.dp).coerceIn(180.dp, 500.dp)
+            val contentWidth = pillWidth - 26.dp
+            val centeredSideSlot = (contentWidth - messageWidth) / 2
+            val iconStartInset = (centeredSideSlot - 27.dp).coerceAtLeast(0.dp)
             Surface(
                 modifier = Modifier
                     .padding(horizontal = 8.dp, vertical = 4.dp)
-                    .widthIn(min = 180.dp, max = 500.dp)
+                    .width(pillWidth)
                     .semantics { liveRegion = LiveRegionMode.Polite }
                     .testTag("launcher_feedback_pill"),
                 shape = RoundedCornerShape(22.dp),
@@ -334,23 +338,21 @@ fun LauncherFeedbackHost(
                 border = BorderStroke(1.dp, accent.copy(alpha = 0.78f)),
                 shadowElevation = 9.dp
             ) {
-                Row(
-                    modifier = Modifier.padding(horizontal = 13.dp, vertical = 8.dp),
-                    horizontalArrangement = Arrangement.Center,
-                    verticalAlignment = Alignment.CenterVertically
+                val icon = when (active.kind) {
+                    LauncherFeedbackKind.SUCCESS -> Icons.Filled.CheckCircle
+                    LauncherFeedbackKind.ERROR -> Icons.Filled.Error
+                    LauncherFeedbackKind.WARNING -> Icons.Filled.Warning
+                    LauncherFeedbackKind.INFO -> Icons.Filled.Info
+                }
+                Box(
+                    modifier = Modifier
+                        .padding(horizontal = 13.dp, vertical = 8.dp)
+                        .width(contentWidth)
                 ) {
-                    val icon = when (active.kind) {
-                        LauncherFeedbackKind.SUCCESS -> Icons.Filled.CheckCircle
-                        LauncherFeedbackKind.ERROR -> Icons.Filled.Error
-                        LauncherFeedbackKind.WARNING -> Icons.Filled.Warning
-                        LauncherFeedbackKind.INFO -> Icons.Filled.Info
-                    }
-                    // Balance the icon's slot on both sides so the message stays centered in the pill.
-                    Icon(icon, contentDescription = null, tint = accent, modifier = Modifier.size(18.dp))
-                    Spacer(Modifier.width(9.dp))
                     Text(
                         text = active.message,
                         modifier = Modifier
+                            .align(Alignment.Center)
                             .width(messageWidth)
                             .testTag("launcher_feedback_message"),
                         style = messageTextStyle,
@@ -359,7 +361,15 @@ fun LauncherFeedbackHost(
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
-                    Spacer(Modifier.width(27.dp))
+                    Icon(
+                        imageVector = icon,
+                        contentDescription = null,
+                        tint = accent,
+                        modifier = Modifier
+                            .align(Alignment.CenterStart)
+                            .padding(start = iconStartInset)
+                            .size(18.dp)
+                    )
                 }
             }
         }

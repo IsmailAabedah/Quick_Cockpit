@@ -143,15 +143,20 @@ class SettingsRedesignTest {
         val stringsAr = LocalizedStrings.get(AppLanguage.AR)
 
         try {
-            // The per-test setup keeps the animated overlay hidden during settings interaction.
+            // A playing MediaCard from a prior test can keep an infinite rotation alive.
+            // Freeze before performClick(), because Compose semantics actions wait for global idleness.
             assertFalse(vm.screensaverVisible.value)
+            pauseClockForDashboardAnimation()
+            println("DAY_NIGHT_STAGE=dashboard_clock_paused")
 
             composeTestRule.onNodeWithTag("nav_settings").performClick()
             composeTestRule.waitUntil(timeoutMillis = 5_000L) {
-                Shadows.shadowOf(Looper.getMainLooper()).idleFor(1L, TimeUnit.MILLISECONDS)
+                advanceComposeFrameAndDrainMainLooper()
                 vm.currentRoute.value == CockpitRoute.SETTINGS &&
                     composeTestRule.onAllNodesWithTag("settings_section_display-day-night").fetchSemanticsNodes().isNotEmpty()
             }
+            resumeClockAfterDashboardIsDisposed()
+            println("DAY_NIGHT_STAGE=settings_ready")
 
             // Expand Day/Night, then change its mode independently from Palette.
             composeTestRule.onNodeWithTag("settings_section_display-day-night").performScrollTo().performClick()
@@ -170,21 +175,28 @@ class SettingsRedesignTest {
                 vm.settings.value.gaugeStyle == GaugeStyle.DIGITAL
             }
 
-            // Verify Dashboard renders AdaptiveSpeedometer without error in Day mode + Digital style
+            // Verify Dashboard renders AdaptiveSpeedometer without error in Day mode + Digital style.
+            // The click starts while Settings is visible (no MediaCard animation is composed yet).
             composeTestRule.onNodeWithTag("nav_home").assertIsDisplayed().performClick()
             composeTestRule.waitUntil(timeoutMillis = 5_000L) {
                 Shadows.shadowOf(Looper.getMainLooper()).idleFor(1L, TimeUnit.MILLISECONDS)
                 vm.currentRoute.value == CockpitRoute.DASHBOARD &&
                     composeTestRule.onAllNodesWithTag("dashboard_speed_gauge").fetchSemanticsNodes().isNotEmpty()
             }
+            // Dashboard may now contain a playing MediaCard; pause before any further semantics action.
+            pauseClockForDashboardAnimation()
+            println("DAY_NIGHT_STAGE=dashboard_clock_paused_after_gauge")
             composeTestRule.onNodeWithTag("dashboard_speed_gauge").assertIsDisplayed()
 
-            // Return to Settings -> Category 5 (Vehicle, System & Privacy) and check safe Reset Confirmation Dialog
+            // Return to Settings -> Category 5 (Vehicle, System & Privacy) and check safe Reset Confirmation Dialog.
             composeTestRule.onNodeWithTag("nav_settings").performClick()
             composeTestRule.waitUntil(timeoutMillis = 5_000L) {
-                Shadows.shadowOf(Looper.getMainLooper()).idleFor(1L, TimeUnit.MILLISECONDS)
-                composeTestRule.onAllNodesWithTag("settings_cat_5").fetchSemanticsNodes().isNotEmpty()
+                advanceComposeFrameAndDrainMainLooper()
+                vm.currentRoute.value == CockpitRoute.SETTINGS &&
+                    composeTestRule.onAllNodesWithTag("settings_cat_5").fetchSemanticsNodes().isNotEmpty()
             }
+            resumeClockAfterDashboardIsDisposed()
+            println("DAY_NIGHT_STAGE=settings_ready_for_reset_confirmation")
             composeTestRule.onNodeWithTag("settings_cat_5").performScrollTo().assertIsDisplayed().performClick()
             composeTestRule.onNodeWithText(sStringsAr.settingsVehicleSystem).assertIsDisplayed()
             composeTestRule.onNodeWithTag("settings_section_vehicle-data").performScrollTo().performClick()
@@ -209,7 +221,19 @@ class SettingsRedesignTest {
             }
             assertEquals(DayNightMode.DAY, vm.settings.value.dayNightMode)
         } finally {
+            // Never restore automatic clock advancement while the Dashboard's infinite cover
+            // transition is still composed; leave the test Activity on the finite Settings route.
+            if (vm.currentRoute.value == CockpitRoute.DASHBOARD) {
+                pauseClockForDashboardAnimation()
+                composeTestRule.onNodeWithTag("nav_settings").performClick()
+                composeTestRule.waitUntil(timeoutMillis = 5_000L) {
+                    advanceComposeFrameAndDrainMainLooper()
+                    vm.currentRoute.value == CockpitRoute.SETTINGS
+                }
+                resumeClockAfterDashboardIsDisposed()
+            }
             resetSettingsAndAwait(vm)
+            composeTestRule.mainClock.autoAdvance = true
         }
     }
 
@@ -444,5 +468,22 @@ class SettingsRedesignTest {
 
 
     
+
+
+    private fun pauseClockForDashboardAnimation() {
+        composeTestRule.mainClock.autoAdvance = false
+        composeTestRule.mainClock.advanceTimeBy(500L)
+        composeTestRule.waitForIdle()
+    }
+
+    private fun advanceComposeFrameAndDrainMainLooper() {
+        composeTestRule.mainClock.advanceTimeBy(16L)
+        Shadows.shadowOf(Looper.getMainLooper()).idleFor(1L, TimeUnit.MILLISECONDS)
+    }
+
+    private fun resumeClockAfterDashboardIsDisposed() {
+        composeTestRule.mainClock.autoAdvance = true
+        composeTestRule.waitForIdle()
+    }
 
 }

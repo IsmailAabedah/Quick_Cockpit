@@ -550,9 +550,9 @@ internal fun AudioControlScreen(
                         AppLanguage.FA -> "میزان کاهش باس"
                     },
                     subtitle = when (lang) {
-                        AppLanguage.AR -> "زيادة القيمة تخفّض الجهير أكثر مع بقاء التعويض مفعّلاً."
-                        AppLanguage.EN -> "Higher values reduce more bass while Loudness stays enabled."
-                        AppLanguage.FA -> "با افزایش مقدار، باس بیشتری هنگام فعال بودن جبران‌ساز کاهش می‌یابد."
+                        AppLanguage.AR -> "0 دون تخفيض إضافي، و7 أقصى تخفيض للجهير."
+                        AppLanguage.EN -> "0 adds no reduction; 7 applies the maximum bass reduction."
+                        AppLanguage.FA -> "۰ بدون کاهش اضافی؛ ۷ بیشترین کاهش باس را اعمال می‌کند."
                     },
                     valueText = "${loudnessBassReduction.toInt()} / ${AudioControlPolicy.LOUDNESS_BASS_REDUCTION_MAX}",
                     value = loudnessBassReduction,

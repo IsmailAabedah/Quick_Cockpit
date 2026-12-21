@@ -38,24 +38,33 @@
 - [ ] Vehicle sprite interactions/overlays: not applicable.
 - [x] Existing callbacks, route behavior, neighboring controls and hardware integrations: top-strip callbacks/order are exercised; no hardware integration code changed.
 
+## CI incident and confirmed test correction
+
+- The first corrected clock-code run, Build Android APK #1215, passed the then-current application/test head. A later documentation commit was mistakenly appended to the same mixed PR, which caused #1216 to run again under GitHub's full-PR path-filter semantics.
+- #1216 did not report a failed assertion. Its unit-test step reached `SettingsRedesignTest.tripAndAlertHistoryDeletionRequireSeparateConfirmation STARTED` but never recorded completion before the 12-minute timeout. Source inspection showed that this test navigated away from Dashboard using a semantics `performClick()` without pausing the potentially infinite `MediaCard` rotation and finishing the outgoing `AnimatedContent` transition. The adjacent day/night settings test already used the safe clock/transition helpers.
+- The settings test was corrected without changing production code: pause the Compose clock before its first Dashboard-exit semantics action, wait for the destination while explicitly advancing bounded frames, finish the finite exit with the infinite animation paused, and only then resume global idleness. A failure-safe cleanup path was added.
+- Build Android APK #1217 validates the final complete code/test tree on exact head `3a700c2de79dbc6d4b69c1ab187c79ae8c8d21e5`. The previously hanging test passed in 0.189 seconds and the stage log confirmed `settings_ready` and `confirmation_paths_complete`.
+
 ## Validation actually completed
 
 | Check | Exact command / workflow | Result |
 |---|---|---|
-| Focused test | `TopStatusStripThemeIntegrationTest` in Robolectric API 25 and API 36, `land-hdpi-952x600` | 2 test executions passed; four profiles checked in each execution |
-| Unit/Robolectric suite | Build Android APK workflow #1215, run ID `50888410311` | 483 tests; 0 failures, 0 errors, 0 skipped |
-| Android Lint | `:app:lintDebug` in workflow #1215 | Success |
-| Debug APK build / verification | `:app:assembleDebug` and Verify APK in workflow #1215 | Build, verification and artifact upload succeeded |
-| PR CI (include run URL and exact head SHA) | [Build Android APK #1215](https://github.com/IsmailAabedah/Quick_Cockpit/actions/runs/50888410311), source/test head `c774b8050de28ba36b160b91863f40731e8640cd` | Success |
+| Clock integration regression | `TopStatusStripThemeIntegrationTest`, Robolectric API 25 and API 36, `land-hdpi-952x600` | Both API configurations passed; all four design profiles covered |
+| Previously hanging settings regression | `SettingsRedesignTest.tripAndAlertHistoryDeletionRequireSeparateConfirmation`, Robolectric API 36 | Passed in 0.189 seconds; both separate confirmation/cancel paths completed |
+| Unit/Robolectric suite | Build Android APK workflow #1217, run ID `50895801061` | 483 tests; 0 failures, 0 errors, 0 skipped |
+| Android Lint | `:app:lintDebug` in workflow #1217 | Success |
+| Debug APK build / verification | `:app:assembleDebug` and Verify APK in workflow #1217 | Build, verification and artifact upload succeeded |
+| PR CI (exact current code/test head) | [Build Android APK #1217](https://github.com/IsmailAabedah/Quick_Cockpit/actions/runs/50895801061), head `3a700c2de79dbc6d4b69c1ab187c79ae8c8d21e5` | Success |
+| Post-merge verification | Build Android APK #1218 on merge head `bf71642e16be459909dbb181ece3129b094f50cc` | Validation detector succeeded and duplicate `Build APK` job was skipped |
 | Physical head unit | Actual Android 7.1.2/API 25 car display | Not performed |
 
 ## Delivery
 
 - Branch: `ui/top-clock-glow-20261221`
 - PR: [#192 — Remove the top clock frame and add a theme-aware glow](https://github.com/IsmailAabedah/Quick_Cockpit/pull/192)
-- PR head SHA validated for the application/test change: `c774b8050de28ba36b160b91863f40731e8640cd`
-- Merge commit SHA: to be recorded in PR #192 merge metadata.
-- Final main SHA verified: to be recorded after PR #192 is merged.
+- Exact PR head validated by #1217: `3a700c2de79dbc6d4b69c1ab187c79ae8c8d21e5`
+- Squash merge commit: `bf71642e16be459909dbb181ece3129b094f50cc`
+- Verified `main` SHA after merge: `bf71642e16be459909dbb181ece3129b094f50cc`
 
 ## Remaining limitations / follow-up
 

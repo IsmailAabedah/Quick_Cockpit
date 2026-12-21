@@ -162,6 +162,10 @@ data class LauncherSettings(
     val autoDetectMediaSource: Boolean = true,
     val preferredMediaSource: MediaSourceType = MediaSourceType.RADIO,
     val audioEqPreset: AudioEqPreset = AudioEqPreset.STANDARD,
+    /** EQ-band attenuation applied only while the MCU Loudness switch is enabled. */
+    val loudnessBassReduction: Int = 0,
+    /** Logical EQ bass before Loudness attenuation; -1 means use the live MCU value. */
+    val loudnessBassBase: Int = -1,
     val btPlayPauseRoute: BtControlRoute = BtControlRoute.A1_80MS,
     val btNextRoute: BtControlRoute = BtControlRoute.A1_80MS,
     val btPrevRoute: BtControlRoute = BtControlRoute.A1_80MS,

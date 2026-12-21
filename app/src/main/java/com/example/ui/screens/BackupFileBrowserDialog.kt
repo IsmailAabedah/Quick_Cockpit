@@ -368,6 +368,8 @@ internal fun BackupFileBrowserContent(
             )
         }
 
+        // Keep the entry list scrollable while editors, operation feedback, and actions stay fixed
+        // in the same IME-aware parent on the compact 952x600 head-unit display.
         LazyColumn(
             modifier = Modifier.fillMaxWidth().weight(1f).testTag("backup_browser_entries"),
             verticalArrangement = Arrangement.spacedBy(5.dp)

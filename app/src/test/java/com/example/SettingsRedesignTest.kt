@@ -330,7 +330,9 @@ class SettingsRedesignTest {
                 vm.settings.value.experimentalRemoteKeyAlertEnabled &&
                     composeTestRule.onAllNodesWithTag("settings_remote_key_sensitivity_slider").fetchSemanticsNodes().isNotEmpty()
             }
-            composeTestRule.onNodeWithTag("settings_remote_key_sensitivity_slider").assertIsDisplayed()
+            composeTestRule.onNodeWithTag("settings_remote_key_sensitivity_slider")
+                .performScrollTo()
+                .assertIsDisplayed()
         } finally {
             resetSettingsAndAwait(vm)
         }
@@ -391,8 +393,14 @@ class SettingsRedesignTest {
                 composeTestRule.onAllNodesWithTag(baghdadCityTag).fetchSemanticsNodes().isNotEmpty()
             }
 
-            composeTestRule.onNodeWithTag(baghdadCityTag)
-                .performScrollTo().assertIsDisplayed().performClick()
+            // The city choices live in a horizontal scroller inside the vertically
+            // scrollable settings page. Bring that row into the viewport first, then scroll
+            // its own horizontal content to the selected city.
+            composeTestRule.onNodeWithTag("settings_weather_city_row").performScrollTo()
+            composeTestRule.waitForIdle()
+            composeTestRule.onNodeWithTag(baghdadCityTag).performScrollTo()
+            composeTestRule.waitForIdle()
+            composeTestRule.onNodeWithTag(baghdadCityTag).assertIsDisplayed().performClick()
             println("FIXED_WEATHER_STAGE=baghdad_city_clicked")
             composeTestRule.waitUntil(timeoutMillis = 5_000L) {
                 Shadows.shadowOf(Looper.getMainLooper()).idleFor(1L, TimeUnit.MILLISECONDS)

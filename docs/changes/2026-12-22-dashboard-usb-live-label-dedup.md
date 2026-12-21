@@ -32,9 +32,15 @@
 
 ## Validation
 
-- Focused unit tests: pending final PR gate.
-- Full Build Android APK: pending final PR gate for the exact PR head.
-- Physical head-unit visual test: not performed; the ID3 metadata text from the device was not available for inspection.
+- `MediaCardLabelPolicyTest`: 5/5 cases passed in Build Android APK #1220, covering plain/bidi duplicate text, distinct artist metadata, missing artist metadata and paused playback.
+- Full JUnit/Robolectric suite: Build Android APK #1220 passed 488 tests (0 failures, 0 errors, 0 skipped) on exact head `6c8fbc39e9b45051e078af37566ae0032893c0a2`.
+- The same run verified the previously unstable SettingsRedesignTest setup: all 8 screensaver setup begin markers had corresponding completion markers, and the trip/alert deletion test reached both completion stages. Unit test step completed in 2m32s.
+- Android Lint: success in #1220.
+- Debug APK assembly, verification and artifact upload: success in #1220. APK artifact SHA-256 digest: `12658efc06a7a263587b658de1fedd3904c6f4ae75a887eb0a507faf8e41ac52`.
+- Post-merge verification: #1221 succeeded on merge SHA `b1a8b8194add20dc3c0416253a4389587ece569c`; the validation detector skipped the duplicate Build APK job.
+- CI incident: #1219 timed out after 12 minutes, with 203/204 tests completed. The final setup marker showed the shared `@Before` helper was stuck while draining the main looper from inside `waitUntil`. Removing that looper drain and advancing bounded Compose frames resolved the setup hang.
+- Run links: [#1219](https://github.com/IsmailAabedah/Quick_Cockpit/actions/runs/50899550642), [#1220](https://github.com/IsmailAabedah/Quick_Cockpit/actions/runs/50902522644), [#1221](https://github.com/IsmailAabedah/Quick_Cockpit/actions/runs/50903524006).
+- Physical head-unit visual test: not performed; the exact ID3 artist payload from the device was not captured.
 
 
 ## Test-run investigation and additional regression repair
@@ -47,5 +53,7 @@
 ## Delivery
 
 - Branch: `fix/dashboard-usb-live-label-dedup-20261222`
-- PR: to be recorded after opening.
-- Final validated head and merge SHA: to be recorded after CI and merge.
+- PR: [#196 — Remove duplicate live label in dashboard USB music card](https://github.com/IsmailAabedah/Quick_Cockpit/pull/196)
+- Exact validated head: `6c8fbc39e9b45051e078af37566ae0032893c0a2`
+- Squash merge / verified main SHA: `b1a8b8194add20dc3c0416253a4389587ece569c`
+- The post-merge workflow #1221 confirmed the PR head had already passed and skipped rebuilding the APK.

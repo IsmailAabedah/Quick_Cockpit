@@ -247,7 +247,9 @@ class SettingsRedesignTest {
             }
 
             // Returning to the first category still leaves its section closed until the user opens it.
-            composeTestRule.onNodeWithTag("settings_cat_0").performClick()
+            composeTestRule.onNodeWithTag("settings_cat_0")
+                .performScrollTo()
+                .performClick()
             composeTestRule.waitUntil(timeoutMillis = 5_000L) {
                 Shadows.shadowOf(Looper.getMainLooper()).idleFor(1L, TimeUnit.MILLISECONDS)
                 composeTestRule.onAllNodesWithTag("settings_section_state_display-home-editor_collapsed_managed")

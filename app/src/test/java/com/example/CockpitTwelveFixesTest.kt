@@ -71,6 +71,7 @@ import org.robolectric.annotation.Config
 import org.robolectric.shadows.ShadowMediaPlayer
 import org.robolectric.shadows.util.DataSource
 import java.time.Duration
+import java.util.concurrent.TimeUnit
 import kotlin.math.abs
 
 @RunWith(RobolectricTestRunner::class)
@@ -286,7 +287,7 @@ class CockpitTwelveFixesTest {
             vm.selectMediaSource(MediaSourceType.BLUETOOTH_MUSIC)
         }
         composeTestRule.waitUntil(timeoutMillis = 5_000L) {
-            Shadows.shadowOf(Looper.getMainLooper()).idle()
+            idleMainLooperBriefly()
             vm.mediaState.value.activeSource == MediaSourceType.BLUETOOTH_MUSIC &&
                 composeTestRule.onAllNodesWithTag("media_card").fetchSemanticsNodes().isNotEmpty()
         }
@@ -294,7 +295,7 @@ class CockpitTwelveFixesTest {
         DashboardLayoutType.entries.forEach { layout ->
             composeTestRule.runOnUiThread { vm.applyDashboardLayout(layout) }
             composeTestRule.waitUntil(timeoutMillis = 5_000L) {
-                Shadows.shadowOf(Looper.getMainLooper()).idle()
+                idleMainLooperBriefly()
                 vm.settings.value.layout == layout &&
                     composeTestRule.onAllNodesWithTag("media_card").fetchSemanticsNodes().isNotEmpty()
             }
@@ -335,7 +336,7 @@ class CockpitTwelveFixesTest {
             }
             advanceComposeAnimationsAndWait()
             composeTestRule.waitUntil(timeoutMillis = 5_000L) {
-                Shadows.shadowOf(Looper.getMainLooper()).idle()
+                idleMainLooperBriefly()
                 vm.mediaState.value.activeSource == MediaSourceType.BLUETOOTH_MUSIC &&
                     vm.settings.value.showWeatherCard &&
                     composeTestRule.onAllNodesWithTag("top_weather_chip").fetchSemanticsNodes().isEmpty()
@@ -385,7 +386,7 @@ class CockpitTwelveFixesTest {
 
             composeTestRule.onNodeWithTag("nav_media").performClick()
             composeTestRule.waitUntil(timeoutMillis = 5_000L) {
-                Shadows.shadowOf(Looper.getMainLooper()).idle()
+                idleMainLooperBriefly()
                 composeTestRule.onAllNodesWithTag("bt_connection_title").fetchSemanticsNodes().isNotEmpty()
             }
             advanceComposeAnimationsAndWait()
@@ -409,7 +410,7 @@ class CockpitTwelveFixesTest {
                 }
             }
             composeTestRule.waitUntil(timeoutMillis = 5_000L) {
-                Shadows.shadowOf(Looper.getMainLooper()).idle()
+                idleMainLooperBriefly()
                 !vm.settings.value.topBarShowClock &&
                     !vm.settings.value.topBarShowSettings &&
                     !vm.settings.value.showWeatherCard &&
@@ -435,7 +436,7 @@ class CockpitTwelveFixesTest {
                 vm.updateSettings { LauncherSettings() }
             }
             composeTestRule.waitUntil(timeoutMillis = 5_000L) {
-                Shadows.shadowOf(Looper.getMainLooper()).idle()
+                idleMainLooperBriefly()
                 vm.settings.value.topBarShowSettings &&
                     vm.settings.value.topBarShowClock &&
                     vm.settings.value.topBarShowMediaPill
@@ -467,7 +468,7 @@ class CockpitTwelveFixesTest {
             speechRate = 1.25f,
             voicePersona = AlertVoicePersona.NEURAL_MALE
         )
-        Shadows.shadowOf(Looper.getMainLooper()).idle()
+        idleMainLooperBriefly()
         assertEquals(ArabicAudioClip.DRIVER_SEATBELT.maleRawResId, audio.lastPlayedRawResId)
         assertEquals(1.25f, audio.lastPlayedSpeechRate, 0.001f)
         assertEquals(AlertVoicePersona.NEURAL_MALE, audio.lastPlayedPersona)
@@ -481,19 +482,19 @@ class CockpitTwelveFixesTest {
             advanceComposeAnimationsAndWait()
             composeTestRule.onNodeWithTag("settings_search_input").performTextReplacement("voice")
             composeTestRule.waitUntil(timeoutMillis = 5_000L) {
-                Shadows.shadowOf(Looper.getMainLooper()).idle()
+                idleMainLooperBriefly()
                 composeTestRule.onAllNodesWithTag("settings_search_result_alert-voice-engine").fetchSemanticsNodes().isNotEmpty()
             }
             composeTestRule.onNodeWithTag("settings_search_result_alert-voice-engine").performClick()
             composeTestRule.waitUntil(timeoutMillis = 5_000L) {
-                Shadows.shadowOf(Looper.getMainLooper()).idle()
+                idleMainLooperBriefly()
                 composeTestRule.onAllNodesWithTag("alert_voice_male_chip").fetchSemanticsNodes().isNotEmpty()
             }
             composeTestRule.onNodeWithTag("alert_voice_female_chip").performScrollTo().assertIsDisplayed()
             composeTestRule.onNodeWithTag("alert_voice_male_chip").performScrollTo().assertIsDisplayed().performClick()
             composeTestRule.onNodeWithTag("alert_speech_rate_slider").performScrollTo().assertIsDisplayed()
             composeTestRule.waitUntil(timeoutMillis = 5_000L) {
-                Shadows.shadowOf(Looper.getMainLooper()).idle()
+                idleMainLooperBriefly()
                 vm.settings.value.alertVoicePersona == AlertVoicePersona.NEURAL_MALE
             }
         } finally {
@@ -501,7 +502,7 @@ class CockpitTwelveFixesTest {
                 vm.updateSettings { LauncherSettings() }
             }
             composeTestRule.waitUntil(timeoutMillis = 5_000L) {
-                Shadows.shadowOf(Looper.getMainLooper()).idle()
+                idleMainLooperBriefly()
                 vm.settings.value.alertVoicePersona == AlertVoicePersona.NEURAL_FEMALE
             }
         }
@@ -636,7 +637,7 @@ class CockpitTwelveFixesTest {
         pauseComposeClockForContinuousAnimations()
         val app = composeTestRule.activity.application as QuickCockpitApplication
         app.logicRepository.handleEvent("onSourceChanged", "3", "0")
-        Shadows.shadowOf(Looper.getMainLooper()).idle()
+        idleMainLooperBriefly()
 
         composeTestRule.onNodeWithTag("nav_settings").performClick()
         advanceComposeAnimationsAndWait()
@@ -654,6 +655,11 @@ class CockpitTwelveFixesTest {
      * playback is active. Do not let ComposeTestRule auto-advance that never-ending animation
      * when synchronizing semantics; advance the finite initial transitions explicitly instead.
      */
+    private fun idleMainLooperBriefly() {
+        // A full main-looper drain can keep processing frames forever while MediaCard animates.
+        Shadows.shadowOf(Looper.getMainLooper()).idleFor(1, TimeUnit.MILLISECONDS)
+    }
+
     private fun pauseComposeClockForContinuousAnimations() {
         composeTestRule.mainClock.autoAdvance = false
         composeTestRule.mainClock.advanceTimeBy(500L)

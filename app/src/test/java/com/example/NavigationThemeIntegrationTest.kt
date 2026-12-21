@@ -8,6 +8,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertDoesNotExist
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
@@ -37,7 +38,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [36], qualifiers = "land-hdpi-952x600")
+@Config(sdk = [25, 36], qualifiers = "land-hdpi-952x600")
 class NavigationThemeIntegrationTest {
 
     @get:Rule
@@ -173,6 +174,70 @@ class NavigationThemeIntegrationTest {
             assertEquals("Search text must be forwarded unchanged for $palette", "pharmacy", searchedQuery)
             assertEquals("Current-location guidance must remain connected for $palette", 1, currentLocationLaunchCount)
         }
+    }
+
+
+    @Test
+    fun gpsRecoveryActionMatchesPermissionAndProviderState() {
+        var permissionRequests = 0
+        var settingsRequests = 0
+        val settings = LauncherSettings(language = AppLanguage.AR)
+
+        fun render(hasPermission: Boolean, gpsEnabled: Boolean) {
+            composeTestRule.activity.setContent {
+                QuickCockpitTheme(settings = settings) {
+                    CompositionLocalProvider(
+                        LocalCockpitMetrics provides CockpitViewportMetrics(
+                            widthDp = 634f,
+                            heightDp = 400f
+                        )
+                    ) {
+                        Box(Modifier.size(width = 634.dp, height = 400.dp)) {
+                            NavigationScreen(
+                                navApps = listOf(navigationApp),
+                                savedDestinations = emptyList(),
+                                connectivity = ConnectivityState(gpsEnabled = gpsEnabled),
+                                hasGpsPermission = hasPermission,
+                                settings = settings,
+                                strings = LocalizedStrings.get(AppLanguage.AR),
+                                loadAppIcon = { _, _ -> null },
+                                onLaunchPreferredNav = {},
+                                onSelectPreferredNav = {},
+                                onOpenGpsSettings = { settingsRequests++ },
+                                onRequestGpsPermission = { permissionRequests++ },
+                                onLaunchSearch = { _, _, _ -> },
+                                onLaunchCurrentLocation = {},
+                                onLaunchSavedDestination = { _, _, _ -> },
+                                onSaveCurrentDestination = { _, _, _ -> true },
+                                onRenameSavedDestination = { _, _ -> true },
+                                onSetDestinationPinned = { _, _ -> true },
+                                onDeleteSavedDestination = {}
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        render(hasPermission = false, gpsEnabled = false)
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("nav_gps_settings_button")
+            .assertIsDisplayed()
+            .performClick()
+        assertEquals(1, permissionRequests)
+        assertEquals(0, settingsRequests)
+
+        render(hasPermission = true, gpsEnabled = false)
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("nav_gps_settings_button")
+            .assertIsDisplayed()
+            .performClick()
+        assertEquals(1, permissionRequests)
+        assertEquals(1, settingsRequests)
+
+        render(hasPermission = true, gpsEnabled = true)
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("nav_gps_settings_button").assertDoesNotExist()
     }
 
     @Test

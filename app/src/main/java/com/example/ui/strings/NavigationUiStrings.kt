@@ -58,7 +58,10 @@ data class NavigationUiStrings(
     val unpinPlace: String,
     val pinLimitReached: String,
     val renameFailed: String,
-    val saveFailed: String
+    val saveFailed: String,
+    val pinFailed: String,
+    val openDestination: String,
+    val destinationOptions: String
 ) {
     companion object {
         fun forLanguage(language: AppLanguage): NavigationUiStrings = when (language) {
@@ -119,7 +122,10 @@ data class NavigationUiStrings(
             unpinPlace = "إلغاء التثبيت",
             pinLimitReached = "يمكن تثبيت 4 وجهات كحد أقصى",
             renameFailed = "تعذر تعديل اسم الوجهة",
-            saveFailed = "تعذر حفظ الوجهة"
+            saveFailed = "تعذر حفظ الوجهة",
+            pinFailed = "تعذر تثبيت الوجهة",
+            openDestination = "فتح الوجهة",
+            destinationOptions = "خيارات الوجهة"
         )
 
         private val english = NavigationUiStrings(
@@ -174,7 +180,10 @@ data class NavigationUiStrings(
             unpinPlace = "Unpin",
             pinLimitReached = "You can pin up to 4 destinations",
             renameFailed = "Could not rename this destination",
-            saveFailed = "Could not save this destination"
+            saveFailed = "Could not save this destination",
+            pinFailed = "Could not pin this destination",
+            openDestination = "Open destination",
+            destinationOptions = "Destination options"
         )
 
         private val persian = NavigationUiStrings(
@@ -229,7 +238,10 @@ data class NavigationUiStrings(
             unpinPlace = "برداشتن سنجاق",
             pinLimitReached = "حداکثر ۴ مقصد را می‌توان سنجاق کرد",
             renameFailed = "تغییر نام مقصد انجام نشد",
-            saveFailed = "ذخیره مقصد انجام نشد"
+            saveFailed = "ذخیره مقصد انجام نشد",
+            pinFailed = "سنجاق‌کردن مقصد انجام نشد",
+            openDestination = "باز کردن مقصد",
+            destinationOptions = "گزینه‌های مقصد"
         )
     }
 }

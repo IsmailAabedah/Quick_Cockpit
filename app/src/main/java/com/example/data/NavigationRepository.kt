@@ -19,6 +19,7 @@ class NavigationRepository(context: Context) {
         private const val PREFS_NAME = "quick_cockpit_navigation"
         private const val KEY_DESTINATIONS = "saved_destinations_json"
         const val MAX_DESTINATIONS = 16
+        const val MAX_PINNED_DESTINATIONS = 4
     }
 
     private val preferences = context.applicationContext.getSharedPreferences(
@@ -61,6 +62,31 @@ class NavigationRepository(context: Context) {
     }
 
     @Synchronized
+    fun renameDestination(id: String, name: String): Boolean {
+        val safeName = name.trim().take(36)
+        if (safeName.isBlank()) return false
+        val current = _destinations.value
+        val target = current.firstOrNull { it.id == id } ?: return false
+        if (target.name == safeName) return true
+        val next = current.map { if (it.id == id) it.copy(name = safeName) else it }
+        persist(next)
+        _destinations.value = next
+        return true
+    }
+
+    @Synchronized
+    fun setDestinationPinned(id: String, pinned: Boolean): Boolean {
+        val current = _destinations.value
+        val target = current.firstOrNull { it.id == id } ?: return false
+        if (target.isPinned == pinned) return true
+        if (pinned && current.count { it.isPinned } >= MAX_PINNED_DESTINATIONS) return false
+        val next = current.map { if (it.id == id) it.copy(isPinned = pinned) else it }
+        persist(next)
+        _destinations.value = next
+        return true
+    }
+
+    @Synchronized
     fun deleteDestination(id: String): Boolean {
         val next = _destinations.value.filterNot { it.id == id }
         if (next.size == _destinations.value.size) return false
@@ -79,6 +105,8 @@ class NavigationRepository(context: Context) {
                     .put("latitude", item.latitude)
                     .put("longitude", item.longitude)
                     .put("createdAtMs", item.createdAtMs)
+                    .put("isPinned", item.isPinned)
+                    .put("isPinned", item.isPinned)
             )
         }
         return JSONObject().put("records", records)
@@ -99,13 +127,15 @@ class NavigationRepository(context: Context) {
                 val latitude = item.optDouble("latitude", Double.NaN)
                 val longitude = item.optDouble("longitude", Double.NaN)
                 val createdAtMs = item.optLong("createdAtMs", 0L)
+                val isPinned = item.optBoolean("isPinned", false)
                 require(id.isNotBlank() && ids.add(id)) { "Duplicate saved destination" }
                 require(name.isNotBlank() && latitude.isFinite() && latitude in -90.0..90.0 &&
                     longitude.isFinite() && longitude in -180.0..180.0 && createdAtMs >= 0L
                 ) { "Invalid saved destination" }
-                add(SavedNavigationDestination(id, name, latitude, longitude, createdAtMs))
+                add(SavedNavigationDestination(id, name, latitude, longitude, createdAtMs, isPinned))
             }
         }
+        require(next.count { it.isPinned } <= MAX_PINNED_DESTINATIONS) { "Too many pinned destinations" }
         val coordinateKeys = HashSet<String>()
         next.forEach { item ->
             val key = String.format(java.util.Locale.US, "%.5f:%.5f", item.latitude, item.longitude)
@@ -144,11 +174,13 @@ class NavigationRepository(context: Context) {
                         name = item.optString("name").trim().take(36),
                         latitude = item.optDouble("latitude", Double.NaN),
                         longitude = item.optDouble("longitude", Double.NaN),
-                        createdAtMs = item.optLong("createdAtMs", 0L)
+                        createdAtMs = item.optLong("createdAtMs", 0L),
+                        isPinned = item.optBoolean("isPinned", false)
                     )
                     if (destination.id.isNotBlank() &&
                         destination.name.isNotBlank() &&
-                        destination.hasValidCoordinates
+                        destination.hasValidCoordinates &&
+                        (_destinations.value.count { it.isPinned } < MAX_PINNED_DESTINATIONS || !destination.isPinned)
                     ) add(destination)
                 }
             }

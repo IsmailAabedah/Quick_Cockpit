@@ -24,6 +24,7 @@ import com.example.media.PhoneFavorite
 import com.example.media.PhoneNumberPolicy
 import com.example.media.PhoneSerialCommand
 import com.example.model.AppInfo
+import com.example.model.AudioControlPolicy
 import com.example.model.AudioEqPreset
 import com.example.model.BtCallPhase
 import com.example.model.BtControlRoute
@@ -156,6 +157,8 @@ class CockpitViewModel(application: Application) : AndroidViewModel(application)
     private var lastFeedbackFingerprint: String? = null
     private var lastFeedbackAtMs = 0L
     private val phoneFavoritesMutex = Mutex()
+    // Serialize the preference + MCU halves of each audio operation as one user command.
+    private val audioSettingsCommandMutex = Mutex()
 
     private val _isLauncherForeground = MutableStateFlow(true)
     private val _isWindowFocused = MutableStateFlow(true)
@@ -680,26 +683,144 @@ class CockpitViewModel(application: Application) : AndroidViewModel(application)
     // MCU sound, EQ & brightness
     fun setMcuSoundKey(key: String, value: Int) {
         viewModelScope.launch(Dispatchers.IO) {
-            val ok = executeSafely("McuAudio", "Write sound setting", LauncherFeedbackMessage.MCU_WRITE_UNCONFIRMED) {
-                if (key == "SYS_VOL") {
-                    app.masterVolumeCoordinator.setMasterVolume(value)
+            audioSettingsCommandMutex.withLock {
+                val beforeSettings = settings.value
+                val beforeAudio = app.mcuRepository.audioSettings.value
+                val previousBassBase = beforeSettings.loudnessBassBase
+                val baseBass = previousBassBase.takeIf { it in 0..14 } ?: beforeAudio.bass
+                val requestedBaseBass = if (key == "bass") {
+                    AudioControlPolicy.clampCenteredValue(value)
                 } else {
-                    app.mcuRepository.writeConfirmedSoundKey(key, value)
+                    baseBass
                 }
-            } ?: return@launch
-            if (!ok) {
-                app.mcuRepository.refreshAll()
-                emitFeedback(LauncherFeedbackMessage.MCU_WRITE_UNCONFIRMED, LauncherFeedbackKind.WARNING)
-            } else if (key == "bass" || key == "SYS_MID" || key == "treb") {
-                val cur = app.mcuRepository.audioSettings.value
-                val matchesPreset = settings.value.audioEqPreset.let { p ->
-                    p != AudioEqPreset.CUSTOM && cur.bass == p.bass && cur.mid == p.mid && cur.treble == p.treble
-                }
-                if (!matchesPreset && settings.value.audioEqPreset != AudioEqPreset.CUSTOM) {
-                    executeSafely("Settings", "Save custom equalizer state", LauncherFeedbackMessage.SETTINGS_SAVE_FAILED) {
-                        app.settingsRepository.update { it.copy(audioEqPreset = AudioEqPreset.CUSTOM) }
-                        Unit
+                val shouldRememberBase = previousBassBase in 0..14 ||
+                    beforeSettings.loudnessBassReduction > 0
+                val targetBass = AudioControlPolicy.effectiveBassForLoudness(
+                    baseBass = requestedBaseBass,
+                    reduction = beforeSettings.loudnessBassReduction,
+                    loudnessEnabled = if (key == "SYS_LOUD") value == 1 else beforeAudio.isLoudness
+                )
+
+                val ok = executeSafely("McuAudio", "Write sound setting", LauncherFeedbackMessage.MCU_WRITE_UNCONFIRMED) {
+                    when (key) {
+                        "SYS_VOL" -> app.masterVolumeCoordinator.setMasterVolume(value)
+                        "bass" -> {
+                            // Persist the logical EQ target first. The MCU receives only the
+                            // compensated value while Loudness is active.
+                            app.settingsRepository.update { it.copy(loudnessBassBase = requestedBaseBass) }
+                            try {
+                                val written = app.mcuRepository.writeConfirmedSoundKey("bass", targetBass)
+                                if (!written) {
+                                    app.settingsRepository.update { it.copy(loudnessBassBase = previousBassBase) }
+                                }
+                                written
+                            } catch (failure: Throwable) {
+                                app.settingsRepository.update { it.copy(loudnessBassBase = previousBassBase) }
+                                throw failure
+                            }
+                        }
+                        "SYS_LOUD" -> {
+                            if (shouldRememberBase) {
+                                app.settingsRepository.update { it.copy(loudnessBassBase = requestedBaseBass) }
+                            }
+                            try {
+                                val written = app.mcuRepository.setLoudnessEnabled(value == 1, targetBass)
+                                if (!written && shouldRememberBase) {
+                                    app.settingsRepository.update { it.copy(loudnessBassBase = previousBassBase) }
+                                }
+                                written
+                            } catch (failure: Throwable) {
+                                if (shouldRememberBase) {
+                                    app.settingsRepository.update { it.copy(loudnessBassBase = previousBassBase) }
+                                }
+                                throw failure
+                            }
+                        }
+                        else -> app.mcuRepository.writeConfirmedSoundKey(key, value)
                     }
+                } ?: return@withLock
+
+                if (!ok) {
+                    app.mcuRepository.refreshAll()
+                    emitFeedback(LauncherFeedbackMessage.MCU_WRITE_UNCONFIRMED, LauncherFeedbackKind.WARNING)
+                } else if (key == "bass" || key == "SYS_MID" || key == "treb") {
+                    val cur = app.mcuRepository.audioSettings.value
+                    val logicalBass = settings.value.loudnessBassBase.takeIf { it in 0..14 }
+                        ?: AudioControlPolicy.clampCenteredValue(
+                            cur.bass + if (cur.isLoudness) settings.value.loudnessBassReduction else 0
+                        )
+                    val matchesPreset = settings.value.audioEqPreset.let { p ->
+                        p != AudioEqPreset.CUSTOM &&
+                            logicalBass == p.bass && cur.mid == p.mid && cur.treble == p.treble
+                    }
+                    if (!matchesPreset && settings.value.audioEqPreset != AudioEqPreset.CUSTOM) {
+                        executeSafely("Settings", "Save custom equalizer state", LauncherFeedbackMessage.SETTINGS_SAVE_FAILED) {
+                            app.settingsRepository.update { it.copy(audioEqPreset = AudioEqPreset.CUSTOM) }
+                            Unit
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    fun setLoudnessBassReduction(value: Int) {
+        viewModelScope.launch(Dispatchers.IO) {
+            audioSettingsCommandMutex.withLock {
+                val beforeSettings = settings.value
+                val beforeAudio = app.mcuRepository.audioSettings.value
+                val previousReduction = beforeSettings.loudnessBassReduction
+                val previousBassBase = beforeSettings.loudnessBassBase
+                val reduction = AudioControlPolicy.clampLoudnessBassReduction(value)
+                val baseBass = previousBassBase.takeIf { it in 0..14 } ?: beforeAudio.bass
+                if (reduction == previousReduction && previousBassBase in 0..14) {
+                    return@withLock
+                }
+                val effectiveBass = AudioControlPolicy.effectiveBassForLoudness(
+                    baseBass = baseBass,
+                    reduction = reduction,
+                    loudnessEnabled = beforeAudio.isLoudness
+                )
+
+                val saved = executeSafely(
+                    "McuAudio",
+                    "Set Loudness bass reduction",
+                    LauncherFeedbackMessage.MCU_WRITE_UNCONFIRMED
+                ) {
+                    app.settingsRepository.update {
+                        it.copy(
+                            loudnessBassReduction = reduction,
+                            loudnessBassBase = baseBass
+                        )
+                    }
+                    try {
+                        val applied = !beforeAudio.isLoudness ||
+                            app.mcuRepository.writeConfirmedSoundKey("bass", effectiveBass)
+                        if (!applied) {
+                            app.settingsRepository.update {
+                                it.copy(
+                                    loudnessBassReduction = previousReduction,
+                                    loudnessBassBase = previousBassBase
+                                )
+                            }
+                        }
+                        applied
+                    } catch (failure: Throwable) {
+                        app.settingsRepository.update {
+                            it.copy(
+                                loudnessBassReduction = previousReduction,
+                                loudnessBassBase = previousBassBase
+                            )
+                        }
+                        throw failure
+                    }
+                } ?: return@withLock
+
+                if (!saved) {
+                    app.mcuRepository.refreshAll()
+                    emitFeedback(LauncherFeedbackMessage.MCU_WRITE_UNCONFIRMED, LauncherFeedbackKind.WARNING)
+                } else {
+                    scheduleBackupAfterMutationSafely()
                 }
             }
         }
@@ -707,34 +828,63 @@ class CockpitViewModel(application: Application) : AndroidViewModel(application)
 
     fun applyEqPreset(preset: AudioEqPreset) {
         viewModelScope.launch(Dispatchers.IO) {
-            if (preset == AudioEqPreset.CUSTOM) {
-                val saved = executeSafely("Settings", "Select custom equalizer", LauncherFeedbackMessage.SETTINGS_SAVE_FAILED) {
-                    app.settingsRepository.update { it.copy(audioEqPreset = AudioEqPreset.CUSTOM) }
-                    Unit
-                } ?: return@launch
-                scheduleBackupAfterMutationSafely()
-                return@launch
-            }
-            val applied = executeSafely("McuAudio", "Apply equalizer preset", LauncherFeedbackMessage.AUDIO_UNAVAILABLE) {
-                app.mcuRepository.applyEqPreset(preset)
-            } ?: return@launch
-            if (applied) {
-                val saved = executeSafely("Settings", "Save equalizer preset", LauncherFeedbackMessage.SETTINGS_SAVE_FAILED) {
-                    app.settingsRepository.update { it.copy(audioEqPreset = preset) }
-                    Unit
-                } ?: return@launch
-                scheduleBackupAfterMutationSafely()
-                emitFeedback(LauncherFeedbackMessage.AUDIO_EQ_APPLIED)
-            } else {
-                app.mcuRepository.refreshAll()
-                emitFeedback(LauncherFeedbackMessage.AUDIO_UNAVAILABLE, LauncherFeedbackKind.ERROR)
+            audioSettingsCommandMutex.withLock {
+                if (preset == AudioEqPreset.CUSTOM) {
+                    executeSafely("Settings", "Select custom equalizer", LauncherFeedbackMessage.SETTINGS_SAVE_FAILED) {
+                        app.settingsRepository.update { it.copy(audioEqPreset = AudioEqPreset.CUSTOM) }
+                        Unit
+                    } ?: return@withLock
+                    scheduleBackupAfterMutationSafely()
+                    return@withLock
+                }
+
+                val beforeSettings = settings.value
+                val beforeAudio = app.mcuRepository.audioSettings.value
+                val previousBassBase = beforeSettings.loudnessBassBase
+                val effectiveBass = AudioControlPolicy.effectiveBassForLoudness(
+                    baseBass = preset.bass,
+                    reduction = beforeSettings.loudnessBassReduction,
+                    loudnessEnabled = beforeAudio.isLoudness
+                )
+                val applied = executeSafely(
+                    "McuAudio",
+                    "Apply equalizer preset",
+                    LauncherFeedbackMessage.AUDIO_UNAVAILABLE
+                ) {
+                    // Save the logical base before touching hardware so the UI can always
+                    // distinguish it from the compensated value read back from the MCU.
+                    app.settingsRepository.update { it.copy(loudnessBassBase = preset.bass) }
+                    try {
+                        val result = app.mcuRepository.applyEqPreset(preset, effectiveBass)
+                        if (!result) {
+                            app.settingsRepository.update { it.copy(loudnessBassBase = previousBassBase) }
+                        }
+                        result
+                    } catch (failure: Throwable) {
+                        app.settingsRepository.update { it.copy(loudnessBassBase = previousBassBase) }
+                        throw failure
+                    }
+                } ?: return@withLock
+
+                if (applied) {
+                    executeSafely("Settings", "Save equalizer preset", LauncherFeedbackMessage.SETTINGS_SAVE_FAILED) {
+                        app.settingsRepository.update { it.copy(audioEqPreset = preset) }
+                        Unit
+                    } ?: return@withLock
+                    scheduleBackupAfterMutationSafely()
+                    emitFeedback(LauncherFeedbackMessage.AUDIO_EQ_APPLIED)
+                } else {
+                    app.mcuRepository.refreshAll()
+                    emitFeedback(LauncherFeedbackMessage.AUDIO_UNAVAILABLE, LauncherFeedbackKind.ERROR)
+                }
             }
         }
     }
 
     fun restoreMcuAudio() {
         viewModelScope.launch(Dispatchers.IO) {
-            val ok = executeSafely("McuAudio", "Restore factory audio settings", LauncherFeedbackMessage.AUDIO_RESTORE_FAILED) {
+            audioSettingsCommandMutex.withLock {
+                val ok = executeSafely("McuAudio", "Restore factory audio settings", LauncherFeedbackMessage.AUDIO_RESTORE_FAILED) {
                 app.mcuRepository.restoreInitialAudioSettings()
             } ?: return@launch
             if (ok) {

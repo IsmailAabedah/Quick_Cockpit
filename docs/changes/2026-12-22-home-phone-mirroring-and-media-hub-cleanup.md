@@ -57,20 +57,22 @@
 
 | Check | Exact command / workflow | Result |
 |---|---|---|
-| Focused test | Pending final PR CI | Pending |
-| Unit/Robolectric suite | Pending final PR CI | Pending |
-| Android Lint | Pending final PR CI | Pending |
-| Debug APK build / verification | Pending final PR CI | Pending |
-| PR CI | Pending final PR head | Pending |
+| Focused regression tests | `:app:testDebugUnitTest` in Build Android APK run #1230 | Passed as part of the complete unit/Robolectric suite |
+| Unit/Robolectric suite | Build Android APK run [#1230](https://github.com/IsmailAabedah/Quick_Cockpit/actions/runs/50921200543), exact PR head `5e820fb51f45dcc2b120376f8d99dbac84cc26a4` | Passed |
+| Android Lint | Build Android APK run #1230 | Passed |
+| Debug APK build / verification | Build Android APK run #1230 | Passed; APK artifact uploaded |
+| PR CI | PR #202, Build Android APK run [#1230](https://github.com/IsmailAabedah/Quick_Cockpit/actions/runs/50921200543) | Success on the exact final PR head |
+| Post-merge workflow | Build Android APK run [#1231](https://github.com/IsmailAabedah/Quick_Cockpit/actions/runs/50923392493) on merge commit | Passed; detected the successful PR gate and skipped the duplicate build |
 | Physical head unit | Not performed | Not performed |
 
 ## Delivery
 
-- Branch: feat/home-phone-screen-mirror-20261222
-- PR: Pending
-- PR head SHA validated: Pending
-- Merge commit SHA: Pending
-- Final main SHA verified: Pending
+- Implementation branch: `feat/home-phone-screen-mirror-20261222`
+- PR: [#202 — merged by squash](https://github.com/IsmailAabedah/Quick_Cockpit/pull/202)
+- PR head SHA validated by the successful gate: `5e820fb51f45dcc2b120376f8d99dbac84cc26a4`
+- Merge commit SHA: `08fd72b74940d6ae752e1e1ab076b25ec1cc0dcc`
+- Final `main` SHA verified: `08fd72b74940d6ae752e1e1ab076b25ec1cc0dcc`
+- Post-merge duplicate-build guard: run #1231 succeeded and skipped the APK rebuild because PR #202's exact-head gate had already passed.
 
 ## Remaining limitations / follow-up
 

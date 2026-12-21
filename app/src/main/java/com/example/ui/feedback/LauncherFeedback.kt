@@ -1,8 +1,5 @@
 package com.example.ui.feedback
 
-import android.graphics.Paint
-import android.graphics.Typeface
-import android.text.TextPaint
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -36,15 +33,19 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlin.math.ceil
 import com.example.model.AppLanguage
 import com.example.ui.theme.LocalCockpitSemanticColors
 import kotlinx.coroutines.delay
@@ -294,17 +295,31 @@ fun LauncherFeedbackHost(
                 fontWeight = FontWeight.SemiBold
             )
             val density = LocalDensity.current
-            val messageWidth = remember(active.message, messageTextStyle, density) {
-                val paint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-                    textSize = with(density) { messageTextStyle.fontSize.toPx() }
-                    typeface = Typeface.create("sans-serif", Typeface.BOLD)
+            val layoutDirection = LocalLayoutDirection.current
+            val textMeasurer = rememberTextMeasurer()
+            val maxMessageWidth = 420.dp
+            val messageWidth = remember(active.message, messageTextStyle, density, layoutDirection, textMeasurer) {
+                val maxWidthPx = with(density) { maxMessageWidth.roundToPx() }
+                val measuredLayout = textMeasurer.measure(
+                    text = active.message,
+                    style = messageTextStyle.copy(textAlign = TextAlign.Center),
+                    overflow = TextOverflow.Clip,
+                    softWrap = false,
+                    maxLines = 1,
+                    constraints = Constraints(maxWidth = maxWidthPx),
+                    layoutDirection = layoutDirection
+                )
+                // Measure the actual Compose line at the real maximum width. Intrinsic widths
+                // and Android Paint.measureText can under-report Arabic shaped text as one word.
+                // If the complete phrase exceeds the cap, keep the cap and let the visible Text
+                // apply the same one-line ellipsis behavior.
+                val renderedLineWidthPx = if (measuredLayout.hasVisualOverflow) {
+                    maxWidthPx.toFloat()
+                } else {
+                    measuredLayout.getLineRight(0) - measuredLayout.getLineLeft(0)
                 }
-                // Compose and Layout.getDesiredWidth expose an intrinsic/line width that can
-                // collapse to the widest word for this Arabic single-line Text under Robolectric.
-                // Paint.measureText measures the complete character sequence and all spaces.
-                val fullLineWidthPx = paint.measureText(active.message)
                 with(density) {
-                    (fullLineWidthPx + 8f).toDp().coerceAtMost(420.dp)
+                    ceil(renderedLineWidthPx).toInt().coerceAtLeast(1).toDp().coerceAtMost(maxMessageWidth)
                 }
             }
             Surface(

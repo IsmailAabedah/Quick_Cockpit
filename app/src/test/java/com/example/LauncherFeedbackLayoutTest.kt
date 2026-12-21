@@ -78,7 +78,9 @@ class LauncherFeedbackLayoutTest {
             "The pill should grow with the longer Arabic message. " +
                 "Short pill=${shortPill.width}px, long pill=${longArabicPill.width}px, " +
                 "text layout=${longArabicLayout.size.width}px, " +
-                "text max=${longArabicLayout.layoutInput.constraints.maxWidth}px.",
+                "text max=${longArabicLayout.layoutInput.constraints.maxWidth}px, " +
+                "line width=${longArabicLayout.getLineRight(0) - longArabicLayout.getLineLeft(0)}px, " +
+                "overflow=${longArabicLayout.hasVisualOverflow}.",
             longArabicPill.width > shortPill.width + 30f
         )
         assertEquals("The Arabic feedback must remain on one line.", 1, longArabicLayout.lineCount)

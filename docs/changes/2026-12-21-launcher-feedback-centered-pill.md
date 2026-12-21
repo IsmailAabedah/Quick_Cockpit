@@ -2,68 +2,56 @@
 
 ## Request
 
-- User's requested outcome: Center the text inside the launcher operation-feedback pill and make the pill width follow the displayed sentence, with clean side margins.
-- Explicitly out of scope: Changing feedback producers, message wording/priority/duration/deduplication, root overlay placement, the global vehicle-alert banner, navigation rail, dashboard geometry or hardware integrations.
+- Center the message inside the transient operation-feedback pill.
+- Size the pill to the actual one-line message width, with balanced side insets and a safe maximum width.
+- Preserve the feedback host as a non-layout overlay. Do not affect the global vehicle-alert banner or route viewport.
 
-## Starting state and cause
+## Baseline and dependency path
 
-- Current observed behavior: The feedback pill remained at its 180dp minimum width for both short and long messages; the text was visually displaced by the status icon and could be clipped.
-- Evidence and root cause: The prior width calculation used a one-line text measurement with ordinary word-break spaces. The resulting Arabic layout measured only 55px (the longest unbreakable word) and set that as the fixed text width; the pill consequently remained at its 180dp minimum. The first two CI corrections did not remove that measurement behavior.
-- Relevant parent/caller/shared-component path: `MainActivity.CockpitRoot` overlays `LauncherFeedbackHost` at `Alignment.BottomCenter`; `LauncherFeedbackHost` renders a `Surface` containing an icon and message in a `Row`. The feedback host remains outside the weighted route viewport.
+- Main baseline: `82101d6e2ebd4c68e57366c7ff6825822102c739`.
+- Actual shell path: `MainActivity.CockpitRoot` places `LauncherFeedbackHost` in the root `Box`, aligned BottomCenter and outside the weighted route/page column. The optional bottom padding is applied at the call site.
+- The host path is `AnimatedVisibility` → `Surface` → padded `Row` → 18dp status icon, 9dp gap, message `Text`, and a balancing 27dp trailing slot. The surface has a 180dp minimum and 500dp maximum; the message is capped at 420dp.
+- Before-state: the Surface stayed at the 180dp minimum for both short and long Arabic messages. The status icon also shifted the visual message centre away from the pill centre.
 
-## Planned result before coding
+## Root cause established from CI measurements
 
-- Expected before-state: The icon shifts the message off-centre and a longer message does not expand the pill.
-- Expected after-state: The message's measured one-line width determines the pill width; its rendered text is centred on the pill in RTL and LTR; long content remains a single visible line with ellipsis only when it reaches the width cap.
-- Layout/behavior budget: Keep the existing 180–500dp pill bounds, 8dp external horizontal padding, 13dp internal horizontal padding, 8dp vertical inner padding, 18dp icon, 13sp semi-bold text and existing bottom-centred overlay. Cap text width at 420dp. Reserve equal 27dp slots on the left (18dp icon + 9dp gap) and right so the message centre matches the pill centre.
-- Nearby behavior that must remain unchanged: Feedback event lifecycle, timer, event ID dismissal, visual severity colors, localization content, root alert banner and page viewport.
+- The earlier approach tried intrinsic width, non-breaking-space measurement, `Layout.getDesiredWidth`, and Android `TextPaint.measureText`, then assigned that separate measurement as a fixed Compose `Text` width.
+- Across those attempts, CI repeatedly measured the long Arabic phrase at only 55–63px. With the 1.5 density, that is roughly 37–42dp. The row's fixed side slots and 26dp horizontal padding still left the total below the Surface's 180dp minimum, so the pill never grew.
+- The underlying design defect was measuring the phrase outside the actual Compose text layout and then treating that value as the rendered width. The measurement did not match the Arabic shaping/line calculation used by Compose; subsequent modifiers could not correct the undersized input.
+- The CI workflow had a separate test-harness issue: the dashboard MediaCard has an intentional infinite cover rotation. Global Compose-idle waits and unbounded main-looper drains could wait forever. Freezing the test clock fixed that wait, but it also had to be resumed after leaving the dashboard for Settings scrolling to work.
 
-## Implementation
+## Current implementation
 
-- Files changed:
-  - `app/src/main/java/com/example/ui/feedback/LauncherFeedback.kt`
-  - `app/src/test/java/com/example/LauncherFeedbackLayoutTest.kt`
-  - `app/src/test/java/com/example/CockpitTwelveFixesTest.kt`
-  - This change record.
-- Summary of the minimal change: Measure a single unbroken copy of the sentence (replace ordinary spaces with non-breaking spaces for measurement only), then give the original displayed text that measured width up to 420dp. Keep the icon, centre-aligned text and balanced side slots. Add layout assertions for Arabic and English growth, one-line complete rendering, centring and external margins. The CI investigation also found that `MediaCard` owns an intentional infinite cover-rotation transition; the MainActivity integration tests now freeze automatic Compose clock advancement, advance finite transitions explicitly, and use a 1ms main-looper drain rather than an unbounded drain while that animation is active.
-- Rejected or reverted approach: Intrinsic width, `widthIn(max)` alone and `softWrap=false` did not solve the 55px measurement. Increasing the CI timeout would mask the unbounded Compose/Looper wait and is not used.
+- Measure the actual Compose text layout using `rememberTextMeasurer` with the exact message style, current `LayoutDirection`, one line, no wrapping, and the real 420dp maximum constraint.
+- Derive the message width from `TextLayoutResult.getLineRight(0) - getLineLeft(0)`. When Compose reports visual overflow at the cap, keep the 420dp cap and let the displayed Text use one-line ellipsis.
+- Keep the measured width and the visible Text in the same Compose font/layout system. Keep equal 27dp leading/trailing visual slots around the text so the text's centre coincides with the pill centre.
+- Keep the test-only animation handling narrow: freeze while the infinite Dashboard media rotation exists, advance finite route transitions, then resume auto-advance after Settings has replaced the Dashboard.
 
-## Invariants checked
+## Regression coverage
 
-- [x] Global alert banner position, visibility, count and reserved viewport space: production root shell and alert host unchanged.
-- [x] Top strip actions/order and existing navigation rail: production components unchanged.
-- [x] 952×600 landscape / approximately 634×400 dp compact viewport: regression test uses `land-hdpi-952x600` and a 634×400dp root.
-- [x] Arabic RTL and English LTR message centring and full-line rendering asserted by the new layout test; Persian strings and existing catalog are unchanged.
-- [x] Four themes and day/night polarity: no theme or palette changes.
-- [x] Six dashboard presets / combined navigation + trip information: dashboard production UI unchanged; existing six-layout media geometry regression remains in place.
-- [x] CAN, freshness, warning semantics and live/stale/unavailable distinctions: untouched.
-- [x] Vehicle sprite interactions/overlays: untouched.
-- [x] Existing callbacks, route behavior, neighboring controls and hardware integrations: feedback producers and all production route/hardware behavior untouched.
+- `LauncherFeedbackLayoutTest`: API 25 and 36, 952×600 landscape / 634×400dp root. It asserts growth from short to long Arabic and English messages, one-line complete visibility, no visual overflow, centred line and outer horizontal margins.
+- `CockpitTwelveFixesTest`: preserves the six-layout media geometry, Bluetooth media hub, Settings search/voice controls and surrounding assertions while preventing non-terminating idle waits.
 
-## Validation actually completed
+## Invariants preserved
 
-| Check | Exact command / workflow | Result |
-|---|---|---|
-| Focused layout test | `LauncherFeedbackLayoutTest`, API 25 and 36 | Pending on the corrected head. |
-| Unit/Robolectric suite | `:app:testDebugUnitTest` | Previous run #1196 on head `0f7d01381153fe9b7bdf3ae0fe8b6f59aaecc961` timed out at 12 minutes. The last test began `CockpitTwelveFixesTest.mediaCardNeverClipsAndKeepsLtrTransportOrderAcrossAllSixLayoutsInRtl`; the test's unbounded Compose/Looper idle wait was the cause under investigation. |
-| Android Lint | Build Android APK workflow | Skipped after the unit-test timeout. |
-| Debug APK build / verification | Build Android APK workflow | Skipped after the unit-test timeout. |
-| PR CI (include run URL and exact head SHA) | [Run #1196](https://github.com/IsmailAabedah/Quick_Cockpit/actions/runs/50820614518), head `0f7d01381153fe9b7bdf3ae0fe8b6f59aaecc961` | Failed by the 12-minute unit-test step timeout; corrected test synchronization is pending a fresh run. |
-| Physical head unit | Not performed. | The API 25/36 Robolectric layout assertions do not replace device visual confirmation. |
+- No change to feedback event policy, event lifetime, deduplication, dismissal callback, priority colors or localized messages.
+- No change to `MainActivity` overlay placement, root shell, route viewport, vehicle-alert banner, rail or touch targets.
+- No changes to dashboard content, four themes, six layouts, CAN/vehicle data, Bluetooth/MCU paths or factory integrations.
+- No new dependency or API above the Android 7.1.2 / API 25 target.
+
+## CI history and current validation
+
+- Run #1196, head `0f7d01381153fe9b7bdf3ae0fe8b6f59aaecc961`: timed out at the 12-minute unit-test limit in the media-card test due to continuous animation/global-idle waiting.
+- Run #1198, head `da40841f5ed9a5c35656c037117e3dab1c43db06`: no timeout, but two navigation/settings wait predicates failed to advance Compose frames and the feedback width remained 55px.
+- Run #1199, head `01fa629a1cd7b29badd8d37707112f5aa16f4363`: timed out in the voice-settings test because the frozen clock was still active during Settings scroll-into-view.
+- Run #1200, head `fb5b5fc7f46fac94de0cf978c5d6efacc4087315`: the media and voice-settings tests passed after advancing route frames and resuming auto-advance for Settings. The only remaining unit-test failures were the Arabic pill width assertions; the computed text width stayed 63px.
+- Run #1201, head `1700803279391bd9bfc6ce158d5032ed0f55b8eb`: the same width failure persisted after switching to Android Paint measurement; CI still reported 63px and the pill remained at 180dp.
+- Current PR head: `PENDING`. The Compose-native constrained line measurement is the next implementation under validation.
+- Lint/APK verification: not yet run on a passing unit-test head.
+- Physical head-unit confirmation: not performed. Robolectric layout assertions do not prove physical API 25 font rasterization or visual appearance.
 
 ## Delivery
 
+- PR: [#191](https://github.com/IsmailAabedah/Quick_Cockpit)
 - Branch: `fix/launcher-feedback-centered-pill-20261221`
-- PR: [#191](https://github.com/IsmailAabedah/Quick_Cockpit/pull/191)
-- Current PR head SHA: `9f4510ddcc0cfcf490ac8e839b8382e8044f5aff` (validation pending).
-- Merge commit SHA: Pending.
-- Final main SHA verified: Pending.
-
-## Remaining limitations / follow-up
-
-- Untested behavior: The corrected full CI gate and the physical head-unit rendering.
-- Device-specific uncertainty: No API 25 physical head-unit capture or visual confirmation has been performed.
-- Known follow-up: Replace the pending validation entries with the exact final run/head and merge SHAs after all gates pass.
-
-
-- CI investigation update: [Run #1199](https://github.com/IsmailAabedah/Quick_Cockpit/actions/runs/50826604499), exact head `01fa629a1cd7b29badd8d37707112f5aa16f4363`, timed out at 12 minutes. The last test started was `CockpitTwelveFixesTest.neuralArabicVoicePersonasAndSpeedControlsWork`; the current test fix resumes auto-advance after the finite Settings transition before scroll-into-view actions.
+- Merge SHA: pending. Do not merge until the successful workflow run matches the exact current PR head SHA.

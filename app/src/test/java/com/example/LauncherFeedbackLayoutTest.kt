@@ -8,6 +8,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
@@ -106,6 +107,36 @@ class LauncherFeedbackLayoutTest {
             "The pill should also grow with a longer English message.",
             longEnglishPill.width > shortPill.width + 30f
         )
+        assertPillKeepsHorizontalMargins()
+        assertRenderedLineIsCentered()
+
+        val overLimitMessage =
+            "Destination could not be saved; it may be a duplicate or the list may be full. ".repeat(3)
+        composeTestRule.runOnUiThread {
+            eventState.value = feedbackEvent(4L, overLimitMessage)
+        }
+        composeTestRule.waitForIdle()
+
+        val overLimitNode = composeTestRule.onNodeWithTag(
+            "launcher_feedback_message",
+            useUnmergedTree = true
+        ).fetchSemanticsNode()
+        val visibleOverLimitText = overLimitNode.config[SemanticsProperties.Text]
+            .joinToString(separator = "") { it.text }
+        assertTrue(
+            "A message that exceeds the 420dp text cap must end with a visible ellipsis.",
+            visibleOverLimitText.endsWith("…")
+        )
+        assertTrue(
+            "The visible one-line message must be shorter than its full source.",
+            visibleOverLimitText.length < overLimitMessage.length
+        )
+        assertEquals(
+            "Accessibility must retain the complete original operation message.",
+            listOf(overLimitMessage),
+            overLimitNode.config[SemanticsProperties.ContentDescription]
+        )
+        assertCompleteSingleLine(messageLayout(), visibleOverLimitText)
         assertPillKeepsHorizontalMargins()
         assertRenderedLineIsCentered()
     }

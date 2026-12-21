@@ -5,6 +5,7 @@ import com.example.ui.touch.touchFeedbackClickable
 import com.example.ui.touch.rememberTouchFeedbackInteractionSource
 
 import com.example.ui.components.CockpitMetricSurface
+import com.example.ui.components.animateScrollToItemCenteredWhenPossible
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -1678,22 +1679,31 @@ private fun MaintenanceTab(
     var customIntervalDaysText by rememberSaveable { mutableStateOf("") }
     val maintenanceListState = rememberLazyListState()
     var focusedNotificationTarget by remember { mutableStateOf<NotificationNavigationTarget?>(null) }
+    val notificationTargetItemIndex = remember(
+        notificationTarget?.requestId,
+        notificationTarget?.subId,
+        notificationTarget?.entityId,
+        items
+    ) {
+        if (notificationTarget?.subId == "maintenance_item") {
+            items.indexOfFirst { it.id.toString() == notificationTarget.entityId }
+        } else {
+            null
+        }
+    }
 
-    LaunchedEffect(notificationTarget?.requestId, items, factoryReminders) {
+    LaunchedEffect(notificationTarget?.requestId, notificationTargetItemIndex, items.isEmpty()) {
         val target = notificationTarget ?: return@LaunchedEffect
         focusedNotificationTarget = target
-        when (target.subId) {
-            "factory_reminder" -> maintenanceListState.animateScrollToItem(2)
-            "maintenance_backup" -> maintenanceListState.animateScrollToItem(0)
-            "maintenance_item" -> {
-                // Room StateFlow starts with an empty list. Do not consume the deep link until
-                // the persisted maintenance items have been delivered.
-                if (items.isEmpty()) return@LaunchedEffect
-                val itemIndex = items.indexOfFirst { it.id.toString() == target.entityId }
-                maintenanceListState.animateScrollToItem(if (itemIndex >= 0) 3 + itemIndex else 0)
-            }
-            else -> maintenanceListState.animateScrollToItem(0)
-        }
+
+        // Room StateFlow starts empty. Keep the target pending until its item list is delivered.
+        if (target.subId == "maintenance_item" && items.isEmpty()) return@LaunchedEffect
+
+        val targetIndex = NotificationTargetNavigationPolicy.maintenanceListIndex(
+            subId = target.subId,
+            maintenanceItemIndex = notificationTargetItemIndex
+        )
+        maintenanceListState.animateScrollToItemCenteredWhenPossible(targetIndex)
         onNotificationTargetConsumed()
     }
 

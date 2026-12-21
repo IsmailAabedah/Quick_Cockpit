@@ -28,9 +28,11 @@
 ### CI test synchronisation
 
 - `MediaCard` runs an intentional `rememberInfiniteTransition` rotation while media is playing.
-- `performClick()`, `performScrollTo()` and `waitForIdle()` can wait for global Compose idleness. That condition cannot occur while the Dashboard hosts a playing `MediaCard`.
-- `SettingsRedesignTest` hid the screensaver, restored automatic test-clock advancement, and then invoked its first Dashboard-to-Settings semantics click. If a prior test left Bluetooth playback active, the Dashboard still had the infinite cover rotation and that click never returned. Run #1202 stopped at this test immediately after the setup markers.
-- The affected test now freezes the Compose clock before Dashboard semantics actions, advances the finite route transition explicitly, and restores automatic advancement only after Settings has replaced the Dashboard.
+- A global Compose-idle wait must not be used while that infinite transition is still part of the composed Dashboard. Freezing the test clock is not a reason to call `waitForIdle()` in the pause helper; use bounded main-looper draining and advance finite Compose transitions explicitly.
+- A route-state change or the first Settings semantics node is not proof that `AnimatedContent` has disposed its outgoing Dashboard. Its finite exit transition can still be running while the Dashboard's infinite MediaCard remains composed.
+- Run #1202 showed the test stopping before its first post-pause stage marker. The old `pauseClockForDashboardAnimation()` called `waitForIdle()` immediately after freezing/advancing the clock, so it could block while the infinite animation was still mounted.
+- The corrected test freezes the clock without a global idle wait, drives the Settings route change with manually advanced frames, advances an additional 600 ms to finish the outgoing Dashboard transition, drains the main looper briefly, and only then restores auto-advance. The same handoff is used in the cleanup path.
+- The feedback layout regression now checks both the Text container centre and the actual rendered line extents against the pill centre; centring the container alone is not sufficient evidence that its glyph line is centred.
 
 ## Implementation and geometry
 
@@ -53,8 +55,8 @@
 - Run #1200, head `fb5b5fc7f46fac94de0cf978c5d6efacc4087315`: media and voice-settings tests passed; Arabic pill-width assertion still failed at 63px.
 - Run #1201, head `1700803279391bd9bfc6ce158d5032ed0f55b8eb`: Android Paint measurement still returned 63px.
 - Run #1202, head `eb4da6fb2f7eba2d4ded351a0a1ac81a5ebbf34d`: the centring assertion failed (352.5px expected, 332px actual); the long Arabic pill remained 270px with a 55px Text layout. The same run later timed out in `SettingsRedesignTest.separatedDayNightAndGaugeStyleUpdateDashboardAndResetRequiresConfirmation`, after the setup markers and before the first route click returned.
-- Current PR head: pending validation of the word-run width, explicit Box geometry and Settings test-clock correction.
-- Android Lint and APK build/verification: not yet run on a passing unit-test head.
+- PR head before this correction: `c4788cbb13121857dbab845898a82d50d8852f97`; Build Android APK run #1204 was queued and had not started. This correction adds the missing bounded animation/route-exit handoff and strengthens the rendered-line assertion.
+- Validation for the new head: pending. Android Lint and APK build/verification are not considered passed until the full workflow succeeds for the exact head SHA.
 - Physical head-unit appearance: not tested. Robolectric geometry does not prove physical API 25 rendering.
 
 ## Delivery

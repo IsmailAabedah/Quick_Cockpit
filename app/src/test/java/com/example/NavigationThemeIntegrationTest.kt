@@ -8,9 +8,9 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.assertIsDisplayed
-import androidx.compose.ui.test.assertDoesNotExist
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performImeAction
 import androidx.compose.ui.test.performTextClearance
@@ -43,6 +43,12 @@ class NavigationThemeIntegrationTest {
 
     @get:Rule
     val composeTestRule = createAndroidComposeRule<MainActivity>()
+
+
+    private fun assertTagAbsent(tag: String) {
+        val count = composeTestRule.onAllNodesWithTag(tag).fetchSemanticsNodes().size
+        assertEquals("Expected no node with tag $tag", 0, count)
+    }
 
     private val palettes = listOf(
         ThemePalette.MIDNIGHT_LUXURY,
@@ -133,8 +139,8 @@ class NavigationThemeIntegrationTest {
 
             composeTestRule.waitForIdle()
             composeTestRule.onNodeWithTag("navigation_test_viewport").assertIsDisplayed()
-            composeTestRule.onNodeWithTag("nav_phone_link_button").assertDoesNotExist()
-            composeTestRule.onNodeWithTag("nav_gps_settings_button").assertDoesNotExist()
+            assertTagAbsent("nav_phone_link_button")
+            assertTagAbsent("nav_gps_settings_button")
             composeTestRule.onNodeWithTag("nav_gps_location_card").assertIsDisplayed()
             composeTestRule.onNodeWithTag("nav_direction_compass").assertIsDisplayed()
             composeTestRule.onNodeWithTag("nav_preferred_app_selector")
@@ -244,7 +250,7 @@ class NavigationThemeIntegrationTest {
 
         render(hasPermission = true, gpsEnabled = true)
         composeTestRule.waitForIdle()
-        composeTestRule.onNodeWithTag("nav_gps_settings_button").assertDoesNotExist()
+        assertTagAbsent("nav_gps_settings_button")
     }
 
     @Test

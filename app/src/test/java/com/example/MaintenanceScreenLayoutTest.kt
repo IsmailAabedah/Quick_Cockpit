@@ -365,13 +365,14 @@ class MaintenanceScreenLayoutTest {
                             loadAppIcon = { _, _ -> null },
                             onLaunchPreferredNav = {},
                             onSelectPreferredNav = {},
-                            onLaunchPhoneLink = {},
                             onOpenGpsSettings = {},
                             onRequestGpsPermission = {},
                             onLaunchSearch = { _, _, _ -> },
                             onLaunchCurrentLocation = {},
                             onLaunchSavedDestination = { _, _, _ -> },
                             onSaveCurrentDestination = { _, _, _ -> true },
+                            onRenameSavedDestination = { _, _ -> true },
+                            onSetDestinationPinned = { _, _ -> true },
                             onDeleteSavedDestination = {}
                         )
                         com.example.ui.components.CockpitModalOverlayHost(

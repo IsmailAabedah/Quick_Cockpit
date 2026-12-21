@@ -18,8 +18,6 @@ import com.example.data.RadioFavoriteEntity
 import com.example.data.backup.BackupUiState
 import com.example.data.backup.BackupOperation
 import com.example.data.backup.BackupMessageKind
-import com.example.data.backup.BackupOperation
-import com.example.data.backup.BackupMessageKind
 import com.example.data.backup.BackupLocation
 import com.example.media.BluetoothMusicCommand
 import com.example.media.PhoneFavorite
@@ -1329,47 +1327,6 @@ class CockpitViewModel(application: Application) : AndroidViewModel(application)
         } else null
     }
 
-
-    private fun beginBackupOperation(operation: BackupOperation): Boolean {
-        if (_backupUiState.value.isBusy) return false
-        _backupUiState.value = _backupUiState.value.copy(
-            isBusy = true,
-            operation = operation,
-            message = null,
-            messageKind = null
-        )
-        return true
-    }
-
-    private fun finishBackupOperation(message: String, kind: BackupMessageKind) {
-        _backupUiState.value = _backupUiState.value.copy(
-            isBusy = false,
-            operation = null,
-            message = message,
-            messageKind = kind
-        )
-    }
-
-    private fun cancelBackupOperation() {
-        _backupUiState.value = _backupUiState.value.copy(isBusy = false, operation = null)
-    }
-
-    private fun centralBackupDestinationLabel(): String? {
-        val location = app.backupSettingsStore.destinationLocation()
-        if (location != null) {
-            val root = when (location.rootId) {
-                "internal" -> localizedUiText("الذاكرة الداخلية", "Internal storage", "حافظه داخلی")
-                "usb1" -> "USB 1"
-                "usb2" -> "USB 2"
-                "app_private" -> localizedUiText("مساحة التطبيق", "App storage", "فضای برنامه")
-                else -> location.rootId
-            }
-            return if (location.relativePath.isBlank()) root else root + " / " + location.relativePath
-        }
-        return if (app.backupSettingsStore.destinationUri() != null) {
-            localizedUiText("مجلد محدد من منتقي النظام", "Folder selected in Android", "پوشه انتخاب‌شده در Android")
-        } else null
-    }
 
     fun createCentralBackup(uri: Uri, moduleIds: Set<String>) {
         if (!beginBackupOperation(BackupOperation.CREATE_BACKUP)) return

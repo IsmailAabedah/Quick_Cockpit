@@ -480,6 +480,9 @@ class CockpitTwelveFixesTest {
         try {
             composeTestRule.onNodeWithTag("nav_settings").performClick()
             advanceComposeAnimationsAndWait()
+            // The dashboard (and its infinite MediaCard rotation) is now disposed. Resume the
+            // normal test clock so Settings scroll/bring-into-view actions can settle normally.
+            resumeComposeClockAfterLeavingDashboard()
             composeTestRule.onNodeWithTag("settings_search_input").performTextReplacement("voice")
             composeTestRule.waitUntil(timeoutMillis = 5_000L) {
                 advanceComposeFrameAndIdleMainLooper()
@@ -673,6 +676,11 @@ class CockpitTwelveFixesTest {
 
     private fun advanceComposeAnimationsAndWait(durationMillis: Long = 500L) {
         composeTestRule.mainClock.advanceTimeBy(durationMillis)
+        composeTestRule.waitForIdle()
+    }
+
+    private fun resumeComposeClockAfterLeavingDashboard() {
+        composeTestRule.mainClock.autoAdvance = true
         composeTestRule.waitForIdle()
     }
 }

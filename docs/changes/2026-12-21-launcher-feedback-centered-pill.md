@@ -64,3 +64,6 @@
 - Untested behavior: The corrected full CI gate and the physical head-unit rendering.
 - Device-specific uncertainty: No API 25 physical head-unit capture or visual confirmation has been performed.
 - Known follow-up: Replace the pending validation entries with the exact final run/head and merge SHAs after all gates pass.
+
+
+- CI investigation update: [Run #1199](https://github.com/IsmailAabedah/Quick_Cockpit/actions/runs/50826604499), exact head `01fa629a1cd7b29badd8d37707112f5aa16f4363`, timed out at 12 minutes. The last test started was `CockpitTwelveFixesTest.neuralArabicVoicePersonasAndSpeedControlsWork`; the current test fix resumes auto-advance after the finite Settings transition before scroll-into-view actions.

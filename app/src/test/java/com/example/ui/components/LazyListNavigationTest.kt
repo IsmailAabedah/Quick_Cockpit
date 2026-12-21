@@ -49,6 +49,37 @@ class LazyListNavigationTest {
     }
 
     @Test
+    fun detectsWhenTheListCannotMoveFarEnoughToCentreAnItem() {
+        assertEquals(
+            false,
+            canAdjustLazyListToItemStart(
+                currentItemStart = 0,
+                desiredItemStart = 90,
+                canScrollForward = true,
+                canScrollBackward = false
+            )
+        )
+        assertEquals(
+            false,
+            canAdjustLazyListToItemStart(
+                currentItemStart = 210,
+                desiredItemStart = 100,
+                canScrollForward = false,
+                canScrollBackward = true
+            )
+        )
+        assertEquals(
+            true,
+            canAdjustLazyListToItemStart(
+                currentItemStart = 90,
+                desiredItemStart = 90,
+                canScrollForward = false,
+                canScrollBackward = false
+            )
+        )
+    }
+
+    @Test
     fun declinesToCalculateWithUnmeasuredOrInvalidBounds() {
         assertNull(centeredLazyListScrollOffset(80, 0, 0))
         assertNull(centeredLazyListScrollOffset(0, 0, 300))

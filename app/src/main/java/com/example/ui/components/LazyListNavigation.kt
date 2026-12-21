@@ -11,6 +11,17 @@ import kotlinx.coroutines.flow.first
  * A null result means the item is too large (or the viewport is not measured), so it should
  * remain start-aligned instead of being forced into an impossible centring position.
  */
+internal fun canAdjustLazyListToItemStart(
+    currentItemStart: Int,
+    desiredItemStart: Int,
+    canScrollForward: Boolean,
+    canScrollBackward: Boolean
+): Boolean = when {
+    currentItemStart > desiredItemStart -> canScrollForward
+    currentItemStart < desiredItemStart -> canScrollBackward
+    else -> true
+}
+
 internal fun centeredLazyListScrollOffset(
     itemSize: Int,
     viewportStartOffset: Int,
@@ -47,7 +58,17 @@ internal suspend fun LazyListState.animateScrollToItemCenteredWhenPossible(index
         viewportEndOffset = layoutInfo.viewportEndOffset
     ) ?: return
 
-    if (targetScrollOffset != 0) {
+    val desiredItemStart = -targetScrollOffset
+    val canReachDesiredStart = canAdjustLazyListToItemStart(
+        currentItemStart = targetItem.offset,
+        desiredItemStart = desiredItemStart,
+        canScrollForward = canScrollForward,
+        canScrollBackward = canScrollBackward
+    )
+
+    // At the content boundaries, centring may be physically impossible. Do not issue
+    // an animation toward an unreachable offset; leave the target naturally edge-aligned.
+    if (targetScrollOffset != 0 && canReachDesiredStart) {
         animateScrollToItem(targetIndex, scrollOffset = targetScrollOffset)
     }
 }

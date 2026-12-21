@@ -36,6 +36,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import kotlin.math.abs
+import kotlin.math.roundToInt
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [36], qualifiers = "land-hdpi-952x600")
@@ -130,9 +131,11 @@ class SpeedHomeTileLayoutTest {
             "The gearbox surface must preserve its 32dp height; surface=$surface",
             abs(surface.height - 32f * density) <= 1.5f
         )
+        val expectedDownShiftPx = (1f * density).roundToInt().toFloat()
         assertTrue(
-            "The gearbox row must be centred vertically inside its fixed surface; row=$row surface=$surface",
-            abs(row.center.y - surface.center.y) <= 1f
+            "The home gearbox row must sit 1dp below the surface midpoint; row=$row surface=$surface " +
+                "expectedDownShiftPx=$expectedDownShiftPx",
+            abs((row.center.y - surface.center.y) - expectedDownShiftPx) <= 1f
         )
         assertTrue(
             "All five gear letters and the unavailable marker must have equal-width cells; widths=$widths",
@@ -317,7 +320,7 @@ class SpeedHomeTileLayoutTest {
                         gaugeVisual.top >= header.bottom - 1f &&
                         abs(gaugeVisual.center.y - expectedVisualCenterY) <= 1.5f &&
                         gearSurface.top - gaugeVisual.bottom >= expectedMinimumClearancePx - 1f &&
-                        abs(gear.center.y - gearSurface.center.y) <= 1f &&
+                        abs((gear.center.y - gearSurface.center.y) - expectedDownShiftPx) <= 1f &&
                         gear.bottom <= tile.bottom + 1f
                 )
             }

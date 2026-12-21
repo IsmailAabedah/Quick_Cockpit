@@ -32,11 +32,13 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -289,6 +291,23 @@ fun LauncherFeedbackHost(
                 fontSize = 13.sp,
                 fontWeight = FontWeight.SemiBold
             )
+            val textMeasurer = rememberTextMeasurer()
+            // Spaces are break opportunities: Compose's max intrinsic width can then report
+            // only the widest word. Non-breaking spaces make the measurement represent the
+            // complete one-line phrase, while the rendered Text keeps the original wording.
+            val unwrappedMessage = active.message.replace(' ', '\u00A0')
+            val measuredMessageWidth = remember(active.message, messageTextStyle) {
+                textMeasurer.measure(
+                    text = unwrappedMessage,
+                    style = messageTextStyle,
+                    overflow = TextOverflow.Clip,
+                    softWrap = false,
+                    maxLines = 1
+                ).size.width
+            }
+            val messageWidth = with(LocalDensity.current) {
+                measuredMessageWidth.toDp().coerceAtMost(420.dp)
+            }
             Surface(
                 modifier = Modifier
                     .padding(horizontal = 8.dp, vertical = 4.dp)
@@ -318,8 +337,7 @@ fun LauncherFeedbackHost(
                     Text(
                         text = active.message,
                         modifier = Modifier
-                            // Let Text report its own intrinsic width, capped to preserve the balanced trailing icon slot.
-                            .widthIn(max = 420.dp)
+                            .width(messageWidth)
                             .testTag("launcher_feedback_message"),
                         style = messageTextStyle,
                         textAlign = TextAlign.Center,

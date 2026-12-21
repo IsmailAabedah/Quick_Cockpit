@@ -21,6 +21,7 @@ import com.example.ui.feedback.LauncherFeedbackHost
 import com.example.ui.feedback.LauncherFeedbackKind
 import com.example.ui.theme.QuickCockpitTheme
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -81,6 +82,7 @@ class LauncherFeedbackLayoutTest {
             longArabicPill.width > shortPill.width + 30f
         )
         assertEquals("The Arabic feedback must remain on one line.", 1, longArabicLayout.lineCount)
+        assertCompleteSingleLine(longArabicLayout, longArabicMessage)
         assertPillKeepsHorizontalMargins()
         assertRenderedLineIsCentered()
 
@@ -96,6 +98,7 @@ class LauncherFeedbackLayoutTest {
             useUnmergedTree = true
         ).assertTextEquals(longEnglishMessage)
         val longEnglishPill = pillBounds()
+        assertCompleteSingleLine(messageLayout(), longEnglishMessage)
         assertTrue(
             "The pill should also grow with a longer English message.",
             longEnglishPill.width > shortPill.width + 30f
@@ -157,6 +160,18 @@ class LauncherFeedbackLayoutTest {
             "Each rendered line must use centered text alignment.",
             TextAlign.Center,
             messageLayout().layoutInput.style.textAlign
+        )
+    }
+
+    private fun assertCompleteSingleLine(layout: TextLayoutResult, message: String) {
+        assertFalse(
+            "The complete message must be visible without horizontal or vertical overflow.",
+            layout.hasVisualOverflow
+        )
+        assertEquals(
+            "The complete message must fit on the rendered line.",
+            message.length,
+            layout.getLineEnd(0, visibleEnd = true)
         )
     }
 

@@ -1,6 +1,7 @@
 package com.example.ui.screens
 
 import com.example.ui.components.CockpitMetricSurface
+import com.example.ui.components.animateScrollToItemCenteredWhenPossible
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -91,12 +92,8 @@ fun VehicleDetailsScreen(
     LaunchedEffect(notificationTarget?.requestId) {
         val target = notificationTarget ?: return@LaunchedEffect
         focusedNotificationTarget = target
-        val sectionIndex = when (target.entityId) {
-            "tpms" -> 1
-            "lighting" -> 2
-            else -> 0
-        }
-        notificationListState.animateScrollToItem(sectionIndex)
+        val sectionIndex = NotificationTargetNavigationPolicy.vehicleDetailsSectionIndex(target.entityId)
+        notificationListState.animateScrollToItemCenteredWhenPossible(sectionIndex)
         onNotificationTargetConsumed()
     }
 

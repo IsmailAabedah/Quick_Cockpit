@@ -250,6 +250,16 @@ class VehicleDetailsThemeIntegrationTest {
             }
             composeTestRule.waitForIdle()
             composeTestRule.onNodeWithTag("vehicle_tpms_card", useUnmergedTree = true).assertIsDisplayed()
+            val vehicleListBounds = composeTestRule.onNodeWithTag("vehicle_information_list")
+                .fetchSemanticsNode().boundsInRoot
+            val tpmsCardBounds = composeTestRule.onNodeWithTag("vehicle_tpms_card", useUnmergedTree = true)
+                .fetchSemanticsNode().boundsInRoot
+            assertEquals(
+                "A TPMS card that fits in the scroll viewport should be centred after notification navigation in $palette",
+                (vehicleListBounds.top + vehicleListBounds.bottom) / 2f,
+                (tpmsCardBounds.top + tpmsCardBounds.bottom) / 2f,
+                4f
+            )
 
             composeTestRule.runOnIdle {
                 notificationTarget.value = NotificationNavigationTarget(

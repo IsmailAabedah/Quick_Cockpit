@@ -499,6 +499,7 @@ fun NavigationScreen(
                     loadAppIcon = loadAppIcon,
                     compact = compact,
                     ui = ui,
+                    emptyHint = strings.navNoAppsHint,
                     onSelect = onSelectPreferredNav
                 )
 
@@ -784,6 +785,7 @@ private fun NavigationAppSelector(
     loadAppIcon: (String, String) -> Bitmap?,
     compact: Boolean,
     ui: NavigationUiStrings,
+    emptyHint: String,
     onSelect: (String) -> Unit
 ) {
     var expanded by rememberSaveable { mutableStateOf(false) }
@@ -814,7 +816,7 @@ private fun NavigationAppSelector(
                 Icon(Icons.Filled.Explore, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
             }
             Text(
-                selectedApp?.label ?: ui.selectNavigationApp,
+                selectedApp?.label ?: emptyHint,
                 modifier = Modifier.weight(1f),
                 style = MaterialTheme.typography.labelLarge,
                 fontWeight = FontWeight.SemiBold,
@@ -885,27 +887,19 @@ private fun SavedDestinationRow(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(3.dp)
     ) {
-        Column(
-            modifier = Modifier.weight(1f).padding(vertical = 3.dp),
-            verticalArrangement = Arrangement.spacedBy(1.dp)
+        Row(
+            modifier = Modifier.weight(1f).padding(vertical = 5.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(4.dp)
         ) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                if (destination.isPinned) {
-                    Icon(Icons.Filled.PushPin, contentDescription = ui.unpinPlace, tint = primary, modifier = Modifier.size(12.dp))
-                }
-                Text(
-                    destination.name,
-                    style = MaterialTheme.typography.labelLarge,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
+            if (destination.isPinned) {
+                Icon(Icons.Filled.PushPin, contentDescription = ui.unpinPlace, tint = primary, modifier = Modifier.size(12.dp))
             }
             Text(
-                if (destination.isPinned) ui.pinPlace else ui.savedPlaces,
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                destination.name,
+                style = MaterialTheme.typography.labelLarge,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onSurface,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )

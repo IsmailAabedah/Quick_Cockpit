@@ -5,10 +5,12 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.width
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertTextContains
@@ -54,9 +56,14 @@ class PhoneScreenImeViewportTest {
             callLogStatus = PhoneDataStatus.DISCONNECTED
         )
         var imeVisible by mutableStateOf(false)
+        var hidePlatformKeyboard by mutableStateOf<(() -> Unit)?>(null)
 
         composeTestRule.activity.setContent {
             QuickCockpitTheme(settings = settings) {
+                val keyboardController = LocalSoftwareKeyboardController.current
+                SideEffect {
+                    hidePlatformKeyboard = { keyboardController?.hide() }
+                }
                 Box(
                     Modifier
                         .width(634.dp)
@@ -94,6 +101,15 @@ class PhoneScreenImeViewportTest {
         val search = composeTestRule.onNodeWithTag("phone_contacts_search")
         search.assertIsDisplayed()
         search.performClick()
+        search.assertIsFocused()
+
+        // Keep focus but dismiss Robolectric's own software keyboard. The height
+        // change below is the one controlled IME-resize simulation, not a second
+        // platform-window resize layered on top of it.
+        composeTestRule.runOnIdle {
+            hidePlatformKeyboard?.invoke()
+        }
+        composeTestRule.waitForIdle()
         search.assertIsFocused()
 
         val initialToolbar = composeTestRule.onNodeWithTag("phone_toolbar_panel")
@@ -146,7 +162,7 @@ class PhoneScreenImeViewportTest {
             reducedScreen.height < 400f
         )
         assertTrue(
-            "The root toolbar must not move or change size with the IME",
+            "The root toolbar must not move or change size with the IME; initial=$initialToolbar resized=$resizedToolbar",
             kotlin.math.abs(initialToolbar.top - resizedToolbar.top) <= 1f &&
                 kotlin.math.abs(initialToolbar.height - resizedToolbar.height) <= 1f
         )

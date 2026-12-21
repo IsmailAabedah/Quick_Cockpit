@@ -44,7 +44,7 @@
 
 | Check | Exact command / workflow | Result |
 |---|---|---|
-| Focused test | `:app:testDebugUnitTest --tests com.example.ui.components.CockpitViewportImePolicyTest --tests com.example.PhoneScreenImeViewportTest` | Pending final PR gate |
+| Focused test | Build Android APK #1222, exact head `f2e20e4191f95c8f3411352c890b9b0132601aa8` | Initial attempt: 493 tests completed, 2 failures in the new Phone IME regression (API 25 and 36). The helper policy tests passed; the integration test was opening Robolectric's real IME and then also simulating a viewport contraction, double-applying the resize. Corrected the test to hide the platform IME while retaining focus before simulating the resized viewport; final validation is pending. |
 | Unit/Robolectric suite | Build Android APK PR workflow | Pending |
 | Android Lint | Build Android APK PR workflow | Pending |
 | Debug APK build / verification | Build Android APK PR workflow | Pending |

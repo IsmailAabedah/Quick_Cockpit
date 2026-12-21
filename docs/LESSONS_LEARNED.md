@@ -556,6 +556,8 @@ This file records verified implementation lessons that should shape future maint
 
 ## 2026-12-22 — Keep Phone page geometry stable while the IME resizes the window
 
+- The first API 25/API 36 regression run exposed a test-harness issue rather than a production assertion elsewhere: tapping an editable field requested Robolectric's platform keyboard, then the test additionally contracted its parent viewport by hand. Dismiss the platform keyboard while retaining field focus before applying a simulated IME viewport contraction; otherwise the test can stack two independent window-size changes.
+
 - With `windowSoftInputMode="adjustResize"`, showing the soft keyboard reduces the Activity's available height. If both the root shell and `CockpitPageViewport` use that reduced height as their responsive reference, the effect is page-wide: shell spacing/top-strip metrics change and `CockpitPageViewport` recalculates its compact `LocalDensity`, affecting every descendant's dp geometry, not only the focused search field.
 - On the Phone route, calculate responsive reference height as the measured available height plus `WindowInsets.ime.bottom`. Apply that reference to root-shell, page-shell/nav-rail and route metrics, but do not add the inset to the actual layout constraints. This keeps fixed geometry anchored while panel bodies, keypad rows and weighted regions continue adapting to the real space above the keyboard.
 - Keep the policy route-scoped. Do not globally disable `adjustResize` or switch the Activity to `adjustNothing`; modal forms and other routes have their own IME behavior.

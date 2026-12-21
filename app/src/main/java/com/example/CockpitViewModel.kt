@@ -762,22 +762,24 @@ class CockpitViewModel(application: Application) : AndroidViewModel(application)
                 if (!ok) {
                     app.mcuRepository.refreshAll()
                     emitFeedback(LauncherFeedbackMessage.MCU_WRITE_UNCONFIRMED, LauncherFeedbackKind.WARNING)
-                } else if (key == "bass" || key == "SYS_MID" || key == "treb") {
-                    val cur = app.mcuRepository.audioSettings.value
-                    val logicalBass = AudioControlPolicy.resolveLogicalBassTarget(
-                        storedBase = settings.value.loudnessBassBase,
-                        actualMcuBass = cur.bass,
-                        reduction = settings.value.loudnessBassReduction,
-                        loudnessEnabled = cur.isLoudness
-                    )
-                    val matchesPreset = settings.value.audioEqPreset.let { p ->
-                        p != AudioEqPreset.CUSTOM &&
-                            logicalBass == p.bass && cur.mid == p.mid && cur.treble == p.treble
-                    }
-                    if (!matchesPreset && settings.value.audioEqPreset != AudioEqPreset.CUSTOM) {
-                        executeSafely("Settings", "Save custom equalizer state", LauncherFeedbackMessage.SETTINGS_SAVE_FAILED) {
-                            app.settingsRepository.update { it.copy(audioEqPreset = AudioEqPreset.CUSTOM) }
-                            Unit
+                } else {
+                    if (key == "bass" || key == "SYS_MID" || key == "treb") {
+                        val cur = app.mcuRepository.audioSettings.value
+                        val logicalBass = AudioControlPolicy.resolveLogicalBassTarget(
+                            storedBase = settings.value.loudnessBassBase,
+                            actualMcuBass = cur.bass,
+                            reduction = settings.value.loudnessBassReduction,
+                            loudnessEnabled = cur.isLoudness
+                        )
+                        val matchesPreset = settings.value.audioEqPreset.let { p ->
+                            p != AudioEqPreset.CUSTOM &&
+                                logicalBass == p.bass && cur.mid == p.mid && cur.treble == p.treble
+                        }
+                        if (!matchesPreset && settings.value.audioEqPreset != AudioEqPreset.CUSTOM) {
+                            executeSafely("Settings", "Save custom equalizer state", LauncherFeedbackMessage.SETTINGS_SAVE_FAILED) {
+                                app.settingsRepository.update { it.copy(audioEqPreset = AudioEqPreset.CUSTOM) }
+                                Unit
+                            }
                         }
                     }
                     if (key == "bass" || (key == "SYS_LOUD" && shouldRememberBase)) {

@@ -314,6 +314,16 @@ Room is created by `AppDatabase`; feature repositories own their queries and pol
 - Keep Bluetooth call stream / `SYS_BTVOL`, navigation audio stream / `SYS_GPSVOL`, Bluetooth serial commands, USB media, source coordination, Logic media keys, radio, CAN and steering-wheel key handling separate and unchanged.
 - Focused regression coverage lives in `audio/MasterVolumeCoordinatorTest.kt`; the normal `Build Android APK` workflow remains the required pre-merge gate.
 
+### Loudness bass attenuation control
+
+- MCU Domain 2 exposes `SYS_LOUD` as a confirmed Boolean switch; the currently used MCU contract does not expose a separate numeric Loudness-strength field. Do not invent or send an undocumented MCU key.
+- The Music page displays a 0..7 bass-reduction slider only while `SYS_LOUD` is active. The reduction is implemented through the already-confirmed Domain 2 `bass` EQ value, not through a claimed native Loudness DSP strength control.
+- `LauncherSettings.loudnessBassBase` stores the logical EQ bass target separately from the value temporarily written to the MCU. `loudnessBassReduction` is persisted in DataStore and the fast cache; both are included in settings backups, with old complete backups treating them as optional.
+- `AudioControlPolicy.effectiveBassForLoudness` computes effective bass from the logical target each time, so reduction is not accumulated across slider moves or EQ preset changes. Keep built-in preset selection and custom EQ semantics based on the logical target, not the attenuated MCU read-back.
+- `McuRepository.setLoudnessEnabled` serializes and confirms the two-part transition: attenuate bass before enabling Loudness; disable Loudness before restoring logical bass. On a failed second operation, roll back the first. ViewModel audio commands use a separate command mutex to serialize the preference/hardware halves of the operation.
+- Changing the reduction while Loudness is enabled writes only the effective `bass` key using the existing read-back/rollback transaction. Turning Loudness off restores the logical base. Restoring factory audio resets the reduction to zero and records the restored bass as the new base.
+- The slider is a compensating EQ adjustment, not proof of a separate hardware Loudness-strength control. Actual audible calibration requires the physical head unit and speakers; automated policy tests do not establish subjective sound quality.
+
 ## 7. UI design and responsive system
 
 - The code exposes exactly four cockpit design profiles: Midnight Luxury, Obsidian Sport, Champagne Titanium and Daylight Silver.

@@ -471,7 +471,10 @@ fun CockpitRoot(viewModel: CockpitViewModel) {
                                             modifier = Modifier.weight(1f).fillMaxHeight(),
                                             verticalArrangement = Arrangement.spacedBy(metrics.sectionGap)
                                         ) {
-                                            if (activeAlerts.isNotEmpty()) {
+                                            if (shouldShowGlobalVehicleAlertBanner(
+                                                    hasActiveAlerts = activeAlerts.isNotEmpty(),
+                                                    currentRoute = currentRoute
+                                                )) {
                                                 CompositionLocalProvider(LocalCockpitMetrics provides metrics) {
                                                     VehicleAlertCenterHost(
                                                         activeAlerts = activeAlerts,

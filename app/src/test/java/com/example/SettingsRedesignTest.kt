@@ -45,7 +45,7 @@ class SettingsRedesignTest {
     fun dismissScreensaverBeforeEachSettingsTest() {
         val vm = ViewModelProvider(composeTestRule.activity)[CockpitViewModel::class.java]
         println("SETTINGS_TEST_SETUP_DISMISS_SCREENSAVER_BEGIN")
-        dismissScreensaverAndAwait(vm)
+        dismissScreensaverForSettingsTest(vm)
         println("SETTINGS_TEST_SETUP_DISMISS_SCREENSAVER_COMPLETE")
     }
 
@@ -62,21 +62,21 @@ class SettingsRedesignTest {
     }
 
     /**
-     * The screensaver must be hidden before tests poll asynchronous state. Advance Compose frames explicitly, and keep Android looper draining bounded so an infinite animation cannot trap a wait predicate.
+     * The ViewModel owns screensaver visibility and dismissScreensaver() updates its StateFlow
+     * synchronously. Apply one bounded Compose frame for the corresponding recomposition, but
+     * do not query the semantics tree from shared setup: semantics synchronization can wait for
+     * global Compose idleness while the Dashboard's continuous animation is still composed.
      */
-    private fun dismissScreensaverAndAwait(vm: CockpitViewModel) {
+    private fun dismissScreensaverForSettingsTest(vm: CockpitViewModel) {
         val previousAutoAdvance = composeTestRule.mainClock.autoAdvance
         composeTestRule.mainClock.autoAdvance = false
         try {
-            // dismissScreensaver() updates the ViewModel state synchronously. Advance only
-            // bounded Compose frames while checking the overlay; do not drain the Android
-            // main looper here because callbacks can continuously repost under active animation.
             vm.dismissScreensaver()
-            composeTestRule.waitUntil(timeoutMillis = 5_000L) {
-                composeTestRule.mainClock.advanceTimeByFrame()
-                !vm.screensaverVisible.value &&
-                    composeTestRule.onAllNodesWithTag("screensaver_overlay").fetchSemanticsNodes().isEmpty()
-            }
+            composeTestRule.mainClock.advanceTimeByFrame()
+            assertFalse(
+                "Screensaver state must be cleared before a settings test",
+                vm.screensaverVisible.value
+            )
         } finally {
             composeTestRule.mainClock.autoAdvance = previousAutoAdvance
         }

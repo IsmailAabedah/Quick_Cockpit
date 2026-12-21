@@ -62,17 +62,17 @@ The current composition order in `MainActivity.kt` is:
    - `TopStatusStrip`.
    - A weighted `BoxWithConstraints` for the remaining full-height page shell; it measures shell width/height before any alert reduces route height.
 5. The shell provides its measured `CockpitViewportMetrics` without applying the route's compact density to the rail. Its `Row` places the existing `CockpitNavRail` beside a weighted route-content `Column`.
-6. The route-content column conditionally places `VehicleAlertCenterHost` first (using the same root metrics as before), then a nested `CockpitPageViewport` and the `CockpitAnimatedContent` route switch.
+6. The route-content column places `VehicleAlertCenterHost` first only when active alerts exist and the current route is not `NOTIFICATION_CENTER`; then it places a nested `CockpitPageViewport` and the `CockpitAnimatedContent` route switch.
 7. The optional screensaver is composed above the page when its explicit state is active.
 
 ### Global vehicle-alert banner
 
-This remains a structural part of the screen layout, not a floating overlay. It is placed at the top of the route-content column beside the navigation rail. Its width ends at the route-content column boundary (to the left of the right-hand rail in RTL), so it cannot cover or consume the rail's touch area. When present, it reserves vertical space from the route-content viewport only; the navigation rail keeps the full page-shell height and shell metrics. The nested route viewport still measures the height remaining below the banner and drives responsive route geometry from that real space. The banner retains the root metrics used before the move, displays the first alert in the sorted active-alert list and applicable count, and routes a tap to the notification center.
+This remains a structural part of the screen layout, not a floating overlay. It is placed at the top of the route-content column beside the navigation rail. Its width ends at the route-content column boundary (to the left of the right-hand rail in RTL), so it cannot cover or consume the rail's touch area. When present, it reserves vertical space from the route-content viewport only; the navigation rail keeps the full page-shell height and shell metrics. The nested route viewport still measures the height remaining below the banner and drives responsive route geometry from that real space. The banner retains the root metrics used before the move, displays the first alert in the sorted active-alert list and applicable count, and routes a tap to the notification center. It is intentionally not composed while `CockpitRoute.NOTIFICATION_CENTER` is active because that route already shows the complete inbox and history; the route viewport receives the reclaimed height. The underlying active-alert state and the top-strip notification bell/count remain unchanged, and the banner reappears automatically on other routes while an active alert remains.
 
 Consequences for every UI change:
 
 - Never position route content as though the banner were absent.
-- Never cover, clip, overlap, remove or duplicate the banner, and never let it span across the navigation rail.
+- Never cover, clip, overlap or duplicate the banner, and never let it span across the navigation rail. The sole route-scoped exception is `NOTIFICATION_CENTER`, where the banner is deliberately not composed because the complete notification center replaces its summary.
 - Preserve the route viewport's measured remaining height and its compact-layout behavior while keeping the rail at full shell height.
 - Treat banner-visible and banner-hidden states as distinct layout conditions whenever a change can affect page geometry.
 

@@ -545,7 +545,6 @@ fun CockpitRoot(viewModel: CockpitViewModel) {
                                             onPrev = { viewModel.dashboardMediaPrev() },
                                             onOpenFactoryMedia = { viewModel.openActiveFactoryMedia() },
                                             onLaunchNav = { viewModel.launchPreferredNavigation() },
-                                            onLaunchPhoneLink = { viewModel.launchEasyConnected(7) },
                                             onNavigate = { viewModel.navigateTo(it) },
                                             preferredNavApp = preferredNavApp,
                                             connectivity = connectivity,
@@ -574,6 +573,12 @@ fun CockpitRoot(viewModel: CockpitViewModel) {
                                             },
                                             onSaveCurrentDestination = { name, lat, lon ->
                                                 viewModel.saveNavigationDestination(name, lat, lon)
+                                            },
+                                            onRenameSavedDestination = { id, name ->
+                                                viewModel.renameNavigationDestination(id, name)
+                                            },
+                                            onSetDestinationPinned = { id, pinned ->
+                                                viewModel.setNavigationDestinationPinned(id, pinned)
                                             },
                                             onDeleteSavedDestination = { viewModel.deleteNavigationDestination(it) }
                                         )

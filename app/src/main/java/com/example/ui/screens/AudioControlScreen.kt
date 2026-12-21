@@ -74,7 +74,8 @@ internal fun AudioControlScreen(
     onTriggerBeep: () -> Unit,
     onOpenFactorySound: () -> Unit,
     onOpenFactoryEq: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onSetLoudnessBassReduction: (Int) -> Unit = {}
 ) {
     val semantic = LocalCockpitSemanticColors.current
     val lang = settings.language
@@ -124,8 +125,21 @@ internal fun AudioControlScreen(
     var masterVolume by remember(mcuAudio.volume, mcuAudio.stateRevision) {
         mutableFloatStateOf(AudioControlPolicy.clampMasterVolume(mcuAudio.volume).toFloat())
     }
-    var bass by remember(mcuAudio.bass, mcuAudio.stateRevision) {
-        mutableFloatStateOf(mcuAudio.bass.coerceIn(0, 14).toFloat())
+    var bass by remember(settings.loudnessBassBase, mcuAudio.bass, mcuAudio.stateRevision) {
+        val logicalBass = AudioControlPolicy.resolveLogicalBassTarget(
+            storedBase = settings.loudnessBassBase,
+            actualMcuBass = mcuAudio.bass,
+            reduction = settings.loudnessBassReduction,
+            loudnessEnabled = mcuAudio.isLoudness
+        )
+        mutableFloatStateOf(logicalBass.coerceIn(0, 14).toFloat())
+    }
+    // This is a persisted preference, not a live MCU read-back value. Keep the
+    // drag state stable while a fresh Domain 2 read runs before the write transaction.
+    var loudnessBassReduction by remember(settings.loudnessBassReduction) {
+        mutableFloatStateOf(
+            AudioControlPolicy.clampLoudnessBassReduction(settings.loudnessBassReduction).toFloat()
+        )
     }
     var mid by remember(mcuAudio.mid, mcuAudio.stateRevision) {
         mutableFloatStateOf(mcuAudio.mid.coerceIn(0, 14).toFloat())
@@ -530,6 +544,33 @@ internal fun AudioControlScreen(
                 switchTestTag = "audio_loudness_switch",
                 onCheckedChange = { onSetMcuSoundKey("SYS_LOUD", if (it) 1 else 0) }
             )
+            if (mcuAudio.isLoudness) {
+                CockpitModernSlider(
+                    label = when (lang) {
+                        AppLanguage.AR -> "مقدار تخفيف الجهير"
+                        AppLanguage.EN -> "BASS REDUCTION"
+                        AppLanguage.FA -> "میزان کاهش باس"
+                    },
+                    subtitle = when (lang) {
+                        AppLanguage.AR -> "0 دون تخفيض إضافي، و7 أقصى تخفيض للجهير."
+                        AppLanguage.EN -> "0 adds no reduction; 7 applies the maximum bass reduction."
+                        AppLanguage.FA -> "۰ بدون کاهش اضافی؛ ۷ بیشترین کاهش باس را اعمال می‌کند."
+                    },
+                    valueText = "${loudnessBassReduction.toInt()} / ${AudioControlPolicy.LOUDNESS_BASS_REDUCTION_MAX}",
+                    value = loudnessBassReduction,
+                    onValueChange = { loudnessBassReduction = it },
+                    onValueChangeFinished = {
+                        onSetLoudnessBassReduction(
+                            AudioControlPolicy.clampLoudnessBassReduction(loudnessBassReduction.toInt())
+                        )
+                    },
+                    valueRange = AudioControlPolicy.LOUDNESS_BASS_REDUCTION_MIN.toFloat()..
+                        AudioControlPolicy.LOUDNESS_BASS_REDUCTION_MAX.toFloat(),
+                    steps = AudioControlPolicy.LOUDNESS_BASS_REDUCTION_MAX - 1,
+                    enabled = connected,
+                    sliderTestTag = "audio_loudness_bass_reduction_slider"
+                )
+            }
         }
 
         CockpitGlassCard(

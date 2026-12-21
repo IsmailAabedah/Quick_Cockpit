@@ -607,6 +607,7 @@ fun CockpitRoot(viewModel: CockpitViewModel) {
                                     onOpenFactoryAux = { viewModel.openFactoryAux() },
                                     onLaunchEasyConnected = { viewModel.launchEasyConnected(it) },
                                     onSetMcuSoundKey = { key, value -> viewModel.setMcuSoundKey(key, value) },
+                                    onSetLoudnessBassReduction = { viewModel.setLoudnessBassReduction(it) },
                                     onApplyEqPreset = { viewModel.applyEqPreset(it) },
                                     onRestoreMcuAudio = { viewModel.restoreMcuAudio() },
                                     onTriggerBeep = { viewModel.triggerBeep() },

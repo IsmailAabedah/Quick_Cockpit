@@ -16,6 +16,7 @@ import com.example.model.AlertVoicePersona
 import com.example.model.AnimationIntensity
 import com.example.model.AppLanguage
 import com.example.model.AppDrawerStartTab
+import com.example.model.AudioControlPolicy
 import com.example.model.AudioEqPreset
 import com.example.model.BtControlRoute
 import com.example.model.CalendarType
@@ -91,6 +92,8 @@ class SettingsRepository(
         val AUTO_DETECT_MEDIA = booleanPreferencesKey("auto_detect_media")
         val PREFERRED_MEDIA = stringPreferencesKey("preferred_media")
         val AUDIO_EQ_PRESET = stringPreferencesKey("audio_eq_preset")
+        val LOUDNESS_BASS_REDUCTION = intPreferencesKey("loudness_bass_reduction")
+        val LOUDNESS_BASS_BASE = intPreferencesKey("loudness_bass_base")
         val BT_PLAY_PAUSE_ROUTE = stringPreferencesKey("bt_play_pause_route")
         val BT_NEXT_ROUTE = stringPreferencesKey("bt_next_route")
         val BT_PREV_ROUTE = stringPreferencesKey("bt_prev_route")
@@ -204,6 +207,8 @@ class SettingsRepository(
         autoDetectMediaSource = p[Keys.AUTO_DETECT_MEDIA] ?: true,
         preferredMediaSource = enumOrDefault(p[Keys.PREFERRED_MEDIA], MediaSourceType.RADIO),
         audioEqPreset = enumOrDefault(p[Keys.AUDIO_EQ_PRESET], AudioEqPreset.STANDARD),
+        loudnessBassReduction = AudioControlPolicy.clampLoudnessBassReduction(p[Keys.LOUDNESS_BASS_REDUCTION] ?: 0),
+        loudnessBassBase = (p[Keys.LOUDNESS_BASS_BASE] ?: -1).let { if (it in 0..14) it else -1 },
         btPlayPauseRoute = enumOrDefault(p[Keys.BT_PLAY_PAUSE_ROUTE], BtControlRoute.A1_80MS),
         btNextRoute = enumOrDefault(p[Keys.BT_NEXT_ROUTE], BtControlRoute.A1_80MS),
         btPrevRoute = enumOrDefault(p[Keys.BT_PREV_ROUTE], BtControlRoute.A1_80MS),
@@ -345,6 +350,8 @@ class SettingsRepository(
             prefs[Keys.AUTO_DETECT_MEDIA] = next.autoDetectMediaSource
             prefs[Keys.PREFERRED_MEDIA] = next.preferredMediaSource.name
             prefs[Keys.AUDIO_EQ_PRESET] = next.audioEqPreset.name
+            prefs[Keys.LOUDNESS_BASS_REDUCTION] = AudioControlPolicy.clampLoudnessBassReduction(next.loudnessBassReduction)
+            prefs[Keys.LOUDNESS_BASS_BASE] = next.loudnessBassBase.takeIf { it in 0..14 } ?: -1
             prefs[Keys.BT_PLAY_PAUSE_ROUTE] = next.btPlayPauseRoute.name
             prefs[Keys.BT_NEXT_ROUTE] = next.btNextRoute.name
             prefs[Keys.BT_PREV_ROUTE] = next.btPrevRoute.name
@@ -492,7 +499,10 @@ class SettingsRepository(
                 "saved_brightness",
                 "saved_initial_brightness",
                 // Older settings archives predate this optional apps-page preference.
-                "app_drawer_start_tab"
+                "app_drawer_start_tab",
+                // Optional audio-compensation settings were added after earlier complete archives.
+                "loudness_bass_reduction",
+                "loudness_bass_base"
             )
             val missing = expectedTypes.keys.filterNot { key ->
                 key.startsWith("migrated_") || key in excludedKeys || key in seenKeys
@@ -587,13 +597,27 @@ class SettingsRepository(
 
     suspend fun resetDefaults() {
         var resetSequence = 0L
+        var resetSnapshot = LauncherSettings()
         settingsDataStore.edit { prefs ->
             resetSequence = nextSettingsWriteSequence(prefs[Keys.WRITE_SEQ] ?: 0L)
+            // These values describe an active MCU EQ offset. Resetting launcher preferences
+            // must not forget the offset while leaving the hardware bass band attenuated.
+            val loudnessReduction = AudioControlPolicy.clampLoudnessBassReduction(
+                prefs[Keys.LOUDNESS_BASS_REDUCTION] ?: 0
+            )
+            val loudnessBase = (prefs[Keys.LOUDNESS_BASS_BASE] ?: -1)
+                .let { if (it in 0..14) it else -1 }
             prefs.clear()
             prefs[Keys.WRITE_SEQ] = resetSequence
             prefs[Keys.MIGRATED_FLOATING_RETURN_DEFAULT_V1] = true
+            prefs[Keys.LOUDNESS_BASS_REDUCTION] = loudnessReduction
+            prefs[Keys.LOUDNESS_BASS_BASE] = loudnessBase
+            resetSnapshot = LauncherSettings(
+                loudnessBassReduction = loudnessReduction,
+                loudnessBassBase = loudnessBase
+            )
         }
-        publishSnapshot(LauncherSettings(), resetSequence)
+        publishSnapshot(resetSnapshot, resetSequence)
     }
 
     private fun readFromFastCacheOrDefault(): LauncherSettings {
@@ -631,6 +655,10 @@ class SettingsRepository(
             autoDetectMediaSource = sp.getBoolean("auto_detect_media", defaults.autoDetectMediaSource),
             preferredMediaSource = enumOrDefault(sp.getString("preferred_media", null), defaults.preferredMediaSource),
             audioEqPreset = enumOrDefault(sp.getString("audio_eq_preset", null), defaults.audioEqPreset),
+            loudnessBassReduction = sp.getInt("loudness_bass_reduction", defaults.loudnessBassReduction)
+                .let(AudioControlPolicy::clampLoudnessBassReduction),
+            loudnessBassBase = sp.getInt("loudness_bass_base", defaults.loudnessBassBase)
+                .let { if (it in 0..14) it else -1 },
             btPlayPauseRoute = enumOrDefault(sp.getString("bt_play_pause_route", null), defaults.btPlayPauseRoute),
             btNextRoute = enumOrDefault(sp.getString("bt_next_route", null), defaults.btNextRoute),
             btPrevRoute = enumOrDefault(sp.getString("bt_prev_route", null), defaults.btPrevRoute),
@@ -686,6 +714,8 @@ class SettingsRepository(
                 .putBoolean("auto_detect_media", s.autoDetectMediaSource)
                 .putString("preferred_media", s.preferredMediaSource.name)
                 .putString("audio_eq_preset", s.audioEqPreset.name)
+                .putInt("loudness_bass_reduction", AudioControlPolicy.clampLoudnessBassReduction(s.loudnessBassReduction))
+                .putInt("loudness_bass_base", s.loudnessBassBase.takeIf { it in 0..14 } ?: -1)
                 .putString("bt_play_pause_route", s.btPlayPauseRoute.name)
                 .putString("bt_next_route", s.btNextRoute.name)
                 .putString("bt_prev_route", s.btPrevRoute.name)

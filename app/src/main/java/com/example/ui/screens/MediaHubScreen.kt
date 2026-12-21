@@ -160,7 +160,8 @@ fun MediaHubScreen(
     forceUsbMediaTab: Boolean = false,
     onBtMuteToggle: () -> Unit = {},
     onSetStreamMusicVolume: (Int) -> Unit = {},
-    onAdjustStreamMusicVolume: (Boolean) -> Unit = {}
+    onAdjustStreamMusicVolume: (Boolean) -> Unit = {},
+    onSetLoudnessBassReduction: (Int) -> Unit = {}
 ) {
     val initialSource = resolveMediaHubEntrySource(
         autoDetectMediaSource = settings.autoDetectMediaSource,
@@ -310,6 +311,7 @@ fun MediaHubScreen(
                 settings = settings,
                 mcuAudio = mcuAudio,
                 onSetMcuSoundKey = onSetMcuSoundKey,
+                onSetLoudnessBassReduction = onSetLoudnessBassReduction,
                 onApplyEqPreset = onApplyEqPreset,
                 onRestoreMcuAudio = onRestoreMcuAudio,
                 onTriggerBeep = onTriggerBeep,

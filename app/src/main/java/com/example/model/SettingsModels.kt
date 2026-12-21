@@ -225,4 +225,8 @@ data class LauncherSettings(
     val customBackgroundUri: String = "",
     val touchFeedbackEnabled: Boolean = true,
     val touchFeedbackVolumePercent: Int = 35,
+    /** EQ-band attenuation applied only while the MCU Loudness switch is enabled. */
+    val loudnessBassReduction: Int = 0,
+    /** Logical EQ bass before Loudness attenuation; -1 means use the live MCU value. */
+    val loudnessBassBase: Int = -1,
 )

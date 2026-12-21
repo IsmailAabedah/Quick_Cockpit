@@ -254,21 +254,13 @@ fun SettingsScreen(
         }.take(7)
     }
     val expandedSectionsByCategory = remember { mutableStateMapOf<Int, String>() }
-    val defaultSectionKeys = listOf(
-        "display-home-editor",
-        "media-source",
-        "alert-voice-engine",
-        "language-interface",
-        "navigation-app",
-        "vehicle-odometer"
-    )
+    // Start each category with no expanded section. Once the user opens a section,
+    // retain that category's choice while moving between categories.
     // Keep the active key as an observable Compose state. Every SettingsSectionBlock
     // reads this same state directly, so a header tap immediately changes composition
     // even while the category content is hosted by AnimatedContent.
     val expandedSectionKeyState = remember(selectedCategory) {
-        mutableStateOf(
-            expandedSectionsByCategory[selectedCategory] ?: defaultSectionKeys[selectedCategory]
-        )
+        mutableStateOf(expandedSectionsByCategory[selectedCategory].orEmpty())
     }
     val accordionController = remember(selectedCategory, expandedSectionKeyState) {
         SettingsAccordionController(expandedSectionKeyState) { key ->

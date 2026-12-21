@@ -224,7 +224,33 @@ class SettingsRedesignTest {
                 vm.currentRoute.value == CockpitRoute.SETTINGS
             }
 
-            composeTestRule.onNodeWithTag("settings_section_display-home-editor").assertIsDisplayed()
+            val firstSectionByCategory = listOf(
+                "display-home-editor",
+                "media-source",
+                "alert-voice-engine",
+                "language-interface",
+                "navigation-app",
+                "vehicle-odometer"
+            )
+            firstSectionByCategory.forEachIndexed { category, sectionKey ->
+                if (category > 0) {
+                    composeTestRule.onNodeWithTag("settings_cat_$category").performClick()
+                }
+                val collapsedTag = "settings_section_state_${sectionKey}_collapsed_managed"
+                composeTestRule.waitUntil(timeoutMillis = 5_000L) {
+                    Shadows.shadowOf(Looper.getMainLooper()).idleFor(1L, TimeUnit.MILLISECONDS)
+                    composeTestRule.onAllNodesWithTag(collapsedTag).fetchSemanticsNodes().isNotEmpty()
+                }
+                composeTestRule.onNodeWithTag(collapsedTag).assertIsDisplayed()
+            }
+
+            // Returning to the first category still leaves its section closed until the user opens it.
+            composeTestRule.onNodeWithTag("settings_cat_0").performClick()
+            composeTestRule.waitUntil(timeoutMillis = 5_000L) {
+                Shadows.shadowOf(Looper.getMainLooper()).idleFor(1L, TimeUnit.MILLISECONDS)
+                composeTestRule.onAllNodesWithTag("settings_section_state_display-home-editor_collapsed_managed")
+                    .fetchSemanticsNodes().isNotEmpty()
+            }
             composeTestRule.onNodeWithTag("settings_section_display-day-night").performScrollTo().performClick()
             composeTestRule.waitUntil(timeoutMillis = 5_000L) {
                 Shadows.shadowOf(Looper.getMainLooper()).idleFor(1L, TimeUnit.MILLISECONDS)

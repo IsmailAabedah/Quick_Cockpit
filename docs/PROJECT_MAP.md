@@ -1,6 +1,6 @@
 # Quick Cockpit — Project Map
 
-_Baseline source inspected from main at merge commit 00d71346bb6378dede791061065a0001c4b3289a after PR #173 pinned the RadioTab action deck and preserved it in alert-compressed layouts (2026-12-20). This is an orientation map, not a substitute for inspecting current source._
+_Baseline source inspected from main at merge commit ecc13872106b98d16f554e3de85d5016cd25291a after PR #185 unified the backup/restore modal workflow (2026-12-21). This is an orientation map, not a substitute for inspecting current source._
 
 ## 1. Product and runtime profile
 
@@ -122,6 +122,7 @@ The dashboard route is further divided in `DashboardScreen.kt`; it selects one o
 | `alerts/` | Live alert audio output/queue/engine and alert policy. |
 | `data/` | Room database/entities, DataStore-backed settings and repositories for trips, maintenance, navigation, connectivity, weather, app catalogue, TPMS history, notifications and backups. |
 | `data/backup/` | Backup archive codec, modules, scheduling, import, preview and restore coordination. |
+| `ui/screens/BackupManagerDialog.kt` + `BackupFileBrowserDialog.kt` | One IME-aware backup/restore modal with internal manager, browser, preview and confirmation stages; browser content is not a second Android Dialog. |
 | `media/` | Bluetooth A2DP acquisition/control, USB media, radio, phone integration, and media source coordination. |
 | `ui/screens/AudioControlScreen.kt` | Scrollable audio controls embedded in `MediaHubScreen`; the title/back toolbar is a fixed sibling above the body. Presets gate the custom three-band EQ; cabin balance/fade reuses the local `SettingsSectionBlock` accordion. |
 | `model/` | Shared state/data models and pure policies for vehicle, settings, media, navigation, trips, GPS freshness and audio. |
@@ -272,7 +273,12 @@ Room is created by `AppDatabase`; feature repositories own their queries and pol
 - The Activity window uses its existing adjustResize policy; the modal host measures inside WindowInsets.safeDrawing, including the IME inset. Do not add a second page-wide imePadding() to screens under this policy.
 - The standalone fallback in ui/components/CockpitImeAwareDialog.kt sets DialogProperties(decorFitsSystemWindows = false) and explicitly uses SOFT_INPUT_ADJUST_RESIZE through Android R/API 30 and SOFT_INPUT_ADJUST_NOTHING on Android S/API 31 and above. Its inset handling is separate from the normal Activity-hosted path.
 - `CockpitImeAwareDialog` retains its original two-argument call shape. A named `useHostOverlay = false` overload is reserved for a modal that must appear above another Android Dialog window; do not change the default host-overlay route for ordinary in-launcher forms.
-- `BackupFileBrowserDialog` is opened from the backup manager only on API 23–28, above the existing manager AlertDialog. Its root chips, breadcrumb, warnings and entry rows belong in one scrollable list; the save-name field and action footer stay outside that list so the text field keeps a stable Compose parent chain as the available height changes with the keyboard. Do not solve compact-height clipping by removing/recreating the focused text field.
+- BackupManagerDialog owns one CockpitImeAwareDialog using the default CockpitModalOverlayHost path. Its browserMode switches between manager and BackupFileBrowserContent inside the same modal; do not stack a second Android Dialog or open a nested restore-confirmation AlertDialog.
+- API 23–28 direct-file browsing is an internal stage of that modal. API 29+ retain the existing SAF document-picker flows. BackupRestoreCoordinator remains the sole archive/preview/restore boundary for both URI and File inputs.
+- In the browser, keep roots, breadcrumb, warnings and entries in one weighted LazyColumn. Keep the filename or new-folder editor, typed operation/result panel and action footer outside that list. Show only the relevant editor at a time so keyboard entry does not compete with multiple fields. Preserve the same input parent chain while the IME changes the measured viewport.
+- In the manager stage, keep its header, operation/result panel and footer fixed around the weighted scroll region. Restore preview and the explicit restore confirmation remain internal content states inside the same modal. Do not duplicate progress/results in LauncherFeedbackHost.
+- New folders are single path segments (maximum 64 characters); reject hidden/dot/traversal/separator/control-character/trailing-dot-or-space names. Resolve the parent under the selected stable storage root, verify canonical containment and write access, then verify the created directory; safely remove it if verification fails.
+- The compact geometry target is 952×600 px / approximately 634×400 dp. The dialog bounds itself from the measured available height (maximum 366 dp), while the browser list takes the remaining height; do not replace measured constraints with a screen-size constant or remove/recreate the focused text field.
 - **Critical focus invariant:** every focused text field must retain the same Compose parent chain when the live available height changes. A maxHeight / compact-IME threshold may adjust dimensions, spacing and typography only; it must not switch between compact/regular branches that remove and recreate or reparent focused fields.
 - The affected modal forms use one stable scrollable Column containing their title, fields and action row. MaintenanceFormDialog is shared by maintenance-schedule editing, custom maintenance-item creation, and service-record add/edit. PhoneScreen applies the same stable-tree rule to favorite add/edit, and NavigationScreen applies it to saved-place creation.
 - Fuel entry remains inline in FuelLogTab with its existing scrollable form region. Phone contacts/call-history search, navigation search, Settings search and App Drawer search remain inline page fields; they are separate input paths and must not be moved into dialogs as an IME workaround.
@@ -311,6 +317,8 @@ The four-theme design language is documented in [COCKPIT_DESIGN_SYSTEM.md](COCKP
 - Run the normal JVM suite with `./gradlew :app:testDebugUnitTest`.
 - Run static analysis with `./gradlew :app:lintDebug`.
 - Build the debug APK with `./gradlew :app:assembleDebug`.
+- BackupDialogWorkflowTest exercises the single-modal direct-save lifecycle at API 36 with a land-hdpi-952x600 Compose/Robolectric viewport; BackupStorageRepositoryTest runs on API 25 and covers safe child-folder creation and rejected duplicate/traversal/unsafe names. These validate software/UI behavior, not physical USB/keyboard interaction on the head unit.
+- PR #185 (010a7faaf49cc858f447a2578d8065af5ea8d117) passed 458 unit/Robolectric tests (0 failures/errors), Android Lint, Debug APK assembly, APK verification and artifact upload in Build Android APK run #1138, then squash-merged as ecc13872106b98d16f554e3de85d5016cd25291a.
 - `.github/workflows/build-apk.yml` is the normal validation gate for application/build changes: tests, lint, Debug APK, APK verification and artifact upload. Its `push` and `pull_request` triggers ignore docs-only, CI-workflow-only and root README-only changes; any mixed change containing a non-ignored path still runs the full gate.
 - The settings-revision and sprite-cache diagnostic workflows are manual/targeted investigations, not substitutes for the normal PR gate.
 - See [CI_AND_MERGE_POLICY.md](CI_AND_MERGE_POLICY.md) for the existing CI/merge policy.

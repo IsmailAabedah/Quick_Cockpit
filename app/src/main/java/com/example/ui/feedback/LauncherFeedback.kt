@@ -9,8 +9,10 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -30,10 +32,14 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -281,11 +287,29 @@ fun LauncherFeedbackHost(
                 LauncherFeedbackKind.WARNING -> semantic.warning
                 LauncherFeedbackKind.INFO -> semantic.info
             }
+            val messageTextStyle = MaterialTheme.typography.labelLarge.copy(
+                fontSize = 13.sp,
+                fontWeight = FontWeight.SemiBold
+            )
+            val textMeasurer = rememberTextMeasurer()
+            val measuredMessageWidth = remember(active.message, messageTextStyle) {
+                textMeasurer.measure(
+                    text = active.message,
+                    style = messageTextStyle,
+                    overflow = TextOverflow.Clip,
+                    softWrap = false,
+                    maxLines = 1
+                ).size.width
+            }
+            val messageWidth = with(LocalDensity.current) {
+                measuredMessageWidth.toDp().coerceAtMost(420.dp)
+            }
             Surface(
                 modifier = Modifier
                     .padding(horizontal = 8.dp, vertical = 4.dp)
                     .widthIn(min = 180.dp, max = 500.dp)
-                    .semantics { liveRegion = LiveRegionMode.Polite },
+                    .semantics { liveRegion = LiveRegionMode.Polite }
+                    .testTag("launcher_feedback_pill"),
                 shape = RoundedCornerShape(22.dp),
                 color = MaterialTheme.colorScheme.surface.copy(alpha = 0.97f),
                 contentColor = MaterialTheme.colorScheme.onSurface,
@@ -294,7 +318,7 @@ fun LauncherFeedbackHost(
             ) {
                 Row(
                     modifier = Modifier.padding(horizontal = 13.dp, vertical = 8.dp),
-                    horizontalArrangement = Arrangement.spacedBy(9.dp),
+                    horizontalArrangement = Arrangement.Center,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     val icon = when (active.kind) {
@@ -303,14 +327,21 @@ fun LauncherFeedbackHost(
                         LauncherFeedbackKind.WARNING -> Icons.Filled.Warning
                         LauncherFeedbackKind.INFO -> Icons.Filled.Info
                     }
+                    // Balance the icon's slot on both sides so the message stays centered in the pill.
                     Icon(icon, contentDescription = null, tint = accent, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(9.dp))
                     Text(
                         text = active.message,
-                        style = MaterialTheme.typography.labelLarge.copy(fontSize = 13.sp),
-                        fontWeight = FontWeight.SemiBold,
+                        modifier = Modifier
+                            .width(messageWidth)
+                            .testTag("launcher_feedback_message"),
+                        style = messageTextStyle,
+                        textAlign = TextAlign.Center,
+                        softWrap = false,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
+                    Spacer(Modifier.width(27.dp))
                 }
             }
         }

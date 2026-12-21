@@ -69,13 +69,13 @@ internal fun AudioControlScreen(
     settings: LauncherSettings,
     mcuAudio: McuAudioSettings,
     onSetMcuSoundKey: (String, Int) -> Unit,
-    onSetLoudnessBassReduction: (Int) -> Unit,
     onApplyEqPreset: (AudioEqPreset) -> Unit,
     onRestoreMcuAudio: () -> Unit,
     onTriggerBeep: () -> Unit,
     onOpenFactorySound: () -> Unit,
     onOpenFactoryEq: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onSetLoudnessBassReduction: (Int) -> Unit = {}
 ) {
     val semantic = LocalCockpitSemanticColors.current
     val lang = settings.language

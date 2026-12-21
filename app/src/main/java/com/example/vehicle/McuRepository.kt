@@ -285,11 +285,60 @@ class McuRepository(
     }
 
     /**
+     * Switches MCU Loudness and its compensating bass-band offset as one serialized operation.
+     * Enabling writes the attenuated bass first so full-strength bass is never exposed after
+     * Loudness turns on. Disabling turns Loudness off first, then restores the logical bass.
+     * If the second write fails, the first is rolled back to the confirmed starting state.
+     */
+    suspend fun setLoudnessEnabled(enabled: Boolean, targetBass: Int): Boolean =
+        audioCommandMutex.withLock {
+            if (!readDomain2Sound()) return@withLock false
+
+            val before = _audioSettings.value
+            val safeBass = AudioControlPolicy.clampCenteredValue(targetBass)
+            val bassChanged = before.bass != safeBass
+
+            if (enabled) {
+                if (bassChanged && !writeConfirmedSoundKeyLocked("bass", safeBass)) {
+                    return@withLock false
+                }
+                if (!before.isLoudness && !writeConfirmedSoundKeyLocked("SYS_LOUD", 1)) {
+                    if (bassChanged && !writeConfirmedSoundKeyLocked("bass", before.bass)) {
+                        diagnostics.log(
+                            "McuRepository",
+                            "ERROR",
+                            "Loudness enable failed and the previous bass value could not be restored"
+                        )
+                    }
+                    return@withLock false
+                }
+            } else {
+                if (before.isLoudness && !writeConfirmedSoundKeyLocked("SYS_LOUD", 0)) {
+                    return@withLock false
+                }
+                if (bassChanged && !writeConfirmedSoundKeyLocked("bass", safeBass)) {
+                    if (before.isLoudness && !writeConfirmedSoundKeyLocked("SYS_LOUD", 1)) {
+                        diagnostics.log(
+                            "McuRepository",
+                            "ERROR",
+                            "Loudness disable bass restore failed and the previous Loudness state could not be restored"
+                        )
+                    }
+                    return@withLock false
+                }
+            }
+            true
+        }
+
+    /**
      * Applies all three EQ bands as one logical operation. A preset is only considered
      * successful when every band is confirmed by MCU read-back. If a later band fails,
      * already-applied bands are rolled back to the values captured before the operation.
      */
-    suspend fun applyEqPreset(preset: AudioEqPreset): Boolean = audioCommandMutex.withLock {
+    suspend fun applyEqPreset(
+        preset: AudioEqPreset,
+        effectiveBass: Int = preset.bass
+    ): Boolean = audioCommandMutex.withLock {
         // Take a fresh, confirmed MCU snapshot before touching any EQ band.
         if (!readDomain2Sound()) return@withLock false
 
@@ -300,7 +349,7 @@ class McuRepository(
             "treb" to before.treble
         )
         val targetValues = listOf(
-            "bass" to preset.bass,
+            "bass" to AudioControlPolicy.clampCenteredValue(effectiveBass),
             "SYS_MID" to preset.mid,
             "treb" to preset.treble
         )

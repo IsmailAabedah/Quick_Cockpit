@@ -167,6 +167,7 @@ internal fun PremiumHomeDashboard(
     onPrev: () -> Unit,
     onOpenFactoryMedia: () -> Unit,
     onLaunchNav: () -> Unit,
+    onLaunchPhoneLink: () -> Unit,
     onNavigate: (CockpitRoute) -> Unit,
     layoutType: DashboardLayoutType = DashboardLayoutType.LUXURY_COCKPIT
 ) {
@@ -360,6 +361,7 @@ internal fun PremiumHomeDashboard(
                 onPrev = onPrev,
                 onOpenFactoryMedia = onOpenFactoryMedia,
                 onLaunchNav = onLaunchNav,
+                onLaunchPhoneLink = onLaunchPhoneLink,
                 onNavigate = onNavigate,
                 modifier = tileModifier
             )
@@ -459,6 +461,7 @@ internal fun PremiumHomeDashboard(
                                 onPrev = onPrev,
                                 onOpenFactoryMedia = onOpenFactoryMedia,
                                 onLaunchNav = onLaunchNav,
+                                onLaunchPhoneLink = onLaunchPhoneLink,
                                 onNavigate = onNavigate,
                                 modifier = Modifier
                                     .fillMaxWidth()
@@ -494,6 +497,7 @@ private fun HomeModuleTile(
     onPrev: () -> Unit,
     onOpenFactoryMedia: () -> Unit,
     onLaunchNav: () -> Unit,
+    onLaunchPhoneLink: () -> Unit,
     onNavigate: (CockpitRoute) -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -509,6 +513,7 @@ private fun HomeModuleTile(
             onPrev = onPrev,
             onOpenFactory = onOpenFactoryMedia,
             onStop = onStop,
+            onLaunchPhoneLink = onLaunchPhoneLink,
             modifier = modifier
         )
         "navigation" -> Box(

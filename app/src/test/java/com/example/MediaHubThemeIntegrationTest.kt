@@ -61,7 +61,6 @@ class MediaHubThemeIntegrationTest {
         viewportHeight: Dp,
         selectedSources: MutableList<MediaSourceType> = mutableListOf(),
         tunedFrequencies: MutableList<Int> = mutableListOf(),
-        phoneLaunches: MutableList<Int> = mutableListOf(),
         radioActions: MutableList<String> = mutableListOf(),
         savedRadioFrequencies: MutableList<Int> = mutableListOf(),
         audioPresets: MutableList<AudioEqPreset> = mutableListOf(),
@@ -114,7 +113,6 @@ class MediaHubThemeIntegrationTest {
                             onOpenFactoryVideo = {},
                             onOpenFactoryPicture = {},
                             onOpenFactoryAux = {},
-                            onLaunchEasyConnected = { phoneLaunches += it },
                             mcuAudio = audioState,
                             onSetMcuSoundKey = { key, value -> audioWrites += key to value },
                             onApplyEqPreset = { preset ->
@@ -149,7 +147,6 @@ class MediaHubThemeIntegrationTest {
             )
             val selectedSources = mutableListOf<MediaSourceType>()
             val tunedFrequencies = mutableListOf<Int>()
-            val phoneLaunches = mutableListOf<Int>()
             val radioActions = mutableListOf<String>()
             val savedRadioFrequencies = mutableListOf<Int>()
 
@@ -158,7 +155,6 @@ class MediaHubThemeIntegrationTest {
                 viewportHeight = 342.dp,
                 selectedSources = selectedSources,
                 tunedFrequencies = tunedFrequencies,
-                phoneLaunches = phoneLaunches,
                 radioActions = radioActions,
                 savedRadioFrequencies = savedRadioFrequencies
             )
@@ -172,7 +168,7 @@ class MediaHubThemeIntegrationTest {
             composeTestRule.onNodeWithTag("media_tab_aux").assertIsDisplayed()
             composeTestRule.onNodeWithTag("media_tab_video").assertIsDisplayed()
             composeTestRule.onNodeWithTag("media_audio_open_button").assertIsDisplayed()
-            composeTestRule.onNodeWithTag("media_phone_link_button").assertIsDisplayed()
+            assertTagAbsent("media_phone_link_button")
             assertTrue(
                 "The redundant Media Center title must not occupy the source page",
                 composeTestRule.onAllNodesWithText("مركز الوسائط").fetchSemanticsNodes().isEmpty()
@@ -196,8 +192,6 @@ class MediaHubThemeIntegrationTest {
                 .fetchSemanticsNode().boundsInRoot
             val audioBounds = composeTestRule.onNodeWithTag("media_audio_open_button")
                 .fetchSemanticsNode().boundsInRoot
-            val phoneBounds = composeTestRule.onNodeWithTag("media_phone_link_button")
-                .fetchSemanticsNode().boundsInRoot
             val radioTabBounds = composeTestRule.onNodeWithTag("media_tab_radio")
                 .fetchSemanticsNode().boundsInRoot
             val usbTabBounds = composeTestRule.onNodeWithTag("media_tab_usb")
@@ -217,22 +211,32 @@ class MediaHubThemeIntegrationTest {
             )
             assertEquals("Tabs must share the toolbar row for $palette", toolbarBounds.top, tabsBounds.top, 1f)
             assertEquals("Audio must share the toolbar row for $palette", toolbarBounds.top, audioBounds.top, 1f)
-            assertEquals("Phone link must share the toolbar row for $palette", toolbarBounds.top, phoneBounds.top, 1f)
             assertTrue(
                 "The enlarged source toolbar should be about 60dp or taller for $palette",
                 toolbarBounds.height >= with(composeTestRule.density) { 60.dp.toPx() }
             )
             allTabBounds.forEach { (tabName, bounds) ->
                 assertTrue(
-                    "Source tab '$tabName' height (${bounds.height}px) must be at least Audio (${audioBounds.height}px) and Phone (${phoneBounds.height}px) for $palette",
-                    bounds.height >= audioBounds.height - 1f &&
-                        bounds.height >= phoneBounds.height - 1f
+                    "Source tab '$tabName' height (${bounds.height}px) must be at least as tall as the Audio action (${audioBounds.height}px) for $palette",
+                    bounds.height >= audioBounds.height - 1f
                 )
             }
             assertTrue("Audio action should fill the enlarged toolbar for $palette", audioBounds.height >= with(composeTestRule.density) { 60.dp.toPx() })
-            assertTrue("Phone action should fill the enlarged toolbar for $palette", phoneBounds.height >= with(composeTestRule.density) { 60.dp.toPx() })
-            assertTrue("Phone link belongs at the far-left end for $palette", phoneBounds.left < audioBounds.left)
-            assertTrue("Source tabs remain to the right of toolbar actions for $palette", tabsBounds.left > audioBounds.right)
+            assertTrue("Source tabs remain to the right of the Audio action for $palette", tabsBounds.left > audioBounds.right)
+            val minimumTabWidth = allTabBounds.minOf { it.second.width }
+            val maximumTabWidth = allTabBounds.maxOf { it.second.width }
+            assertTrue(
+                "The five media source buttons must have equal measured widths for $palette",
+                maximumTabWidth - minimumTabWidth <= 1f
+            )
+            val tabGroupLeft = allTabBounds.minOf { it.second.left }
+            val tabGroupRight = allTabBounds.maxOf { it.second.right }
+            assertEquals(
+                "The five equal-width source buttons and their gaps must fill the available tab viewport for $palette",
+                tabsBounds.width,
+                tabGroupRight - tabGroupLeft,
+                1.5f
+            )
 
             val decreaseBtnBounds = composeTestRule.onNodeWithTag("radio_tune_decrease_button")
                 .fetchSemanticsNode().boundsInRoot
@@ -486,9 +490,6 @@ class MediaHubThemeIntegrationTest {
             composeTestRule.waitForIdle()
             composeTestRule.onNodeWithTag("radio_frequency_display").assertIsDisplayed()
 
-            composeTestRule.onNodeWithTag("media_phone_link_button").performClick()
-            assertEquals("Phone-link action must keep its original target for $palette", listOf(7), phoneLaunches)
-
             assertEquals(
                 "Source-selection callbacks must remain connected for $palette",
                 listOf(
@@ -554,19 +555,16 @@ class MediaHubThemeIntegrationTest {
             )
             val compressedAudioBounds = composeTestRule.onNodeWithTag("media_audio_open_button")
                 .fetchSemanticsNode().boundsInRoot
-            val compressedPhoneBounds = composeTestRule.onNodeWithTag("media_phone_link_button")
-                .fetchSemanticsNode().boundsInRoot
             listOf("media_tab_radio", "media_tab_usb", "media_tab_bt", "media_tab_aux", "media_tab_video").forEach { tag ->
                 val tabBounds = composeTestRule.onNodeWithTag(tag).fetchSemanticsNode().boundsInRoot
                 assertTrue(
-                    "Compressed tab $tag height (${tabBounds.height}px) must stay at least as tall as left toolbar buttons for $palette",
-                    tabBounds.height >= compressedAudioBounds.height - 1f &&
-                        tabBounds.height >= compressedPhoneBounds.height - 1f
+                    "Compressed tab $tag height (${tabBounds.height}px) must stay at least as tall as the Audio action for $palette",
+                    tabBounds.height >= compressedAudioBounds.height - 1f
                 )
             }
             composeTestRule.onNodeWithTag("media_tab_video").assertIsDisplayed()
             composeTestRule.onNodeWithTag("media_audio_open_button").assertIsDisplayed()
-            composeTestRule.onNodeWithTag("media_phone_link_button").assertIsDisplayed()
+            assertTagAbsent("media_phone_link_button")
             composeTestRule.onNodeWithTag("media_tab_radio").assertIsDisplayed().performClick()
             composeTestRule.waitForIdle()
             val frequencyBounds = composeTestRule.onNodeWithTag("radio_frequency_display")

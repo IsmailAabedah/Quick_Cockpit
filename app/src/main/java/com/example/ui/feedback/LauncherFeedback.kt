@@ -2,7 +2,6 @@ package com.example.ui.feedback
 
 import android.graphics.Paint
 import android.graphics.Typeface
-import android.text.Layout
 import android.text.TextPaint
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
@@ -300,10 +299,10 @@ fun LauncherFeedbackHost(
                     textSize = with(density) { messageTextStyle.fontSize.toPx() }
                     typeface = Typeface.create("sans-serif", Typeface.BOLD)
                 }
-                // Compose's intrinsic-width path reports only the widest word for this
-                // single-line Text. Android Layout.getDesiredWidth measures the full shaped
-                // paragraph, including every space, without introducing line-break constraints.
-                val fullLineWidthPx = Layout.getDesiredWidth(active.message, paint)
+                // Compose and Layout.getDesiredWidth expose an intrinsic/line width that can
+                // collapse to the widest word for this Arabic single-line Text under Robolectric.
+                // Paint.measureText measures the complete character sequence and all spaces.
+                val fullLineWidthPx = paint.measureText(active.message)
                 with(density) {
                     (fullLineWidthPx + 8f).toDp().coerceAtMost(420.dp)
                 }

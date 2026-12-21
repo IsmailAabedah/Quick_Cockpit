@@ -2,6 +2,9 @@ package com.example
 
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.width
@@ -64,34 +67,42 @@ class PhoneScreenImeViewportTest {
                 SideEffect {
                     hidePlatformKeyboard = { keyboardController?.hide() }
                 }
-                Box(
-                    Modifier
-                        .width(634.dp)
-                        .height(if (imeVisible) 250.dp else 400.dp)
+                BoxWithConstraints(
+                    Modifier.width(634.dp).fillMaxHeight()
                 ) {
-                    CockpitPageViewport(
-                        modifier = Modifier.fillMaxSize(),
-                        preserveLayoutMetricsDuringIme = true,
-                        imeBottomInsetOverride = if (imeVisible) 150.dp else 0.dp
+                    val simulatedImeHeight = 150.dp
+                    val resizedViewportHeight = if (imeVisible) {
+                        (maxHeight - simulatedImeHeight).coerceAtLeast(120.dp)
+                    } else {
+                        maxHeight
+                    }
+                    Box(
+                        Modifier.fillMaxWidth().height(resizedViewportHeight)
                     ) {
-                        PhoneScreen(
-                            probeSummary = probe,
-                            favorites = emptyList(),
-                            settings = settings,
-                            directControlAvailable = false,
-                            directControlProbeComplete = false,
-                            replaceLeadingPlusWith00 = false,
-                            onPlusModeChange = {},
-                            onOpenFactoryBtSettings = {},
-                            onLaunchPhoneLink = {},
-                            onDialNumber = { _, _ -> },
-                            onCallCommand = {},
-                            onAddFavorite = { _, _ -> },
-                            onUpdateFavorite = { _, _, _ -> },
-                            onDeleteFavorite = {},
-                            onRefreshPhoneData = {},
-                            modifier = Modifier.fillMaxSize()
-                        )
+                        CockpitPageViewport(
+                            modifier = Modifier.fillMaxSize(),
+                            preserveLayoutMetricsDuringIme = true,
+                            imeBottomInsetOverride = if (imeVisible) simulatedImeHeight else 0.dp
+                        ) {
+                            PhoneScreen(
+                                probeSummary = probe,
+                                favorites = emptyList(),
+                                settings = settings,
+                                directControlAvailable = false,
+                                directControlProbeComplete = false,
+                                replaceLeadingPlusWith00 = false,
+                                onPlusModeChange = {},
+                                onOpenFactoryBtSettings = {},
+                                onLaunchPhoneLink = {},
+                                onDialNumber = { _, _ -> },
+                                onCallCommand = {},
+                                onAddFavorite = { _, _ -> },
+                                onUpdateFavorite = { _, _, _ -> },
+                                onDeleteFavorite = {},
+                                onRefreshPhoneData = {},
+                                modifier = Modifier.fillMaxSize()
+                            )
+                        }
                     }
                 }
             }
@@ -112,6 +123,8 @@ class PhoneScreenImeViewportTest {
         composeTestRule.waitForIdle()
         search.assertIsFocused()
 
+        val initialScreen = composeTestRule.onNodeWithTag("phone_screen_content")
+            .fetchSemanticsNode().boundsInRoot
         val initialToolbar = composeTestRule.onNodeWithTag("phone_toolbar_panel")
             .fetchSemanticsNode().boundsInRoot
         val initialDialPanel = composeTestRule.onNodeWithTag("phone_dialpad_panel", useUnmergedTree = true)
@@ -158,8 +171,8 @@ class PhoneScreenImeViewportTest {
         ).fetchSemanticsNode().boundsInRoot
 
         assertTrue(
-            "The measured Phone viewport must contract for the keyboard",
-            reducedScreen.height < 400f
+            "The measured Phone viewport must contract by the simulated IME height",
+            initialScreen.height - reducedScreen.height > 100f
         )
         assertTrue(
             "The root toolbar must not move or change size with the IME; initial=$initialToolbar resized=$resizedToolbar",

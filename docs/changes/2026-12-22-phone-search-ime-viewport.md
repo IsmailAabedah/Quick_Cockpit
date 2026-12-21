@@ -15,7 +15,7 @@
 
 - Expected before-state: IME height is incorrectly treated as a smaller physical display and changes responsive breakpoints/density while the real viewport also contracts.
 - Expected after-state: root-shell, page-shell/nav-rail and Phone route responsive metrics use the pre-IME reference height (`available height + WindowInsets.ime.bottom`) while actual layout constraints remain resized. Fixed shell/search geometry stays anchored; both panel bodies adapt to the reduced height, including the keypad rows and weighted contacts/results content.
-- Layout/behavior budget: preserve the 952×600 landscape / approximately 634×400 dp layout, RTL order, existing toolbar-to-panels gap, 50/52/54 dp search sizing, and alert-driven compression. Test a 400 dp route contracting to 250 dp with a simulated 150 dp IME inset.
+- Layout/behavior budget: preserve the 952×600 landscape / approximately 634×400 dp layout, RTL order, existing toolbar-to-panels gap, 50/52/54 dp search sizing, and alert-driven compression. Test by capturing the actual measured pre-IME route height, contracting that exact height by 150 dp, and supplying a simulated 150 dp IME inset.
 - Nearby behavior that must remain unchanged: other routes' existing IME policy, Activity `adjustResize`, modal forms, search state/filtering, phone header actions, dial pad callbacks and all factory phone integrations.
 
 ## Implementation
@@ -44,7 +44,7 @@
 
 | Check | Exact command / workflow | Result |
 |---|---|---|
-| Focused test | Build Android APK #1222, exact head `f2e20e4191f95c8f3411352c890b9b0132601aa8` | Initial attempt: 493 tests completed, 2 failures in the new Phone IME regression (API 25 and 36). The helper policy tests passed; the integration test was opening Robolectric's real IME and then also simulating a viewport contraction, double-applying the resize. Corrected the test to hide the platform IME while retaining focus before simulating the resized viewport; final validation is pending. |
+| Focused test | Build Android APK #1222, exact head `f2e20e4191f95c8f3411352c890b9b0132601aa8` | Initial attempt: 493 tests completed, 2 failures in the new Phone IME regression (API 25 and 36). Second attempt failed the same geometry assertion: the test requested 400 dp but the Activity window provided a shorter measured height, then simulated 250 dp + 150 dp so it crossed a responsive breakpoint (toolbar measured 68 px before and 75 px after). Corrected the fixture to derive its baseline from the actual `BoxWithConstraints.maxHeight`, reduce that exact baseline by 150 dp, and restore the same inset for responsive metrics; Robolectric's own keyboard is hidden while focus is retained. Final validation is pending. |
 | Unit/Robolectric suite | Build Android APK PR workflow | Pending |
 | Android Lint | Build Android APK PR workflow | Pending |
 | Debug APK build / verification | Build Android APK PR workflow | Pending |

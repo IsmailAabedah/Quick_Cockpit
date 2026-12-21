@@ -24,11 +24,12 @@
   - `app/src/main/java/com/example/MainActivity.kt`
   - `app/src/main/java/com/example/CockpitRootPolicy.kt`
   - `app/src/test/java/com/example/NotificationThemeIntegrationTest.kt`
+  - `app/src/test/java/com/example/SettingsRedesignTest.kt` (shared Compose setup deadlock correction after the first CI run)
   - `docs/PROJECT_MAP.md`
   - `docs/WORKING_RULES.md`
   - `docs/LESSONS_LEARNED.md`
   - This change record.
-- Summary of the minimal change: add a pure root-route visibility policy and use it to gate only the `VehicleAlertCenterHost`; strengthen the cross-theme test to navigate from a regular route by tapping the banner, then assert that the banner is absent while all notification filters/cards remain visible and usable.
+- Summary of the minimal change: add a pure root-route visibility policy and use it to gate only the `VehicleAlertCenterHost`; strengthen the cross-theme test to navigate from a regular route by tapping the banner, then assert that the banner is absent while all notification filters/cards remain visible and usable. After the first CI run exposed a pre-existing shared Compose test-setup deadlock, make that setup rely on the synchronous ViewModel state rather than semantics-tree idleness.
 - Rejected or reverted approach: clearing or marking active alerts read on entry would alter alert lifecycle and counts. Hiding the entire top status strip would remove unrelated controls and the notification bell. Neither is appropriate.
 
 ## Invariants checked
@@ -46,17 +47,17 @@
 - The last trace marker was `SETTINGS_TEST_SETUP_DISMISS_SCREENSAVER_BEGIN` in `SettingsRedesignTest`; the matching completion marker was absent, and the test body had not started.
 - The blocking setup path called `dismissScreensaver()` (a synchronous StateFlow update) and then queried `fetchSemanticsNodes()` inside a `waitUntil` predicate. That semantics query performs Compose synchronization and can wait for global idleness while the Dashboard's continuous animation remains composed; in that case, control never returns to the outer predicate for its five-second timeout.
 - Corrective change: remove the semantics query and the unnecessary polling loop from the shared `@Before` helper. Freeze automatic clock advancement, dismiss the screensaver synchronously, advance one explicit Compose frame for recomposition, assert the ViewModel state, and restore the prior clock setting in `finally`. No production UI, alert, or screensaver behavior was changed.
-- Verification of the corrected test harness: the next single full gate for the updated PR head is pending.
+- Verification of the corrected test harness: Build Android APK [#1227](https://github.com/IsmailAabedah/Quick_Cockpit/actions/runs/50916592542) passed on exact corrected PR head `0ceed568668142cb5f909510f5cc819a052621fd`. All 494 tests passed (0 failures, 0 errors, 0 skipped); the eight shared setup marker pairs completed and `tripAndAlertHistoryDeletionRequireSeparateConfirmation` reached `settings_ready` and `confirmation_paths_complete`. Android Lint, Debug APK build, APK verification and artifact upload also passed.
 
 ## Validation actually completed
 
 | Check | Exact command / workflow | Result |
 |---|---|---|
-| Focused test | `:app:testDebugUnitTest --tests com.example.NotificationThemeIntegrationTest` | Pending final PR gate |
-| Unit/Robolectric suite | Build Android APK run [#1226](https://github.com/IsmailAabedah/Quick_Cockpit/actions/runs/50912619309) on head `316c07c21679110f24d966c6076bdd750017cd44` | Timed out at 12 minutes in shared `SettingsRedesignTest` setup; no assertion failure was reported. Corrected-head gate pending. |
-| Android Lint | Build Android APK PR workflow | Pending |
-| Debug APK build / verification | Build Android APK PR workflow | Pending |
-| PR CI | Build Android APK workflow for the corrective PR head | Pending; one full run will validate the corrected test setup and app change. |
+| Focused test | Covered by the full `:app:testDebugUnitTest` suite in Build Android APK #1227 | The notification integration tests and shared SettingsRedesign setup tests passed as part of the 494-test suite. |
+| Unit/Robolectric suite | Build Android APK run [#1227](https://github.com/IsmailAabedah/Quick_Cockpit/actions/runs/50916592542) on head `0ceed568668142cb5f909510f5cc819a052621fd` | **Passed: 494 tests, 0 failures, 0 errors, 0 skipped.** The eight setup marker pairs completed, and the trip/alert-history confirmation test completed both paths. The original #1226 timeout is documented above. |
+| Android Lint | Build Android APK #1227 | Passed. |
+| Debug APK build / verification | Build Android APK #1227 | Build, APK verification and artifact upload all passed. Artifact `quick-cockpit-debug-apk` (#17488571082), APK size 39,636,542 bytes, SHA-256 `6cb25af01d23c7c6b28e1633671a6428badb12a3bb952c45278f4f7cb7020ef5`. |
+| PR CI | [Build Android APK #1227](https://github.com/IsmailAabedah/Quick_Cockpit/actions/runs/50916592542) | Passed on the exact final code/test head `0ceed568668142cb5f909510f5cc819a052621fd`. |
 | Physical head unit | Global alert banner visibility checked on actual device | Not performed |
 
 ## Delivery
@@ -64,12 +65,14 @@
 - Branch: `fix/hide-global-alert-banner-in-notification-center-20261222`
 - PR: [#200](https://github.com/IsmailAabedah/Quick_Cockpit/pull/200).
 - Original PR head: `316c07c21679110f24d966c6076bdd750017cd44` (failed gate #1226 due to the test setup timeout above).
-- Corrective PR head SHA: Pending until the completed change-set commit is created.
-- Merge commit SHA: Pending.
-- Final main SHA verified: Pending.
+- Final validated PR head SHA: `0ceed568668142cb5f909510f5cc819a052621fd`.
+- Merge commit SHA: `3e9c36b9317a447a4b90e7c579ebee47d3162ad0`.
+- Final `main` SHA verified: `3e9c36b9317a447a4b90e7c579ebee47d3162ad0`.
+- Post-merge workflow: [#1228](https://github.com/IsmailAabedah/Quick_Cockpit/actions/runs/50917804821) passed its already-validated-merge check and skipped the duplicate APK build.
 
 ## Remaining limitations / follow-up
 
 - Untested behavior: physical head-unit visual behavior.
 - Device-specific uncertainty: none expected for this route-only Compose condition; physical layout remains unverified.
-- Known follow-up: none.
+- Documentation follow-up: this final validation/root-cause record is maintained in a separate docs-only PR so the already-validated application PR remains unchanged and does not trigger a duplicate APK build.
+- Known follow-up: physical head-unit appearance remains unverified.

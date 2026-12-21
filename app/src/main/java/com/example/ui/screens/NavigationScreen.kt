@@ -122,7 +122,12 @@ fun NavigationScreen(
         connectivity.gpsHasFix &&
         connectivity.gpsLatitude != null &&
         connectivity.gpsLongitude != null
-    val gpsColor = if (locationReady) semantic.good else semantic.warning
+    val gpsColor = when {
+        locationReady -> semantic.good
+        !hasGpsPermission -> semantic.warning
+        !connectivity.gpsEnabled -> semantic.muted
+        else -> semantic.warning
+    }
     val gpsStatusText = when {
         !hasGpsPermission -> ui.locationPermissionNeeded
         !connectivity.gpsEnabled -> strings.navGpsOff
@@ -443,22 +448,16 @@ fun NavigationScreen(
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
                                 )
-                            } else {
-                                Text(
-                                    ui.directionUnavailable,
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
                             }
                         }
-                        NavigationDirectionArrow(
-                            bearingDegrees = bearing,
-                            ui = ui,
-                            compact = compact,
-                            modifier = Modifier.testTag("nav_direction_compass")
-                        )
+                        if (bearing != null) {
+                            NavigationDirectionArrow(
+                                bearingDegrees = bearing,
+                                ui = ui,
+                                compact = compact,
+                                modifier = Modifier.testTag("nav_direction_compass")
+                            )
+                        }
                     }
                 }
 
@@ -908,7 +907,7 @@ private fun SavedDestinationRow(
             modifier = Modifier.size(38.dp).testTag("nav_saved_destination_open_${destination.id}"),
             interactionSource = rememberTouchFeedbackInteractionSource()
         ) {
-            Icon(Icons.Filled.Navigation, contentDescription = ui.currentPosition, tint = primary, modifier = Modifier.size(19.dp))
+            Icon(Icons.Filled.Navigation, contentDescription = ui.openDestination, tint = primary, modifier = Modifier.size(19.dp))
         }
         Box {
             IconButton(
@@ -916,7 +915,7 @@ private fun SavedDestinationRow(
                 modifier = Modifier.size(38.dp).testTag("nav_saved_destination_menu_${destination.id}"),
                 interactionSource = rememberTouchFeedbackInteractionSource()
             ) {
-                Icon(Icons.Filled.MoreVert, contentDescription = ui.renamePlace, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                Icon(Icons.Filled.MoreVert, contentDescription = ui.destinationOptions, tint = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
                 DropdownMenuItem(

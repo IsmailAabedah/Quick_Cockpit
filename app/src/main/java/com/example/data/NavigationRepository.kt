@@ -155,6 +155,7 @@ class NavigationRepository(context: Context) {
                     .put("latitude", item.latitude)
                     .put("longitude", item.longitude)
                     .put("createdAtMs", item.createdAtMs)
+                    .put("isPinned", item.isPinned)
             )
         }
         check(
@@ -166,6 +167,7 @@ class NavigationRepository(context: Context) {
         val raw = preferences.getString(KEY_DESTINATIONS, null) ?: return emptyList()
         return runCatching {
             val array = JSONArray(raw)
+            var pinnedCount = 0
             buildList {
                 for (index in 0 until minOf(array.length(), MAX_DESTINATIONS)) {
                     val item = array.optJSONObject(index) ?: continue
@@ -175,15 +177,19 @@ class NavigationRepository(context: Context) {
                         latitude = item.optDouble("latitude", Double.NaN),
                         longitude = item.optDouble("longitude", Double.NaN),
                         createdAtMs = item.optLong("createdAtMs", 0L),
-                        isPinned = item.optBoolean("isPinned", false)
+                        isPinned = item.optBoolean("isPinned", false) &&
+                            pinnedCount < MAX_PINNED_DESTINATIONS
                     )
                     if (destination.id.isNotBlank() &&
                         destination.name.isNotBlank() &&
-                        destination.hasValidCoordinates &&
-                        (_destinations.value.count { it.isPinned } < MAX_PINNED_DESTINATIONS || !destination.isPinned)
-                    ) add(destination)
+                        destination.hasValidCoordinates
+                    ) {
+                        if (destination.isPinned) pinnedCount++
+                        add(destination)
+                    }
                 }
             }
         }.getOrDefault(emptyList())
     }
+}
 }

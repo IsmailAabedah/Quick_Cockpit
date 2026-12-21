@@ -1225,6 +1225,32 @@ class CockpitViewModel(application: Application) : AndroidViewModel(application)
         }
     }
 
+    fun renameNavigationDestination(id: String, name: String): Boolean {
+        return try {
+            val renamed = app.navigationRepository.renameDestination(id, name)
+            if (renamed) {
+                viewModelScope.launch(Dispatchers.IO) { scheduleBackupAfterMutationSafely() }
+            }
+            renamed
+        } catch (failure: Exception) {
+            app.diagnostics.log("Navigation", "WARN", "Rename destination failed: ${failure.message}")
+            false
+        }
+    }
+
+    fun setNavigationDestinationPinned(id: String, pinned: Boolean): Boolean {
+        return try {
+            val updated = app.navigationRepository.setDestinationPinned(id, pinned)
+            if (updated) {
+                viewModelScope.launch(Dispatchers.IO) { scheduleBackupAfterMutationSafely() }
+            }
+            updated
+        } catch (failure: Exception) {
+            app.diagnostics.log("Navigation", "WARN", "Pin destination failed: ${failure.message}")
+            false
+        }
+    }
+
     fun deleteNavigationDestination(id: String) {
         viewModelScope.launch(Dispatchers.IO) {
             val deleted = executeSafely("Navigation", "Delete saved destination", LauncherFeedbackMessage.NAV_DESTINATION_DELETE_FAILED) {

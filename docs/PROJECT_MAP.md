@@ -1,6 +1,6 @@
 # Quick Cockpit — Project Map
 
-_Baseline source inspected from main at merge commit 5599ddad56ae3f7b75ee098268e1613eefd28319 after PR #188 corrected notification target positioning (2026-12-21). This is an orientation map, not a substitute for inspecting current source._
+_Baseline source inspected from main at merge commit 1ade4e9b3639b7c2ad2a5ee956674b72c8f6b5f2 after PR #189 made every settings accordion collapsed by default (2026-12-21). This is an orientation map, not a substitute for inspecting current source._
 
 ## 1. Product and runtime profile
 
@@ -98,6 +98,14 @@ The current `MainActivity.CockpitRoot` route switch composes these screens:
 | `SETTINGS` | `SettingsScreen` |
 | `DIAGNOSTICS` | `DiagnosticsScreen` |
 | `NOTIFICATION_CENTER` | `NotificationCenterScreen` |
+
+### Settings accordion behavior
+
+- `SettingsScreen` has six categories; `SettingsSectionBlock` instances share a category-scoped `SettingsAccordionController`.
+- An empty active section key means every accordion in that category is collapsed. Each category starts with an empty key; category selection alone must never open the first section.
+- `expandedSectionsByCategory` retains the section the user explicitly opened while switching categories. Search-result navigation is the intentional exception: it sets the matching category and section key so the chosen result opens directly.
+- Do not add `initiallyExpanded = true` to settings accordions. The three former overrides in Language, Navigation App and Odometer were removed so every settings section has the same closed-by-default behavior, including when composed without the page-level controller.
+- Regression coverage is in `SettingsRedesignTest.settingsAccordionAndSearchNavigateToTheExactGroup`: it checks the first accordion in all six categories is collapsed on entry, returning to the first category remains collapsed, and manual toggle/search expansion still work.
 
 The dashboard route is further divided in `DashboardScreen.kt`; it selects one of six dashboard layout presets and delegates the active home composition to `PremiumHomeDashboard`. The six presets are preferences, not six design themes.
 ### Speed tile and circular gauge layout

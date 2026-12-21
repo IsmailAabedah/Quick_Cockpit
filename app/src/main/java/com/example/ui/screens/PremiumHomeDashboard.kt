@@ -637,7 +637,7 @@ internal fun SpeedHomeTile(
                         gear = vehicle.gear.value ?: GearPosition.UNKNOWN,
                         sportStep = vehicle.sportStep,
                         numeralStyle = settings.numeralStyle,
-                        modifier = Modifier.fillMaxSize(),
+                        modifier = Modifier.fillMaxSize().offset(y = 1.dp),
                         compact = true,
                         boldLabels = true,
                         fillHeight = true
@@ -698,7 +698,7 @@ internal fun SpeedHomeTile(
                             gear = vehicle.gear.value ?: GearPosition.UNKNOWN,
                             sportStep = vehicle.sportStep,
                             numeralStyle = settings.numeralStyle,
-                            modifier = Modifier.fillMaxSize(),
+                            modifier = Modifier.fillMaxSize().offset(y = 1.dp),
                             compact = true,
                             boldLabels = true,
                             fillHeight = true

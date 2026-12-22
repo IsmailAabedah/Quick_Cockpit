@@ -11,18 +11,28 @@ object RadioPresetNavigationPolicy {
     fun usesSavedPresets(source: MediaSourceType): Boolean = source == MediaSourceType.RADIO
 
     /**
-     * A steering-wheel media event is radio-owned only when the event's captured source,
-     * the current Logic source and the coordinator's resolved source all still identify Radio.
-     * This rejects delayed keys from a source that has already changed.
+     * The vendor Logic service can temporarily report NONE/UNKNOWN while the radio is still
+     * the resolved, playing source. In that case the event's source tag is not necessarily 0:
+     * LogicRepository falls back to its current source ID when the callback omits the tag.
+     *
+     * Accept only radio/unspecified source tags on both sides while the coordinator independently
+     * confirms RADIO. A positively identified different source remains stale and is rejected.
      */
     fun isCurrentRadioSteeringEvent(
         eventSourceId: Int,
         currentLogicSourceId: Int,
         activeSource: MediaSourceType
-    ): Boolean =
-        eventSourceId == MediaSourceType.RADIO.logicSourceId &&
-            currentLogicSourceId == MediaSourceType.RADIO.logicSourceId &&
-            activeSource == MediaSourceType.RADIO
+    ): Boolean {
+        if (activeSource != MediaSourceType.RADIO) return false
+
+        fun isRadioOrUnresolved(sourceId: Int): Boolean =
+            sourceId == MediaSourceType.RADIO.logicSourceId ||
+                sourceId == MediaSourceType.NONE.logicSourceId ||
+                sourceId == MediaSourceType.UNKNOWN.logicSourceId
+
+        return isRadioOrUnresolved(eventSourceId) &&
+            isRadioOrUnresolved(currentLogicSourceId)
+    }
 
     fun nextStation(
         favorites: List<RadioFavoriteEntity>,

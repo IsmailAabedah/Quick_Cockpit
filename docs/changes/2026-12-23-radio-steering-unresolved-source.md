@@ -46,20 +46,20 @@
 
 | Check | Exact command / workflow | Result |
 |---|---|---|
-| Focused policy test | Pending final head | Pending |
-| Unit/Robolectric suite | Build Android APK workflow | Pending final head |
-| Android Lint | Build Android APK workflow | Pending final head |
-| Debug APK build / verification | Build Android APK workflow | Pending final head |
-| PR CI | Pending final head | Pending |
+| Focused policy test | Build Android APK #1240 unit-test job (exact head) | Passed as part of the unit suite; no separate invocation |
+| Unit/Robolectric suite | [Build Android APK #1240](https://github.com/IsmailAabedah/Quick_Cockpit/actions/runs/51174929791) | Passed |
+| Android Lint | [Build Android APK #1240](https://github.com/IsmailAabedah/Quick_Cockpit/actions/runs/51174929791) | Passed |
+| Debug APK build / verification | [Build Android APK #1240](https://github.com/IsmailAabedah/Quick_Cockpit/actions/runs/51174929791) | Passed |
+| PR CI | [Build Android APK #1240](https://github.com/IsmailAabedah/Quick_Cockpit/actions/runs/51174929791), exact head `fc13b3e4dca5b5dd6ef644dc92ae772dd25c0fc3` | Passed |
 | Physical head unit | Steering-wheel Radio NEXT/PREVIOUS, plus regression check for USB/Bluetooth | Not performed for this correction |
 
 ## Delivery
 
 - Branch: `fix/radio-steering-source-fallback-2026-12-23`
 - PR: [#208](https://github.com/IsmailAabedah/Quick_Cockpit/pull/208)
-- PR head SHA validated: Pending final head
-- Merge commit SHA: Pending
-- Final main SHA verified: Pending
+- PR head SHA validated: `fc13b3e4dca5b5dd6ef644dc92ae772dd25c0fc3`
+- Squash merge commit: `9be992e2a3ac12081d7a56b664a5be023d7963bd`
+- GitHub confirmed PR #208 was merged to `main`.
 
 ## Remaining limitations / follow-up
 

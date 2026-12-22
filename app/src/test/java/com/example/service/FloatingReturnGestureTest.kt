@@ -516,6 +516,7 @@ class FloatingReturnGestureTest {
         val duringCall = FloatingReturnPolicyState(
             enabled = true,
             launcherForeground = false,
+            reverseStateKnown = true,
             inActiveCall = true
         )
         val afterCall = duringCall.copy(inActiveCall = false)

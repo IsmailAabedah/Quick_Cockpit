@@ -378,9 +378,9 @@ data class FloatingReturnPolicyState(
     val launcherForeground: Boolean = true,
     val hasWindowFocus: Boolean = true,
     val inReverse: Boolean = false,
-    val reverseStateKnown: Boolean = false,
     val inActiveCall: Boolean = false,
-    val reverseExitGraceActive: Boolean = false
+    val reverseExitGraceActive: Boolean = false,
+    val reverseStateKnown: Boolean = false
 ) {
     // Window focus can be taken by transient system UI (for example, the volume panel).
     // It must not control visibility once the launcher has actually moved to the background.

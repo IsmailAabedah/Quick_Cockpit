@@ -26,9 +26,12 @@ object RadioPresetNavigationPolicy {
         if (activeSource != MediaSourceType.RADIO) return false
 
         fun isRadioOrUnresolved(sourceId: Int): Boolean =
-            sourceId == MediaSourceType.RADIO.logicSourceId ||
-                sourceId == MediaSourceType.NONE.logicSourceId ||
-                sourceId == MediaSourceType.UNKNOWN.logicSourceId
+            when (MediaSourceType.fromLogicId(sourceId)) {
+                MediaSourceType.RADIO,
+                MediaSourceType.NONE,
+                MediaSourceType.UNKNOWN -> true
+                else -> false
+            }
 
         return isRadioOrUnresolved(eventSourceId) &&
             isRadioOrUnresolved(currentLogicSourceId)

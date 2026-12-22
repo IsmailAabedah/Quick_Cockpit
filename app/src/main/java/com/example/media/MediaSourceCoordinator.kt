@@ -291,8 +291,8 @@ class MediaSourceCoordinator(
 
     fun onLogicMediaButton(event: LogicRepository.LogicMediaButtonEvent) {
         when (event.keyCode) {
-            KeyEvent.KEYCODE_MEDIA_NEXT, 87, 90 -> stepFromSteeringWheel(event, forward = true)
-            KeyEvent.KEYCODE_MEDIA_PREVIOUS, 88, 89 -> stepFromSteeringWheel(event, forward = false)
+            KeyEvent.KEYCODE_MEDIA_NEXT, 87, 90 -> stepFromSteeringWheel(forward = true)
+            KeyEvent.KEYCODE_MEDIA_PREVIOUS, 88, 89 -> stepFromSteeringWheel(forward = false)
             KeyEvent.KEYCODE_MEDIA_STOP, 86 -> stopCurrent()
             KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE,
             KeyEvent.KEYCODE_MEDIA_PLAY,
@@ -303,35 +303,24 @@ class MediaSourceCoordinator(
     }
 
     /**
-     * Radio steering keys must use the same saved-preset path as the dashboard.
-     * The Logic callback carries the source captured when the physical key was pressed.
-     * If either that source or the current source says Radio while the other disagrees,
-     * treat the event as stale instead of accidentally seeking Radio or skipping another source.
+     * Route steering-wheel NEXT/PREVIOUS from the coordinator's currently resolved source.
      *
-     * For every non-radio source, preserve the pre-existing generic transport route unchanged.
+     * LogicRepository reads the vendor callback's "extra" string into event.sourceId, but
+     * that field's meaning for onMediaButtonPressed has not been verified on the target unit.
+     * It must not be used as an ownership gate that can silently discard every Radio key.
+     *
+     * The resolved MediaState is the same source decision already used by nextCurrent/prevCurrent.
+     * Only Radio changes behavior here: use saved presets. Every non-radio source retains the
+     * exact generic nextCurrent/prevCurrent transport route used before the Radio change.
      */
-    private fun stepFromSteeringWheel(
-        event: LogicRepository.LogicMediaButtonEvent,
-        forward: Boolean
-    ) {
-        val current = _mediaState.value
-        val eventOrCurrentIsRadio =
-            event.sourceId == MediaSourceType.RADIO.logicSourceId ||
-                current.activeSource == MediaSourceType.RADIO
-
-        if (eventOrCurrentIsRadio) {
-            if (RadioPresetNavigationPolicy.isCurrentRadioSteeringEvent(
-                    eventSourceId = event.sourceId,
-                    currentLogicSourceId = current.rawLogicSourceId,
-                    activeSource = current.activeSource
-                )
-            ) {
-                radioRepository.stepToSavedPreset(forward)
-            }
-            return
+    private fun stepFromSteeringWheel(forward: Boolean) {
+        if (RadioPresetNavigationPolicy.usesSavedPresets(_mediaState.value.activeSource)) {
+            radioRepository.stepToSavedPreset(forward)
+        } else if (forward) {
+            nextCurrent()
+        } else {
+            prevCurrent()
         }
-
-        if (forward) nextCurrent() else prevCurrent()
     }
 
     fun selectSource(

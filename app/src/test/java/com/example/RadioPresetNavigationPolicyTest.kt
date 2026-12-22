@@ -46,11 +46,22 @@ class RadioPresetNavigationPolicyTest {
     }
 
     @Test
-    fun onlyRadioUsesPresetNavigationUsbAndBluetoothRemainOnTheirExistingRoute() {
+    fun onlyResolvedRadioUsesSavedPresetNavigationForSteeringWheelKeys() {
         assertTrue(RadioPresetNavigationPolicy.usesSavedPresets(MediaSourceType.RADIO))
-        assertFalse(RadioPresetNavigationPolicy.usesSavedPresets(MediaSourceType.USB_MUSIC))
-        assertFalse(RadioPresetNavigationPolicy.usesSavedPresets(MediaSourceType.BLUETOOTH_MUSIC))
-        assertFalse(RadioPresetNavigationPolicy.usesSavedPresets(MediaSourceType.PHONE_LINK))
+        listOf(
+            MediaSourceType.USB_MUSIC,
+            MediaSourceType.BLUETOOTH_MUSIC,
+            MediaSourceType.PHONE_LINK,
+            MediaSourceType.AUX,
+            MediaSourceType.VIDEO,
+            MediaSourceType.BT_CALL,
+            MediaSourceType.VOICE,
+            MediaSourceType.THIRD_PARTY,
+            MediaSourceType.NONE,
+            MediaSourceType.UNKNOWN
+        ).forEach { source ->
+            assertFalse("$source must retain the generic transport route", RadioPresetNavigationPolicy.usesSavedPresets(source))
+        }
     }
 
     @Test
@@ -141,41 +152,4 @@ class RadioPresetNavigationPolicyTest {
         )
     }
 
-    @Test
-    fun steeringWheelRadioNavigationRequiresTheEventAndCurrentSourceToAgree() {
-        assertTrue(
-            RadioPresetNavigationPolicy.isCurrentRadioSteeringEvent(
-                eventSourceId = MediaSourceType.RADIO.logicSourceId,
-                currentLogicSourceId = MediaSourceType.RADIO.logicSourceId,
-                activeSource = MediaSourceType.RADIO
-            )
-        )
-
-        // A delayed Radio event must not move the currently active USB source.
-        assertFalse(
-            RadioPresetNavigationPolicy.isCurrentRadioSteeringEvent(
-                eventSourceId = MediaSourceType.RADIO.logicSourceId,
-                currentLogicSourceId = MediaSourceType.USB_MUSIC.logicSourceId,
-                activeSource = MediaSourceType.USB_MUSIC
-            )
-        )
-
-        // A delayed event from another source must not seek the currently active Radio source.
-        assertFalse(
-            RadioPresetNavigationPolicy.isCurrentRadioSteeringEvent(
-                eventSourceId = MediaSourceType.USB_MUSIC.logicSourceId,
-                currentLogicSourceId = MediaSourceType.RADIO.logicSourceId,
-                activeSource = MediaSourceType.RADIO
-            )
-        )
-
-        // A sticky/optimistic Radio label is insufficient when Logic has already left Radio.
-        assertFalse(
-            RadioPresetNavigationPolicy.isCurrentRadioSteeringEvent(
-                eventSourceId = MediaSourceType.RADIO.logicSourceId,
-                currentLogicSourceId = MediaSourceType.NONE.logicSourceId,
-                activeSource = MediaSourceType.RADIO
-            )
-        )
-    }
 }

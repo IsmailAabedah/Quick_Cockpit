@@ -46,11 +46,22 @@ class RadioPresetNavigationPolicyTest {
     }
 
     @Test
-    fun onlyRadioUsesPresetNavigationUsbAndBluetoothRemainOnTheirExistingRoute() {
+    fun onlyResolvedRadioUsesSavedPresetNavigationForSteeringWheelKeys() {
         assertTrue(RadioPresetNavigationPolicy.usesSavedPresets(MediaSourceType.RADIO))
-        assertFalse(RadioPresetNavigationPolicy.usesSavedPresets(MediaSourceType.USB_MUSIC))
-        assertFalse(RadioPresetNavigationPolicy.usesSavedPresets(MediaSourceType.BLUETOOTH_MUSIC))
-        assertFalse(RadioPresetNavigationPolicy.usesSavedPresets(MediaSourceType.PHONE_LINK))
+        listOf(
+            MediaSourceType.USB_MUSIC,
+            MediaSourceType.BLUETOOTH_MUSIC,
+            MediaSourceType.PHONE_LINK,
+            MediaSourceType.AUX,
+            MediaSourceType.VIDEO,
+            MediaSourceType.BT_CALL,
+            MediaSourceType.VOICE,
+            MediaSourceType.THIRD_PARTY,
+            MediaSourceType.NONE,
+            MediaSourceType.UNKNOWN
+        ).forEach { source ->
+            assertFalse("$source must retain the generic transport route", RadioPresetNavigationPolicy.usesSavedPresets(source))
+        }
     }
 
     @Test
@@ -141,73 +152,4 @@ class RadioPresetNavigationPolicyTest {
         )
     }
 
-    @Test
-    fun steeringWheelRadioNavigationAcceptsResolvedRadioWhenLogicSourceIsUnresolved() {
-        // The coordinator can resolve RADIO from the live tuner state even while Logic reports
-        // NONE/UNKNOWN. These are valid radio-button events, not stale source changes.
-        assertTrue(
-            RadioPresetNavigationPolicy.isCurrentRadioSteeringEvent(
-                eventSourceId = MediaSourceType.RADIO.logicSourceId,
-                currentLogicSourceId = MediaSourceType.RADIO.logicSourceId,
-                activeSource = MediaSourceType.RADIO
-            )
-        )
-        assertTrue(
-            RadioPresetNavigationPolicy.isCurrentRadioSteeringEvent(
-                eventSourceId = MediaSourceType.NONE.logicSourceId,
-                currentLogicSourceId = MediaSourceType.NONE.logicSourceId,
-                activeSource = MediaSourceType.RADIO
-            )
-        )
-        assertTrue(
-            RadioPresetNavigationPolicy.isCurrentRadioSteeringEvent(
-                eventSourceId = MediaSourceType.RADIO.logicSourceId,
-                currentLogicSourceId = MediaSourceType.NONE.logicSourceId,
-                activeSource = MediaSourceType.RADIO
-            )
-        )
-        assertTrue(
-            RadioPresetNavigationPolicy.isCurrentRadioSteeringEvent(
-                eventSourceId = MediaSourceType.UNKNOWN.logicSourceId,
-                currentLogicSourceId = MediaSourceType.UNKNOWN.logicSourceId,
-                activeSource = MediaSourceType.RADIO
-            )
-        )
-        assertTrue(
-            RadioPresetNavigationPolicy.isCurrentRadioSteeringEvent(
-                eventSourceId = 7777,
-                currentLogicSourceId = 7777,
-                activeSource = MediaSourceType.RADIO
-            )
-        )
-    }
-
-    @Test
-    fun steeringWheelRadioNavigationRejectsPositivelyIdentifiedOtherSources() {
-        // A delayed USB event must not operate the currently resolved Radio source.
-        assertFalse(
-            RadioPresetNavigationPolicy.isCurrentRadioSteeringEvent(
-                eventSourceId = MediaSourceType.USB_MUSIC.logicSourceId,
-                currentLogicSourceId = MediaSourceType.NONE.logicSourceId,
-                activeSource = MediaSourceType.RADIO
-            )
-        )
-
-        // Nor may an old Radio event operate a source that Logic now identifies as USB.
-        assertFalse(
-            RadioPresetNavigationPolicy.isCurrentRadioSteeringEvent(
-                eventSourceId = MediaSourceType.RADIO.logicSourceId,
-                currentLogicSourceId = MediaSourceType.USB_MUSIC.logicSourceId,
-                activeSource = MediaSourceType.USB_MUSIC
-            )
-        )
-
-        assertFalse(
-            RadioPresetNavigationPolicy.isCurrentRadioSteeringEvent(
-                eventSourceId = MediaSourceType.RADIO.logicSourceId,
-                currentLogicSourceId = MediaSourceType.RADIO.logicSourceId,
-                activeSource = MediaSourceType.BLUETOOTH_MUSIC
-            )
-        )
-    }
 }

@@ -1,61 +1,67 @@
-# Change Record — 2026-12-23: restore steering-wheel radio navigation when Logic source is unresolved
+# Change Record — 2026-12-23: route steering-wheel Radio by the resolved active source
 
 ## Request
 
 - Restore steering-wheel previous/next navigation for Radio.
-- Preserve USB, Bluetooth and all other steering-wheel media controls exactly as they currently work.
+- Preserve USB, Bluetooth and every other steering-wheel media behavior exactly.
 
 ## Starting state and cause
 
-- User-reported behavior after PR #170: steering-wheel buttons continue to work for other media/features but do nothing for Radio.
-- LogicRepository.handleEvent("onMediaButtonPressed") reads the event source ID from the callback's numeric extra, falling back to the current Logic source ID when the callback omits it. Logic's unresolved source is 4096 (NONE) and may also be -1 (UNKNOWN).
-- MediaSourceCoordinator.resolveActiveSource() can resolve RADIO from the live radio repository state even while Logic reports NONE/UNKNOWN.
-- The PR #170 policy incorrectly required the event source ID and current raw Logic source ID to both equal Radio ID 0. Thus a valid event tagged NONE/UNKNOWN was silently rejected even though the coordinator's resolved active source was Radio. The previous strict condition was stronger than the actual source-resolution contract.
+- User reported that steering-wheel NEXT/PREVIOUS continued to work for other media/features but did nothing for Radio after PR #170.
+- `LogicRepository.handleEvent("onMediaButtonPressed")` reads the key code from callback `value` and copies the callback `extra` string into `LogicMediaButtonEvent.sourceId` when numeric; otherwise it substitutes the current raw Logic source ID.
+- The project does not contain a verified target-head-unit observation or vendor contract proving that `extra` is the current audio source ID for every `onMediaButtonPressed` event.
+- PR #170 made Radio dispatch conditional on `event.sourceId == 0`, `MediaState.rawLogicSourceId == 0`, and `MediaState.activeSource == RADIO`. A nonzero/unrelated `extra` value or unresolved/mismatched raw Logic state silently discarded the key. The PR's unit test supplied all three expected Radio values directly, so it proved only the policy for a synthetic event, not the callback contract on the head unit.
+- The actual defect was the unsupported source-ID gate on the Radio steering path. The radio preset repository operation and generic non-radio transport functions do not need to be changed to correct this dispatch issue.
 
 ## Planned result before coding
 
-- Continue to route steering-wheel NEXT/PREVIOUS to RadioRepository.stepToSavedPreset() only when the coordinator currently resolves Radio.
-- Accept event/current Logic IDs that MediaSourceType.fromLogicId() classifies as Radio, NONE or UNKNOWN in that resolved-Radio state, while rejecting positively identified different sources.
-- Leave the non-radio nextCurrent()/prevCurrent() path and every USB/Bluetooth repository, key mapping and command unchanged.
+- Keep the existing key-code recognition unchanged.
+- Determine which media path owns a steering NEXT/PREVIOUS event using the coordinator's current resolved `MediaState.activeSource`, the same source decision already used by `nextCurrent()` / `prevCurrent()`.
+- If the resolved source is RADIO, call `RadioRepository.stepToSavedPreset(forward)`.
+- For every other active source, call the original `nextCurrent()` / `prevCurrent()` unchanged.
+- Do not use `LogicMediaButtonEvent.sourceId` or `rawLogicSourceId` as a radio ownership gate.
 
 ## Implementation
 
 - Files changed:
-  - app/src/main/java/com/example/media/RadioPresetNavigationPolicy.kt
-  - app/src/test/java/com/example/RadioPresetNavigationPolicyTest.kt
-  - docs/LESSONS_LEARNED.md
-  - docs/changes/2026-12-23-radio-steering-unresolved-source.md
-- Replaced the strict-three-way Radio-ID requirement with resolved-source validation plus a narrow allowlist of IDs classified as Radio/NONE/UNKNOWN.
-- Added regression cases for NONE/4096 and UNKNOWN/-1 fallback, and for rejection of a positively identified USB event and non-radio active sources.
-- No changes to MediaSourceCoordinator, LogicRepository, RadioRepository, MCU commands, USB, Bluetooth or any other media path.
+  - `app/src/main/java/com/example/media/MediaSourceCoordinator.kt`
+  - `app/src/main/java/com/example/media/RadioPresetNavigationPolicy.kt`
+  - `app/src/test/java/com/example/RadioPresetNavigationPolicyTest.kt`
+  - `docs/PROJECT_MAP.md`
+  - `docs/LESSONS_LEARNED.md`
+  - `docs/changes/2026-12-23-radio-steering-unresolved-source.md`
+- The steering handler no longer passes the vendor event source tag into Radio validation. It routes by resolved active source only.
+- Only Radio is diverted to saved-preset navigation. All non-radio keys still use the same `nextCurrent()` / `prevCurrent()` functions as before.
+- No edits to `LogicRepository`, `RadioRepository`, MCU command domains/payloads, USB, Bluetooth, serial controls, key-code mappings or manual Radio RF seek.
 
 ## Invariants checked
 
-- [x] USB and Bluetooth steering NEXT/PREVIOUS dispatch remains unchanged in MediaSourceCoordinator.stepFromSteeringWheel().
-- [x] Non-radio event IDs are rejected by the Radio policy.
-- [x] Radio dashboard controls, manual RF seek, preset ordering and tuner command implementation are unchanged.
+- [x] NEXT/PREVIOUS key-code values and play/pause/stop handling are unchanged.
+- [x] USB, Bluetooth, AUX, Video, Phone Link, Third Party and other non-radio sources retain the original generic route.
+- [x] Dashboard Radio saved-preset routing and Media Hub manual RF seek remain separate.
+- [x] Radio preset ordering, wrapping, no-preset seek/APS fallback and MCU tune operation are unchanged.
 - [x] No UI, theme, RTL, CAN, vehicle, Bluetooth serial, MCU protocol or dependency changes.
 
 ## Validation actually completed
 
 | Check | Exact command / workflow | Result |
 |---|---|---|
-| Focused test | Pending | Pending |
-| Unit/Robolectric suite | Pending | Pending |
-| Android Lint | Pending | Pending |
-| Debug APK build / verification | Pending | Pending |
-| PR CI (include run URL and exact head SHA) | Pending | Pending |
-| Physical head unit | Not yet performed for this correction | Not performed |
+| Focused policy test | Pending final head | Pending |
+| Unit/Robolectric suite | Build Android APK workflow | Pending final head |
+| Android Lint | Build Android APK workflow | Pending final head |
+| Debug APK build / verification | Build Android APK workflow | Pending final head |
+| PR CI | Pending final head | Pending |
+| Physical head unit | Steering-wheel Radio NEXT/PREVIOUS, plus regression check for USB/Bluetooth | Not performed for this correction |
 
 ## Delivery
 
-- Branch: fix/radio-steering-source-fallback-2026-12-23
-- PR: Pending
-- PR head SHA validated: Pending
+- Branch: `fix/radio-steering-source-fallback-2026-12-23`
+- PR: [#208](https://github.com/IsmailAabedah/Quick_Cockpit/pull/208)
+- PR head SHA validated: Pending final head
 - Merge commit SHA: Pending
 - Final main SHA verified: Pending
 
 ## Remaining limitations / follow-up
 
-- The new policy covers the known Logic NONE/UNKNOWN fallback contract. Physical verification is still required to confirm the vendor callback payload on the target Android 7.1.2 head unit and that the tuner accepts each selected preset.
-- No software change can guarantee hardware behavior without that physical check; automated tests validate routing policy, not the vendor Logic callback or MCU tuner.
+- The code no longer relies on an unverified interpretation of callback `extra`. Physical verification is still required to prove that the vendor Logic callback is emitted for each steering press and that the MCU accepts the saved-frequency command on the target Android 7.1.2 head unit.
+- Automated policy tests and CI do not prove physical steering-wheel or tuner behavior.

@@ -147,6 +147,13 @@ class RadioPresetNavigationPolicyTest {
         // NONE/UNKNOWN. These are valid radio-button events, not stale source changes.
         assertTrue(
             RadioPresetNavigationPolicy.isCurrentRadioSteeringEvent(
+                eventSourceId = MediaSourceType.RADIO.logicSourceId,
+                currentLogicSourceId = MediaSourceType.RADIO.logicSourceId,
+                activeSource = MediaSourceType.RADIO
+            )
+        )
+        assertTrue(
+            RadioPresetNavigationPolicy.isCurrentRadioSteeringEvent(
                 eventSourceId = MediaSourceType.NONE.logicSourceId,
                 currentLogicSourceId = MediaSourceType.NONE.logicSourceId,
                 activeSource = MediaSourceType.RADIO
@@ -163,6 +170,13 @@ class RadioPresetNavigationPolicyTest {
             RadioPresetNavigationPolicy.isCurrentRadioSteeringEvent(
                 eventSourceId = MediaSourceType.UNKNOWN.logicSourceId,
                 currentLogicSourceId = MediaSourceType.UNKNOWN.logicSourceId,
+                activeSource = MediaSourceType.RADIO
+            )
+        )
+        assertTrue(
+            RadioPresetNavigationPolicy.isCurrentRadioSteeringEvent(
+                eventSourceId = 7777,
+                currentLogicSourceId = 7777,
                 activeSource = MediaSourceType.RADIO
             )
         )

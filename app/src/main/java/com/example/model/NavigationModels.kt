@@ -9,7 +9,8 @@ data class SavedNavigationDestination(
     val name: String,
     val latitude: Double,
     val longitude: Double,
-    val createdAtMs: Long
+    val createdAtMs: Long,
+    val isPinned: Boolean = false
 ) {
     val hasValidCoordinates: Boolean
         get() = latitude.isFinite() && latitude in -90.0..90.0 &&

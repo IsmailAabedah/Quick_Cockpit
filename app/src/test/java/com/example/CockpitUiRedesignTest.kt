@@ -521,14 +521,13 @@ class CockpitUiRedesignTest {
         composeTestRule.waitForIdle()
         composeTestRule.onNodeWithTag("nav_hub_launch_btn").assertIsDisplayed()
         composeTestRule.onNodeWithTag("nav_destination_search").assertIsDisplayed()
-        composeTestRule.onNodeWithTag("nav_direction_compass").assertIsDisplayed()
         composeTestRule.onNodeWithTag("nav_gps_location_card").assertIsDisplayed()
         composeTestRule.onNodeWithTag("nav_preferred_app_selector").assertIsDisplayed()
         composeTestRule.onNodeWithTag("nav_trip_distance_value").assertDoesNotExist()
         composeTestRule.onNodeWithTag("nav_ignition_time_value").assertDoesNotExist()
         composeTestRule.onNodeWithTag("nav_save_current_location").assertIsDisplayed()
-        composeTestRule.onNodeWithTag("nav_phone_link_button").assertIsDisplayed()
-        composeTestRule.onNodeWithTag("nav_gps_settings_button").assertIsDisplayed()
+        composeTestRule.onAllNodesWithTag("nav_phone_link_button").assertCountEquals(0)
+        composeTestRule.onAllNodesWithTag("nav_direction_compass").assertCountEquals(0)
         composeTestRule.onAllNodesWithTag("nav_saved_destinations_panel").assertCountEquals(1)
     }
 

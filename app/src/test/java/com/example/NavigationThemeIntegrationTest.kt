@@ -10,6 +10,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performImeAction
 import androidx.compose.ui.test.performTextClearance
@@ -42,6 +43,12 @@ class NavigationThemeIntegrationTest {
 
     @get:Rule
     val composeTestRule = createAndroidComposeRule<MainActivity>()
+
+
+    private fun assertTagAbsent(tag: String) {
+        val count = composeTestRule.onAllNodesWithTag(tag).fetchSemanticsNodes().size
+        assertEquals("Expected no node with tag $tag", 0, count)
+    }
 
     private val palettes = listOf(
         ThemePalette.MIDNIGHT_LUXURY,
@@ -87,9 +94,8 @@ class NavigationThemeIntegrationTest {
             )
             var preferredLaunchCount = 0
             var currentLocationLaunchCount = 0
+            var savedDestinationLaunchCount = 0
             var selectedNavigationPackage = ""
-            var gpsSettingsCount = 0
-            var phoneLinkCount = 0
             var searchedQuery = ""
 
             composeTestRule.activity.setContent {
@@ -115,13 +121,14 @@ class NavigationThemeIntegrationTest {
                                 loadAppIcon = { _, _ -> null },
                                 onLaunchPreferredNav = { preferredLaunchCount++ },
                                 onSelectPreferredNav = { selectedNavigationPackage = it },
-                                onLaunchPhoneLink = { phoneLinkCount++ },
-                                onOpenGpsSettings = { gpsSettingsCount++ },
+                                onOpenGpsSettings = {},
                                 onRequestGpsPermission = {},
                                 onLaunchSearch = { query, _, _ -> searchedQuery = query },
                                 onLaunchCurrentLocation = { currentLocationLaunchCount++ },
-                                onLaunchSavedDestination = { _, _, _ -> },
+                                onLaunchSavedDestination = { _, _, _ -> savedDestinationLaunchCount++ },
                                 onSaveCurrentDestination = { _, _, _ -> true },
+                                onRenameSavedDestination = { _, _ -> true },
+                                onSetDestinationPinned = { _, _ -> true },
                                 onDeleteSavedDestination = {},
                                 modifier = Modifier.fillMaxSize()
                             )
@@ -132,15 +139,23 @@ class NavigationThemeIntegrationTest {
 
             composeTestRule.waitForIdle()
             composeTestRule.onNodeWithTag("navigation_test_viewport").assertIsDisplayed()
+            assertTagAbsent("nav_phone_link_button")
+            assertTagAbsent("nav_gps_settings_button")
             composeTestRule.onNodeWithTag("nav_gps_location_card").assertIsDisplayed()
             composeTestRule.onNodeWithTag("nav_direction_compass").assertIsDisplayed()
-            composeTestRule.onNodeWithTag("nav_preferred_app_selector").assertIsDisplayed()
-            composeTestRule.onNodeWithTag("nav_hub_launch_btn")
+            composeTestRule.onNodeWithTag("nav_preferred_app_selector")
                 .assertIsDisplayed()
                 .performClick()
             composeTestRule.onNodeWithTag("nav_app_choice_${navigationApp.packageName}")
                 .assertIsDisplayed()
                 .performClick()
+            composeTestRule.onNodeWithTag("nav_hub_launch_btn")
+                .assertIsDisplayed()
+                .performClick()
+            composeTestRule.onNodeWithTag("nav_category_fuel").performClick()
+            assertEquals("Nearby fuel category must use its provider-compatible query", "پمپ بنزین", searchedQuery)
+            composeTestRule.onNodeWithTag("nav_saved_destination_open_home").performClick()
+            assertEquals("Saved destination launch must remain connected", 1, savedDestinationLaunchCount)
             composeTestRule.onNodeWithTag("nav_current_location_btn")
                 .assertIsDisplayed()
                 .performClick()
@@ -151,12 +166,17 @@ class NavigationThemeIntegrationTest {
             composeTestRule.onNodeWithTag("nav_save_place_dialog").assertIsDisplayed()
             composeTestRule.onNodeWithTag("nav_save_place_name").assertTextContains("Workshop")
             composeTestRule.onNodeWithTag("nav_save_place_cancel").performClick()
-            composeTestRule.onNodeWithTag("nav_phone_link_button")
-                .assertIsDisplayed()
-                .performClick()
-            composeTestRule.onNodeWithTag("nav_gps_settings_button")
-                .assertIsDisplayed()
-                .performClick()
+            composeTestRule.onNodeWithTag("nav_saved_destination_menu_home").performClick()
+            composeTestRule.onNodeWithTag("nav_saved_destination_pin_home").performClick()
+            composeTestRule.onNodeWithTag("nav_saved_destination_menu_home").performClick()
+            composeTestRule.onNodeWithTag("nav_saved_destination_edit_home").performClick()
+            composeTestRule.onNodeWithTag("nav_rename_place_name").performTextClearance()
+            composeTestRule.onNodeWithTag("nav_rename_place_name").performTextInput("House")
+            composeTestRule.onNodeWithTag("nav_rename_place_confirm").performClick()
+            composeTestRule.onNodeWithTag("nav_saved_destination_menu_home").performClick()
+            composeTestRule.onNodeWithTag("nav_saved_destination_delete_home").performClick()
+            composeTestRule.onNodeWithTag("nav_delete_confirmation_dialog").assertIsDisplayed()
+            composeTestRule.onNodeWithTag("nav_delete_cancel").performClick()
             composeTestRule.onNodeWithTag("nav_destination_search").performTextClearance()
             composeTestRule.onNodeWithTag("nav_destination_search").performTextInput("pharmacy")
             composeTestRule.onNodeWithTag("nav_destination_search").performImeAction()
@@ -164,11 +184,74 @@ class NavigationThemeIntegrationTest {
 
             assertEquals("Preferred navigation launch must remain connected for $palette", 1, preferredLaunchCount)
             assertEquals("Preferred-app selection must remain connected for $palette", navigationApp.packageName, selectedNavigationPackage)
-            assertEquals("Phone-Link launch must remain connected for $palette", 1, phoneLinkCount)
-            assertEquals("GPS settings must remain connected for $palette", 1, gpsSettingsCount)
             assertEquals("Search text must be forwarded unchanged for $palette", "pharmacy", searchedQuery)
             assertEquals("Current-location guidance must remain connected for $palette", 1, currentLocationLaunchCount)
         }
+    }
+
+
+    @Test
+    @Config(sdk = [25, 36], qualifiers = "land-hdpi-952x600")
+    fun gpsRecoveryActionMatchesPermissionAndProviderState() {
+        var permissionRequests = 0
+        var settingsRequests = 0
+        val settings = LauncherSettings(language = AppLanguage.AR)
+
+        fun render(hasPermission: Boolean, gpsEnabled: Boolean) {
+            composeTestRule.activity.setContent {
+                QuickCockpitTheme(settings = settings) {
+                    CompositionLocalProvider(
+                        LocalCockpitMetrics provides CockpitViewportMetrics(
+                            widthDp = 634f,
+                            heightDp = 400f
+                        )
+                    ) {
+                        Box(Modifier.size(width = 634.dp, height = 400.dp)) {
+                            NavigationScreen(
+                                navApps = listOf(navigationApp),
+                                savedDestinations = emptyList(),
+                                connectivity = ConnectivityState(gpsEnabled = gpsEnabled),
+                                hasGpsPermission = hasPermission,
+                                settings = settings,
+                                strings = LocalizedStrings.get(AppLanguage.AR),
+                                loadAppIcon = { _, _ -> null },
+                                onLaunchPreferredNav = {},
+                                onSelectPreferredNav = {},
+                                onOpenGpsSettings = { settingsRequests++ },
+                                onRequestGpsPermission = { permissionRequests++ },
+                                onLaunchSearch = { _, _, _ -> },
+                                onLaunchCurrentLocation = {},
+                                onLaunchSavedDestination = { _, _, _ -> },
+                                onSaveCurrentDestination = { _, _, _ -> true },
+                                onRenameSavedDestination = { _, _ -> true },
+                                onSetDestinationPinned = { _, _ -> true },
+                                onDeleteSavedDestination = {}
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        render(hasPermission = false, gpsEnabled = false)
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("nav_gps_settings_button")
+            .assertIsDisplayed()
+            .performClick()
+        assertEquals(1, permissionRequests)
+        assertEquals(0, settingsRequests)
+
+        render(hasPermission = true, gpsEnabled = false)
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("nav_gps_settings_button")
+            .assertIsDisplayed()
+            .performClick()
+        assertEquals(1, permissionRequests)
+        assertEquals(1, settingsRequests)
+
+        render(hasPermission = true, gpsEnabled = true)
+        composeTestRule.waitForIdle()
+        assertTagAbsent("nav_gps_settings_button")
     }
 
     @Test

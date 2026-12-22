@@ -13,6 +13,7 @@ This is a hard operating rule for every Quick Cockpit task:
 3. **The newest run must supersede an older run on the same PR/ref.** The older pending run must be replaced, and the older in-progress run must be cancelled automatically. The latest full gate must not sit queued behind an obsolete run.
 4. **Verify supersession rather than assuming it.** When a necessary code correction is made after a run has started, confirm that the older same-PR run becomes `cancelled` and that the newer run is testing the latest head. If it remains queued behind an older run, stop and inspect the event/ref/concurrency group before proceeding; do not create still more runs.
 5. **Do not rerun a successful gate without a relevant change.** A new full run is justified only if app source, tests, build configuration, or app assets changed after the successful run, or if logs establish a transient infrastructure failure that needs a retry.
+6. **Hard stop if stale-run cancellation cannot be confirmed.** Before launching a replacement run, enumerate same-PR/ref runs. If an older run is pending or in progress, cancel it first and verify `cancelled` (or wait for actual completion). `cancel-in-progress: true` is not proof that cancellation occurred. If no cancellation action is available or its result cannot be verified, do not launch the replacement; ask the user to cancel the obsolete run manually, then re-check. Never queue a new full run behind an obsolete run.
 
 A completed run cannot be cancelled retroactively; it remains in history. This is why batching before the first full run is mandatory. Automatic cancellation is a safeguard for an unavoidable correction, not a substitute for batching.
 
@@ -55,6 +56,7 @@ Operational requirements:
 - When a new revision is unavoidable, rely on this same-ref supersession; do not start an extra independent full run.
 - Confirm the superseded run is `cancelled` (or was already completed before the newer revision arrived) and that the latest run's head SHA matches the newest PR head.
 - If an older run is still active or the newest run is queued behind it, do not accept that as normal. Inspect the workflow event, `github.ref`, concurrency group and workflow configuration, then correct the cause before launching further validation.
+- If the older run remains pending/in progress and the available tools cannot cancel it, stop. Do not start a replacement that would queue behind it. The user must cancel it manually; verify its final state before any new full run is allowed.
 - Do not use `workflow_dispatch` as a routine way to check a PR revision. A manual run may use a branch ref rather than the PR merge ref and therefore may not share the PR's concurrency group.
 - Do not weaken or remove cancellation to make runs appear more orderly. It is the mechanism that prevents an obsolete full test from delaying the newest one.
 

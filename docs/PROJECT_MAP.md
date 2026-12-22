@@ -99,6 +99,16 @@ The current `MainActivity.CockpitRoot` route switch composes these screens:
 | `DIAGNOSTICS` | `DiagnosticsScreen` |
 | `NOTIFICATION_CENTER` | `NotificationCenterScreen` |
 
+### Navigation workspace ownership
+
+- `MainActivity.CockpitRoot` supplies the Navigation route with `CockpitViewModel` state and callbacks. `NavigationScreen` is a destination/search launcher and saved-place manager; it is **not** an embedded map or a turn-by-turn guidance engine.
+- The route's primary panel is destination search, nearby categories and saved destinations; the secondary panel is current GPS quality, preferred navigation-app selection and launch/current-location/save actions. In Arabic RTL, the first Row panel is on the right. Keep the search/places panel wider than the GPS panel and preserve responsive behavior when the global alert banner shortens the route viewport.
+- Navigation launches are owned by `AppCatalogRepository`: preferred-app launch, `geo:` search/coordinates, and the existing Neshan-specific deep link. Preserve Neshan's downloaded/offline-map fallback and the package-scoped launch behavior. Do not claim that the launcher receives map results, route geometry, traffic, ETA or maneuver events; it currently hands requests to the external navigation app.
+- Current GPS state comes from `ConnectivityRepository` / `ConnectivityState`. Keep `GpsFreshnessPolicy` semantics unchanged: dynamic speed/bearing freshness is 4 seconds and location-coordinate freshness is 15 seconds. The route may display the measured accuracy and a moving-direction arrow only when a fresh bearing and the established speed gate are available. Never show stale coordinates as current.
+- `NavigationRepository` stores up to 16 local destinations in SharedPreferences and participates in the existing backup/restore payload. A destination may be pinned; at most four may be pinned at once. The additive `isPinned` field defaults to false when restoring older records. Keep rename/pin/delete mutations persisted and included in backup snapshots.
+- Nearby-category labels are localized, while the actual search terms intentionally remain the existing provider-compatible Persian query strings. Do not translate or rewrite those terms without validating the selected map app's search behavior.
+- Regression owners: `NavigationThemeIntegrationTest`, `NavigationRepositoryTest` and `NavigationUiStringsTest`.
+
 ### Settings accordion behavior
 
 - `SettingsScreen` has six categories; `SettingsSectionBlock` instances share a category-scoped `SettingsAccordionController`.

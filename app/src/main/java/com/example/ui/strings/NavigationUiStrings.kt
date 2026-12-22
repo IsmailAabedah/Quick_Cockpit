@@ -47,7 +47,21 @@ data class NavigationUiStrings(
     val minutesShort: String,
     val hoursShort: String,
     val metersUnit: String,
-    val kilometersUnit: String
+    val kilometersUnit: String,
+    val selectNavigationApp: String,
+    val grantPermissionAction: String,
+    val gpsEnableAction: String,
+    val renamePlace: String,
+    val confirmDeletePlace: String,
+    val confirmDeletePlaceMessage: String,
+    val pinPlace: String,
+    val unpinPlace: String,
+    val pinLimitReached: String,
+    val renameFailed: String,
+    val saveFailed: String,
+    val pinFailed: String,
+    val openDestination: String,
+    val destinationOptions: String
 ) {
     companion object {
         fun forLanguage(language: AppLanguage): NavigationUiStrings = when (language) {
@@ -97,7 +111,21 @@ data class NavigationUiStrings(
             minutesShort = "د",
             hoursShort = "س",
             metersUnit = "متر",
-            kilometersUnit = "كم"
+            kilometersUnit = "كم",
+            selectNavigationApp = "تطبيق الخرائط",
+            grantPermissionAction = "منح الصلاحية",
+            gpsEnableAction = "تفعيل GPS",
+            renamePlace = "تعديل الاسم",
+            confirmDeletePlace = "حذف الوجهة؟",
+            confirmDeletePlaceMessage = "ستُحذف هذه الوجهة من القائمة المحفوظة على الجهاز.",
+            pinPlace = "تثبيت في الأعلى",
+            unpinPlace = "إلغاء التثبيت",
+            pinLimitReached = "يمكن تثبيت 4 وجهات كحد أقصى",
+            renameFailed = "تعذر تعديل اسم الوجهة",
+            saveFailed = "تعذر حفظ الوجهة",
+            pinFailed = "تعذر تثبيت الوجهة",
+            openDestination = "فتح الوجهة",
+            destinationOptions = "خيارات الوجهة"
         )
 
         private val english = NavigationUiStrings(
@@ -141,7 +169,21 @@ data class NavigationUiStrings(
             minutesShort = "min",
             hoursShort = "h",
             metersUnit = "m",
-            kilometersUnit = "km"
+            kilometersUnit = "km",
+            selectNavigationApp = "Navigation app",
+            grantPermissionAction = "Grant permission",
+            gpsEnableAction = "Enable GPS",
+            renamePlace = "Rename destination",
+            confirmDeletePlace = "Delete destination?",
+            confirmDeletePlaceMessage = "This destination will be removed from the saved list on this device.",
+            pinPlace = "Pin to top",
+            unpinPlace = "Unpin",
+            pinLimitReached = "You can pin up to 4 destinations",
+            renameFailed = "Could not rename this destination",
+            saveFailed = "Could not save this destination",
+            pinFailed = "Could not pin this destination",
+            openDestination = "Open destination",
+            destinationOptions = "Destination options"
         )
 
         private val persian = NavigationUiStrings(
@@ -185,7 +227,21 @@ data class NavigationUiStrings(
             minutesShort = "د",
             hoursShort = "س",
             metersUnit = "متر",
-            kilometersUnit = "کیلومتر"
+            kilometersUnit = "کیلومتر",
+            selectNavigationApp = "برنامه مسیریاب",
+            grantPermissionAction = "اعطای مجوز",
+            gpsEnableAction = "فعال‌کردن GPS",
+            renamePlace = "ویرایش نام",
+            confirmDeletePlace = "مقصد حذف شود؟",
+            confirmDeletePlaceMessage = "این مقصد از فهرست ذخیره‌شده روی دستگاه حذف می‌شود.",
+            pinPlace = "سنجاق‌کردن در بالا",
+            unpinPlace = "برداشتن سنجاق",
+            pinLimitReached = "حداکثر ۴ مقصد را می‌توان سنجاق کرد",
+            renameFailed = "تغییر نام مقصد انجام نشد",
+            saveFailed = "ذخیره مقصد انجام نشد",
+            pinFailed = "سنجاق‌کردن مقصد انجام نشد",
+            openDestination = "باز کردن مقصد",
+            destinationOptions = "گزینه‌های مقصد"
         )
     }
 }

@@ -33,6 +33,9 @@
   - `app/src/test/java/com/example/NavigationThemeIntegrationTest.kt`
   - `app/src/test/java/com/example/NavigationRepositoryTest.kt`
   - `app/src/test/java/com/example/NavigationUiStringsTest.kt`
+  - `app/src/test/java/com/example/CockpitUiRedesignTest.kt`
+  - `app/src/test/java/com/example/MaintenanceScreenLayoutTest.kt`
+  - `app/src/test/java/com/example/SettingsThemeIntegrationTest.kt`
   - `docs/PROJECT_MAP.md`
   - `docs/LESSONS_LEARNED.md`
   - `docs/WORKING_RULES.md`
@@ -66,20 +69,31 @@
 
 | Check | Exact command / workflow | Result |
 |---|---|---|
-| Focused navigation integration | `NavigationThemeIntegrationTest` | Updated for the new selector and place actions; full PR CI pending |
-| Repository persistence | `NavigationRepositoryTest` | Added pin-limit, rename persistence, legacy-backup and backup-round-trip cases; full PR CI pending |
-| Unit/Robolectric suite | Build Android APK | Pending final PR head |
-| Android Lint | Build Android APK | Pending final PR head |
-| Debug APK build / verification | Build Android APK | Pending final PR head |
+| Focused navigation UI | `NavigationThemeIntegrationTest`, `CockpitUiRedesignTest`, `MaintenanceScreenLayoutTest`, `SettingsThemeIntegrationTest` | Passed in the complete suite; GPS permission/provider case ran on API 25 and API 36; all four palettes covered by the theme integration tests |
+| Repository persistence | `NavigationRepositoryTest` | Passed: four-pin limit, rename/pin persistence, legacy backup defaults, and backup round-trip |
+| Localized navigation actions | `NavigationUiStringsTest` | Passed for Arabic, Persian and English |
+| Unit/Robolectric suite | Build Android APK run [#1234](https://github.com/IsmailAabedah/Quick_Cockpit/actions/runs/50931353038), exact PR head `8073b1a2f71a67e118a45b101951749f591d6d1b` | **501 tests, 0 failures, 0 errors, 0 skipped** |
+| Android Lint | Build Android APK run #1234 | Passed |
+| Debug APK build / verification | Build Android APK run #1234 | Passed; APK artifact `quick-cockpit-debug-apk` (ID `17494746061`, 38,163,689 bytes) uploaded successfully |
+| Unit test report artifact | Build Android APK run #1234 | `quick-cockpit-unit-test-reports` (ID `17494511241`, 223,753 bytes) uploaded successfully |
+| Post-merge workflow | Run [#1235](https://github.com/IsmailAabedah/Quick_Cockpit/actions/runs/50932644027) on merge commit | Passed; recognized PR #204's exact-head success and skipped the duplicate APK build |
 | Physical head unit | Not performed | Not performed |
 
 ## Delivery
 
-- Branch: `feat/navigation-screen-redesign-20261222` (all changes completed before opening the PR; squash-merge the validated result)
-- PR: Pending
-- PR head SHA validated: Pending
-- Merge commit SHA: Pending
-- Final `main` SHA verified: Pending
+- Implementation branch: `feat/navigation-screen-redesign-20261222`
+- PR: [#204 — merged by squash](https://github.com/IsmailAabedah/Quick_Cockpit/pull/204)
+- PR head SHA validated by the successful gate: `8073b1a2f71a67e118a45b101951749f591d6d1b`
+- Merge commit SHA: `6024e184e7c70ba9689498d1912af2d78bd4a2f2`
+- Final `main` SHA verified: `6024e184e7c70ba9689498d1912af2d78bd4a2f2`
+- Post-merge duplicate-build guard: run #1235 succeeded and skipped the APK rebuild because PR #204's exact-head gate had already passed.
+
+## Validation incidents and corrective follow-up (2026-12-22)
+
+- Build Android APK run #1232 on initial PR head `8063db8630cf8c927267de012446239745c49078` failed while compiling unit-test sources: an older `MaintenanceScreenLayoutTest` call did not supply the new destination-management callbacks, and the Navigation theme test referenced an unavailable Compose `assertDoesNotExist` extension. Both test fixtures were corrected.
+- Run #1233 on `328962fac967b136db66e517b3807c8b16712e1f` then exposed a stale `CockpitUiRedesignTest` assertion that required a compass with no fresh bearing and the removed phone-link action. Its unit-test step also timed out at 12 minutes while a Settings theme test was starting from Dashboard. The root cause was the Settings theme test calling `waitForIdle()` while the outgoing Dashboard still held the continuous MediaCard animation, together with a dual-SDK `@Config` at class scope duplicating every test in the Navigation theme class.
+- The final correction updated the legacy UI assertions, limited API 25/API 36 execution to the GPS recovery test that needs both versions, and changed Settings theme test navigation to pause Compose clock advancement, dismiss the screensaver through the synchronous ViewModel state, finish the finite Dashboard exit, and only then wait for Compose idle.
+- Build Android APK run #1234 on exact PR #204 head `8073b1a2f71a67e118a45b101951749f591d6d1b` passed all 501 tests, Android Lint, Debug APK assembly, APK verification and artifact upload. No physical head-unit validation was performed.
 
 ## Remaining limitations / follow-up
 

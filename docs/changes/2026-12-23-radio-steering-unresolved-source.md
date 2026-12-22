@@ -15,7 +15,7 @@
 ## Planned result before coding
 
 - Continue to route steering-wheel NEXT/PREVIOUS to RadioRepository.stepToSavedPreset() only when the coordinator currently resolves Radio.
-- Accept event/current Logic IDs of Radio, NONE or UNKNOWN in that resolved-Radio state, while rejecting positively identified different sources.
+- Accept event/current Logic IDs that MediaSourceType.fromLogicId() classifies as Radio, NONE or UNKNOWN in that resolved-Radio state, while rejecting positively identified different sources.
 - Leave the non-radio nextCurrent()/prevCurrent() path and every USB/Bluetooth repository, key mapping and command unchanged.
 
 ## Implementation
@@ -25,7 +25,7 @@
   - app/src/test/java/com/example/RadioPresetNavigationPolicyTest.kt
   - docs/LESSONS_LEARNED.md
   - docs/changes/2026-12-23-radio-steering-unresolved-source.md
-- Replaced the strict-three-way Radio-ID requirement with resolved-source validation plus a narrow allowlist of Radio/NONE/UNKNOWN IDs.
+- Replaced the strict-three-way Radio-ID requirement with resolved-source validation plus a narrow allowlist of IDs classified as Radio/NONE/UNKNOWN.
 - Added regression cases for NONE/4096 and UNKNOWN/-1 fallback, and for rejection of a positively identified USB event and non-radio active sources.
 - No changes to MediaSourceCoordinator, LogicRepository, RadioRepository, MCU commands, USB, Bluetooth or any other media path.
 

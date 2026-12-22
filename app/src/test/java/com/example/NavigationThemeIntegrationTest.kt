@@ -38,7 +38,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [25, 36], qualifiers = "land-hdpi-952x600")
+@Config(sdk = [36], qualifiers = "land-hdpi-952x600")
 class NavigationThemeIntegrationTest {
 
     @get:Rule
@@ -191,6 +191,7 @@ class NavigationThemeIntegrationTest {
 
 
     @Test
+    @Config(sdk = [25, 36], qualifiers = "land-hdpi-952x600")
     fun gpsRecoveryActionMatchesPermissionAndProviderState() {
         var permissionRequests = 0
         var settingsRequests = 0

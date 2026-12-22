@@ -86,3 +86,11 @@
 - The launcher still delegates actual maps, results and turn-by-turn guidance to the selected external application; no embedded map or route-status feed was added.
 - Physical API 25 head-unit rendering, touch accuracy and OEM location-settings behavior have not been tested.
 - Confirm that the selected map app's provider-specific search terms continue to return useful results on the actual device; their existing Persian strings were intentionally preserved.
+
+
+## Validation incident and corrective follow-up (2026-12-22)
+
+- Build Android APK run #1233 on exact head `328962fac967b136db66e517b3807c8b16712e1f` did not pass: the legacy `CockpitUiRedesignTest.navigationHubOpensAndDisplaysLaunchControlsOn952x600` expected the conditional compass and the removed phone-link button to be displayed. The unit-test step then reached its 12-minute timeout while the first `SettingsThemeIntegrationTest` case was starting. Android Lint and APK build were skipped.
+- The uploaded test artifact `quick-cockpit-unit-test-reports` (artifact ID `17493414037`) included the runner output. NavigationRepositoryTest, NavigationThemeIntegrationTest (including API 25 cases), and NavigationUiStringsTest cases recorded before the timeout passed.
+- Corrective actions now included in the next source head: update the old navigation integration assertions, restrict the dual-SDK matrix to the GPS recovery test only, and route Settings theme tests out of Dashboard with the Compose clock paused so infinite MediaCard animation cannot block `waitForIdle()`.
+- The PR remains unmerged until a single new full gate succeeds on the corrected exact head. Physical API 25 head-unit UI validation remains outstanding.

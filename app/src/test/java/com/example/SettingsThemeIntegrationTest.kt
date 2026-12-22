@@ -12,7 +12,9 @@ import androidx.lifecycle.ViewModelProvider
 import com.example.model.AppLanguage
 import com.example.model.LauncherSettings
 import com.example.model.ThemePalette
+import com.example.CockpitRoute
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -21,6 +23,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows
 import org.robolectric.annotation.Config
 import java.util.Locale
+import java.util.concurrent.TimeUnit
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [36], qualifiers = "land-hdpi-952x600")
@@ -45,23 +48,48 @@ class SettingsThemeIntegrationTest {
         "settings_section_vehicle-odometer"
     )
 
+    private fun openSettingsRouteWithoutDashboardIdleWait(viewModel: CockpitViewModel) {
+        val previousAutoAdvance = composeTestRule.mainClock.autoAdvance
+        composeTestRule.mainClock.autoAdvance = false
+        try {
+            composeTestRule.runOnUiThread {
+                viewModel.dismissScreensaver()
+                viewModel.navigateTo(CockpitRoute.SETTINGS)
+            }
+            composeTestRule.mainClock.advanceTimeByFrame()
+            assertFalse(
+                "Screensaver state must be cleared before entering Settings",
+                viewModel.screensaverVisible.value
+            )
+            assertEquals(CockpitRoute.SETTINGS, viewModel.currentRoute.value)
+
+            // Finish AnimatedContent's finite Dashboard exit while its continuous MediaCard
+            // animation stays paused. Only then is a global Compose idle wait safe.
+            composeTestRule.mainClock.advanceTimeBy(700L)
+            Shadows.shadowOf(Looper.getMainLooper()).idleFor(1L, TimeUnit.MILLISECONDS)
+        } finally {
+            if (viewModel.currentRoute.value == CockpitRoute.SETTINGS) {
+                composeTestRule.mainClock.advanceTimeBy(700L)
+                Shadows.shadowOf(Looper.getMainLooper()).idleFor(1L, TimeUnit.MILLISECONDS)
+            }
+            composeTestRule.mainClock.autoAdvance = previousAutoAdvance
+        }
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("settings_search_input").assertIsDisplayed()
+    }
+
     @Test
     fun themePickerExposesExactlyFourSelectableThemesWithoutCustomOrRetiredChoices() {
         val viewModel = ViewModelProvider(composeTestRule.activity)[CockpitViewModel::class.java]
         val defaultSettings = LauncherSettings()
 
         try {
-            composeTestRule.runOnUiThread {
-                viewModel.dismissScreensaver()
-                viewModel.updateSettings { it.copy(language = AppLanguage.AR) }
-            }
-            composeTestRule.waitForIdle()
-            composeTestRule.onNodeWithTag("nav_settings").performClick()
+            val languageUpdate = viewModel.updateSettings { it.copy(language = AppLanguage.AR) }
             composeTestRule.waitUntil(timeoutMillis = 5_000L) {
-                Shadows.shadowOf(Looper.getMainLooper()).idle()
-                viewModel.currentRoute.value == CockpitRoute.SETTINGS &&
-                    composeTestRule.onAllNodesWithTag("settings_search_input").fetchSemanticsNodes().isNotEmpty()
+                Shadows.shadowOf(Looper.getMainLooper()).idleFor(1L, TimeUnit.MILLISECONDS)
+                languageUpdate.isCompleted && viewModel.settings.value.language == AppLanguage.AR
             }
+            openSettingsRouteWithoutDashboardIdleWait(viewModel)
 
             composeTestRule.onNodeWithTag("settings_cat_0").performScrollTo().performClick()
             // Display sections are collapsed by default; expand the palette section before
@@ -107,14 +135,7 @@ class SettingsThemeIntegrationTest {
         val defaultSettings = LauncherSettings()
 
         try {
-            composeTestRule.runOnUiThread { viewModel.dismissScreensaver() }
-            composeTestRule.waitForIdle()
-            composeTestRule.onNodeWithTag("nav_settings").performClick()
-            composeTestRule.waitUntil(timeoutMillis = 5_000L) {
-                Shadows.shadowOf(Looper.getMainLooper()).idle()
-                viewModel.currentRoute.value == CockpitRoute.SETTINGS &&
-                    composeTestRule.onAllNodesWithTag("settings_search_input").fetchSemanticsNodes().isNotEmpty()
-            }
+            openSettingsRouteWithoutDashboardIdleWait(viewModel)
 
             palettes.forEach { palette ->
                 composeTestRule.runOnUiThread {

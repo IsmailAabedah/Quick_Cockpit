@@ -142,16 +142,44 @@ class RadioPresetNavigationPolicyTest {
     }
 
     @Test
-    fun steeringWheelRadioNavigationRequiresTheEventAndCurrentSourceToAgree() {
+    fun steeringWheelRadioNavigationAcceptsResolvedRadioWhenLogicSourceIsUnresolved() {
+        // The coordinator can resolve RADIO from the live tuner state even while Logic reports
+        // NONE/UNKNOWN. These are valid radio-button events, not stale source changes.
+        assertTrue(
+            RadioPresetNavigationPolicy.isCurrentRadioSteeringEvent(
+                eventSourceId = MediaSourceType.NONE.logicSourceId,
+                currentLogicSourceId = MediaSourceType.NONE.logicSourceId,
+                activeSource = MediaSourceType.RADIO
+            )
+        )
         assertTrue(
             RadioPresetNavigationPolicy.isCurrentRadioSteeringEvent(
                 eventSourceId = MediaSourceType.RADIO.logicSourceId,
-                currentLogicSourceId = MediaSourceType.RADIO.logicSourceId,
+                currentLogicSourceId = MediaSourceType.NONE.logicSourceId,
+                activeSource = MediaSourceType.RADIO
+            )
+        )
+        assertTrue(
+            RadioPresetNavigationPolicy.isCurrentRadioSteeringEvent(
+                eventSourceId = MediaSourceType.UNKNOWN.logicSourceId,
+                currentLogicSourceId = MediaSourceType.UNKNOWN.logicSourceId,
+                activeSource = MediaSourceType.RADIO
+            )
+        )
+    }
+
+    @Test
+    fun steeringWheelRadioNavigationRejectsPositivelyIdentifiedOtherSources() {
+        // A delayed USB event must not operate the currently resolved Radio source.
+        assertFalse(
+            RadioPresetNavigationPolicy.isCurrentRadioSteeringEvent(
+                eventSourceId = MediaSourceType.USB_MUSIC.logicSourceId,
+                currentLogicSourceId = MediaSourceType.NONE.logicSourceId,
                 activeSource = MediaSourceType.RADIO
             )
         )
 
-        // A delayed Radio event must not move the currently active USB source.
+        // Nor may an old Radio event operate a source that Logic now identifies as USB.
         assertFalse(
             RadioPresetNavigationPolicy.isCurrentRadioSteeringEvent(
                 eventSourceId = MediaSourceType.RADIO.logicSourceId,
@@ -160,21 +188,11 @@ class RadioPresetNavigationPolicyTest {
             )
         )
 
-        // A delayed event from another source must not seek the currently active Radio source.
-        assertFalse(
-            RadioPresetNavigationPolicy.isCurrentRadioSteeringEvent(
-                eventSourceId = MediaSourceType.USB_MUSIC.logicSourceId,
-                currentLogicSourceId = MediaSourceType.RADIO.logicSourceId,
-                activeSource = MediaSourceType.RADIO
-            )
-        )
-
-        // A sticky/optimistic Radio label is insufficient when Logic has already left Radio.
         assertFalse(
             RadioPresetNavigationPolicy.isCurrentRadioSteeringEvent(
                 eventSourceId = MediaSourceType.RADIO.logicSourceId,
-                currentLogicSourceId = MediaSourceType.NONE.logicSourceId,
-                activeSource = MediaSourceType.RADIO
+                currentLogicSourceId = MediaSourceType.RADIO.logicSourceId,
+                activeSource = MediaSourceType.BLUETOOTH_MUSIC
             )
         )
     }

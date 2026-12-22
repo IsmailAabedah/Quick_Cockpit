@@ -214,12 +214,13 @@ class CockpitTwelveFixesTest {
                 enabled = true,
                 hasWindowFocus = false,
                 inReverse = true,
+                reverseStateKnown = true,
                 inActiveCall = false
             )
             assertFalse(FloatingReturnController.state.value.shouldBeVisible)
 
             // Exit reverse gear -> grace window must keep floating button hidden immediately
-            FloatingReturnController.update(inReverse = false)
+            FloatingReturnController.update(inReverse = false, reverseStateKnown = true)
             assertTrue(FloatingReturnController.state.value.reverseExitGraceActive)
             assertFalse(FloatingReturnController.state.value.shouldBeVisible)
 

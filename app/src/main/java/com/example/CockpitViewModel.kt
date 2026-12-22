@@ -270,7 +270,7 @@ class CockpitViewModel(application: Application) : AndroidViewModel(application)
                 app.vehicleCoordinator.updateSettings(s)
                 app.vehicleCoordinator.updateConnectivity(c)
                 app.tripRepository.onVehicleUpdate(v, c, s)
-                syncFloatingReturnVisibility(s, v.isInReverse, m.btCallPhase)
+                syncFloatingReturnVisibility(s, v.isInReverse, v.reverseState.isLive, m.btCallPhase)
 
 
                 val lockSig = Triple(s.preventAutoBrightnessDim, s.lockedBrightnessLevel, v.isIlluminationOn)
@@ -520,27 +520,50 @@ class CockpitViewModel(application: Application) : AndroidViewModel(application)
     }
 
     fun setLauncherForeground(foreground: Boolean) {
+        val previousForeground = _isLauncherForeground.value
         _isLauncherForeground.value = foreground
+        if (previousForeground != foreground) {
+            app.diagnostics.log(
+                "FloatingReturnForeground",
+                "INFO",
+                "MainActivity lifecycle foreground=$foreground"
+            )
+        }
         FloatingReturnController.reportLauncherLifecycleForeground(foreground)
         if (foreground) {
+            CockpitAccessibilityService.resetFloatingReturnWindowTracking()
             lastTouchMs = System.currentTimeMillis()
         }
+        val vehicle = vehicleState.value
         syncFloatingReturnVisibility(
             settings = settings.value,
-            inReverse = vehicleState.value.isInReverse,
+            inReverse = vehicle.isInReverse,
+            reverseStateKnown = vehicle.reverseState.isLive,
             callPhase = mediaState.value.btCallPhase
         )
     }
 
     fun setLauncherWindowFocused(hasFocus: Boolean) {
+        val previousFocus = _isWindowFocused.value
         _isWindowFocused.value = hasFocus
+        if (previousFocus != hasFocus) {
+            app.diagnostics.log(
+                "FloatingReturnForeground",
+                "INFO",
+                "MainActivity window focus=$hasFocus"
+            )
+        }
         if (hasFocus) {
+            FloatingReturnController.reportLauncherWindowFocus(true)
+            CockpitAccessibilityService.resetFloatingReturnWindowTracking()
             lastTouchMs = System.currentTimeMillis()
             syncBrightnessLock(settings.value)
         }
+        val vehicle = vehicleState.value
         syncFloatingReturnVisibility(
             settings = settings.value,
-            inReverse = vehicleState.value.isInReverse,
+            inReverse = vehicle.isInReverse,
+            reverseStateKnown = vehicle.reverseState.isLive,
             callPhase = mediaState.value.btCallPhase
         )
     }
@@ -2240,6 +2263,7 @@ class CockpitViewModel(application: Application) : AndroidViewModel(application)
             syncFloatingReturnVisibility(
                 settings = settings.value.copy(floatingReturnEnabled = enabled),
                 inReverse = vehicleState.value.isInReverse,
+                reverseStateKnown = vehicleState.value.reverseState.isLive,
                 callPhase = mediaState.value.btCallPhase
             )
             if (!enabled || floatingReturnServiceStarted) {
@@ -2268,6 +2292,7 @@ class CockpitViewModel(application: Application) : AndroidViewModel(application)
     private fun syncFloatingReturnVisibility(
         settings: LauncherSettings,
         inReverse: Boolean,
+        reverseStateKnown: Boolean,
         callPhase: BtCallPhase
     ) {
         val inCall = callPhase == BtCallPhase.OUTGOING_OR_ACTIVE
@@ -2275,11 +2300,14 @@ class CockpitViewModel(application: Application) : AndroidViewModel(application)
             enabled = settings.floatingReturnEnabled,
             hasWindowFocus = _isWindowFocused.value,
             inReverse = inReverse,
+            reverseStateKnown = reverseStateKnown,
             inActiveCall = inCall
         )
+        val serviceRunning = FloatingReturnService.isRunning
+        floatingReturnServiceStarted = serviceRunning
         val shouldRunService = settings.floatingReturnEnabled && app.connectivityRepository.canDrawOverlays()
         if (!shouldRunService) {
-            if (floatingReturnServiceStarted) {
+            if (floatingReturnServiceStarted || serviceRunning) {
                 app.stopService(Intent(app, FloatingReturnService::class.java))
                 floatingReturnServiceStarted = false
             }

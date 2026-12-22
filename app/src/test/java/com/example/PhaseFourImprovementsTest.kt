@@ -63,6 +63,7 @@ class PhaseFourImprovementsTest {
             launcherForeground = false,
             hasWindowFocus = false,
             inReverse = false,
+            reverseStateKnown = true,
             inActiveCall = false
         )
         assertTrue(LauncherSettings().floatingReturnEnabled)
@@ -78,6 +79,7 @@ class PhaseFourImprovementsTest {
             enabled = true,
             hasWindowFocus = true,
             inReverse = false,
+            reverseStateKnown = true,
             inActiveCall = false
         )
         assertFalse(FloatingReturnController.state.value.shouldBeVisible)

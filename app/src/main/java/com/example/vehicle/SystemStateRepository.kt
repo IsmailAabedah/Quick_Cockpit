@@ -76,7 +76,8 @@ class SystemStateRepository(
         val headlampState: Boolean? = null,
         val service2Bound: Boolean = false,
         val btConnectedService1: Boolean? = null,
-        val btConnectedService2: Boolean? = null
+        val btConnectedService2: Boolean? = null,
+        val inReverseUpdatedAtMs: Long = 0L
     )
 
     private val _state = MutableStateFlow(BrokerState())
@@ -176,7 +177,10 @@ class SystemStateRepository(
                     data.enforceInterface(CB_1)
                     val v = data.readInt() != 0
                     reply?.writeNoException()
-                    _state.value = _state.value.copy(inReverse = v)
+                    _state.value = _state.value.copy(
+                        inReverse = v,
+                        inReverseUpdatedAtMs = System.currentTimeMillis()
+                    )
                     true
                 }
                 8 -> { // notifyPowerState(boolean)
@@ -204,7 +208,11 @@ class SystemStateRepository(
         override fun onServiceDisconnected(name: ComponentName?) {
             binder1 = null
             clearServiceBluetoothConnection(service = 1)
-            _state.value = _state.value.copy(bound = false)
+            _state.value = _state.value.copy(
+                bound = false,
+                inReverse = null,
+                inReverseUpdatedAtMs = 0L
+            )
             // Refresh the secondary getter rather than trusting its old snapshot after the
             // primary broker disconnects.
             binder2?.let { secondary ->
@@ -281,6 +289,12 @@ class SystemStateRepository(
         }
         binder1 = null
         binder2 = null
+        _state.value = _state.value.copy(
+            bound = false,
+            service2Bound = false,
+            inReverse = null,
+            inReverseUpdatedAtMs = 0L
+        )
         synchronized(bluetoothLock) {
             service1BluetoothConnected = null
             service1BluetoothUpdatedAtMs = 0L

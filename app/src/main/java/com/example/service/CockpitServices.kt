@@ -60,6 +60,7 @@ class BootCompletedReceiver : BroadcastReceiver() {
 
 class CockpitAccessibilityService : AccessibilityService() {
     private val floatingReturnWindowTracker = FloatingReturnExternalWindowTracker()
+    private var lastLoggedWindowEvent: String? = null
 
     companion object {
         @Volatile
@@ -98,6 +99,10 @@ class CockpitAccessibilityService : AccessibilityService() {
             instance?.triggerBack() == true
         }.getOrDefault(false)
 
+        fun resetFloatingReturnWindowTracking() {
+            instance?.floatingReturnWindowTracker?.reset()
+        }
+
         private fun clearConnection(service: CockpitAccessibilityService) {
             if (instance === service) {
                 instance = null
@@ -120,24 +125,36 @@ class CockpitAccessibilityService : AccessibilityService() {
         if (event?.eventType != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) return
 
         val observedPackage = event.packageName?.toString()?.takeIf { it.isNotBlank() }
-        if (observedPackage != null) {
+        val eventSignature = observedPackage?.let { "$it:${event.className}:${event.windowId}" }
+        if (eventSignature != null && eventSignature != lastLoggedWindowEvent) {
+            lastLoggedWindowEvent = eventSignature
+            (application as? QuickCockpitApplication)?.diagnostics?.log(
+                "FloatingReturnForeground",
+                "INFO",
+                "Window package=$observedPackage class=${event.className} windowId=${event.windowId}"
+            )
+        }
+        // Same-package events can come from our non-focusable overlay or another app-owned
+        // window. Only MainActivity lifecycle/focus callbacks may confirm launcher foreground.
+        // Keep those events out of both the foreground arbiter and external-window tracker.
+        if (observedPackage != null && observedPackage != packageName) {
             FloatingReturnController.reportObservedWindowPackage(
                 packageName = observedPackage,
                 launcherPackageName = packageName
             )
-        }
-        if (observedPackage != null &&
-            floatingReturnWindowTracker.shouldRestoreAfterReturn(
-                currentPackageName = observedPackage,
-                launcherPackageName = packageName
-            ) &&
-            FloatingReturnController.state.value.shouldBeVisible
-        ) {
-            // Factory call windows can interrupt the overlay input channel without updating
-            // the broker's Bluetooth call phase (notably for some incoming-call paths).
-            sendBroadcast(
-                Intent(FloatingReturnService.ACTION_RESTORE_TOUCH_WINDOW).setPackage(packageName)
-            )
+            if (
+                floatingReturnWindowTracker.shouldRestoreAfterReturn(
+                    currentPackageName = observedPackage,
+                    launcherPackageName = packageName
+                ) &&
+                FloatingReturnController.state.value.shouldBeVisible
+            ) {
+                // Factory/camera windows can interrupt the overlay input channel without
+                // updating the broker's Bluetooth call phase.
+                sendBroadcast(
+                    Intent(FloatingReturnService.ACTION_RESTORE_TOUCH_WINDOW).setPackage(packageName)
+                )
+            }
         }
 
         if (observedPackage != UsbMediaRepository.SERVICE_PKG) return
@@ -220,7 +237,8 @@ class CockpitNotificationListenerService : NotificationListenerService() {
  *
  * Activity.onStop() and an external package event are background candidates, not an instruction
  * to expose the overlay immediately. A single stabilization deadline filters brief OEM/window
- * transitions. A launcher package event or a lifecycle start/resume cancels it immediately.
+ * transitions. Only the owning Activity lifecycle/focus callbacks can confirm foreground; a
+ * same-package accessibility event may belong to our non-focusable overlay or another window.
  */
 internal class FloatingReturnForegroundArbiter(
     private val handler: Handler,
@@ -259,10 +277,16 @@ internal class FloatingReturnForegroundArbiter(
     fun reportWindowPackage(packageName: String?, launcherPackageName: String) {
         val observedPackage = packageName?.trim()?.takeIf { it.isNotEmpty() } ?: return
         when {
-            observedPackage == launcherPackageName -> confirmForeground(true)
+            // Package identity is not Activity identity. Our overlay also reports this package.
+            observedPackage == launcherPackageName -> Unit
             observedPackage == "android" || observedPackage == "com.android.systemui" -> Unit
             else -> reportLifecycleForeground(false)
         }
+    }
+
+    /** Losing focus is common for dialogs/system UI; only a true focus regain confirms foreground. */
+    fun reportWindowFocus(hasFocus: Boolean) {
+        if (hasFocus) confirmForeground(true)
     }
 
     fun reset() {
@@ -296,6 +320,11 @@ internal class FloatingReturnForegroundArbiter(
 internal class FloatingReturnExternalWindowTracker {
     private var lastObservedPackage: String? = null
     private var pendingReturnPackage: String? = null
+
+    fun reset() {
+        lastObservedPackage = null
+        pendingReturnPackage = null
+    }
 
     fun shouldRestoreAfterReturn(currentPackageName: String, launcherPackageName: String): Boolean {
         val current = currentPackageName.trim().takeIf { it.isNotEmpty() } ?: return false
@@ -349,13 +378,15 @@ data class FloatingReturnPolicyState(
     val launcherForeground: Boolean = true,
     val hasWindowFocus: Boolean = true,
     val inReverse: Boolean = false,
+    val reverseStateKnown: Boolean = false,
     val inActiveCall: Boolean = false,
     val reverseExitGraceActive: Boolean = false
 ) {
     // Window focus can be taken by transient system UI (for example, the volume panel).
     // It must not control visibility once the launcher has actually moved to the background.
     val shouldBeVisible: Boolean
-        get() = enabled && !launcherForeground && !inReverse && !inActiveCall && !reverseExitGraceActive
+        get() = enabled && !launcherForeground && reverseStateKnown &&
+            !inReverse && !inActiveCall && !reverseExitGraceActive
 }
 
 object FloatingReturnController {
@@ -381,7 +412,12 @@ object FloatingReturnController {
         foregroundArbiter.reportLifecycleForeground(foreground)
     }
 
-    /** Window packages provide independent evidence; system chrome is intentionally ignored. */
+    /** A real Activity window-focus regain is positive foreground evidence; focus loss is not. */
+    fun reportLauncherWindowFocus(hasFocus: Boolean) {
+        foregroundArbiter.reportWindowFocus(hasFocus)
+    }
+
+    /** External packages are background evidence; same-package events are deliberately ignored. */
     fun reportObservedWindowPackage(packageName: String, launcherPackageName: String) {
         foregroundArbiter.reportWindowPackage(packageName, launcherPackageName)
     }
@@ -390,16 +426,21 @@ object FloatingReturnController {
         enabled: Boolean? = null,
         hasWindowFocus: Boolean? = null,
         inReverse: Boolean? = null,
+        reverseStateKnown: Boolean? = null,
         inActiveCall: Boolean? = null
     ) {
-        val prevReverse = _state.value.inReverse
-        val nextReverse = inReverse ?: prevReverse
-        var graceActive = _state.value.reverseExitGraceActive
+        val current = _state.value
+        val reverseKnown = reverseStateKnown ?: current.reverseStateKnown
+        // Unknown telemetry is not equivalent to "not reversing". Preserve a prior positive
+        // reverse state until a fresh, valid non-reverse observation arrives.
+        val nextReverse = if (reverseKnown) inReverse ?: current.inReverse else current.inReverse
+        val prevReverse = current.inReverse
+        var graceActive = current.reverseExitGraceActive
 
-        if (nextReverse) {
+        if (reverseKnown && nextReverse) {
             reverseExitGraceJob?.cancel()
             graceActive = false
-        } else if (prevReverse && !nextReverse) {
+        } else if (reverseKnown && prevReverse && !nextReverse) {
             graceActive = true
             reverseExitGraceJob?.cancel()
             val delayMs = reverseExitGraceMs
@@ -416,6 +457,7 @@ object FloatingReturnController {
                 enabled = enabled ?: cur.enabled,
                 hasWindowFocus = hasWindowFocus ?: cur.hasWindowFocus,
                 inReverse = nextReverse,
+                reverseStateKnown = reverseKnown,
                 inActiveCall = inActiveCall ?: cur.inActiveCall,
                 reverseExitGraceActive = if (nextReverse) false else graceActive
             )
@@ -645,12 +687,19 @@ internal object FloatingReturnPositionStore {
 class FloatingReturnService : Service() {
     companion object {
         private const val TOUCH_RECOVERY_DEBOUNCE_MS = 180L
+        @Volatile
+        var isRunning: Boolean = false
+            private set
         const val ACTION_RESTORE_TOUCH_WINDOW =
             "com.aistudio.quickcockpit.action.RESTORE_FLOATING_RETURN_TOUCH_WINDOW"
     }
 
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private var overlayRecoveryJob: Job? = null
+    private var initialAttachRetryJob: Job? = null
+    private var windowRecoveryJob: Job? = null
+    private var intentionalWindowDetach = false
+    private var serviceDestroying = false
     private var restoreReceiverRegistered = false
     private var buttonBackgroundFill: GradientDrawable? = null
     private var displayWidthPx: Int = 0
@@ -680,6 +729,7 @@ class FloatingReturnService : Service() {
     @SuppressLint("ClickableViewAccessibility")
     override fun onCreate() {
         super.onCreate()
+        isRunning = true
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && !Settings.canDrawOverlays(this)) {
             stopSelf()
             return
@@ -880,16 +930,66 @@ class FloatingReturnService : Service() {
             )
         }
 
-        try {
-            windowManager?.addView(img, params)
-            buttonView = img
-            observeController()
-        } catch (_: Throwable) {
-            if (restoreReceiverRegistered) {
-                runCatching { unregisterReceiver(restoreTouchWindowReceiver) }
-                restoreReceiverRegistered = false
+        img.addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
+            override fun onViewAttachedToWindow(view: View) = Unit
+
+            override fun onViewDetachedFromWindow(view: View) {
+                if (view === buttonView && !intentionalWindowDetach && !serviceDestroying) {
+                    scheduleWindowRecovery(img)
+                }
             }
-            stopSelf()
+        })
+        buttonView = img
+        try {
+            requireNotNull(windowManager) { "WindowManager service is unavailable" }.addView(img, params)
+            observeController()
+        } catch (failure: Throwable) {
+            (application as? QuickCockpitApplication)?.diagnostics?.log(
+                "FloatingReturnService",
+                "WARN",
+                "Initial floating window attach failed: ${failure.message}"
+            )
+            // Keep the service alive and retry the same initial window. The current visibility
+            // policy is applied after attachment, so an initially hidden button remains hidden.
+            scheduleInitialWindowAttachRetry(img)
+            observeController()
+        }
+    }
+
+    private fun scheduleInitialWindowAttachRetry(view: ImageView) {
+        initialAttachRetryJob?.cancel()
+        initialAttachRetryJob = serviceScope.launch {
+            repeat(3) { attempt ->
+                delay(250L * (attempt + 1))
+                if (serviceDestroying || view !== buttonView) return@launch
+                if (view.isAttachedToWindow) return@launch
+                val manager = windowManager ?: return@launch
+                val params = layoutParams ?: return@launch
+                val result = runCatching {
+                    manager.addView(view, params)
+                    view.visibility = if (FloatingReturnController.state.value.shouldBeVisible) {
+                        View.VISIBLE
+                    } else {
+                        View.GONE
+                    }
+                }
+                if (result.isSuccess) {
+                    initialAttachRetryJob = null
+                    (application as? QuickCockpitApplication)?.diagnostics?.log(
+                        "FloatingReturnService",
+                        "INFO",
+                        "Initial floating window attached on retry ${attempt + 1}"
+                    )
+                    return@launch
+                }
+                if (attempt == 2) {
+                    (application as? QuickCockpitApplication)?.diagnostics?.log(
+                        "FloatingReturnService",
+                        "ERROR",
+                        "Initial floating window attach retries exhausted: ${result.exceptionOrNull()?.message}"
+                    )
+                }
+            }
         }
     }
 
@@ -996,7 +1096,14 @@ class FloatingReturnService : Service() {
                     return@collect
                 }
                 if (!nextState.shouldBeVisible) {
-                    // Confirmed launcher foreground and safety suppressions hide the overlay at once.
+                    // Cancel retries immediately when any visibility/safety gate closes.
+                    windowRecoveryJob?.cancel()
+                    windowRecoveryJob = null
+                    (application as? QuickCockpitApplication)?.diagnostics?.log(
+                        "FloatingReturnService",
+                        "INFO",
+                        "Overlay hidden: enabled=${nextState.enabled}, foreground=${nextState.launcherForeground}, reverseKnown=${nextState.reverseStateKnown}, reverse=${nextState.inReverse}, call=${nextState.inActiveCall}, reverseGrace=${nextState.reverseExitGraceActive}"
+                    )
                     buttonView?.let { view ->
                         val wasDragging = gestureTracker?.isDragging == true
                         if (wasDragging) layoutParams?.let(::persistButtonPosition)
@@ -1010,7 +1117,7 @@ class FloatingReturnService : Service() {
                     )
                     // Foreground stabilization is owned by FloatingReturnController; do not
                     // introduce a second asymmetric delay when making the button visible.
-                    if (shouldRefreshWindow) refreshTouchWindow()
+                    if (shouldRefreshWindow || buttonView?.isAttachedToWindow != true) refreshTouchWindow()
                     buttonView?.visibility = View.VISIBLE
                 }
                 previousState = nextState
@@ -1040,15 +1147,22 @@ class FloatingReturnService : Service() {
         val view = buttonView ?: return
         val manager = windowManager ?: return
         val params = layoutParams ?: return
-        if (!FloatingReturnController.state.value.shouldBeVisible) return
+        if (!FloatingReturnController.state.value.shouldBeVisible || serviceDestroying) return
 
+        initialAttachRetryJob?.cancel()
+        initialAttachRetryJob = null
         cancelTouchGesture(view)
+        var restored = false
+        intentionalWindowDetach = true
         try {
             if (view.isAttachedToWindow) manager.removeViewImmediate(view)
             manager.addView(view, params)
             view.visibility = View.VISIBLE
+            restored = true
+            windowRecoveryJob?.cancel()
+            windowRecoveryJob = null
         } catch (failure: Throwable) {
-            val recovered = runCatching {
+            val fallback = runCatching {
                 if (view.isAttachedToWindow) {
                     manager.updateViewLayout(view, params)
                 } else {
@@ -1056,12 +1170,71 @@ class FloatingReturnService : Service() {
                 }
                 view.visibility = View.VISIBLE
             }
-            if (recovered.isFailure) {
+            restored = fallback.isSuccess
+            if (!restored) {
                 (application as? QuickCockpitApplication)?.diagnostics?.log(
                     "FloatingReturnService",
                     "WARN",
-                    "Unable to restore floating button touch window: ${failure.message}"
+                    "Unable to restore floating button touch window: ${failure.message}; fallback=${fallback.exceptionOrNull()?.message}"
                 )
+            }
+        } finally {
+            intentionalWindowDetach = false
+        }
+        if (!restored && FloatingReturnController.state.value.shouldBeVisible) {
+            scheduleWindowRecovery(view)
+        }
+    }
+
+    /**
+     * Vendor camera/call surfaces may remove the overlay window while the service and policy
+     * remain alive. Recover the same view with the same LayoutParams; never create a second view,
+     * and retry only a bounded number of times while the current policy still permits visibility.
+     */
+    private fun scheduleWindowRecovery(view: ImageView) {
+        if (intentionalWindowDetach || serviceDestroying ||
+            !FloatingReturnController.state.value.shouldBeVisible ||
+            view !== buttonView
+        ) return
+
+        if (windowRecoveryJob?.isActive == true) return
+        windowRecoveryJob = serviceScope.launch {
+            delay(TOUCH_RECOVERY_DEBOUNCE_MS)
+            val manager = windowManager ?: return@launch
+            val params = layoutParams ?: return@launch
+            repeat(3) { attempt ->
+                if (serviceDestroying || view !== buttonView ||
+                    !FloatingReturnController.state.value.shouldBeVisible
+                ) return@launch
+
+                // The OEM may detach the view, or leave it attached with a dead input channel.
+                // Rebuild the same window in either case; intentional detach is guarded below.
+                intentionalWindowDetach = true
+                val result = try {
+                    runCatching {
+                        if (view.isAttachedToWindow) manager.removeViewImmediate(view)
+                        manager.addView(view, params)
+                        view.visibility = View.VISIBLE
+                    }
+                } finally {
+                    intentionalWindowDetach = false
+                }
+                if (result.isSuccess) {
+                    (application as? QuickCockpitApplication)?.diagnostics?.log(
+                        "FloatingReturnService",
+                        "INFO",
+                        "Floating window input target restored (attempt ${attempt + 1})"
+                    )
+                    return@launch
+                }
+                if (attempt < 2) delay(250L * (attempt + 1))
+                else {
+                    (application as? QuickCockpitApplication)?.diagnostics?.log(
+                        "FloatingReturnService",
+                        "ERROR",
+                        "Floating window recovery exhausted: ${result.exceptionOrNull()?.message}"
+                    )
+                }
             }
         }
     }
@@ -1069,6 +1242,12 @@ class FloatingReturnService : Service() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int = START_NOT_STICKY
 
     override fun onDestroy() {
+        serviceDestroying = true
+        isRunning = false
+        initialAttachRetryJob?.cancel()
+        initialAttachRetryJob = null
+        windowRecoveryJob?.cancel()
+        windowRecoveryJob = null
         overlayRecoveryJob?.cancel()
         cancelPendingLongPress()
         gestureTracker?.cancel()
@@ -1077,6 +1256,7 @@ class FloatingReturnService : Service() {
             restoreReceiverRegistered = false
         }
         serviceScope.cancel()
+        intentionalWindowDetach = true
         try {
             buttonView?.let { windowManager?.removeView(it) }
         } catch (_: Throwable) {

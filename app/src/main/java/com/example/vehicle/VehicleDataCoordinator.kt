@@ -46,6 +46,7 @@ class VehicleDataCoordinator(
     private val evaluator = VehicleStateEvaluator()
     private val remoteKeyDetector = ExperimentalRemoteKeyDetector()
     private var loggedMissingSeatbelt = false
+    private var lastReverseDiagnosticFingerprint: String? = null
 
     private val _vehicleState = MutableStateFlow(VehicleState())
     val vehicleState: StateFlow<VehicleState> = _vehicleState.asStateFlow()
@@ -95,7 +96,16 @@ class VehicleDataCoordinator(
                         health = AdapterHealth.SIMULATED,
                         details = if (isEmulatorOrNonHeadUnit) "Emulator/non-ZhongHong environment" else "Developer simulation enabled"
                     )
-                    _vehicleState.value = simState.copy(providerMode = DataProviderMode.SIMULATION)
+                    val simulationReverse = SignalValue(
+                        value = simState.isInReverse,
+                        status = SignalStatus.LIVE,
+                        updatedAtMs = simState.gear.updatedAtMs.takeIf { it > 0L } ?: System.currentTimeMillis(),
+                        source = "SIMULATION"
+                    )
+                    _vehicleState.value = simState.copy(
+                        providerMode = DataProviderMode.SIMULATION,
+                        reverseState = simulationReverse
+                    )
                 } else {
                     simulationProvider.stop()
                     diagnostics.updateAdapter(
@@ -293,12 +303,39 @@ class VehicleDataCoordinator(
         }
         val tpms = tpmsCacheStore.mergeWithCache(rawTpms, tpmsFresh)
 
-        val settingsBackState = try {
-            Settings.System.getString(context.contentResolver, "back_state").equals("true", true)
-        } catch (_: Throwable) {
-            false
+        val settingsBackState = runCatching {
+            Settings.System.getString(context.contentResolver, "back_state")
+                ?.trim()
+                ?.let { raw ->
+                    when {
+                        raw.equals("true", ignoreCase = true) -> true
+                        raw.equals("false", ignoreCase = true) -> false
+                        else -> null
+                    }
+                }
+        }.getOrNull()
+        val reverseState = ReverseStatePolicy.evaluate(
+            nowMs = now,
+            canGear = f1218?.gear ?: GearPosition.UNKNOWN,
+            canUpdatedAtMs = t1218,
+            logicConnected = logic.connected,
+            logicInReverse = logic.inReverse,
+            logicUpdatedAtMs = logic.inReverseUpdatedAtMs,
+            brokerBound = broker.bound,
+            brokerInReverse = broker.inReverse,
+            brokerUpdatedAtMs = broker.inReverseUpdatedAtMs,
+            settingsBackState = settingsBackState
+        )
+        val isInReverse = reverseState.value == true
+        val reverseFingerprint = "${reverseState.status}:${reverseState.value}:${reverseState.source}"
+        if (reverseFingerprint != lastReverseDiagnosticFingerprint) {
+            lastReverseDiagnosticFingerprint = reverseFingerprint
+            diagnostics.log(
+                "VehicleDataCoordinator",
+                "INFO",
+                "Reverse state=${reverseState.value ?: "UNKNOWN"} status=${reverseState.status} source=${reverseState.source.ifBlank { "NONE" }} ageMs=${if (reverseState.updatedAtMs > 0L) now - reverseState.updatedAtMs else -1L}"
+            )
         }
-        val isInReverse = logic.inReverse ?: broker.inReverse ?: settingsBackState || (gear == GearPosition.R)
         val canIllumOn = lights.positionLamp || lights.lowBeam || lights.highBeam || (f564?.positionLampSwitch == true)
         val isIllum = (logic.illuminationOn == true) || canIllumOn || (broker.headlampState == true)
 
@@ -384,6 +421,7 @@ class VehicleDataCoordinator(
             tpms = tpms,
             ambientTempC = SignalValue(ambientC, if (ambientC != null) evaluator.evaluateFreshness(t695, now) else SignalStatus.UNAVAILABLE, t695, "CAN695"),
             isInReverse = isInReverse,
+            reverseState = reverseState,
             isIlluminationOn = isIllum,
             pepsCandidates = peps,
             remoteKeyLeftWarningActive = remoteKeyAlert,

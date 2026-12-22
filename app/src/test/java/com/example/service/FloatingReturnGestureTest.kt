@@ -21,6 +21,30 @@ import java.util.concurrent.TimeUnit
 class FloatingReturnGestureTest {
 
     @Test
+    fun unknownReverseStateKeepsTheOverlayHiddenAndCannotClearAConfirmedReverse() {
+        FloatingReturnController.reset()
+        FloatingReturnController.update(
+            enabled = true,
+            inReverse = false,
+            reverseStateKnown = false,
+            inActiveCall = false
+        )
+        FloatingReturnController.reportLauncherLifecycleForeground(false)
+        Shadows.shadowOf(Looper.getMainLooper()).idleFor(600L, TimeUnit.MILLISECONDS)
+        assertFalse(FloatingReturnController.state.value.shouldBeVisible)
+
+        FloatingReturnController.update(inReverse = true, reverseStateKnown = true)
+        FloatingReturnController.update(inReverse = false, reverseStateKnown = false)
+        assertTrue(FloatingReturnController.state.value.inReverse)
+        assertFalse(FloatingReturnController.state.value.shouldBeVisible)
+
+        FloatingReturnController.update(inReverse = false, reverseStateKnown = true)
+        assertTrue(FloatingReturnController.state.value.reverseExitGraceActive)
+        assertFalse(FloatingReturnController.state.value.shouldBeVisible)
+        FloatingReturnController.reset()
+    }
+
+    @Test
     fun quickTapCompletesAsBackTapOnly() {
         val tracker = FloatingReturnGestureTracker(touchSlopPx = 8f)
 
@@ -367,7 +391,7 @@ class FloatingReturnGestureTest {
     }
 
     @Test
-    fun launcherWindowEventCancelsPendingLifecycleBackgroundImmediately() {
+    fun samePackageWindowEventCannotCancelPendingBackgroundOrResurrectForeground() {
         var committedForeground = true
         val arbiter = FloatingReturnForegroundArbiter(
             handler = Handler(Looper.getMainLooper()),
@@ -379,8 +403,33 @@ class FloatingReturnGestureTest {
         arbiter.reportWindowPackage("com.quickcockpit", "com.quickcockpit")
 
         assertTrue(committedForeground)
-        assertTrue(arbiter.isForeground)
-        Shadows.shadowOf(Looper.getMainLooper()).idleFor(700L, TimeUnit.MILLISECONDS)
+        Shadows.shadowOf(Looper.getMainLooper()).idleFor(350L, TimeUnit.MILLISECONDS)
+        assertFalse(committedForeground)
+
+        // A delayed event from our own overlay must not undo the committed background state.
+        arbiter.reportWindowPackage("com.quickcockpit", "com.quickcockpit")
+        assertFalse(committedForeground)
+    }
+
+    @Test
+    fun windowFocusLossIsNotBackgroundEvidenceButFocusRegainConfirmsForeground() {
+        var committedForeground = true
+        val arbiter = FloatingReturnForegroundArbiter(
+            handler = Handler(Looper.getMainLooper()),
+            backgroundDebounceMs = 600L
+        ) { committedForeground = it }
+
+        arbiter.reportWindowFocus(false)
+        assertTrue(committedForeground)
+
+        arbiter.reportLifecycleForeground(false)
+        Shadows.shadowOf(Looper.getMainLooper()).idleFor(600L, TimeUnit.MILLISECONDS)
+        assertFalse(committedForeground)
+
+        arbiter.reportWindowFocus(false)
+        assertFalse(committedForeground)
+
+        arbiter.reportWindowFocus(true)
         assertTrue(committedForeground)
     }
 
@@ -398,6 +447,17 @@ class FloatingReturnGestureTest {
 
         Shadows.shadowOf(Looper.getMainLooper()).idleFor(1L, TimeUnit.MILLISECONDS)
         assertFalse(committedForeground)
+    }
+
+    @Test
+    fun launcherLifecycleResetClearsAnInterruptedExternalReturnSequence() {
+        val tracker = FloatingReturnExternalWindowTracker()
+
+        assertFalse(tracker.shouldRestoreAfterReturn("com.maps", "com.quickcockpit"))
+        assertFalse(tracker.shouldRestoreAfterReturn("com.factory", "com.quickcockpit"))
+        tracker.reset()
+
+        assertFalse(tracker.shouldRestoreAfterReturn("com.maps", "com.quickcockpit"))
     }
 
     @Test
@@ -456,6 +516,7 @@ class FloatingReturnGestureTest {
         val duringCall = FloatingReturnPolicyState(
             enabled = true,
             launcherForeground = false,
+            reverseStateKnown = true,
             inActiveCall = true
         )
         val afterCall = duringCall.copy(inActiveCall = false)

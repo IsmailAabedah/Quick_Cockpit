@@ -49,7 +49,8 @@ class LogicRepository(
         val sourceId: Int = 4096,
         val previousSourceId: Int = 4096,
         val thirdSourceId: Int = 4096,
-        val focusState: Int = 0
+        val focusState: Int = 0,
+        val inReverseUpdatedAtMs: Long = 0L
     )
 
     data class LogicMediaButtonEvent(val keyCode: Int, val sourceId: Int, val timestampMs: Long)
@@ -95,7 +96,11 @@ class LogicRepository(
         diagnostics.log("LogicRepository", "WARN", "_logic_service binder died")
         logicBinder = null
         registeredDomains = false
-        _state.value = _state.value.copy(connected = false)
+        _state.value = _state.value.copy(
+            connected = false,
+            inReverse = null,
+            inReverseUpdatedAtMs = 0L
+        )
         scheduleReconnect()
     }
 
@@ -118,6 +123,11 @@ class LogicRepository(
         }
         logicBinder = null
         registeredDomains = false
+        _state.value = _state.value.copy(
+            connected = false,
+            inReverse = null,
+            inReverseUpdatedAtMs = 0L
+        )
     }
 
     fun setSourceId(sourceId: Int) {
@@ -157,7 +167,12 @@ class LogicRepository(
             val focus = getValue("getFocusState", "").toIntOrNull() ?: _state.value.focusState
             val acc = getValue("isAccOn", "").toBooleanStrictOrNull()
             val pwr = getValue("isPowerOn", "").toBooleanStrictOrNull()
-            val rev = getValue("isInBackState", "").toBooleanStrictOrNull()
+            val reverseRaw = getValue("isInBackState", "").trim()
+            val rev = when {
+                reverseRaw.equals("true", ignoreCase = true) -> true
+                reverseRaw.equals("false", ignoreCase = true) -> false
+                else -> null
+            }
             val ill = getValue("isIllon", "").toBooleanStrictOrNull()
             val aux = getValue("isAuxState", "").toBooleanStrictOrNull()
 
@@ -169,6 +184,7 @@ class LogicRepository(
                 accOn = acc ?: _state.value.accOn,
                 powerOn = pwr ?: _state.value.powerOn,
                 inReverse = rev ?: _state.value.inReverse,
+                inReverseUpdatedAtMs = if (rev != null) System.currentTimeMillis() else _state.value.inReverseUpdatedAtMs,
                 illuminationOn = ill ?: _state.value.illuminationOn,
                 auxActive = aux ?: _state.value.auxActive
             )
@@ -287,7 +303,19 @@ class LogicRepository(
         when (event) {
             "onAccStateChanged" -> _state.value = cur.copy(accOn = value.equals("true", true))
             "onPowerStateChanged" -> _state.value = cur.copy(powerOn = value.equals("true", true))
-            "onBackStateChanged" -> _state.value = cur.copy(inReverse = value.equals("true", true))
+            "onBackStateChanged" -> {
+                val reverse = when {
+                    value.trim().equals("true", ignoreCase = true) -> true
+                    value.trim().equals("false", ignoreCase = true) -> false
+                    else -> null
+                }
+                if (reverse != null) {
+                    _state.value = cur.copy(
+                        inReverse = reverse,
+                        inReverseUpdatedAtMs = System.currentTimeMillis()
+                    )
+                }
+            }
             "onIllStateChanged" -> _state.value = cur.copy(illuminationOn = value.equals("true", true))
             "onAuxStateChanged" -> _state.value = cur.copy(auxActive = value.equals("true", true))
             "onSourceChanged" -> {

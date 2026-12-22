@@ -192,5 +192,6 @@ data class VehicleState(
     val isIlluminationOn: Boolean = false,
     val pepsCandidates: PepsCandidateSnapshot = PepsCandidateSnapshot(),
     val remoteKeyLeftWarningActive: Boolean = false,
-    val lastCanUpdateMs: Long = 0L
+    val lastCanUpdateMs: Long = 0L,
+    val reverseState: SignalValue<Boolean> = SignalValue(status = SignalStatus.UNKNOWN)
 )

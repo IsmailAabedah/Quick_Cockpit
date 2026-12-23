@@ -733,6 +733,10 @@ private fun NavigationPlaceNameDialog(
             Column(
                 modifier = Modifier.fillMaxWidth()
                     .heightIn(max = dialogMaxHeight)
+                    // Keep the editor's viewport tied to the resized modal bounds while the IME opens.
+                    // This matches the stable Phone favorite form and prevents the scroll container
+                    // from collapsing to its content height during the focused-field resize.
+                    .fillMaxHeight()
                     .verticalScroll(formScrollState)
                     .padding(if (tightViewport) 10.dp else 20.dp),
                 verticalArrangement = Arrangement.spacedBy(if (tightViewport) 7.dp else 10.dp)

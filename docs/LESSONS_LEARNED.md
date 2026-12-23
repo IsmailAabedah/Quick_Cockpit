@@ -2,6 +2,17 @@
 
 This file records verified implementation lessons that should shape future maintenance and data-lifecycle work.
 
+## 2026-12-23 — Serialize USB playback navigation and resolve tracks by verified identity
+
+- The ZhongHong USB AIDL surface used by this app exposes transport operations (NEXT/PREVIOUS/PLAY/PAUSE) and metadata reads, but no verified direct play-by-provider-row/path transaction. Do not fabricate an AIDL command or claim a provider row is directly playable.
+- Never persist a folder's visible row indexes as transport state. A provider refresh/reorder makes those indexes stale, and a USB folder selection must not survive disposal of the USB browser and silently constrain the Dashboard. Store the selected folder path, derive membership against the current library snapshot, and clear the scope when the USB browser leaves composition or the media source changes.
+- The ContentProvider query currently does not establish an order contract shared with UsbMusicService. Treat provider order as a display list and, at most, a direction hint. For multi-step navigation, use the requested NEXT/PREV direction and verify each resulting live AIDL metadata snapshot before issuing another command; never choose the shorter global-list direction for a folder-scoped NEXT/PREV.
+- Resolve a tapped row against the latest provider snapshot by stable file path, not by the stale UI index. Map live playback metadata to a library row using title/name/path plus available artist/album fields. When multiple rows remain indistinguishable, return an explicit ambiguous result rather than selecting the first candidate.
+- Serialize USB transport commands, player snapshot reads, library refreshes and multi-step selection behind one repository mutex. Re-query metadata between steps and stop on a transaction failure, unchanged/unconfirmed metadata, a full playlist cycle, or a bounded safety limit.
+- The app must not report a track selection as complete merely because it sent a series of Binder commands. Confirm the requested track from the service's returned metadata. If the vendor service does not expose sufficient metadata to distinguish duplicate files, fail safely and record that direct selection is unsupported for that ambiguous pair.
+- Regression coverage should include repeated titles with different artists/albums, indistinguishable duplicates, stale row indexes after provider reorder, missing/deleted target paths, normalized folder paths and empty/normalized playback metadata keys. A green JVM/Robolectric suite still does not prove the vendor service's queue order, timing, or Binder behavior on the physical Android 7.1.2 head unit.
+
+
 ## 2026-12-16 — Maintenance ledger consistency
 
 - A completed maintenance operation belongs in `maintenance_history`; the schedule row's last-service date and odometer are derived snapshot fields, not a second independently editable record.

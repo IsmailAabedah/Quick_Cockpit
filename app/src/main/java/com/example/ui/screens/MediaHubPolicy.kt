@@ -1,6 +1,7 @@
 package com.example.ui.screens
 
 import com.example.model.GearPosition
+import com.example.media.resolveUsbTrackFolderPath
 import com.example.model.MediaSourceType
 import com.example.model.VehicleState
 
@@ -46,15 +47,6 @@ internal data class IndexedUsbTrack(
     val index: Int,
     val track: com.example.model.UsbTrackItem
 )
-
-internal fun resolveUsbTrackFolderPath(track: com.example.model.UsbTrackItem): String {
-    val providerFolder = track.parentPath.trim().replace('\\', '/').trimEnd('/')
-    if (providerFolder.isNotBlank()) return providerFolder
-
-    val filePath = track.path.trim().replace('\\', '/').trimEnd('/')
-    val separator = filePath.lastIndexOf('/')
-    return if (separator > 0) filePath.substring(0, separator) else ""
-}
 
 internal fun buildUsbFolderOptions(
     tracks: List<com.example.model.UsbTrackItem>

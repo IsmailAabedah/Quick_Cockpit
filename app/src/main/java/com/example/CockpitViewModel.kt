@@ -607,12 +607,16 @@ class CockpitViewModel(application: Application) : AndroidViewModel(application)
         app.mediaCoordinator.selectSource(source)
     }
 
-    fun selectUsbTrack(index: Int, track: UsbTrackItem) {
-        app.mediaCoordinator.selectUsbTrack(index, track)
+    fun selectUsbTrack(track: UsbTrackItem) {
+        app.mediaCoordinator.selectUsbTrack(track)
     }
 
-    fun setUsbNavigationScope(originalTrackIndexes: List<Int>?) {
-        app.mediaCoordinator.setUsbNavigationScope(originalTrackIndexes)
+    fun setUsbNavigationFolder(folderPath: String?) {
+        app.mediaCoordinator.setUsbNavigationFolder(folderPath)
+    }
+
+    fun clearUsbNavigationSession() {
+        app.mediaCoordinator.clearUsbNavigationSession()
     }
 
     fun mediaPlayPause() = app.mediaCoordinator.playPauseCurrent()

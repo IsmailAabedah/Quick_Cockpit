@@ -22,6 +22,8 @@ import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -57,6 +59,9 @@ class UsbMediaRepository(
         const val TX_PLAY_PAUSE = 10
         const val TX_PLAY = 11
         const val TX_PAUSE = 12
+        private const val TRACK_CHANGE_TIMEOUT_MS = 2_000L
+        private const val TRACK_CHANGE_POLL_MS = 80L
+        private const val MAX_TRACK_NAVIGATION_STEPS = 400
     }
 
     data class UsbState(
@@ -90,9 +95,8 @@ class UsbMediaRepository(
     private var lastServicePausedAtMs: Long = 0L
 
     private var trackSeekJob: Job? = null
-
-    @Volatile
-    private var navigationScopeIndexes: List<Int>? = null
+    private val commandMutex = Mutex()
+    @Volatile private var navigationFolderPath: String? = null
 
     private val listener = object : Binder() {
         init {
@@ -125,7 +129,7 @@ class UsbMediaRepository(
                     // Re-query isPlaying() to avoid flicker during track changes
                     scope.launch(ioDispatcher) {
                         delay(150L)
-                        queryCurrentSnapshot()
+                        commandMutex.withLock { binder?.takeIf { it.isBinderAlive }?.let(::queryCurrentSnapshotLocked) }
                     }
                     true
                 }
@@ -142,14 +146,16 @@ class UsbMediaRepository(
                 Intent.ACTION_MEDIA_UNMOUNTED,
                 Intent.ACTION_MEDIA_EJECT -> {
                     clearStaleMetadata()
-                    scope.launch(ioDispatcher) { refreshMountAndLibrary() }
+                    refreshMountAndLibrary()
                 }
                 UsbManager.ACTION_USB_DEVICE_ATTACHED,
                 Intent.ACTION_MEDIA_MOUNTED -> {
                     scope.launch(ioDispatcher) {
                         delay(400L)
-                        refreshMountAndLibrary()
-                        queryCurrentSnapshot()
+                        commandMutex.withLock {
+                            refreshMountAndLibraryLocked()
+                            binder?.takeIf { it.isBinderAlive }?.let(::queryCurrentSnapshotLocked)
+                        }
                     }
                 }
             }
@@ -161,9 +167,12 @@ class UsbMediaRepository(
             binder = service ?: return
             _state.value = _state.value.copy(serviceBound = true)
             scope.launch(ioDispatcher) {
-                registerListener(service)
-                queryCurrentSnapshot()
-                refreshMountAndLibrary()
+                commandMutex.withLock {
+                    if (binder !== service || !service.isBinderAlive) return@withLock
+                    registerListener(service)
+                    queryCurrentSnapshotLocked(service)
+                    refreshMountAndLibraryLocked()
+                }
             }
         }
 
@@ -222,7 +231,7 @@ class UsbMediaRepository(
             )
         }
 
-        scope.launch(ioDispatcher) { refreshMountAndLibrary() }
+        refreshMountAndLibrary()
     }
 
     fun stop() {
@@ -232,7 +241,7 @@ class UsbMediaRepository(
         }
         val b = binder
         if (b != null && listenerRegistered) {
-            scope.launch(ioDispatcher) { unregisterListener(b) }
+            scope.launch(ioDispatcher) { commandMutex.withLock { unregisterListener(b) } }
         }
         try {
             context.unbindService(connection)
@@ -244,7 +253,8 @@ class UsbMediaRepository(
 
     fun clearStaleMetadata() {
         userExplicitlyPaused = false
-        navigationScopeIndexes = null
+        trackSeekJob?.cancel()
+        navigationFolderPath = null
         lastConfirmedPlayingAtMs = 0L
         lastServicePausedAtMs = 0L
         _state.value = _state.value.copy(
@@ -286,181 +296,222 @@ class UsbMediaRepository(
         sendSimpleCommand(TX_PAUSE)
     }
 
-    fun setNavigationScope(originalTrackIndexes: List<Int>?) {
-        navigationScopeIndexes = originalTrackIndexes?.distinct()?.toList()
+    fun setNavigationFolder(folderPath: String?) {
+        val nextPath = folderPath?.trim()?.replace('\\', '/')?.trimEnd('/')?.takeIf { it.isNotBlank() }
+        if (navigationFolderPath != nextPath) trackSeekJob?.cancel()
+        navigationFolderPath = nextPath
     }
 
-    fun next(onEnsureUsbSource: () -> Unit = {}) {
+    /** Cancel a pending list selection when the USB browser/source session ends. */
+    fun clearNavigationSession() {
+        navigationFolderPath = null
+        trackSeekJob?.cancel()
+    }
+    fun next(onEnsureUsbSource: () -> Unit = {}) = navigate(true, onEnsureUsbSource)
+    fun prev(onEnsureUsbSource: () -> Unit = {}) = navigate(false, onEnsureUsbSource)
+
+    private fun navigate(forward: Boolean, onEnsureUsbSource: () -> Unit) {
         userExplicitlyPaused = false
-        val scope = navigationScopeIndexes
-        if (scope == null) {
-            sendSimpleCommand(TX_NEXT)
-        } else {
-            navigateWithinScope(scope, forward = true, onEnsureUsbSource = onEnsureUsbSource)
+        scope.launch(ioDispatcher) {
+            commandMutex.withLock {
+                val b = binder?.takeIf { it.isBinderAlive } ?: run {
+                    diagnostics.log("UsbMediaRepository", "WARN", "USB navigation skipped: service unavailable")
+                    return@withLock
+                }
+                val folder = navigationFolderPath
+                if (folder == null) sendCommandAndRefreshLocked(b, if (forward) TX_NEXT else TX_PREV)
+                else navigateWithinFolderLocked(b, folder, forward, onEnsureUsbSource)
+            }
         }
     }
 
-    fun prev(onEnsureUsbSource: () -> Unit = {}) {
-        userExplicitlyPaused = false
-        val scope = navigationScopeIndexes
-        if (scope == null) {
-            sendSimpleCommand(TX_PREV)
-        } else {
-            navigateWithinScope(scope, forward = false, onEnsureUsbSource = onEnsureUsbSource)
-        }
-    }
-
-    private fun navigateWithinScope(
-        originalTrackIndexes: List<Int>,
-        forward: Boolean,
-        onEnsureUsbSource: () -> Unit
-    ) {
+    private suspend fun navigateWithinFolderLocked(b: IBinder, folderPath: String, forward: Boolean, onEnsureUsbSource: () -> Unit) {
+        refreshMountAndLibraryLocked()
         val tracks = _state.value.tracks
-        val validIndexes = originalTrackIndexes.filter { it in tracks.indices }.distinct()
-        if (validIndexes.isEmpty()) {
-            diagnostics.log("UsbMediaRepository", "INFO", "Scoped USB navigation skipped because the selected folder has no available tracks")
+        val folderKey = normalizeUsbTrackPath(folderPath)
+        if (tracks.none { normalizeUsbTrackPath(resolveUsbTrackFolderPath(it)) == folderKey }) {
+            diagnostics.log("UsbMediaRepository", "INFO", "Folder navigation skipped: folder no longer exists")
             return
         }
-
-        val currentIndex = findMatchingTrackIndex(tracks, _state.value.title, _state.value.artist)
-        val targetIndex = resolveUsbNavigationTargetIndex(
-            originalTrackIndexes = validIndexes,
-            currentTrackIndex = currentIndex,
-            forward = forward
-        ) ?: return
-        val targetTrack = tracks.getOrNull(targetIndex) ?: return
-
-        selectTrackAtIndex(
-            targetIndex = targetIndex,
-            targetTrack = targetTrack,
-            onEnsureUsbSource = onEnsureUsbSource
-        )
+        onEnsureUsbSource()
+        if (!transactSimpleSync(b, TX_SET_MUSIC_SOURCE)) return
+        delay(120L)
+        queryCurrentSnapshotLocked(b)
+        val startKey = playbackMetadataKey(UsbPlaybackMetadata(_state.value.title, _state.value.artist, _state.value.album))
+        val tx = if (forward) TX_NEXT else TX_PREV
+        repeat(tracks.size.coerceAtMost(MAX_TRACK_NAVIGATION_STEPS)) {
+            if (navigationFolderPath != folderPath) {
+                diagnostics.log("UsbMediaRepository", "INFO", "Folder navigation cancelled because the USB browser session ended")
+                return
+            }
+            val before = playbackMetadataKey(UsbPlaybackMetadata(_state.value.title, _state.value.artist, _state.value.album))
+            if (!transactSimpleSync(b, tx)) return
+            val current = awaitTrackChangeLocked(b, before) ?: run {
+                diagnostics.log("UsbMediaRepository", "WARN", "Folder navigation stopped: no confirmed track change")
+                return
+            }
+            when (val match = resolveUsbPlaybackTrackIndex(tracks, UsbPlaybackMetadata(current.title, current.artist, current.album))) {
+                is UsbTrackResolution.Match -> if (normalizeUsbTrackPath(resolveUsbTrackFolderPath(tracks[match.index])) == folderKey) {
+                    ensurePlaybackLocked(b); return
+                }
+                UsbTrackResolution.Ambiguous -> {
+                    diagnostics.log("UsbMediaRepository", "WARN", "Folder navigation stopped: current metadata is ambiguous")
+                    return
+                }
+                UsbTrackResolution.NotFound -> Unit
+            }
+            val now = playbackMetadataKey(UsbPlaybackMetadata(_state.value.title, _state.value.artist, _state.value.album))
+            if (startKey.isNotBlank() && now == startKey) {
+                diagnostics.log("UsbMediaRepository", "INFO", "Folder navigation completed a player cycle without a folder match")
+                return
+            }
+        }
+        diagnostics.log("UsbMediaRepository", "WARN", "Folder navigation reached bounded scan limit")
     }
 
-    fun setMusicSource() {
-        sendSimpleCommand(TX_SET_MUSIC_SOURCE)
-    }
+    fun setMusicSource() = sendSimpleCommand(TX_SET_MUSIC_SOURCE)
 
-    /**
-     * Switches directly to a tapped track inside UsbMusicService via shortest wrap-around
-     * TX_NEXT / TX_PREV stepping without leaving the launcher for com.zhonghong.yzmusic.
-     */
-    fun selectTrackAtIndex(
-        targetIndex: Int,
-        targetTrack: UsbTrackItem,
-        onEnsureUsbSource: () -> Unit = {}
-    ) {
+    fun selectTrack(requestedTrack: UsbTrackItem, onEnsureUsbSource: () -> Unit = {}) {
         userExplicitlyPaused = false
         trackSeekJob?.cancel()
-        trackSeekJob = scope.launch(ioDispatcher) {
-            onEnsureUsbSource()
-            val b = binder
-            if (b == null || !b.isBinderAlive) {
-                diagnostics.log("UsbMediaRepository", "WARN", "selectTrackAtIndex(${targetTrack.title}): binder unavailable")
-                return@launch
-            }
-            transactSimpleSync(b, TX_SET_MUSIC_SOURCE)
-            delay(40L)
-            queryCurrentSnapshot()
+        trackSeekJob = scope.launch(ioDispatcher) { commandMutex.withLock { selectTrackLocked(requestedTrack, onEnsureUsbSource) } }
+    }
 
-            val tracks = _state.value.tracks
-            if (targetIndex !in tracks.indices) {
-                transactSimpleSync(b, TX_PLAY)
-                delay(120L)
-                queryCurrentSnapshot()
-                return@launch
-            }
+    private suspend fun selectTrackLocked(requestedTrack: UsbTrackItem, onEnsureUsbSource: () -> Unit) {
+        onEnsureUsbSource()
+        val b = binder?.takeIf { it.isBinderAlive } ?: run {
+            diagnostics.log("UsbMediaRepository", "WARN", "Track selection skipped: USB service unavailable"); return
+        }
+        refreshMountAndLibraryLocked()
+        val tracks = _state.value.tracks
+        if (tracks.isEmpty()) {
+            diagnostics.log("UsbMediaRepository", "WARN", "Track selection skipped: library is empty"); return
+        }
+        val targetIndex = resolveUsbTrackIdentityIndex(tracks, requestedTrack) ?: run {
+            diagnostics.log("UsbMediaRepository", "WARN", "Track selection rejected: tapped path missing from refreshed library"); return
+        }
+        val currentLibraryTarget = tracks[targetIndex]
+        val target = UsbPlaybackMetadata(currentLibraryTarget.title.ifBlank { currentLibraryTarget.name }, currentLibraryTarget.artist, currentLibraryTarget.album)
+        val targetMatch = resolveUsbPlaybackTrackIndex(tracks, target)
+        if (targetMatch !is UsbTrackResolution.Match || targetMatch.index != targetIndex) {
+            diagnostics.log("UsbMediaRepository", "WARN", "Track selection rejected: metadata cannot uniquely identify tapped row"); return
+        }
+        if (!transactSimpleSync(b, TX_SET_MUSIC_SOURCE)) return
+        delay(120L)
+        queryCurrentSnapshotLocked(b)
+        if (isRequestedTrackPlaying(tracks, targetIndex, _state.value)) { ensurePlaybackLocked(b); return }
 
-            var currentIdx = findMatchingTrackIndex(tracks, _state.value.title, _state.value.artist)
-            if (currentIdx == null && _state.value.title.isBlank()) {
-                transactSimpleSync(b, TX_PLAY)
-                delay(160L)
-                queryCurrentSnapshot()
-                currentIdx = findMatchingTrackIndex(tracks, _state.value.title, _state.value.artist)
-            }
-            if (currentIdx == null && tracks.size > 1) {
-                // Probe one step to discover active cursor when initial ID3 matches nothing
-                transactSimpleSync(b, TX_NEXT)
-                delay(120L)
-                queryCurrentSnapshot()
-                currentIdx = findMatchingTrackIndex(tracks, _state.value.title, _state.value.artist)
-            }
-
-            if (currentIdx != null) {
-                if (currentIdx != targetIndex) {
-                    val n = tracks.size
-                    val forward = (targetIndex - currentIdx + n) % n
-                    val backward = (currentIdx - targetIndex + n) % n
-                    val useNext = forward <= backward
-                    val steps = minOf(if (useNext) forward else backward, n)
-                    val tx = if (useNext) TX_NEXT else TX_PREV
-                    repeat(steps) {
-                        transactSimpleSync(b, tx)
-                        delay(55L)
+        val currentIndex = when (val m = resolveUsbPlaybackTrackIndex(tracks, UsbPlaybackMetadata(_state.value.title, _state.value.artist, _state.value.album))) {
+            is UsbTrackResolution.Match -> m.index
+            UsbTrackResolution.NotFound, UsbTrackResolution.Ambiguous -> -1
+        }
+        val preferred = if (currentIndex >= 0) {
+            val nextDistance = (targetIndex - currentIndex + tracks.size) % tracks.size
+            val prevDistance = (currentIndex - targetIndex + tracks.size) % tracks.size
+            if (prevDistance < nextDistance) TX_PREV else TX_NEXT
+        } else TX_NEXT
+        val directions = listOf(preferred, if (preferred == TX_NEXT) TX_PREV else TX_NEXT)
+        for ((directionIndex, tx) in directions.withIndex()) {
+            val directionStartKey = playbackMetadataKey(UsbPlaybackMetadata(_state.value.title, _state.value.artist, _state.value.album))
+            var reachedBoundary = false
+            for (step in 0 until tracks.size.coerceAtMost(MAX_TRACK_NAVIGATION_STEPS)) {
+                val before = playbackMetadataKey(UsbPlaybackMetadata(_state.value.title, _state.value.artist, _state.value.album))
+                if (!transactSimpleSync(b, tx)) return
+                val current = awaitTrackChangeLocked(b, before)
+                if (current == null) {
+                    // The vendor player may expose a linear queue whose provider order differs.
+                    // Try the opposite direction once, from the last confirmed position.
+                    if (directionIndex == 0) {
+                        reachedBoundary = true
+                        break
                     }
-                    delay(140L)
-                    queryCurrentSnapshot()
+                    diagnostics.log("UsbMediaRepository", "WARN", "Track selection reached a player boundary without finding the requested item")
+                    return
                 }
-            } else {
-                diagnostics.log("UsbMediaRepository", "INFO", "selectTrackAtIndex fallback play for '${targetTrack.title}'")
+                if (isRequestedTrackPlaying(tracks, targetIndex, current)) {
+                    ensurePlaybackLocked(b)
+                    diagnostics.log("UsbMediaRepository", "INFO", "Requested USB library item confirmed by playback metadata")
+                    return
+                }
+                val now = playbackMetadataKey(UsbPlaybackMetadata(_state.value.title, _state.value.artist, _state.value.album))
+                if (directionStartKey.isNotBlank() && now == directionStartKey) {
+                    diagnostics.log("UsbMediaRepository", "WARN", "Track selection completed a full player cycle without target")
+                    return
+                }
             }
-
-            if (!_state.value.isPlaying) {
-                transactSimpleSync(b, TX_PLAY)
-                delay(120L)
-                queryCurrentSnapshot()
-            }
+            if (!reachedBoundary && directionIndex == 1) break
         }
+        diagnostics.log("UsbMediaRepository", "WARN", "Track selection completed bounded forward/backward traversal without confirmation")
     }
 
-    private fun findMatchingTrackIndex(
-        tracks: List<UsbTrackItem>,
-        curTitle: String,
-        curArtist: String
-    ): Int? {
-        val normTitle = normalizeTrackKey(curTitle)
-        if (normTitle.isBlank()) return null
-        val normArtist = normalizeTrackKey(curArtist)
-        val candidates = tracks.indices.filter { idx ->
-            val tr = tracks[idx]
-            val t = normalizeTrackKey(tr.title)
-            val n = normalizeTrackKey(tr.name)
-            val file = normalizeTrackKey(tr.path.substringAfterLast('/'))
-            t == normTitle || n == normTitle || file == normTitle
+    private fun isRequestedTrackPlaying(tracks: List<UsbTrackItem>, targetIndex: Int, playback: UsbState): Boolean =
+        when (val m = resolveUsbPlaybackTrackIndex(tracks, UsbPlaybackMetadata(playback.title, playback.artist, playback.album))) {
+            is UsbTrackResolution.Match -> m.index == targetIndex
+            UsbTrackResolution.NotFound, UsbTrackResolution.Ambiguous -> false
         }
-        if (candidates.isEmpty()) return null
-        if (candidates.size > 1 && normArtist.isNotBlank()) {
-            candidates.firstOrNull { normalizeTrackKey(tracks[it].artist) == normArtist }?.let { return it }
-        }
-        return candidates.first()
-    }
 
-    private fun normalizeTrackKey(raw: String): String {
-        return raw.trim()
-            .lowercase()
-            .replace(Regex("\\.(mp3|flac|wav|aac|m4a|ogg|wma|opus|ape)$"), "")
-            .replace(Regex("\\s+"), " ")
+    private suspend fun ensurePlaybackLocked(b: IBinder) {
+        if (!_state.value.isPlaying && transactSimpleSync(b, TX_PLAY)) { delay(150L); queryCurrentSnapshotLocked(b) }
+    }
+    private suspend fun sendCommandAndRefreshLocked(b: IBinder, tx: Int) {
+        if (!transactSimpleSync(b, tx)) return
+        if (tx == TX_NEXT || tx == TX_PREV) {
+            val previousKey = playbackMetadataKey(UsbPlaybackMetadata(_state.value.title, _state.value.artist, _state.value.album))
+            if (awaitTrackChangeLocked(b, previousKey) == null) {
+                diagnostics.log("UsbMediaRepository", "WARN", "USB transport command sent but the player did not confirm a track change")
+            }
+        } else {
+            delay(150L)
+            queryCurrentSnapshotLocked(b)
+        }
+    }
+    private suspend fun awaitTrackChangeLocked(b: IBinder, previousKey: String): UsbState? {
+        val deadline = System.currentTimeMillis() + TRACK_CHANGE_TIMEOUT_MS
+        while (System.currentTimeMillis() < deadline) {
+            delay(TRACK_CHANGE_POLL_MS)
+            queryCurrentSnapshotLocked(b)
+            val current = _state.value
+            val key = playbackMetadataKey(UsbPlaybackMetadata(current.title, current.artist, current.album))
+            if (key.isNotBlank() && key != previousKey) return current
+        }
+        return null
     }
 
     fun refreshMountAndLibrary() {
+        scope.launch(ioDispatcher) { commandMutex.withLock { refreshMountAndLibraryLocked() } }
+    }
+    private fun refreshMountAndLibraryLocked() {
         val mounts = listOf("/storage/udisk1", "/storage/udisk2").filter { path ->
-            try {
-                val f = File(path)
-                f.exists() && f.canRead() && (f.listFiles()?.isNotEmpty() == true)
-            } catch (_: Throwable) {
-                false
-            }
+            try { val f = File(path); f.exists() && f.canRead() && (f.listFiles()?.isNotEmpty() == true) } catch (_: Throwable) { false }
         }
         val tracks = queryMediaLibraryTracks()
         val previous = _state.value
-        if (previous.mountPaths != mounts || previous.tracks != tracks) {
-            navigationScopeIndexes = null
+        _state.value = previous.copy(usbMounted = mounts.isNotEmpty() || tracks.isNotEmpty(), mountPaths = mounts, tracks = tracks)
+    }
+    private fun sendSimpleCommand(txCode: Int) {
+        scope.launch(ioDispatcher) {
+            commandMutex.withLock {
+                val b = binder?.takeIf { it.isBinderAlive } ?: return@withLock
+                sendCommandAndRefreshLocked(b, txCode)
+            }
         }
-        _state.value = previous.copy(
-            usbMounted = mounts.isNotEmpty() || tracks.isNotEmpty(),
-            mountPaths = mounts,
-            tracks = tracks
-        )
+    }
+    fun queryCurrentSnapshot() {
+        scope.launch(ioDispatcher) { commandMutex.withLock { binder?.takeIf { it.isBinderAlive }?.let(::queryCurrentSnapshotLocked) } }
+    }
+    private fun queryCurrentSnapshotLocked(b: IBinder) {
+        if (!b.isBinderAlive) return
+        val previous = _state.value
+        val playing = transactBoolean(b, TX_IS_PLAYING) ?: previous.isPlaying
+        val title = transactString(b, TX_GET_TITLE) ?: previous.title
+        val album = transactString(b, TX_GET_ALBUM) ?: previous.album
+        val artist = transactString(b, TX_GET_ARTIST) ?: previous.artist
+        if (playing) {
+            userExplicitlyPaused = false
+            lastConfirmedPlayingAtMs = System.currentTimeMillis()
+            lastServicePausedAtMs = 0L
+        } else if (previous.isPlaying) lastServicePausedAtMs = System.currentTimeMillis()
+        _state.value = previous.copy(isPlaying = playing, title = title, album = album, artist = artist)
     }
 
     private fun transactSimpleSync(b: IBinder, txCode: Int): Boolean {
@@ -468,9 +519,11 @@ class UsbMediaRepository(
         val reply = Parcel.obtain()
         return try {
             data.writeInterfaceToken(IFACE)
-            b.transact(txCode, data, reply, 0)
-            reply.readException()
-            true
+            val handled = b.transact(txCode, data, reply, 0)
+            if (!handled) {
+                diagnostics.log("UsbMediaRepository", "WARN", "tx=$txCode was not handled by USB music service")
+                false
+            } else { reply.readException(); true }
         } catch (t: Throwable) {
             diagnostics.log("UsbMediaRepository", "WARN", "tx=$txCode failed: ${t.message}")
             false
@@ -478,39 +531,6 @@ class UsbMediaRepository(
             data.recycle()
             reply.recycle()
         }
-    }
-
-    private fun sendSimpleCommand(txCode: Int) {
-        scope.launch(ioDispatcher) {
-            val b = binder ?: return@launch
-            if (!b.isBinderAlive) return@launch
-            if (transactSimpleSync(b, txCode)) {
-                delay(150L)
-                queryCurrentSnapshot()
-            }
-        }
-    }
-
-    fun queryCurrentSnapshot() {
-        val b = binder ?: return
-        if (!b.isBinderAlive) return
-        val playing = transactBoolean(b, TX_IS_PLAYING) ?: _state.value.isPlaying
-        val title = transactString(b, TX_GET_TITLE) ?: ""
-        val album = transactString(b, TX_GET_ALBUM) ?: ""
-        val artist = transactString(b, TX_GET_ARTIST) ?: ""
-        if (playing) {
-            userExplicitlyPaused = false
-            lastConfirmedPlayingAtMs = System.currentTimeMillis()
-            lastServicePausedAtMs = 0L
-        } else if (_state.value.isPlaying) {
-            lastServicePausedAtMs = System.currentTimeMillis()
-        }
-        _state.value = _state.value.copy(
-            isPlaying = playing,
-            title = title,
-            album = album,
-            artist = artist
-        )
     }
 
     private fun isProviderAvailable(authority: String): Boolean {
@@ -607,7 +627,7 @@ class UsbMediaRepository(
         val reply = Parcel.obtain()
         return try {
             data.writeInterfaceToken(IFACE)
-            b.transact(tx, data, reply, 0)
+            if (!b.transact(tx, data, reply, 0)) return null
             reply.readException()
             reply.readInt() != 0
         } catch (_: Throwable) {
@@ -623,7 +643,7 @@ class UsbMediaRepository(
         val reply = Parcel.obtain()
         return try {
             data.writeInterfaceToken(IFACE)
-            b.transact(tx, data, reply, 0)
+            if (!b.transact(tx, data, reply, 0)) return null
             reply.readException()
             reply.readString()
         } catch (_: Throwable) {
@@ -633,22 +653,4 @@ class UsbMediaRepository(
             reply.recycle()
         }
     }
-}
-
-
-internal fun resolveUsbNavigationTargetIndex(
-    originalTrackIndexes: List<Int>,
-    currentTrackIndex: Int?,
-    forward: Boolean
-): Int? {
-    val indexes = originalTrackIndexes.distinct()
-    if (indexes.isEmpty()) return null
-
-    val currentPosition = currentTrackIndex?.let(indexes::indexOf) ?: -1
-    val targetPosition = when {
-        currentPosition < 0 -> if (forward) 0 else indexes.lastIndex
-        forward -> (currentPosition + 1) % indexes.size
-        else -> (currentPosition - 1 + indexes.size) % indexes.size
-    }
-    return indexes[targetPosition]
 }

@@ -265,7 +265,7 @@ class MediaSourceCoordinator(
         }
     }
 
-    fun selectUsbTrack(index: Int, track: UsbTrackItem) {
+    fun selectUsbTrack(track: UsbTrackItem) {
         val target = MediaSourceType.USB_MUSIC
         lastStickyMusicSource = target
         pausedMusicSource = target
@@ -282,7 +282,7 @@ class MediaSourceCoordinator(
                 _optimisticSource.value = null
             }
         }
-        usbMediaRepository.selectTrackAtIndex(index, track) {
+        usbMediaRepository.selectTrack(track) {
             if (logicRepository.state.value.sourceId != 1) {
                 logicRepository.setSourceId(1)
             }
@@ -329,7 +329,7 @@ class MediaSourceCoordinator(
     ) {
         val prev = _mediaState.value.activeSource
         if (target != MediaSourceType.USB_MUSIC) {
-            usbMediaRepository.setNavigationScope(null)
+            usbMediaRepository.clearNavigationSession()
         }
         if (isPreservableMusicSource(target)) {
             lastStickyMusicSource = target
@@ -448,8 +448,12 @@ class MediaSourceCoordinator(
         }
     }
 
-    fun setUsbNavigationScope(originalTrackIndexes: List<Int>?) {
-        usbMediaRepository.setNavigationScope(originalTrackIndexes)
+    fun setUsbNavigationFolder(folderPath: String?) {
+        usbMediaRepository.setNavigationFolder(folderPath)
+    }
+
+    fun clearUsbNavigationSession() {
+        usbMediaRepository.clearNavigationSession()
     }
 
     private fun ensureUsbLogicSource() {

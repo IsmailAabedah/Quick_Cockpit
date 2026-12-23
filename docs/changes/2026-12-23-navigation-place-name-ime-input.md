@@ -20,10 +20,10 @@
 
 ## Implementation
 
-- Files changed: `MainActivity.kt`, `NavigationScreen.kt`, `NavigationPlaceNameImeInputTest.kt`, `docs/PROJECT_MAP.md`, `docs/LESSONS_LEARNED.md`.
+- Files changed: `MainActivity.kt`, `NavigationScreen.kt`, `NavigationPlaceNameImeInputTest.kt`, `AlertAudioQueueTest.kt`, `docs/PROJECT_MAP.md`, `docs/LESSONS_LEARNED.md`.
 - The place-name editor now holds its draft locally inside the root-hosted modal. Route state is not updated for each normal keystroke; visible validation errors clear through a conditional edit callback. Save and rename receive only the trimmed final draft.
 - The three responsive metric calculations now use one shared PHONE-or-NAVIGATION condition, matching the existing Phone strategy without altering actual measured viewport constraints.
-- Regression coverage models the root overlay as a sibling of the page viewport and checks exact sequential Arabic/Persian/English input, focus across viewport contraction, pre-IME route metrics and the final saved callback value.
+- Regression coverage models the root overlay as a sibling of the page viewport; derives IME compensation from the Activity's measured initial content height rather than assuming a requested 400dp modifier becomes the actual maxHeight; checks exact sequential Arabic/Persian/English input, route-owner non-recomposition per keystroke, stable route metrics across contraction, and draft retention after a rejected save causes a parent recomposition.
 
 ## Invariants checked
 
@@ -44,7 +44,7 @@
 | Unit/Robolectric suite | Pending final PR gate | Pending |
 | Android Lint | Pending final PR gate | Pending |
 | Debug APK build / verification | Pending final PR gate | Pending |
-| PR CI | To be recorded after the one final gate completes, in a separate docs-only PR | Pending |
+| PR CI #1257 | Build Android APK run #1257 on exact head `87f2d5600a348b635abaded6b56d1fa9c290b636` | Failed in unit tests: the new viewport assertion assumed 400dp although the measured Activity content height was 320dp on the Robolectric fixture; API 25 and API 36 both exposed that bad assumption. A separate `AlertAudioQueueTest` timing race also failed once; it had passed on #1255. Lint/APK stages were skipped by the workflow after unit-test failure. |
 | Physical head unit | Type Arabic/Persian/English into save-place dialog and verify saved names | Not performed |
 
 ## Delivery
@@ -56,5 +56,6 @@
 ## Remaining limitations / follow-up
 
 - `performTextInput()` is a Compose text-input test API and does not recreate the OEM keyboard's actual composing/commit `InputConnection` sequence.
+- The `AlertAudioQueueTest` coalescing case now uses `runTest`, `backgroundScope` and the test scheduler's virtual clock so candidate updates and the queue worker are serialized on one deterministic scheduler instead of mixing `Dispatchers.Unconfined` timer resumptions with runBlocking updates.
 - After the final PR gate succeeds, record its exact run URL, result and head SHA in a separate documentation-only PR; do not add a documentation commit to the validated code PR.
 - Install the validated APK on the head unit and verify that the displayed and persisted names match the exact typed text in all three scripts.

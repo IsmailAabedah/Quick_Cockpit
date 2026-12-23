@@ -36,6 +36,7 @@ import com.example.ui.screens.NavigationScreen
 import com.example.ui.strings.LocalizedStrings
 import com.example.ui.theme.QuickCockpitTheme
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -63,7 +64,8 @@ class NavigationPlaceNameImeInputTest {
         var viewportHeight by mutableStateOf(400.dp)
         var imeBottomInset by mutableStateOf(0.dp)
         var observedRouteMetricsHeightDp = 0f
-        val savedNames = mutableListOf<String>()
+        var routeCompositionCount = 0
+        val saveAttempts = mutableListOf<String>()
         val connectivity = ConnectivityState(
             gpsEnabled = true,
             gpsHasFix = true,
@@ -101,6 +103,7 @@ class NavigationPlaceNameImeInputTest {
                                 val routeMetrics = LocalCockpitMetrics.current
                                 SideEffect {
                                     observedRouteMetricsHeightDp = routeMetrics.heightDp
+                                    routeCompositionCount++
                                 }
                                 NavigationScreen(
                                     navApps = emptyList(),
@@ -118,8 +121,8 @@ class NavigationPlaceNameImeInputTest {
                                     onLaunchCurrentLocation = {},
                                     onLaunchSavedDestination = { _, _, _ -> },
                                     onSaveCurrentDestination = { name, _, _ ->
-                                        savedNames += name
-                                        true
+                                        saveAttempts += name
+                                        saveAttempts.size % 2 == 0
                                     },
                                     onRenameSavedDestination = { _, _ -> true },
                                     onSetDestinationPinned = { _, _ -> true },
@@ -163,47 +166,61 @@ class NavigationPlaceNameImeInputTest {
             field.performClick()
             field.performTextClearance()
             field.assertIsFocused()
-            assertEquals(400f, observedRouteMetricsHeightDp, 0.1f)
+            val referenceHeightBeforeImeDp = observedRouteMetricsHeightDp
+            assertTrue("The Activity test window must expose enough height for IME contraction", referenceHeightBeforeImeDp > 220f)
+            val routeCompositionsBeforeTyping = routeCompositionCount
 
             // Type the first part, then simulate the Activity viewport shrinking
             // while this exact editor remains focused, as it does when the IME opens.
             val initialPart = expected.substring(0, 2)
             initialPart.forEach { character ->
                 field.performTextInput(character.toString())
+                assertEquals("Keystrokes must not recompose the Navigation route owner", routeCompositionsBeforeTyping, routeCompositionCount)
             }
             assertEditableText("nav_save_place_name", initialPart)
 
             composeTestRule.runOnIdle {
                 viewportHeight = 220.dp
-                imeBottomInset = 180.dp
+                imeBottomInset = (referenceHeightBeforeImeDp - viewportHeight.value).coerceAtLeast(0f).dp
             }
             composeTestRule.waitForIdle()
-            assertEquals(400f, observedRouteMetricsHeightDp, 0.1f)
+            assertEquals(referenceHeightBeforeImeDp, observedRouteMetricsHeightDp, 0.1f)
             field.assertIsDisplayed()
             field.assertIsFocused()
 
             expected.drop(2).forEach { character ->
                 field.performTextInput(character.toString())
+                assertEquals("IME input must remain local to the hosted editor", routeCompositionsBeforeTyping, routeCompositionCount)
             }
             assertEditableText("nav_save_place_name", expected)
 
             composeTestRule.runOnIdle {
-                viewportHeight = 400.dp
+                viewportHeight = referenceHeightBeforeImeDp.dp
                 imeBottomInset = 0.dp
             }
             composeTestRule.waitForIdle()
             field.assertIsFocused()
             assertEditableText("nav_save_place_name", expected)
 
+            // The first save is deliberately rejected to force a route-owner error update.
+            // The modal-local draft must survive that parent recomposition unchanged.
+            composeTestRule.onNodeWithTag("nav_save_place_confirm")
+                .assertIsDisplayed()
+                .performClick()
+            composeTestRule.waitForIdle()
+            assertEditableText("nav_save_place_name", expected)
+            assertEquals(expected, saveAttempts.last())
+
             composeTestRule.onNodeWithTag("nav_save_place_confirm")
                 .assertIsDisplayed()
                 .performClick()
             composeTestRule.waitForIdle()
             assertEquals(
-                "The saved destination name must match the exact sequentially entered text",
+                "The retried save must receive the exact sequentially entered text",
                 expected,
-                savedNames.last()
+                saveAttempts.last()
             )
+            assertEquals(listOf(expected, expected), saveAttempts.takeLast(2))
         }
     }
 }

@@ -8,6 +8,9 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
@@ -202,35 +205,33 @@ class AlertAudioQueueTest {
         assertEquals(ArabicAudioClip.TRANSMISSION_WARNING, ArabicAudioClip.forAlertType(com.example.model.AlertType.TRANSMISSION_WARNING))
     }
     @Test
-    fun rapidDoorChangesCoalesceToTheLatestCombinationBeforeSpeech() = runBlocking {
-        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
+    fun rapidDoorChangesCoalesceToTheLatestCombinationBeforeSpeech() = runTest {
         val audio = FakeAudioOutput()
-        try {
-            val queue = AlertAudioQueue(audio, scope)
-            val first = candidate(
-                key = "doors",
-                signature = "fl_fr",
-                clip = ArabicAudioClip.DOORS_FL_FR,
-                coalesceDelayMs = 300L
-            )
-            val latest = candidate(
-                key = "doors",
-                signature = "fl_rr",
-                clip = ArabicAudioClip.DOORS_FL_RR,
-                coalesceDelayMs = 300L
-            )
+        val queue = AlertAudioQueue(audio, backgroundScope) { testScheduler.currentTime }
+        val first = candidate(
+            key = "doors",
+            signature = "fl_fr",
+            clip = ArabicAudioClip.DOORS_FL_FR,
+            coalesceDelayMs = 300L
+        )
+        val latest = candidate(
+            key = "doors",
+            signature = "fl_rr",
+            clip = ArabicAudioClip.DOORS_FL_RR,
+            coalesceDelayMs = 300L
+        )
 
-            queue.updateActive(listOf(first))
-            delay(100L)
-            queue.updateActive(listOf(latest))
-            delay(150L)
-            assertEquals(emptyList<ArabicAudioClip>(), audio.played)
+        queue.updateActive(listOf(first))
+        runCurrent()
+        advanceTimeBy(100L)
+        queue.updateActive(listOf(latest))
+        runCurrent()
+        advanceTimeBy(150L)
+        assertEquals(emptyList<ArabicAudioClip>(), audio.played)
 
-            delay(250L)
-            assertEquals(listOf(ArabicAudioClip.DOORS_FL_RR), audio.played)
-        } finally {
-            scope.cancel()
-        }
+        advanceTimeBy(250L)
+        runCurrent()
+        assertEquals(listOf(ArabicAudioClip.DOORS_FL_RR), audio.played)
     }
 
     @Test

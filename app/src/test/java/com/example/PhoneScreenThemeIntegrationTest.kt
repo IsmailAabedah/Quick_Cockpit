@@ -3,6 +3,7 @@ package com.example
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -13,7 +14,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.assertIsDisplayed
@@ -36,8 +36,6 @@ import com.example.model.BluetoothConnectionStatus
 import com.example.model.LauncherSettings
 import com.example.model.ThemePalette
 import com.example.ui.components.CockpitPageViewport
-import com.example.ui.components.CockpitViewportMetrics
-import com.example.ui.components.LocalCockpitMetrics
 import com.example.ui.screens.PhoneScreen
 import com.example.ui.theme.QuickCockpitTheme
 import org.junit.Assert.assertEquals
@@ -82,17 +80,11 @@ class PhoneScreenThemeIntegrationTest {
 
             composeTestRule.activity.setContent {
                 QuickCockpitTheme(settings = settings) {
-                    CompositionLocalProvider(
-                        LocalCockpitMetrics provides CockpitViewportMetrics(
-                            widthDp = 634f,
-                            heightDp = 400f
-                        )
+                    BoxWithConstraints(
+                        modifier = Modifier.width(634.dp).fillMaxHeight()
+                            .testTag("phone_theme_test_viewport")
                     ) {
-                        Box(
-                            modifier = Modifier
-                                .size(width = 634.dp, height = 400.dp)
-                                .testTag("phone_theme_test_viewport")
-                        ) {
+                        CockpitPageViewport(modifier = Modifier.fillMaxSize()) {
                             PhoneScreen(
                                 probeSummary = probe,
                                 favorites = listOf(
@@ -254,17 +246,11 @@ class PhoneScreenThemeIntegrationTest {
 
         composeTestRule.activity.setContent {
             QuickCockpitTheme(settings = settings) {
-                CompositionLocalProvider(
-                    LocalCockpitMetrics provides CockpitViewportMetrics(
-                        widthDp = 634f,
-                        heightDp = 400f
-                    )
+                BoxWithConstraints(
+                    modifier = Modifier.width(634.dp).fillMaxHeight()
+                        .testTag("phone_status_contact_test_root")
                 ) {
-                    Box(
-                        modifier = Modifier
-                            .size(width = 634.dp, height = 400.dp)
-                            .testTag("phone_status_contact_test_root")
-                    ) {
+                    CockpitPageViewport(modifier = Modifier.fillMaxSize()) {
                         PhoneScreen(
                             probeSummary = probe,
                             favorites = emptyList(),

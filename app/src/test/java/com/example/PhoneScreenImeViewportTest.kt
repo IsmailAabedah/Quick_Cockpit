@@ -217,9 +217,12 @@ class PhoneScreenImeViewportTest {
         val alert = bounds("phone_test_vehicle_alert_banner")
         val route = bounds("phone_test_route_viewport")
         val contactSearchBounds = contacts.fetchSemanticsNode().boundsInRoot
+        assertEquals("Alert is inserted at the route column top", routeBeforeAlert.top, alert.top, 1f)
         assertEquals("Alert keeps route left edge", routeBeforeAlert.left, route.left, 1f)
-        assertEquals("Alert keeps route top edge", routeBeforeAlert.top, route.top, 1f)
         assertEquals("Alert keeps route width", routeBeforeAlert.width, route.width, 1f)
+        assertTrue("Route starts below the alert", route.top >= alert.bottom - 1f)
+        assertTrue("Alert moves the route viewport down", route.top > routeBeforeAlert.top + 20f)
+        assertEquals("Alert keeps the route bottom above the IME", routeBeforeAlert.bottom, route.bottom, 1f)
         assertTrue("Alert reserves height from the route column", routeBeforeAlert.height - route.height >= 20f)
         assertTrue("Alert remains above route viewport", alert.bottom <= route.top + 1f)
         assertTrue("Route starts below alert banner", route.top >= alert.bottom - 1f)

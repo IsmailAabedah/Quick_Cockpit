@@ -92,11 +92,11 @@ class PhoneScreenImeViewportTest {
         val initialRouteViewport = bounds("phone_test_route_viewport")
         val initialTopStrip = bounds("phone_test_top_status_strip")
         val initialNavRail = bounds("phone_test_nav_rail")
-        val initialToolbar = bounds("phone_toolbar_panel")
-        val initialDialpad = bounds("phone_dialpad_panel", useUnmergedTree = true)
-        val initialLibrary = bounds("phone_library_panel")
-        val initialTabs = bounds("phone_library_tabs_row")
-        val initialResults = bounds("phone_library_results_viewport", useUnmergedTree = true)
+        val initialToolbar = unclippedBounds("phone_toolbar_panel")
+        val initialDialpad = unclippedBounds("phone_dialpad_panel", useUnmergedTree = true)
+        val initialLibrary = unclippedBounds("phone_library_panel")
+        val initialTabs = unclippedBounds("phone_library_tabs_row")
+        val initialResults = unclippedBounds("phone_library_results_viewport", useUnmergedTree = true)
         val initialSearch = contacts.fetchSemanticsNode().boundsInRoot
         val initialSearchAnchor = bounds("phone_search_anchor")
         assertSameBounds("Contacts search matches its original reserved slot", initialSearchAnchor, initialSearch)
@@ -119,11 +119,11 @@ class PhoneScreenImeViewportTest {
         val resizedRouteViewport = bounds("phone_test_route_viewport")
         val resizedTopStrip = bounds("phone_test_top_status_strip")
         val resizedNavRail = bounds("phone_test_nav_rail")
-        val resizedToolbar = bounds("phone_toolbar_panel")
-        val resizedDialpad = bounds("phone_dialpad_panel", useUnmergedTree = true)
-        val resizedLibrary = bounds("phone_library_panel")
-        val resizedTabs = bounds("phone_library_tabs_row")
-        val resizedResults = bounds("phone_library_results_viewport", useUnmergedTree = true)
+        val resizedToolbar = unclippedBounds("phone_toolbar_panel")
+        val resizedDialpad = unclippedBounds("phone_dialpad_panel", useUnmergedTree = true)
+        val resizedLibrary = unclippedBounds("phone_library_panel")
+        val resizedTabs = unclippedBounds("phone_library_tabs_row")
+        val resizedResults = unclippedBounds("phone_library_results_viewport", useUnmergedTree = true)
         val resizedSearch = contacts.fetchSemanticsNode().boundsInRoot
 
         assertTrue(
@@ -147,12 +147,15 @@ class PhoneScreenImeViewportTest {
         assertSameBounds("Contacts/library panel", initialLibrary, resizedLibrary)
         assertSameBounds("Library tabs", initialTabs, resizedTabs)
         assertSameBounds("Library results area", initialResults, resizedResults)
+        assertTrue(
+            "The dial pad retains its full pre-IME geometry beyond the clipped viewport",
+            resizedDialpad.bottom > resizedViewport.bottom
+        )
         assertEquals("Search field keeps its original horizontal position", initialSearch.left, resizedSearch.left, 1f)
         assertEquals("Search field keeps its original width", initialSearch.width, resizedSearch.width, 1f)
-        assertEquals("Search field keeps its original height", initialSearch.height, resizedSearch.height, 1f)
-        assertTrue("Search does not move down when the keyboard opens", resizedSearch.top <= initialSearch.top + 1f)
-        assertEquals("Search remains at the physical-left anchor in RTL", initialSearchAnchor.left, resizedSearch.left, 1f)
         assertTrue("Search remains below the library tabs", resizedSearch.top >= resizedTabs.bottom + 1f)
+        assertTrue("Search retains a usable height", resizedSearch.height >= 40f)
+        assertEquals("Search remains at the physical-left anchor in RTL", initialSearchAnchor.left, resizedSearch.left, 1f)
         assertSearchAboveIme(resizedViewport, resizedSearch)
 
         // Contacts and History share the same overlay geometry but retain separate queries.
@@ -266,6 +269,19 @@ class PhoneScreenImeViewportTest {
     private fun bounds(tag: String, useUnmergedTree: Boolean = false): Rect =
         composeTestRule.onNodeWithTag(tag, useUnmergedTree = useUnmergedTree)
             .fetchSemanticsNode().boundsInRoot
+
+    private fun unclippedBounds(tag: String, useUnmergedTree: Boolean = false): Rect {
+        val node = composeTestRule.onNodeWithTag(tag, useUnmergedTree = useUnmergedTree)
+            .fetchSemanticsNode()
+        val position = node.positionInRoot
+        val size = node.size
+        return Rect(
+            left = position.x,
+            top = position.y,
+            right = position.x + size.width.toFloat(),
+            bottom = position.y + size.height.toFloat()
+        )
+    }
 
     private fun assertSearchAboveIme(viewport: Rect, search: Rect) {
         val gap = viewport.bottom - search.bottom

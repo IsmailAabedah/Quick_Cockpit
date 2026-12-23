@@ -1009,17 +1009,24 @@ fun PhoneScreen(
         // while adjustResize exposes the software keyboard.
         if (tab != PhoneLibraryTab.FAVORITES) {
             searchFieldAnchor?.let { anchor ->
-                // Leave the field at its reserved slot whenever it is already above
-                // the IME. If the keyboard covers it, lift it only as far as needed,
-                // while preserving a gap below the tabs.
-                val maximumTopAboveIme = viewportHeightPx - anchor.heightPx - searchFieldBottomGapPx
-                val targetTopPx = if (imeVisible && maximumTopAboveIme < anchor.topPx) {
-                    maximumTopAboveIme.coerceAtLeast(anchor.minTopPx)
+                // Keep the field directly above the IME. The tabs row supplies a
+                // hard lower-page boundary; when the available gap is short, reduce
+                // the field height instead of covering the tabs or the keyboard.
+                val availableFieldHeightPx = (
+                    viewportHeightPx - anchor.minTopPx - searchFieldBottomGapPx
+                ).coerceAtLeast(1)
+                val fieldHeightPx = if (imeVisible) {
+                    minOf(anchor.heightPx, availableFieldHeightPx)
+                } else {
+                    anchor.heightPx
+                }
+                val targetTopPx = if (imeVisible) {
+                    viewportHeightPx - fieldHeightPx - searchFieldBottomGapPx
                 } else {
                     anchor.topPx
                 }
                 val fieldWidth = with(LocalDensity.current) { anchor.widthPx.toDp() }
-                val fieldHeight = with(LocalDensity.current) { anchor.heightPx.toDp() }
+                val fieldHeight = with(LocalDensity.current) { fieldHeightPx.toDp() }
                 val activeQuery = if (tab == PhoneLibraryTab.CONTACTS) contactsQuery else historyQuery
                 OutlinedTextField(
                     value = activeQuery,

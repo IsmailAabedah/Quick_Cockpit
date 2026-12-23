@@ -725,3 +725,12 @@ Phone IME tests must assert only Phone page geometry as fixed. The nav rail is a
 Do not put `requiredHeight(preImeHeight)` directly on a child of a shorter `BoxWithConstraints` and assume it remains pinned to the top. Compose's required-size modifier reports a coerced size to its parent while the oversized content can be centered in the allocated slot. When the IME reduces the route viewport, that can shift the toolbar and both Phone panels even though the reference-height calculation is stable. Use a height wrapper that relaxes only vertical measurement (`wrapContentHeight(align = Alignment.Top, unbounded = true)`) and then measures the inner page at the pre-IME height. Let the outer Phone viewport keep the real shortened constraints and clip only the lower overflow.
 
 The search overlay should move only upward when the keyboard would cover its original slot. Never reposition it down to the bottom edge if the original slot already fits. Measure the library tab row and use its bottom as the overlay's minimum top so Contacts/History/Favorites remain touch-accessible when a banner and IME are both present. Keep a regression that verifies the field stays below the tabs and above the IME while the tab can still be switched.
+
+
+## 2026-12-24 — Measure full page bounds independently of clipping
+
+`SemanticsNode.boundsInRoot` is clipped to the Compose root/clip parents, so a fixed Phone child extending under the keyboard reports a smaller bottom edge even when its measured layout dimensions did not change. To assert the fixed-page invariant, use `SemanticsNode.positionInRoot` plus `SemanticsNode.size` to construct the unclipped rectangle, and separately assert that the visible viewport clips the lower overflow. Do not use `boundsInRoot` to compare the entire card after `clipToBounds` is active.
+
+A direct `PhoneScreen` theme test must derive `CockpitViewportMetrics` from the actual `BoxWithConstraints` width/height. Hard-coding 634x400dp while the Activity test window has already consumed system insets creates a reference-height page taller than the fixture and hides the favorite footer. Mirror the production parent constraints instead of giving the test metrics a larger artificial height.
+
+For IME search placement, calculate the available vertical band from the current Phone viewport bottom to the measured bottom of the library tabs. Bottom-align the search field with a 4dp keyboard gap; cap its height to that band when necessary. This keeps it directly above the IME without ever covering a library tab.

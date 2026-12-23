@@ -51,3 +51,9 @@ The IME regression no longer requires the navigation rail to keep its old height
 The previous `requiredHeight(referencePageHeight)` was not sufficient to pin a larger child to the top when the route viewport shrank. The new `wrapContentHeight(align = Alignment.Top, unbounded = true)` wrapper lets the inner Phone page retain its pre-IME height while reporting the actual visible height to the route; the outer Phone viewport clips only the lower overflow.
 
 The search overlay now moves upward only when the IME covers its original slot. Its minimum top is measured from the bottom of the library tab row, preventing the floating search field from intercepting History after a global alert consumes additional route height. The status group once again inherits the established RTL/LTR direction from `QuickCockpitTheme`; the favorite count width is aligned with the existing 60dp integration contract. The alert test fixture now uses the production banner's 24dp content height.
+
+## Follow-up: direct-above-IME field and unclipped geometry tests
+
+The search overlay now bottom-aligns to the resized Phone viewport with a 4dp keyboard gap. Its maximum height is the measured space between the tabs row bottom and the viewport bottom, so the field stays directly above the keyboard while the tab row remains visible. When the space is less than the original field height, only the field height is reduced; the page and tabs are not moved or hidden.
+
+The IME test now measures internal page panels with the Compose node's unclipped position and size, then separately verifies that the fixed dial-pad content extends under the clipped viewport. The theme integration fixture now provides metrics from its real measured BoxWithConstraints dimensions rather than hard-coded 634x400dp, avoiding an artificially oversized page in a test window reduced by safe insets.

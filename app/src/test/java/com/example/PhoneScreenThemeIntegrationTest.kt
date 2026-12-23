@@ -3,6 +3,7 @@ package com.example
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -82,16 +83,15 @@ class PhoneScreenThemeIntegrationTest {
 
             composeTestRule.activity.setContent {
                 QuickCockpitTheme(settings = settings) {
-                    CompositionLocalProvider(
-                        LocalCockpitMetrics provides CockpitViewportMetrics(
-                            widthDp = 634f,
-                            heightDp = 400f
-                        )
+                    BoxWithConstraints(
+                        modifier = Modifier.width(634.dp).fillMaxHeight()
+                            .testTag("phone_theme_test_viewport")
                     ) {
-                        Box(
-                            modifier = Modifier
-                                .size(width = 634.dp, height = 400.dp)
-                                .testTag("phone_theme_test_viewport")
+                        CompositionLocalProvider(
+                            LocalCockpitMetrics provides CockpitViewportMetrics(
+                                widthDp = maxWidth.value,
+                                heightDp = maxHeight.value
+                            )
                         ) {
                             PhoneScreen(
                                 probeSummary = probe,

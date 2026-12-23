@@ -643,3 +643,18 @@ This file records verified implementation lessons that should shape future maint
 - A wall-clock `waitUntil` timeout cannot fire while its condition is blocked in Compose semantics synchronization. For this static screen fixture, perform the semantic actions/assertions directly and let the Compose test action synchronize composition. The fixture's `onAddFuelLog` callback updates both the Compose state and the synchronized verification list synchronously, so assert the saved-record count directly after the save click instead of polling it.
 - Keep waits on plain ViewModel/repository state only when an operation is genuinely asynchronous. Do not poll the semantics tree inside a wait predicate; use a direct semantic assertion/action after the owning synchronous state transition.
 - Regression guard: the fuel test must still cover both partial and full refills, Arabic/Persian digit parsing, correct numeric persistence, read-only history icons, and API 25/API 36 execution without semantics queries inside `waitUntil`.
+
+
+## 2026-12-23 — Keep the navigation place-name editor stable while the IME resizes
+
+- The Navigation place-name dialog was extracted from its former inline implementation during the 2026-12-22 screen redesign. In that extraction, its form column lost `fillMaxHeight()` between `heightIn(max = dialogMaxHeight)` and `verticalScroll(formScrollState)`. The previous implementation explicitly kept the editable field in one stable composition location while IME insets changed; the Phone favorite form still follows the bounded-height, fill-height, then scroll pattern.
+- Restore `fillMaxHeight()` on the bounded navigation form column. This keeps the scroll viewport allocated against the resized modal bounds instead of allowing the column/surface to collapse to the content's intrinsic height as the focused editor remains active. Keep the dialog's existing content, limits, callbacks, language direction and save behavior unchanged.
+- Do not treat this as a keyboard-wide RTL or character-normalization problem: the defect was isolated to this modal path, and the name callback does not transform or reorder characters.
+- Regression guard: open the real Navigation save-place dialog through the in-window modal host, type each character sequentially, shrink the available viewport while the field stays focused, finish the input, and verify both the exact field value and the exact name passed to the save callback. Cover Arabic (`سراج`), Persian (`چراغ`) and English (`Garage`) on API 25 and API 36. This is a controlled Compose/Robolectric IME-resize simulation, not physical OEM keyboard verification.
+
+
+## 2026-12-23 — Assert editable text independently from field labels and do not poll Compose semantics
+
+- Material text fields with a visible label expose both the label's `Text` and the editable value in merged semantics. `assertTextEquals(value)` can therefore fail even when `EditableText` contains the exact expected input. For exact editor-value assertions, read `SemanticsProperties.EditableText`; reserve `assertTextContains` for substring checks.
+- Never call `fetchSemanticsNodes()` from inside `waitUntil` predicates. The semantics query itself may wait for global Compose idleness, so the outer wall-clock timeout cannot fire if that query blocks. Perform the action that owns the state change, then make a direct semantics assertion; use `waitUntil` only for plain state values.
+- Regression guard: the Navigation place-name input test checks the exact `EditableText` at each input/resize stage and the exact callback value after save. Settings theme tests must assert rendered sections directly after their click actions without semantics polling inside a wait predicate.

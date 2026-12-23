@@ -217,6 +217,11 @@ class SettingsRedesignTest {
                 composeTestRule.onAllNodesWithText(sStringsAr.confirmResetTitle).fetchSemanticsNodes().isNotEmpty()
             }
             composeTestRule.onNodeWithText(sStringsAr.confirmResetTitle).assertIsDisplayed()
+            assertOnlySystemConfirmationDialog(
+                expectedTitle = sStringsAr.confirmResetTitle,
+                otherTitles = listOf("مسح سجل الرحلات؟", "مسح أرشيف التنبيهات؟"),
+                operation = "reset settings"
+            )
             assertSettingsConfirmationButtonsSeparated(
                 confirmTag = "settings_reset_confirm_action",
                 cancelTag = "settings_reset_cancel_action",
@@ -230,6 +235,10 @@ class SettingsRedesignTest {
                 composeTestRule.mainClock.advanceTimeByFrame()
                 Shadows.shadowOf(Looper.getMainLooper()).idleFor(1L, TimeUnit.MILLISECONDS)
                 composeTestRule.onAllNodesWithText(sStringsAr.confirmResetTitle).fetchSemanticsNodes().isEmpty()
+                    && composeTestRule.onAllNodesWithTag(
+                        "settings_system_confirmation_dialog",
+                        useUnmergedTree = true
+                    ).fetchSemanticsNodes().isEmpty()
             }
             assertEquals(DayNightMode.DAY, vm.settings.value.dayNightMode)
         } finally {
@@ -350,21 +359,39 @@ class SettingsRedesignTest {
 
             composeTestRule.onNodeWithTag("settings_clear_trips_btn").performScrollTo().performClick()
             composeTestRule.onNodeWithText("مسح سجل الرحلات؟").assertIsDisplayed()
+            assertOnlySystemConfirmationDialog(
+                expectedTitle = "مسح سجل الرحلات؟",
+                otherTitles = listOf(
+                    LocalizedStrings.settings(AppLanguage.AR).confirmResetTitle,
+                    "مسح أرشيف التنبيهات؟"
+                ),
+                operation = "clear trip history"
+            )
             assertSettingsConfirmationButtonsSeparated(
                 confirmTag = "settings_clear_trips_confirm_action",
                 cancelTag = "settings_clear_trips_cancel_action",
                 operation = "clear trip history"
             )
             composeTestRule.onNodeWithText(stringsAr.cancel).performClick()
+            waitForSystemConfirmationDismissed()
 
             composeTestRule.onNodeWithTag("settings_clear_alerts_btn").performScrollTo().performClick()
             composeTestRule.onNodeWithText("مسح أرشيف التنبيهات؟").assertIsDisplayed()
+            assertOnlySystemConfirmationDialog(
+                expectedTitle = "مسح أرشيف التنبيهات؟",
+                otherTitles = listOf(
+                    LocalizedStrings.settings(AppLanguage.AR).confirmResetTitle,
+                    "مسح سجل الرحلات؟"
+                ),
+                operation = "clear alert archive"
+            )
             assertSettingsConfirmationButtonsSeparated(
                 confirmTag = "settings_clear_alerts_confirm_action",
                 cancelTag = "settings_clear_alerts_cancel_action",
                 operation = "clear alert history"
             )
             composeTestRule.onNodeWithText(stringsAr.cancel).performClick()
+            waitForSystemConfirmationDismissed()
             println("TRIP_ALERT_STAGE=confirmation_paths_complete")
         } finally {
             try {
@@ -528,6 +555,34 @@ class SettingsRedesignTest {
 
     
 
+
+    private fun assertOnlySystemConfirmationDialog(
+        expectedTitle: String,
+        otherTitles: List<String>,
+        operation: String
+    ) {
+        val dialogCount = composeTestRule.onAllNodesWithTag(
+            "settings_system_confirmation_dialog",
+            useUnmergedTree = true
+        ).fetchSemanticsNodes().size
+        assertEquals("$operation must have exactly one active confirmation dialog", 1, dialogCount)
+        composeTestRule.onNodeWithText(expectedTitle).assertIsDisplayed()
+        otherTitles.forEach { title ->
+            assertTrue(
+                "$operation must not compose another confirmation title: $title",
+                composeTestRule.onAllNodesWithText(title).fetchSemanticsNodes().isEmpty()
+            )
+        }
+    }
+
+    private fun waitForSystemConfirmationDismissed() {
+        composeTestRule.waitUntil(timeoutMillis = 5_000L) {
+            composeTestRule.onAllNodesWithTag(
+                "settings_system_confirmation_dialog",
+                useUnmergedTree = true
+            ).fetchSemanticsNodes().isEmpty()
+        }
+    }
 
     private fun assertSettingsConfirmationButtonsSeparated(
         confirmTag: String,

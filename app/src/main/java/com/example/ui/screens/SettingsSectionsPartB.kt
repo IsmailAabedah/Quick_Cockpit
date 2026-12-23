@@ -398,6 +398,12 @@ internal fun NavigationAppsSection(
 
 }
 
+internal enum class SettingsSystemConfirmation {
+    RESET_SETTINGS,
+    CLEAR_TRIP_HISTORY,
+    CLEAR_ALERT_ARCHIVE
+}
+
 @Composable
 private fun SettingsConfirmationActions(
     confirmText: String,
@@ -409,9 +415,7 @@ private fun SettingsConfirmationActions(
     confirmButtonColors: ButtonColors = ButtonDefaults.buttonColors(),
     confirmFontWeight: FontWeight = FontWeight.SemiBold
 ) {
-    // AlertDialog's separate action slots use a compact default FlowRow gap.
-    // Place these two full button surfaces in one explicitly spaced row so their
-    // visual borders remain clearly separated in RTL and LTR.
+    // Keep both button surfaces in one row with a deliberate, measurable gap.
     Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.End),
@@ -433,130 +437,107 @@ private fun SettingsConfirmationActions(
     }
 }
 
+/**
+ * A single confirmation host for the destructive Settings actions.
+ *
+ * The host is composed by SettingsScreen outside category AnimatedContent so its Dialog
+ * window is not owned by an outgoing/incoming category composition.
+ */
+@Composable
+internal fun SettingsSystemConfirmationDialog(
+    confirmation: SettingsSystemConfirmation?,
+    settings: LauncherSettings,
+    strings: CockpitStrings,
+    onDismiss: () -> Unit,
+    onConfirm: (SettingsSystemConfirmation) -> Unit
+) {
+    if (confirmation == null) return
+
+    val semantic = LocalCockpitSemanticColors.current
+    val lang = settings.language
+    val resetStrings = remember(lang) { LocalizedStrings.settings(lang) }
+
+    val titleText = when (confirmation) {
+        SettingsSystemConfirmation.RESET_SETTINGS -> resetStrings.confirmResetTitle
+        SettingsSystemConfirmation.CLEAR_TRIP_HISTORY -> when (lang) {
+            AppLanguage.AR -> "مسح سجل الرحلات؟"
+            AppLanguage.EN -> "Clear trip history?"
+            AppLanguage.FA -> "پاک‌کردن سوابق سفر؟"
+        }
+        SettingsSystemConfirmation.CLEAR_ALERT_ARCHIVE -> when (lang) {
+            AppLanguage.AR -> "مسح أرشيف التنبيهات؟"
+            AppLanguage.EN -> "Clear alert archive?"
+            AppLanguage.FA -> "پاک‌کردن بایگانی هشدارها؟"
+        }
+    }
+    val bodyText = when (confirmation) {
+        SettingsSystemConfirmation.RESET_SETTINGS -> resetStrings.confirmResetBody
+        SettingsSystemConfirmation.CLEAR_TRIP_HISTORY -> when (lang) {
+            AppLanguage.AR -> "سيُحذف سجل الرحلات المحفوظ وتُصفّر بيانات الرحلة الحالية. لن تُحذف سجلات الوقود أو الصيانة."
+            AppLanguage.EN -> "Saved trip history will be deleted and the current trip will be reset. Fuel and maintenance records will remain."
+            AppLanguage.FA -> "سوابق سفر ذخیره‌شده حذف و سفر جاری بازنشانی می‌شود؛ سوابق سوخت و سرویس حفظ می‌شوند."
+        }
+        SettingsSystemConfirmation.CLEAR_ALERT_ARCHIVE -> when (lang) {
+            AppLanguage.AR -> "سيُحذف أرشيف التنبيهات السابقة فقط. ستبقى التنبيهات النشطة دون تغيير."
+            AppLanguage.EN -> "Only the archived alert history will be deleted. Active alerts will remain unchanged."
+            AppLanguage.FA -> "فقط بایگانی هشدارهای قبلی حذف می‌شود؛ هشدارهای فعال بدون تغییر می‌مانند."
+        }
+    }
+    val confirmTag = when (confirmation) {
+        SettingsSystemConfirmation.RESET_SETTINGS -> "settings_reset_confirm_action"
+        SettingsSystemConfirmation.CLEAR_TRIP_HISTORY -> "settings_clear_trips_confirm_action"
+        SettingsSystemConfirmation.CLEAR_ALERT_ARCHIVE -> "settings_clear_alerts_confirm_action"
+    }
+    val cancelTag = when (confirmation) {
+        SettingsSystemConfirmation.RESET_SETTINGS -> "settings_reset_cancel_action"
+        SettingsSystemConfirmation.CLEAR_TRIP_HISTORY -> "settings_clear_trips_cancel_action"
+        SettingsSystemConfirmation.CLEAR_ALERT_ARCHIVE -> "settings_clear_alerts_cancel_action"
+    }
+    val confirmColors = if (confirmation == SettingsSystemConfirmation.RESET_SETTINGS) {
+        ButtonDefaults.buttonColors(
+            containerColor = semantic.critical,
+            contentColor = semantic.onCritical
+        )
+    } else {
+        ButtonDefaults.buttonColors()
+    }
+
+    AlertDialog(
+        modifier = Modifier.testTag("settings_system_confirmation_dialog"),
+        onDismissRequest = onDismiss,
+        title = { Text(titleText, fontWeight = FontWeight.Bold) },
+        text = { Text(bodyText) },
+        confirmButton = {
+            SettingsConfirmationActions(
+                confirmText = strings.confirm,
+                cancelText = strings.cancel,
+                confirmTestTag = confirmTag,
+                cancelTestTag = cancelTag,
+                onConfirm = { onConfirm(confirmation) },
+                onCancel = onDismiss,
+                confirmButtonColors = confirmColors,
+                confirmFontWeight = if (confirmation == SettingsSystemConfirmation.RESET_SETTINGS) {
+                    FontWeight.Bold
+                } else {
+                    FontWeight.SemiBold
+                }
+            )
+        }
+    )
+}
+
 @Composable
 internal fun VehicleSystemSection(
     settings: LauncherSettings,
     strings: CockpitStrings,
     onUpdateSettings: ((LauncherSettings) -> LauncherSettings) -> Unit,
-    onClearTrips: () -> Unit,
-    onClearAlerts: () -> Unit,
-    onResetSettings: () -> Unit,
+    onRequestSystemConfirmation: (SettingsSystemConfirmation) -> Unit,
     onEmergencyExit: () -> Unit,
     onOpenBackupManager: () -> Unit
 ) {
     val semantic = LocalCockpitSemanticColors.current
     val lang = settings.language
-    val resetStrings = remember(lang) { LocalizedStrings.settings(lang) }
-    var showResetConfirm by remember { mutableStateOf(false) }
-    var showClearTripsConfirm by remember { mutableStateOf(false) }
-    var showClearAlertsConfirm by remember { mutableStateOf(false) }
     var showFactoryExitConfirm by remember { mutableStateOf(false) }
-
-    if (showResetConfirm) {
-        AlertDialog(
-            onDismissRequest = { showResetConfirm = false },
-            title = { Text(resetStrings.confirmResetTitle, fontWeight = FontWeight.Bold) },
-            text = {
-                Text(
-                    resetStrings.confirmResetBody
-                )
-            },
-            confirmButton = {
-                SettingsConfirmationActions(
-                    confirmText = strings.confirm,
-                    cancelText = strings.cancel,
-                    confirmTestTag = "settings_reset_confirm_action",
-                    cancelTestTag = "settings_reset_cancel_action",
-                    onConfirm = {
-                        showResetConfirm = false
-                        onResetSettings()
-                    },
-                    onCancel = { showResetConfirm = false },
-                    confirmButtonColors = ButtonDefaults.buttonColors(
-                        containerColor = semantic.critical,
-                        contentColor = semantic.onCritical
-                    ),
-                    confirmFontWeight = FontWeight.Bold
-                )
-            }
-        )
-    }
-
-    if (showClearTripsConfirm) {
-        AlertDialog(
-            onDismissRequest = { showClearTripsConfirm = false },
-            title = {
-                Text(
-                    when (lang) {
-                        AppLanguage.AR -> "مسح سجل الرحلات؟"
-                        AppLanguage.EN -> "Clear trip history?"
-                        AppLanguage.FA -> "پاک‌کردن سوابق سفر؟"
-                    },
-                    fontWeight = FontWeight.Bold
-                )
-            },
-            text = {
-                Text(
-                    when (lang) {
-                        AppLanguage.AR -> "سيُحذف سجل الرحلات المحفوظ وتُصفّر بيانات الرحلة الحالية. لن تُحذف سجلات الوقود أو الصيانة."
-                        AppLanguage.EN -> "Saved trip history will be deleted and the current trip will be reset. Fuel and maintenance records will remain."
-                        AppLanguage.FA -> "سوابق سفر ذخیره‌شده حذف و سفر جاری بازنشانی می‌شود؛ سوابق سوخت و سرویس حفظ می‌شوند."
-                    }
-                )
-            },
-            confirmButton = {
-                SettingsConfirmationActions(
-                    confirmText = strings.confirm,
-                    cancelText = strings.cancel,
-                    confirmTestTag = "settings_clear_trips_confirm_action",
-                    cancelTestTag = "settings_clear_trips_cancel_action",
-                    onConfirm = {
-                        showClearTripsConfirm = false
-                        onClearTrips()
-                    },
-                    onCancel = { showClearTripsConfirm = false }
-                )
-            }
-        )
-    }
-
-    if (showClearAlertsConfirm) {
-        AlertDialog(
-            onDismissRequest = { showClearAlertsConfirm = false },
-            title = {
-                Text(
-                    when (lang) {
-                        AppLanguage.AR -> "مسح أرشيف التنبيهات؟"
-                        AppLanguage.EN -> "Clear alert archive?"
-                        AppLanguage.FA -> "پاک‌کردن بایگانی هشدارها؟"
-                    },
-                    fontWeight = FontWeight.Bold
-                )
-            },
-            text = {
-                Text(
-                    when (lang) {
-                        AppLanguage.AR -> "سيُحذف أرشيف التنبيهات السابقة فقط. ستبقى التنبيهات النشطة دون تغيير."
-                        AppLanguage.EN -> "Only the archived alert history will be deleted. Active alerts will remain unchanged."
-                        AppLanguage.FA -> "فقط بایگانی هشدارهای قبلی حذف می‌شود؛ هشدارهای فعال بدون تغییر می‌مانند."
-                    }
-                )
-            },
-            confirmButton = {
-                SettingsConfirmationActions(
-                    confirmText = strings.confirm,
-                    cancelText = strings.cancel,
-                    confirmTestTag = "settings_clear_alerts_confirm_action",
-                    cancelTestTag = "settings_clear_alerts_cancel_action",
-                    onConfirm = {
-                        showClearAlertsConfirm = false
-                        onClearAlerts()
-                    },
-                    onCancel = { showClearAlertsConfirm = false }
-                )
-            }
-        )
-    }
 
     if (showFactoryExitConfirm) {
         AlertDialog(
@@ -690,7 +671,7 @@ internal fun VehicleSystemSection(
                 CockpitContrastOutlinedButton(
                     text = strings.clearHistoryBtn,
                     icon = Icons.Filled.DeleteOutline,
-                    onClick = { showClearTripsConfirm = true },
+                    onClick = { onRequestSystemConfirmation(SettingsSystemConfirmation.CLEAR_TRIP_HISTORY) },
                     modifier = Modifier.weight(1f).testTag("settings_clear_trips_btn")
                 )
                 CockpitContrastOutlinedButton(
@@ -700,13 +681,13 @@ internal fun VehicleSystemSection(
                         AppLanguage.FA -> "پاک‌کردن هشدارها"
                     },
                     icon = Icons.Filled.DeleteOutline,
-                    onClick = { showClearAlertsConfirm = true },
+                    onClick = { onRequestSystemConfirmation(SettingsSystemConfirmation.CLEAR_ALERT_ARCHIVE) },
                     modifier = Modifier.weight(1f).testTag("settings_clear_alerts_btn")
                 )
             }
             SettingsItemDivider()
             Button(
-                onClick = { showResetConfirm = true },
+                onClick = { onRequestSystemConfirmation(SettingsSystemConfirmation.RESET_SETTINGS) },
                 colors = ButtonDefaults.buttonColors(
                     containerColor = semantic.critical,
                     contentColor = semantic.onCritical

@@ -44,8 +44,8 @@
 | Unit/Robolectric suite | Pending final PR gate | Pending |
 | Android Lint | Pending final PR gate | Pending |
 | Debug APK build / verification | Pending final PR gate | Pending |
-| PR CI #1257 | Build Android APK run #1257 on exact head `87f2d5600a348b635abaded6b56d1fa9c290b636` | Failed in unit tests: the new viewport assertion assumed 400dp although the measured Activity content height was 320dp on the Robolectric fixture; API 25 and API 36 both exposed that bad assumption. A separate `AlertAudioQueueTest` timing race also failed once; it had passed on #1255. Lint/APK stages were skipped by the workflow after unit-test failure. |
-| Physical head unit | Type Arabic/Persian/English into save-place dialog and verify saved names | Not performed |
+| PR CI #1257 | Build Android APK run #1257 on exact head `87f2d5600a348b635abaded6b56d1fa9c290b636` | Failed in unit tests: the new viewport assertion assumed 400dp although the measured Activity content height was 320dp on the Robolectric fixture; a separate `AlertAudioQueueTest` timing race also failed. Lint/APK stages skipped. |
+| PR CI #1259 | Build Android APK run #1259 on exact head `7d5b9aa1a4f6c556653e18ee0f0724c534fae1e3` | 523 tests completed, 2 failures, both API variants of the IME test at the post-resize per-keystroke composition-count assertion. Eight `AlertAudioQueueTest` cases passed after conversion to virtual time; rename test passed. Lint/APK stages skipped. Root cause: test compared post-resize composition to a pre-resize baseline even though viewport contraction itself caused two route compositions. |
 
 ## Delivery
 
@@ -56,6 +56,7 @@
 ## Remaining limitations / follow-up
 
 - `performTextInput()` is a Compose text-input test API and does not recreate the OEM keyboard's actual composing/commit `InputConnection` sequence.
+- The #1259 composition-count assertion compared post-resize input with a pre-resize baseline; it is now reset after the viewport geometry change to isolate keystroke-only recomposition.
 - The `AlertAudioQueueTest` coalescing case now uses `runTest`, `backgroundScope` and the test scheduler's virtual clock so candidate updates and the queue worker are serialized on one deterministic scheduler instead of mixing `Dispatchers.Unconfined` timer resumptions with runBlocking updates.
 - After the final PR gate succeeds, record its exact run URL, result and head SHA in a separate documentation-only PR; do not add a documentation commit to the validated code PR.
 - Install the validated APK on the head unit and verify that the displayed and persisted names match the exact typed text in all three scripts.

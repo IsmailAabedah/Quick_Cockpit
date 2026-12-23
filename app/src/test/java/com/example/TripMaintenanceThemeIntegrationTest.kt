@@ -181,13 +181,10 @@ class TripMaintenanceThemeIntegrationTest {
         )
         setFuelHistoryScreenContent(savedRecords)
 
-        composeTestRule.waitUntil(timeoutMillis = 10_000L) {
-            composeTestRule.onAllNodesWithTag("tab_fuel").fetchSemanticsNodes().isNotEmpty()
-        }
+        // This fixture renders a static Trip & Maintenance screen. Let each semantics action
+        // synchronize composition directly; do not wrap fetchSemanticsNodes() in waitUntil,
+        // because a blocking semantics sync cannot be interrupted by the outer wall-clock timeout.
         composeTestRule.onNodeWithTag("tab_fuel").performClick()
-        composeTestRule.waitUntil(timeoutMillis = 10_000L) {
-            composeTestRule.onAllNodesWithTag("open_fuel_entry_form").fetchSemanticsNodes().isNotEmpty()
-        }
         composeTestRule.onNodeWithTag("open_fuel_entry_form").performClick()
 
         // Save a partial refill with Arabic/Persian keyboard digits.
@@ -200,22 +197,16 @@ class TripMaintenanceThemeIntegrationTest {
         composeTestRule.onNodeWithTag("fuel_entry_full_tank").assertIsDisplayed()
 
         composeTestRule.onNodeWithTag("save_fuel_log_btn").performClick()
-        composeTestRule.waitUntil(timeoutMillis = 10_000L) { savedRecords.size == 1 }
+        assertEquals("The partial refill callback must save synchronously", 1, savedRecords.size)
         val partialLog = savedRecords.single()
         assertEquals(12.5, partialLog.liters, 0.001)
         assertEquals(45_000.0, partialLog.odometerKm, 0.001)
         assertEquals(1_250.0, partialLog.cost!!, 0.001)
         assertTrue(partialLog.fullTank.not())
-        composeTestRule.waitUntil(timeoutMillis = 10_000L) {
-            composeTestRule.onAllNodesWithTag("fuel_log_type_icon_${partialLog.id}")
-                .fetchSemanticsNodes().isNotEmpty()
-        }
+        composeTestRule.onNodeWithTag("fuel_log_type_icon_${partialLog.id}").assertIsDisplayed()
         assertFuelHistoryIconIsReadOnly(partialLog, savedRecords)
 
         // Save a full-tank entry. The previous partial entry is a stable, known odometer baseline.
-        composeTestRule.waitUntil(timeoutMillis = 10_000L) {
-            composeTestRule.onAllNodesWithTag("open_fuel_entry_form").fetchSemanticsNodes().isNotEmpty()
-        }
         composeTestRule.onNodeWithTag("open_fuel_entry_form").performClick()
         composeTestRule.onNodeWithTag("fuel_entry_full_tank").assertIsDisplayed().performClick()
         composeTestRule.onNodeWithTag("fuel_entry_liters").performTextInput("35")
@@ -223,15 +214,12 @@ class TripMaintenanceThemeIntegrationTest {
         composeTestRule.onNodeWithTag("fuel_entry_odometer").performTextInput("45010")
         composeTestRule.onNodeWithTag("fuel_entry_odometer").assertTextContains("45010")
         composeTestRule.onNodeWithTag("save_fuel_log_btn").performClick()
-        composeTestRule.waitUntil(timeoutMillis = 10_000L) { savedRecords.size == 2 }
+        assertEquals("The full-tank callback must save synchronously", 2, savedRecords.size)
 
         val fullLog = savedRecords.single { it.fullTank }
         assertEquals(35.0, fullLog.liters, 0.001)
         assertEquals(45_010.0, fullLog.odometerKm, 0.001)
-        composeTestRule.waitUntil(timeoutMillis = 10_000L) {
-            composeTestRule.onAllNodesWithTag("fuel_log_type_icon_${fullLog.id}")
-                .fetchSemanticsNodes().isNotEmpty()
-        }
+        composeTestRule.onNodeWithTag("fuel_log_type_icon_${fullLog.id}").assertIsDisplayed()
         assertFuelHistoryIconIsReadOnly(fullLog, savedRecords)
     }
 

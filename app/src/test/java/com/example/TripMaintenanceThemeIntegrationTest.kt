@@ -24,6 +24,7 @@ import com.example.model.AppLanguage
 import com.example.model.LauncherSettings
 import com.example.model.ThemePalette
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -234,51 +235,65 @@ class TripMaintenanceThemeIntegrationTest {
         assertFuelHistoryIconIsReadOnly(fullLog, savedRecords)
     }
 
-    private fun advanceUiFrame() {
-        // The real launcher contains repeating Compose animations. Advancing a bounded frame
-        // keeps this integration test deterministic without waiting for infinite animations.
-        composeTestRule.mainClock.advanceTimeBy(16L)
-        Shadows.shadowOf(Looper.getMainLooper()).idleFor(16L, TimeUnit.MILLISECONDS)
-    }
+    private fun openTripMaintenanceRouteWithoutDashboardIdleWait(viewModel: CockpitViewModel) {
+        val previousAutoAdvance = composeTestRule.mainClock.autoAdvance
+        composeTestRule.mainClock.autoAdvance = false
+        var transitionFinished = false
+        try {
+            composeTestRule.runOnUiThread {
+                viewModel.dismissScreensaver()
+                viewModel.navigateTo(CockpitRoute.TRIP_MAINTENANCE)
+            }
+            composeTestRule.mainClock.advanceTimeByFrame()
+            assertFalse(
+                "Screensaver state must be cleared before entering Trip & Maintenance",
+                viewModel.screensaverVisible.value
+            )
+            assertEquals(CockpitRoute.TRIP_MAINTENANCE, viewModel.currentRoute.value)
 
-    private fun waitForUi(timeoutMillis: Long, condition: () -> Boolean) {
-        composeTestRule.waitUntil(timeoutMillis = timeoutMillis) {
-            advanceUiFrame()
-            condition()
+            // Dashboard owns a continuous MediaCard animation. Finish only the finite
+            // AnimatedContent exit (220ms in, 160ms out) before any semantics synchronization.
+            composeTestRule.mainClock.advanceTimeBy(700L)
+            Shadows.shadowOf(Looper.getMainLooper()).idleFor(1L, TimeUnit.MILLISECONDS)
+            transitionFinished = true
+        } finally {
+            if (!transitionFinished && viewModel.currentRoute.value == CockpitRoute.TRIP_MAINTENANCE) {
+                composeTestRule.mainClock.advanceTimeBy(700L)
+                Shadows.shadowOf(Looper.getMainLooper()).idleFor(1L, TimeUnit.MILLISECONDS)
+            }
+            composeTestRule.mainClock.autoAdvance = previousAutoAdvance
         }
+
+        // The outgoing Dashboard is now disposed, so the route can safely reach Compose idle.
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("tab_trips").assertIsDisplayed()
     }
 
     @Test
     fun tripFuelMaintenanceAndTpmsSurfacesRenderAcrossAllThemes() {
-        // Freeze automatic animation before the first Activity interaction; otherwise
-        // waitForIdle/Looper.idle can keep draining a continuously scheduled frame forever.
-        composeTestRule.mainClock.autoAdvance = false
         val viewModel = ViewModelProvider(composeTestRule.activity)[CockpitViewModel::class.java]
         val defaultSettings = LauncherSettings()
 
         try {
-            composeTestRule.runOnUiThread { viewModel.dismissScreensaver() }
-            advanceUiFrame()
-            composeTestRule.onNodeWithTag("nav_trip").performClick()
-            waitForUi(timeoutMillis = 10_000L) {
-                composeTestRule.onAllNodesWithTag("tab_trips").fetchSemanticsNodes().isNotEmpty()
-            }
+            openTripMaintenanceRouteWithoutDashboardIdleWait(viewModel)
 
             palettes.forEach { palette ->
                 composeTestRule.runOnUiThread {
                     viewModel.updateSettings { it.copy(language = AppLanguage.AR, palette = palette) }
                 }
-                waitForUi(timeoutMillis = 5_000L) {
-                    viewModel.settings.value.palette == palette
+                composeTestRule.waitUntil(timeoutMillis = 5_000L) {
+                    // Advance only a bounded main-loop slice; never query semantics from this predicate.
+                    Shadows.shadowOf(Looper.getMainLooper()).idleFor(1L, TimeUnit.MILLISECONDS)
+                    viewModel.settings.value.palette == palette &&
+                        viewModel.settings.value.language == AppLanguage.AR
                 }
+                composeTestRule.waitForIdle()
 
                 val tabTags = listOf("tab_trips", "tab_fuel", "tab_maintenance", "tab_tpms")
                 tabTags.forEachIndexed { index, tabTag ->
                     composeTestRule.onNodeWithTag(tabTag).performClick()
+                    composeTestRule.waitForIdle()
                     val contentTag = tabContentTags[index]
-                    waitForUi(timeoutMillis = 5_000L) {
-                        composeTestRule.onAllNodesWithTag(contentTag).fetchSemanticsNodes().isNotEmpty()
-                    }
                     composeTestRule.onNodeWithTag(contentTag).assertIsDisplayed()
                     when (index) {
                         0 -> {
@@ -286,10 +301,7 @@ class TripMaintenanceThemeIntegrationTest {
                         }
                         1 -> {
                             composeTestRule.onNodeWithTag("fuel_analytics_tab").performClick()
-                            waitForUi(timeoutMillis = 5_000L) {
-                                composeTestRule.onAllNodesWithTag("fuel_analytics_total_cost")
-                                    .fetchSemanticsNodes().isNotEmpty()
-                            }
+                            composeTestRule.waitForIdle()
                             listOf(
                                 "fuel_analytics_total_cost",
                                 "fuel_analytics_total_liters",
@@ -308,9 +320,13 @@ class TripMaintenanceThemeIntegrationTest {
             }
         } finally {
             composeTestRule.runOnUiThread { viewModel.updateSettings { defaultSettings } }
-            waitForUi(timeoutMillis = 5_000L) {
+            composeTestRule.waitUntil(timeoutMillis = 5_000L) {
+                Shadows.shadowOf(Looper.getMainLooper()).idleFor(1L, TimeUnit.MILLISECONDS)
                 viewModel.settings.value.palette == defaultSettings.palette &&
                     viewModel.settings.value.language == defaultSettings.language
+            }
+            if (viewModel.currentRoute.value != CockpitRoute.DASHBOARD) {
+                composeTestRule.waitForIdle()
             }
         }
     }

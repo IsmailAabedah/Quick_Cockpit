@@ -19,7 +19,7 @@ class NavigationSearchIntentPolicyTest {
         val queryPart = uri.schemeSpecificPart.substringAfter("?", "")
         if (queryPart.isEmpty()) return null
         val entry = queryPart.split('&').firstOrNull { it.substringBefore('=') == name }
-        return entry?.substringAfter('=', "")?.let(Uri::decode)
+        return entry?.substringAfter('=', "")?.let { Uri.decode(it) }
     }
 
     @Test

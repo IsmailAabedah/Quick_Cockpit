@@ -37,6 +37,7 @@
 
 - Intent-plan tests cover Google GPS-biased search, Neshan/Balad/unknown-provider package-scoped generic search, nearby qualifier, typed-search behavior, blank query, invalid GPS and no cross-provider fallback. App-catalog policy checks both known packages and other installed apps that expose a `geo:` handler.
 - Navigation UI integration coverage checks all five category buttons retain their provider query and current GPS coordinates.
+- PR CI #1263 failed in `NavigationSearchIntentPolicyTest`: the test called `Uri.getQueryParameter("q")` on opaque `geo:` URIs, which Android rejects. The intent construction is retained; the assertions now parse `schemeSpecificPart` explicitly. This was a test-harness issue, not a failed search URI construction.
 - Android intent contracts: [Android navigation-app search intents](https://developer.android.com/develop/devices/assistant/intents-assistant-nav-app) and [Google Maps geo search](https://developer.android.com/guide/components/google-maps-intents).
 - Neshan service search reference: [Neshan Android starter — Search](https://github.com/NeshanMaps/android-neshan-maps-starter/wiki/جستجو).
 - Final CI/head SHA and merge details: to be completed after the one final Android gate.

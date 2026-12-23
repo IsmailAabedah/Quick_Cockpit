@@ -1,6 +1,7 @@
 package com.example.data
 
 import android.content.Intent
+import android.net.Uri
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -11,6 +12,15 @@ import org.robolectric.annotation.Config
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [25, 36])
 class NavigationSearchIntentPolicyTest {
+
+    private fun queryParameter(uri: Uri, name: String): String? {
+        // geo: is an opaque URI on Android. Uri.getQueryParameter() throws for it, so
+        // read and decode the query carried in schemeSpecificPart explicitly.
+        val queryPart = uri.schemeSpecificPart.substringAfter("?", "")
+        if (queryPart.isEmpty()) return null
+        val entry = queryPart.split('&').firstOrNull { it.substringBefore('=') == name }
+        return entry?.substringAfter('=', "")?.let(Uri::decode)
+    }
 
     @Test
     fun googleMapsReceivesCoordinateBiasedCategoricalGeoSearch() {
@@ -30,7 +40,7 @@ class NavigationSearchIntentPolicyTest {
         assertEquals(AppCatalogRepository.PKG_GMAPS, intent.getPackage())
         assertEquals("geo", intent.data?.scheme)
         assertEquals("35.7001,51.4001", intent.data?.schemeSpecificPart?.substringBefore("?"))
-        assertEquals("رستوران", intent.data?.getQueryParameter("q"))
+        assertEquals("رستوران", intent.data?.let { queryParameter(it, "q") })
     }
 
     @Test
@@ -50,7 +60,7 @@ class NavigationSearchIntentPolicyTest {
         assertTrue(intent.categories?.contains(Intent.CATEGORY_DEFAULT) == true)
         assertEquals(AppCatalogRepository.PKG_NESHAN, intent.getPackage())
         assertEquals("0,0", intent.data?.schemeSpecificPart?.substringBefore("?"))
-        assertEquals("پمپ بنزین نزدیک من", intent.data?.getQueryParameter("q"))
+        assertEquals("پمپ بنزین نزدیک من", intent.data?.let { queryParameter(it, "q") })
     }
 
     @Test
@@ -70,7 +80,7 @@ class NavigationSearchIntentPolicyTest {
         assertTrue(intent.categories?.contains(Intent.CATEGORY_DEFAULT) == true)
         assertEquals(AppCatalogRepository.PKG_BALAD, intent.getPackage())
         assertEquals("0,0", intent.data?.schemeSpecificPart?.substringBefore("?"))
-        assertEquals("تعمیرگاه نزدیک من", intent.data?.getQueryParameter("q"))
+        assertEquals("تعمیرگاه نزدیک من", intent.data?.let { queryParameter(it, "q") })
     }
 
     @Test
@@ -86,7 +96,7 @@ class NavigationSearchIntentPolicyTest {
         val intent = plan.intents.single()
         assertEquals("org.example.customnav", intent.getPackage())
         assertEquals("0,0", intent.data?.schemeSpecificPart?.substringBefore("?"))
-        assertEquals("hospital نزدیک من", intent.data?.getQueryParameter("q"))
+        assertEquals("hospital نزدیک من", intent.data?.let { queryParameter(it, "q") })
         assertTrue(plan.intents.none { it.getPackage() == AppCatalogRepository.PKG_NESHAN })
     }
 
@@ -103,7 +113,7 @@ class NavigationSearchIntentPolicyTest {
         assertEquals(Intent.ACTION_VIEW, plan.intents.single().action)
         assertEquals(null, plan.intents.single().getPackage())
         assertEquals("0,0", plan.intents.single().data?.schemeSpecificPart?.substringBefore("?"))
-        assertEquals("pharmacy نزدیک من", plan.intents.single().data?.getQueryParameter("q"))
+        assertEquals("pharmacy نزدیک من", plan.intents.single().data?.let { queryParameter(it, "q") })
     }
 
     @Test
@@ -137,7 +147,7 @@ class NavigationSearchIntentPolicyTest {
 
         assertEquals(
             "خیابان آزادی",
-            plan.intents.single().data?.getQueryParameter("q")
+            plan.intents.single().data?.let { queryParameter(it, "q") }
         )
         assertEquals("0,0", plan.intents.single().data?.schemeSpecificPart?.substringBefore("?"))
     }

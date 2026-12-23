@@ -680,3 +680,9 @@ This file records verified implementation lessons that should shape future maint
 
 - Do not rely only on hard-coded package names or application labels to populate the Navigation App selector. Query installed launcher apps that also advertise a default `ACTION_VIEW` handler for the `geo:` scheme, using the existing narrow manifest `<queries>` declaration. Add only those launcher packages to the navigation catalog; do not request `QUERY_ALL_PACKAGES` or list every installed app.
 - Regression guard: known Balad identifiers and label matches remain recognized; an otherwise unknown package is recognized only when the package manager reports its default `geo:` search handler.
+
+## 2026-12-23 — Parse geo: query assertions as an opaque URI
+
+- Android's `Uri.parse("geo:0,0?q=...")` creates an opaque URI. Calling `Uri.getQueryParameter()` on it throws `UnsupportedOperationException: This isn't a hierarchical URI`; this is a test parsing mistake, not a malformed `geo:` URI.
+- For tests of standard `geo:` search intents, inspect `schemeSpecificPart`, split its query portion after `?`, and percent-decode the matching parameter. Do not change the production URI into an artificial hierarchical URI just to satisfy test accessors.
+- Regression guard: test the exact coordinate prefix, `q` query value, action, category, and selected package independently.

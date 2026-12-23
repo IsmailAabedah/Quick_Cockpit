@@ -18,6 +18,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.absoluteOffset
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -85,19 +86,25 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.zIndex
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.example.media.DiscoveredCallLogEntry
@@ -110,8 +117,21 @@ import com.example.media.PhoneSerialCommand
 import com.example.media.PhoneNumberPolicy
 import com.example.model.AppLanguage
 import com.example.model.LauncherSettings
+import kotlin.math.roundToInt
 
 private enum class PhoneLibraryTab { CONTACTS, HISTORY, FAVORITES }
+
+private class PhoneSearchFieldCoordinates {
+    var screen: LayoutCoordinates? = null
+    var placeholder: LayoutCoordinates? = null
+}
+
+private data class PhoneSearchFieldAnchor(
+    val leftPx: Int,
+    val topPx: Int,
+    val widthPx: Int,
+    val heightPx: Int
+)
 
 @Composable
 fun PhoneScreen(
@@ -205,9 +225,46 @@ fun PhoneScreen(
     // Keep the search surface below the stock 56dp field height while preserving a
     // complete Arabic placeholder line instead of clipping it at 44dp.
     val searchFieldHeight = if (alertReducedViewport) 50.dp else if (compactViewport) 52.dp else 54.dp
-    Column(
-        modifier.fillMaxSize().testTag("phone_screen_content")
+    val searchCoordinates = remember { PhoneSearchFieldCoordinates() }
+    var searchFieldAnchor by remember { mutableStateOf<PhoneSearchFieldAnchor?>(null) }
+
+    fun updateSearchAnchor() {
+        val screenCoordinates = searchCoordinates.screen ?: return
+        val placeholderCoordinates = searchCoordinates.placeholder ?: return
+        val position = screenCoordinates.localPositionOf(placeholderCoordinates, Offset.Zero)
+        val nextAnchor = PhoneSearchFieldAnchor(
+            leftPx = position.x.roundToInt(),
+            topPx = position.y.roundToInt(),
+            widthPx = placeholderCoordinates.size.width,
+            heightPx = placeholderCoordinates.size.height
+        )
+        if (searchFieldAnchor != nextAnchor) searchFieldAnchor = nextAnchor
+    }
+
+    BoxWithConstraints(
+        modifier = modifier
+            .clipToBounds()
+            .testTag("phone_screen_viewport")
+            .onGloballyPositioned { coordinates ->
+                searchCoordinates.screen = coordinates
+                updateSearchAnchor()
+            },
+        contentAlignment = Alignment.TopLeft
     ) {
+        // LocalCockpitMetrics stores host-density dp, while CockpitPageViewport
+        // scales LocalDensity for compact layouts. Convert back to the route's dp
+        // before pinning the page so its physical pixel height remains unchanged.
+        val routeMetrics = LocalCockpitMetrics.current
+        val referencePageHeight = (routeMetrics.heightDp / routeMetrics.compactLayoutScale).dp
+        val imeVisible = referencePageHeight - maxHeight > 1.dp
+        val viewportHeightPx = with(LocalDensity.current) { maxHeight.roundToPx() }
+        val searchFieldBottomGapPx = with(LocalDensity.current) { 4.dp.roundToPx() }
+
+        Column(
+            Modifier.fillMaxWidth()
+                .requiredHeight(referencePageHeight)
+                .testTag("phone_screen_content")
+        ) {
         CockpitGlassCard(
             modifier = Modifier.fillMaxWidth().testTag("phone_toolbar_panel"),
             contentPadding = 0.dp,
@@ -672,35 +729,18 @@ fun PhoneScreen(
                         }
                     }
                     if (tab != PhoneLibraryTab.FAVORITES) {
-                        val activeQuery = if (tab == PhoneLibraryTab.CONTACTS) contactsQuery else historyQuery
-                        OutlinedTextField(
-                            activeQuery,
-                            { value ->
-                                if (tab == PhoneLibraryTab.CONTACTS) contactsQuery = value else historyQuery = value
-                            },
-                            modifier = Modifier.fillMaxWidth()
+                        // Reserve the original search slot in the library layout.
+                        // The one real TextField is drawn in the root overlay to move
+                        // without being removed, recreated or refocused.
+                        Spacer(
+                            Modifier.fillMaxWidth()
                                 .padding(horizontal = 5.dp)
                                 .height(searchFieldHeight)
-                                .testTag(
-                                    if (tab == PhoneLibraryTab.CONTACTS) "phone_contacts_search" else "phone_history_search"
-                                ),
-                            singleLine = true,
-                            shape = MaterialTheme.shapes.small,
-                            textStyle = MaterialTheme.typography.bodySmall,
-                            leadingIcon = { Icon(Icons.Filled.Search, null, Modifier.size(17.dp)) },
-                            placeholder = {
-                                Text(
-                                    if (tab == PhoneLibraryTab.CONTACTS) {
-                                        tr("بحث بالاسم أو الرقم", "Search name or number", "جست‌وجو با نام یا شماره")
-                                    } else {
-                                        tr("بحث في سجل المكالمات", "Search call history", "جست‌وجو در سابقه تماس")
-                                    },
-                                    modifier = Modifier.testTag("phone_contacts_search_placeholder"),
-                                    style = MaterialTheme.typography.bodySmall,
-                                    maxLines = 1,
-                                    softWrap = false
-                                )
-                            }
+                                .onGloballyPositioned { coordinates ->
+                                    searchCoordinates.placeholder = coordinates
+                                    updateSearchAnchor()
+                                }
+                                .testTag("phone_search_anchor")
                         )
                     }
 
@@ -924,6 +964,55 @@ fun PhoneScreen(
                         }
                     }
                 }
+            }
+        }
+    }
+
+        // One persistent TextField lives in this root composition for both tabs.
+        // It follows its reserved slot normally and moves above the resized viewport
+        // while adjustResize exposes the software keyboard.
+        if (tab != PhoneLibraryTab.FAVORITES) {
+            searchFieldAnchor?.let { anchor ->
+                val targetTopPx = if (imeVisible) {
+                    (viewportHeightPx - anchor.heightPx - searchFieldBottomGapPx).coerceAtLeast(0)
+                } else {
+                    anchor.topPx
+                }
+                val fieldWidth = with(LocalDensity.current) { anchor.widthPx.toDp() }
+                val fieldHeight = with(LocalDensity.current) { anchor.heightPx.toDp() }
+                val activeQuery = if (tab == PhoneLibraryTab.CONTACTS) contactsQuery else historyQuery
+                OutlinedTextField(
+                    value = activeQuery,
+                    onValueChange = { value ->
+                        if (tab == PhoneLibraryTab.CONTACTS) contactsQuery = value else historyQuery = value
+                    },
+                    modifier = Modifier
+                        .align(Alignment.TopLeft)
+                        .absoluteOffset { IntOffset(anchor.leftPx, targetTopPx) }
+                        .width(fieldWidth)
+                        .height(fieldHeight)
+                        .zIndex(1f)
+                        .testTag(
+                            if (tab == PhoneLibraryTab.CONTACTS) "phone_contacts_search" else "phone_history_search"
+                        ),
+                    singleLine = true,
+                    shape = MaterialTheme.shapes.small,
+                    textStyle = MaterialTheme.typography.bodySmall,
+                    leadingIcon = { Icon(Icons.Filled.Search, null, Modifier.size(17.dp)) },
+                    placeholder = {
+                        Text(
+                            if (tab == PhoneLibraryTab.CONTACTS) {
+                                tr("بحث بالاسم أو الرقم", "Search name or number", "جست‌وجو با نام یا شماره")
+                            } else {
+                                tr("بحث في سجل المكالمات", "Search call history", "جست‌وجو در سابقه تماس")
+                            },
+                            modifier = Modifier.testTag("phone_contacts_search_placeholder"),
+                            style = MaterialTheme.typography.bodySmall,
+                            maxLines = 1,
+                            softWrap = false
+                        )
+                    }
+                )
             }
         }
     }

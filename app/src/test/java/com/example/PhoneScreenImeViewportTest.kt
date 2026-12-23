@@ -3,16 +3,19 @@ package com.example
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.width
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsFocused
@@ -20,10 +23,11 @@ import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextClearance
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.unit.dp
-import com.example.media.PhoneProbeSummary
 import com.example.media.PhoneDataStatus
+import com.example.media.PhoneProbeSummary
 import com.example.model.AppLanguage
 import com.example.model.BluetoothConnectionStatus
 import com.example.model.LauncherSettings
@@ -31,6 +35,7 @@ import com.example.model.ThemePalette
 import com.example.ui.components.CockpitPageViewport
 import com.example.ui.screens.PhoneScreen
 import com.example.ui.theme.QuickCockpitTheme
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -46,62 +51,29 @@ class PhoneScreenImeViewportTest {
     val composeTestRule = createAndroidComposeRule<MainActivity>()
 
     @Test
-    fun focusedContactsSearchKeepsItsFrameAnchoredDuringImeResize() {
-        val settings = LauncherSettings(
-            language = AppLanguage.AR,
-            palette = ThemePalette.MIDNIGHT_LUXURY
-        )
-        val probe = PhoneProbeSummary(
-            phoneConnected = false,
-            connectionStatus = BluetoothConnectionStatus.DISCONNECTED,
-            phoneAddressAvailable = false,
-            contactsStatus = PhoneDataStatus.DISCONNECTED,
-            callLogStatus = PhoneDataStatus.DISCONNECTED
-        )
+    fun contactsAndHistorySearchStayAboveImeWithoutResizingThePhonePage() {
+        val settings = fixtureSettings()
         var imeVisible by mutableStateOf(false)
         var hidePlatformKeyboard by mutableStateOf<(() -> Unit)?>(null)
 
         composeTestRule.activity.setContent {
             QuickCockpitTheme(settings = settings) {
                 val keyboardController = LocalSoftwareKeyboardController.current
-                SideEffect {
-                    hidePlatformKeyboard = { keyboardController?.hide() }
-                }
-                BoxWithConstraints(
-                    Modifier.width(634.dp).fillMaxHeight()
-                ) {
-                    val simulatedImeHeight = 150.dp
-                    val resizedViewportHeight = if (imeVisible) {
-                        (maxHeight - simulatedImeHeight).coerceAtLeast(120.dp)
+                SideEffect { hidePlatformKeyboard = { keyboardController?.hide() } }
+                BoxWithConstraints(Modifier.width(634.dp).fillMaxHeight()) {
+                    val imeHeight = 150.dp
+                    val visibleHeight = if (imeVisible) {
+                        (maxHeight - imeHeight).coerceAtLeast(120.dp)
                     } else {
                         maxHeight
                     }
-                    Box(
-                        Modifier.fillMaxWidth().height(resizedViewportHeight)
-                    ) {
+                    Box(Modifier.fillMaxWidth().height(visibleHeight)) {
                         CockpitPageViewport(
                             modifier = Modifier.fillMaxSize(),
                             preserveLayoutMetricsDuringIme = true,
-                            imeBottomInsetOverride = if (imeVisible) simulatedImeHeight else 0.dp
+                            imeBottomInsetOverride = if (imeVisible) imeHeight else 0.dp
                         ) {
-                            PhoneScreen(
-                                probeSummary = probe,
-                                favorites = emptyList(),
-                                settings = settings,
-                                directControlAvailable = false,
-                                directControlProbeComplete = false,
-                                replaceLeadingPlusWith00 = false,
-                                onPlusModeChange = {},
-                                onOpenFactoryBtSettings = {},
-                                onLaunchPhoneLink = {},
-                                onDialNumber = { _, _ -> },
-                                onCallCommand = {},
-                                onAddFavorite = { _, _ -> },
-                                onUpdateFavorite = { _, _, _ -> },
-                                onDeleteFavorite = {},
-                                onRefreshPhoneData = {},
-                                modifier = Modifier.fillMaxSize()
-                            )
+                            PhoneScreenFixture(settings)
                         }
                     }
                 }
@@ -109,101 +81,216 @@ class PhoneScreenImeViewportTest {
         }
 
         composeTestRule.waitForIdle()
-        val search = composeTestRule.onNodeWithTag("phone_contacts_search")
-        search.assertIsDisplayed()
-        search.performClick()
-        search.assertIsFocused()
-
-        // Keep focus but dismiss Robolectric's own software keyboard. The height
-        // change below is the one controlled IME-resize simulation, not a second
-        // platform-window resize layered on top of it.
-        composeTestRule.runOnIdle {
-            hidePlatformKeyboard?.invoke()
-        }
+        val contacts = composeTestRule.onNodeWithTag("phone_contacts_search")
+        contacts.assertIsDisplayed()
+        contacts.performClick()
+        contacts.assertIsFocused()
+        composeTestRule.runOnIdle { hidePlatformKeyboard?.invoke() }
         composeTestRule.waitForIdle()
-        search.assertIsFocused()
+        contacts.assertIsFocused()
 
-        val initialScreen = composeTestRule.onNodeWithTag("phone_screen_content")
-            .fetchSemanticsNode().boundsInRoot
-        val initialToolbar = composeTestRule.onNodeWithTag("phone_toolbar_panel")
-            .fetchSemanticsNode().boundsInRoot
-        val initialDialPanel = composeTestRule.onNodeWithTag("phone_dialpad_panel", useUnmergedTree = true)
-            .fetchSemanticsNode().boundsInRoot
-        val initialLibraryPanel = composeTestRule.onNodeWithTag("phone_library_panel")
-            .fetchSemanticsNode().boundsInRoot
-        val initialTabs = composeTestRule.onNodeWithTag("phone_library_tabs_row")
-            .fetchSemanticsNode().boundsInRoot
-        val initialSearch = search.fetchSemanticsNode().boundsInRoot
-        val initialResults = composeTestRule.onNodeWithTag(
-            "phone_library_results_viewport",
-            useUnmergedTree = true
-        ).fetchSemanticsNode().boundsInRoot
+        val initialViewport = bounds("phone_screen_viewport")
+        val initialToolbar = bounds("phone_toolbar_panel")
+        val initialDialpad = bounds("phone_dialpad_panel", useUnmergedTree = true)
+        val initialLibrary = bounds("phone_library_panel")
+        val initialTabs = bounds("phone_library_tabs_row")
+        val initialResults = bounds("phone_library_results_viewport", useUnmergedTree = true)
+        val initialSearch = contacts.fetchSemanticsNode().boundsInRoot
 
-        // Simulate adjustResize contracting the real viewport while the focused field
-        // remains in the same Compose subtree. The explicit inset makes the test
-        // deterministic on both API 25 and a modern platform.
-        composeTestRule.runOnIdle {
-            imeVisible = true
-        }
+        composeTestRule.runOnIdle { imeVisible = true }
         composeTestRule.waitForIdle()
 
-        search.assertIsDisplayed()
-        search.assertIsFocused()
-        search.performTextInput("Amir")
-        search.assertTextContains("Amir")
+        contacts.assertIsDisplayed()
+        contacts.assertIsFocused()
+        contacts.performTextInput("Amir")
+        contacts.assertTextContains("Amir")
+        contacts.performTextClearance()
+        contacts.performTextInput("سراج")
+        contacts.assertTextContains("سراج")
+        contacts.performTextClearance()
+        contacts.performTextInput("دریا")
+        contacts.assertTextContains("دریا")
 
-        val reducedScreen = composeTestRule.onNodeWithTag("phone_screen_content")
-            .fetchSemanticsNode().boundsInRoot
-        val resizedToolbar = composeTestRule.onNodeWithTag("phone_toolbar_panel")
-            .fetchSemanticsNode().boundsInRoot
-        val resizedDialPanel = composeTestRule.onNodeWithTag(
-            "phone_dialpad_panel",
-            useUnmergedTree = true
-        ).fetchSemanticsNode().boundsInRoot
-        val resizedLibraryPanel = composeTestRule.onNodeWithTag("phone_library_panel")
-            .fetchSemanticsNode().boundsInRoot
-        val resizedTabs = composeTestRule.onNodeWithTag("phone_library_tabs_row")
-            .fetchSemanticsNode().boundsInRoot
-        val resizedSearch = search.fetchSemanticsNode().boundsInRoot
-        val resizedResults = composeTestRule.onNodeWithTag(
-            "phone_library_results_viewport",
-            useUnmergedTree = true
-        ).fetchSemanticsNode().boundsInRoot
+        val resizedViewport = bounds("phone_screen_viewport")
+        val resizedToolbar = bounds("phone_toolbar_panel")
+        val resizedDialpad = bounds("phone_dialpad_panel", useUnmergedTree = true)
+        val resizedLibrary = bounds("phone_library_panel")
+        val resizedTabs = bounds("phone_library_tabs_row")
+        val resizedResults = bounds("phone_library_results_viewport", useUnmergedTree = true)
+        val resizedSearch = contacts.fetchSemanticsNode().boundsInRoot
 
         assertTrue(
-            "The measured Phone viewport must contract by the simulated IME height",
-            initialScreen.height - reducedScreen.height > 100f
+            "The outer Phone viewport must shrink by the simulated keyboard height",
+            initialViewport.height - resizedViewport.height > 100f
         )
+        assertSameBounds("Phone toolbar", initialToolbar, resizedToolbar)
+        assertSameBounds("Dial pad panel", initialDialpad, resizedDialpad)
+        assertSameBounds("Contacts/library panel", initialLibrary, resizedLibrary)
+        assertSameBounds("Library tabs", initialTabs, resizedTabs)
+        assertSameBounds("Library results area", initialResults, resizedResults)
+        assertEquals("Search field keeps its original horizontal position", initialSearch.left, resizedSearch.left, 1f)
+        assertEquals("Search field keeps its original width", initialSearch.width, resizedSearch.width, 1f)
+        assertEquals("Search field keeps its original height", initialSearch.height, resizedSearch.height, 1f)
+        assertSearchAboveIme(resizedViewport, resizedSearch)
+
+        // Contacts and History share the same overlay geometry but retain separate queries.
+        composeTestRule.onNodeWithTag("phone_tab_history").performClick()
+        val history = composeTestRule.onNodeWithTag("phone_history_search")
+        history.assertIsDisplayed()
+        history.performClick()
+        history.assertIsFocused()
+        history.performTextInput("Call")
+        history.assertTextContains("Call")
+        val historyBounds = history.fetchSemanticsNode().boundsInRoot
+        assertEquals("History search uses the same horizontal anchor", resizedSearch.left, historyBounds.left, 1f)
+        assertEquals("History search uses the same width", resizedSearch.width, historyBounds.width, 1f)
+        assertSearchAboveIme(resizedViewport, historyBounds)
+
+        composeTestRule.onNodeWithTag("phone_tab_contacts").performClick()
+        val restoredContacts = composeTestRule.onNodeWithTag("phone_contacts_search")
+        restoredContacts.assertIsDisplayed()
+        restoredContacts.performClick()
+        restoredContacts.assertTextContains("دریا")
+
+        composeTestRule.onNodeWithTag("phone_tab_history").performClick()
+        val restoredHistory = composeTestRule.onNodeWithTag("phone_history_search")
+        restoredHistory.assertIsDisplayed()
+        restoredHistory.assertTextContains("Call")
+        assertSearchAboveIme(resizedViewport, restoredHistory.fetchSemanticsNode().boundsInRoot)
+    }
+
+    @Test
+    fun searchRemainsBetweenGlobalAlertAndImeWhenAlertAppearsDuringInput() {
+        val settings = fixtureSettings()
+        var imeVisible by mutableStateOf(false)
+        var alertVisible by mutableStateOf(false)
+        var hidePlatformKeyboard by mutableStateOf<(() -> Unit)?>(null)
+
+        composeTestRule.activity.setContent {
+            QuickCockpitTheme(settings = settings) {
+                val keyboardController = LocalSoftwareKeyboardController.current
+                SideEffect { hidePlatformKeyboard = { keyboardController?.hide() } }
+                BoxWithConstraints(Modifier.width(634.dp).fillMaxHeight()) {
+                    Column(Modifier.fillMaxSize()) {
+                        if (alertVisible) {
+                            Box(
+                                Modifier.fillMaxWidth().height(28.dp)
+                                    .testTag("phone_test_vehicle_alert_banner")
+                            )
+                        }
+                        BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
+                            val imeHeight = 130.dp
+                            val visibleHeight = if (imeVisible) {
+                                (maxHeight - imeHeight).coerceAtLeast(100.dp)
+                            } else {
+                                maxHeight
+                            }
+                            Box(
+                                Modifier.fillMaxWidth().height(visibleHeight)
+                                    .testTag("phone_test_route_viewport")
+                            ) {
+                                CockpitPageViewport(
+                                    modifier = Modifier.fillMaxSize(),
+                                    preserveLayoutMetricsDuringIme = true,
+                                    imeBottomInsetOverride = if (imeVisible) imeHeight else 0.dp
+                                ) {
+                                    PhoneScreenFixture(settings)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        composeTestRule.waitForIdle()
+        val contacts = composeTestRule.onNodeWithTag("phone_contacts_search")
+        contacts.assertIsDisplayed()
+        contacts.performClick()
+        contacts.assertIsFocused()
+        composeTestRule.runOnIdle { hidePlatformKeyboard?.invoke() }
+        composeTestRule.waitForIdle()
+
+        composeTestRule.runOnIdle { imeVisible = true }
+        composeTestRule.waitForIdle()
+        contacts.performTextInput("alert")
+        contacts.assertTextContains("alert")
+
+        // The live banner is a sibling above the route viewport. Showing it must
+        // reduce the Phone reference height without taking over the IME layer.
+        composeTestRule.runOnIdle { alertVisible = true }
+        composeTestRule.waitForIdle()
+
+        contacts.assertIsDisplayed()
+        contacts.assertIsFocused()
+        contacts.assertTextContains("alert")
+        val alert = bounds("phone_test_vehicle_alert_banner")
+        val route = bounds("phone_test_route_viewport")
+        val contactSearchBounds = contacts.fetchSemanticsNode().boundsInRoot
+        assertTrue("Alert remains above route viewport", alert.bottom <= route.top + 1f)
+        assertTrue("Route starts below alert banner", route.top >= alert.bottom - 1f)
+        assertTrue("Search stays below alert banner", contactSearchBounds.top >= route.top - 1f)
+        assertSearchAboveIme(route, contactSearchBounds)
+
+        composeTestRule.onNodeWithTag("phone_tab_history").performClick()
+        val history = composeTestRule.onNodeWithTag("phone_history_search")
+        history.assertIsDisplayed()
+        history.performClick()
+        history.assertIsFocused()
+        history.performTextInput("history")
+        history.assertTextContains("history")
+        assertSearchAboveIme(route, history.fetchSemanticsNode().boundsInRoot)
+    }
+
+    private fun fixtureSettings() = LauncherSettings(
+        language = AppLanguage.AR,
+        palette = ThemePalette.MIDNIGHT_LUXURY
+    )
+
+    private fun bounds(tag: String, useUnmergedTree: Boolean = false): Rect =
+        composeTestRule.onNodeWithTag(tag, useUnmergedTree = useUnmergedTree)
+            .fetchSemanticsNode().boundsInRoot
+
+    private fun assertSearchAboveIme(viewport: Rect, search: Rect) {
+        val gap = viewport.bottom - search.bottom
         assertTrue(
-            "The root toolbar must not move or change size with the IME; initial=$initialToolbar resized=$resizedToolbar",
-            kotlin.math.abs(initialToolbar.top - resizedToolbar.top) <= 1f &&
-                kotlin.math.abs(initialToolbar.height - resizedToolbar.height) <= 1f
-        )
-        assertTrue(
-            "Both content panels must remain anchored below the toolbar",
-            kotlin.math.abs(initialDialPanel.top - resizedDialPanel.top) <= 1f &&
-                kotlin.math.abs(initialLibraryPanel.top - resizedLibraryPanel.top) <= 1f
-        )
-        assertTrue(
-            "Both panels must adapt their available body height without moving their top edge",
-            initialDialPanel.height - resizedDialPanel.height > 100f &&
-                initialLibraryPanel.height - resizedLibraryPanel.height > 100f
-        )
-        assertTrue(
-            "The library tabs must keep their original position and height",
-            kotlin.math.abs(initialTabs.top - resizedTabs.top) <= 1f &&
-                kotlin.math.abs(initialTabs.height - resizedTabs.height) <= 1f
-        )
-        assertTrue(
-            "The Contacts search frame must keep its original position and height",
-            kotlin.math.abs(initialSearch.top - resizedSearch.top) <= 1f &&
-                kotlin.math.abs(initialSearch.height - resizedSearch.height) <= 1f
-        )
-        assertTrue(
-            "The library results viewport must use the reduced height without shifting the fixed search controls",
-            resizedResults.height < initialResults.height - 40f &&
-                kotlin.math.abs(initialResults.top - resizedResults.top) <= 1f &&
-                resizedResults.bottom <= resizedLibraryPanel.bottom + 1f
+            "Search must remain fully visible just above the keyboard; viewport=$viewport search=$search",
+            gap >= -1f && gap <= 9f * composeTestRule.density
         )
     }
+
+    private fun assertSameBounds(label: String, before: Rect, after: Rect) {
+        assertEquals("$label left changed", before.left, after.left, 1f)
+        assertEquals("$label top changed", before.top, after.top, 1f)
+        assertEquals("$label right changed", before.right, after.right, 1f)
+        assertEquals("$label bottom changed", before.bottom, after.bottom, 1f)
+    }
+}
+
+@Composable
+private fun PhoneScreenFixture(settings: LauncherSettings) {
+    PhoneScreen(
+        probeSummary = PhoneProbeSummary(
+            phoneConnected = false,
+            connectionStatus = BluetoothConnectionStatus.DISCONNECTED,
+            phoneAddressAvailable = false,
+            contactsStatus = PhoneDataStatus.DISCONNECTED,
+            callLogStatus = PhoneDataStatus.DISCONNECTED
+        ),
+        favorites = emptyList(),
+        settings = settings,
+        directControlAvailable = false,
+        directControlProbeComplete = false,
+        replaceLeadingPlusWith00 = false,
+        onPlusModeChange = {},
+        onOpenFactoryBtSettings = {},
+        onLaunchPhoneLink = {},
+        onDialNumber = { _, _ -> },
+        onCallCommand = {},
+        onAddFavorite = { _, _ -> },
+        onUpdateFavorite = { _, _, _ -> },
+        onDeleteFavorite = {},
+        onRefreshPhoneData = {},
+        modifier = Modifier.fillMaxSize()
+    )
 }

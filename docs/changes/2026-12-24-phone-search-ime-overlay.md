@@ -35,3 +35,7 @@ Keep the Phone page fixed when the software keyboard opens. Only the active sear
 ## CI correction
 
 The first PR workflow reached Kotlin compilation and identified an invalid Compose alignment symbol (`Alignment.TopLeft`) at the root Box and search overlay. The corrected implementation uses direction-aware `TopStart`/`TopEnd` alignment with a physical pixel offset, and the regression now asserts that the closed-keyboard field exactly matches its reserved slot in RTL. The next workflow is the one final validation run after this correction.
+
+## Follow-up: Activity-level parent chain
+
+The focused regression fixture now models the Activity's layout ownership: Scaffold content inset for the IME; pre-IME root and page-shell metrics; fixed top-strip and navigation-rail siblings; the optional alert banner as a route-column sibling; and the nested `CockpitPageViewport`. It no longer changes only an isolated Phone container's height. The tests assert stable route origin/width, stable Phone panel bounds, separate Contacts and History query state, visible search placement above the IME, and route-height reservation when the alert appears. This follow-up also fixes the two test-source compilation defects found by workflow #1271: missing `Modifier.testTag` import and incorrect use of `Density` as a scalar.

@@ -704,3 +704,10 @@ This file records verified implementation lessons that should shape future maint
 - If MCU confirmation fails, use the fresh MCU value to restore the Android stream baseline, falling back to its pre-operation value when MCU read-back is unavailable. This avoids leaving the factory wheel's source different from the value shown by MCU.
 - Regression guard: simulate both an absent OEM mirror (the launcher must still confirm by its own MCU transaction) and an already-completed OEM mirror (no duplicate MCU write); assert the stream write occurs before the MCU transaction; assert a refused stream write never reaches MCU; and verify failed MCU confirmation restores the stream baseline. Keep the 0–30 factory scale and the restore-time mute reapplication unchanged.
 - A green Robolectric test proves only the launcher's ordering and transaction policy. The closed-source MainLogic receiver and live MCU service still require a physical head-unit check; do not claim those are emulated by CI.
+
+
+## 2026-12-24 — Exercise the Activity parent chain in Phone IME tests
+
+A Phone-only fixture that directly changes its measured height is not enough to validate the Activity's keyboard behavior. The regression must mirror the parent path: `Scaffold(contentWindowInsets)` → root shell metrics → fixed top-strip slot → page-shell metrics/nav-rail sibling → optional global alert sibling → `CockpitPageViewport` → `PhoneScreen`. Supply a deterministic bottom IME inset to Scaffold and each pre-IME metrics calculation, then check that the route keeps its left/top/width, Phone panels keep their physical bounds, and only Contacts/History search is placed at the visible route bottom. Keep the live alert outside the Phone clip and assert that it reserves route height.
+
+When using Compose test tags in a test source, import `androidx.compose.ui.platform.testTag`. Convert test tolerances to pixels with the scalar `Density.density` or `Dp.toPx()`; do not multiply a number by the `Density` object itself.

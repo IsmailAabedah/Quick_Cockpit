@@ -31,6 +31,7 @@ import androidx.compose.material.icons.filled.Speed
 import androidx.compose.material.icons.filled.Straighten
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonColors
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -398,6 +399,41 @@ internal fun NavigationAppsSection(
 }
 
 @Composable
+private fun SettingsConfirmationActions(
+    confirmText: String,
+    cancelText: String,
+    confirmTestTag: String,
+    cancelTestTag: String,
+    onConfirm: () -> Unit,
+    onCancel: () -> Unit,
+    confirmButtonColors: ButtonColors = ButtonDefaults.buttonColors(),
+    confirmFontWeight: FontWeight = FontWeight.SemiBold
+) {
+    // AlertDialog's separate action slots use a compact default FlowRow gap.
+    // Place these two full button surfaces in one explicitly spaced row so their
+    // visual borders remain clearly separated in RTL and LTR.
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.End),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Button(
+            onClick = onConfirm,
+            modifier = Modifier.testTag(confirmTestTag),
+            colors = confirmButtonColors,
+            interactionSource = rememberTouchFeedbackInteractionSource()
+        ) {
+            Text(confirmText, fontWeight = confirmFontWeight)
+        }
+        CockpitContrastOutlinedButton(
+            text = cancelText,
+            onClick = onCancel,
+            modifier = Modifier.testTag(cancelTestTag)
+        )
+    }
+}
+
+@Composable
 internal fun VehicleSystemSection(
     settings: LauncherSettings,
     strings: CockpitStrings,
@@ -426,20 +462,21 @@ internal fun VehicleSystemSection(
                 )
             },
             confirmButton = {
-                Button(
-                    onClick = {
+                SettingsConfirmationActions(
+                    confirmText = strings.confirm,
+                    cancelText = strings.cancel,
+                    confirmTestTag = "settings_reset_confirm_action",
+                    cancelTestTag = "settings_reset_cancel_action",
+                    onConfirm = {
                         showResetConfirm = false
                         onResetSettings()
                     },
-                    colors = ButtonDefaults.buttonColors(containerColor = semantic.critical),
-                interactionSource = rememberTouchFeedbackInteractionSource()) {
-                    Text(strings.confirm, color = semantic.onCritical, fontWeight = FontWeight.Bold)
-                }
-            },
-            dismissButton = {
-                CockpitContrastOutlinedButton(
-                    text = strings.cancel,
-                    onClick = { showResetConfirm = false }
+                    onCancel = { showResetConfirm = false },
+                    confirmButtonColors = ButtonDefaults.buttonColors(
+                        containerColor = semantic.critical,
+                        contentColor = semantic.onCritical
+                    ),
+                    confirmFontWeight = FontWeight.Bold
                 )
             }
         )
@@ -468,13 +505,17 @@ internal fun VehicleSystemSection(
                 )
             },
             confirmButton = {
-                Button(onClick = {
-                    showClearTripsConfirm = false
-                    onClearTrips()
-                }, interactionSource = rememberTouchFeedbackInteractionSource()) { Text(strings.confirm) }
-            },
-            dismissButton = {
-                CockpitContrastOutlinedButton(text = strings.cancel, onClick = { showClearTripsConfirm = false })
+                SettingsConfirmationActions(
+                    confirmText = strings.confirm,
+                    cancelText = strings.cancel,
+                    confirmTestTag = "settings_clear_trips_confirm_action",
+                    cancelTestTag = "settings_clear_trips_cancel_action",
+                    onConfirm = {
+                        showClearTripsConfirm = false
+                        onClearTrips()
+                    },
+                    onCancel = { showClearTripsConfirm = false }
+                )
             }
         )
     }
@@ -502,13 +543,17 @@ internal fun VehicleSystemSection(
                 )
             },
             confirmButton = {
-                Button(onClick = {
-                    showClearAlertsConfirm = false
-                    onClearAlerts()
-                }, interactionSource = rememberTouchFeedbackInteractionSource()) { Text(strings.confirm) }
-            },
-            dismissButton = {
-                CockpitContrastOutlinedButton(text = strings.cancel, onClick = { showClearAlertsConfirm = false })
+                SettingsConfirmationActions(
+                    confirmText = strings.confirm,
+                    cancelText = strings.cancel,
+                    confirmTestTag = "settings_clear_alerts_confirm_action",
+                    cancelTestTag = "settings_clear_alerts_cancel_action",
+                    onConfirm = {
+                        showClearAlertsConfirm = false
+                        onClearAlerts()
+                    },
+                    onCancel = { showClearAlertsConfirm = false }
+                )
             }
         )
     }

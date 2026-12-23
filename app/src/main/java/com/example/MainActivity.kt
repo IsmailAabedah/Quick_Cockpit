@@ -374,6 +374,10 @@ fun CockpitRoot(viewModel: CockpitViewModel) {
         (appContext.applicationContext as? QuickCockpitApplication)?.touchFeedbackController
     }
     val modalHostState = remember { CockpitModalHostState() }
+    // Phone and Navigation both host focused text-entry forms while adjustResize contracts
+    // the real viewport. Keep responsive shell/density metrics tied to the pre-IME height.
+    val keepImeStableRouteMetrics = currentRoute == CockpitRoute.PHONE ||
+        currentRoute == CockpitRoute.NAVIGATION
 
     QuickCockpitTheme(
         settings = settings,
@@ -404,9 +408,9 @@ fun CockpitRoot(viewModel: CockpitViewModel) {
                     .padding(innerPadding)
             ) {
                 BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
-                    // The IME should reduce the content viewport, not reclassify the
-                    // Phone route as a smaller physical display and resize its shell.
-                    val referenceHeight = if (currentRoute == CockpitRoute.PHONE) {
+                    // The IME should reduce the content viewport, not reclassify an
+                    // IME-sensitive route as a smaller physical display and resize its shell.
+                    val referenceHeight = if (keepImeStableRouteMetrics) {
                         cockpitViewportReferenceHeight(maxHeight)
                     } else {
                         maxHeight
@@ -444,7 +448,7 @@ fun CockpitRoot(viewModel: CockpitViewModel) {
                             BoxWithConstraints(
                                 modifier = Modifier.weight(1f).fillMaxWidth()
                             ) {
-                                val pageShellReferenceHeight = if (currentRoute == CockpitRoute.PHONE) {
+                                val pageShellReferenceHeight = if (keepImeStableRouteMetrics) {
                                     cockpitViewportReferenceHeight(maxHeight)
                                 } else {
                                     maxHeight
@@ -498,8 +502,7 @@ fun CockpitRoot(viewModel: CockpitViewModel) {
                                             CockpitPageViewport(
                                                 modifier = Modifier.weight(1f).fillMaxWidth(),
                                                 widthMetricsOverrideDp = pageShellMetrics.widthDp,
-                                                preserveLayoutMetricsDuringIme =
-                                                    currentRoute == CockpitRoute.PHONE
+                                                preserveLayoutMetricsDuringIme = keepImeStableRouteMetrics
                                             ) {
                                                 CockpitAnimatedContent(
                                                     targetState = currentRoute,

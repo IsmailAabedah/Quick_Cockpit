@@ -98,14 +98,11 @@ class SettingsThemeIntegrationTest {
                 .performScrollTo()
                 .performClick()
             val selectableTags = palettes.map { "theme_palette_${it.name.lowercase(Locale.ROOT)}" }
-            composeTestRule.waitUntil(timeoutMillis = 5_000L) {
-                Shadows.shadowOf(Looper.getMainLooper()).idle()
-                selectableTags.all { tag ->
-                    composeTestRule.onAllNodesWithTag(tag).fetchSemanticsNodes().isNotEmpty()
-                }
-            }
-
+            // The click action synchronizes the accordion update. Query semantics directly;
+            // do not call fetchSemanticsNodes() inside waitUntil, where synchronization can block
+            // beyond the wall-clock timeout if Compose never reaches global idleness.
             selectableTags.forEach { tag ->
+                composeTestRule.onNodeWithTag(tag).assertExists()
                 assertEquals(1, composeTestRule.onAllNodesWithTag(tag).fetchSemanticsNodes().size)
             }
             listOf(
@@ -154,10 +151,9 @@ class SettingsThemeIntegrationTest {
                     // across six tabs and four theme recompositions, so invoke the semantic
                     // click action directly and wait for the selected category's section.
                     composeTestRule.onNodeWithTag("settings_cat_$index").performClick()
-                    composeTestRule.waitUntil(timeoutMillis = 5_000L) {
-                        Shadows.shadowOf(Looper.getMainLooper()).idle()
-                        composeTestRule.onAllNodesWithTag(sectionTag).fetchSemanticsNodes().isNotEmpty()
-                    }
+                    // performClick synchronizes the category change. Read the resulting semantics
+                    // tree directly instead of polling it from a waitUntil predicate.
+                    composeTestRule.onNodeWithTag(sectionTag).assertExists()
                     // A count assertion confirms the selected category is composed exactly once;
                     // visibility scrolling is covered by the dedicated Settings UI tests.
                     assertEquals(

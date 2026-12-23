@@ -13,12 +13,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsFocused
-import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextClearance
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.unit.dp
 import com.example.model.AppLanguage
 import com.example.model.ConnectivityState
@@ -44,6 +44,14 @@ class NavigationPlaceNameImeInputTest {
 
     @get:Rule
     val composeTestRule = createAndroidComposeRule<MainActivity>()
+
+    private fun assertEditableText(fieldTag: String, expected: String) {
+        val actual = composeTestRule.onNodeWithTag(fieldTag)
+            .fetchSemanticsNode()
+            .config[SemanticsProperties.EditableText]
+            .text
+        assertEquals("Editable text must match the exact input", expected, actual)
+    }
 
     @Test
     fun savePlaceNamePreservesSequentialInputAcrossImeResizeForAllSupportedScripts() {
@@ -138,7 +146,7 @@ class NavigationPlaceNameImeInputTest {
             initialPart.forEach { character ->
                 field.performTextInput(character.toString())
             }
-            field.assertTextEquals(initialPart)
+            assertEditableText("nav_save_place_name", initialPart)
 
             composeTestRule.runOnIdle {
                 viewportHeight = 220.dp
@@ -150,14 +158,14 @@ class NavigationPlaceNameImeInputTest {
             expected.drop(2).forEach { character ->
                 field.performTextInput(character.toString())
             }
-            field.assertTextEquals(expected)
+            assertEditableText("nav_save_place_name", expected)
 
             composeTestRule.runOnIdle {
                 viewportHeight = 400.dp
             }
             composeTestRule.waitForIdle()
             field.assertIsFocused()
-            field.assertTextEquals(expected)
+            assertEditableText("nav_save_place_name", expected)
 
             composeTestRule.onNodeWithTag("nav_save_place_confirm")
                 .assertIsDisplayed()

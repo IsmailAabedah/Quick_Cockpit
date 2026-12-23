@@ -21,5 +21,6 @@
 
 ## Validation
 
-- Final Android CI gate: pending on the exact pull-request head.
+- Initial Android CI run #1252 exposed two test-harness issues: the new input test compared the visible field label as well as editable text, and an existing Settings theme test polled Compose semantics from inside `waitUntil`, causing the unit-test step to time out. Both test issues were corrected before the next final gate.
+- Final Android CI gate: pending on the corrected exact pull-request head.
 - Physical head-unit/OEM keyboard test: not performed; the user-facing result should still be confirmed on the Android 7.1.2 unit after the validated APK is installed.

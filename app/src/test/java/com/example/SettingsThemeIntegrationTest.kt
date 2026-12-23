@@ -1,7 +1,6 @@
 package com.example
 
 import android.os.Looper
-import androidx.compose.ui.test.assertExists
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
@@ -103,7 +102,6 @@ class SettingsThemeIntegrationTest {
             // do not call fetchSemanticsNodes() inside waitUntil, where synchronization can block
             // beyond the wall-clock timeout if Compose never reaches global idleness.
             selectableTags.forEach { tag ->
-                composeTestRule.onNodeWithTag(tag).assertExists()
                 assertEquals(1, composeTestRule.onAllNodesWithTag(tag).fetchSemanticsNodes().size)
             }
             listOf(
@@ -154,7 +152,6 @@ class SettingsThemeIntegrationTest {
                     composeTestRule.onNodeWithTag("settings_cat_$index").performClick()
                     // performClick synchronizes the category change. Read the resulting semantics
                     // tree directly instead of polling it from a waitUntil predicate.
-                    composeTestRule.onNodeWithTag(sectionTag).assertExists()
                     // A count assertion confirms the selected category is composed exactly once;
                     // visibility scrolling is covered by the dedicated Settings UI tests.
                     assertEquals(

@@ -734,3 +734,8 @@ The search overlay should move only upward when the keyboard would cover its ori
 A direct `PhoneScreen` theme test must derive `CockpitViewportMetrics` from the actual `BoxWithConstraints` width/height. Hard-coding 634x400dp while the Activity test window has already consumed system insets creates a reference-height page taller than the fixture and hides the favorite footer. Mirror the production parent constraints instead of giving the test metrics a larger artificial height.
 
 For IME search placement, calculate the available vertical band from the current Phone viewport bottom to the measured bottom of the library tabs. Bottom-align the search field with a 4dp keyboard gap; cap its height to that band when necessary. This keeps it directly above the IME without ever covering a library tab.
+
+
+## 2026-12-24 — Direct PhoneScreen fixtures must include CockpitPageViewport
+
+PhoneScreen's fixed page height is expressed in the route's compact `LocalDensity` coordinate system. A test that injects `CockpitViewportMetrics` directly without also applying `CockpitPageViewport` supplies host density rather than route density. At heights below 340dp, `PhoneScreen` inverses `compactLayoutScale` for its reference height while the test lacks the matching density multiplication; its page becomes artificially taller and the favorite footer no longer reaches the library-card bottom. Direct screen fixtures should use the same `CockpitPageViewport` wrapper as `MainActivity` and let it provide both metrics and density together. Do not widen the footer margin assertion to hide this mismatch.

@@ -120,9 +120,9 @@ jobs:
           fi
 
       - name: Run unit tests
-        # The full Compose/Robolectric suite can exceed 8 minutes on a cold or contended runner.
-        # Per-test waits still fail fast; leave enough time for the complete suite to write XML reports.
-        timeout-minutes: 12
+        # The full Compose/Robolectric suite normally completes in a few minutes.
+        # Bound a hung test run so the PR gate cannot sit indefinitely before reports are uploaded.
+        timeout-minutes: 8
         env:
           JAVA_TOOL_OPTIONS: -Djava.awt.headless=true
         run: |

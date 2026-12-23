@@ -11,8 +11,7 @@ import com.example.model.UsbTrackItem
 import com.example.ui.screens.canOpenMediaVideo
 import com.example.ui.screens.buildUsbFolderOptions
 import com.example.ui.screens.filterUsbTracksByFolder
-import com.example.ui.screens.resolveUsbTrackFolderPath
-import com.example.media.resolveUsbNavigationTargetIndex
+import com.example.media.resolveUsbTrackFolderPath
 import com.example.ui.screens.resolveMediaHubEntrySource
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -170,7 +169,7 @@ class MediaHubPolicyTest {
     }
 
     @Test
-    fun usbFolderFilteringKeepsOriginalLibraryIndexesForPlaybackSelection() {
+    fun usbFolderFilteringRetainsOriginalRowsForListPresentation() {
         val tracks = listOf(
             UsbTrackItem(11L, "/usb/Rock/one.mp3", "one.mp3", "/usb/Rock", "One", "", ""),
             UsbTrackItem(12L, "/usb/Jazz/two.mp3", "two.mp3", "/usb/Jazz", "Two", "", ""),
@@ -188,25 +187,5 @@ class MediaHubPolicyTest {
     }
 
 
-    @Test
-    fun usbFolderNavigationMovesWithinOriginalIndexesAndWrapsAtBothEnds() {
-        val folderIndexes = listOf(0, 2, 4)
-
-        assertEquals(4, resolveUsbNavigationTargetIndex(folderIndexes, 2, forward = true))
-        assertEquals(0, resolveUsbNavigationTargetIndex(folderIndexes, 2, forward = false))
-        assertEquals(0, resolveUsbNavigationTargetIndex(folderIndexes, 4, forward = true))
-        assertEquals(4, resolveUsbNavigationTargetIndex(folderIndexes, 0, forward = false))
-    }
-
-    @Test
-    fun usbFolderNavigationStartsAtTheCorrectEdgeWhenCurrentTrackIsOutsideFolder() {
-        val folderIndexes = listOf(1, 3, 5)
-
-        assertEquals(1, resolveUsbNavigationTargetIndex(folderIndexes, null, forward = true))
-        assertEquals(5, resolveUsbNavigationTargetIndex(folderIndexes, null, forward = false))
-        assertEquals(1, resolveUsbNavigationTargetIndex(folderIndexes, 4, forward = true))
-        assertEquals(5, resolveUsbNavigationTargetIndex(folderIndexes, 4, forward = false))
-        assertEquals(null, resolveUsbNavigationTargetIndex(emptyList(), null, forward = true))
-    }
 
 }

@@ -24,12 +24,14 @@ import com.example.model.AppLanguage
 import com.example.model.LauncherSettings
 import com.example.model.ThemePalette
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows
+import java.util.concurrent.TimeUnit
 import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
@@ -179,13 +181,10 @@ class TripMaintenanceThemeIntegrationTest {
         )
         setFuelHistoryScreenContent(savedRecords)
 
-        composeTestRule.waitUntil(timeoutMillis = 10_000L) {
-            composeTestRule.onAllNodesWithTag("tab_fuel").fetchSemanticsNodes().isNotEmpty()
-        }
+        // This fixture renders a static Trip & Maintenance screen. Let each semantics action
+        // synchronize composition directly; do not wrap fetchSemanticsNodes() in waitUntil,
+        // because a blocking semantics sync cannot be interrupted by the outer wall-clock timeout.
         composeTestRule.onNodeWithTag("tab_fuel").performClick()
-        composeTestRule.waitUntil(timeoutMillis = 10_000L) {
-            composeTestRule.onAllNodesWithTag("open_fuel_entry_form").fetchSemanticsNodes().isNotEmpty()
-        }
         composeTestRule.onNodeWithTag("open_fuel_entry_form").performClick()
 
         // Save a partial refill with Arabic/Persian keyboard digits.
@@ -198,22 +197,16 @@ class TripMaintenanceThemeIntegrationTest {
         composeTestRule.onNodeWithTag("fuel_entry_full_tank").assertIsDisplayed()
 
         composeTestRule.onNodeWithTag("save_fuel_log_btn").performClick()
-        composeTestRule.waitUntil(timeoutMillis = 10_000L) { savedRecords.size == 1 }
+        assertEquals("The partial refill callback must save synchronously", 1, savedRecords.size)
         val partialLog = savedRecords.single()
         assertEquals(12.5, partialLog.liters, 0.001)
         assertEquals(45_000.0, partialLog.odometerKm, 0.001)
         assertEquals(1_250.0, partialLog.cost!!, 0.001)
         assertTrue(partialLog.fullTank.not())
-        composeTestRule.waitUntil(timeoutMillis = 10_000L) {
-            composeTestRule.onAllNodesWithTag("fuel_log_type_icon_${partialLog.id}")
-                .fetchSemanticsNodes().isNotEmpty()
-        }
+        composeTestRule.onNodeWithTag("fuel_log_type_icon_${partialLog.id}").assertIsDisplayed()
         assertFuelHistoryIconIsReadOnly(partialLog, savedRecords)
 
         // Save a full-tank entry. The previous partial entry is a stable, known odometer baseline.
-        composeTestRule.waitUntil(timeoutMillis = 10_000L) {
-            composeTestRule.onAllNodesWithTag("open_fuel_entry_form").fetchSemanticsNodes().isNotEmpty()
-        }
         composeTestRule.onNodeWithTag("open_fuel_entry_form").performClick()
         composeTestRule.onNodeWithTag("fuel_entry_full_tank").assertIsDisplayed().performClick()
         composeTestRule.onNodeWithTag("fuel_entry_liters").performTextInput("35")
@@ -221,16 +214,47 @@ class TripMaintenanceThemeIntegrationTest {
         composeTestRule.onNodeWithTag("fuel_entry_odometer").performTextInput("45010")
         composeTestRule.onNodeWithTag("fuel_entry_odometer").assertTextContains("45010")
         composeTestRule.onNodeWithTag("save_fuel_log_btn").performClick()
-        composeTestRule.waitUntil(timeoutMillis = 10_000L) { savedRecords.size == 2 }
+        assertEquals("The full-tank callback must save synchronously", 2, savedRecords.size)
 
         val fullLog = savedRecords.single { it.fullTank }
         assertEquals(35.0, fullLog.liters, 0.001)
         assertEquals(45_010.0, fullLog.odometerKm, 0.001)
-        composeTestRule.waitUntil(timeoutMillis = 10_000L) {
-            composeTestRule.onAllNodesWithTag("fuel_log_type_icon_${fullLog.id}")
-                .fetchSemanticsNodes().isNotEmpty()
-        }
+        composeTestRule.onNodeWithTag("fuel_log_type_icon_${fullLog.id}").assertIsDisplayed()
         assertFuelHistoryIconIsReadOnly(fullLog, savedRecords)
+    }
+
+    private fun openTripMaintenanceRouteWithoutDashboardIdleWait(viewModel: CockpitViewModel) {
+        val previousAutoAdvance = composeTestRule.mainClock.autoAdvance
+        composeTestRule.mainClock.autoAdvance = false
+        var transitionFinished = false
+        try {
+            composeTestRule.runOnUiThread {
+                viewModel.dismissScreensaver()
+                viewModel.navigateTo(CockpitRoute.TRIP_MAINTENANCE)
+            }
+            composeTestRule.mainClock.advanceTimeByFrame()
+            assertFalse(
+                "Screensaver state must be cleared before entering Trip & Maintenance",
+                viewModel.screensaverVisible.value
+            )
+            assertEquals(CockpitRoute.TRIP_MAINTENANCE, viewModel.currentRoute.value)
+
+            // Dashboard owns a continuous MediaCard animation. Finish only the finite
+            // AnimatedContent exit (220ms in, 160ms out) before any semantics synchronization.
+            composeTestRule.mainClock.advanceTimeBy(700L)
+            Shadows.shadowOf(Looper.getMainLooper()).idleFor(1L, TimeUnit.MILLISECONDS)
+            transitionFinished = true
+        } finally {
+            if (!transitionFinished && viewModel.currentRoute.value == CockpitRoute.TRIP_MAINTENANCE) {
+                composeTestRule.mainClock.advanceTimeBy(700L)
+                Shadows.shadowOf(Looper.getMainLooper()).idleFor(1L, TimeUnit.MILLISECONDS)
+            }
+            composeTestRule.mainClock.autoAdvance = previousAutoAdvance
+        }
+
+        // The outgoing Dashboard is now disposed, so the route can safely reach Compose idle.
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("tab_trips").assertIsDisplayed()
     }
 
     @Test
@@ -239,31 +263,25 @@ class TripMaintenanceThemeIntegrationTest {
         val defaultSettings = LauncherSettings()
 
         try {
-            composeTestRule.runOnUiThread { viewModel.dismissScreensaver() }
-            composeTestRule.waitForIdle()
-            composeTestRule.onNodeWithTag("nav_trip").performClick()
-            composeTestRule.waitUntil(timeoutMillis = 10_000L) {
-                Shadows.shadowOf(Looper.getMainLooper()).idle()
-                composeTestRule.onAllNodesWithTag("tab_trips").fetchSemanticsNodes().isNotEmpty()
-            }
+            openTripMaintenanceRouteWithoutDashboardIdleWait(viewModel)
 
             palettes.forEach { palette ->
                 composeTestRule.runOnUiThread {
                     viewModel.updateSettings { it.copy(language = AppLanguage.AR, palette = palette) }
                 }
                 composeTestRule.waitUntil(timeoutMillis = 5_000L) {
-                    Shadows.shadowOf(Looper.getMainLooper()).idle()
-                    viewModel.settings.value.palette == palette
+                    // Advance only a bounded main-loop slice; never query semantics from this predicate.
+                    Shadows.shadowOf(Looper.getMainLooper()).idleFor(1L, TimeUnit.MILLISECONDS)
+                    viewModel.settings.value.palette == palette &&
+                        viewModel.settings.value.language == AppLanguage.AR
                 }
+                composeTestRule.waitForIdle()
 
                 val tabTags = listOf("tab_trips", "tab_fuel", "tab_maintenance", "tab_tpms")
                 tabTags.forEachIndexed { index, tabTag ->
                     composeTestRule.onNodeWithTag(tabTag).performClick()
+                    composeTestRule.waitForIdle()
                     val contentTag = tabContentTags[index]
-                    composeTestRule.waitUntil(timeoutMillis = 5_000L) {
-                        Shadows.shadowOf(Looper.getMainLooper()).idle()
-                        composeTestRule.onAllNodesWithTag(contentTag).fetchSemanticsNodes().isNotEmpty()
-                    }
                     composeTestRule.onNodeWithTag(contentTag).assertIsDisplayed()
                     when (index) {
                         0 -> {
@@ -271,11 +289,7 @@ class TripMaintenanceThemeIntegrationTest {
                         }
                         1 -> {
                             composeTestRule.onNodeWithTag("fuel_analytics_tab").performClick()
-                            composeTestRule.waitUntil(timeoutMillis = 5_000L) {
-                                Shadows.shadowOf(Looper.getMainLooper()).idle()
-                                composeTestRule.onAllNodesWithTag("fuel_analytics_total_cost")
-                                    .fetchSemanticsNodes().isNotEmpty()
-                            }
+                            composeTestRule.waitForIdle()
                             listOf(
                                 "fuel_analytics_total_cost",
                                 "fuel_analytics_total_liters",
@@ -295,9 +309,12 @@ class TripMaintenanceThemeIntegrationTest {
         } finally {
             composeTestRule.runOnUiThread { viewModel.updateSettings { defaultSettings } }
             composeTestRule.waitUntil(timeoutMillis = 5_000L) {
-                Shadows.shadowOf(Looper.getMainLooper()).idle()
+                Shadows.shadowOf(Looper.getMainLooper()).idleFor(1L, TimeUnit.MILLISECONDS)
                 viewModel.settings.value.palette == defaultSettings.palette &&
                     viewModel.settings.value.language == defaultSettings.language
+            }
+            if (viewModel.currentRoute.value != CockpitRoute.DASHBOARD) {
+                composeTestRule.waitForIdle()
             }
         }
     }

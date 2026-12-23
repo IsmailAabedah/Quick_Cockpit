@@ -1101,7 +1101,7 @@ class VehicleLogicAndMcuTest {
 
         // Tap track index 4 from index 0 -> shortest wrap-around path is 1x TX_PREV!
         txLog.clear()
-        coordinator.selectUsbTrack(4, tracks[4])
+        coordinator.selectUsbTrack(tracks[4])
         kotlinx.coroutines.delay(350L)
         assertEquals(4, currentIndex)
         assertEquals("Track Four", usb.state.value.title)
@@ -1123,14 +1123,34 @@ class VehicleLogicAndMcuTest {
 
         // Explicit user pause MUST NOT be overridden on resume
         usb.pause()
-        kotlinx.coroutines.delay(200L)
-        assertFalse(playing)
+        withTimeout(2_000L) {
+            while (playing) delay(10L)
+        }
+        assertTrue("An explicit Pause must remain recorded as user intent", usb.userExplicitlyPaused)
+
+        // A stale Binder snapshot may still report the pre-pause state. It must not clear
+        // the explicit-pause override or allow resume recovery to restart USB playback.
+        val readsBeforeStaleSnapshot = txLog.count { it == UsbMediaRepository.TX_IS_PLAYING }
+        playing = true
+        usb.queryCurrentSnapshot()
+        withTimeout(2_000L) {
+            while (txLog.count { it == UsbMediaRepository.TX_IS_PLAYING } <= readsBeforeStaleSnapshot ||
+                !usb.state.value.isPlaying
+            ) delay(10L)
+        }
+        assertTrue("A stale playing snapshot must not clear explicit Pause", usb.userExplicitlyPaused)
+
+        playing = false
+        usb.queryCurrentSnapshot()
+        withTimeout(2_000L) {
+            while (usb.state.value.isPlaying) delay(10L)
+        }
         txLog.clear()
         coordinator.onLauncherPaused()
         coordinator.refreshOnResume()
         kotlinx.coroutines.delay(450L)
         assertFalse(playing)
-        assertFalse(txLog.contains(UsbMediaRepository.TX_PLAY))
+        assertFalse("Resume recovery must not issue PLAY after an explicit user pause", txLog.contains(UsbMediaRepository.TX_PLAY))
 
         // Preserving RADIO source across leave -> idle/NONE -> return
         coordinator.selectSource(MediaSourceType.RADIO)

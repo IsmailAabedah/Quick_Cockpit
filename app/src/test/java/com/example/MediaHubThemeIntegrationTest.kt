@@ -75,7 +75,8 @@ class MediaHubThemeIntegrationTest {
             signalLevel = 12,
             isSignalLevelAvailable = true,
             hasSignal = true
-        )
+        ),
+        clearUsbSessions: MutableList<Unit> = mutableListOf()
     ) {
         composeTestRule.activity.setContent {
             var displayedSettings by remember(settings) { mutableStateOf(settings) }
@@ -108,7 +109,8 @@ class MediaHubThemeIntegrationTest {
                             onDeleteRadioFavorite = { _ -> },
                             onOpenFactoryRadio = {},
                             onOpenFactoryUsbMusic = {},
-                            onSetUsbNavigationScope = { _ -> },
+                            onSetUsbNavigationFolder = { _ -> },
+                            onClearUsbNavigationSession = { clearUsbSessions += Unit },
                             onOpenFactoryBtMusic = {},
                             onOpenFactoryVideo = {},
                             onOpenFactoryPicture = {},
@@ -134,6 +136,29 @@ class MediaHubThemeIntegrationTest {
     private fun assertTagAbsent(tag: String) {
         val nodes = composeTestRule.onAllNodesWithTag(tag).fetchSemanticsNodes()
         assertTrue("Expected no node with tag '$tag', but found ${nodes.size}", nodes.isEmpty())
+    }
+
+    @Test
+    fun usbFolderNavigationSessionIsClearedWhenLeavingTheUsbTab() {
+        val clearedSessions = mutableListOf<Unit>()
+        renderMediaHub(
+            settings = LauncherSettings(
+                language = AppLanguage.AR,
+                palette = ThemePalette.MIDNIGHT_LUXURY,
+                autoDetectMediaSource = false,
+                preferredMediaSource = MediaSourceType.RADIO
+            ),
+            viewportHeight = 342.dp,
+            clearUsbSessions = clearedSessions
+        )
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("media_tab_usb").performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("usb_file_browser_panel").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("media_tab_radio").performClick()
+        composeTestRule.waitForIdle()
+
+        assertEquals("Leaving the USB tab must clear its repository navigation session", 1, clearedSessions.size)
     }
 
     @Test

@@ -55,6 +55,7 @@ import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -81,6 +82,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.data.RadioFavoriteEntity
 import com.example.media.RadioPresetNavigationPolicy
+import com.example.media.UsbPlaybackMetadata
+import com.example.media.UsbTrackResolution
+import com.example.media.resolveUsbPlaybackTrackIndex
 import com.example.model.AppLanguage
 import com.example.model.AudioEqPreset
 import com.example.model.LauncherSettings
@@ -140,8 +144,9 @@ fun MediaHubScreen(
     onDeleteRadioFavorite: (Long) -> Unit,
     onOpenFactoryRadio: () -> Unit,
     onOpenFactoryUsbMusic: () -> Unit,
-    onSelectUsbTrack: (Int, UsbTrackItem) -> Unit = { _, _ -> },
-    onSetUsbNavigationScope: (List<Int>?) -> Unit,
+    onSelectUsbTrack: (UsbTrackItem) -> Unit = { },
+    onSetUsbNavigationFolder: (String?) -> Unit,
+    onClearUsbNavigationSession: () -> Unit,
     onOpenFactoryBtMusic: () -> Unit,
     onOpenFactoryVideo: () -> Unit,
     onOpenFactoryPicture: () -> Unit,
@@ -508,7 +513,8 @@ fun MediaHubScreen(
                         onPrev = onPrev,
                         onOpenFactory = onOpenFactoryUsbMusic,
                         onSelectTrack = onSelectUsbTrack,
-                        onSetNavigationScope = onSetUsbNavigationScope
+                        onSetNavigationFolder = onSetUsbNavigationFolder,
+                        onClearNavigationSession = onClearUsbNavigationSession
                     )
                     2 -> BluetoothMusicTab(
                         mediaState = mediaState,
@@ -1126,8 +1132,9 @@ private fun UsbTab(
     onNext: () -> Unit,
     onPrev: () -> Unit,
     onOpenFactory: () -> Unit,
-    onSelectTrack: (Int, UsbTrackItem) -> Unit,
-    onSetNavigationScope: (List<Int>?) -> Unit
+    onSelectTrack: (UsbTrackItem) -> Unit,
+    onSetNavigationFolder: (String?) -> Unit,
+    onClearNavigationSession: () -> Unit
 ) {
     val metrics = LocalCockpitMetrics.current
     val primary = MaterialTheme.colorScheme.primary
@@ -1138,25 +1145,20 @@ private fun UsbTab(
     }
     var selectedFolderPath by remember { mutableStateOf<String?>(null) }
 
+    // A chosen folder is scoped to this USB browser, not to the next Dashboard session.
+    DisposableEffect(Unit) {
+        onDispose { onClearNavigationSession() }
+    }
+
     fun selectFolder(folderPath: String?) {
         selectedFolderPath = folderPath
-        onSetNavigationScope(
-            folderPath?.let { path ->
-                filterUsbTracksByFolder(mediaState.usbTracks, path).map { it.index }
-            }
-        )
+        onSetNavigationFolder(folderPath)
     }
 
     LaunchedEffect(mediaState.usbTracks, selectedFolderPath) {
         val validFolderPath = selectedFolderPath?.takeIf { it in folderPaths }
-        if (validFolderPath != selectedFolderPath) {
-            selectedFolderPath = validFolderPath
-        }
-        onSetNavigationScope(
-            validFolderPath?.let { path ->
-                filterUsbTracksByFolder(mediaState.usbTracks, path).map { it.index }
-            }
-        )
+        if (validFolderPath != selectedFolderPath) selectedFolderPath = validFolderPath
+        onSetNavigationFolder(validFolderPath)
     }
 
     val visibleTracks = remember(mediaState.usbTracks, selectedFolderPath) {
@@ -1228,7 +1230,13 @@ private fun UsbTab(
     val currentSubtitle = mediaState.artist.ifBlank {
         mediaState.album.ifBlank { mediaState.usbMountPath }
     }
-    val activeTitle = mediaState.title.trim().lowercase()
+    val activeTrackIndex = when (val match = resolveUsbPlaybackTrackIndex(
+        mediaState.usbTracks,
+        UsbPlaybackMetadata(mediaState.title, mediaState.artist, mediaState.album)
+    )) {
+        is UsbTrackResolution.Match -> match.index
+        else -> null
+    }
 
     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
         Row(
@@ -1320,13 +1328,7 @@ private fun UsbTab(
                                     val fileName = track.title.ifBlank {
                                         track.name.substringBeforeLast('.').ifBlank { track.name }
                                     }
-                                    val rawFileName = track.name.substringBeforeLast('.').ifBlank { track.name }
-                                    val pathFileName = track.path.substringAfterLast('/').substringBeforeLast('.')
-                                    val isCurrent = activeTitle.isNotEmpty() && (
-                                        fileName.trim().lowercase() == activeTitle ||
-                                            rawFileName.trim().lowercase() == activeTitle ||
-                                            pathFileName.trim().lowercase() == activeTitle
-                                        )
+                                    val isCurrent = activeTrackIndex == entry.index
                                     Row(
                                         modifier = Modifier
                                             .fillMaxWidth()
@@ -1340,7 +1342,7 @@ private fun UsbTab(
                                                 color = if (isCurrent) primary.copy(alpha = 0.58f) else Color.Transparent,
                                                 shape = MaterialTheme.shapes.small
                                             )
-                                            .touchFeedbackClickable { onSelectTrack(entry.index, track) }
+                                            .touchFeedbackClickable { onSelectTrack(track) }
                                             .testTag("usb_track_item_" + entry.index)
                                             .padding(horizontal = 9.dp, vertical = 6.dp),
                                         verticalAlignment = Alignment.CenterVertically,

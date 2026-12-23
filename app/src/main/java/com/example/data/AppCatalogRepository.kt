@@ -323,7 +323,7 @@ class AppCatalogRepository(
         return launchNavigationUri(Uri.parse("geo:0,0"), preferredPackage)
     }
 
-    fun launchNavigationSearch(
+    internal fun launchNavigationSearch(
         query: String,
         preferredPackage: String
     ): NavigationSearchLaunchResult {
@@ -336,7 +336,7 @@ class AppCatalogRepository(
         )
     }
 
-    fun launchNearbyNavigationSearch(
+    internal fun launchNearbyNavigationSearch(
         query: String,
         preferredPackage: String,
         latitude: Double?,

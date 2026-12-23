@@ -231,7 +231,16 @@ fun PhoneScreen(
     fun updateSearchAnchor() {
         val screenCoordinates = searchCoordinates.screen ?: return
         val placeholderCoordinates = searchCoordinates.placeholder ?: return
-        val position = screenCoordinates.localPositionOf(placeholderCoordinates, Offset.Zero)
+        // The placeholder may be detached when Favorites replaces the library slot,
+        // or may briefly belong to a different active layout tree during modal/layout
+        // transitions. Never call localPositionOf across those hierarchies.
+        if (!screenCoordinates.isAttached || !placeholderCoordinates.isAttached) return
+        // Both coordinates live in the Activity window. Subtracting their window
+        // origins gives the placeholder's physical position inside the Phone viewport
+        // without requiring a shared Compose layout ancestor.
+        val position = placeholderCoordinates.positionInWindow() -
+            screenCoordinates.positionInWindow()
+        if (placeholderCoordinates.size.width <= 0 || placeholderCoordinates.size.height <= 0) return
         val nextAnchor = PhoneSearchFieldAnchor(
             leftPx = position.x.roundToInt(),
             topPx = position.y.roundToInt(),
@@ -304,11 +313,18 @@ fun PhoneScreen(
                         }
                     )
                 }
-                Row(
-                    modifier = Modifier.testTag("phone_status_group"),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                CompositionLocalProvider(
+                    LocalLayoutDirection provides if (settings.language == AppLanguage.EN) {
+                        LayoutDirection.Ltr
+                    } else {
+                        LayoutDirection.Rtl
+                    }
                 ) {
+                    Row(
+                        modifier = Modifier.testTag("phone_status_group"),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
                     Text(
                         when {
                             phoneConnected -> tr("الهاتف متصل", "Phone connected", "تلفن متصل است")
@@ -355,6 +371,7 @@ fun PhoneScreen(
                                 )
                             )
                         }
+                    }
                     }
                 }
                 Spacer(Modifier.weight(1f))

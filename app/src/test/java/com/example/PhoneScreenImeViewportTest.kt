@@ -135,7 +135,13 @@ class PhoneScreenImeViewportTest {
         assertEquals("Route viewport keeps its width", initialRouteViewport.width, resizedRouteViewport.width, 1f)
         assertTrue("Only route viewport height is reduced by the keyboard", initialRouteViewport.height - resizedRouteViewport.height > 100f)
         assertSameBounds("Top status strip", initialTopStrip, resizedTopStrip)
-        assertSameBounds("Navigation rail", initialNavRail, resizedNavRail)
+        assertEquals("Navigation rail keeps its horizontal position", initialNavRail.left, resizedNavRail.left, 1f)
+        assertEquals("Navigation rail keeps its top position", initialNavRail.top, resizedNavRail.top, 1f)
+        assertEquals("Navigation rail keeps its width", initialNavRail.width, resizedNavRail.width, 1f)
+        assertTrue(
+            "Navigation rail follows the resized page shell rather than the fixed Phone page",
+            initialNavRail.height - resizedNavRail.height > 100f
+        )
         assertSameBounds("Phone toolbar", initialToolbar, resizedToolbar)
         assertSameBounds("Dial pad panel", initialDialpad, resizedDialpad)
         assertSameBounds("Contacts/library panel", initialLibrary, resizedLibrary)
@@ -225,12 +231,19 @@ class PhoneScreenImeViewportTest {
         assertEquals("Alert keeps the route bottom above the IME", routeBeforeAlert.bottom, route.bottom, 1f)
         assertTrue("Alert reserves height from the route column", routeBeforeAlert.height - route.height >= 20f)
         assertTrue("Alert remains above route viewport", alert.bottom <= route.top + 1f)
-        assertTrue("Route starts below alert banner", route.top >= alert.bottom - 1f)
         assertTrue("Search stays below alert banner", contactSearchBounds.top >= route.top - 1f)
         assertSearchAboveIme(route, contactSearchBounds)
 
         composeTestRule.onNodeWithTag("phone_tab_history").performClick()
         val history = composeTestRule.onNodeWithTag("phone_history_search")
+        val historyBoundsBeforeFocus = history.fetchSemanticsNode().boundsInRoot
+        assertTrue(
+            "History search must remain inside the visible route after the alert; route=$route, search=$historyBoundsBeforeFocus",
+            historyBoundsBeforeFocus.left >= route.left - 1f &&
+                historyBoundsBeforeFocus.right <= route.right + 1f &&
+                historyBoundsBeforeFocus.top >= route.top - 1f &&
+                historyBoundsBeforeFocus.bottom <= route.bottom + 1f
+        )
         history.assertIsDisplayed()
         history.performClick()
         history.assertIsFocused()

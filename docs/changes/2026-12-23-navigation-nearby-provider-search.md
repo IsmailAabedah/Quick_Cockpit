@@ -40,4 +40,12 @@
 - PR CI #1263 failed in `NavigationSearchIntentPolicyTest`: the test called `Uri.getQueryParameter("q")` on opaque `geo:` URIs, which Android rejects. The intent construction is retained; the assertions now parse `schemeSpecificPart` explicitly. This was a test-harness issue, not a failed search URI construction.
 - Android intent contracts: [Android navigation-app search intents](https://developer.android.com/develop/devices/assistant/intents-assistant-nav-app) and [Google Maps geo search](https://developer.android.com/guide/components/google-maps-intents).
 - Neshan service search reference: [Neshan Android starter — Search](https://github.com/NeshanMaps/android-neshan-maps-starter/wiki/جستجو).
-- Final CI/head SHA and merge details: to be completed after the one final Android gate.
+## Final validation and delivery
+
+- PR: [#214](https://github.com/IsmailAabedah/Quick_Cockpit/pull/214), squash-merged on 2026-12-23.
+- Final validated PR head: `284b44587b0117d6a76332d81bc387a9b8167da4`.
+- Final Android gate: [Build Android APK #1265](https://github.com/IsmailAabedah/Quick_Cockpit/actions/runs/51423673900) completed successfully on that exact head. Unit tests, Android Lint, Debug APK build, APK verification, and artifact upload all passed.
+- Debug APK artifact: `quick-cockpit-debug-apk` (ID `17702158086`; SHA-256 `c30ba844196fc4e63382b48612812c5b0724e4aad662d5afc2c7cd63a41a0000`).
+- Earlier validation lessons: #1262 caught a public method exposing an internal result type; #1263 caught a test incorrectly calling `Uri.getQueryParameter()` on opaque `geo:` data. #1264 was cancelled before the successful #1265 gate. The fixes and corresponding regression lessons are recorded in `docs/LESSONS_LEARNED.md`.
+- Squash merge commit on `main`: `d84e92959f29e3f2b1f2a80e0f88945bb670d794`.
+- Physical verification on the Android 7.1.2 head unit remains outstanding. In particular, generic `geo:` search result handling by the installed Neshan/Balad versions is not proven by Robolectric or CI.

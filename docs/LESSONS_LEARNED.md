@@ -686,3 +686,8 @@ This file records verified implementation lessons that should shape future maint
 - Android's `Uri.parse("geo:0,0?q=...")` creates an opaque URI. Calling `Uri.getQueryParameter()` on it throws `UnsupportedOperationException: This isn't a hierarchical URI`; this is a test parsing mistake, not a malformed `geo:` URI.
 - For tests of standard `geo:` search intents, inspect `schemeSpecificPart`, split its query portion after `?`, and percent-decode the matching parameter. Do not change the production URI into an artificial hierarchical URI just to satisfy test accessors.
 - Regression guard: test the exact coordinate prefix, `q` query value, action, category, and selected package independently.
+
+## 2026-12-23 — Keep repository API visibility compatible with internal result types
+
+- If a repository method returns an `internal` result type, the method itself must not remain `public`; Kotlin rejects a public API that exposes an internal return type. Keep the method `internal` when all callers live in the same module, or deliberately promote the result type if it is intended to be public.
+- Regression guard: after introducing a typed repository launch result, inspect every method signature and its callers before CI. The app module can still call internal methods across packages; visibility is module-scoped, not package-scoped.

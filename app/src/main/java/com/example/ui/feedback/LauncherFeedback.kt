@@ -81,6 +81,7 @@ enum class LauncherFeedbackMessage {
     NAV_DESTINATION_SAVE_FAILED,
     NAV_DESTINATION_DELETE_FAILED,
     NO_NAV_APP,
+    NAV_SEARCH_UNSUPPORTED,
     GPS_SEARCHING,
     APP_FAVORITE_ADDED,
     APP_FAVORITE_REMOVED,
@@ -240,6 +241,7 @@ object LauncherFeedbackText {
             LauncherFeedbackMessage.NAV_DESTINATION_SAVE_FAILED -> Triple("تعذر حفظ الوجهة؛ ربما كانت مكررة أو اكتمل العدد المسموح", "Destination could not be saved; it may be a duplicate or the list may be full", "ذخیره مقصد ممکن نشد؛ شاید تکراری باشد یا ظرفیت فهرست تکمیل شده باشد")
             LauncherFeedbackMessage.NAV_DESTINATION_DELETE_FAILED -> Triple("تعذر حذف الوجهة", "Unable to delete destination", "حذف مقصد ممکن نشد")
             LauncherFeedbackMessage.NO_NAV_APP -> Triple("لا يوجد تطبيق ملاحة متاح", "No navigation app is available", "برنامه مسیریابی در دسترس نیست")
+            LauncherFeedbackMessage.NAV_SEARCH_UNSUPPORTED -> Triple("تطبيق الملاحة المختار لا يتيح البحث النصي عن الأماكن من تطبيق آخر", "The selected navigation app does not expose external place search", "برنامه مسیریابی انتخاب‌شده جست‌وجوی مکان از برنامه‌های دیگر را پشتیبانی نمی‌کند")
             LauncherFeedbackMessage.GPS_SEARCHING -> Triple("جارٍ البحث عن إشارة GPS", "Searching for a GPS signal", "در حال جست‌وجوی سیگنال GPS")
             LauncherFeedbackMessage.APP_FAVORITE_ADDED -> Triple("تمت إضافة التطبيق إلى المفضلة", "App added to favorites", "برنامه به برگزیده‌ها اضافه شد")
             LauncherFeedbackMessage.APP_FAVORITE_REMOVED -> Triple("تمت إزالة التطبيق من المفضلة", "App removed from favorites", "برنامه از برگزیده‌ها حذف شد")

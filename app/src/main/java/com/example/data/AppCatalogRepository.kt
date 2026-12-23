@@ -46,11 +46,37 @@ class AppCatalogRepository(
         const val PKG_FILE_MANAGER = "com.estrongs.android.pop"
         const val PKG_BROWSER = "com.xbrowser.play"
         const val PKG_NESHAN = "org.rajman.neshan.traffic.tehran.navigator"
+        const val PKG_BALAD = "com.baladmaps"
+        const val PKG_BALAD_LEGACY = "ir.balad"
         const val PKG_POLNAV = "com.polstar.polnav6"
         const val PKG_GMAPS = "com.google.android.apps.maps"
+        const val PKG_GMAPS_LITE = "com.google.android.apps.mapslite"
 
         val PHONE_LINK_KEYWORDS = listOf("easyconn", "carbit", "cyberlink", "phonelink", "carlife")
-        val NAV_CANDIDATE_PACKAGES = listOf(PKG_NESHAN, PKG_GMAPS, PKG_POLNAV, "com.waze", "ir.balad", "com.mapfactor.navigator")
+        val NAV_CANDIDATE_PACKAGES = listOf(
+            PKG_NESHAN,
+            PKG_BALAD,
+            PKG_BALAD_LEGACY,
+            PKG_GMAPS,
+            PKG_GMAPS_LITE,
+            PKG_POLNAV,
+            "com.waze",
+            "com.mapfactor.navigator"
+        )
+
+        internal fun isNavigationPackage(
+            packageName: String,
+            label: String,
+            geoSearchPackages: Set<String> = emptySet()
+        ): Boolean {
+            val lowerPackage = packageName.lowercase()
+            val lowerLabel = label.lowercase()
+            return lowerPackage in NAV_CANDIDATE_PACKAGES ||
+                lowerPackage in geoSearchPackages ||
+                lowerLabel.contains("map") ||
+                lowerLabel.contains("navi") ||
+                lowerLabel.contains("نشان")
+        }
     }
 
     private val _rawApps = MutableStateFlow<List<AppInfo>>(emptyList())
@@ -95,6 +121,14 @@ class AppCatalogRepository(
         val pm = context.packageManager
         val mainIntent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
         val resolved = pm.queryIntentActivities(mainIntent, 0)
+        val geoSearchIntent = Intent(
+            Intent.ACTION_VIEW,
+            Uri.parse("geo:0,0?q=nearby")
+        ).addCategory(Intent.CATEGORY_DEFAULT)
+        val geoSearchPackages = pm.queryIntentActivities(
+            geoSearchIntent,
+            PackageManager.MATCH_DEFAULT_ONLY
+        ).mapNotNull { it.activityInfo?.packageName?.lowercase() }.toSet()
         val selfPkg = context.packageName
 
         val list = resolved.mapNotNull { info ->
@@ -106,7 +140,7 @@ class AppCatalogRepository(
             val lowerPkg = actInfo.packageName.lowercase()
             val lowerLbl = label.lowercase()
             val isPhoneLink = PHONE_LINK_KEYWORDS.any { lowerPkg.contains(it) || lowerLbl.contains(it) }
-            val isNav = lowerPkg in NAV_CANDIDATE_PACKAGES || lowerLbl.contains("map") || lowerLbl.contains("navi") || lowerLbl.contains("نشان")
+            val isNav = isNavigationPackage(lowerPkg, lowerLbl, geoSearchPackages)
 
             val cat = when {
                 isNav -> AppCategory.NAVIGATION
@@ -289,34 +323,74 @@ class AppCatalogRepository(
         return launchNavigationUri(Uri.parse("geo:0,0"), preferredPackage)
     }
 
-    fun launchNavigationSearch(query: String, preferredPackage: String): Boolean {
-        val safeQuery = query.trim().take(160)
-        if (safeQuery.isBlank()) return false
-        return launchNavigationUri(
-            Uri.parse("geo:0,0?q=${Uri.encode(safeQuery)}"),
-            preferredPackage
+    internal fun launchNavigationSearch(
+        query: String,
+        preferredPackage: String
+    ): NavigationSearchLaunchResult {
+        return launchProviderNavigationSearch(
+            query = query,
+            preferredPackage = preferredPackage,
+            latitude = null,
+            longitude = null,
+            maxQueryLength = 160
         )
     }
 
-    fun launchNearbyNavigationSearch(
+    internal fun launchNearbyNavigationSearch(
         query: String,
         preferredPackage: String,
         latitude: Double?,
         longitude: Double?
-    ): Boolean {
-        val safeQuery = query.trim().take(100)
-        if (safeQuery.isBlank()) return false
-        val hasCenter = latitude != null && longitude != null &&
-            latitude.isFinite() && latitude in -90.0..90.0 &&
-            longitude.isFinite() && longitude in -180.0..180.0
-        val uri = if (hasCenter) {
-            Uri.parse("geo:$latitude,$longitude?q=${Uri.encode(safeQuery)}")
-        } else {
-            Uri.parse("geo:0,0?q=${Uri.encode(safeQuery)}")
-        }
-        return launchNavigationUri(uri, preferredPackage)
+    ): NavigationSearchLaunchResult {
+        return launchProviderNavigationSearch(
+            query = query,
+            preferredPackage = preferredPackage,
+            latitude = latitude,
+            longitude = longitude,
+            maxQueryLength = 100
+        )
     }
 
+    private fun launchProviderNavigationSearch(
+        query: String,
+        preferredPackage: String,
+        latitude: Double?,
+        longitude: Double?,
+        maxQueryLength: Int
+    ): NavigationSearchLaunchResult {
+        val plan = NavigationSearchIntentPolicy.createPlan(
+            query = query,
+            preferredPackage = preferredPackage,
+            latitude = latitude,
+            longitude = longitude,
+            maxQueryLength = maxQueryLength
+        )
+        if (plan.intents.isEmpty()) return plan.unresolvedResult
+
+        plan.intents.forEach { intent ->
+            try {
+                // Check the exact selected provider/action before handing off. A successful
+                // startActivity for an unrelated geo handler is not proof that it performed search.
+                if (intent.resolveActivity(context.packageManager) == null) return@forEach
+                context.startActivity(intent)
+                onExternalLaunch?.invoke()
+                return NavigationSearchLaunchResult.LAUNCHED
+            } catch (failure: Throwable) {
+                diagnostics?.log(
+                    "AppCatalogRepository",
+                    "WARN",
+                    "Navigation search handoff failed: package=${intent.getPackage() ?: "default"}, action=${intent.action}, error=${failure.javaClass.simpleName}"
+                )
+            }
+        }
+
+        diagnostics?.log(
+            "AppCatalogRepository",
+            "WARN",
+            "Selected navigation provider did not expose a supported search handoff: package=$preferredPackage"
+        )
+        return plan.unresolvedResult
+    }
     fun launchNavigationCoordinates(
         latitude: Double,
         longitude: Double,

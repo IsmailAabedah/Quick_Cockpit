@@ -14,6 +14,7 @@ import com.example.alerts.ArabicAudioClip
 import com.example.data.MaintenanceEntity
 import com.example.data.MaintenanceSchedulePolicy
 import com.example.data.NotificationEventEntity
+import com.example.data.NavigationSearchLaunchResult
 import com.example.data.RadioFavoriteEntity
 import com.example.data.backup.BackupUiState
 import com.example.data.backup.BackupOperation
@@ -1186,7 +1187,7 @@ class CockpitViewModel(application: Application) : AndroidViewModel(application)
     }
 
     fun launchNavigationSearch(query: String, latitude: Double? = null, longitude: Double? = null) {
-        val launched = if (latitude != null && longitude != null) {
+        val result = if (latitude != null && longitude != null) {
             app.appCatalogRepository.launchNearbyNavigationSearch(
                 query = query,
                 preferredPackage = settings.value.preferredNavPackage,
@@ -1199,7 +1200,13 @@ class CockpitViewModel(application: Application) : AndroidViewModel(application)
                 preferredPackage = settings.value.preferredNavPackage
             )
         }
-        if (!launched) emitFeedback(LauncherFeedbackMessage.NO_NAV_APP, LauncherFeedbackKind.ERROR)
+        when (result) {
+            NavigationSearchLaunchResult.LAUNCHED -> Unit
+            NavigationSearchLaunchResult.NO_HANDLER ->
+                emitFeedback(LauncherFeedbackMessage.NO_NAV_APP, LauncherFeedbackKind.ERROR)
+            NavigationSearchLaunchResult.SEARCH_UNSUPPORTED ->
+                emitFeedback(LauncherFeedbackMessage.NAV_SEARCH_UNSUPPORTED, LauncherFeedbackKind.ERROR)
+        }
     }
 
     fun launchSavedNavigationDestination(latitude: Double, longitude: Double, label: String) {

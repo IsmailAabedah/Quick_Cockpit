@@ -25,6 +25,7 @@ import androidx.compose.ui.unit.dp
 import com.example.model.AppLanguage
 import com.example.model.ConnectivityState
 import com.example.model.LauncherSettings
+import com.example.model.SavedNavigationDestination
 import com.example.ui.components.CockpitModalHostState
 import com.example.ui.components.CockpitModalOverlayHost
 import com.example.ui.components.CockpitPageViewport
@@ -223,4 +224,91 @@ class NavigationPlaceNameImeInputTest {
             assertEquals(listOf(expected, expected), saveAttempts.takeLast(2))
         }
     }
+    @Test
+    fun renamePlaceNameUsesTheHostedModalDraftAndPassesExactText() {
+        val language = AppLanguage.AR
+        val settings = LauncherSettings(language = language)
+        val original = SavedNavigationDestination(
+            id = "place-to-rename",
+            name = "المنزل",
+            latitude = 35.7001,
+            longitude = 51.4001,
+            createdAtMs = 1L
+        )
+        val renameAttempts = mutableListOf<Pair<String, String>>()
+        val connectivity = ConnectivityState(
+            gpsEnabled = true,
+            gpsHasFix = true,
+            gpsLatitude = 35.7001,
+            gpsLongitude = 51.4001,
+            gpsAccuracyM = 4.5f
+        )
+
+        composeTestRule.activity.setContent {
+            QuickCockpitTheme(settings = settings) {
+                val modalHost = remember { CockpitModalHostState() }
+                CompositionLocalProvider(
+                    LocalCockpitMetrics provides CockpitViewportMetrics(
+                        widthDp = 634f,
+                        heightDp = 400f
+                    ),
+                    LocalCockpitModalHost provides modalHost
+                ) {
+                    Box(
+                        Modifier.width(634.dp).height(400.dp)
+                    ) {
+                        NavigationScreen(
+                            navApps = emptyList(),
+                            savedDestinations = listOf(original),
+                            connectivity = connectivity,
+                            hasGpsPermission = true,
+                            settings = settings,
+                            strings = LocalizedStrings.get(language),
+                            loadAppIcon = { _, _ -> null },
+                            onLaunchPreferredNav = {},
+                            onSelectPreferredNav = {},
+                            onOpenGpsSettings = {},
+                            onRequestGpsPermission = {},
+                            onLaunchSearch = { _, _, _ -> },
+                            onLaunchCurrentLocation = {},
+                            onLaunchSavedDestination = { _, _, _ -> },
+                            onSaveCurrentDestination = { _, _, _ -> true },
+                            onRenameSavedDestination = { id, name ->
+                                renameAttempts += id to name
+                                true
+                            },
+                            onSetDestinationPinned = { _, _ -> true },
+                            onDeleteSavedDestination = {},
+                            modifier = Modifier.fillMaxSize()
+                        )
+                        CockpitModalOverlayHost(
+                            state = modalHost,
+                            modifier = Modifier.fillMaxSize()
+                        )
+                    }
+                }
+            }
+        }
+
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("nav_saved_destination_menu_${original.id}")
+            .assertIsDisplayed()
+            .performClick()
+        composeTestRule.onNodeWithTag("nav_saved_destination_edit_${original.id}")
+            .performClick()
+
+        val field = composeTestRule.onNodeWithTag("nav_rename_place_name")
+        field.assertIsDisplayed()
+        field.performClick()
+        field.performTextClearance()
+        field.performTextInput("موقع بديل")
+        assertEditableText("nav_rename_place_name", "موقع بديل")
+
+        composeTestRule.onNodeWithTag("nav_rename_place_confirm")
+            .assertIsDisplayed()
+            .performClick()
+        composeTestRule.waitForIdle()
+        assertEquals(listOf(original.id to "موقع بديل"), renameAttempts)
+    }
+
 }

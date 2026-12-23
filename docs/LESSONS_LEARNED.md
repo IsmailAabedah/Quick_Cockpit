@@ -739,3 +739,10 @@ For IME search placement, calculate the available vertical band from the current
 ## 2026-12-24 — Direct PhoneScreen fixtures must include CockpitPageViewport
 
 PhoneScreen's fixed page height is expressed in the route's compact `LocalDensity` coordinate system. A test that injects `CockpitViewportMetrics` directly without also applying `CockpitPageViewport` supplies host density rather than route density. At heights below 340dp, `PhoneScreen` inverses `compactLayoutScale` for its reference height while the test lacks the matching density multiplication; its page becomes artificially taller and the favorite footer no longer reaches the library-card bottom. Direct screen fixtures should use the same `CockpitPageViewport` wrapper as `MainActivity` and let it provide both metrics and density together. Do not widen the footer margin assertion to hide this mismatch.
+
+
+## 2026-12-24 — Give Settings confirmation buttons an explicit visual gap
+
+The three Data Cleanup & Reset confirmations were supplying their filled Confirm and outlined Cancel controls through separate Material3 `AlertDialog` action slots. The compact built-in action-row spacing was not enough for these larger custom button surfaces, making the controls read visually as one attached control on the compact landscape display. Render both controls together in `SettingsConfirmationActions` using a single full-width Row with `Arrangement.spacedBy(12.dp, Alignment.End)`. Keep the confirm action first so the established RTL ordering remains natural; retain each dialog's own callback, reset-critical color and localized labels. Do not modify the emergency-exit dialog as part of this scoped data-cleanup fix.
+
+Regression guard: measure the rendered distance between the confirmation and cancel button bounds in the reset-settings, clear-trip-history and clear-alert-archive dialogs. Assert a visible gap of at least 10dp, then still click Cancel and verify the dialog closes without invoking the destructive operation.

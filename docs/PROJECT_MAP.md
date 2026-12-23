@@ -117,6 +117,11 @@ The current `MainActivity.CockpitRoot` route switch composes these screens:
 - Do not add `initiallyExpanded = true` to settings accordions. The three former overrides in Language, Navigation App and Odometer were removed so every settings section has the same closed-by-default behavior, including when composed without the page-level controller.
 - Regression coverage is in `SettingsRedesignTest.settingsAccordionAndSearchNavigateToTheExactGroup`: it checks the first accordion in all six categories is collapsed on entry, returning to the first category remains collapsed, and manual toggle/search expansion still work.
 
+### Settings confirmation actions
+
+- The Data Cleanup & Reset section has three independent confirmations: reset settings, clear trip history, and clear archived alerts. Keep their action buttons in the shared `SettingsConfirmationActions` row with an explicit 12dp gap; do not rely on the compact default spacing between separate `AlertDialog` slots for the filled and outlined button surfaces.
+- Preserve the Arabic RTL action order, reset-critical color, localized labels and existing callbacks. Regression coverage in `SettingsRedesignTest` measures the rendered gap for all three dialogs and verifies the existing cancel paths still dismiss without applying the operation.
+
 The dashboard route is further divided in `DashboardScreen.kt`; it selects one of six dashboard layout presets and delegates the active home composition to `PremiumHomeDashboard`. The six presets are preferences, not six design themes.
 ### Speed tile and circular gauge layout
 

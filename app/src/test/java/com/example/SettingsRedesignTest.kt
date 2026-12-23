@@ -14,6 +14,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModelProvider
 import com.example.model.AppLanguage
 import com.example.model.DayNightMode
@@ -216,6 +217,11 @@ class SettingsRedesignTest {
                 composeTestRule.onAllNodesWithText(sStringsAr.confirmResetTitle).fetchSemanticsNodes().isNotEmpty()
             }
             composeTestRule.onNodeWithText(sStringsAr.confirmResetTitle).assertIsDisplayed()
+            assertSettingsConfirmationButtonsSeparated(
+                confirmTag = "settings_reset_confirm_action",
+                cancelTag = "settings_reset_cancel_action",
+                operation = "reset settings"
+            )
 
             // Settings should NOT be reset until user confirms
             assertEquals(GaugeStyle.DIGITAL, vm.settings.value.gaugeStyle)
@@ -344,10 +350,20 @@ class SettingsRedesignTest {
 
             composeTestRule.onNodeWithTag("settings_clear_trips_btn").performScrollTo().performClick()
             composeTestRule.onNodeWithText("مسح سجل الرحلات؟").assertIsDisplayed()
+            assertSettingsConfirmationButtonsSeparated(
+                confirmTag = "settings_clear_trips_confirm_action",
+                cancelTag = "settings_clear_trips_cancel_action",
+                operation = "clear trip history"
+            )
             composeTestRule.onNodeWithText(stringsAr.cancel).performClick()
 
             composeTestRule.onNodeWithTag("settings_clear_alerts_btn").performScrollTo().performClick()
             composeTestRule.onNodeWithText("مسح أرشيف التنبيهات؟").assertIsDisplayed()
+            assertSettingsConfirmationButtonsSeparated(
+                confirmTag = "settings_clear_alerts_confirm_action",
+                cancelTag = "settings_clear_alerts_cancel_action",
+                operation = "clear alert history"
+            )
             composeTestRule.onNodeWithText(stringsAr.cancel).performClick()
             println("TRIP_ALERT_STAGE=confirmation_paths_complete")
         } finally {
@@ -512,6 +528,25 @@ class SettingsRedesignTest {
 
     
 
+
+    private fun assertSettingsConfirmationButtonsSeparated(
+        confirmTag: String,
+        cancelTag: String,
+        operation: String
+    ) {
+        val confirmBounds = composeTestRule.onNodeWithTag(confirmTag)
+            .fetchSemanticsNode().boundsInRoot
+        val cancelBounds = composeTestRule.onNodeWithTag(cancelTag)
+            .fetchSemanticsNode().boundsInRoot
+        val leftButton = if (confirmBounds.center.x < cancelBounds.center.x) confirmBounds else cancelBounds
+        val rightButton = if (confirmBounds.center.x < cancelBounds.center.x) cancelBounds else confirmBounds
+        val visibleGapPx = rightButton.left - leftButton.right
+        val requiredGapPx = with(composeTestRule.density) { 10.dp.toPx() }
+        assertTrue(
+            "$operation confirmation buttons must have a visible 10dp minimum gap; confirm=$confirmBounds cancel=$cancelBounds",
+            visibleGapPx >= requiredGapPx
+        )
+    }
 
     private fun pauseClockForDashboardAnimation() {
         // The Dashboard may contain an infinite MediaCard rotation. A global idle wait here

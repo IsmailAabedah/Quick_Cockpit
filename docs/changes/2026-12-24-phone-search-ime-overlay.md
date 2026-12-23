@@ -31,3 +31,7 @@ Keep the Phone page fixed when the software keyboard opens. Only the active sear
 - Replaced the earlier metrics-only Phone IME regression with API 25/API 36 Compose/Robolectric cases for Contacts and History, the persistent field node, unchanged page bounds, sequential Arabic/Persian/English input, and an alert appearing while the keyboard remains open.
 - The single final `Build Android APK` gate is to run against the exact PR head after code review. No intermediate or duplicate full workflow is planned.
 - Physical OEM keyboard validation on the Android 7.1.2 head unit has not been performed; the simulated viewport regression is not a hardware test.
+
+## CI correction
+
+The first PR workflow reached Kotlin compilation and identified an invalid Compose alignment symbol (`Alignment.TopLeft`) at the root Box and search overlay. The corrected implementation uses direction-aware `TopStart`/`TopEnd` alignment with a physical pixel offset, and the regression now asserts that the closed-keyboard field exactly matches its reserved slot in RTL. The next workflow is the one final validation run after this correction.

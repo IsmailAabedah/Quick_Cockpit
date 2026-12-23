@@ -96,6 +96,8 @@ class PhoneScreenImeViewportTest {
         val initialTabs = bounds("phone_library_tabs_row")
         val initialResults = bounds("phone_library_results_viewport", useUnmergedTree = true)
         val initialSearch = contacts.fetchSemanticsNode().boundsInRoot
+        val initialSearchAnchor = bounds("phone_search_anchor")
+        assertSameBounds("Contacts search matches its original reserved slot", initialSearchAnchor, initialSearch)
 
         composeTestRule.runOnIdle { imeVisible = true }
         composeTestRule.waitForIdle()
@@ -131,6 +133,7 @@ class PhoneScreenImeViewportTest {
         assertEquals("Search field keeps its original horizontal position", initialSearch.left, resizedSearch.left, 1f)
         assertEquals("Search field keeps its original width", initialSearch.width, resizedSearch.width, 1f)
         assertEquals("Search field keeps its original height", initialSearch.height, resizedSearch.height, 1f)
+        assertEquals("Search remains at the physical-left anchor in RTL", initialSearchAnchor.left, resizedSearch.left, 1f)
         assertSearchAboveIme(resizedViewport, resizedSearch)
 
         // Contacts and History share the same overlay geometry but retain separate queries.

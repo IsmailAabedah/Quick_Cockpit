@@ -249,7 +249,7 @@ fun PhoneScreen(
                 searchCoordinates.screen = coordinates
                 updateSearchAnchor()
             },
-        contentAlignment = Alignment.TopLeft
+        contentAlignment = Alignment.TopStart
     ) {
         // LocalCockpitMetrics stores host-density dp, while CockpitPageViewport
         // scales LocalDensity for compact layouts. Convert back to the route's dp
@@ -259,6 +259,13 @@ fun PhoneScreen(
         val imeVisible = referencePageHeight - maxHeight > 1.dp
         val viewportHeightPx = with(LocalDensity.current) { maxHeight.roundToPx() }
         val searchFieldBottomGapPx = with(LocalDensity.current) { 4.dp.roundToPx() }
+        // Resolve to the physical left edge for both LTR and RTL. absoluteOffset
+        // remains physical, so only the logical alignment changes with direction.
+        val searchFieldAlignment = if (LocalLayoutDirection.current == LayoutDirection.Ltr) {
+            Alignment.TopStart
+        } else {
+            Alignment.TopEnd
+        }
 
         Column(
             Modifier.fillMaxWidth()
@@ -987,7 +994,7 @@ fun PhoneScreen(
                         if (tab == PhoneLibraryTab.CONTACTS) contactsQuery = value else historyQuery = value
                     },
                     modifier = Modifier
-                        .align(Alignment.TopLeft)
+                        .align(searchFieldAlignment)
                         .absoluteOffset { IntOffset(anchor.leftPx, targetTopPx) }
                         .width(fieldWidth)
                         .height(fieldHeight)

@@ -152,7 +152,6 @@ fun NavigationScreen(
 
     var searchQuery by rememberSaveable { mutableStateOf("") }
     var showSaveDialog by rememberSaveable { mutableStateOf(false) }
-    var newPlaceName by rememberSaveable { mutableStateOf("") }
     var saveError by rememberSaveable { mutableStateOf("") }
     var editingDestinationId by rememberSaveable { mutableStateOf<String?>(null) }
     var editingPlaceName by rememberSaveable { mutableStateOf("") }
@@ -558,7 +557,7 @@ fun NavigationScreen(
     if (showSaveDialog) {
         NavigationPlaceNameDialog(
             title = ui.saveCurrentPlace,
-            value = newPlaceName,
+            value = "",
             errorMessage = saveError,
             confirmLabel = ui.saveAction,
             dialogTag = "nav_save_place_dialog",
@@ -566,21 +565,19 @@ fun NavigationScreen(
             confirmTag = "nav_save_place_confirm",
             fieldLabel = ui.placeName,
             cancelLabel = ui.cancelAction,
-            onValueChange = {
-                newPlaceName = it.take(36)
-                saveError = ""
+            onDraftEdited = {
+                if (saveError.isNotBlank()) saveError = ""
             },
             onDismiss = {
                 showSaveDialog = false
                 saveError = ""
             },
-            onConfirm = {
+            onConfirm = { placeName ->
                 val latitude = connectivity.gpsLatitude
                 val longitude = connectivity.gpsLongitude
                 if (locationReady && latitude != null && longitude != null) {
-                    val saved = onSaveCurrentDestination(newPlaceName.trim(), latitude, longitude)
+                    val saved = onSaveCurrentDestination(placeName, latitude, longitude)
                     if (saved) {
-                        newPlaceName = ""
                         saveError = ""
                         showSaveDialog = false
                     } else {
@@ -597,7 +594,7 @@ fun NavigationScreen(
                     saveError = ui.positionUnavailable
                 }
             },
-            canConfirm = newPlaceName.isNotBlank() && locationReady
+            canConfirm = locationReady
         )
     }
 
@@ -615,23 +612,22 @@ fun NavigationScreen(
             confirmTag = "nav_rename_place_confirm",
             fieldLabel = ui.placeName,
             cancelLabel = ui.cancelAction,
-            onValueChange = {
-                editingPlaceName = it.take(36)
-                editError = ""
+            onDraftEdited = {
+                if (editError.isNotBlank()) editError = ""
             },
             onDismiss = {
                 editingDestinationId = null
                 editError = ""
             },
-            onConfirm = {
-                if (onRenameSavedDestination(editingDestination.id, editingPlaceName.trim())) {
+            onConfirm = { placeName ->
+                if (onRenameSavedDestination(editingDestination.id, placeName)) {
                     editingDestinationId = null
                     editError = ""
                 } else {
                     editError = ui.renameFailed
                 }
             },
-            canConfirm = editingPlaceName.isNotBlank()
+            canConfirm = true
         )
     }
 
@@ -711,12 +707,15 @@ private fun NavigationPlaceNameDialog(
     confirmTag: String,
     fieldLabel: String,
     cancelLabel: String,
-    onValueChange: (String) -> Unit,
+    onDraftEdited: () -> Unit,
     onDismiss: () -> Unit,
-    onConfirm: () -> Unit,
+    onConfirm: (String) -> Unit,
     canConfirm: Boolean
 ) {
     CockpitImeAwareDialog(onDismissRequest = onDismiss) {
+        // This modal is composed by the Activity-root overlay, not inline with NavigationScreen.
+        // Keep per-keystroke state here so IME composing updates do not recompose the route owner.
+        var draftName by rememberSaveable(value) { mutableStateOf(value) }
         val tightViewport = maxHeight < 230.dp
         val dialogMaxHeight = (maxHeight - if (tightViewport) 4.dp else 16.dp).coerceAtLeast(1.dp)
         val formScrollState = rememberScrollState()
@@ -749,8 +748,11 @@ private fun NavigationPlaceNameDialog(
                     overflow = TextOverflow.Ellipsis
                 )
                 OutlinedTextField(
-                    value = value,
-                    onValueChange = onValueChange,
+                    value = draftName,
+                    onValueChange = { newValue ->
+                        draftName = newValue.take(36)
+                        if (errorMessage.isNotBlank()) onDraftEdited()
+                    },
                     label = { Text(fieldLabel) },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth().testTag(fieldTag)
@@ -773,8 +775,8 @@ private fun NavigationPlaceNameDialog(
                         interactionSource = rememberTouchFeedbackInteractionSource()
                     ) { Text(cancelLabel) }
                     TextButton(
-                        onClick = onConfirm,
-                        enabled = canConfirm,
+                        onClick = { onConfirm(draftName.trim()) },
+                        enabled = canConfirm && draftName.isNotBlank(),
                         modifier = Modifier.testTag(confirmTag),
                         interactionSource = rememberTouchFeedbackInteractionSource()
                     ) { Text(confirmLabel) }

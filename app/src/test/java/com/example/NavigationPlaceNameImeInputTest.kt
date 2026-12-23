@@ -2,10 +2,12 @@ package com.example
 
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -25,7 +27,9 @@ import com.example.model.ConnectivityState
 import com.example.model.LauncherSettings
 import com.example.ui.components.CockpitModalHostState
 import com.example.ui.components.CockpitModalOverlayHost
+import com.example.ui.components.CockpitPageViewport
 import com.example.ui.components.CockpitViewportMetrics
+import com.example.ui.components.cockpitViewportReferenceHeight
 import com.example.ui.components.LocalCockpitMetrics
 import com.example.ui.components.LocalCockpitModalHost
 import com.example.ui.screens.NavigationScreen
@@ -54,9 +58,11 @@ class NavigationPlaceNameImeInputTest {
     }
 
     @Test
-    fun savePlaceNamePreservesSequentialInputAcrossImeResizeForAllSupportedScripts() {
+    fun savePlaceNameRetainsExactSequentialInputWithStableRouteMetricsAcrossImeResize() {
         var language by mutableStateOf(AppLanguage.AR)
         var viewportHeight by mutableStateOf(400.dp)
+        var imeBottomInset by mutableStateOf(0.dp)
+        var observedRouteMetricsHeightDp = 0f
         val savedNames = mutableListOf<String>()
         val connectivity = ConnectivityState(
             gpsEnabled = true,
@@ -70,46 +76,63 @@ class NavigationPlaceNameImeInputTest {
             val settings = LauncherSettings(language = language)
             QuickCockpitTheme(settings = settings) {
                 val modalHost = remember { CockpitModalHostState() }
-                CompositionLocalProvider(
-                    LocalCockpitMetrics provides CockpitViewportMetrics(
-                        widthDp = 634f,
-                        heightDp = viewportHeight.value
-                    ),
-                    LocalCockpitModalHost provides modalHost
+                BoxWithConstraints(
+                    modifier = Modifier.width(634.dp).height(viewportHeight)
                 ) {
-                    Box(
-                        Modifier
-                            .width(634.dp)
-                            .height(viewportHeight)
+                    // Model adjustResize: the actual window contracts, while the IME inset
+                    // restores the reference height used for responsive geometry.
+                    val rootReferenceHeight = cockpitViewportReferenceHeight(maxHeight, imeBottomInset)
+                    val rootMetrics = remember(maxWidth, rootReferenceHeight) {
+                        CockpitViewportMetrics(
+                            widthDp = maxWidth.value,
+                            heightDp = rootReferenceHeight.value
+                        )
+                    }
+                    CompositionLocalProvider(
+                        LocalCockpitMetrics provides rootMetrics,
+                        LocalCockpitModalHost provides modalHost
                     ) {
-                        NavigationScreen(
-                            navApps = emptyList(),
-                            savedDestinations = emptyList(),
-                            connectivity = connectivity,
-                            hasGpsPermission = true,
-                            settings = settings,
-                            strings = LocalizedStrings.get(language),
-                            loadAppIcon = { _, _ -> null },
-                            onLaunchPreferredNav = {},
-                            onSelectPreferredNav = {},
-                            onOpenGpsSettings = {},
-                            onRequestGpsPermission = {},
-                            onLaunchSearch = { _, _, _ -> },
-                            onLaunchCurrentLocation = {},
-                            onLaunchSavedDestination = { _, _, _ -> },
-                            onSaveCurrentDestination = { name, _, _ ->
-                                savedNames += name
-                                true
-                            },
-                            onRenameSavedDestination = { _, _ -> true },
-                            onSetDestinationPinned = { _, _ -> true },
-                            onDeleteSavedDestination = {},
-                            modifier = Modifier.fillMaxSize()
-                        )
-                        CockpitModalOverlayHost(
-                            state = modalHost,
-                            modifier = Modifier.fillMaxSize()
-                        )
+                        Box(Modifier.fillMaxSize()) {
+                            CockpitPageViewport(
+                                modifier = Modifier.fillMaxSize(),
+                                preserveLayoutMetricsDuringIme = true,
+                                imeBottomInsetOverride = imeBottomInset
+                            ) {
+                                val routeMetrics = LocalCockpitMetrics.current
+                                SideEffect {
+                                    observedRouteMetricsHeightDp = routeMetrics.heightDp
+                                }
+                                NavigationScreen(
+                                    navApps = emptyList(),
+                                    savedDestinations = emptyList(),
+                                    connectivity = connectivity,
+                                    hasGpsPermission = true,
+                                    settings = settings,
+                                    strings = LocalizedStrings.get(language),
+                                    loadAppIcon = { _, _ -> null },
+                                    onLaunchPreferredNav = {},
+                                    onSelectPreferredNav = {},
+                                    onOpenGpsSettings = {},
+                                    onRequestGpsPermission = {},
+                                    onLaunchSearch = { _, _, _ -> },
+                                    onLaunchCurrentLocation = {},
+                                    onLaunchSavedDestination = { _, _, _ -> },
+                                    onSaveCurrentDestination = { name, _, _ ->
+                                        savedNames += name
+                                        true
+                                    },
+                                    onRenameSavedDestination = { _, _ -> true },
+                                    onSetDestinationPinned = { _, _ -> true },
+                                    onDeleteSavedDestination = {},
+                                    modifier = Modifier.fillMaxSize()
+                                )
+                            }
+                            // The modal host is a root sibling of the route viewport, as in MainActivity.
+                            CockpitModalOverlayHost(
+                                state = modalHost,
+                                modifier = Modifier.fillMaxSize()
+                            )
+                        }
                     }
                 }
             }
@@ -127,6 +150,7 @@ class NavigationPlaceNameImeInputTest {
             composeTestRule.runOnIdle {
                 language = sampleLanguage
                 viewportHeight = 400.dp
+                imeBottomInset = 0.dp
             }
             composeTestRule.waitForIdle()
 
@@ -139,6 +163,7 @@ class NavigationPlaceNameImeInputTest {
             field.performClick()
             field.performTextClearance()
             field.assertIsFocused()
+            assertEquals(400f, observedRouteMetricsHeightDp, 0.1f)
 
             // Type the first part, then simulate the Activity viewport shrinking
             // while this exact editor remains focused, as it does when the IME opens.
@@ -150,8 +175,10 @@ class NavigationPlaceNameImeInputTest {
 
             composeTestRule.runOnIdle {
                 viewportHeight = 220.dp
+                imeBottomInset = 180.dp
             }
             composeTestRule.waitForIdle()
+            assertEquals(400f, observedRouteMetricsHeightDp, 0.1f)
             field.assertIsDisplayed()
             field.assertIsFocused()
 
@@ -162,6 +189,7 @@ class NavigationPlaceNameImeInputTest {
 
             composeTestRule.runOnIdle {
                 viewportHeight = 400.dp
+                imeBottomInset = 0.dp
             }
             composeTestRule.waitForIdle()
             field.assertIsFocused()

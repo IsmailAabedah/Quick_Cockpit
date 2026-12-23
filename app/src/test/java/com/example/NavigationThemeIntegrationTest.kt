@@ -97,6 +97,8 @@ class NavigationThemeIntegrationTest {
             var savedDestinationLaunchCount = 0
             var selectedNavigationPackage = ""
             var searchedQuery = ""
+            var searchedLatitude: Double? = null
+            var searchedLongitude: Double? = null
 
             composeTestRule.activity.setContent {
                 QuickCockpitTheme(settings = settings) {
@@ -123,7 +125,11 @@ class NavigationThemeIntegrationTest {
                                 onSelectPreferredNav = { selectedNavigationPackage = it },
                                 onOpenGpsSettings = {},
                                 onRequestGpsPermission = {},
-                                onLaunchSearch = { query, _, _ -> searchedQuery = query },
+                                onLaunchSearch = { query, latitude, longitude ->
+                                    searchedQuery = query
+                                    searchedLatitude = latitude
+                                    searchedLongitude = longitude
+                                },
                                 onLaunchCurrentLocation = { currentLocationLaunchCount++ },
                                 onLaunchSavedDestination = { _, _, _ -> savedDestinationLaunchCount++ },
                                 onSaveCurrentDestination = { _, _, _ -> true },
@@ -152,8 +158,19 @@ class NavigationThemeIntegrationTest {
             composeTestRule.onNodeWithTag("nav_hub_launch_btn")
                 .assertIsDisplayed()
                 .performClick()
-            composeTestRule.onNodeWithTag("nav_category_fuel").performClick()
-            assertEquals("Nearby fuel category must use its provider-compatible query", "پمپ بنزین", searchedQuery)
+            val nearbyCategories = listOf(
+                "nav_category_fuel" to "پمپ بنزین",
+                "nav_category_workshop" to "تعمیرگاه",
+                "nav_category_parking" to "پارکینگ",
+                "nav_category_food" to "رستوران",
+                "nav_category_hospital" to "بیمارستان"
+            )
+            nearbyCategories.forEach { (tag, expectedQuery) ->
+                composeTestRule.onNodeWithTag(tag).performClick()
+                assertEquals("Nearby category $tag must preserve its search term", expectedQuery, searchedQuery)
+                assertEquals("Nearby search must retain the current GPS latitude", 35.7001, searchedLatitude ?: Double.NaN, 0.000001)
+                assertEquals("Nearby search must retain the current GPS longitude", 51.4001, searchedLongitude ?: Double.NaN, 0.000001)
+            }
             composeTestRule.onNodeWithTag("nav_saved_destination_open_home").performClick()
             assertEquals("Saved destination launch must remain connected", 1, savedDestinationLaunchCount)
             composeTestRule.onNodeWithTag("nav_current_location_btn")
@@ -180,6 +197,8 @@ class NavigationThemeIntegrationTest {
             composeTestRule.onNodeWithTag("nav_destination_search").performTextClearance()
             composeTestRule.onNodeWithTag("nav_destination_search").performTextInput("pharmacy")
             composeTestRule.onNodeWithTag("nav_destination_search").performImeAction()
+            assertEquals("Typed destination searches must not be forced into nearby mode", null, searchedLatitude)
+            assertEquals("Typed destination searches must not be forced into nearby mode", null, searchedLongitude)
             composeTestRule.onNodeWithTag("nav_saved_destination_home").assertIsDisplayed()
 
             assertEquals("Preferred navigation launch must remain connected for $palette", 1, preferredLaunchCount)

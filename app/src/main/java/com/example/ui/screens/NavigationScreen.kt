@@ -166,13 +166,13 @@ fun NavigationScreen(
         )
     }
 
-    fun launchSearch(query: String) {
+    fun launchSearch(query: String, nearby: Boolean = false) {
         val clean = NumeralFormatter.normalizeInputDigits(query.trim())
         if (clean.isNotEmpty()) {
             onLaunchSearch(
                 clean,
-                connectivity.gpsLatitude.takeIf { locationReady },
-                connectivity.gpsLongitude.takeIf { locationReady }
+                connectivity.gpsLatitude.takeIf { nearby && locationReady },
+                connectivity.gpsLongitude.takeIf { nearby && locationReady }
             )
         }
     }
@@ -253,19 +253,19 @@ fun NavigationScreen(
                         icon = { Icon(Icons.Filled.LocalGasStation, null, modifier = Modifier.size(16.dp)) },
                         modifier = Modifier.weight(1f).testTag("nav_category_fuel"),
                         enabled = locationReady
-                    ) { launchSearch("پمپ بنزین") }
+                    ) { launchSearch("پمپ بنزین", nearby = true) }
                     NearbyCategoryButton(
                         label = ui.nearbyWorkshop,
                         icon = { Icon(Icons.Filled.Build, null, modifier = Modifier.size(16.dp)) },
                         modifier = Modifier.weight(1f).testTag("nav_category_workshop"),
                         enabled = locationReady
-                    ) { launchSearch("تعمیرگاه") }
+                    ) { launchSearch("تعمیرگاه", nearby = true) }
                     NearbyCategoryButton(
                         label = ui.nearbyParking,
                         icon = { Icon(Icons.Filled.LocalParking, null, modifier = Modifier.size(16.dp)) },
                         modifier = Modifier.weight(1f).testTag("nav_category_parking"),
                         enabled = locationReady
-                    ) { launchSearch("پارکینگ") }
+                    ) { launchSearch("پارکینگ", nearby = true) }
                 }
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -276,13 +276,13 @@ fun NavigationScreen(
                         icon = { Icon(Icons.Filled.Restaurant, null, modifier = Modifier.size(16.dp)) },
                         modifier = Modifier.weight(1f).testTag("nav_category_food"),
                         enabled = locationReady
-                    ) { launchSearch("رستوران") }
+                    ) { launchSearch("رستوران", nearby = true) }
                     NearbyCategoryButton(
                         label = ui.nearbyHospital,
                         icon = { Icon(Icons.Filled.LocalHospital, null, modifier = Modifier.size(16.dp)) },
                         modifier = Modifier.weight(1f).testTag("nav_category_hospital"),
                         enabled = locationReady
-                    ) { launchSearch("بیمارستان") }
+                    ) { launchSearch("بیمارستان", nearby = true) }
                     Spacer(Modifier.weight(1f))
                 }
 

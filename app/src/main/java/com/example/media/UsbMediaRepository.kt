@@ -119,9 +119,12 @@ class UsbMediaRepository(
                     val playing = data.readInt() != 0
                     reply?.writeNoException()
                     if (playing) {
-                        userExplicitlyPaused = false
-                        lastConfirmedPlayingAtMs = System.currentTimeMillis()
-                        lastServicePausedAtMs = 0L
+                        // A delayed "playing" callback can arrive after the user pressed Pause.
+                        // Only explicit playback intent may clear the pause override.
+                        if (!userExplicitlyPaused) {
+                            lastConfirmedPlayingAtMs = System.currentTimeMillis()
+                            lastServicePausedAtMs = 0L
+                        }
                     } else if (_state.value.isPlaying) {
                         lastServicePausedAtMs = System.currentTimeMillis()
                     }
@@ -507,10 +510,15 @@ class UsbMediaRepository(
         val album = transactString(b, TX_GET_ALBUM) ?: previous.album
         val artist = transactString(b, TX_GET_ARTIST) ?: previous.artist
         if (playing) {
-            userExplicitlyPaused = false
-            lastConfirmedPlayingAtMs = System.currentTimeMillis()
-            lastServicePausedAtMs = 0L
-        } else if (previous.isPlaying) lastServicePausedAtMs = System.currentTimeMillis()
+            // Snapshot reads may race a pause request and briefly return the previous "playing"
+            // state. Do not let an observation clear the user's explicit pause intent.
+            if (!userExplicitlyPaused) {
+                lastConfirmedPlayingAtMs = System.currentTimeMillis()
+                lastServicePausedAtMs = 0L
+            }
+        } else if (previous.isPlaying) {
+            lastServicePausedAtMs = System.currentTimeMillis()
+        }
         _state.value = previous.copy(isPlaying = playing, title = title, album = album, artist = artist)
     }
 

@@ -30,6 +30,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows
+import java.util.concurrent.TimeUnit
 import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
@@ -233,17 +234,33 @@ class TripMaintenanceThemeIntegrationTest {
         assertFuelHistoryIconIsReadOnly(fullLog, savedRecords)
     }
 
+    private fun advanceUiFrame() {
+        // The real launcher contains repeating Compose animations. Advancing a bounded frame
+        // keeps this integration test deterministic without waiting for infinite animations.
+        composeTestRule.mainClock.advanceTimeBy(16L)
+        Shadows.shadowOf(Looper.getMainLooper()).idleFor(16L, TimeUnit.MILLISECONDS)
+    }
+
+    private fun waitForUi(timeoutMillis: Long, condition: () -> Boolean) {
+        composeTestRule.waitUntil(timeoutMillis = timeoutMillis) {
+            advanceUiFrame()
+            condition()
+        }
+    }
+
     @Test
     fun tripFuelMaintenanceAndTpmsSurfacesRenderAcrossAllThemes() {
+        // Freeze automatic animation before the first Activity interaction; otherwise
+        // waitForIdle/Looper.idle can keep draining a continuously scheduled frame forever.
+        composeTestRule.mainClock.autoAdvance = false
         val viewModel = ViewModelProvider(composeTestRule.activity)[CockpitViewModel::class.java]
         val defaultSettings = LauncherSettings()
 
         try {
             composeTestRule.runOnUiThread { viewModel.dismissScreensaver() }
-            composeTestRule.waitForIdle()
+            advanceUiFrame()
             composeTestRule.onNodeWithTag("nav_trip").performClick()
-            composeTestRule.waitUntil(timeoutMillis = 10_000L) {
-                Shadows.shadowOf(Looper.getMainLooper()).idle()
+            waitForUi(timeoutMillis = 10_000L) {
                 composeTestRule.onAllNodesWithTag("tab_trips").fetchSemanticsNodes().isNotEmpty()
             }
 
@@ -251,8 +268,7 @@ class TripMaintenanceThemeIntegrationTest {
                 composeTestRule.runOnUiThread {
                     viewModel.updateSettings { it.copy(language = AppLanguage.AR, palette = palette) }
                 }
-                composeTestRule.waitUntil(timeoutMillis = 5_000L) {
-                    Shadows.shadowOf(Looper.getMainLooper()).idle()
+                waitForUi(timeoutMillis = 5_000L) {
                     viewModel.settings.value.palette == palette
                 }
 
@@ -260,8 +276,7 @@ class TripMaintenanceThemeIntegrationTest {
                 tabTags.forEachIndexed { index, tabTag ->
                     composeTestRule.onNodeWithTag(tabTag).performClick()
                     val contentTag = tabContentTags[index]
-                    composeTestRule.waitUntil(timeoutMillis = 5_000L) {
-                        Shadows.shadowOf(Looper.getMainLooper()).idle()
+                    waitForUi(timeoutMillis = 5_000L) {
                         composeTestRule.onAllNodesWithTag(contentTag).fetchSemanticsNodes().isNotEmpty()
                     }
                     composeTestRule.onNodeWithTag(contentTag).assertIsDisplayed()
@@ -271,8 +286,7 @@ class TripMaintenanceThemeIntegrationTest {
                         }
                         1 -> {
                             composeTestRule.onNodeWithTag("fuel_analytics_tab").performClick()
-                            composeTestRule.waitUntil(timeoutMillis = 5_000L) {
-                                Shadows.shadowOf(Looper.getMainLooper()).idle()
+                            waitForUi(timeoutMillis = 5_000L) {
                                 composeTestRule.onAllNodesWithTag("fuel_analytics_total_cost")
                                     .fetchSemanticsNodes().isNotEmpty()
                             }
@@ -294,8 +308,7 @@ class TripMaintenanceThemeIntegrationTest {
             }
         } finally {
             composeTestRule.runOnUiThread { viewModel.updateSettings { defaultSettings } }
-            composeTestRule.waitUntil(timeoutMillis = 5_000L) {
-                Shadows.shadowOf(Looper.getMainLooper()).idle()
+            waitForUi(timeoutMillis = 5_000L) {
                 viewModel.settings.value.palette == defaultSettings.palette &&
                     viewModel.settings.value.language == defaultSettings.language
             }

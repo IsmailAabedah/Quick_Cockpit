@@ -57,31 +57,34 @@
 
 | Check | Result |
 |---|---|
-| Source/API review | Completed. No undocumented direct-play Binder transaction was added; the known transport/metadata AIDL allowlist remains unchanged. |
-| USB metadata / identity policy tests | Passed in the full JUnit suite. |
-| Media Hub folder filtering / theme tests | Passed in the full JUnit suite. |
-| Unit / Robolectric suite | **519 passed, 0 failures, 0 errors, 0 skipped** on validated code SHA `ace81f51c092d15118f9d3d6535f2b9169f180d1`. JUnit artifact: `quick-cockpit-unit-test-reports`, artifact ID `17660019232`. |
-| Android Lint | Passed. |
-| Debug APK build | Passed. |
+| Source/API review | Completed. The existing ZhongHong USB AIDL descriptor and known transaction codes are unchanged; no undocumented direct-play transaction was introduced. |
+| USB metadata / identity policy tests | Passed. |
+| Media Hub folder filtering / navigation-session cleanup tests | Passed. |
+| Unit / Robolectric suite | **519 passed, 0 failures, 0 errors, 0 skipped**, across 93 JUnit XML suites. Verified from run #1250's uploaded JUnit artifact `17660649006` on exact PR head `9eb1fcfcdfb2c7a717b1b75780b793420a080a15`. |
+| Trip Maintenance Compose regressions | All 3 test cases passed, including fuel-entry cases on API 25 and API 36, and four-theme Trip/Fuel/Maintenance/TPMS rendering. |
+| Android Lint | Passed on PR head `9eb1fcfcdfb2c7a717b1b75780b793420a080a15`. |
+| Debug APK build | Passed on the same PR head. |
 | APK verification | Passed. |
-| APK artifact upload | Passed. Artifact ID `17660079605`; `app-debug.apk` (39,685,706 bytes), SHA-256 `b73aa7f19599fe5c760d501325c20b3a1172a632af5ab3b331f4f405d80c40ac`. |
-| Physical Android 7.1.2 head unit | Not performed; hardware queue order, Binder timing and real-device behavior remain unverified. |
+| APK artifact upload | Passed. Artifact ID `17659309952`. Extracted `app-debug.apk`: 39,685,708 bytes; SHA-256 `86060db576d505d7db8ec4774207080f8dd4cffc5bc782ac15bf8371ab589437`. |
+| Post-merge workflow | Run [#1251](https://github.com/IsmailAabedah/Quick_Cockpit/actions/runs/51351722042) passed on merge commit `6091b8d1123a489c4a6b8b212b6858209f142fd8`. Its merge-detection job confirmed the successful PR gate; the duplicate APK job was correctly skipped. |
+| Physical Android 7.1.2 head unit | Not performed. Real vendor-player queue order, Binder timing and on-device NEXT/PREV/list-selection behavior remain unverified. |
 
-The successful full CI gate is Build Android APK run [#1249](https://github.com/IsmailAabedah/Quick_Cockpit/actions/runs/51327274821), completed successfully on code SHA `ace81f51c092d15118f9d3d6535f2b9169f180d1`.
+The authoritative full PR gate is Build Android APK run [#1250](https://github.com/IsmailAabedah/Quick_Cockpit/actions/runs/51328990971), completed successfully on exact PR head `9eb1fcfcdfb2c7a717b1b75780b793420a080a15`. JUnit report artifact: `17660649006`; APK artifact: `17659309952`.
 
-CI stabilization performed before that successful gate:
-- The Dashboard-to-Trip test now changes route directly through `CockpitViewModel`, freezes automatic Compose clock advancement, advances only the finite exit transition, and never polls semantics nodes while the infinite Dashboard animation remains composed.
-- The fuel-entry test no longer invokes `fetchSemanticsNodes()` from inside `waitUntil`; it uses direct Compose actions/assertions and checks the fixture's synchronous saved-record callback directly.
-- Unit-test, Lint and APK build steps have bounded timeouts; unit test reports are uploaded even after a test failure.
+CI stabilization required to reach the successful gate:
+- The Dashboard-to-Trip test enters the route through `CockpitViewModel`, pauses automatic Compose clock advancement, advances only the finite exit transition, and avoids semantics synchronization while the continuously animated Dashboard remains composed.
+- The fuel-entry test no longer runs `fetchSemanticsNodes()` inside `waitUntil`; direct Compose actions/assertions synchronize the static fixture, and the synchronous saved-record callback is asserted directly.
+- Unit-test, Lint and APK build steps have bounded timeouts; test reports are uploaded even when the test step fails.
 
 ## Delivery
 
 - Branch: `fix/usb-track-navigation-serialization-2026-12-23`
-- PR: [#209](https://github.com/IsmailAabedah/Quick_Cockpit/pull/209) — open, not merged.
-- Validated application/test code SHA: `ace81f51c092d15118f9d3d6535f2b9169f180d1`
-- Exact-code-head CI: Build Android APK run #1249 passed all listed checks.
-- Merge commit SHA: Not applicable; the PR has not been merged.
-- A later documentation-only update to this record does not change the validated application or test code. Documentation-only paths are excluded from the Android build workflow.
+- PR: [#209](https://github.com/IsmailAabedah/Quick_Cockpit/pull/209) — merged by squash on 2026-12-23.
+- Validated PR head SHA: `9eb1fcfcdfb2c7a717b1b75780b793420a080a15`
+- Exact-head PR CI: Build Android APK run #1250 passed all tests, Android Lint, APK assembly, verification and artifact upload.
+- Squash merge commit: `6091b8d1123a489c4a6b8b212b6858209f142fd8`, verified as `main` immediately after merge.
+- Post-merge CI: run #1251 succeeded; duplicate APK assembly was skipped because the merged PR head already passed the full gate.
+- This record-only follow-up on `main` documents the completed merge and validation; it does not modify application or test source.
 
 ## Remaining limitations / follow-up
 

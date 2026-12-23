@@ -1101,7 +1101,7 @@ class VehicleLogicAndMcuTest {
 
         // Tap track index 4 from index 0 -> shortest wrap-around path is 1x TX_PREV!
         txLog.clear()
-        coordinator.selectUsbTrack(4, tracks[4])
+        coordinator.selectUsbTrack(tracks[4])
         kotlinx.coroutines.delay(350L)
         assertEquals(4, currentIndex)
         assertEquals("Track Four", usb.state.value.title)

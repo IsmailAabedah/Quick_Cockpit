@@ -35,6 +35,7 @@ import androidx.compose.foundation.layout.requiredHeight
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -124,12 +125,14 @@ private enum class PhoneLibraryTab { CONTACTS, HISTORY, FAVORITES }
 
 private class PhoneSearchFieldCoordinates {
     var screen: LayoutCoordinates? = null
+    var tabs: LayoutCoordinates? = null
     var placeholder: LayoutCoordinates? = null
 }
 
 private data class PhoneSearchFieldAnchor(
     val leftPx: Int,
     val topPx: Int,
+    val minTopPx: Int,
     val widthPx: Int,
     val heightPx: Int
 )
@@ -229,22 +232,28 @@ fun PhoneScreen(
     val searchCoordinates = remember { PhoneSearchFieldCoordinates() }
     var searchFieldAnchor by remember { mutableStateOf<PhoneSearchFieldAnchor?>(null) }
 
+    val searchFieldSpacingPx = with(LocalDensity.current) { 4.dp.roundToPx() }
+
     fun updateSearchAnchor() {
         val screenCoordinates = searchCoordinates.screen ?: return
+        val tabsCoordinates = searchCoordinates.tabs ?: return
         val placeholderCoordinates = searchCoordinates.placeholder ?: return
-        // The placeholder may be detached when Favorites replaces the library slot,
-        // or may briefly belong to a different active layout tree during modal/layout
-        // transitions. Never call localPositionOf across those hierarchies.
-        if (!screenCoordinates.isAttached || !placeholderCoordinates.isAttached) return
-        // Both coordinates live in the Activity window. Subtracting their window
-        // origins gives the placeholder's physical position inside the Phone viewport
-        // without requiring a shared Compose layout ancestor.
-        val position = placeholderCoordinates.positionInWindow() -
-            screenCoordinates.positionInWindow()
+        // The tab row and placeholder can be detached while Favorites replaces the
+        // library slot. Do not reuse stale coordinates from a previous composition.
+        if (!screenCoordinates.isAttached ||
+            !tabsCoordinates.isAttached ||
+            !placeholderCoordinates.isAttached
+        ) return
+        // Use window coordinates rather than localPositionOf: the Phone content can
+        // be reparented by a route transition or modal host without a shared ancestor.
+        val screenOrigin = screenCoordinates.positionInWindow()
+        val slotPosition = placeholderCoordinates.positionInWindow() - screenOrigin
+        val tabsPosition = tabsCoordinates.positionInWindow() - screenOrigin
         if (placeholderCoordinates.size.width <= 0 || placeholderCoordinates.size.height <= 0) return
         val nextAnchor = PhoneSearchFieldAnchor(
-            leftPx = position.x.roundToInt(),
-            topPx = position.y.roundToInt(),
+            leftPx = slotPosition.x.roundToInt(),
+            topPx = slotPosition.y.roundToInt(),
+            minTopPx = tabsPosition.y.roundToInt() + tabsCoordinates.size.height + searchFieldSpacingPx,
             widthPx = placeholderCoordinates.size.width,
             heightPx = placeholderCoordinates.size.height
         )
@@ -279,7 +288,8 @@ fun PhoneScreen(
 
         Column(
             Modifier.fillMaxWidth()
-                .requiredHeight(referencePageHeight)
+                .wrapContentHeight(align = Alignment.Top, unbounded = true)
+                .height(referencePageHeight)
                 .testTag("phone_screen_content")
         ) {
         CockpitGlassCard(
@@ -314,18 +324,11 @@ fun PhoneScreen(
                         }
                     )
                 }
-                CompositionLocalProvider(
-                    LocalLayoutDirection provides if (settings.language == AppLanguage.EN) {
-                        LayoutDirection.Ltr
-                    } else {
-                        LayoutDirection.Rtl
-                    }
+                Row(
+                    modifier = Modifier.testTag("phone_status_group"),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
-                    Row(
-                        modifier = Modifier.testTag("phone_status_group"),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
                     Text(
                         when {
                             phoneConnected -> tr("الهاتف متصل", "Phone connected", "تلفن متصل است")
@@ -372,7 +375,6 @@ fun PhoneScreen(
                                 )
                             )
                         }
-                    }
                     }
                 }
                 Spacer(Modifier.weight(1f))
@@ -713,7 +715,16 @@ fun PhoneScreen(
                     Modifier.fillMaxSize(),
                     verticalArrangement = Arrangement.spacedBy(libraryPanelGap)
                 ) {
-                    Row(Modifier.fillMaxWidth().testTag("phone_library_tabs_row"), horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Row(
+                        Modifier.fillMaxWidth()
+                            .onGloballyPositioned { coordinates ->
+                                searchCoordinates.tabs = coordinates
+                                updateSearchAnchor()
+                            }
+                            .testTag("phone_library_tabs_row"),
+                        horizontalArrangement = Arrangement.spacedBy(5.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
                         CockpitFilterChip(
                             label = tr("الأسماء", "Contacts", "مخاطبین"),
                             selected = tab == PhoneLibraryTab.CONTACTS,
@@ -852,7 +863,7 @@ fun PhoneScreen(
                                                     "${favorites.size} favorites",
                                                     "${favorites.size} مخاطب"
                                                 ),
-                                                modifier = Modifier.widthIn(min = 48.dp)
+                                                modifier = Modifier.widthIn(min = 60.dp)
                                                     .testTag("phone_favorite_count"),
                                                 style = MaterialTheme.typography.labelSmall,
                                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -998,8 +1009,12 @@ fun PhoneScreen(
         // while adjustResize exposes the software keyboard.
         if (tab != PhoneLibraryTab.FAVORITES) {
             searchFieldAnchor?.let { anchor ->
-                val targetTopPx = if (imeVisible) {
-                    (viewportHeightPx - anchor.heightPx - searchFieldBottomGapPx).coerceAtLeast(0)
+                // Leave the field at its reserved slot whenever it is already above
+                // the IME. If the keyboard covers it, lift it only as far as needed,
+                // while preserving a gap below the tabs.
+                val maximumTopAboveIme = viewportHeightPx - anchor.heightPx - searchFieldBottomGapPx
+                val targetTopPx = if (imeVisible && maximumTopAboveIme < anchor.topPx) {
+                    maximumTopAboveIme.coerceAtLeast(anchor.minTopPx)
                 } else {
                     anchor.topPx
                 }

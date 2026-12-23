@@ -150,11 +150,14 @@ class PhoneScreenImeViewportTest {
         assertEquals("Search field keeps its original horizontal position", initialSearch.left, resizedSearch.left, 1f)
         assertEquals("Search field keeps its original width", initialSearch.width, resizedSearch.width, 1f)
         assertEquals("Search field keeps its original height", initialSearch.height, resizedSearch.height, 1f)
+        assertTrue("Search does not move down when the keyboard opens", resizedSearch.top <= initialSearch.top + 1f)
         assertEquals("Search remains at the physical-left anchor in RTL", initialSearchAnchor.left, resizedSearch.left, 1f)
+        assertTrue("Search remains below the library tabs", resizedSearch.top >= resizedTabs.bottom + 1f)
         assertSearchAboveIme(resizedViewport, resizedSearch)
 
         // Contacts and History share the same overlay geometry but retain separate queries.
         composeTestRule.onNodeWithTag("phone_tab_history").performClick()
+        composeTestRule.waitForIdle()
         val history = composeTestRule.onNodeWithTag("phone_history_search")
         history.assertIsDisplayed()
         history.performClick()
@@ -222,6 +225,7 @@ class PhoneScreenImeViewportTest {
         contacts.assertTextContains("alert")
         val alert = bounds("phone_test_vehicle_alert_banner")
         val route = bounds("phone_test_route_viewport")
+        val tabs = bounds("phone_library_tabs_row")
         val contactSearchBounds = contacts.fetchSemanticsNode().boundsInRoot
         assertEquals("Alert is inserted at the route column top", routeBeforeAlert.top, alert.top, 1f)
         assertEquals("Alert keeps route left edge", routeBeforeAlert.left, route.left, 1f)
@@ -232,13 +236,15 @@ class PhoneScreenImeViewportTest {
         assertTrue("Alert reserves height from the route column", routeBeforeAlert.height - route.height >= 20f)
         assertTrue("Alert remains above route viewport", alert.bottom <= route.top + 1f)
         assertTrue("Search stays below alert banner", contactSearchBounds.top >= route.top - 1f)
+        assertTrue("Search does not cover the library tabs", contactSearchBounds.top >= tabs.bottom + 1f)
         assertSearchAboveIme(route, contactSearchBounds)
 
         composeTestRule.onNodeWithTag("phone_tab_history").performClick()
+        composeTestRule.waitForIdle()
         val history = composeTestRule.onNodeWithTag("phone_history_search")
         val historyBoundsBeforeFocus = history.fetchSemanticsNode().boundsInRoot
         assertTrue(
-            "History search must remain inside the visible route after the alert; route=$route, search=$historyBoundsBeforeFocus",
+            "History search must remain inside the visible route after the alert; route=$route, tabs=$tabs, search=$historyBoundsBeforeFocus",
             historyBoundsBeforeFocus.left >= route.left - 1f &&
                 historyBoundsBeforeFocus.right <= route.right + 1f &&
                 historyBoundsBeforeFocus.top >= route.top - 1f &&
@@ -347,7 +353,7 @@ private fun PhoneScreenActivityFixture(
                                     if (alertVisible) {
                                         CompositionLocalProvider(LocalCockpitMetrics provides rootMetrics) {
                                             Box(
-                                                Modifier.fillMaxWidth().height(28.dp)
+                                                Modifier.fillMaxWidth().height(24.dp)
                                                     .testTag("phone_test_vehicle_alert_banner")
                                             )
                                         }

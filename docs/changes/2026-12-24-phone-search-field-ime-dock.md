@@ -12,19 +12,16 @@ Keep the Contacts / History / Favorites / Refresh actions away from the library 
 
 ## Implementation
 
-- Keep the Activity's existing `adjustResize` behavior and measured root-height IME fallback. Pass the effective IME inset to Phone's `CockpitPageViewport` with `preserveLayoutMetricsDuringIme=true`: responsive metrics stay at the pre-IME reference, while the actual measured route bounds remain reduced.
-- Pass the resolved IME-visible state into `PhoneScreen`. Do not use the toolbar-free ultra-compact breakpoint as the keyboard response. The toolbar, dial-pad column, library panel and tab action row keep their reference positions and dimensions.
-- Give the Contacts/History/Favorites/Refresh row a 4dp inset on all four sides in addition to the library card's own content padding.
-- Move the library's tabs, results and search field under one stable `BoxWithConstraints` parent. With the keyboard hidden, the 56dp search frame remains below the tab row. With the keyboard visible, the results viewport yields the middle area and the same search-frame/editor subtree aligns to the bottom of the resized library content with a 4dp gap above the keyboard. The TextField is not re-created, re-parented, offset from cached coordinates or moved to another window.
-- Preserve independent Contacts and History query state, Favorites' no-search behavior, existing button callbacks and all tab touch targets.
+- Keep the Activity's existing `adjustResize` behavior and measured root-height IME fallback. Pass the effective IME inset to Phone's `CockpitPageViewport` with `preserveLayoutMetricsDuringIme=true`: responsive metrics stay at the pre-IME reference, while actual measured route bounds remain reduced.
+- Preserve the toolbar card's measured height while the IME is active. The same Contacts/History editor remains under the screen-level Phone Box; normally it appears below the library tab row inside the library column, and during text entry it moves into the top toolbar slot. The toolbar's non-library shortcuts temporarily yield that slot. The library panel, dial panel, tab row and all four tab actions remain at their existing positions.
+- Increase the Contacts/History/Favorites/Refresh row inset to 8dp on all sides, in addition to the library card's own content padding. Keep the full 56dp Material3 field frame and independent Contacts/History query state; Favorites has no search field.
+- Do not shrink the field, bottom-align it in an undersized library remainder, create a second TextField, reparent the active editor, or use cached coordinates/absolute offsets.
 
 ## Files and regression coverage
 
-- `MainActivity.kt`: preserve Phone responsive reference metrics while forwarding actual IME visibility.
-- `PhoneScreen.kt`: keep the tab row fixed, add button insets and dock only the search field to the IME-reduced library bottom.
-- `PhoneScreenImeViewportTest.kt`: on API 25/API 36, assert toolbar/tab/button bounds stay unchanged when the Activity root shrinks; measure the entire 56dp field frame, its bottom inset and visible route containment; preserve focus and independent query state through Contacts/History switching; repeat with alert + IME.
-- `PhoneScreenThemeIntegrationTest.kt`: assert library tab row's intentional added inset across all four palettes, connection states and alert-visible/hidden states.
-- `PROJECT_MAP.md` and `LESSONS_LEARNED.md`: replace the former toolbar-collapse guidance for IME with field-only docking and record the superseded approach.
+- `PhoneScreen.kt`: preserve toolbar/card geometry while the focused editor uses the top slot during IME; add deliberate tab-action insets.
+- `PhoneScreenImeViewportTest.kt`: on API 25/API 36, assert toolbar/tab/button bounds remain unchanged when the Activity root shrinks; measure the full 56dp field, ensure it is below tabs in normal use and above the first tab button during IME, preserve focus/query state through Contacts/History switching, cover alert + IME, and verify restoration after keyboard close.
+- `PROJECT_MAP.md` and `LESSONS_LEARNED.md`: document the root-slot geometry and reject the prior bottom-dock approach.
 
 ## Invariants
 
@@ -36,6 +33,6 @@ Keep the Contacts / History / Favorites / Refresh actions away from the library 
 
 ## Validation
 
-- Full `Build Android APK` PR gate: pending final exact-head run.
-- Robolectric/Compose geometry coverage is intended for API 25 and API 36; this is not a physical OEM keyboard test.
+- Previous exact-head gate #1304 failed four IME viewport assertions on API 25/API 36; logs showed tab overlap and a 48px clipped field in the alert+IME case. The root-slot implementation and revised no-overlap/restoration assertions are included for the final exact-head gate.
+- Robolectric/Compose geometry coverage targets API 25 and API 36; it is not a physical OEM keyboard test.
 - Physical Android 7.1.2 head-unit keyboard behavior has not yet been checked.

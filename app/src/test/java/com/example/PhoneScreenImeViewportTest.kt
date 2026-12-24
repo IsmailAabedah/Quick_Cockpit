@@ -198,18 +198,13 @@ class PhoneScreenImeViewportTest {
         assertEquals("Library top edge does not move with the tab actions", initialLibrary.top, resizedLibrary.top, 1f)
         assertTrue("Dial panel remains within the resized Phone page", resizedDialpad.bottom <= resizedViewport.bottom + 1f)
         assertTrue("Library panel remains within the resized Phone page", resizedLibrary.bottom <= resizedViewport.bottom + 1f)
-        assertSearchFrameInsideLibrary(resizedLibrary, resizedSearchFrame)
         assertSearchFrameGeometry(
             route = resizedRouteViewport,
             tabs = resizedTabs,
             frame = resizedSearchFrame,
-            input = resizedSearchInput
-        )
-        assertSearchDockedAtImeBottom(
-            route = resizedRouteViewport,
-            library = resizedLibrary,
-            tabs = resizedTabs,
-            frame = resizedSearchFrame
+            input = resizedSearchInput,
+            imeVisible = true,
+            tabButtons = listOf(resizedContactsTab, resizedHistoryTab, resizedFavoritesTab, resizedRefresh)
         )
         assertLibraryButtonMargins(
             resizedLibrary,
@@ -235,7 +230,9 @@ class PhoneScreenImeViewportTest {
             route = resizedRouteViewport,
             tabs = resizedTabs,
             frame = historyFrameBounds,
-            input = historyInputBounds
+            input = historyInputBounds,
+            imeVisible = true,
+            tabButtons = listOf(resizedContactsTab, resizedHistoryTab, resizedFavoritesTab, resizedRefresh)
         )
 
         composeTestRule.onNodeWithTag("phone_tab_contacts").performClick()
@@ -250,13 +247,33 @@ class PhoneScreenImeViewportTest {
         restoredHistory.assertTextContains("Call")
         val restoredHistoryFrame = unclippedBounds("phone_search_field_frame")
         val restoredHistoryInput = unclippedBounds("phone_history_search")
-        assertSearchFrameInsideLibrary(resizedLibrary, restoredHistoryFrame)
         assertSearchFrameGeometry(
             route = resizedRouteViewport,
             tabs = resizedTabs,
             frame = restoredHistoryFrame,
-            input = restoredHistoryInput
+            input = restoredHistoryInput,
+            imeVisible = true,
+            tabButtons = listOf(resizedContactsTab, resizedHistoryTab, resizedFavoritesTab, resizedRefresh)
         )
+
+        composeTestRule.runOnIdle { imeVisible = false }
+        composeTestRule.waitForIdle()
+        val restoredToolbar = unclippedBounds("phone_toolbar_panel")
+        val restoredTabs = unclippedBounds("phone_library_tabs_row")
+        val restoredLibrary = unclippedBounds("phone_library_panel")
+        val normalSearchFrame = unclippedBounds("phone_search_field_frame")
+        val normalSearchInput = unclippedBounds("phone_history_search")
+        assertSameBounds("Toolbar returns when the keyboard closes", initialToolbar, restoredToolbar)
+        assertSameBounds("Library actions return to their original position", initialTabs, restoredTabs)
+        assertSearchFrameInsideLibrary(restoredLibrary, normalSearchFrame)
+        assertSearchFrameGeometry(
+            route = initialRouteViewport,
+            tabs = restoredTabs,
+            frame = normalSearchFrame,
+            input = normalSearchInput
+        )
+        restoredHistory.assertIsDisplayed()
+        restoredHistory.assertTextContains("Call")
     }
 
     @Test
@@ -333,18 +350,13 @@ class PhoneScreenImeViewportTest {
             favoritesTabBounds,
             refreshBounds
         )
-        assertSearchFrameInsideLibrary(libraryPanelBounds, contactSearchFrame)
         assertSearchFrameGeometry(
             route = route,
             tabs = tabs,
             frame = contactSearchFrame,
-            input = contactSearchInput
-        )
-        assertSearchDockedAtImeBottom(
-            route = route,
-            library = libraryPanelBounds,
-            tabs = tabs,
-            frame = contactSearchFrame
+            input = contactSearchInput,
+            imeVisible = true,
+            tabButtons = listOf(contactsTabBounds, historyTabBounds, favoritesTabBounds, refreshBounds)
         )
 
         composeTestRule.onNodeWithTag("phone_tab_history").performClick()
@@ -356,7 +368,9 @@ class PhoneScreenImeViewportTest {
             route = route,
             tabs = tabs,
             frame = historyFrameBeforeFocus,
-            input = historyBoundsBeforeFocus
+            input = historyBoundsBeforeFocus,
+            imeVisible = true,
+            tabButtons = listOf(contactsTabBounds, historyTabBounds, favoritesTabBounds, refreshBounds)
         )
         history.assertIsDisplayed()
         history.performClick()
@@ -365,18 +379,13 @@ class PhoneScreenImeViewportTest {
         history.assertTextContains("history")
         val historyFrameBounds = unclippedBounds("phone_search_field_frame")
         val historyInputBounds = unclippedBounds("phone_history_search")
-        assertSearchFrameInsideLibrary(libraryPanelBounds, historyFrameBounds)
         assertSearchFrameGeometry(
             route = route,
             tabs = tabs,
             frame = historyFrameBounds,
-            input = historyInputBounds
-        )
-        assertSearchDockedAtImeBottom(
-            route = route,
-            library = libraryPanelBounds,
-            tabs = tabs,
-            frame = historyFrameBounds
+            input = historyInputBounds,
+            imeVisible = true,
+            tabButtons = listOf(contactsTabBounds, historyTabBounds, favoritesTabBounds, refreshBounds)
         )
     }
 
@@ -409,7 +418,7 @@ class PhoneScreenImeViewportTest {
         favorites: Rect,
         refresh: Rect
     ) {
-        val minimumInsetPx = with(composeTestRule.density) { (4.dp * 0.88f).toPx() - 1f }
+        val minimumInsetPx = with(composeTestRule.density) { (8.dp * 0.88f).toPx() - 1f }
         val leftInset = refresh.left - library.left
         val rightInset = library.right - contacts.right
         val topInset = minOf(contacts.top, history.top, favorites.top, refresh.top) - library.top
@@ -432,25 +441,6 @@ class PhoneScreenImeViewportTest {
         )
     }
 
-    private fun assertSearchDockedAtImeBottom(
-        route: Rect,
-        library: Rect,
-        tabs: Rect,
-        frame: Rect
-    ) {
-        val bottomInset = library.bottom - frame.bottom
-        val minInsetPx = with(composeTestRule.density) { (3.dp * 0.88f).toPx() - 1f }
-        val maxInsetPx = with(composeTestRule.density) { 24.dp.toPx() }
-        assertTrue(
-            "The search frame must keep a visible bottom margin inside the library card; inset=$bottomInset",
-            bottomInset >= minInsetPx && bottomInset <= maxInsetPx
-        )
-        assertTrue(
-            "The complete search frame must remain above the keyboard and below the fixed tabs",
-            frame.bottom <= route.bottom + 1f && frame.top - tabs.bottom >= 5f
-        )
-    }
-
     private fun assertSearchFrameInsideLibrary(library: Rect, frame: Rect) {
         val leftInset = frame.left - library.left
         val rightInset = library.right - frame.right
@@ -466,7 +456,9 @@ class PhoneScreenImeViewportTest {
         route: Rect,
         tabs: Rect,
         frame: Rect,
-        input: Rect
+        input: Rect,
+        imeVisible: Boolean = false,
+        tabButtons: List<Rect> = emptyList()
     ) {
         val minimumFrameHeightPx = with(composeTestRule.density) {
             (56.dp * 0.88f).toPx() - 1f
@@ -475,10 +467,21 @@ class PhoneScreenImeViewportTest {
             "The complete 56dp visual search frame was constrained; frame=$frame, tabs=$tabs, route=$route",
             frame.height >= minimumFrameHeightPx
         )
-        assertTrue(
-            "The visual search frame must remain separated from the tabs; frame=$frame, tabs=$tabs",
-            frame.top - tabs.bottom >= 5f
-        )
+        if (imeVisible) {
+            assertTrue("IME geometry must include all four fixed tab actions", tabButtons.isNotEmpty())
+            val firstTabButtonTop = tabButtons.minOf { it.top }
+            assertTrue(
+                "The complete search frame must finish before the first tab action; " +
+                    "frame=$frame, firstButtonTop=$firstTabButtonTop",
+                firstTabButtonTop >= frame.bottom
+            )
+            assertEquals("IME search starts at the top of the resized route", route.top, frame.top, 1f)
+        } else {
+            assertTrue(
+                "The visual search frame must remain separated from the tabs; frame=$frame, tabs=$tabs",
+                frame.top - tabs.bottom >= 5f
+            )
+        }
         assertTrue(
             "The editable field must occupy the visual frame; frame=$frame, input=$input",
             input.left >= frame.left - 1f &&

@@ -94,7 +94,6 @@ class PhoneScreenImeViewportTest {
         val initialTopStrip = bounds("phone_test_top_status_strip")
         val initialNavRail = bounds("phone_test_nav_rail")
         val initialPhoneContent = unclippedBounds("phone_screen_content")
-        val initialToolbar = unclippedBounds("phone_toolbar_panel")
         val initialDialpad = unclippedBounds("phone_dialpad_panel", useUnmergedTree = true)
         val initialLibrary = unclippedBounds("phone_library_panel")
         val initialTabs = unclippedBounds("phone_library_tabs_row")
@@ -232,11 +231,14 @@ class PhoneScreenImeViewportTest {
         val restoredHistory = composeTestRule.onNodeWithTag("phone_history_search")
         restoredHistory.assertIsDisplayed()
         restoredHistory.assertTextContains("Call")
+        val restoredHistoryFrame = unclippedBounds("phone_search_field_frame")
+        val restoredHistoryInput = unclippedBounds("phone_history_search")
+        assertSearchFrameInsideLibrary(resizedLibrary, restoredHistoryFrame)
         assertSearchFrameGeometry(
             route = resizedRouteViewport,
             tabs = resizedTabs,
-            frame = unclippedBounds("phone_search_field_frame"),
-            input = unclippedBounds("phone_contacts_search")
+            frame = restoredHistoryFrame,
+            input = restoredHistoryInput
         )
     }
 

@@ -582,6 +582,10 @@ This file records verified implementation lessons that should shape future maint
 - Regression guard: model an Activity-root resize while the reported IME inset is zero and verify the pre-IME baseline keeps root/page-shell/nav-rail metrics stable. Separately assert the Phone route and page body adopt the actual reduced height and stay top-anchored, and the complete Contacts/History field remains below the tabs with a usable full frame inside the route. Repeat with the global alert visible while the keyboard remains open. Cover API 25 and API 36. A controlled Compose/Robolectric viewport does not emulate the OEM keyboard's real `InputConnection`.
 - The physical Android 7.1.2 head-unit keyboard remains the final integration check. Do not describe Robolectric results as a hardware test.
 
+## 2026-12-24 — Query the editor that is active after a tab switch
+
+Contacts and History share the same visual frame but the inner TextField has a tab-specific semantics tag. After switching tabs, tests must query the active editor tag (`phone_contacts_search` for Contacts, `phone_history_search` for History) rather than reusing a handle/tag from the previous tab. The outer `phone_search_field_frame` remains shared and can be measured independently of either editor. Keep separate query-state assertions when switching away and back with the IME open.
+
 ## 2026-12-24 — Reserve the library viewport for search under IME + alert compression
 
 The previous full page kept the Phone toolbar, dial pad and library side-by-side even after the IME and global alert reduced the route to a very short viewport. That left only 28px for the outer search frame despite its 56dp height modifier. The cause was a real parent-height constraint, not the TextField editor semantics node.

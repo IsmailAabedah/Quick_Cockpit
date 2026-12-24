@@ -1,6 +1,6 @@
 # Quick Cockpit — Project Map
 
-_Baseline source inspected from main at merge commit 8d3ed48a4bdf242ce2b87a5f524261d3612e7a68 after PR #224 introduced Activity-hosted Phone search (2026-12-24). Phone search architecture was superseded by the single moving editor on 2026-12-25. This is an orientation map, not a substitute for inspecting current source._
+_Baseline source inspected from main at merge commit 78f62f20c4762381bfd3a770b3f0e116ac02a9ae after PR #225 introduced the single moving Phone search editor (2026-12-25). This is an orientation map, not a substitute for inspecting current source._
 
 ## 1. Product and runtime profile
 

@@ -221,6 +221,15 @@ class PhoneScreenThemeIntegrationTest {
             // Restore the default tab so each palette is exercised from the same state.
             composeTestRule.onNodeWithTag("phone_tab_contacts").performClick()
             composeTestRule.waitForIdle()
+
+            composeTestRule.onNodeWithTag("phone_contacts_search").performClick()
+            val themeSearchEditor = composeTestRule.onNodeWithTag("phone_contacts_search_editor")
+            themeSearchEditor.assertIsDisplayed()
+            themeSearchEditor.performTextInput("Theme")
+            themeSearchEditor.assertTextContains("Theme")
+            themeSearchEditor.performTextClearance()
+            composeTestRule.onNodeWithTag("phone_search_dialog_close").performClick()
+            composeTestRule.waitForIdle()
         }
     }
 

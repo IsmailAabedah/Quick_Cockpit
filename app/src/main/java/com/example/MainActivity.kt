@@ -542,9 +542,10 @@ fun CockpitRoot(viewModel: CockpitViewModel) {
                                             CockpitPageViewport(
                                                 modifier = Modifier.weight(1f).fillMaxWidth(),
                                                 widthMetricsOverrideDp = pageShellMetrics.widthDp,
-                                                // Navigation preserves draft geometry; Phone preserves its tab/toolbar
-                                                // reference positions and docks only the search field to the resized
-                                                // library bottom edge. The actual route constraints remain reduced.
+                                                // Navigation preserves draft geometry; Phone keeps its normal tab and
+                                                // toolbar geometry as the route viewport contracts. Its editable search
+                                                // field is hosted by the Activity modal overlay, independently of alerts.
+                                                // Actual route constraints remain reduced.
                                                 preserveLayoutMetricsDuringIme = currentRoute == CockpitRoute.NAVIGATION ||
                                                     currentRoute == CockpitRoute.PHONE,
                                                 imeBottomInsetOverride = if (

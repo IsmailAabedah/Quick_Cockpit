@@ -49,6 +49,7 @@ import androidx.compose.material.icons.filled.Call
 import androidx.compose.material.icons.filled.CallEnd
 import androidx.compose.material.icons.filled.CallMade
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.CallReceived
 import androidx.compose.material.icons.filled.Cancel
@@ -74,6 +75,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -84,12 +86,15 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -147,6 +152,7 @@ fun PhoneScreen(
     var favoriteNumber by rememberSaveable { mutableStateOf("") }
     var editingFavoriteId by rememberSaveable { mutableStateOf<Long?>(null) }
     var showFavoriteDialog by rememberSaveable { mutableStateOf(false) }
+    var showSearchDialog by remember { mutableStateOf(false) }
     var dialOptionsExpanded by remember { mutableStateOf(false) }
     var pendingDialNumber by remember { mutableStateOf<String?>(null) }
     var pendingConfirmedCommand by remember { mutableStateOf<PhoneSerialCommand?>(null) }
@@ -194,16 +200,9 @@ fun PhoneScreen(
     val pageHeightDp = LocalCockpitMetrics.current.heightDp
     val compactViewport = pageHeightDp < 340f
     val alertReducedViewport = pageHeightDp < 320f
-    val imeSearchActive = imeVisible && tab != PhoneLibraryTab.FAVORITES
-    val toolbarPanelHeight = (if (alertReducedViewport) 34.dp else 38.dp) +
-        when {
-            alertReducedViewport -> 6.dp
-            compactViewport -> 10.dp
-            else -> 12.dp
-        }
     val hasSearchField = tab != PhoneLibraryTab.FAVORITES
-    // The IME uses the toolbar slot for search; it does not collapse the library
-    // or move its tab actions.
+    // Text entry is hosted outside the route; opening the IME does not resize the
+    // toolbar or library action row.
     val ultraCompactViewport = pageHeightDp < 220f && !imeVisible
     val panelPadding = when {
         ultraCompactViewport -> 0.dp
@@ -211,8 +210,8 @@ fun PhoneScreen(
         compactViewport -> 6.dp
         else -> 8.dp
     }
-    // Preserve the established toolbar-to-panels separation. In the combined
-    // keyboard+alert case, recover vertical room from the toolbar's own chrome.
+    // Preserve the established toolbar-to-panels separation. Alert compression
+    // affects route geometry; IME space belongs to the Activity modal host.
     val headerPanelGap = when {
         ultraCompactViewport -> 0.dp
         alertReducedViewport -> 8.dp
@@ -229,8 +228,7 @@ fun PhoneScreen(
         compactViewport -> 8.dp
         else -> 9.dp
     }
-    // Material3 OutlinedTextField uses a full 56dp outer frame. Keep that outline
-    // intact; use the tagged Box below to separate its visual bounds from editor semantics.
+    // Keep the inline search trigger and modal editor at the standard 56dp height.
     val searchFieldHeight = 56.dp
 
 
@@ -241,36 +239,18 @@ fun PhoneScreen(
             .testTag("phone_screen_viewport"),
         contentAlignment = Alignment.TopStart
     ) {
-        // Keep the same editor in this root Box for its entire lifetime. Only its top
-        // placement changes, so keyboard visibility never reparents the focused field.
-        val libraryPanelWidth = if (ultraCompactViewport) maxWidth
-            else (maxWidth - panelHorizontalGap) * (1.28f / 2.30f)
-        val libraryCardContentPadding = if (LocalCockpitMetrics.current.isUltraCompactHeight) {
-            minOf(panelPadding, LocalCockpitMetrics.current.cardPadding)
-        } else panelPadding
-        val toolbarSlotHeight = if (ultraCompactViewport) 0.dp else toolbarPanelHeight
-        val searchFieldTopPadding = if (imeSearchActive) 0.dp else {
-            toolbarSlotHeight + headerPanelGap + libraryCardContentPadding +
-                (if (alertReducedViewport) 30.dp else 34.dp) + 16.dp + libraryPanelGap
-        }
         Column(
             Modifier.fillMaxSize()
                 .testTag("phone_screen_content")
         ) {
         CockpitGlassCard(
             modifier = Modifier.fillMaxWidth()
-                .then(
-                    when {
-                        ultraCompactViewport -> Modifier.height(0.dp)
-                        imeSearchActive -> Modifier.height(toolbarPanelHeight)
-                        else -> Modifier
-                    }
-                )
+                .then(if (ultraCompactViewport) Modifier.height(0.dp) else Modifier)
                 .testTag("phone_toolbar_panel"),
             contentPadding = 0.dp,
             applyProfileMinimumContentPadding = false
         ) {
-            if (!imeSearchActive) {
+            if (!ultraCompactViewport) {
                 Row(
                     Modifier.fillMaxWidth().padding(
                     horizontal = if (alertReducedViewport) 8.dp else 10.dp,
@@ -706,17 +686,13 @@ fun PhoneScreen(
             ) {
                 val tabHeight = if (alertReducedViewport) 30.dp else 34.dp
                 val refreshWidth = if (alertReducedViewport) 38.dp else if (compactViewport) 40.dp else 42.dp
-                BoxWithConstraints(
-                    Modifier.fillMaxSize().testTag("phone_library_content")
+                Column(
+                    Modifier.fillMaxSize().testTag("phone_library_content"),
+                    verticalArrangement = Arrangement.spacedBy(libraryPanelGap)
                 ) {
-                    val imeFieldGap = if (imeSearchActive) 4.dp else libraryPanelGap
-                    // Eight dp on every side gives each library action a clear inset.
-                    val tabRowSlotHeight = tabHeight + 16.dp
-                    val resultsTopPadding = tabRowSlotHeight + imeFieldGap +
-                        if (hasSearchField && !imeSearchActive) searchFieldHeight + imeFieldGap else 0.dp
-
+                    // The four library actions always occupy the same first row.
                     Row(
-                        Modifier.align(Alignment.TopCenter).fillMaxWidth()
+                        Modifier.fillMaxWidth()
                             .padding(horizontal = 8.dp, vertical = 8.dp)
                             .testTag("phone_library_tabs_row"),
                         horizontalArrangement = Arrangement.spacedBy(5.dp),
@@ -761,9 +737,81 @@ fun PhoneScreen(
                             )
                         }
                     }
+                    if (hasSearchField) {
+                        val contactsTabSelected = tab == PhoneLibraryTab.CONTACTS
+                        val activeQuery = if (contactsTabSelected) contactsQuery else historyQuery
+                        val searchHint = if (contactsTabSelected) {
+                            tr("بحث بالاسم أو الرقم", "Search name or number", "جست‌وجو با نام یا شماره")
+                        } else {
+                            tr("بحث في سجل المكالمات", "Search call history", "جست‌وجو در سابقه تماس")
+                        }
+                        val fieldShape = MaterialTheme.shapes.small
+                        Box(
+                            Modifier.fillMaxWidth()
+                                .padding(horizontal = 5.dp)
+                                .height(searchFieldHeight)
+                                .clip(fieldShape)
+                                .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.42f))
+                                .border(
+                                    1.dp,
+                                    MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.8f),
+                                    fieldShape
+                                )
+                                .testTag("phone_search_field_frame")
+                        ) {
+                            Box(
+                                Modifier.fillMaxSize()
+                                    .touchFeedbackClickable(role = Role.Button) {
+                                        showSearchDialog = true
+                                    }
+                                    .testTag(
+                                        if (contactsTabSelected) "phone_contacts_search" else "phone_history_search"
+                                    ),
+                                contentAlignment = Alignment.CenterStart
+                            ) {
+                                Row(
+                                    Modifier.fillMaxSize().padding(horizontal = 12.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Icon(
+                                        Icons.Filled.Search,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(17.dp),
+                                        tint = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                    Spacer(Modifier.width(10.dp))
+                                    Text(
+                                        text = activeQuery.ifBlank { searchHint },
+                                        modifier = Modifier.weight(1f).testTag(
+                                            if (contactsTabSelected) {
+                                                "phone_contacts_search_placeholder"
+                                            } else {
+                                                "phone_history_search_placeholder"
+                                            }
+                                        ),
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = if (activeQuery.isBlank()) {
+                                            MaterialTheme.colorScheme.onSurfaceVariant
+                                        } else {
+                                            MaterialTheme.colorScheme.onSurface
+                                        },
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                    Spacer(Modifier.width(8.dp))
+                                    Icon(
+                                        Icons.Filled.Edit,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(16.dp),
+                                        tint = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                            }
+                        }
+                    }
+
                     Box(
-                        Modifier.fillMaxSize()
-                            .padding(top = resultsTopPadding)
+                        Modifier.weight(1f).fillMaxWidth()
                             .testTag("phone_library_results_viewport")
                     ) {
                         when {
@@ -987,52 +1035,165 @@ fun PhoneScreen(
         }
     }
 
-        if (hasSearchField) {
-// Same editor in both states: below tabs normally, in the preserved
-// toolbar slot while typing. Do not create a second TextField.
+        if (showSearchDialog && hasSearchField) {
+            val contactsTabSelected = tab == PhoneLibraryTab.CONTACTS
+            val activeQuery = if (contactsTabSelected) contactsQuery else historyQuery
+            val searchHint = if (contactsTabSelected) {
+                tr("بحث بالاسم أو الرقم", "Search name or number", "جست‌وجو با نام یا شماره")
+            } else {
+                tr("بحث في سجل المكالمات", "Search call history", "جست‌وجو در سابقه تماس")
+            }
+            val searchTitle = if (contactsTabSelected) {
+                tr("البحث في الأسماء", "Search contacts", "جست‌وجو در مخاطبین")
+            } else {
+                tr("البحث في سجل المكالمات", "Search call history", "جست‌وجو در سابقه تماس")
+            }
+            val searchSubtitle = tr(
+                "اكتب الاسم أو الرقم لتصفية النتائج",
+                "Enter a name or number to filter results",
+                "برای فیلتر نتایج، نام یا شماره را وارد کنید"
+            )
+            val focusRequester = remember(tab) { FocusRequester() }
+            val keyboardController = LocalSoftwareKeyboardController.current
+            val dismissSearchDialog = {
+                keyboardController?.hide()
+                showSearchDialog = false
+            }
 
-            val activeQuery = if (tab == PhoneLibraryTab.CONTACTS) contactsQuery else historyQuery
-            Box(
-                modifier = Modifier
-                    .align(Alignment.TopEnd)
-                    .width(libraryPanelWidth)
-                    .padding(horizontal = libraryCardContentPadding + 5.dp)
-                    .padding(top = searchFieldTopPadding)
-                    .height(searchFieldHeight)
-                    .testTag("phone_search_field_frame")
-            ) {
-                OutlinedTextField(
-                    value = activeQuery,
-                    onValueChange = { value ->
-                        if (tab == PhoneLibraryTab.CONTACTS) contactsQuery = value else historyQuery = value
-                    },
-                    modifier = Modifier.fillMaxSize().testTag(
-                        if (tab == PhoneLibraryTab.CONTACTS) "phone_contacts_search" else "phone_history_search"
-                    ),
-                    singleLine = true,
-                    shape = MaterialTheme.shapes.small,
-                    textStyle = MaterialTheme.typography.bodySmall,
-                    leadingIcon = { Icon(Icons.Filled.Search, null, Modifier.size(17.dp)) },
-                    placeholder = {
-                        Text(
-                            if (tab == PhoneLibraryTab.CONTACTS) {
-                                tr("بحث بالاسم أو الرقم", "Search name or number", "جست‌وجو با نام یا شماره")
-                            } else {
-                                tr("بحث في سجل المكالمات", "Search call history", "جست‌وجو در سابقه تماس")
+            LaunchedEffect(focusRequester) {
+                focusRequester.requestFocus()
+                keyboardController?.show()
+            }
+
+            CockpitImeAwareDialog(onDismissRequest = dismissSearchDialog) {
+                val dialogShape = MaterialTheme.shapes.extraLarge
+                val dialogMaxHeight = (maxHeight - 16.dp).coerceAtLeast(1.dp)
+                Surface(
+                    modifier = Modifier
+                        .fillMaxWidth(0.84f)
+                        .widthIn(max = 480.dp)
+                        .heightIn(max = dialogMaxHeight)
+                        .border(
+                            1.dp,
+                            MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f),
+                            dialogShape
+                        )
+                        .testTag("phone_search_dialog"),
+                    shape = dialogShape,
+                    color = MaterialTheme.colorScheme.surface,
+                    tonalElevation = 12.dp
+                ) {
+                    Column(
+                        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Row(
+                            Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Box(
+                                Modifier.size(36.dp)
+                                    .clip(CircleShape)
+                                    .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    Icons.Filled.Search,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(19.dp),
+                                    tint = MaterialTheme.colorScheme.primary
+                                )
+                            }
+                            Spacer(Modifier.width(10.dp))
+                            Column(
+                                Modifier.weight(1f),
+                                verticalArrangement = Arrangement.spacedBy(2.dp)
+                            ) {
+                                Text(
+                                    searchTitle,
+                                    modifier = Modifier.testTag("phone_search_dialog_title"),
+                                    style = MaterialTheme.typography.titleSmall,
+                                    fontWeight = FontWeight.SemiBold
+                                )
+                                Text(
+                                    searchSubtitle,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 1
+                                )
+                            }
+                            IconButton(
+                                onClick = dismissSearchDialog,
+                                modifier = Modifier.size(36.dp).testTag("phone_search_dialog_close")
+                            ) {
+                                Icon(
+                                    Icons.Filled.Close,
+                                    contentDescription = tr("إغلاق البحث", "Close search", "بستن جست‌وجو"),
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            }
+                        }
+
+                        OutlinedTextField(
+                            value = activeQuery,
+                            onValueChange = { value ->
+                                if (contactsTabSelected) contactsQuery = value else historyQuery = value
                             },
-                            modifier = Modifier.testTag(
-                                if (tab == PhoneLibraryTab.CONTACTS) {
-                                    "phone_contacts_search_placeholder"
-                                } else {
-                                    "phone_history_search_placeholder"
+                            modifier = Modifier.fillMaxWidth()
+                                .height(searchFieldHeight)
+                                .focusRequester(focusRequester)
+                                .testTag(
+                                    if (contactsTabSelected) {
+                                        "phone_contacts_search_editor"
+                                    } else {
+                                        "phone_history_search_editor"
+                                    }
+                                ),
+                            singleLine = true,
+                            shape = MaterialTheme.shapes.small,
+                            textStyle = MaterialTheme.typography.bodyMedium,
+                            leadingIcon = {
+                                Icon(Icons.Filled.Search, null, Modifier.size(17.dp))
+                            },
+                            trailingIcon = if (activeQuery.isNotBlank()) {
+                                {
+                                    IconButton(
+                                        onClick = {
+                                            if (contactsTabSelected) contactsQuery = "" else historyQuery = ""
+                                        }
+                                    ) {
+                                        Icon(
+                                            Icons.Filled.Close,
+                                            contentDescription = tr("مسح البحث", "Clear search", "پاک‌کردن جست‌وجو"),
+                                            modifier = Modifier.size(17.dp)
+                                        )
+                                    }
                                 }
+                            } else null,
+                            placeholder = {
+                                Text(
+                                    searchHint,
+                                    modifier = Modifier.testTag(
+                                        if (contactsTabSelected) {
+                                            "phone_contacts_search_editor_placeholder"
+                                        } else {
+                                            "phone_history_search_editor_placeholder"
+                                        }
+                                    ),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    maxLines = 1,
+                                    softWrap = false
+                                )
+                            },
+                            keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
+                                imeAction = androidx.compose.ui.text.input.ImeAction.Search
                             ),
-                            style = MaterialTheme.typography.bodySmall,
-                            maxLines = 1,
-                            softWrap = false
+                            keyboardActions = androidx.compose.foundation.text.KeyboardActions(
+                                onSearch = { dismissSearchDialog() }
+                            )
                         )
                     }
-                )
+                }
             }
         }
     }

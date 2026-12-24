@@ -1119,8 +1119,8 @@ fun PhoneScreen(
 
         val searchContentLayoutDirection = LocalLayoutDirection.current
         if (hasSearchField && phoneRootCoordinates != null && searchAnchorReady) {
-            // Keep the positioning container's logical origin on the physical left.
-            // Restore the Phone page direction for panel content and text editing below.
+            // Box aligns TopStart logically: in an RTL Phone route that is the physical right.
+            // Use LTR only for this positioning container; restore page direction for its content.
             CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
                 Box(
                     Modifier.fillMaxSize()
@@ -1293,6 +1293,7 @@ fun PhoneScreen(
                 }
             }
         }
+    }
 
     if (showFavoriteDialog) {
         CockpitImeAwareDialog(onDismissRequest = { dismissFavoriteDialog() }) {

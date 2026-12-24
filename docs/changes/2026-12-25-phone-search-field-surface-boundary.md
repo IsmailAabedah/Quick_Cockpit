@@ -38,5 +38,8 @@ The raised Contacts/History search field appeared to have a white background ext
 
 ## Validation
 
-- Final exact-head Build Android APK CI result: pending.
+- Final exact-head Build Android APK workflow #1318 succeeded on PR head `2536fc8defa56a9837464cc40faee38bec3093d1`: unit tests, unit-test report upload, Android Lint, Debug APK build, APK existence verification and artifact upload all passed. [Workflow run #1318](https://github.com/IsmailAabedah/Quick_Cockpit/actions/runs/51679459766).
+- PR #226 was squash-merged as `1ebcf860637042a153c6cbb9efcfe8ce9768f105`.
+- Post-merge workflow #1319 correctly completed its validation-detection job and skipped a duplicate APK build because the exact PR head had already passed the full gate. [Workflow run #1319](https://github.com/IsmailAabedah/Quick_Cockpit/actions/runs/51680329267).
+- Physical Android 7.1.2 head-unit appearance and touch behavior remain separate from Robolectric validation.
 - Physical Android 7.1.2 head-unit appearance and touch behavior remain separate from Robolectric validation.

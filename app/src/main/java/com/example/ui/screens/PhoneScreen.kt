@@ -1120,7 +1120,10 @@ fun PhoneScreen(
         if (hasSearchField && phoneRootCoordinates != null && searchAnchorReady) {
             Box(
                 Modifier.fillMaxSize()
-                    .testTag("phone_search_overlay_layer")
+                    .testTag("phone_search_overlay_layer"),
+                // Search offsets are physical root-local coordinates. Do not let Box's
+                // default TopStart alignment mirror the overlay origin to the right in RTL.
+                contentAlignment = Alignment.TopLeft
             ) {
                 if (searchExpanded) {
                     Box(

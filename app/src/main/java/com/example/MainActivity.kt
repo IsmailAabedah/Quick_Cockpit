@@ -542,15 +542,15 @@ fun CockpitRoot(viewModel: CockpitViewModel) {
                                             CockpitPageViewport(
                                                 modifier = Modifier.weight(1f).fillMaxWidth(),
                                                 widthMetricsOverrideDp = pageShellMetrics.widthDp,
-                                                // Navigation keeps its draft/form geometry while the IME is open.
-                                                // Phone receives the actual reduced route height so its cards
-                                                // and inline search can reflow together instead of clipping.
-                                                preserveLayoutMetricsDuringIme = currentRoute == CockpitRoute.NAVIGATION,
-                                                imeBottomInsetOverride = if (currentRoute == CockpitRoute.NAVIGATION) {
-                                                    effectiveImeBottomInset
-                                                } else {
-                                                    null
-                                                }
+                                                // Navigation preserves draft geometry; Phone preserves its tab/toolbar
+                                                // reference positions and docks only the search field to the resized
+                                                // library bottom edge. The actual route constraints remain reduced.
+                                                preserveLayoutMetricsDuringIme = currentRoute == CockpitRoute.NAVIGATION ||
+                                                    currentRoute == CockpitRoute.PHONE,
+                                                imeBottomInsetOverride = if (
+                                                    currentRoute == CockpitRoute.NAVIGATION ||
+                                                    currentRoute == CockpitRoute.PHONE
+                                                ) effectiveImeBottomInset else null
                                             ) {
                                                 CockpitAnimatedContent(
                                                     targetState = currentRoute,
@@ -765,6 +765,7 @@ fun CockpitRoot(viewModel: CockpitViewModel) {
                                     onUpdateFavorite = { id, n, p -> viewModel.updatePhoneFavorite(id, n, p) },
                                     onDeleteFavorite = { viewModel.deletePhoneFavorite(it) },
                                     onRefreshPhoneData = { viewModel.refreshPhoneData() },
+                                    imeVisible = route == CockpitRoute.PHONE && effectiveImeBottomInsetDp > 1f,
                                     modifier = Modifier.fillMaxSize()
                                 )
 

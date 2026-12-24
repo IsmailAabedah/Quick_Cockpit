@@ -26,7 +26,8 @@ Keep the Phone page anchored when the software keyboard opens. Contacts and Hist
 - Pure policy tests cover: zero/missing reported inset with an Activity-root resize, preference for the measured resize delta over an approximate report, reported IME fallback when the root does not resize, and isolation from alert-only route compression.
 - `PhoneScreenImeViewportTest` models a 150dp Activity-root resize while reporting zero IME inset. It verifies root/top-strip/nav-rail baseline geometry, then verifies the Phone route body adopts the actual reduced height while remaining top-anchored.
 - Contacts/History assertions use full, unclipped geometry for both the outer visual frame and inner editable semantics node. The wrapper must retain the 56dp height after the viewport's 0.88 minimum scale, remain below the tabs and inside the route; the inner editor must remain inside the wrapper and preserve focus/query state.
-- The alert-during-input case verifies the alert still consumes only route height and that the Phone contents compact again while the complete 56dp search field stays visible.
+- The alert-during-input case verifies the alert still consumes only route height and that, below 220dp, the toolbar and dial pad yield their slots, the library takes the route width, and the complete 56dp search frame remains below the tabs while Contacts/History input focus and query state stay intact.
+- The IME-only case now checks the measured route-height mode: regular-height routes retain RTL two-panel edge alignment; routes below 220dp use the library-only width. Search-frame padding is compared relative to the library card, not against stale absolute coordinates across the compact-density change.
 
 ## Validation
 

@@ -100,12 +100,19 @@ class PhoneScreenImeViewportTest {
         val initialTabs = unclippedBounds("phone_library_tabs_row")
         val initialSearchFrame = unclippedBounds("phone_search_field_frame")
         val initialSearchInput = unclippedBounds("phone_contacts_search")
+        assertTrue(
+            "The uncompressed fixture begins in the regular two-panel route mode",
+            initialRouteViewport.height / composeTestRule.density.density >= 220f
+        )
+        assertEquals("Initial dial pad remains at the RTL right edge", initialViewport.right, initialDialpad.right, 1f)
+        assertEquals("Initial library remains at the RTL left edge", initialViewport.left, initialLibrary.left, 1f)
         assertSearchFrameGeometry(
             route = initialRouteViewport,
             tabs = initialTabs,
             frame = initialSearchFrame,
             input = initialSearchInput
         )
+        assertSearchFrameInsideLibrary(initialLibrary, initialSearchFrame)
 
         composeTestRule.runOnIdle { imeVisible = true }
         composeTestRule.waitForIdle()
@@ -162,14 +169,33 @@ class PhoneScreenImeViewportTest {
             initialPhoneContent.height - resizedPhoneContent.height > 100f
         )
         assertEquals("Toolbar remains at the top of the Phone page", resizedPhoneContent.top, resizedToolbar.top, 1f)
-        assertEquals("Toolbar preserves its horizontal alignment", initialToolbar.left, resizedToolbar.left, 1f)
-        assertEquals("Toolbar preserves its width", initialToolbar.width, resizedToolbar.width, 1f)
-        assertEquals("Dial panel preserves its horizontal alignment", initialDialpad.left, resizedDialpad.left, 1f)
-        assertEquals("Library panel preserves its horizontal alignment", initialLibrary.left, resizedLibrary.left, 1f)
+        assertEquals("Toolbar preserves its route width", resizedViewport.width, resizedToolbar.width, 1f)
+        val ultraCompactAfterIme = resizedRouteViewport.height / composeTestRule.density.density < 220f
+        if (ultraCompactAfterIme) {
+            assertTrue("Ultra-compact Phone toolbar must yield its vertical slot", resizedToolbar.height <= 1f)
+            assertTrue("Ultra-compact dial pad stays composed but yields its width", resizedDialpad.width <= 1f)
+            assertTrue(
+                "Ultra-compact library takes the full route width",
+                resizedLibrary.left >= resizedViewport.left - 1f &&
+                    resizedLibrary.width >= resizedViewport.width - 1f
+            )
+        } else {
+            assertEquals(
+                "In the regular two-panel state, the dial pad remains at the RTL right edge",
+                resizedViewport.right,
+                resizedDialpad.right,
+                1f
+            )
+            assertEquals(
+                "In the regular two-panel state, the library remains at the RTL left edge",
+                resizedViewport.left,
+                resizedLibrary.left,
+                1f
+            )
+        }
         assertTrue("Dial panel remains within the resized Phone page", resizedDialpad.bottom <= resizedViewport.bottom + 1f)
         assertTrue("Library panel remains within the resized Phone page", resizedLibrary.bottom <= resizedViewport.bottom + 1f)
-        assertEquals("Search frame keeps its horizontal alignment", initialSearchFrame.left, resizedSearchFrame.left, 1f)
-        assertEquals("Search frame keeps its width", initialSearchFrame.width, resizedSearchFrame.width, 1f)
+        assertSearchFrameInsideLibrary(resizedLibrary, resizedSearchFrame)
         assertSearchFrameGeometry(
             route = resizedRouteViewport,
             tabs = resizedTabs,
@@ -280,6 +306,7 @@ class PhoneScreenImeViewportTest {
             "Ultra-compact library panel takes the full route width",
             libraryPanelBounds.width >= route.width - 1f
         )
+        assertSearchFrameInsideLibrary(libraryPanelBounds, contactSearchFrame)
         assertSearchFrameGeometry(
             route = route,
             tabs = tabs,
@@ -305,6 +332,7 @@ class PhoneScreenImeViewportTest {
         history.assertTextContains("history")
         val historyFrameBounds = unclippedBounds("phone_search_field_frame")
         val historyInputBounds = unclippedBounds("phone_history_search")
+        assertSearchFrameInsideLibrary(libraryPanelBounds, historyFrameBounds)
         assertSearchFrameGeometry(
             route = route,
             tabs = tabs,
@@ -332,6 +360,17 @@ class PhoneScreenImeViewportTest {
             top = position.y,
             right = position.x + size.width.toFloat(),
             bottom = position.y + size.height.toFloat()
+        )
+    }
+
+    private fun assertSearchFrameInsideLibrary(library: Rect, frame: Rect) {
+        val leftInset = frame.left - library.left
+        val rightInset = library.right - frame.right
+        assertTrue(
+            "The complete search frame must keep symmetric horizontal insets inside the library card; " +
+                "library=$library frame=$frame",
+            leftInset >= 4f && rightInset >= 4f &&
+                kotlin.math.abs(leftInset - rightInset) <= 1.5f
         )
     }
 

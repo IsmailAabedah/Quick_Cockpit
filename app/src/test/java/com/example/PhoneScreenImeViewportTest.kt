@@ -325,7 +325,7 @@ class PhoneScreenImeViewportTest {
         editor.assertIsDisplayed()
         editor.assertIsFocused()
         editor.performTextInput(" query")
-        assertEditableText("phone_search_editor", " queryalert")
+        assertEditableText("phone_search_editor", "alert query")
 
         val alert = bounds("phone_test_vehicle_alert_banner")
         val route = bounds("phone_test_route_viewport")
@@ -415,7 +415,7 @@ class PhoneScreenImeViewportTest {
                 frame.top >= library.top - 1f && frame.bottom <= library.bottom + 1f
         )
         assertTrue(
-            "Search editor remains within its visual frame",
+            "Search editor remains aligned inside its reserved inline slot; frame=$frame editor=$editor",
             editor.left >= frame.left - 1f && editor.right <= frame.right + 1f &&
                 editor.top >= frame.top - 1f && editor.bottom <= frame.bottom + 1f
         )

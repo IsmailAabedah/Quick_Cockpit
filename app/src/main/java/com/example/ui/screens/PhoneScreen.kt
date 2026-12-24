@@ -96,8 +96,8 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
@@ -166,8 +166,7 @@ fun PhoneScreen(
     var editingFavoriteId by rememberSaveable { mutableStateOf<Long?>(null) }
     var showFavoriteDialog by rememberSaveable { mutableStateOf(false) }
     var searchExpanded by remember { mutableStateOf(false) }
-    var phoneRootPositionInRoot by remember { mutableStateOf(Offset.Zero) }
-    var phoneRootPositionReady by remember { mutableStateOf(false) }
+    var phoneRootCoordinates by remember { mutableStateOf<LayoutCoordinates?>(null) }
     var searchAnchorPositionInRoot by remember { mutableStateOf(Offset.Zero) }
     var searchAnchorSizePx by remember { mutableStateOf(IntSize.Zero) }
     var searchAnchorReady by remember { mutableStateOf(false) }
@@ -256,9 +255,7 @@ fun PhoneScreen(
             .clipToBounds()
             .testTag("phone_screen_viewport")
             .onGloballyPositioned { coordinates ->
-                val position = coordinates.positionInRoot()
-                if (position != phoneRootPositionInRoot) phoneRootPositionInRoot = position
-                phoneRootPositionReady = true
+                phoneRootCoordinates = coordinates
             },
         contentAlignment = Alignment.TopStart
     ) {
@@ -773,14 +770,23 @@ fun PhoneScreen(
                             Box(
                                 Modifier.fillMaxSize()
                                     .onGloballyPositioned { coordinates ->
-                                        val position = coordinates.positionInRoot()
-                                        if (position != searchAnchorPositionInRoot) {
-                                            searchAnchorPositionInRoot = position
+                                        // Convert directly into the Phone root's local coordinate space.
+                                        // Global screen coordinates already include route transforms;
+                                        // reapplying them as local offsets would double-scale the field.
+                                        val rootCoordinates = phoneRootCoordinates
+                                        if (rootCoordinates != null) {
+                                            val localPosition = rootCoordinates.localPositionOf(
+                                                coordinates,
+                                                Offset.Zero
+                                            )
+                                            if (localPosition != searchAnchorPositionInRoot) {
+                                                searchAnchorPositionInRoot = localPosition
+                                            }
+                                            if (coordinates.size != searchAnchorSizePx) {
+                                                searchAnchorSizePx = coordinates.size
+                                            }
+                                            searchAnchorReady = true
                                         }
-                                        if (coordinates.size != searchAnchorSizePx) {
-                                            searchAnchorSizePx = coordinates.size
-                                        }
-                                        searchAnchorReady = true
                                     }
                                     .testTag("phone_search_anchor")
                             )
@@ -1059,15 +1065,11 @@ fun PhoneScreen(
         }
 
         val density = LocalDensity.current
-        val anchorX = with(density) {
-            (searchAnchorPositionInRoot.x - phoneRootPositionInRoot.x).toDp()
-        }
-        val anchorY = with(density) {
-            (searchAnchorPositionInRoot.y - phoneRootPositionInRoot.y).toDp()
-        }
+        val anchorX = with(density) { searchAnchorPositionInRoot.x.toDp() }
+        val anchorY = with(density) { searchAnchorPositionInRoot.y.toDp() }
         val anchorWidth = with(density) { searchAnchorSizePx.width.toDp() }
 
-        val veryShortSearchViewport = maxHeight < 120.dp
+        val veryShortSearchViewport = maxHeight < 124.dp
         val shortSearchViewport = maxHeight < 180.dp
         val panelHorizontalPadding = when {
             veryShortSearchViewport -> 8.dp
@@ -1115,7 +1117,7 @@ fun PhoneScreen(
             label = "phone-search-field-width"
         )
 
-        if (hasSearchField && phoneRootPositionReady && searchAnchorReady) {
+        if (hasSearchField && phoneRootCoordinates != null && searchAnchorReady) {
             Box(
                 Modifier.fillMaxSize()
                     .testTag("phone_search_overlay_layer")
@@ -1132,9 +1134,6 @@ fun PhoneScreen(
                         modifier = Modifier.offset(x = panelLeft, y = panelTop)
                             .width(panelWidth)
                             .height(panelHeight)
-                            // Consume taps on the panel surface itself so only the surrounding
-                            // scrim dismisses; the TextField remains a higher sibling.
-                            .pointerInput(Unit) { detectTapGestures { } }
                             .border(
                                 1.dp,
                                 MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f),
@@ -1145,54 +1144,62 @@ fun PhoneScreen(
                         color = MaterialTheme.colorScheme.surface,
                         tonalElevation = 12.dp
                     ) {
-                        Column(
-                            Modifier.fillMaxSize().padding(
-                                horizontal = panelHorizontalPadding,
-                                vertical = panelVerticalPadding
-                            ),
-                            verticalArrangement = Arrangement.spacedBy(panelFieldGap)
-                        ) {
-                            if (!veryShortSearchViewport) {
-                                Row(
-                                    Modifier.fillMaxWidth().height(panelHeaderHeight),
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Column(
-                                        Modifier.weight(1f),
-                                        verticalArrangement = Arrangement.Center
+                        Box(Modifier.fillMaxSize()) {
+                            // Eat taps on blank panel space without placing a pointer handler
+                            // above the close button or the moving TextField sibling.
+                            Box(
+                                Modifier.fillMaxSize()
+                                    .pointerInput(Unit) { detectTapGestures { } }
+                            )
+                            Column(
+                                Modifier.fillMaxSize().padding(
+                                    horizontal = panelHorizontalPadding,
+                                    vertical = panelVerticalPadding
+                                ),
+                                verticalArrangement = Arrangement.spacedBy(panelFieldGap)
+                            ) {
+                                if (!veryShortSearchViewport) {
+                                    Row(
+                                        Modifier.fillMaxWidth().height(panelHeaderHeight),
+                                        verticalAlignment = Alignment.CenterVertically
                                     ) {
-                                        Text(
-                                            searchTitle,
-                                            modifier = Modifier.testTag("phone_search_panel_title"),
-                                            style = MaterialTheme.typography.titleSmall,
-                                            fontWeight = FontWeight.SemiBold,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis
-                                        )
-                                        if (!shortSearchViewport) {
+                                        Column(
+                                            Modifier.weight(1f),
+                                            verticalArrangement = Arrangement.Center
+                                        ) {
                                             Text(
-                                                searchSubtitle,
-                                                style = MaterialTheme.typography.labelSmall,
-                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                searchTitle,
+                                                modifier = Modifier.testTag("phone_search_panel_title"),
+                                                style = MaterialTheme.typography.titleSmall,
+                                                fontWeight = FontWeight.SemiBold,
                                                 maxLines = 1,
                                                 overflow = TextOverflow.Ellipsis
                                             )
+                                            if (!shortSearchViewport) {
+                                                Text(
+                                                    searchSubtitle,
+                                                    style = MaterialTheme.typography.labelSmall,
+                                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                    maxLines = 1,
+                                                    overflow = TextOverflow.Ellipsis
+                                                )
+                                            }
                                         }
-                                    }
-                                    IconButton(
-                                        onClick = dismissSearch,
-                                        modifier = Modifier.size(36.dp)
-                                            .testTag("phone_search_close")
-                                    ) {
-                                        Icon(
-                                            Icons.Filled.Close,
-                                            contentDescription = tr(
-                                                "إغلاق البحث",
-                                                "Close search",
-                                                "بستن جست‌وجو"
-                                            ),
-                                            modifier = Modifier.size(18.dp)
-                                        )
+                                        IconButton(
+                                            onClick = dismissSearch,
+                                            modifier = Modifier.size(36.dp)
+                                                .testTag("phone_search_close")
+                                        ) {
+                                            Icon(
+                                                Icons.Filled.Close,
+                                                contentDescription = tr(
+                                                    "إغلاق البحث",
+                                                    "Close search",
+                                                    "بستن جست‌وجو"
+                                                ),
+                                                modifier = Modifier.size(18.dp)
+                                            )
+                                        }
                                     }
                                 }
                             }

@@ -592,7 +592,8 @@ class PhoneScreenThemeIntegrationTest {
                         searchFrameBounds.top - tabsBounds.bottom >= 5f
                     )
                     assertTrue(
-                        "The editable semantics node must remain inside the visual frame",
+                        "The single editor must align inside its reserved inline slot; " +
+                            "frame=$searchFrameBounds editor=$searchBounds",
                         searchBounds.left >= searchFrameBounds.left - 1f &&
                             searchBounds.right <= searchFrameBounds.right + 1f &&
                             searchBounds.top >= searchFrameBounds.top - 1f &&

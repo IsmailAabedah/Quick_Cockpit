@@ -31,7 +31,7 @@ Keep the Phone page anchored when the software keyboard opens. Contacts and Hist
 
 ## Final validation and delivery
 
-- Final PR acceptance gate: `Build Android APK` run [#1301](https://github.com/IsmailAabedah/Quick_Cockpit/actions/runs/51551689892) passed for exact head `89315a2d85baa47a196c6000db199d6e5e0e7b9c). Unit tests, Android Lint, Debug APK assembly, APK verification and Debug APK artifact upload all succeeded.
+- Final PR acceptance gate: `Build Android APK` run [#1301](https://github.com/IsmailAabedah/Quick_Cockpit/actions/runs/51551689892) passed for exact head `89315a2d85baa47a196c6000db199d6e5e0e7b9c`. Unit tests, Android Lint, Debug APK assembly, APK verification and Debug APK artifact upload all succeeded.
 - The final test correction uses the active tab's semantics node: after switching from Contacts to History, the assertion queries `phone_history_search`, not the no-longer-active `phone_contacts_search`. API 25 and API 36 tests pass on the final head.
 - PR [#220](https://github.com/IsmailAabedah/Quick_Cockpit/pull/220) was squash-merged into `main` on 2026-12-24. Merge commit: `e40eb80666df143a9aa676d817e5a3ed84d6a476`.
 - Post-merge push workflow [#1302](https://github.com/IsmailAabedah/Quick_Cockpit/actions/runs/51558909750) completed successfully. Its already-validated-PR detector passed and intentionally skipped the duplicate APK build.

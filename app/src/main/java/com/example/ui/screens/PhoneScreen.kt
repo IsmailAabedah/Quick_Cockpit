@@ -18,7 +18,6 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.absoluteOffset
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -31,11 +30,9 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.requiredHeight
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -87,26 +84,20 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.layout.LayoutCoordinates
-import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.zIndex
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.example.media.DiscoveredCallLogEntry
@@ -119,23 +110,8 @@ import com.example.media.PhoneSerialCommand
 import com.example.media.PhoneNumberPolicy
 import com.example.model.AppLanguage
 import com.example.model.LauncherSettings
-import kotlin.math.roundToInt
 
 private enum class PhoneLibraryTab { CONTACTS, HISTORY, FAVORITES }
-
-private class PhoneSearchFieldCoordinates {
-    var screen: LayoutCoordinates? = null
-    var tabs: LayoutCoordinates? = null
-    var placeholder: LayoutCoordinates? = null
-}
-
-private data class PhoneSearchFieldAnchor(
-    val leftPx: Int,
-    val topPx: Int,
-    val minTopPx: Int,
-    val widthPx: Int,
-    val heightPx: Int
-)
 
 @Composable
 fun PhoneScreen(
@@ -217,96 +193,78 @@ fun PhoneScreen(
     val pageHeightDp = LocalCockpitMetrics.current.heightDp
     val compactViewport = pageHeightDp < 340f
     val alertReducedViewport = pageHeightDp < 320f
-    val panelPadding = if (alertReducedViewport) 5.dp else if (compactViewport) 6.dp else 8.dp
-    // CockpitGlassCard applies its content padding uniformly; do not stack a separate
-    // top/bottom offset on only two sides of the phone cards.
-    val headerPanelGap = if (alertReducedViewport) 8.dp else if (compactViewport) 9.dp else 10.dp
+    val ultraCompactViewport = pageHeightDp < 220f
+    val panelPadding = when {
+        ultraCompactViewport -> 0.dp
+        alertReducedViewport -> 2.dp
+        compactViewport -> 6.dp
+        else -> 8.dp
+    }
+    // Preserve the established toolbar-to-panels separation. In the combined
+    // keyboard+alert case, recover vertical room from the toolbar's own chrome.
+    val headerPanelGap = when {
+        ultraCompactViewport -> 0.dp
+        alertReducedViewport -> 8.dp
+        compactViewport -> 9.dp
+        else -> 10.dp
+    }
     val panelHorizontalGap = if (alertReducedViewport) 7.dp else if (compactViewport) 8.dp else 10.dp
     val dialKeyGap = if (alertReducedViewport) 3.dp else if (compactViewport) 4.dp else 5.dp
     val dialKeyHorizontalGap = if (alertReducedViewport) 7.dp else if (compactViewport) 8.dp else 9.dp
     val callButtonGap = if (alertReducedViewport) 10.dp else if (compactViewport) 12.dp else 14.dp
-    val libraryPanelGap = if (alertReducedViewport) 7.dp else if (compactViewport) 8.dp else 9.dp
-    // Keep the search surface below the stock 56dp field height while preserving a
-    // complete Arabic placeholder line instead of clipping it at 44dp.
-    val searchFieldHeight = if (alertReducedViewport) 50.dp else if (compactViewport) 52.dp else 54.dp
-    val searchCoordinates = remember { PhoneSearchFieldCoordinates() }
-    var searchFieldAnchor by remember { mutableStateOf<PhoneSearchFieldAnchor?>(null) }
-
-    val searchFieldSpacingPx = with(LocalDensity.current) { 4.dp.roundToPx() }
-
-    fun updateSearchAnchor() {
-        val screenCoordinates = searchCoordinates.screen ?: return
-        val tabsCoordinates = searchCoordinates.tabs ?: return
-        val placeholderCoordinates = searchCoordinates.placeholder ?: return
-        // The tab row and placeholder can be detached while Favorites replaces the
-        // library slot. Do not reuse stale coordinates from a previous composition.
-        if (!screenCoordinates.isAttached ||
-            !tabsCoordinates.isAttached ||
-            !placeholderCoordinates.isAttached
-        ) return
-        // Use window coordinates rather than localPositionOf: the Phone content can
-        // be reparented by a route transition or modal host without a shared ancestor.
-        val screenOrigin = screenCoordinates.positionInWindow()
-        val slotPosition = placeholderCoordinates.positionInWindow() - screenOrigin
-        val tabsPosition = tabsCoordinates.positionInWindow() - screenOrigin
-        if (placeholderCoordinates.size.width <= 0 || placeholderCoordinates.size.height <= 0) return
-        val nextAnchor = PhoneSearchFieldAnchor(
-            leftPx = slotPosition.x.roundToInt(),
-            topPx = slotPosition.y.roundToInt(),
-            minTopPx = tabsPosition.y.roundToInt() + tabsCoordinates.size.height + searchFieldSpacingPx,
-            widthPx = placeholderCoordinates.size.width,
-            heightPx = placeholderCoordinates.size.height
-        )
-        if (searchFieldAnchor != nextAnchor) searchFieldAnchor = nextAnchor
+    val libraryPanelGap = when {
+        ultraCompactViewport -> 4.dp
+        alertReducedViewport -> 7.dp
+        compactViewport -> 8.dp
+        else -> 9.dp
     }
+    // Material3 OutlinedTextField uses a full 56dp outer frame. Keep that outline
+    // intact; use the tagged Box below to separate its visual bounds from editor semantics.
+    val searchFieldHeight = 56.dp
+
 
     BoxWithConstraints(
         modifier = modifier
+            .fillMaxSize()
             .clipToBounds()
-            .testTag("phone_screen_viewport")
-            .onGloballyPositioned { coordinates ->
-                searchCoordinates.screen = coordinates
-                updateSearchAnchor()
-            },
+            .testTag("phone_screen_viewport"),
         contentAlignment = Alignment.TopStart
     ) {
-        // LocalCockpitMetrics stores host-density dp, while CockpitPageViewport
-        // scales LocalDensity for compact layouts. Convert back to the route's dp
-        // before pinning the page so its physical pixel height remains unchanged.
-        val routeMetrics = LocalCockpitMetrics.current
-        val referencePageHeight = (routeMetrics.heightDp / routeMetrics.compactLayoutScale).dp
-        val imeVisible = referencePageHeight - maxHeight > 1.dp
-        val viewportHeightPx = with(LocalDensity.current) { maxHeight.roundToPx() }
-        val searchFieldBottomGapPx = with(LocalDensity.current) { 4.dp.roundToPx() }
-        // Resolve to the physical left edge for both LTR and RTL. absoluteOffset
-        // remains physical, so only the logical alignment changes with direction.
-        val searchFieldAlignment = if (LocalLayoutDirection.current == LayoutDirection.Ltr) {
-            Alignment.TopStart
-        } else {
-            Alignment.TopEnd
-        }
-
+        // Phone's route viewport is intentionally measured at its real remaining
+        // height. CockpitPageViewport supplies a compact density from those constraints,
+        // so the complete page can reflow without shifting its top or clipping the search.
         Column(
-            Modifier.fillMaxWidth()
-                .wrapContentHeight(align = Alignment.Top, unbounded = true)
-                .height(referencePageHeight)
+            Modifier.fillMaxSize()
                 .testTag("phone_screen_content")
         ) {
         CockpitGlassCard(
-            modifier = Modifier.fillMaxWidth().testTag("phone_toolbar_panel"),
+            modifier = Modifier.fillMaxWidth()
+                .then(if (ultraCompactViewport) Modifier.height(0.dp) else Modifier)
+                .testTag("phone_toolbar_panel"),
             contentPadding = 0.dp,
             applyProfileMinimumContentPadding = false
         ) {
             Row(
                 Modifier.fillMaxWidth().padding(
                     horizontal = if (alertReducedViewport) 8.dp else 10.dp,
-                    vertical = if (alertReducedViewport) 3.dp else if (compactViewport) 5.dp else 6.dp
+                    vertical = when {
+                        ultraCompactViewport -> 0.dp
+                        alertReducedViewport -> 3.dp
+                        compactViewport -> 5.dp
+                        else -> 6.dp
+                    }
                 ),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 Box(
-                    Modifier.size(if (alertReducedViewport) 30.dp else 34.dp).clip(CircleShape).background(
+                    Modifier.size(
+                        when {
+                            ultraCompactViewport -> 26.dp
+                            alertReducedViewport -> 30.dp
+                            else -> 34.dp
+                        }
+                    ).clip(CircleShape).background(
                         when {
                             phoneConnected -> MaterialTheme.colorScheme.primary.copy(alpha = 0.16f)
                             phoneDisconnected -> MaterialTheme.colorScheme.error.copy(alpha = 0.12f)
@@ -388,7 +346,8 @@ fun PhoneScreen(
                     Icon(
                         Icons.AutoMirrored.Filled.OpenInNew,
                         contentDescription = tr("فتح تطبيق المصنع", "Open factory app", "باز کردن برنامه کارخانه"),
-                        modifier = Modifier.size(20.dp).testTag("phone_factory_app_icon")
+                        modifier = Modifier.size(if (ultraCompactViewport) 18.dp else 20.dp)
+                            .testTag("phone_factory_app_icon")
                     )
                 }
                 CockpitSecondaryButton(
@@ -411,10 +370,18 @@ fun PhoneScreen(
 
         Row(
             Modifier.weight(1f).fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(panelHorizontalGap)
+            horizontalArrangement = Arrangement.spacedBy(
+                if (ultraCompactViewport) 0.dp else panelHorizontalGap
+            )
         ) {
             CockpitGlassCard(
-                modifier = Modifier.weight(1.02f).fillMaxHeight().testTag("phone_dialpad_panel"),
+                modifier = Modifier
+                    .then(
+                        if (ultraCompactViewport) Modifier.width(0.dp)
+                        else Modifier.weight(1.02f)
+                    )
+                    .fillMaxHeight()
+                    .testTag("phone_dialpad_panel"),
                 contentPadding = panelPadding,
                 applyProfileMinimumContentPadding = false
             ) {
@@ -717,10 +684,6 @@ fun PhoneScreen(
                 ) {
                     Row(
                         Modifier.fillMaxWidth()
-                            .onGloballyPositioned { coordinates ->
-                                searchCoordinates.tabs = coordinates
-                                updateSearchAnchor()
-                            }
                             .testTag("phone_library_tabs_row"),
                         horizontalArrangement = Arrangement.spacedBy(5.dp),
                         verticalAlignment = Alignment.CenterVertically
@@ -765,19 +728,49 @@ fun PhoneScreen(
                         }
                     }
                     if (tab != PhoneLibraryTab.FAVORITES) {
-                        // Reserve the original search slot in the library layout.
-                        // The one real TextField is drawn in the root overlay to move
-                        // without being removed, recreated or refocused.
-                        Spacer(
-                            Modifier.fillMaxWidth()
+                        // Keep one stable, inline editor under the tabs. The outer Box
+                        // owns the complete visual frame; the inner TextField keeps the
+                        // focus/IME semantics and independent Contacts/History query state.
+                        val activeQuery = if (tab == PhoneLibraryTab.CONTACTS) contactsQuery else historyQuery
+                        Box(
+                            modifier = Modifier.fillMaxWidth()
                                 .padding(horizontal = 5.dp)
                                 .height(searchFieldHeight)
-                                .onGloballyPositioned { coordinates ->
-                                    searchCoordinates.placeholder = coordinates
-                                    updateSearchAnchor()
+                                .testTag("phone_search_field_frame")
+                        ) {
+                            OutlinedTextField(
+                                value = activeQuery,
+                                onValueChange = { value ->
+                                    if (tab == PhoneLibraryTab.CONTACTS) contactsQuery = value else historyQuery = value
+                                },
+                                modifier = Modifier.fillMaxSize().testTag(
+                                    if (tab == PhoneLibraryTab.CONTACTS) "phone_contacts_search" else "phone_history_search"
+                                ),
+                                singleLine = true,
+                                shape = MaterialTheme.shapes.small,
+                                textStyle = MaterialTheme.typography.bodySmall,
+                                leadingIcon = { Icon(Icons.Filled.Search, null, Modifier.size(17.dp)) },
+                                placeholder = {
+                                    Text(
+                                        if (tab == PhoneLibraryTab.CONTACTS) {
+                                            tr("بحث بالاسم أو الرقم", "Search name or number", "جست‌وجو با نام یا شماره")
+                                        } else {
+                                            tr("بحث في سجل المكالمات", "Search call history", "جست‌وجو در سابقه تماس")
+                                        },
+                                        modifier = Modifier.testTag(
+                                            if (tab == PhoneLibraryTab.CONTACTS) {
+                                                "phone_contacts_search_placeholder"
+                                            } else {
+                                                "phone_history_search_placeholder"
+                                            }
+                                        ),
+                                        style = MaterialTheme.typography.bodySmall,
+                                        maxLines = 1,
+                                        softWrap = false
+                                    )
                                 }
-                                .testTag("phone_search_anchor")
-                        )
+                            )
+                        }
                     }
 
                     Box(
@@ -1004,66 +997,7 @@ fun PhoneScreen(
         }
     }
 
-        // One persistent TextField lives in this root composition for both tabs.
-        // It follows its reserved slot normally and moves above the resized viewport
-        // while adjustResize exposes the software keyboard.
-        if (tab != PhoneLibraryTab.FAVORITES) {
-            searchFieldAnchor?.let { anchor ->
-                // Keep the field directly above the IME. The tabs row supplies a
-                // hard lower-page boundary; when the available gap is short, reduce
-                // the field height instead of covering the tabs or the keyboard.
-                val availableFieldHeightPx = (
-                    viewportHeightPx - anchor.minTopPx - searchFieldBottomGapPx
-                ).coerceAtLeast(1)
-                val fieldHeightPx = if (imeVisible) {
-                    minOf(anchor.heightPx, availableFieldHeightPx)
-                } else {
-                    anchor.heightPx
-                }
-                val targetTopPx = if (imeVisible) {
-                    viewportHeightPx - fieldHeightPx - searchFieldBottomGapPx
-                } else {
-                    anchor.topPx
-                }
-                val fieldWidth = with(LocalDensity.current) { anchor.widthPx.toDp() }
-                val fieldHeight = with(LocalDensity.current) { fieldHeightPx.toDp() }
-                val activeQuery = if (tab == PhoneLibraryTab.CONTACTS) contactsQuery else historyQuery
-                OutlinedTextField(
-                    value = activeQuery,
-                    onValueChange = { value ->
-                        if (tab == PhoneLibraryTab.CONTACTS) contactsQuery = value else historyQuery = value
-                    },
-                    modifier = Modifier
-                        .align(searchFieldAlignment)
-                        .absoluteOffset { IntOffset(anchor.leftPx, targetTopPx) }
-                        .width(fieldWidth)
-                        .height(fieldHeight)
-                        .zIndex(1f)
-                        .testTag(
-                            if (tab == PhoneLibraryTab.CONTACTS) "phone_contacts_search" else "phone_history_search"
-                        ),
-                    singleLine = true,
-                    shape = MaterialTheme.shapes.small,
-                    textStyle = MaterialTheme.typography.bodySmall,
-                    leadingIcon = { Icon(Icons.Filled.Search, null, Modifier.size(17.dp)) },
-                    placeholder = {
-                        Text(
-                            if (tab == PhoneLibraryTab.CONTACTS) {
-                                tr("بحث بالاسم أو الرقم", "Search name or number", "جست‌وجو با نام یا شماره")
-                            } else {
-                                tr("بحث في سجل المكالمات", "Search call history", "جست‌وجو در سابقه تماس")
-                            },
-                            modifier = Modifier.testTag("phone_contacts_search_placeholder"),
-                            style = MaterialTheme.typography.bodySmall,
-                            maxLines = 1,
-                            softWrap = false
-                        )
-                    }
-                )
-            }
-        }
     }
-
 
     if (showFavoriteDialog) {
         CockpitImeAwareDialog(onDismissRequest = { dismissFavoriteDialog() }) {

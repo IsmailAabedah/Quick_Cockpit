@@ -28,7 +28,7 @@ import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsFocused
-import androidx.compose.ui.test.assertTextContains
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
@@ -65,6 +65,14 @@ class PhoneScreenImeViewportTest {
 
     @get:Rule
     val composeTestRule = createAndroidComposeRule<MainActivity>()
+
+    private fun assertEditableText(fieldTag: String, expected: String) {
+        val actual = composeTestRule.onNodeWithTag(fieldTag)
+            .fetchSemanticsNode()
+            .config[SemanticsProperties.EditableText]
+            .text
+        assertEquals("Editable text for '$fieldTag' must preserve the exact input", expected, actual)
+    }
 
     @Test
     fun contactsAndHistorySearchUseModalEditorWithoutCompressingLibraryActions() {
@@ -125,7 +133,7 @@ class PhoneScreenImeViewportTest {
         composeTestRule.onNodeWithTag("phone_search_dialog").assertIsDisplayed()
         composeTestRule.onNodeWithTag("cockpit_modal_scrim").assertIsDisplayed()
         contactsEditor.performTextInput("Amir")
-        contactsEditor.assertTextContains("Amir")
+        assertEditableText("phone_contacts_search_editor", "Amir")
         composeTestRule.runOnIdle { hidePlatformKeyboard?.invoke() }
         composeTestRule.waitForIdle()
 
@@ -147,8 +155,7 @@ class PhoneScreenImeViewportTest {
         contactsEditor.assertIsDisplayed()
         contactsEditor.assertIsFocused()
         contactsEditor.performTextInput(" سراج")
-        contactsEditor.assertTextContains("Amir")
-        contactsEditor.assertTextContains("سراج")
+        assertEditableText("phone_contacts_search_editor", " سراجAmir")
 
         val resizedViewport = bounds("phone_screen_viewport")
         val resizedRouteViewport = bounds("phone_test_route_viewport")
@@ -215,7 +222,7 @@ class PhoneScreenImeViewportTest {
         historyEditor.assertIsDisplayed()
         historyEditor.assertIsFocused()
         historyEditor.performTextInput("Call")
-        historyEditor.assertTextContains("Call")
+        assertEditableText("phone_history_search_editor", "Call")
         composeTestRule.onNodeWithTag("phone_search_dialog_close").performClick()
         composeTestRule.waitForIdle()
 
@@ -223,8 +230,7 @@ class PhoneScreenImeViewportTest {
         composeTestRule.onNodeWithTag("phone_contacts_search").performClick()
         val restoredContactsEditor = composeTestRule.onNodeWithTag("phone_contacts_search_editor")
         restoredContactsEditor.assertIsDisplayed()
-        restoredContactsEditor.assertTextContains("Amir")
-        restoredContactsEditor.assertTextContains("سراج")
+        assertEditableText("phone_contacts_search_editor", " سراجAmir")
         composeTestRule.onNodeWithTag("phone_search_dialog_close").performClick()
         composeTestRule.waitForIdle()
     }
@@ -264,7 +270,7 @@ class PhoneScreenImeViewportTest {
         composeTestRule.runOnIdle { imeVisible = true }
         composeTestRule.waitForIdle()
         editor.assertIsFocused()
-        editor.assertTextContains("alert")
+        assertEditableText("phone_contacts_search_editor", "alert")
 
         val routeBeforeAlert = bounds("phone_test_route_viewport")
         val hostBeforeAlert = unclippedBounds("phone_test_modal_host_viewport")
@@ -278,8 +284,7 @@ class PhoneScreenImeViewportTest {
         editor.assertIsDisplayed()
         editor.assertIsFocused()
         editor.performTextInput(" query")
-        editor.assertTextContains("alert")
-        editor.assertTextContains("query")
+        assertEditableText("phone_contacts_search_editor", " queryalert")
 
         val alert = bounds("phone_test_vehicle_alert_banner")
         val route = bounds("phone_test_route_viewport")

@@ -23,7 +23,7 @@ Keep the Contacts / History / Favorites / Refresh row in its normal position whe
 - `PhoneScreen.kt`: replace the moved root-level TextField with a fixed inline trigger and a focused modal editor.
 - `CockpitImeAwareDialog.kt`: tag the existing dim scrim for regression coverage; its rendering and behavior are unchanged.
 - `MainActivity.kt`: clarify that Phone uses the root modal host; no viewport/inset behavior changed.
-- `PhoneScreenImeViewportTest.kt`: exercise the root host on API 25/36, assert scrim and focus, preserve toolbar/tab/four-action bounds during IME contraction, verify independent queries, and prove alert compression changes only the route while the modal host remains fixed.
+- `PhoneScreenImeViewportTest.kt`: exercise the root host on API 25/36, assert scrim and focus, preserve toolbar/tab/four-action bounds during IME contraction, compare exact editable values through `SemanticsProperties.EditableText` for mixed RTL/LTR input, verify independent queries, and prove alert compression changes only the route while the modal host remains fixed.
 - `PhoneScreenThemeIntegrationTest.kt`: exercise the standalone modal fallback across all four themes.
 - `PROJECT_MAP.md` and `LESSONS_LEARNED.md`: replace the superseded docking rule with the modal-host contract and its regression guards.
 

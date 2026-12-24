@@ -30,6 +30,19 @@ class CockpitViewportImePolicyTest {
     }
 
     @Test
+    fun firstCompositionWithoutAnImeBaselineUsesOnlyTheReportedInset() {
+        assertEquals(
+            0f,
+            resolveEffectiveImeBottomInsetDp(
+                currentRootHeightDp = 250f,
+                preImeRootHeightDp = null,
+                reportedImeBottomInsetDp = 0f
+            ),
+            0.01f
+        )
+    }
+
+    @Test
     fun adjustResizeRootDeltaRestoresMetricsWhenImeInsetIsMissing() {
         assertEquals(
             150f,

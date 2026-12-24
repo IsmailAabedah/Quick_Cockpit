@@ -47,6 +47,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
@@ -415,7 +416,13 @@ fun CockpitRoot(viewModel: CockpitViewModel) {
                     // fallback when a legacy/OEM IME inset is missing or approximate. The
                     // notification banner is a descendant of this root, so its compression
                     // never contaminates this baseline.
-                    var preImeRootHeightDp by remember { mutableStateOf<Float?>(null) }
+                    val configuration = LocalConfiguration.current
+                    var preImeRootHeightDp by remember(
+                        configuration.screenWidthDp,
+                        configuration.screenHeightDp,
+                        configuration.densityDpi,
+                        configuration.orientation
+                    ) { mutableStateOf<Float?>(null) }
                     val reportedImeBottomInsetDp = with(LocalDensity.current) {
                         WindowInsets.ime.getBottom(this).toDp().value
                     }
@@ -429,7 +436,13 @@ fun CockpitRoot(viewModel: CockpitViewModel) {
                         reportedImeBottomInsetDp.coerceAtLeast(0f)
                     }
                     SideEffect {
-                        if (currentRoute == CockpitRoute.PHONE && effectiveImeBottomInsetDp <= 1f) {
+                        // Refresh only while the IME is reported hidden and the root is
+                        // at least as tall as the previous baseline. Keep the larger
+                        // baseline through adjustResize when a legacy IME reports zero.
+                        if (reportedImeBottomInsetDp <= 1f &&
+                            (preImeRootHeightDp == null ||
+                                maxHeight.value >= (preImeRootHeightDp ?: 0f) - 1f)
+                        ) {
                             preImeRootHeightDp = maxHeight.value
                         }
                     }

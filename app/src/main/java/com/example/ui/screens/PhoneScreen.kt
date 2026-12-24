@@ -86,7 +86,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
@@ -654,10 +653,6 @@ fun PhoneScreen(
                 ) {
                     Row(
                         Modifier.fillMaxWidth()
-                            .onGloballyPositioned { coordinates ->
-                                searchCoordinates.tabs = coordinates
-                                updateSearchAnchor()
-                            }
                             .testTag("phone_library_tabs_row"),
                         horizontalArrangement = Arrangement.spacedBy(5.dp),
                         verticalAlignment = Alignment.CenterVertically

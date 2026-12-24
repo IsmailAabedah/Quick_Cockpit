@@ -3,11 +3,14 @@ package com.example.ui.screens
 import com.example.ui.touch.rememberTouchFeedbackInteractionSource
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -36,7 +39,9 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -45,9 +50,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.LayoutDirection
 import com.example.model.AppInfo
 import com.example.model.AppDrawerStartTab
 import com.example.model.AppLanguage
@@ -58,6 +64,7 @@ import com.example.model.OdometerPreference
 import com.example.model.PressureUnit
 import com.example.model.SpeedUnit
 import com.example.ui.components.CockpitContrastOutlinedButton
+import com.example.ui.components.CockpitImeAwareDialog
 import com.example.ui.components.CockpitModeTile
 import com.example.ui.components.CockpitSwitchRow
 import com.example.ui.components.SettingsItemDivider
@@ -440,8 +447,9 @@ private fun SettingsConfirmationActions(
 /**
  * A single confirmation host for the destructive Settings actions.
  *
- * The host is composed by SettingsScreen outside category AnimatedContent so its Dialog
- * window is not owned by an outgoing/incoming category composition.
+ * This dialog is rendered by CockpitModalOverlayHost inside the Activity window rather than
+ * opening a separate Android Dialog window. Its direction is explicitly tied to the selected
+ * interface language, so the first rendered frame is RTL for Arabic/Persian and LTR for English.
  */
 @Composable
 internal fun SettingsSystemConfirmationDialog(
@@ -456,6 +464,7 @@ internal fun SettingsSystemConfirmationDialog(
     val semantic = LocalCockpitSemanticColors.current
     val lang = settings.language
     val resetStrings = remember(lang) { LocalizedStrings.settings(lang) }
+    val dialogDirection = if (lang == AppLanguage.EN) LayoutDirection.Ltr else LayoutDirection.Rtl
 
     val titleText = when (confirmation) {
         SettingsSystemConfirmation.RESET_SETTINGS -> resetStrings.confirmResetTitle
@@ -502,28 +511,66 @@ internal fun SettingsSystemConfirmationDialog(
         ButtonDefaults.buttonColors()
     }
 
-    AlertDialog(
-        modifier = Modifier.testTag("settings_system_confirmation_dialog"),
-        onDismissRequest = onDismiss,
-        title = { Text(titleText, fontWeight = FontWeight.Bold) },
-        text = { Text(bodyText) },
-        confirmButton = {
-            SettingsConfirmationActions(
-                confirmText = strings.confirm,
-                cancelText = strings.cancel,
-                confirmTestTag = confirmTag,
-                cancelTestTag = cancelTag,
-                onConfirm = { onConfirm(confirmation) },
-                onCancel = onDismiss,
-                confirmButtonColors = confirmColors,
-                confirmFontWeight = if (confirmation == SettingsSystemConfirmation.RESET_SETTINGS) {
-                    FontWeight.Bold
-                } else {
-                    FontWeight.SemiBold
+    CockpitImeAwareDialog(onDismissRequest = onDismiss) {
+        CompositionLocalProvider(LocalLayoutDirection provides dialogDirection) {
+            BoxWithConstraints(
+                modifier = Modifier.fillMaxWidth(),
+                contentAlignment = Alignment.Center
+            ) {
+                val dialogMaxHeight = (maxHeight - 20.dp)
+                    .coerceAtLeast(190.dp)
+                    .coerceAtMost(330.dp)
+
+                Surface(
+                    modifier = Modifier
+                        .fillMaxWidth(0.94f)
+                        .widthIn(max = 560.dp)
+                        .heightIn(max = dialogMaxHeight)
+                        .testTag("settings_system_confirmation_dialog"),
+                    shape = RoundedCornerShape(20.dp),
+                    color = MaterialTheme.colorScheme.surface,
+                    contentColor = MaterialTheme.colorScheme.onSurface,
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                    tonalElevation = 8.dp,
+                    shadowElevation = 12.dp
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 20.dp, vertical = 18.dp),
+                        verticalArrangement = Arrangement.spacedBy(16.dp)
+                    ) {
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text(
+                                text = titleText,
+                                style = MaterialTheme.typography.titleLarge,
+                                fontWeight = FontWeight.Bold
+                            )
+                            Text(
+                                text = bodyText,
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        SettingsConfirmationActions(
+                            confirmText = strings.confirm,
+                            cancelText = strings.cancel,
+                            confirmTestTag = confirmTag,
+                            cancelTestTag = cancelTag,
+                            onConfirm = { onConfirm(confirmation) },
+                            onCancel = onDismiss,
+                            confirmButtonColors = confirmColors,
+                            confirmFontWeight = if (confirmation == SettingsSystemConfirmation.RESET_SETTINGS) {
+                                FontWeight.Bold
+                            } else {
+                                FontWeight.SemiBold
+                            }
+                        )
+                    }
                 }
-            )
+            }
         }
-    )
+    }
 }
 
 @Composable

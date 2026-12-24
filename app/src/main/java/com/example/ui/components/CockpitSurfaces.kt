@@ -139,6 +139,27 @@ internal fun resolveImeStableViewportHeightDp(
 ): Float = availableHeightDp + imeBottomInsetDp.coerceAtLeast(0f)
 
 /**
+ * Resolves the Activity-level keyboard inset for the Phone route.
+ *
+ * On older Android versions the reported IME inset can be approximate. When
+ * adjustResize changes the Activity content height, that measured root delta is
+ * the authoritative amount removed from the usable viewport. Do not derive this
+ * value from the route viewport: the global vehicle-alert banner intentionally
+ * reduces that child viewport and must remain independent of keyboard geometry.
+ */
+internal fun resolveEffectiveImeBottomInsetDp(
+    currentRootHeightDp: Float,
+    preImeRootHeightDp: Float?,
+    reportedImeBottomInsetDp: Float
+): Float {
+    val reportedInset = reportedImeBottomInsetDp.coerceAtLeast(0f)
+    val rootResizeDelta = preImeRootHeightDp
+        ?.let { (it - currentRootHeightDp).coerceAtLeast(0f) }
+        ?: 0f
+    return if (rootResizeDelta > 1f) rootResizeDelta else reportedInset
+}
+
+/**
  * Provides a route with metrics measured from its actual remaining viewport.
  * A nested route viewport may override only the width metric with the measured
  * full-shell width; its height always comes from this viewport's real constraints.

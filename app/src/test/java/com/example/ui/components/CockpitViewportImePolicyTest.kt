@@ -30,6 +30,59 @@ class CockpitViewportImePolicyTest {
     }
 
     @Test
+    fun adjustResizeRootDeltaRestoresMetricsWhenImeInsetIsMissing() {
+        assertEquals(
+            150f,
+            resolveEffectiveImeBottomInsetDp(
+                currentRootHeightDp = 250f,
+                preImeRootHeightDp = 400f,
+                reportedImeBottomInsetDp = 0f
+            ),
+            0.01f
+        )
+    }
+
+    @Test
+    fun measuredRootResizeTakesPrecedenceOverAnApproximateLegacyInset() {
+        assertEquals(
+            150f,
+            resolveEffectiveImeBottomInsetDp(
+                currentRootHeightDp = 250f,
+                preImeRootHeightDp = 400f,
+                reportedImeBottomInsetDp = 176f
+            ),
+            0.01f
+        )
+    }
+
+    @Test
+    fun reportedImeInsetIsUsedWhenTheActivityRootDoesNotResize() {
+        assertEquals(
+            150f,
+            resolveEffectiveImeBottomInsetDp(
+                currentRootHeightDp = 400f,
+                preImeRootHeightDp = 400f,
+                reportedImeBottomInsetDp = 150f
+            ),
+            0.01f
+        )
+    }
+
+    @Test
+    fun routeBannerCompressionCannotAlterTheActivityRootImeBaseline() {
+        // The global alert changes the route's child height, not the Activity root.
+        assertEquals(
+            0f,
+            resolveEffectiveImeBottomInsetDp(
+                currentRootHeightDp = 400f,
+                preImeRootHeightDp = 400f,
+                reportedImeBottomInsetDp = 0f
+            ),
+            0.01f
+        )
+    }
+
+    @Test
     fun invalidNegativeImeInsetCannotShrinkTheReferenceHeight() {
         assertEquals(
             300f,

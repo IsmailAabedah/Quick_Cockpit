@@ -27,6 +27,7 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -46,6 +47,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
@@ -63,6 +65,7 @@ import com.example.ui.components.CockpitNavRail
 import com.example.ui.components.CockpitPageViewport
 import com.example.ui.components.CockpitViewportMetrics
 import com.example.ui.components.cockpitViewportReferenceHeight
+import com.example.ui.components.resolveEffectiveImeBottomInsetDp
 import com.example.ui.components.LocalCockpitMetrics
 import com.example.ui.components.LocalCockpitModalHost
 import com.example.ui.components.TopStatusStrip
@@ -408,10 +411,34 @@ fun CockpitRoot(viewModel: CockpitViewModel) {
                     .padding(innerPadding)
             ) {
                 BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
-                    // The IME should reduce the content viewport, not reclassify an
-                    // IME-sensitive route as a smaller physical display and resize its shell.
+                    // The Phone route uses the Activity's full content-height delta as a
+                    // fallback when a legacy/OEM IME inset is missing or approximate. The
+                    // notification banner is a descendant of this root, so its compression
+                    // never contaminates this baseline.
+                    var preImeRootHeightDp by remember { mutableStateOf<Float?>(null) }
+                    val reportedImeBottomInsetDp = with(LocalDensity.current) {
+                        WindowInsets.ime.getBottom(this).toDp().value
+                    }
+                    val effectiveImeBottomInsetDp = if (currentRoute == CockpitRoute.PHONE) {
+                        resolveEffectiveImeBottomInsetDp(
+                            currentRootHeightDp = maxHeight.value,
+                            preImeRootHeightDp = preImeRootHeightDp,
+                            reportedImeBottomInsetDp = reportedImeBottomInsetDp
+                        )
+                    } else {
+                        reportedImeBottomInsetDp.coerceAtLeast(0f)
+                    }
+                    SideEffect {
+                        if (currentRoute == CockpitRoute.PHONE && effectiveImeBottomInsetDp <= 1f) {
+                            preImeRootHeightDp = maxHeight.value
+                        }
+                    }
+                    val effectiveImeBottomInset = effectiveImeBottomInsetDp.dp
+                    // The IME reduces the real viewport, but must not reclassify the
+                    // Phone display geometry. The alert banner still reduces the route
+                    // viewport separately, below the Activity-level baseline.
                     val referenceHeight = if (keepImeStableRouteMetrics) {
-                        cockpitViewportReferenceHeight(maxHeight)
+                        cockpitViewportReferenceHeight(maxHeight, effectiveImeBottomInset)
                     } else {
                         maxHeight
                     }
@@ -449,7 +476,7 @@ fun CockpitRoot(viewModel: CockpitViewModel) {
                                 modifier = Modifier.weight(1f).fillMaxWidth()
                             ) {
                                 val pageShellReferenceHeight = if (keepImeStableRouteMetrics) {
-                                    cockpitViewportReferenceHeight(maxHeight)
+                                    cockpitViewportReferenceHeight(maxHeight, effectiveImeBottomInset)
                                 } else {
                                     maxHeight
                                 }
@@ -502,7 +529,12 @@ fun CockpitRoot(viewModel: CockpitViewModel) {
                                             CockpitPageViewport(
                                                 modifier = Modifier.weight(1f).fillMaxWidth(),
                                                 widthMetricsOverrideDp = pageShellMetrics.widthDp,
-                                                preserveLayoutMetricsDuringIme = keepImeStableRouteMetrics
+                                                preserveLayoutMetricsDuringIme = keepImeStableRouteMetrics,
+                                                imeBottomInsetOverride = if (keepImeStableRouteMetrics) {
+                                                    effectiveImeBottomInset
+                                                } else {
+                                                    null
+                                                }
                                             ) {
                                                 CockpitAnimatedContent(
                                                     targetState = currentRoute,
@@ -717,6 +749,7 @@ fun CockpitRoot(viewModel: CockpitViewModel) {
                                     onUpdateFavorite = { id, n, p -> viewModel.updatePhoneFavorite(id, n, p) },
                                     onDeleteFavorite = { viewModel.deletePhoneFavorite(it) },
                                     onRefreshPhoneData = { viewModel.refreshPhoneData() },
+                                    modifier = Modifier.fillMaxSize()
                                 )
 
                                 CockpitRoute.SETTINGS -> SettingsScreen(

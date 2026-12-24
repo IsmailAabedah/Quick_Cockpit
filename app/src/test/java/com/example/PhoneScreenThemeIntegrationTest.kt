@@ -222,13 +222,13 @@ class PhoneScreenThemeIntegrationTest {
             composeTestRule.onNodeWithTag("phone_tab_contacts").performClick()
             composeTestRule.waitForIdle()
 
-            composeTestRule.onNodeWithTag("phone_contacts_search").performClick()
-            val themeSearchEditor = composeTestRule.onNodeWithTag("phone_contacts_search_editor")
+            composeTestRule.onNodeWithTag("phone_search_editor").performClick()
+            val themeSearchEditor = composeTestRule.onNodeWithTag("phone_search_editor")
             themeSearchEditor.assertIsDisplayed()
             themeSearchEditor.performTextInput("Theme")
             themeSearchEditor.assertTextContains("Theme")
             themeSearchEditor.performTextClearance()
-            composeTestRule.onNodeWithTag("phone_search_dialog_close").performClick()
+            composeTestRule.onNodeWithTag("phone_search_close").performClick()
             composeTestRule.waitForIdle()
         }
     }
@@ -448,7 +448,7 @@ class PhoneScreenThemeIntegrationTest {
                         "phone_key_3_0",
                         "phone_dial_button",
                         "phone_redial_button",
-                        "phone_contacts_search",
+                        "phone_search_editor",
                         "phone_search_field_frame"
                     )
                     val measuredBounds = measuredTags.joinToString("; ") { measuredTag ->
@@ -566,7 +566,7 @@ class PhoneScreenThemeIntegrationTest {
 
                     val tabsBounds = composeTestRule.onNodeWithTag("phone_library_tabs_row")
                         .fetchSemanticsNode().boundsInRoot
-                    val searchBounds = composeTestRule.onNodeWithTag("phone_contacts_search")
+                    val searchBounds = composeTestRule.onNodeWithTag("phone_search_editor")
                         .fetchSemanticsNode().boundsInRoot
                     val searchFrameBounds = unclippedBounds("phone_search_field_frame")
                     val stockSearchFrameHeightPx = with(composeTestRule.density) { 56.dp.toPx() }
@@ -592,7 +592,8 @@ class PhoneScreenThemeIntegrationTest {
                         searchFrameBounds.top - tabsBounds.bottom >= 5f
                     )
                     assertTrue(
-                        "The editable semantics node must remain inside the visual frame",
+                        "The single editor must align inside its reserved inline slot; " +
+                            "frame=$searchFrameBounds editor=$searchBounds",
                         searchBounds.left >= searchFrameBounds.left - 1f &&
                             searchBounds.right <= searchFrameBounds.right + 1f &&
                             searchBounds.top >= searchFrameBounds.top - 1f &&
@@ -723,7 +724,7 @@ class PhoneScreenThemeIntegrationTest {
                         "phone_tab_favorites"
                     ).forEach { assertInside(it, libraryPanelBounds) }
                     assertInside("phone_search_field_frame", libraryPanelBounds)
-                    assertInside("phone_contacts_search", libraryPanelBounds)
+                    assertInside("phone_search_editor", libraryPanelBounds)
                     listOf(
                         "phone_bt_settings",
                         "phone_link_button"

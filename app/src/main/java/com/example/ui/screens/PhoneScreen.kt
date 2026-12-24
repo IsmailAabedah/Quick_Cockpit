@@ -31,7 +31,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.absoluteOffset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -1131,7 +1131,7 @@ fun PhoneScreen(
                     )
 
                     Surface(
-                        modifier = Modifier.offset(x = panelLeft, y = panelTop)
+                        modifier = Modifier.absoluteOffset(x = panelLeft, y = panelTop)
                             .width(panelWidth)
                             .height(panelHeight)
                             .border(
@@ -1212,7 +1212,7 @@ fun PhoneScreen(
                     onValueChange = { value ->
                         if (contactsTabSelected) contactsQuery = value else historyQuery = value
                     },
-                    modifier = Modifier.offset(x = fieldX, y = fieldY)
+                    modifier = Modifier.absoluteOffset(x = fieldX, y = fieldY)
                         .width(fieldWidth)
                         .height(searchFieldHeight)
                         .focusRequester(focusRequester)

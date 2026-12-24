@@ -152,6 +152,7 @@ fun SettingsScreen(
     var selectedCategory by remember { mutableIntStateOf(0) }
     var searchQuery by rememberSaveable { mutableStateOf("") }
     var showBackupManager by remember { mutableStateOf(false) }
+    var pendingSystemConfirmation by remember { mutableStateOf<SettingsSystemConfirmation?>(null) }
     val usesDirectBackupBrowser = Build.VERSION.SDK_INT <= 28
     val metrics = LocalCockpitMetrics.current
     val tokens = LocalCockpitDesignTokens.current
@@ -710,9 +711,12 @@ fun SettingsScreen(
                             settings = settings,
                             strings = strings,
                             onUpdateSettings = onUpdateSettings,
-                            onClearTrips = onClearTrips,
-                            onClearAlerts = onClearAlerts,
-                            onResetSettings = onResetSettings,
+                            onRequestSystemConfirmation = { requested ->
+                                // Ignore repeated/overlapping taps while one confirmation is already open.
+                                if (pendingSystemConfirmation == null) {
+                                    pendingSystemConfirmation = requested
+                                }
+                            },
                             onEmergencyExit = onEmergencyExit,
                             onOpenBackupManager = {
                                 onRefreshCentralBackupStatus()
@@ -727,6 +731,23 @@ fun SettingsScreen(
             }
         }
     }
+
+    // One stable modal owner, outside the category AnimatedContent and its outgoing/incoming children.
+    SettingsSystemConfirmationDialog(
+        confirmation = pendingSystemConfirmation,
+        settings = settings,
+        strings = strings,
+        onDismiss = { pendingSystemConfirmation = null },
+        onConfirm = { confirmation ->
+            pendingSystemConfirmation = null
+            when (confirmation) {
+                SettingsSystemConfirmation.RESET_SETTINGS -> onResetSettings()
+                SettingsSystemConfirmation.CLEAR_TRIP_HISTORY -> onClearTrips()
+                SettingsSystemConfirmation.CLEAR_ALERT_ARCHIVE -> onClearAlerts()
+            }
+        }
+    )
+
     if (showBackupManager) {
         BackupManagerDialog(
             settings = settings,

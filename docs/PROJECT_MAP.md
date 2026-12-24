@@ -119,8 +119,8 @@ The current `MainActivity.CockpitRoot` route switch composes these screens:
 
 ### Settings confirmation actions
 
-- The Data Cleanup & Reset section has three independent confirmations: reset settings, clear trip history, and clear archived alerts. Keep their action buttons in the shared `SettingsConfirmationActions` row with an explicit 12dp gap; do not rely on the compact default spacing between separate `AlertDialog` slots for the filled and outlined button surfaces.
-- Preserve the Arabic RTL action order, reset-critical color, localized labels and existing callbacks. Regression coverage in `SettingsRedesignTest` measures the rendered gap for all three dialogs and verifies the existing cancel paths still dismiss without applying the operation.
+- Reset settings, clear trip history and clear archived alerts submit a typed `SettingsSystemConfirmation` request from `VehicleSystemSection` to the `SettingsScreen` root. One `SettingsSystemConfirmationDialog` is hosted outside the category-level `CockpitAnimatedContent`; never put these modal windows or their state back inside animated category content.
+- Keep the filled Confirm and outlined Cancel controls in the shared `SettingsConfirmationActions` row with an explicit 12dp gap. Preserve Arabic RTL order, reset-critical color, localized labels and the original operation callbacks. Regression coverage asserts exactly one active confirmation dialog and only the requested title for all three operations, measures the rendered button gap and verifies Cancel dismisses without applying the operation.
 
 The dashboard route is further divided in `DashboardScreen.kt`; it selects one of six dashboard layout presets and delegates the active home composition to `PremiumHomeDashboard`. The six presets are preferences, not six design themes.
 ### Speed tile and circular gauge layout

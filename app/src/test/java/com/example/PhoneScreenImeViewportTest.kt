@@ -34,6 +34,7 @@ import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performImeAction
 import androidx.compose.ui.unit.dp
 import com.example.media.PhoneDataStatus
 import com.example.media.PhoneProbeSummary
@@ -75,7 +76,7 @@ class PhoneScreenImeViewportTest {
     }
 
     @Test
-    fun contactsAndHistorySearchUseModalEditorWithoutCompressingLibraryActions() {
+    fun contactsAndHistoryShareOneMovingEditorAndKeepLibraryActionsFixedAcrossIme() {
         val settings = fixtureSettings()
         var imeVisible by mutableStateOf(false)
         var hidePlatformKeyboard by mutableStateOf<(() -> Unit)?>(null)
@@ -109,7 +110,9 @@ class PhoneScreenImeViewportTest {
         val initialFavoritesTab = unclippedBounds("phone_tab_favorites")
         val initialRefresh = unclippedBounds("phone_refresh_data")
         val initialSearchFrame = unclippedBounds("phone_search_field_frame")
-        val initialSearchTrigger = unclippedBounds("phone_contacts_search")
+        val initialSearchEditor = unclippedBounds("phone_search_editor")
+        val editorSemanticsId = composeTestRule.onNodeWithTag("phone_search_editor")
+            .fetchSemanticsNode().id
 
         assertTrue(
             "The fixture begins in regular two-panel Phone layout",
@@ -124,38 +127,55 @@ class PhoneScreenImeViewportTest {
             initialFavoritesTab,
             initialRefresh
         )
-        assertSearchTriggerGeometry(initialLibrary, initialTabs, initialSearchFrame, initialSearchTrigger)
+        assertInlineSearchEditorGeometry(initialLibrary, initialTabs, initialSearchFrame, initialSearchEditor)
+        assertEquals(
+            "Exactly one search TextField exists before opening",
+            1,
+            composeTestRule.onAllNodesWithTag("phone_search_editor").fetchSemanticsNodes().size
+        )
 
-        composeTestRule.onNodeWithTag("phone_contacts_search").assertIsDisplayed().performClick()
-        val contactsEditor = composeTestRule.onNodeWithTag("phone_contacts_search_editor")
-        contactsEditor.assertIsDisplayed()
-        contactsEditor.assertIsFocused()
-        composeTestRule.onNodeWithTag("phone_search_dialog").assertIsDisplayed()
-        composeTestRule.onNodeWithTag("cockpit_modal_scrim").assertIsDisplayed()
-        contactsEditor.performTextInput("Amir")
-        assertEditableText("phone_contacts_search_editor", "Amir")
+        val editor = composeTestRule.onNodeWithTag("phone_search_editor")
+        editor.assertIsDisplayed().performClick()
+        composeTestRule.waitForIdle()
+        editor.assertIsDisplayed()
+        editor.assertIsFocused()
+        composeTestRule.onNodeWithTag("phone_search_panel").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("phone_search_scrim").assertIsDisplayed()
+        assertEquals(
+            "Opening search must not create a second editable field",
+            1,
+            composeTestRule.onAllNodesWithTag("phone_search_editor").fetchSemanticsNodes().size
+        )
+        assertEquals(
+            "The same Compose TextField node remains mounted while it moves",
+            editorSemanticsId,
+            editor.fetchSemanticsNode().id
+        )
+
+        editor.performTextInput("Amir")
+        assertEditableText("phone_search_editor", "Amir")
         composeTestRule.runOnIdle { hidePlatformKeyboard?.invoke() }
         composeTestRule.waitForIdle()
 
-        // Opening search is a modal operation, not a layout mode: the library row stays put.
+        // Opening search is an overlay state, not a page-layout mode: all library actions stay put.
         assertSameBounds("Library tab row while search opens", initialTabs, unclippedBounds("phone_library_tabs_row"))
         assertSameBounds("Contacts action while search opens", initialContactsTab, unclippedBounds("phone_tab_contacts"))
         assertSameBounds("History action while search opens", initialHistoryTab, unclippedBounds("phone_tab_history"))
         assertSameBounds("Favorites action while search opens", initialFavoritesTab, unclippedBounds("phone_tab_favorites"))
         assertSameBounds("Refresh action while search opens", initialRefresh, unclippedBounds("phone_refresh_data"))
 
-        val modalHostBeforeIme = unclippedBounds("phone_test_modal_host_viewport")
-        val dialogBeforeIme = unclippedBounds("phone_search_dialog")
-        val editorBeforeIme = unclippedBounds("phone_contacts_search_editor")
-        assertModalEditorInsideHost(modalHostBeforeIme, dialogBeforeIme, editorBeforeIme)
+        val panelBeforeIme = unclippedBounds("phone_search_panel")
+        val editorBeforeIme = unclippedBounds("phone_search_editor")
+        val screenBeforeIme = unclippedBounds("phone_screen_viewport")
+        assertEditorInsidePanel(screenBeforeIme, panelBeforeIme, editorBeforeIme)
 
         composeTestRule.runOnIdle { imeVisible = true }
         composeTestRule.waitForIdle()
 
-        contactsEditor.assertIsDisplayed()
-        contactsEditor.assertIsFocused()
-        contactsEditor.performTextInput(" سراج")
-        assertEditableText("phone_contacts_search_editor", " سراجAmir")
+        editor.assertIsDisplayed()
+        editor.assertIsFocused()
+        editor.performTextInput(" سراج")
+        assertEditableText("phone_search_editor", " سراجAmir")
 
         val resizedViewport = bounds("phone_screen_viewport")
         val resizedRouteViewport = bounds("phone_test_route_viewport")
@@ -170,6 +190,9 @@ class PhoneScreenImeViewportTest {
         val resizedHistoryTab = unclippedBounds("phone_tab_history")
         val resizedFavoritesTab = unclippedBounds("phone_tab_favorites")
         val resizedRefresh = unclippedBounds("phone_refresh_data")
+        val resizedPanel = unclippedBounds("phone_search_panel")
+        val resizedEditor = unclippedBounds("phone_search_editor")
+        val resizedScreen = unclippedBounds("phone_screen_viewport")
 
         assertTrue("The Phone viewport contracts for the IME", initialViewport.height - resizedViewport.height > 100f)
         assertEquals("Route keeps its left edge", initialRouteViewport.left, resizedRouteViewport.left, 1f)
@@ -198,45 +221,61 @@ class PhoneScreenImeViewportTest {
         assertTrue("Dial pad stays inside the reduced Phone page", resizedDialpad.bottom <= resizedViewport.bottom + 1f)
         assertTrue("Library stays inside the reduced Phone page", resizedLibrary.bottom <= resizedViewport.bottom + 1f)
         assertLibraryButtonMargins(resizedLibrary, resizedContactsTab, resizedHistoryTab, resizedFavoritesTab, resizedRefresh)
+        assertEditorInsidePanel(resizedScreen, resizedPanel, resizedEditor)
+        assertEquals(
+            "The same search field stays mounted after IME contraction",
+            editorSemanticsId,
+            editor.fetchSemanticsNode().id
+        )
+        assertEquals(
+            "Exactly one search TextField exists while the IME is visible",
+            1,
+            composeTestRule.onAllNodesWithTag("phone_search_editor").fetchSemanticsNodes().size
+        )
+        assertTrue(
+            "Search no longer registers a second Activity-level modal scrim",
+            composeTestRule.onAllNodesWithTag("cockpit_modal_scrim").fetchSemanticsNodes().isEmpty()
+        )
 
-        val modalHostAfterIme = unclippedBounds("phone_test_modal_host_viewport")
-        val dialogAfterIme = unclippedBounds("phone_search_dialog")
-        val editorAfterIme = unclippedBounds("phone_contacts_search_editor")
-        assertTrue("The modal host reserves the IME area", modalHostBeforeIme.height - modalHostAfterIme.height > 100f)
-        assertModalEditorInsideHost(modalHostAfterIme, dialogAfterIme, editorAfterIme)
-        contactsEditor.assertIsFocused()
-        composeTestRule.onNodeWithTag("cockpit_modal_scrim").assertIsDisplayed()
-
-        composeTestRule.onNodeWithTag("phone_search_dialog_close").performClick()
+        composeTestRule.onNodeWithTag("phone_search_close").performClick()
         composeTestRule.waitForIdle()
         assertTrue(
-            "Closing the modal removes its scrim",
-            composeTestRule.onAllNodesWithTag("cockpit_modal_scrim").fetchSemanticsNodes().isEmpty()
+            "Closing search removes only the Phone overlay",
+            composeTestRule.onAllNodesWithTag("phone_search_panel").fetchSemanticsNodes().isEmpty() &&
+                composeTestRule.onAllNodesWithTag("phone_search_scrim").fetchSemanticsNodes().isEmpty()
         )
         composeTestRule.runOnIdle { imeVisible = false }
         composeTestRule.waitForIdle()
+        val returnedEditor = unclippedBounds("phone_search_editor")
+        assertSameBounds("The same field returns to its original inline slot", initialSearchEditor, returnedEditor)
+        assertEquals("The query remains visible after closing", " سراجAmir", editor.fetchSemanticsNode()
+            .config[SemanticsProperties.EditableText].text)
 
         composeTestRule.onNodeWithTag("phone_tab_history").performClick()
-        composeTestRule.onNodeWithTag("phone_history_search").performClick()
-        val historyEditor = composeTestRule.onNodeWithTag("phone_history_search_editor")
-        historyEditor.assertIsDisplayed()
-        historyEditor.assertIsFocused()
-        historyEditor.performTextInput("Call")
-        assertEditableText("phone_history_search_editor", "Call")
-        composeTestRule.onNodeWithTag("phone_search_dialog_close").performClick()
+        editor.performClick()
         composeTestRule.waitForIdle()
+        editor.assertIsDisplayed()
+        editor.assertIsFocused()
+        editor.performTextInput("Call")
+        assertEditableText("phone_search_editor", "Call")
+        editor.performImeAction()
+        composeTestRule.waitForIdle()
+        assertTrue(
+            "IME Search returns the same field to its normal slot",
+            composeTestRule.onAllNodesWithTag("phone_search_panel").fetchSemanticsNodes().isEmpty()
+        )
 
         composeTestRule.onNodeWithTag("phone_tab_contacts").performClick()
-        composeTestRule.onNodeWithTag("phone_contacts_search").performClick()
-        val restoredContactsEditor = composeTestRule.onNodeWithTag("phone_contacts_search_editor")
-        restoredContactsEditor.assertIsDisplayed()
-        assertEditableText("phone_contacts_search_editor", " سراجAmir")
-        composeTestRule.onNodeWithTag("phone_search_dialog_close").performClick()
+        editor.performClick()
+        composeTestRule.waitForIdle()
+        editor.assertIsDisplayed()
+        assertEditableText("phone_search_editor", " سراجAmir")
+        composeTestRule.onNodeWithTag("phone_search_close").performClick()
         composeTestRule.waitForIdle()
     }
 
     @Test
-    fun liveVehicleAlertShrinksOnlyRouteWhilePhoneSearchModalStaysImeSafe() {
+    fun liveVehicleAlertShrinksOnlyRouteWhileSinglePhoneSearchEditorStaysInsideItsViewport() {
         val settings = fixtureSettings()
         var imeVisible by mutableStateOf(false)
         var alertVisible by mutableStateOf(false)
@@ -257,26 +296,28 @@ class PhoneScreenImeViewportTest {
         }
 
         composeTestRule.waitForIdle()
-        composeTestRule.onNodeWithTag("phone_contacts_search").performClick()
-        val editor = composeTestRule.onNodeWithTag("phone_contacts_search_editor")
-        editor.assertIsDisplayed()
+        val editor = composeTestRule.onNodeWithTag("phone_search_editor")
+        editor.assertIsDisplayed().performClick()
+        composeTestRule.waitForIdle()
         editor.assertIsFocused()
-        composeTestRule.onNodeWithTag("phone_search_dialog").assertIsDisplayed()
-        composeTestRule.onNodeWithTag("cockpit_modal_scrim").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("phone_search_panel").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("phone_search_scrim").assertIsDisplayed()
         editor.performTextInput("alert")
+        assertEditableText("phone_search_editor", "alert")
         composeTestRule.runOnIdle { hidePlatformKeyboard?.invoke() }
         composeTestRule.waitForIdle()
 
         composeTestRule.runOnIdle { imeVisible = true }
         composeTestRule.waitForIdle()
         editor.assertIsFocused()
-        assertEditableText("phone_contacts_search_editor", "alert")
+        assertEditableText("phone_search_editor", "alert")
 
         val routeBeforeAlert = bounds("phone_test_route_viewport")
+        val phoneBeforeAlert = unclippedBounds("phone_screen_viewport")
         val hostBeforeAlert = unclippedBounds("phone_test_modal_host_viewport")
-        val dialogBeforeAlert = unclippedBounds("phone_search_dialog")
-        val editorBeforeAlert = unclippedBounds("phone_contacts_search_editor")
-        assertModalEditorInsideHost(hostBeforeAlert, dialogBeforeAlert, editorBeforeAlert)
+        val panelBeforeAlert = unclippedBounds("phone_search_panel")
+        val editorBeforeAlert = unclippedBounds("phone_search_editor")
+        assertEditorInsidePanel(phoneBeforeAlert, panelBeforeAlert, editorBeforeAlert)
 
         composeTestRule.runOnIdle { alertVisible = true }
         composeTestRule.waitForIdle()
@@ -284,10 +325,13 @@ class PhoneScreenImeViewportTest {
         editor.assertIsDisplayed()
         editor.assertIsFocused()
         editor.performTextInput(" query")
-        assertEditableText("phone_contacts_search_editor", " queryalert")
+        assertEditableText("phone_search_editor", " queryalert")
 
         val alert = bounds("phone_test_vehicle_alert_banner")
         val route = bounds("phone_test_route_viewport")
+        val phoneAfterAlert = unclippedBounds("phone_screen_viewport")
+        val panelAfterAlert = unclippedBounds("phone_search_panel")
+        val editorAfterAlert = unclippedBounds("phone_search_editor")
         assertEquals("Alert is inserted at route-column top", routeBeforeAlert.top, alert.top, 1f)
         assertEquals("Alert keeps route left edge", routeBeforeAlert.left, route.left, 1f)
         assertEquals("Alert keeps route width", routeBeforeAlert.width, route.width, 1f)
@@ -296,14 +340,22 @@ class PhoneScreenImeViewportTest {
         assertEquals("Alert does not change route bottom", routeBeforeAlert.bottom, route.bottom, 1f)
         assertTrue("Alert reserves real route height", routeBeforeAlert.height - route.height >= 20f)
         assertTrue("Alert remains above route viewport", alert.bottom <= route.top + 1f)
-
-        val hostAfterAlert = unclippedBounds("phone_test_modal_host_viewport")
-        val dialogAfterAlert = unclippedBounds("phone_search_dialog")
-        val editorAfterAlert = unclippedBounds("phone_contacts_search_editor")
-        assertSameBounds("Activity modal host is independent of route alert", hostBeforeAlert, hostAfterAlert)
-        assertSameBounds("Modal dialog is independent of route alert", dialogBeforeAlert, dialogAfterAlert)
-        assertModalEditorInsideHost(hostAfterAlert, dialogAfterAlert, editorAfterAlert)
-        composeTestRule.onNodeWithTag("cockpit_modal_scrim").assertIsDisplayed()
+        assertTrue(
+            "The route-owned Phone viewport follows the alert below it",
+            phoneAfterAlert.top >= alert.bottom - 1f &&
+                phoneAfterAlert.bottom <= route.bottom + 1f &&
+                phoneAfterAlert.height < phoneBeforeAlert.height
+        )
+        assertEditorInsidePanel(phoneAfterAlert, panelAfterAlert, editorAfterAlert)
+        assertEquals(
+            "The Activity modal host remains independent of route-level alert insertion",
+            hostBeforeAlert,
+            unclippedBounds("phone_test_modal_host_viewport")
+        )
+        assertTrue(
+            "The route search uses its own scrim, not the Activity modal host",
+            composeTestRule.onAllNodesWithTag("cockpit_modal_scrim").fetchSemanticsNodes().isEmpty()
+        )
 
         val library = unclippedBounds("phone_library_panel")
         val contacts = unclippedBounds("phone_tab_contacts")
@@ -353,35 +405,35 @@ class PhoneScreenImeViewportTest {
         assertTrue("Contacts is inset from border; inset=$rightInset", rightInset >= minimumInsetPx)
     }
 
-    private fun assertSearchTriggerGeometry(library: Rect, tabs: Rect, frame: Rect, trigger: Rect) {
+    private fun assertInlineSearchEditorGeometry(library: Rect, tabs: Rect, frame: Rect, editor: Rect) {
         val minimumFrameHeightPx = with(composeTestRule.density) { (56.dp * 0.88f).toPx() - 1f }
-        assertTrue("Inline search trigger keeps full height; frame=$frame", frame.height >= minimumFrameHeightPx)
-        assertTrue("Search trigger stays below the fixed tab row; tabs=$tabs frame=$frame", frame.top >= tabs.bottom - 1f)
+        assertTrue("Inline search editor keeps full height; frame=$frame", frame.height >= minimumFrameHeightPx)
+        assertTrue("Search editor stays below the fixed tab row; tabs=$tabs frame=$frame", frame.top >= tabs.bottom - 1f)
         assertTrue(
             "Search frame remains inside the library card",
             frame.left >= library.left - 1f && frame.right <= library.right + 1f &&
                 frame.top >= library.top - 1f && frame.bottom <= library.bottom + 1f
         )
         assertTrue(
-            "Search action remains within its visual frame",
-            trigger.left >= frame.left - 1f && trigger.right <= frame.right + 1f &&
-                trigger.top >= frame.top - 1f && trigger.bottom <= frame.bottom + 1f
+            "Search editor remains within its visual frame",
+            editor.left >= frame.left - 1f && editor.right <= frame.right + 1f &&
+                editor.top >= frame.top - 1f && editor.bottom <= frame.bottom + 1f
         )
     }
 
-    private fun assertModalEditorInsideHost(host: Rect, dialog: Rect, editor: Rect) {
+    private fun assertEditorInsidePanel(screen: Rect, panel: Rect, editor: Rect) {
         val minimumEditorHeightPx = with(composeTestRule.density) { (56.dp * 0.88f).toPx() - 1f }
         assertTrue(
-            "Search dialog stays fully inside the IME-safe Activity host; host=$host dialog=$dialog",
-            dialog.left >= host.left - 1f && dialog.right <= host.right + 1f &&
-                dialog.top >= host.top - 1f && dialog.bottom <= host.bottom + 1f
+            "The Phone-owned search panel stays inside the current route viewport; screen=$screen panel=$panel",
+            panel.left >= screen.left - 1f && panel.right <= screen.right + 1f &&
+                panel.top >= screen.top - 1f && panel.bottom <= screen.bottom + 1f
         )
         assertTrue(
-            "The full editor stays inside the dialog; dialog=$dialog editor=$editor",
-            editor.left >= dialog.left - 1f && editor.right <= dialog.right + 1f &&
-                editor.top >= dialog.top - 1f && editor.bottom <= dialog.bottom + 1f
+            "The single focused editor stays fully inside its panel; panel=$panel editor=$editor",
+            editor.left >= panel.left - 1f && editor.right <= panel.right + 1f &&
+                editor.top >= panel.top - 1f && editor.bottom <= panel.bottom + 1f
         )
-        assertTrue("Modal editor retains full height; editor=$editor", editor.height >= minimumEditorHeightPx)
+        assertTrue("The editor retains its native 56dp height; editor=$editor", editor.height >= minimumEditorHeightPx)
     }
 
     private fun assertSameBounds(label: String, before: Rect, after: Rect) {
@@ -398,8 +450,8 @@ private fun PhoneScreenActivityFixture(
     imeVisible: Boolean,
     alertVisible: Boolean = false
 ) {
-    // Mirrors the Activity: the route lives in Scaffold, while the modal host stays
-    // at the Activity root and independently avoids the keyboard region.
+    // Mirrors the Activity parent chain. The shared modal host remains at the Activity root
+    // for other forms; Phone search is deliberately owned by the route viewport.
     val imeHeight = if (imeVisible) 150.dp else 0.dp
     val imeBottomInsetPx = with(LocalDensity.current) { imeHeight.roundToPx() }
     val modalHostState = remember { CockpitModalHostState() }

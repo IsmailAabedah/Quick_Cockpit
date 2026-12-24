@@ -1084,7 +1084,9 @@ fun PhoneScreen(
         val veryShortSearchViewport = maxHeight < 124.dp
         val shortSearchViewport = maxHeight < 180.dp
         val panelHorizontalPadding = when {
-            veryShortSearchViewport -> 8.dp
+            // With the header and vertical chrome removed, the opaque TextField must own
+            // the complete visible bounds; otherwise this inset leaves a pale band outside its outline.
+            veryShortSearchViewport -> 0.dp
             shortSearchViewport -> 12.dp
             else -> 16.dp
         }

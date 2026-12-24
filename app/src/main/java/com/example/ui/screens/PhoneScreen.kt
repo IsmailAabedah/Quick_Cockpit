@@ -74,6 +74,7 @@ import androidx.compose.material3.LocalMinimumInteractiveComponentSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -1149,7 +1150,9 @@ fun PhoneScreen(
                                     )
                                     .testTag("phone_search_panel"),
                                 shape = MaterialTheme.shapes.extraLarge,
-                                color = MaterialTheme.colorScheme.surface,
+                                // Keep the surrounding card distinct from the opaque field surface.
+                                // OutlinedTextField is transparent by default in Material 3.
+                                color = MaterialTheme.colorScheme.surfaceVariant,
                                 tonalElevation = 12.dp
                             ) {
                                 Box(Modifier.fillMaxSize()) {
@@ -1237,6 +1240,12 @@ fun PhoneScreen(
                             readOnly = !searchExpanded,
                             singleLine = true,
                             shape = MaterialTheme.shapes.small,
+                            colors = OutlinedTextFieldDefaults.colors(
+                                focusedContainerColor = MaterialTheme.colorScheme.surface,
+                                unfocusedContainerColor = MaterialTheme.colorScheme.surface,
+                                disabledContainerColor = MaterialTheme.colorScheme.surface,
+                                errorContainerColor = MaterialTheme.colorScheme.surface
+                            ),
                             textStyle = MaterialTheme.typography.bodyMedium.copy(
                                 color = MaterialTheme.colorScheme.onSurface,
                                 textDirection = TextDirection.Content

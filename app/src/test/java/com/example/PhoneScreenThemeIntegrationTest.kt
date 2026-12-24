@@ -439,12 +439,25 @@ class PhoneScreenThemeIntegrationTest {
                         "phone_key_3_0",
                         "phone_dial_button",
                         "phone_redial_button",
-                        "phone_contacts_search"
+                        "phone_contacts_search",
+                        "phone_search_field_frame"
                     )
                     val measuredBounds = measuredTags.joinToString("; ") { measuredTag ->
                         val bounds = composeTestRule.onNodeWithTag(measuredTag)
                             .fetchSemanticsNode().boundsInRoot
                         "$measuredTag=${bounds.left}..${bounds.right}, ${bounds.top}..${bounds.bottom}"
+                    }
+
+                    fun unclippedBounds(tag: String): androidx.compose.ui.geometry.Rect {
+                        val node = composeTestRule.onNodeWithTag(tag).fetchSemanticsNode()
+                        val position = node.positionInRoot
+                        val size = node.size
+                        return androidx.compose.ui.geometry.Rect(
+                            left = position.x,
+                            top = position.y,
+                            right = position.x + size.width.toFloat(),
+                            bottom = position.y + size.height.toFloat()
+                        )
                     }
 
                     fun assertInside(
@@ -543,6 +556,8 @@ class PhoneScreenThemeIntegrationTest {
                         .fetchSemanticsNode().boundsInRoot
                     val searchBounds = composeTestRule.onNodeWithTag("phone_contacts_search")
                         .fetchSemanticsNode().boundsInRoot
+                    val searchFrameBounds = unclippedBounds("phone_search_field_frame")
+                    val stockSearchFrameHeightPx = with(composeTestRule.density) { 56.dp.toPx() }
                     val searchPlaceholderBounds = composeTestRule.onNodeWithTag(
                         "phone_contacts_search_placeholder",
                         useUnmergedTree = true
@@ -555,17 +570,26 @@ class PhoneScreenThemeIntegrationTest {
                             searchPlaceholderBounds.right <= searchBounds.right + 1f
                     )
                     assertTrue(
-                        "The search field must have clear vertical separation from the tabs",
-                        searchBounds.top - tabsBounds.bottom >= 5f
+                        "The complete visual outline must retain the 56dp height after compact scaling; " +
+                            "frame=$searchFrameBounds density=${composeTestRule.density.density}",
+                        searchFrameBounds.height >= stockSearchFrameHeightPx * 0.88f - 1f &&
+                            searchFrameBounds.height <= stockSearchFrameHeightPx + 1f
                     )
                     assertTrue(
-                        "The search field must remain below Material's stock 56dp field height",
-                        searchBounds.height < 84f
+                        "The visual search frame must have clear vertical separation from the tabs",
+                        searchFrameBounds.top - tabsBounds.bottom >= 5f
                     )
                     assertTrue(
-                        "The search field must be inset from both edges of the library card",
-                        searchBounds.left - libraryPanelBounds.left >= 6f &&
-                            libraryPanelBounds.right - searchBounds.right >= 6f
+                        "The editable semantics node must remain inside the visual frame",
+                        searchBounds.left >= searchFrameBounds.left - 1f &&
+                            searchBounds.right <= searchFrameBounds.right + 1f &&
+                            searchBounds.top >= searchFrameBounds.top - 1f &&
+                            searchBounds.bottom <= searchFrameBounds.bottom + 1f
+                    )
+                    assertTrue(
+                        "The visual search frame must be inset from both edges of the library card",
+                        searchFrameBounds.left - libraryPanelBounds.left >= 6f &&
+                            libraryPanelBounds.right - searchFrameBounds.right >= 6f
                     )
 
                     val firstKey = composeTestRule.onNodeWithTag("phone_key_0_0")
@@ -686,6 +710,7 @@ class PhoneScreenThemeIntegrationTest {
                         "phone_tab_history",
                         "phone_tab_favorites"
                     ).forEach { assertInside(it, libraryPanelBounds) }
+                    assertInside("phone_search_field_frame", libraryPanelBounds)
                     assertInside("phone_contacts_search", libraryPanelBounds)
                     listOf(
                         "phone_bt_settings",

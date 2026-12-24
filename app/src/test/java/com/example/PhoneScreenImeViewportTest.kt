@@ -175,7 +175,7 @@ class PhoneScreenImeViewportTest {
         editor.assertIsDisplayed()
         editor.assertIsFocused()
         editor.performTextInput(" سراج")
-        assertEditableText("phone_search_editor", " سراجAmir")
+        assertEditableText("phone_search_editor", "Amir سراج")
 
         val resizedViewport = bounds("phone_screen_viewport")
         val resizedRouteViewport = bounds("phone_test_route_viewport")
@@ -248,7 +248,7 @@ class PhoneScreenImeViewportTest {
         composeTestRule.waitForIdle()
         val returnedEditor = unclippedBounds("phone_search_editor")
         assertSameBounds("The same field returns to its original inline slot", initialSearchEditor, returnedEditor)
-        assertEquals("The query remains visible after closing", " سراجAmir", editor.fetchSemanticsNode()
+        assertEquals("The query remains visible after closing", "Amir سراج", editor.fetchSemanticsNode()
             .config[SemanticsProperties.EditableText].text)
 
         composeTestRule.onNodeWithTag("phone_tab_history").performClick()
@@ -269,7 +269,7 @@ class PhoneScreenImeViewportTest {
         editor.performClick()
         composeTestRule.waitForIdle()
         editor.assertIsDisplayed()
-        assertEditableText("phone_search_editor", " سراجAmir")
+        assertEditableText("phone_search_editor", "Amir سراج")
         composeTestRule.onNodeWithTag("phone_search_close").performClick()
         composeTestRule.waitForIdle()
     }

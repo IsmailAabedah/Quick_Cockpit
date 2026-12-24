@@ -518,8 +518,8 @@ class PhoneScreenThemeIntegrationTest {
                             kotlin.math.abs(libraryTabsLeftInset - libraryTabsRightInset) <= 1.5f
                     )
                     assertTrue(
-                        "Both panels must use the same symmetric top/side inset",
-                        kotlin.math.abs(numberRowTopInset - libraryTabsTopInset) <= 1.5f
+                        "Library tab controls receive a deliberate additional inset beyond the dial panel baseline",
+                        libraryTabsTopInset >= numberRowTopInset + 3f
                     )
                     assertTrue(
                         "Refresh must be wider than its previous compact square but narrower than the equal-width tabs",

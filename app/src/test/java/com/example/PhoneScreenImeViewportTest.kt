@@ -64,7 +64,7 @@ class PhoneScreenImeViewportTest {
     val composeTestRule = createAndroidComposeRule<MainActivity>()
 
     @Test
-    fun contactsAndHistorySearchStayVisibleWhileImeReflowsThePhonePage() {
+    fun contactsAndHistorySearchDockAboveImeWithoutMovingLibraryActions() {
         val settings = fixtureSettings()
         var imeVisible by mutableStateOf(false)
         var hidePlatformKeyboard by mutableStateOf<(() -> Unit)?>(null)
@@ -94,9 +94,14 @@ class PhoneScreenImeViewportTest {
         val initialTopStrip = bounds("phone_test_top_status_strip")
         val initialNavRail = bounds("phone_test_nav_rail")
         val initialPhoneContent = unclippedBounds("phone_screen_content")
+        val initialToolbar = unclippedBounds("phone_toolbar_panel")
         val initialDialpad = unclippedBounds("phone_dialpad_panel", useUnmergedTree = true)
         val initialLibrary = unclippedBounds("phone_library_panel")
         val initialTabs = unclippedBounds("phone_library_tabs_row")
+        val initialContactsTab = unclippedBounds("phone_tab_contacts")
+        val initialHistoryTab = unclippedBounds("phone_tab_history")
+        val initialFavoritesTab = unclippedBounds("phone_tab_favorites")
+        val initialRefresh = unclippedBounds("phone_refresh_data")
         val initialSearchFrame = unclippedBounds("phone_search_field_frame")
         val initialSearchInput = unclippedBounds("phone_contacts_search")
         assertTrue(
@@ -112,6 +117,13 @@ class PhoneScreenImeViewportTest {
             input = initialSearchInput
         )
         assertSearchFrameInsideLibrary(initialLibrary, initialSearchFrame)
+        assertLibraryButtonMargins(
+            initialLibrary,
+            initialContactsTab,
+            initialHistoryTab,
+            initialFavoritesTab,
+            initialRefresh
+        )
 
         composeTestRule.runOnIdle { imeVisible = true }
         composeTestRule.waitForIdle()
@@ -136,6 +148,10 @@ class PhoneScreenImeViewportTest {
         val resizedDialpad = unclippedBounds("phone_dialpad_panel", useUnmergedTree = true)
         val resizedLibrary = unclippedBounds("phone_library_panel")
         val resizedTabs = unclippedBounds("phone_library_tabs_row")
+        val resizedContactsTab = unclippedBounds("phone_tab_contacts")
+        val resizedHistoryTab = unclippedBounds("phone_tab_history")
+        val resizedFavoritesTab = unclippedBounds("phone_tab_favorites")
+        val resizedRefresh = unclippedBounds("phone_refresh_data")
         val resizedSearchFrame = unclippedBounds("phone_search_field_frame")
         val resizedSearchInput = unclippedBounds("phone_contacts_search")
 
@@ -169,29 +185,17 @@ class PhoneScreenImeViewportTest {
         )
         assertEquals("Toolbar remains at the top of the Phone page", resizedPhoneContent.top, resizedToolbar.top, 1f)
         assertEquals("Toolbar preserves its route width", resizedViewport.width, resizedToolbar.width, 1f)
-        val ultraCompactAfterIme = resizedRouteViewport.height / composeTestRule.density.density < 220f
-        if (ultraCompactAfterIme) {
-            assertTrue("Ultra-compact Phone toolbar must yield its vertical slot", resizedToolbar.height <= 1f)
-            assertTrue("Ultra-compact dial pad stays composed but yields its width", resizedDialpad.width <= 1f)
-            assertTrue(
-                "Ultra-compact library takes the full route width",
-                resizedLibrary.left >= resizedViewport.left - 1f &&
-                    resizedLibrary.width >= resizedViewport.width - 1f
-            )
-        } else {
-            assertEquals(
-                "In the regular two-panel state, the dial pad remains at the RTL right edge",
-                resizedViewport.right,
-                resizedDialpad.right,
-                1f
-            )
-            assertEquals(
-                "In the regular two-panel state, the library remains at the RTL left edge",
-                resizedViewport.left,
-                resizedLibrary.left,
-                1f
-            )
-        }
+        assertSameBounds("Phone toolbar remains in place while the keyboard opens", initialToolbar, resizedToolbar)
+        assertSameBounds("Library tab row remains fixed while the keyboard opens", initialTabs, resizedTabs)
+        assertSameBounds("Contacts action remains fixed while the keyboard opens", initialContactsTab, resizedContactsTab)
+        assertSameBounds("History action remains fixed while the keyboard opens", initialHistoryTab, resizedHistoryTab)
+        assertSameBounds("Favorites action remains fixed while the keyboard opens", initialFavoritesTab, resizedFavoritesTab)
+        assertSameBounds("Refresh action remains fixed while the keyboard opens", initialRefresh, resizedRefresh)
+        assertEquals("Dial pad remains in its normal RTL column", initialDialpad.left, resizedDialpad.left, 1f)
+        assertEquals("Dial pad keeps its width while the keyboard opens", initialDialpad.width, resizedDialpad.width, 1f)
+        assertEquals("Library remains in its normal RTL column", initialLibrary.left, resizedLibrary.left, 1f)
+        assertEquals("Library keeps its width while the keyboard opens", initialLibrary.width, resizedLibrary.width, 1f)
+        assertEquals("Library top edge does not move with the tab actions", initialLibrary.top, resizedLibrary.top, 1f)
         assertTrue("Dial panel remains within the resized Phone page", resizedDialpad.bottom <= resizedViewport.bottom + 1f)
         assertTrue("Library panel remains within the resized Phone page", resizedLibrary.bottom <= resizedViewport.bottom + 1f)
         assertSearchFrameInsideLibrary(resizedLibrary, resizedSearchFrame)
@@ -200,6 +204,19 @@ class PhoneScreenImeViewportTest {
             tabs = resizedTabs,
             frame = resizedSearchFrame,
             input = resizedSearchInput
+        )
+        assertSearchDockedAtImeBottom(
+            route = resizedRouteViewport,
+            library = resizedLibrary,
+            tabs = resizedTabs,
+            frame = resizedSearchFrame
+        )
+        assertLibraryButtonMargins(
+            resizedLibrary,
+            resizedContactsTab,
+            resizedHistoryTab,
+            resizedFavoritesTab,
+            resizedRefresh
         )
 
         // Contacts and History share the same inline slot but retain separate queries.
@@ -297,16 +314,24 @@ class PhoneScreenImeViewportTest {
         assertTrue("Alert reserves height from the route column", routeBeforeAlert.height - route.height >= 20f)
         assertTrue("Alert remains above route viewport", alert.bottom <= route.top + 1f)
 
-        // Below 220dp the same Phone tree yields the toolbar and dial-pad slots
-        // so the existing library/editor hierarchy can occupy the route.
+        // IME-only contraction must not switch to the toolbar-free compact mode:
+        // the action row stays in its normal column while only the search field docks.
         val toolbarBounds = unclippedBounds("phone_toolbar_panel")
         val dialPanelBounds = unclippedBounds("phone_dialpad_panel", useUnmergedTree = true)
         val libraryPanelBounds = unclippedBounds("phone_library_panel")
-        assertTrue("Ultra-compact Phone toolbar must yield its vertical slot", toolbarBounds.height <= 1f)
-        assertTrue("Ultra-compact dial pad stays composed but yields its width", dialPanelBounds.width <= 1f)
-        assertTrue(
-            "Ultra-compact library panel takes the full route width",
-            libraryPanelBounds.width >= route.width - 1f
+        val contactsTabBounds = unclippedBounds("phone_tab_contacts")
+        val historyTabBounds = unclippedBounds("phone_tab_history")
+        val favoritesTabBounds = unclippedBounds("phone_tab_favorites")
+        val refreshBounds = unclippedBounds("phone_refresh_data")
+        assertTrue("Phone toolbar remains visible while the keyboard is open", toolbarBounds.height > 1f)
+        assertTrue("Dial pad retains its normal two-panel width while the keyboard is open", dialPanelBounds.width > 1f)
+        assertTrue("Library retains its normal RTL column instead of replacing the toolbar", libraryPanelBounds.width < route.width - 1f)
+        assertLibraryButtonMargins(
+            libraryPanelBounds,
+            contactsTabBounds,
+            historyTabBounds,
+            favoritesTabBounds,
+            refreshBounds
         )
         assertSearchFrameInsideLibrary(libraryPanelBounds, contactSearchFrame)
         assertSearchFrameGeometry(
@@ -314,6 +339,12 @@ class PhoneScreenImeViewportTest {
             tabs = tabs,
             frame = contactSearchFrame,
             input = contactSearchInput
+        )
+        assertSearchDockedAtImeBottom(
+            route = route,
+            library = libraryPanelBounds,
+            tabs = tabs,
+            frame = contactSearchFrame
         )
 
         composeTestRule.onNodeWithTag("phone_tab_history").performClick()
@@ -341,6 +372,12 @@ class PhoneScreenImeViewportTest {
             frame = historyFrameBounds,
             input = historyInputBounds
         )
+        assertSearchDockedAtImeBottom(
+            route = route,
+            library = libraryPanelBounds,
+            tabs = tabs,
+            frame = historyFrameBounds
+        )
     }
 
     private fun fixtureSettings() = LauncherSettings(
@@ -362,6 +399,50 @@ class PhoneScreenImeViewportTest {
             top = position.y,
             right = position.x + size.width.toFloat(),
             bottom = position.y + size.height.toFloat()
+        )
+    }
+
+    private fun assertLibraryButtonMargins(
+        library: Rect,
+        contacts: Rect,
+        history: Rect,
+        favorites: Rect,
+        refresh: Rect
+    ) {
+        val minimumInsetPx = with(composeTestRule.density) { (4.dp * 0.88f).toPx() - 1f }
+        val leftInset = refresh.left - library.left
+        val rightInset = library.right - contacts.right
+        val topInset = minOf(contacts.top, history.top, favorites.top, refresh.top) - library.top
+        assertTrue(
+            "All four library actions must keep a deliberate top margin from the card border; inset=$topInset",
+            topInset >= minimumInsetPx
+        )
+        assertTrue(
+            "The leftmost Refresh action must not touch the library border; inset=$leftInset",
+            leftInset >= minimumInsetPx
+        )
+        assertTrue(
+            "The rightmost Contacts action must not touch the library border; inset=$rightInset",
+            rightInset >= minimumInsetPx
+        )
+    }
+
+    private fun assertSearchDockedAtImeBottom(
+        route: Rect,
+        library: Rect,
+        tabs: Rect,
+        frame: Rect
+    ) {
+        val bottomInset = library.bottom - frame.bottom
+        val minInsetPx = with(composeTestRule.density) { (3.dp * 0.88f).toPx() - 1f }
+        val maxInsetPx = with(composeTestRule.density) { 24.dp.toPx() }
+        assertTrue(
+            "The search frame must keep a visible bottom margin inside the library card; inset=$bottomInset",
+            bottomInset >= minInsetPx && bottomInset <= maxInsetPx
+        )
+        assertTrue(
+            "The complete search frame must remain above the keyboard and below the fixed tabs",
+            frame.bottom <= route.bottom + 1f && frame.top - tabs.bottom >= 5f
         )
     }
 
@@ -427,9 +508,8 @@ private fun PhoneScreenActivityFixture(
     imeVisible: Boolean,
     alertVisible: Boolean = false
 ) {
-    // Mirrors CockpitRoot's layout ownership with a deterministic keyboard inset:
-    // Scaffold -> root metrics -> top strip -> page shell/nav rail -> alert sibling ->
-    // route viewport -> PhoneScreen. Insets passed to WindowInsets are physical pixels.
+    // Mirrors CockpitRoot with a deterministic root resize and a missing reported IME inset.
+    // The route's real constraints shrink while its responsive metrics use the pre-IME height.
     val imeHeight = if (imeVisible) 150.dp else 0.dp
     val imeBottomInsetPx = with(LocalDensity.current) { imeHeight.roundToPx() }
     Scaffold(
@@ -513,9 +593,10 @@ private fun PhoneScreenActivityFixture(
                                         modifier = Modifier.weight(1f).fillMaxWidth()
                                             .testTag("phone_test_route_viewport"),
                                         widthMetricsOverrideDp = pageShellMetrics.widthDp,
-                                        preserveLayoutMetricsDuringIme = false
+                                        preserveLayoutMetricsDuringIme = true,
+                                        imeBottomInsetOverride = effectiveImeBottomInset
                                     ) {
-                                        PhoneScreenFixture(settings)
+                                        PhoneScreenFixture(settings, imeVisible)
                                     }
                                 }
                             }
@@ -528,7 +609,7 @@ private fun PhoneScreenActivityFixture(
 }
 
 @Composable
-private fun PhoneScreenFixture(settings: LauncherSettings) {
+private fun PhoneScreenFixture(settings: LauncherSettings, imeVisible: Boolean) {
     PhoneScreen(
         probeSummary = PhoneProbeSummary(
             phoneConnected = false,
@@ -551,6 +632,7 @@ private fun PhoneScreenFixture(settings: LauncherSettings) {
         onUpdateFavorite = { _, _, _ -> },
         onDeleteFavorite = {},
         onRefreshPhoneData = {},
+        imeVisible = imeVisible,
         modifier = Modifier.fillMaxSize()
     )
 }

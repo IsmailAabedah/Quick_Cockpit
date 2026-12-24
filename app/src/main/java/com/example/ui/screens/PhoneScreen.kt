@@ -130,6 +130,7 @@ fun PhoneScreen(
     onUpdateFavorite: (Long, String, String) -> Unit,
     onDeleteFavorite: (Long) -> Unit,
     onRefreshPhoneData: () -> Unit,
+    imeVisible: Boolean = false,
     modifier: Modifier = Modifier
 ) {
     val arabic = settings.language == AppLanguage.AR
@@ -193,7 +194,9 @@ fun PhoneScreen(
     val pageHeightDp = LocalCockpitMetrics.current.heightDp
     val compactViewport = pageHeightDp < 340f
     val alertReducedViewport = pageHeightDp < 320f
-    val ultraCompactViewport = pageHeightDp < 220f
+    // Do not collapse the toolbar or widen the library when the keyboard opens:
+    // that moves the tab actions. The IME gets its space from the library results area.
+    val ultraCompactViewport = pageHeightDp < 220f && !imeVisible
     val panelPadding = when {
         ultraCompactViewport -> 0.dp
         alertReducedViewport -> 2.dp
@@ -230,9 +233,9 @@ fun PhoneScreen(
             .testTag("phone_screen_viewport"),
         contentAlignment = Alignment.TopStart
     ) {
-        // Phone's route viewport is intentionally measured at its real remaining
-        // height. CockpitPageViewport supplies a compact density from those constraints,
-        // so the complete page can reflow without shifting its top or clipping the search.
+        // The route keeps its real, reduced constraints, while CockpitPageViewport uses
+        // the pre-IME reference density so the toolbar and tab actions do not jump.
+        // Weighted results shrink; the active search frame docks above the keyboard.
         Column(
             Modifier.fillMaxSize()
                 .testTag("phone_screen_content")
@@ -678,12 +681,21 @@ fun PhoneScreen(
             ) {
                 val tabHeight = if (alertReducedViewport) 30.dp else 34.dp
                 val refreshWidth = if (alertReducedViewport) 38.dp else if (compactViewport) 40.dp else 42.dp
-                Column(
-                    Modifier.fillMaxSize(),
-                    verticalArrangement = Arrangement.spacedBy(libraryPanelGap)
+                BoxWithConstraints(
+                    Modifier.fillMaxSize().testTag("phone_library_content")
                 ) {
+                    val hasSearchField = tab != PhoneLibraryTab.FAVORITES
+                    val imeFieldGap = if (imeVisible) 4.dp else libraryPanelGap
+                    val tabRowSlotHeight = tabHeight + 8.dp
+                    val resultsTopPadding = tabRowSlotHeight + imeFieldGap +
+                        if (hasSearchField && !imeVisible) searchFieldHeight + imeFieldGap else 0.dp
+                    val resultsBottomPadding = if (hasSearchField && imeVisible) {
+                        searchFieldHeight + imeFieldGap
+                    } else 0.dp
+
                     Row(
-                        Modifier.fillMaxWidth()
+                        Modifier.align(Alignment.TopCenter).fillMaxWidth()
+                            .padding(horizontal = 4.dp, vertical = 4.dp)
                             .testTag("phone_library_tabs_row"),
                         horizontalArrangement = Arrangement.spacedBy(5.dp),
                         verticalAlignment = Alignment.CenterVertically
@@ -727,54 +739,9 @@ fun PhoneScreen(
                             )
                         }
                     }
-                    if (tab != PhoneLibraryTab.FAVORITES) {
-                        // Keep one stable, inline editor under the tabs. The outer Box
-                        // owns the complete visual frame; the inner TextField keeps the
-                        // focus/IME semantics and independent Contacts/History query state.
-                        val activeQuery = if (tab == PhoneLibraryTab.CONTACTS) contactsQuery else historyQuery
-                        Box(
-                            modifier = Modifier.fillMaxWidth()
-                                .padding(horizontal = 5.dp)
-                                .height(searchFieldHeight)
-                                .testTag("phone_search_field_frame")
-                        ) {
-                            OutlinedTextField(
-                                value = activeQuery,
-                                onValueChange = { value ->
-                                    if (tab == PhoneLibraryTab.CONTACTS) contactsQuery = value else historyQuery = value
-                                },
-                                modifier = Modifier.fillMaxSize().testTag(
-                                    if (tab == PhoneLibraryTab.CONTACTS) "phone_contacts_search" else "phone_history_search"
-                                ),
-                                singleLine = true,
-                                shape = MaterialTheme.shapes.small,
-                                textStyle = MaterialTheme.typography.bodySmall,
-                                leadingIcon = { Icon(Icons.Filled.Search, null, Modifier.size(17.dp)) },
-                                placeholder = {
-                                    Text(
-                                        if (tab == PhoneLibraryTab.CONTACTS) {
-                                            tr("بحث بالاسم أو الرقم", "Search name or number", "جست‌وجو با نام یا شماره")
-                                        } else {
-                                            tr("بحث في سجل المكالمات", "Search call history", "جست‌وجو در سابقه تماس")
-                                        },
-                                        modifier = Modifier.testTag(
-                                            if (tab == PhoneLibraryTab.CONTACTS) {
-                                                "phone_contacts_search_placeholder"
-                                            } else {
-                                                "phone_history_search_placeholder"
-                                            }
-                                        ),
-                                        style = MaterialTheme.typography.bodySmall,
-                                        maxLines = 1,
-                                        softWrap = false
-                                    )
-                                }
-                            )
-                        }
-                    }
-
                     Box(
-                        Modifier.weight(1f).fillMaxWidth()
+                        Modifier.fillMaxSize()
+                            .padding(top = resultsTopPadding, bottom = resultsBottomPadding)
                             .testTag("phone_library_results_viewport")
                     ) {
                         when {
@@ -990,6 +957,57 @@ fun PhoneScreen(
                                     }
                                 }
                             }
+                        }
+                    }
+                    if (hasSearchField) {
+                        // Keep one editor and one parent chain; only its alignment changes.
+                        // Normal state: directly below tabs. IME state: dock to the resized
+                        // library bottom so it stays fully above the keyboard.
+                        val activeQuery = if (tab == PhoneLibraryTab.CONTACTS) contactsQuery else historyQuery
+                        Box(
+                            modifier = Modifier
+                                .align(if (imeVisible) Alignment.BottomCenter else Alignment.TopCenter)
+                                .fillMaxWidth()
+                                .padding(horizontal = 5.dp)
+                                .then(
+                                    if (imeVisible) Modifier.padding(bottom = imeFieldGap)
+                                    else Modifier.padding(top = tabRowSlotHeight + imeFieldGap)
+                                )
+                                .height(searchFieldHeight)
+                                .testTag("phone_search_field_frame")
+                        ) {
+                            OutlinedTextField(
+                                value = activeQuery,
+                                onValueChange = { value ->
+                                    if (tab == PhoneLibraryTab.CONTACTS) contactsQuery = value else historyQuery = value
+                                },
+                                modifier = Modifier.fillMaxSize().testTag(
+                                    if (tab == PhoneLibraryTab.CONTACTS) "phone_contacts_search" else "phone_history_search"
+                                ),
+                                singleLine = true,
+                                shape = MaterialTheme.shapes.small,
+                                textStyle = MaterialTheme.typography.bodySmall,
+                                leadingIcon = { Icon(Icons.Filled.Search, null, Modifier.size(17.dp)) },
+                                placeholder = {
+                                    Text(
+                                        if (tab == PhoneLibraryTab.CONTACTS) {
+                                            tr("بحث بالاسم أو الرقم", "Search name or number", "جست‌وجو با نام یا شماره")
+                                        } else {
+                                            tr("بحث في سجل المكالمات", "Search call history", "جست‌وجو در سابقه تماس")
+                                        },
+                                        modifier = Modifier.testTag(
+                                            if (tab == PhoneLibraryTab.CONTACTS) {
+                                                "phone_contacts_search_placeholder"
+                                            } else {
+                                                "phone_history_search_placeholder"
+                                            }
+                                        ),
+                                        style = MaterialTheme.typography.bodySmall,
+                                        maxLines = 1,
+                                        softWrap = false
+                                    )
+                                }
+                            )
                         }
                     }
                 }

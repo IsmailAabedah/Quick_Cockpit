@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -23,6 +24,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.testTag
@@ -40,6 +42,7 @@ import com.example.media.PhoneDataStatus
 import com.example.media.PhoneProbeSummary
 import com.example.model.AppLanguage
 import com.example.model.BluetoothConnectionStatus
+import com.example.model.DayNightMode
 import com.example.model.LauncherSettings
 import com.example.model.ThemePalette
 import com.example.ui.components.CockpitModalHostState
@@ -51,6 +54,8 @@ import com.example.ui.components.LocalCockpitModalHost
 import com.example.ui.components.cockpitViewportReferenceHeight
 import com.example.ui.components.resolveEffectiveImeBottomInsetDp
 import com.example.ui.screens.PhoneScreen
+import com.example.ui.screens.PhoneSearchSurfacePalette
+import com.example.ui.screens.phoneSearchSurfacePalette
 import com.example.ui.theme.QuickCockpitTheme
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -73,6 +78,50 @@ class PhoneScreenImeViewportTest {
             .config[SemanticsProperties.EditableText]
             .text
         assertEquals("Editable text for '$fieldTag' must preserve the exact input", expected, actual)
+    }
+
+    @Test
+    fun searchFieldAndFloatingPanelUseDistinctThemeSurfacesAcrossAllPalettes() {
+        val palettes = listOf(
+            ThemePalette.MIDNIGHT_LUXURY,
+            ThemePalette.OBSIDIAN_SPORT,
+            ThemePalette.CHAMPAGNE_TITANIUM,
+            ThemePalette.DAYLIGHT_SILVER
+        )
+
+        palettes.forEach { palette ->
+            val settings = LauncherSettings(
+                language = AppLanguage.AR,
+                palette = palette,
+                dayNightMode = DayNightMode.DAY
+            )
+            var resolvedPalette by mutableStateOf<PhoneSearchSurfacePalette?>(null)
+            var expectedFieldSurface by mutableStateOf<Color?>(null)
+            var expectedPanelSurface by mutableStateOf<Color?>(null)
+
+            composeTestRule.activity.setContent {
+                QuickCockpitTheme(settings = settings) {
+                    val searchSurfaces = phoneSearchSurfacePalette()
+                    val fieldSurface = MaterialTheme.colorScheme.surface
+                    val panelSurface = MaterialTheme.colorScheme.surfaceVariant
+                    SideEffect {
+                        resolvedPalette = searchSurfaces
+                        expectedFieldSurface = fieldSurface
+                        expectedPanelSurface = panelSurface
+                    }
+                    PhoneScreenActivityFixture(settings = settings, imeVisible = false)
+                }
+            }
+
+            composeTestRule.waitForIdle()
+            val surfaces = requireNotNull(resolvedPalette)
+            assertEquals("Field fill must use surface for $palette", expectedFieldSurface, surfaces.field)
+            assertEquals("The outer floating panel must use surfaceVariant for $palette", expectedPanelSurface, surfaces.panel)
+            assertTrue(
+                "The opaque field fill must differ from the area beyond its outline for $palette",
+                surfaces.field != surfaces.panel
+            )
+        }
     }
 
     @Test

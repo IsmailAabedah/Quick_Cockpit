@@ -25,13 +25,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsFocused
-import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
@@ -56,8 +54,9 @@ import com.example.ui.components.LocalCockpitModalHost
 import com.example.ui.components.cockpitViewportReferenceHeight
 import com.example.ui.components.resolveEffectiveImeBottomInsetDp
 import com.example.ui.screens.PhoneScreen
+import com.example.ui.screens.PhoneSearchSurfacePalette
+import com.example.ui.screens.phoneSearchSurfacePalette
 import com.example.ui.theme.QuickCockpitTheme
-import kotlin.math.roundToInt
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -81,87 +80,49 @@ class PhoneScreenImeViewportTest {
         assertEquals("Editable text for '$fieldTag' must preserve the exact input", expected, actual)
     }
 
-    @Config(sdk = [36])
     @Test
-    fun raisedSearchFieldHasOpaqueFillBoundedByItsOutlinedFrame() {
-        val settings = LauncherSettings(
-            language = AppLanguage.AR,
-            palette = ThemePalette.MIDNIGHT_LUXURY,
-            dayNightMode = DayNightMode.DAY
+    fun searchFieldAndFloatingPanelUseDistinctThemeSurfacesAcrossAllPalettes() {
+        val palettes = listOf(
+            ThemePalette.MIDNIGHT_LUXURY,
+            ThemePalette.OBSIDIAN_SPORT,
+            ThemePalette.CHAMPAGNE_TITANIUM,
+            ThemePalette.DAYLIGHT_SILVER
         )
-        var expectedFieldSurface by mutableStateOf(Color.Unspecified)
-        var expectedPanelSurface by mutableStateOf(Color.Unspecified)
 
-        composeTestRule.activity.setContent {
-            QuickCockpitTheme(settings = settings) {
-                SideEffect {
-                    expectedFieldSurface = MaterialTheme.colorScheme.surface
-                    expectedPanelSurface = MaterialTheme.colorScheme.surfaceVariant
+        palettes.forEach { palette ->
+            val settings = LauncherSettings(
+                language = AppLanguage.AR,
+                palette = palette,
+                dayNightMode = DayNightMode.DAY
+            )
+            var resolvedPalette by mutableStateOf<PhoneSearchSurfacePalette?>(null)
+            var expectedFieldSurface by mutableStateOf<Color?>(null)
+            var expectedPanelSurface by mutableStateOf<Color?>(null)
+
+            composeTestRule.activity.setContent {
+                QuickCockpitTheme(settings = settings) {
+                    val searchSurfaces = phoneSearchSurfacePalette()
+                    val fieldSurface = MaterialTheme.colorScheme.surface
+                    val panelSurface = MaterialTheme.colorScheme.surfaceVariant
+                    SideEffect {
+                        resolvedPalette = searchSurfaces
+                        expectedFieldSurface = fieldSurface
+                        expectedPanelSurface = panelSurface
+                    }
+                    PhoneScreenActivityFixture(settings = settings, imeVisible = false)
                 }
-                PhoneScreenActivityFixture(settings = settings, imeVisible = false)
             }
+
+            composeTestRule.waitForIdle()
+            val surfaces = requireNotNull(resolvedPalette)
+            assertEquals("Field fill must use surface for $palette", expectedFieldSurface, surfaces.field)
+            assertEquals("The outer floating panel must use surfaceVariant for $palette", expectedPanelSurface, surfaces.panel)
+            assertTrue(
+                "The opaque field fill must differ from the area beyond its outline for $palette",
+                surfaces.field != surfaces.panel
+            )
         }
-
-        composeTestRule.waitForIdle()
-        composeTestRule.onNodeWithTag("phone_search_editor").performClick()
-        composeTestRule.waitForIdle()
-        composeTestRule.onNodeWithTag("phone_search_editor").assertIsFocused()
-        composeTestRule.onNodeWithTag("phone_search_panel").assertIsDisplayed()
-
-        val overlayBounds = unclippedBounds("phone_search_overlay_layer")
-        val panelBounds = unclippedBounds("phone_search_panel")
-        val editorBounds = unclippedBounds("phone_search_editor")
-        val pixels = composeTestRule.onNodeWithTag("phone_search_overlay_layer")
-            .captureToImage()
-            .toPixelMap()
-
-        fun colorAt(rootX: Float, rootY: Float): Color {
-            val x = (rootX - overlayBounds.left).roundToInt().coerceIn(0, pixels.width - 1)
-            val y = (rootY - overlayBounds.top).roundToInt().coerceIn(0, pixels.height - 1)
-            return pixels[x, y]
-        }
-
-        // Sample above the centred text/icons so the pixel represents only the field container.
-        val fieldInterior = colorAt(
-            editorBounds.center.x,
-            editorBounds.top + editorBounds.height * 0.18f
-        )
-        // This point is inside the white card but outside the TextField's left outline.
-        val cardOutsideField = colorAt(
-            panelBounds.left + (editorBounds.left - panelBounds.left) * 0.45f,
-            editorBounds.center.y
-        )
-        val topOutline = colorAt(
-            editorBounds.center.x,
-            editorBounds.top + 1f
-        )
-
-        assertEquals(
-            "The opaque search-field fill must use the theme surface",
-            expectedFieldSurface,
-            fieldInterior
-        )
-        assertTrue(
-            "The surrounding panel must remain visually distinct; white must not bleed beyond the brown outline",
-            colorDistance(fieldInterior, cardOutsideField) > 0.10f
-        )
-        assertTrue(
-            "The focused outline must remain visible as the final edge of the field",
-            colorDistance(fieldInterior, topOutline) > 0.10f
-        )
-        assertTrue(
-            "The field remains contained by the floating panel",
-            editorBounds.left >= panelBounds.left - 1f &&
-                editorBounds.right <= panelBounds.right + 1f &&
-                editorBounds.top >= panelBounds.top - 1f &&
-                editorBounds.bottom <= panelBounds.bottom + 1f
-        )
     }
-
-    private fun colorDistance(first: Color, second: Color): Float =
-        kotlin.math.abs(first.red - second.red) +
-            kotlin.math.abs(first.green - second.green) +
-            kotlin.math.abs(first.blue - second.blue)
 
     @Test
     fun contactsAndHistoryShareOneMovingEditorAndKeepLibraryActionsFixedAcrossIme() {

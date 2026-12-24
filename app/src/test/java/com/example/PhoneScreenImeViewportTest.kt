@@ -37,6 +37,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performImeAction
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.example.media.PhoneDataStatus
 import com.example.media.PhoneProbeSummary
@@ -122,6 +123,67 @@ class PhoneScreenImeViewportTest {
                 surfaces.field != surfaces.panel
             )
         }
+    }
+
+    @Test
+    fun veryShortImeViewportAlignsSearchPanelExactlyToOutlinedField() {
+        val settings = fixtureSettings()
+        var imeVisible by mutableStateOf(false)
+        var hidePlatformKeyboard by mutableStateOf<(() -> Unit)?>(null)
+
+        composeTestRule.activity.setContent {
+            QuickCockpitTheme(settings = settings) {
+                val keyboardController = LocalSoftwareKeyboardController.current
+                val hideKeyboard = remember(keyboardController) {
+                    {
+                        keyboardController?.hide()
+                        Unit
+                    }
+                }
+                SideEffect { hidePlatformKeyboard = hideKeyboard }
+                PhoneScreenActivityFixture(
+                    settings = settings,
+                    imeVisible = imeVisible,
+                    imeHeightDp = 250.dp
+                )
+            }
+        }
+
+        composeTestRule.waitForIdle()
+        val editor = composeTestRule.onNodeWithTag("phone_search_editor")
+        editor.assertIsDisplayed().performClick()
+        composeTestRule.waitForIdle()
+        editor.assertIsFocused()
+
+        composeTestRule.runOnIdle { hidePlatformKeyboard?.invoke() }
+        composeTestRule.waitForIdle()
+        composeTestRule.runOnIdle { imeVisible = true }
+        composeTestRule.waitForIdle()
+
+        val screen = unclippedBounds("phone_screen_viewport")
+        val screenHeightDp = screen.height / composeTestRule.density.density
+        assertTrue(
+            "The fixture must exercise the actual very-short Phone branch (<124dp); height=$screenHeightDp dp",
+            screenHeightDp < 124f
+        )
+        assertTrue(
+            "The decorative search-panel title is omitted in this viewport",
+            composeTestRule.onAllNodesWithTag("phone_search_panel_title").fetchSemanticsNodes().isEmpty()
+        )
+
+        editor.assertIsDisplayed()
+        editor.assertIsFocused()
+        val editorBounds = unclippedBounds("phone_search_editor")
+        val panelBounds = unclippedBounds("phone_search_panel")
+        assertSameBounds(
+            "With no header or vertical chrome, the panel must have no side inset beyond the visible search outline",
+            editorBounds,
+            panelBounds
+        )
+        assertTrue(
+            "The search editor remains visible with a non-zero outer height",
+            editorBounds.height > 0f
+        )
     }
 
     @Test
@@ -497,11 +559,12 @@ class PhoneScreenImeViewportTest {
 private fun PhoneScreenActivityFixture(
     settings: LauncherSettings,
     imeVisible: Boolean,
-    alertVisible: Boolean = false
+    alertVisible: Boolean = false,
+    imeHeightDp: Dp = 150.dp
 ) {
     // Mirrors the Activity parent chain. The shared modal host remains at the Activity root
     // for other forms; Phone search is deliberately owned by the route viewport.
-    val imeHeight = if (imeVisible) 150.dp else 0.dp
+    val imeHeight = if (imeVisible) imeHeightDp else 0.dp
     val imeBottomInsetPx = with(LocalDensity.current) { imeHeight.roundToPx() }
     val modalHostState = remember { CockpitModalHostState() }
 

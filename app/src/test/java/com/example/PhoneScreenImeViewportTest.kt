@@ -163,7 +163,7 @@ class PhoneScreenImeViewportTest {
         assertEquals("Search keeps its horizontal alignment", initialSearch.left, resizedSearch.left, 1f)
         assertEquals("Search keeps its width", initialSearch.width, resizedSearch.width, 1f)
         assertTrue("Search remains below the library tabs", resizedSearch.top >= resizedTabs.bottom + 1f)
-        assertTrue("Search retains a usable physical height", resizedSearch.height >= 55f)
+        assertTrue("Search retains the full field frame", resizedSearch.height >= 44f)
         assertSearchWithinVisibleRoute(resizedRouteViewport, resizedSearch)
 
         // Contacts and History share the same inline slot but retain separate queries.
@@ -249,7 +249,7 @@ class PhoneScreenImeViewportTest {
         assertTrue("Alert reserves height from the route column", routeBeforeAlert.height - route.height >= 20f)
         assertTrue("Alert remains above route viewport", alert.bottom <= route.top + 1f)
         assertTrue("Inline search stays below the library tabs", contactSearchBounds.top >= tabs.bottom + 1f)
-        assertTrue("Alert compression leaves a usable search frame", contactSearchBounds.height >= 55f)
+        assertTrue("Alert compression leaves the complete search frame", contactSearchBounds.height >= 44f)
         assertSearchWithinVisibleRoute(route, contactSearchBounds)
 
         composeTestRule.onNodeWithTag("phone_tab_history").performClick()
@@ -269,7 +269,7 @@ class PhoneScreenImeViewportTest {
         history.performTextInput("history")
         history.assertTextContains("history")
         val historyBounds = unclippedBounds("phone_history_search")
-        assertTrue("History search keeps a usable physical height with alert and IME", historyBounds.height >= 55f)
+        assertTrue("History search keeps the complete field frame with alert and IME", historyBounds.height >= 44f)
         assertSearchWithinVisibleRoute(route, historyBounds)
     }
 

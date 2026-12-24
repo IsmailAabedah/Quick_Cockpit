@@ -193,18 +193,19 @@ fun PhoneScreen(
     val pageHeightDp = LocalCockpitMetrics.current.heightDp
     val compactViewport = pageHeightDp < 340f
     val alertReducedViewport = pageHeightDp < 320f
-    val panelPadding = if (alertReducedViewport) 5.dp else if (compactViewport) 6.dp else 8.dp
+    val panelPadding = if (alertReducedViewport) 2.dp else if (compactViewport) 6.dp else 8.dp
     // CockpitGlassCard applies its content padding uniformly; do not stack a separate
     // top/bottom offset on only two sides of the phone cards.
-    val headerPanelGap = if (alertReducedViewport) 8.dp else if (compactViewport) 9.dp else 10.dp
+    val headerPanelGap = if (alertReducedViewport) 3.dp else if (compactViewport) 9.dp else 10.dp
     val panelHorizontalGap = if (alertReducedViewport) 7.dp else if (compactViewport) 8.dp else 10.dp
     val dialKeyGap = if (alertReducedViewport) 3.dp else if (compactViewport) 4.dp else 5.dp
     val dialKeyHorizontalGap = if (alertReducedViewport) 7.dp else if (compactViewport) 8.dp else 9.dp
     val callButtonGap = if (alertReducedViewport) 10.dp else if (compactViewport) 12.dp else 14.dp
-    val libraryPanelGap = if (alertReducedViewport) 7.dp else if (compactViewport) 8.dp else 9.dp
-    // Keep the search surface below the stock 56dp field height while preserving a
-    // complete Arabic placeholder line instead of clipping it at 44dp.
-    val searchFieldHeight = if (alertReducedViewport) 50.dp else if (compactViewport) 52.dp else 54.dp
+    val libraryPanelGap = if (alertReducedViewport) 3.dp else if (compactViewport) 8.dp else 9.dp
+    // Material3 OutlinedTextField requires its full 56dp layout height. In constrained
+    // Phone viewports reclaim space from card padding and decorative gaps, never from
+    // the field's frame or its Arabic placeholder.
+    val searchFieldHeight = 56.dp
 
 
     BoxWithConstraints(

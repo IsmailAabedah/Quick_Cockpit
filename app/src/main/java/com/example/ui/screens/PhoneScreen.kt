@@ -132,6 +132,17 @@ import com.example.model.LauncherSettings
 
 private enum class PhoneLibraryTab { CONTACTS, HISTORY, FAVORITES }
 
+internal data class PhoneSearchSurfacePalette(
+    val panel: Color,
+    val field: Color
+)
+
+@Composable
+internal fun phoneSearchSurfacePalette() = PhoneSearchSurfacePalette(
+    panel = MaterialTheme.colorScheme.surfaceVariant,
+    field = MaterialTheme.colorScheme.surface
+)
+
 @Composable
 fun PhoneScreen(
     probeSummary: PhoneProbeSummary,
@@ -1119,6 +1130,7 @@ fun PhoneScreen(
         )
 
         val searchContentLayoutDirection = LocalLayoutDirection.current
+        val searchSurfacePalette = phoneSearchSurfacePalette()
         if (hasSearchField && phoneRootCoordinates != null && searchAnchorReady) {
             // Box aligns TopStart logically: in an RTL Phone route that is the physical right.
             // Use LTR only for this positioning container; restore page direction for its content.
@@ -1152,7 +1164,7 @@ fun PhoneScreen(
                                 shape = MaterialTheme.shapes.extraLarge,
                                 // Keep the surrounding card distinct from the opaque field surface.
                                 // OutlinedTextField is transparent by default in Material 3.
-                                color = MaterialTheme.colorScheme.surfaceVariant,
+                                color = searchSurfacePalette.panel,
                                 tonalElevation = 12.dp
                             ) {
                                 Box(Modifier.fillMaxSize()) {
@@ -1241,10 +1253,10 @@ fun PhoneScreen(
                             singleLine = true,
                             shape = MaterialTheme.shapes.small,
                             colors = OutlinedTextFieldDefaults.colors(
-                                focusedContainerColor = MaterialTheme.colorScheme.surface,
-                                unfocusedContainerColor = MaterialTheme.colorScheme.surface,
-                                disabledContainerColor = MaterialTheme.colorScheme.surface,
-                                errorContainerColor = MaterialTheme.colorScheme.surface
+                                focusedContainerColor = searchSurfacePalette.field,
+                                unfocusedContainerColor = searchSurfacePalette.field,
+                                disabledContainerColor = searchSurfacePalette.field,
+                                errorContainerColor = searchSurfacePalette.field
                             ),
                             textStyle = MaterialTheme.typography.bodyMedium.copy(
                                 color = MaterialTheme.colorScheme.onSurface,

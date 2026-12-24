@@ -1060,12 +1060,13 @@ fun PhoneScreen(
                 showSearchDialog = false
             }
 
-            LaunchedEffect(focusRequester) {
-                focusRequester.requestFocus()
-                keyboardController?.show()
-            }
-
             CockpitImeAwareDialog(onDismissRequest = dismissSearchDialog) {
+                // Request focus only after the editor has entered the actual modal host.
+                LaunchedEffect(focusRequester) {
+                    focusRequester.requestFocus()
+                    keyboardController?.show()
+                }
+
                 val dialogShape = MaterialTheme.shapes.extraLarge
                 val dialogMaxHeight = (maxHeight - 16.dp).coerceAtLeast(1.dp)
                 Surface(

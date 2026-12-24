@@ -542,8 +542,11 @@ fun CockpitRoot(viewModel: CockpitViewModel) {
                                             CockpitPageViewport(
                                                 modifier = Modifier.weight(1f).fillMaxWidth(),
                                                 widthMetricsOverrideDp = pageShellMetrics.widthDp,
-                                                preserveLayoutMetricsDuringIme = keepImeStableRouteMetrics,
-                                                imeBottomInsetOverride = if (keepImeStableRouteMetrics) {
+                                                // Navigation keeps its draft/form geometry while the IME is open.
+                                                // Phone receives the actual reduced route height so its cards
+                                                // and inline search can reflow together instead of clipping.
+                                                preserveLayoutMetricsDuringIme = currentRoute == CockpitRoute.NAVIGATION,
+                                                imeBottomInsetOverride = if (currentRoute == CockpitRoute.NAVIGATION) {
                                                     effectiveImeBottomInset
                                                 } else {
                                                     null

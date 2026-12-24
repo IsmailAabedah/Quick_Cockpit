@@ -30,11 +30,9 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.requiredHeight
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -216,16 +214,11 @@ fun PhoneScreen(
             .testTag("phone_screen_viewport"),
         contentAlignment = Alignment.TopStart
     ) {
-        // CockpitPageViewport provides pre-IME route metrics and the matching
-        // compact density. Keep the full Phone page top-pinned and let only the
-        // outer viewport clip its lower portion while the keyboard is visible.
-        val routeMetrics = LocalCockpitMetrics.current
-        val referencePageHeight = (routeMetrics.heightDp / routeMetrics.compactLayoutScale).dp
-
+        // Phone's route viewport is intentionally measured at its real remaining
+        // height. CockpitPageViewport supplies a compact density from those constraints,
+        // so the complete page can reflow without shifting its top or clipping the search.
         Column(
-            Modifier.fillMaxWidth()
-                .wrapContentHeight(align = Alignment.Top, unbounded = true)
-                .height(referencePageHeight)
+            Modifier.fillMaxSize()
                 .testTag("phone_screen_content")
         ) {
         CockpitGlassCard(

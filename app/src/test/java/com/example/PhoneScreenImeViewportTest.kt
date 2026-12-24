@@ -64,7 +64,7 @@ class PhoneScreenImeViewportTest {
     val composeTestRule = createAndroidComposeRule<MainActivity>()
 
     @Test
-    fun contactsAndHistorySearchStayAnchoredWhileImeOverlaysTheFixedPhonePage() {
+    fun contactsAndHistorySearchStayVisibleWhileImeReflowsThePhonePage() {
         val settings = fixtureSettings()
         var imeVisible by mutableStateOf(false)
         var hidePlatformKeyboard by mutableStateOf<(() -> Unit)?>(null)
@@ -93,12 +93,11 @@ class PhoneScreenImeViewportTest {
         val initialRouteViewport = bounds("phone_test_route_viewport")
         val initialTopStrip = bounds("phone_test_top_status_strip")
         val initialNavRail = bounds("phone_test_nav_rail")
+        val initialPhoneContent = unclippedBounds("phone_screen_content")
         val initialToolbar = unclippedBounds("phone_toolbar_panel")
         val initialDialpad = unclippedBounds("phone_dialpad_panel", useUnmergedTree = true)
         val initialLibrary = unclippedBounds("phone_library_panel")
-        val initialTabs = unclippedBounds("phone_library_tabs_row")
-        val initialResults = unclippedBounds("phone_library_results_viewport", useUnmergedTree = true)
-        val initialSearch = contacts.fetchSemanticsNode().boundsInRoot
+        val initialSearch = unclippedBounds("phone_contacts_search")
         assertTrue("The inline Contacts field starts with a usable height", initialSearch.height >= 40f)
 
         composeTestRule.runOnIdle { imeVisible = true }
@@ -119,12 +118,12 @@ class PhoneScreenImeViewportTest {
         val resizedRouteViewport = bounds("phone_test_route_viewport")
         val resizedTopStrip = bounds("phone_test_top_status_strip")
         val resizedNavRail = bounds("phone_test_nav_rail")
+        val resizedPhoneContent = unclippedBounds("phone_screen_content")
         val resizedToolbar = unclippedBounds("phone_toolbar_panel")
         val resizedDialpad = unclippedBounds("phone_dialpad_panel", useUnmergedTree = true)
         val resizedLibrary = unclippedBounds("phone_library_panel")
         val resizedTabs = unclippedBounds("phone_library_tabs_row")
-        val resizedResults = unclippedBounds("phone_library_results_viewport", useUnmergedTree = true)
-        val resizedSearch = contacts.fetchSemanticsNode().boundsInRoot
+        val resizedSearch = unclippedBounds("phone_contacts_search")
 
         assertTrue(
             "The outer Phone viewport must shrink by the keyboard inset",
@@ -139,21 +138,32 @@ class PhoneScreenImeViewportTest {
         assertEquals("Navigation rail keeps its top position", initialNavRail.top, resizedNavRail.top, 1f)
         assertEquals("Navigation rail keeps its width", initialNavRail.width, resizedNavRail.width, 1f)
         assertTrue(
-            "Navigation rail follows the resized page shell rather than the fixed Phone page",
+            "Navigation rail follows the resized page shell",
             initialNavRail.height - resizedNavRail.height > 100f
         )
-        assertSameBounds("Phone toolbar", initialToolbar, resizedToolbar)
-        assertSameBounds("Dial pad panel", initialDialpad, resizedDialpad)
-        assertSameBounds("Contacts/library panel", initialLibrary, resizedLibrary)
-        assertSameBounds("Library tabs", initialTabs, resizedTabs)
-        assertSameBounds("Library results area", initialResults, resizedResults)
-        assertTrue(
-            "The dial pad retains its full pre-IME geometry beyond the clipped viewport",
-            resizedDialpad.bottom > resizedViewport.bottom
+        assertEquals("Phone content remains top-anchored", initialPhoneContent.top, resizedPhoneContent.top, 1f)
+        assertEquals("Phone content starts at the route top", resizedViewport.top, resizedPhoneContent.top, 1f)
+        assertEquals(
+            "Phone content adopts the actual reduced viewport height",
+            resizedViewport.height,
+            resizedPhoneContent.height,
+            2f
         )
-        assertSameBounds("Contacts search remains in its inline library slot", initialSearch, resizedSearch)
+        assertTrue(
+            "Phone page reflows to the keyboard-reduced height",
+            initialPhoneContent.height - resizedPhoneContent.height > 100f
+        )
+        assertEquals("Toolbar remains at the top of the Phone page", resizedPhoneContent.top, resizedToolbar.top, 1f)
+        assertEquals("Toolbar preserves its horizontal alignment", initialToolbar.left, resizedToolbar.left, 1f)
+        assertEquals("Toolbar preserves its width", initialToolbar.width, resizedToolbar.width, 1f)
+        assertEquals("Dial panel preserves its horizontal alignment", initialDialpad.left, resizedDialpad.left, 1f)
+        assertEquals("Library panel preserves its horizontal alignment", initialLibrary.left, resizedLibrary.left, 1f)
+        assertTrue("Dial panel remains within the resized Phone page", resizedDialpad.bottom <= resizedViewport.bottom + 1f)
+        assertTrue("Library panel remains within the resized Phone page", resizedLibrary.bottom <= resizedViewport.bottom + 1f)
+        assertEquals("Search keeps its horizontal alignment", initialSearch.left, resizedSearch.left, 1f)
+        assertEquals("Search keeps its width", initialSearch.width, resizedSearch.width, 1f)
         assertTrue("Search remains below the library tabs", resizedSearch.top >= resizedTabs.bottom + 1f)
-        assertTrue("Search retains its responsive height", resizedSearch.height >= 40f)
+        assertTrue("Search retains a usable physical height", resizedSearch.height >= 55f)
         assertSearchWithinVisibleRoute(resizedRouteViewport, resizedSearch)
 
         // Contacts and History share the same inline slot but retain separate queries.
@@ -165,7 +175,7 @@ class PhoneScreenImeViewportTest {
         history.assertIsFocused()
         history.performTextInput("Call")
         history.assertTextContains("Call")
-        val historyBounds = history.fetchSemanticsNode().boundsInRoot
+        val historyBounds = unclippedBounds("phone_history_search")
         assertSameBounds("History search uses the same inline field slot", resizedSearch, historyBounds)
         assertSearchWithinVisibleRoute(resizedRouteViewport, historyBounds)
 
@@ -181,7 +191,7 @@ class PhoneScreenImeViewportTest {
         restoredHistory.assertTextContains("Call")
         assertSearchWithinVisibleRoute(
             resizedRouteViewport,
-            restoredHistory.fetchSemanticsNode().boundsInRoot
+            unclippedBounds("phone_history_search")
         )
     }
 
@@ -229,7 +239,7 @@ class PhoneScreenImeViewportTest {
         val alert = bounds("phone_test_vehicle_alert_banner")
         val route = bounds("phone_test_route_viewport")
         val tabs = bounds("phone_library_tabs_row")
-        val contactSearchBounds = contacts.fetchSemanticsNode().boundsInRoot
+        val contactSearchBounds = unclippedBounds("phone_contacts_search")
         assertEquals("Alert is inserted at the route column top", routeBeforeAlert.top, alert.top, 1f)
         assertEquals("Alert keeps route left edge", routeBeforeAlert.left, route.left, 1f)
         assertEquals("Alert keeps route width", routeBeforeAlert.width, route.width, 1f)
@@ -239,13 +249,13 @@ class PhoneScreenImeViewportTest {
         assertTrue("Alert reserves height from the route column", routeBeforeAlert.height - route.height >= 20f)
         assertTrue("Alert remains above route viewport", alert.bottom <= route.top + 1f)
         assertTrue("Inline search stays below the library tabs", contactSearchBounds.top >= tabs.bottom + 1f)
-        assertTrue("Alert compression does not collapse the search frame", contactSearchBounds.height >= 40f)
+        assertTrue("Alert compression leaves a usable search frame", contactSearchBounds.height >= 55f)
         assertSearchWithinVisibleRoute(route, contactSearchBounds)
 
         composeTestRule.onNodeWithTag("phone_tab_history").performClick()
         composeTestRule.waitForIdle()
         val history = composeTestRule.onNodeWithTag("phone_history_search")
-        val historyBoundsBeforeFocus = history.fetchSemanticsNode().boundsInRoot
+        val historyBoundsBeforeFocus = unclippedBounds("phone_history_search")
         assertTrue(
             "History search must remain inside the visible route after the alert; route=$route, tabs=$tabs, search=$historyBoundsBeforeFocus",
             historyBoundsBeforeFocus.left >= route.left - 1f &&
@@ -258,8 +268,8 @@ class PhoneScreenImeViewportTest {
         history.assertIsFocused()
         history.performTextInput("history")
         history.assertTextContains("history")
-        val historyBounds = history.fetchSemanticsNode().boundsInRoot
-        assertTrue("History search keeps a usable height with alert and IME", historyBounds.height >= 40f)
+        val historyBounds = unclippedBounds("phone_history_search")
+        assertTrue("History search keeps a usable physical height with alert and IME", historyBounds.height >= 55f)
         assertSearchWithinVisibleRoute(route, historyBounds)
     }
 
@@ -395,8 +405,7 @@ private fun PhoneScreenActivityFixture(
                                         modifier = Modifier.weight(1f).fillMaxWidth()
                                             .testTag("phone_test_route_viewport"),
                                         widthMetricsOverrideDp = pageShellMetrics.widthDp,
-                                        preserveLayoutMetricsDuringIme = true,
-                                        imeBottomInsetOverride = effectiveImeBottomInset
+                                        preserveLayoutMetricsDuringIme = false
                                     ) {
                                         PhoneScreenFixture(settings)
                                     }

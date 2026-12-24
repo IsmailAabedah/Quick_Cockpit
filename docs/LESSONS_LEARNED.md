@@ -732,7 +732,7 @@ Phone IME tests must assert only Phone page geometry as fixed. The nav rail is a
 
 ## 2026-12-24 — Oversized Phone content must be top-pinned under adjustResize
 
-The previous compact variant forced Material3 `OutlinedTextField` to 50dp, below its intrinsic 56dp minimum. That produced a compressed outline and consumed the small remaining library budget. Keep the 56dp field and reclaim only decorative vertical space when the alert+IME route is ultra-compact.
+The previous compact variant forced Material3 `OutlinedTextField` to 50dp, below its intrinsic 56dp minimum. That produced a compressed outline and consumed the small remaining library budget. Keep the 56dp field. The old toolbar/dial-pad yield is permitted only for an ultra-compact route with the IME hidden; when the keyboard is visible, preserve the tab controls and dock the search field alone.
 
 Historical note: the earlier implementation kept the complete Phone page at its pre-IME height inside the shorter route viewport. That kept the toolbar pinned but clipped lower content, including the inline search field. Do not restore that oversized fixed-height child or rely on `wrapContentHeight(unbounded = true)` to clip the keyboard region. The Phone route must use its actual remaining constraints and let its responsive contents reflow; the Activity root/page shell alone retain pre-IME baseline metrics.
 

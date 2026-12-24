@@ -413,9 +413,14 @@ class PhoneScreenImeViewportTest {
         val leftInset = refresh.left - library.left
         val rightInset = library.right - contacts.right
         val topInset = minOf(contacts.top, history.top, favorites.top, refresh.top) - library.top
+        val bottomInset = library.bottom - maxOf(contacts.bottom, history.bottom, favorites.bottom, refresh.bottom)
         assertTrue(
             "All four library actions must keep a deliberate top margin from the card border; inset=$topInset",
             topInset >= minimumInsetPx
+        )
+        assertTrue(
+            "All four library actions must retain a visible bottom margin inside the card; inset=$bottomInset",
+            bottomInset >= minimumInsetPx
         )
         assertTrue(
             "The leftmost Refresh action must not touch the library border; inset=$leftInset",

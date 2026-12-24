@@ -202,13 +202,18 @@ fun PhoneScreen(
     }
     // Preserve the established toolbar-to-panels separation. In the combined
     // keyboard+alert case, recover vertical room from the toolbar's own chrome.
-    val headerPanelGap = if (alertReducedViewport) 8.dp else if (compactViewport) 9.dp else 10.dp
+    val headerPanelGap = when {
+        ultraCompactViewport -> 0.dp
+        alertReducedViewport -> 8.dp
+        compactViewport -> 9.dp
+        else -> 10.dp
+    }
     val panelHorizontalGap = if (alertReducedViewport) 7.dp else if (compactViewport) 8.dp else 10.dp
     val dialKeyGap = if (alertReducedViewport) 3.dp else if (compactViewport) 4.dp else 5.dp
     val dialKeyHorizontalGap = if (alertReducedViewport) 7.dp else if (compactViewport) 8.dp else 9.dp
     val callButtonGap = if (alertReducedViewport) 10.dp else if (compactViewport) 12.dp else 14.dp
     val libraryPanelGap = when {
-        ultraCompactViewport -> 5.dp
+        ultraCompactViewport -> 4.dp
         alertReducedViewport -> 7.dp
         compactViewport -> 8.dp
         else -> 9.dp
@@ -233,7 +238,9 @@ fun PhoneScreen(
                 .testTag("phone_screen_content")
         ) {
         CockpitGlassCard(
-            modifier = Modifier.fillMaxWidth().testTag("phone_toolbar_panel"),
+            modifier = Modifier.fillMaxWidth()
+                .then(if (ultraCompactViewport) Modifier.height(0.dp) else Modifier)
+                .testTag("phone_toolbar_panel"),
             contentPadding = 0.dp,
             applyProfileMinimumContentPadding = false
         ) {
@@ -363,10 +370,18 @@ fun PhoneScreen(
 
         Row(
             Modifier.weight(1f).fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(panelHorizontalGap)
+            horizontalArrangement = Arrangement.spacedBy(
+                if (ultraCompactViewport) 0.dp else panelHorizontalGap
+            )
         ) {
             CockpitGlassCard(
-                modifier = Modifier.weight(1.02f).fillMaxHeight().testTag("phone_dialpad_panel"),
+                modifier = Modifier
+                    .then(
+                        if (ultraCompactViewport) Modifier.width(0.dp)
+                        else Modifier.weight(1.02f)
+                    )
+                    .fillMaxHeight()
+                    .testTag("phone_dialpad_panel"),
                 contentPadding = panelPadding,
                 applyProfileMinimumContentPadding = false
             ) {

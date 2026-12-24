@@ -268,6 +268,18 @@ class PhoneScreenImeViewportTest {
         assertEquals("Alert keeps the route bottom above the IME", routeBeforeAlert.bottom, route.bottom, 1f)
         assertTrue("Alert reserves height from the route column", routeBeforeAlert.height - route.height >= 20f)
         assertTrue("Alert remains above route viewport", alert.bottom <= route.top + 1f)
+
+        // Below 220dp the same Phone tree yields the toolbar and dial-pad slots
+        // so the existing library/editor hierarchy can occupy the route.
+        val toolbarBounds = unclippedBounds("phone_toolbar_panel")
+        val dialPanelBounds = unclippedBounds("phone_dialpad_panel", useUnmergedTree = true)
+        val libraryPanelBounds = unclippedBounds("phone_library_panel")
+        assertTrue("Ultra-compact Phone toolbar must yield its vertical slot", toolbarBounds.height <= 1f)
+        assertTrue("Ultra-compact dial pad stays composed but yields its width", dialPanelBounds.width <= 1f)
+        assertTrue(
+            "Ultra-compact library panel takes the full route width",
+            libraryPanelBounds.width >= route.width - 1f
+        )
         assertSearchFrameGeometry(
             route = route,
             tabs = tabs,

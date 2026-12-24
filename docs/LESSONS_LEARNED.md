@@ -820,6 +820,8 @@ Historical implementation note: this fixed-trigger plus separate modal-editor de
 - Do not change MainActivity's Activity-root IME fallback, the page-shell alert sibling, CockpitPageViewport, the shared CockpitImeAwareDialog, or other forms that still use CockpitModalOverlayHost. Phone search alone is route-owned.
 - Regression guard: on API 25 and API 36 assert exactly one search TextField before/during use, stable Compose semantics node identity as it moves and as the IME changes the route, exact mixed Arabic/English EditableText while the keyboard is visible, full 56dp field height, and editor/panel containment within the current Phone viewport. Assert that the toolbar and four library actions do not move, Search/close return the same field to its anchor, Contacts/History keep separate queries, and alert+IME independently resizes only the route. Exercise all four themes and both alert-visible/hidden layouts. These Robolectric tests do not replace physical Android 7.1.2 keyboard/touch validation.
 
+- Documentation-only closure must not trigger another APK build when the exact application head already has a successful full PR gate. Record the validated head SHA and workflow run in the change record, then commit lesson/map/change-record edits only. The repository workflow deliberately ignores `docs/**`, `README.md` and workflow-only changes, so do not dispatch or manually start `Build Android APK` just to validate documentation. A documentation commit is not a new application-code validation.
+
 
 ## 2026-12-25 — Assert mixed-direction text in logical insertion order
 

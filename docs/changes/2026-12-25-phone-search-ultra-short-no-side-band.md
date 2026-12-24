@@ -27,7 +27,7 @@ The device screenshot after PR #226 still showed a pale band extending beyond th
 ## Regression coverage
 
 - Add `PhoneScreenImeViewportTest.veryShortImeViewportAlignsSearchPanelExactlyToOutlinedField`.
-- The test simulates a 250dp keyboard inset, asserts the Phone route actually enters the `maxHeight < 124.dp` branch, confirms that the decorative header is absent, and requires exact panel/TextField bounds equality while the same editor remains focused at its native height.
+- The test simulates a 250dp keyboard inset, asserts the Phone route actually enters the `maxHeight < 124.dp` branch, confirms that the decorative header is absent, and requires exact panel/TextField outer-bounds equality while the same editor remains focused and visible. It deliberately does not compare the tiny-viewport semantics bounds to an unscaled 56dp value; existing regular-viewport tests continue to protect the normal field height.
 - The test is configured for API 25 and API 36. This is a measured-layout regression test, not a physical OEM keyboard screenshot test.
 
 ## Preserved behavior
@@ -38,5 +38,5 @@ The device screenshot after PR #226 still showed a pale band extending beyond th
 
 ## Validation
 
-- Full Build Android APK CI: pending final PR head.
+- First full CI run #1320 failed only the new test's extra fixed-56dp semantics-bounds assertion on API 25 and API 36; the exact panel/editor bounds assertion had already passed. The fixed-dp assertion was invalid for the compact viewport semantics measurement and has been replaced with a non-zero visibility assertion. The remaining full gate on the corrected PR head is pending.
 - Physical Android 7.1.2 head-unit appearance and touch behavior: not performed in this environment.

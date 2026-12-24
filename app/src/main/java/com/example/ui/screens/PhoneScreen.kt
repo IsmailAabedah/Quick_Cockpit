@@ -332,13 +332,8 @@ fun PhoneScreen(
                 // This recovery shortcut remains enabled so a disconnected phone can be reconnected.
                 CockpitSecondaryButton(
                     onClick = onOpenFactoryBtSettings,
-                    modifier = Modifier.size(
-                        when {
-                            ultraCompactViewport -> 30.dp
-                            alertReducedViewport -> 34.dp
-                            else -> 38.dp
-                        }
-                    ).testTag("phone_bt_settings"),
+                    modifier = Modifier.size(if (alertReducedViewport) 34.dp else 38.dp)
+                        .testTag("phone_bt_settings"),
                     contentPadding = PaddingValues(0.dp)
                 ) {
                     Icon(
@@ -351,13 +346,8 @@ fun PhoneScreen(
                 CockpitSecondaryButton(
                     onClick = onLaunchPhoneLink,
                     enabled = phoneConnected && probeSummary.phoneAddressAvailable,
-                    modifier = Modifier.size(
-                        when {
-                            ultraCompactViewport -> 30.dp
-                            alertReducedViewport -> 34.dp
-                            else -> 38.dp
-                        }
-                    ).testTag("phone_link_button"),
+                    modifier = Modifier.size(if (alertReducedViewport) 34.dp else 38.dp)
+                        .testTag("phone_link_button"),
                     contentPadding = PaddingValues(0.dp)
                 ) {
                     Icon(
@@ -671,7 +661,7 @@ fun PhoneScreen(
                 contentPadding = panelPadding,
                 applyProfileMinimumContentPadding = false
             ) {
-                val tabHeight = if (ultraCompactViewport) 28.dp else if (alertReducedViewport) 30.dp else 34.dp
+                val tabHeight = if (alertReducedViewport) 30.dp else 34.dp
                 val refreshWidth = if (alertReducedViewport) 38.dp else if (compactViewport) 40.dp else 42.dp
                 Column(
                     Modifier.fillMaxSize(),

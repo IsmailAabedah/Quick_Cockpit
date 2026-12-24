@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -23,11 +24,14 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsFocused
+import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
@@ -40,6 +44,7 @@ import com.example.media.PhoneDataStatus
 import com.example.media.PhoneProbeSummary
 import com.example.model.AppLanguage
 import com.example.model.BluetoothConnectionStatus
+import com.example.model.DayNightMode
 import com.example.model.LauncherSettings
 import com.example.model.ThemePalette
 import com.example.ui.components.CockpitModalHostState
@@ -52,6 +57,7 @@ import com.example.ui.components.cockpitViewportReferenceHeight
 import com.example.ui.components.resolveEffectiveImeBottomInsetDp
 import com.example.ui.screens.PhoneScreen
 import com.example.ui.theme.QuickCockpitTheme
+import kotlin.math.roundToInt
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -74,6 +80,88 @@ class PhoneScreenImeViewportTest {
             .text
         assertEquals("Editable text for '$fieldTag' must preserve the exact input", expected, actual)
     }
+
+    @Config(sdk = [36])
+    @Test
+    fun raisedSearchFieldHasOpaqueFillBoundedByItsOutlinedFrame() {
+        val settings = LauncherSettings(
+            language = AppLanguage.AR,
+            palette = ThemePalette.MIDNIGHT_LUXURY,
+            dayNightMode = DayNightMode.DAY
+        )
+        var expectedFieldSurface by mutableStateOf(Color.Unspecified)
+        var expectedPanelSurface by mutableStateOf(Color.Unspecified)
+
+        composeTestRule.activity.setContent {
+            QuickCockpitTheme(settings = settings) {
+                SideEffect {
+                    expectedFieldSurface = MaterialTheme.colorScheme.surface
+                    expectedPanelSurface = MaterialTheme.colorScheme.surfaceVariant
+                }
+                PhoneScreenActivityFixture(settings = settings, imeVisible = false)
+            }
+        }
+
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("phone_search_editor").performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("phone_search_editor").assertIsFocused()
+        composeTestRule.onNodeWithTag("phone_search_panel").assertIsDisplayed()
+
+        val overlayBounds = unclippedBounds("phone_search_overlay_layer")
+        val panelBounds = unclippedBounds("phone_search_panel")
+        val editorBounds = unclippedBounds("phone_search_editor")
+        val pixels = composeTestRule.onNodeWithTag("phone_search_overlay_layer")
+            .captureToImage()
+            .toPixelMap()
+
+        fun colorAt(rootX: Float, rootY: Float): Color {
+            val x = (rootX - overlayBounds.left).roundToInt().coerceIn(0, pixels.width - 1)
+            val y = (rootY - overlayBounds.top).roundToInt().coerceIn(0, pixels.height - 1)
+            return pixels[x, y]
+        }
+
+        // Sample above the centred text/icons so the pixel represents only the field container.
+        val fieldInterior = colorAt(
+            editorBounds.center.x,
+            editorBounds.top + editorBounds.height * 0.18f
+        )
+        // This point is inside the white card but outside the TextField's left outline.
+        val cardOutsideField = colorAt(
+            panelBounds.left + (editorBounds.left - panelBounds.left) * 0.45f,
+            editorBounds.center.y
+        )
+        val topOutline = colorAt(
+            editorBounds.center.x,
+            editorBounds.top + 1f
+        )
+
+        assertEquals(
+            "The opaque search-field fill must use the theme surface",
+            expectedFieldSurface,
+            fieldInterior
+        )
+        assertTrue(
+            "The surrounding panel must remain visually distinct; white must not bleed beyond the brown outline",
+            colorDistance(fieldInterior, cardOutsideField) > 0.10f
+        )
+        assertTrue(
+            "The focused outline must remain visible as the final edge of the field",
+            colorDistance(fieldInterior, topOutline) > 0.10f
+        )
+        assertTrue(
+            "The field remains contained by the floating panel",
+            editorBounds.left >= panelBounds.left - 1f &&
+                editorBounds.right <= panelBounds.right + 1f &&
+                editorBounds.top >= panelBounds.top - 1f &&
+                editorBounds.bottom <= panelBounds.bottom + 1f
+        )
+    }
+
+    private fun colorDistance(first: Color, second: Color): Float =
+        kotlin.math.abs(first.red - second.red) +
+            kotlin.math.abs(first.green - second.green) +
+            kotlin.math.abs(first.blue - second.blue)
 
     @Test
     fun contactsAndHistoryShareOneMovingEditorAndKeepLibraryActionsFixedAcrossIme() {

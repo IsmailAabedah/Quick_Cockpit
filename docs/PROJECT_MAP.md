@@ -119,8 +119,9 @@ The current `MainActivity.CockpitRoot` route switch composes these screens:
 
 ### Settings confirmation actions
 
-- Reset settings, clear trip history and clear archived alerts submit a typed `SettingsSystemConfirmation` request from `VehicleSystemSection` to the `SettingsScreen` root. One `SettingsSystemConfirmationDialog` is hosted outside the category-level `CockpitAnimatedContent`; never put these modal windows or their state back inside animated category content.
-- Keep the filled Confirm and outlined Cancel controls in the shared `SettingsConfirmationActions` row with an explicit 12dp gap. Preserve Arabic RTL order, reset-critical color, localized labels and the original operation callbacks. Regression coverage asserts exactly one active confirmation dialog and only the requested title for all three operations, measures the rendered button gap and verifies Cancel dismisses without applying the operation.
+- Reset settings, clear trip history and clear archived alerts submit a typed `SettingsSystemConfirmation` request from `VehicleSystemSection` to the `SettingsScreen` root. One `SettingsSystemConfirmationDialog` is hosted outside the category-level `CockpitAnimatedContent`; never put its state back inside animated category content.
+- Render the confirmation through `CockpitImeAwareDialog` / `CockpitModalOverlayHost` inside the Activity window, not Material3 `AlertDialog`'s separate Android window. Provide `LocalLayoutDirection` explicitly from `settings.language` inside the dialog content: Arabic/Persian = RTL, English = LTR. This prevents a platform-LTR first frame on an Arabic confirmation.
+- Keep the filled Confirm and outlined Cancel controls in the shared `SettingsConfirmationActions` row with an explicit 12dp gap. Preserve reset-critical color, localized labels and original operation callbacks. Regression coverage asserts one active surface, the requested title, correct physical RTL button order from the first frame through 500ms, measured button gap and Cancel behavior.
 
 The dashboard route is further divided in `DashboardScreen.kt`; it selects one of six dashboard layout presets and delegates the active home composition to `PremiumHomeDashboard`. The six presets are preferences, not six design themes.
 ### Speed tile and circular gauge layout

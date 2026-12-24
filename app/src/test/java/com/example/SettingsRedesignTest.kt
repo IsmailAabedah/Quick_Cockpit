@@ -145,6 +145,12 @@ class SettingsRedesignTest {
         val stringsAr = LocalizedStrings.get(AppLanguage.AR)
 
         try {
+            val languageUpdate = vm.updateSettings { it.copy(language = AppLanguage.AR) }
+            composeTestRule.waitUntil(timeoutMillis = 5_000L) {
+                Shadows.shadowOf(Looper.getMainLooper()).idleFor(1L, TimeUnit.MILLISECONDS)
+                languageUpdate.isCompleted && vm.settings.value.language == AppLanguage.AR
+            }
+
             // A playing MediaCard from a prior test can keep an infinite rotation alive.
             // Freeze before performClick(), because Compose semantics actions wait for global idleness.
             assertFalse(vm.screensaverVisible.value)
@@ -223,6 +229,11 @@ class SettingsRedesignTest {
                 operation = "reset settings"
             )
             assertSettingsConfirmationButtonsSeparated(
+                confirmTag = "settings_reset_confirm_action",
+                cancelTag = "settings_reset_cancel_action",
+                operation = "reset settings"
+            )
+            assertConfirmationKeepsRtlOrderForFirstHalfSecond(
                 confirmTag = "settings_reset_confirm_action",
                 cancelTag = "settings_reset_cancel_action",
                 operation = "reset settings"
@@ -334,6 +345,11 @@ class SettingsRedesignTest {
         val vm = ViewModelProvider(composeTestRule.activity)[CockpitViewModel::class.java]
         val stringsAr = LocalizedStrings.get(AppLanguage.AR)
         try {
+            val languageUpdate = vm.updateSettings { it.copy(language = AppLanguage.AR) }
+            composeTestRule.waitUntil(timeoutMillis = 5_000L) {
+                Shadows.shadowOf(Looper.getMainLooper()).idleFor(1L, TimeUnit.MILLISECONDS)
+                languageUpdate.isCompleted && vm.settings.value.language == AppLanguage.AR
+            }
             assertFalse(vm.screensaverVisible.value)
 
             // Dashboard can retain a playing MediaCard with an infinite animation. Freeze it
@@ -372,6 +388,11 @@ class SettingsRedesignTest {
                 cancelTag = "settings_clear_trips_cancel_action",
                 operation = "clear trip history"
             )
+            assertConfirmationKeepsRtlOrderForFirstHalfSecond(
+                confirmTag = "settings_clear_trips_confirm_action",
+                cancelTag = "settings_clear_trips_cancel_action",
+                operation = "clear trip history"
+            )
             composeTestRule.onNodeWithText(stringsAr.cancel).performClick()
             waitForSystemConfirmationDismissed()
 
@@ -386,6 +407,11 @@ class SettingsRedesignTest {
                 operation = "clear alert archive"
             )
             assertSettingsConfirmationButtonsSeparated(
+                confirmTag = "settings_clear_alerts_confirm_action",
+                cancelTag = "settings_clear_alerts_cancel_action",
+                operation = "clear alert history"
+            )
+            assertConfirmationKeepsRtlOrderForFirstHalfSecond(
                 confirmTag = "settings_clear_alerts_confirm_action",
                 cancelTag = "settings_clear_alerts_cancel_action",
                 operation = "clear alert history"
@@ -581,6 +607,32 @@ class SettingsRedesignTest {
                 "settings_system_confirmation_dialog",
                 useUnmergedTree = true
             ).fetchSemanticsNodes().isEmpty()
+        }
+    }
+
+    private fun assertConfirmationKeepsRtlOrderForFirstHalfSecond(
+        confirmTag: String,
+        cancelTag: String,
+        operation: String
+    ) {
+        // Sample every rendered frame for 500ms. This catches a transient platform-LTR
+        // first frame followed by a later RTL correction, not just the settled final state.
+        repeat(32) { frame ->
+            val dialogCount = composeTestRule.onAllNodesWithTag(
+                "settings_system_confirmation_dialog",
+                useUnmergedTree = true
+            ).fetchSemanticsNodes().size
+            assertEquals("$operation must keep one in-window confirmation surface at frame $frame", 1, dialogCount)
+
+            val confirmBounds = composeTestRule.onNodeWithTag(confirmTag)
+                .fetchSemanticsNode().boundsInRoot
+            val cancelBounds = composeTestRule.onNodeWithTag(cancelTag)
+                .fetchSemanticsNode().boundsInRoot
+            assertTrue(
+                "$operation Confirm must stay on the physical right from its first rendered frame; frame=$frame confirm=$confirmBounds cancel=$cancelBounds",
+                confirmBounds.center.x > cancelBounds.center.x
+            )
+            advanceComposeFrameAndDrainMainLooper()
         }
     }
 

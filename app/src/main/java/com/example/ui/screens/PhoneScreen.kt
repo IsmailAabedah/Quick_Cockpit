@@ -1117,168 +1117,182 @@ fun PhoneScreen(
             label = "phone-search-field-width"
         )
 
+        val searchContentLayoutDirection = LocalLayoutDirection.current
         if (hasSearchField && phoneRootCoordinates != null && searchAnchorReady) {
-            Box(
-                Modifier.fillMaxSize()
-                    .testTag("phone_search_overlay_layer"),
-                // Search offsets are physical root-local coordinates. Do not let Box's
-                // default TopStart alignment mirror the overlay origin to the right in RTL.
-                contentAlignment = Alignment.TopLeft
-            ) {
-                if (searchExpanded) {
-                    Box(
-                        Modifier.fillMaxSize()
-                            .background(Color.Black.copy(alpha = 0.56f))
-                            .clickable(onClick = dismissSearch)
-                            .testTag("phone_search_scrim")
-                    )
+            // Keep the positioning container's logical origin on the physical left.
+            // Restore the Phone page direction for panel content and text editing below.
+            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+                Box(
+                    Modifier.fillMaxSize()
+                        .testTag("phone_search_overlay_layer"),
+                    contentAlignment = Alignment.TopStart
+                ) {
+                    if (searchExpanded) {
+                        Box(
+                            Modifier.fillMaxSize()
+                                .background(Color.Black.copy(alpha = 0.56f))
+                                .clickable(onClick = dismissSearch)
+                                .testTag("phone_search_scrim")
+                        )
 
-                    Surface(
-                        modifier = Modifier.absoluteOffset(x = panelLeft, y = panelTop)
-                            .width(panelWidth)
-                            .height(panelHeight)
-                            .border(
-                                1.dp,
-                                MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f),
-                                MaterialTheme.shapes.extraLarge
-                            )
-                            .testTag("phone_search_panel"),
-                        shape = MaterialTheme.shapes.extraLarge,
-                        color = MaterialTheme.colorScheme.surface,
-                        tonalElevation = 12.dp
-                    ) {
-                        Box(Modifier.fillMaxSize()) {
-                            // Eat taps on blank panel space without placing a pointer handler
-                            // above the close button or the moving TextField sibling.
-                            Box(
-                                Modifier.fillMaxSize()
-                                    .pointerInput(Unit) { detectTapGestures { } }
-                            )
-                            Column(
-                                Modifier.fillMaxSize().padding(
-                                    horizontal = panelHorizontalPadding,
-                                    vertical = panelVerticalPadding
-                                ),
-                                verticalArrangement = Arrangement.spacedBy(panelFieldGap)
+                        CompositionLocalProvider(
+                            LocalLayoutDirection provides searchContentLayoutDirection
+                        ) {
+                            Surface(
+                                modifier = Modifier.absoluteOffset(x = panelLeft, y = panelTop)
+                                    .width(panelWidth)
+                                    .height(panelHeight)
+                                    .border(
+                                        1.dp,
+                                        MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f),
+                                        MaterialTheme.shapes.extraLarge
+                                    )
+                                    .testTag("phone_search_panel"),
+                                shape = MaterialTheme.shapes.extraLarge,
+                                color = MaterialTheme.colorScheme.surface,
+                                tonalElevation = 12.dp
                             ) {
-                                if (!veryShortSearchViewport) {
-                                    Row(
-                                        Modifier.fillMaxWidth().height(panelHeaderHeight),
-                                        verticalAlignment = Alignment.CenterVertically
+                                Box(Modifier.fillMaxSize()) {
+                                    // Eat taps on blank panel space without placing a pointer handler
+                                    // above the close button or the moving TextField sibling.
+                                    Box(
+                                        Modifier.fillMaxSize()
+                                            .pointerInput(Unit) { detectTapGestures { } }
+                                    )
+                                    Column(
+                                        Modifier.fillMaxSize().padding(
+                                            horizontal = panelHorizontalPadding,
+                                            vertical = panelVerticalPadding
+                                        ),
+                                        verticalArrangement = Arrangement.spacedBy(panelFieldGap)
                                     ) {
-                                        Column(
-                                            Modifier.weight(1f),
-                                            verticalArrangement = Arrangement.Center
-                                        ) {
-                                            Text(
-                                                searchTitle,
-                                                modifier = Modifier.testTag("phone_search_panel_title"),
-                                                style = MaterialTheme.typography.titleSmall,
-                                                fontWeight = FontWeight.SemiBold,
-                                                maxLines = 1,
-                                                overflow = TextOverflow.Ellipsis
-                                            )
-                                            if (!shortSearchViewport) {
-                                                Text(
-                                                    searchSubtitle,
-                                                    style = MaterialTheme.typography.labelSmall,
-                                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                                    maxLines = 1,
-                                                    overflow = TextOverflow.Ellipsis
-                                                )
+                                        if (!veryShortSearchViewport) {
+                                            Row(
+                                                Modifier.fillMaxWidth().height(panelHeaderHeight),
+                                                verticalAlignment = Alignment.CenterVertically
+                                            ) {
+                                                Column(
+                                                    Modifier.weight(1f),
+                                                    verticalArrangement = Arrangement.Center
+                                                ) {
+                                                    Text(
+                                                        searchTitle,
+                                                        modifier = Modifier.testTag("phone_search_panel_title"),
+                                                        style = MaterialTheme.typography.titleSmall,
+                                                        fontWeight = FontWeight.SemiBold,
+                                                        maxLines = 1,
+                                                        overflow = TextOverflow.Ellipsis
+                                                    )
+                                                    if (!shortSearchViewport) {
+                                                        Text(
+                                                            searchSubtitle,
+                                                            style = MaterialTheme.typography.labelSmall,
+                                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                            maxLines = 1,
+                                                            overflow = TextOverflow.Ellipsis
+                                                        )
+                                                    }
+                                                }
+                                                IconButton(
+                                                    onClick = dismissSearch,
+                                                    modifier = Modifier.size(36.dp)
+                                                        .testTag("phone_search_close")
+                                                ) {
+                                                    Icon(
+                                                        Icons.Filled.Close,
+                                                        contentDescription = tr(
+                                                            "إغلاق البحث",
+                                                            "Close search",
+                                                            "بستن جست‌وجو"
+                                                        ),
+                                                        modifier = Modifier.size(18.dp)
+                                                    )
+                                                }
                                             }
-                                        }
-                                        IconButton(
-                                            onClick = dismissSearch,
-                                            modifier = Modifier.size(36.dp)
-                                                .testTag("phone_search_close")
-                                        ) {
-                                            Icon(
-                                                Icons.Filled.Close,
-                                                contentDescription = tr(
-                                                    "إغلاق البحث",
-                                                    "Close search",
-                                                    "بستن جست‌وجو"
-                                                ),
-                                                modifier = Modifier.size(18.dp)
-                                            )
                                         }
                                     }
                                 }
                             }
                         }
                     }
-                }
 
-                OutlinedTextField(
-                    value = activeQuery,
-                    onValueChange = { value ->
-                        if (contactsTabSelected) contactsQuery = value else historyQuery = value
-                    },
-                    modifier = Modifier.absoluteOffset(x = fieldX, y = fieldY)
-                        .width(fieldWidth)
-                        .height(searchFieldHeight)
-                        .focusRequester(focusRequester)
-                        .onFocusChanged { focusState ->
-                            if (focusState.isFocused && !searchExpanded) {
-                                searchExpanded = true
-                            }
-                        }
-                        .testTag("phone_search_editor"),
-                    readOnly = !searchExpanded,
-                    singleLine = true,
-                    shape = MaterialTheme.shapes.small,
-                    textStyle = MaterialTheme.typography.bodyMedium.copy(
-                        color = MaterialTheme.colorScheme.onSurface,
-                        textDirection = TextDirection.Content
-                    ),
-                    leadingIcon = {
-                        Icon(Icons.Filled.Search, null, Modifier.size(17.dp))
-                    },
-                    trailingIcon = if (activeQuery.isNotBlank()) {
-                        {
-                            IconButton(
-                                onClick = {
-                                    if (contactsTabSelected) contactsQuery = "" else historyQuery = ""
+                    CompositionLocalProvider(
+                        LocalLayoutDirection provides searchContentLayoutDirection
+                    ) {
+                        OutlinedTextField(
+                            value = activeQuery,
+                            onValueChange = { value ->
+                                if (contactsTabSelected) contactsQuery = value else historyQuery = value
+                            },
+                            modifier = Modifier.absoluteOffset(x = fieldX, y = fieldY)
+                                .width(fieldWidth)
+                                .height(searchFieldHeight)
+                                .focusRequester(focusRequester)
+                                .onFocusChanged { focusState ->
+                                    if (focusState.isFocused && !searchExpanded) {
+                                        searchExpanded = true
+                                    }
                                 }
-                            ) {
-                                Icon(
-                                    Icons.Filled.Close,
-                                    contentDescription = tr(
-                                        "مسح البحث",
-                                        "Clear search",
-                                        "پاک‌کردن جست‌وجو"
-                                    ),
-                                    modifier = Modifier.size(17.dp)
-                                )
-                            }
-                        }
-                    } else null,
-                    placeholder = {
-                        Text(
-                            searchHint,
-                            modifier = Modifier.testTag(
-                                if (contactsTabSelected) {
-                                    "phone_contacts_search_placeholder"
-                                } else {
-                                    "phone_history_search_placeholder"
-                                }
+                                .testTag("phone_search_editor"),
+                            readOnly = !searchExpanded,
+                            singleLine = true,
+                            shape = MaterialTheme.shapes.small,
+                            textStyle = MaterialTheme.typography.bodyMedium.copy(
+                                color = MaterialTheme.colorScheme.onSurface,
+                                textDirection = TextDirection.Content
                             ),
-                            style = MaterialTheme.typography.bodySmall,
-                            maxLines = 1,
-                            softWrap = false
+                            leadingIcon = {
+                                Icon(Icons.Filled.Search, null, Modifier.size(17.dp))
+                            },
+                            trailingIcon = if (activeQuery.isNotBlank()) {
+                                {
+                                    IconButton(
+                                        onClick = {
+                                            if (contactsTabSelected) {
+                                                contactsQuery = ""
+                                            } else {
+                                                historyQuery = ""
+                                            }
+                                        }
+                                    ) {
+                                        Icon(
+                                            Icons.Filled.Close,
+                                            contentDescription = tr(
+                                                "مسح البحث",
+                                                "Clear search",
+                                                "پاک‌کردن جست‌وجو"
+                                            ),
+                                            modifier = Modifier.size(17.dp)
+                                        )
+                                    }
+                                }
+                            } else null,
+                            placeholder = {
+                                Text(
+                                    searchHint,
+                                    modifier = Modifier.testTag(
+                                        if (contactsTabSelected) {
+                                            "phone_contacts_search_placeholder"
+                                        } else {
+                                            "phone_history_search_placeholder"
+                                        }
+                                    ),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    maxLines = 1,
+                                    softWrap = false
+                                )
+                            },
+                            keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
+                                imeAction = androidx.compose.ui.text.input.ImeAction.Search
+                            ),
+                            keyboardActions = androidx.compose.foundation.text.KeyboardActions(
+                                onSearch = { dismissSearch() }
+                            )
                         )
-                    },
-                    keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
-                        imeAction = androidx.compose.ui.text.input.ImeAction.Search
-                    ),
-                    keyboardActions = androidx.compose.foundation.text.KeyboardActions(
-                        onSearch = { dismissSearch() }
-                    )
-                )
+                    }
+                }
             }
         }
-    }
 
     if (showFavoriteDialog) {
         CockpitImeAwareDialog(onDismissRequest = { dismissFavoriteDialog() }) {

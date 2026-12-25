@@ -14,15 +14,16 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.onAllNodesWithText
-import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasParent
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onNode
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -142,17 +143,14 @@ class MaintenanceScreenLayoutTest {
         composeTestRule.onNodeWithTag("maintenance_edit_clear_warning").performScrollTo().assertIsDisplayed()
         composeTestRule.onNodeWithTag("maintenance_edit_clear_confirm").performScrollTo().performClick()
 
+        val clearedScheduleStatus = hasText("غير مضبوط") and
+            hasParent(hasTestTag("maintenance_status_1"))
         composeTestRule.waitUntil(timeoutMillis = 10_000L) {
-            composeTestRule.onAllNodesWithText("غير مضبوط", useUnmergedTree = true)
-                .filter(hasParent(hasTestTag("maintenance_status_1")))
-                .fetchSemanticsNodes()
-                .isNotEmpty()
+            runCatching {
+                composeTestRule.onNode(clearedScheduleStatus, useUnmergedTree = true).assertIsDisplayed()
+            }.isSuccess
         }
-        composeTestRule.onAllNodesWithText("غير مضبوط", useUnmergedTree = true)
-            .filter(hasParent(hasTestTag("maintenance_status_1")))
-            .assertCountEquals(1)
-            .onFirst()
-            .assertIsDisplayed()
+        composeTestRule.onNode(clearedScheduleStatus, useUnmergedTree = true).assertIsDisplayed()
         composeTestRule.onNodeWithTag("maintenance_status_1").assertIsDisplayed()
     }
 

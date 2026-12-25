@@ -76,8 +76,10 @@ class CockpitInlineDataRowTest {
                     .assertIsDisplayed()
                     .fetchSemanticsNode()
                     .boundsInRoot
-                val separators = composeTestRule.onAllNodesWithTag("cockpit_inline_separator")
-                    .fetchSemanticsNodes()
+                val separators = composeTestRule.onAllNodesWithTag(
+                    "cockpit_inline_separator",
+                    useUnmergedTree = true
+                ).fetchSemanticsNodes()
 
                 assertEquals("$palette / $language must have exactly two separators", 2, separators.size)
                 separators.forEachIndexed { index, node ->
@@ -88,8 +90,10 @@ class CockpitInlineDataRowTest {
                     assertTrue("Separator $index must stay inside the row height", bounds.top >= row.top && bounds.bottom <= row.bottom)
                 }
 
-                val first = composeTestRule.onNodeWithText("FIRST").fetchSemanticsNode().boundsInRoot
-                val last = composeTestRule.onNodeWithText("THIRD").fetchSemanticsNode().boundsInRoot
+                val first = composeTestRule.onNodeWithText("FIRST", useUnmergedTree = true)
+                    .fetchSemanticsNode().boundsInRoot
+                val last = composeTestRule.onNodeWithText("THIRD", useUnmergedTree = true)
+                    .fetchSemanticsNode().boundsInRoot
                 if (language == AppLanguage.EN) {
                     assertTrue("$palette English must lay out values left-to-right", first.center.x < last.center.x)
                 } else {
@@ -114,7 +118,10 @@ class CockpitInlineDataRowTest {
 
         assertTrue(
             "Blank metadata must not create visible divider nodes",
-            composeTestRule.onAllNodesWithTag("cockpit_inline_separator").fetchSemanticsNodes().isEmpty()
+            composeTestRule.onAllNodesWithTag(
+                "cockpit_inline_separator",
+                useUnmergedTree = true
+            ).fetchSemanticsNodes().isEmpty()
         )
     }
 }

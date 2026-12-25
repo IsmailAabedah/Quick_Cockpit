@@ -139,6 +139,19 @@ class LauncherFeedbackLayoutTest {
         assertCompleteSingleLine(messageLayout(), visibleOverLimitText)
         assertPillKeepsHorizontalMargins()
         assertCompartmentsAndTextCentered(expectedRtl = false)
+
+        // All four severity variants use the same fixed icon compartment and separator.
+        listOf(
+            LauncherFeedbackKind.ERROR,
+            LauncherFeedbackKind.WARNING,
+            LauncherFeedbackKind.INFO
+        ).forEachIndexed { index, kind ->
+            composeTestRule.runOnUiThread {
+                eventState.value = feedbackEvent(5L + index, "Status").copy(kind = kind)
+            }
+            composeTestRule.waitForIdle()
+            assertCompartmentsAndTextCentered(expectedRtl = false)
+        }
     }
 
     private fun pillBounds() = composeTestRule
@@ -216,6 +229,12 @@ class LauncherFeedbackLayoutTest {
             "Each rendered line must use centered text alignment.",
             TextAlign.Center,
             layout.layoutInput.style.textAlign
+        )
+        assertTrue("The internal divider must have a visible layout width.", divider.width > 0f)
+        assertTrue("The internal divider must have a visible layout height.", divider.height > 0f)
+        assertTrue(
+            "The measured message must fit inside the flexible message compartment.",
+            message.width <= messageSlot.width + 1.5f
         )
 
         if (expectedRtl) {

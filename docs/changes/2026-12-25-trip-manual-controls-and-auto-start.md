@@ -46,6 +46,7 @@
 | Android Lint | `./gradlew :app:lintDebug --stacktrace --console=plain` via CI run #1328 | Passed |
 | Debug APK build / verification | `./gradlew :app:assembleDebug --stacktrace --console=plain` plus APK existence verification, CI run #1328 | Passed |
 | PR CI | [Build Android APK #1328](https://github.com/IsmailAabedah/Quick_Cockpit/actions/runs/51757036415), exact PR head `b4586481219edad37259bec99843e9fa299cf3b7` | Passed |
+| Post-merge verification | [Workflow #1329](https://github.com/IsmailAabedah/Quick_Cockpit/actions/runs/51758325812): merged-PR validation recognized; duplicate APK build skipped | Passed |
 | Local Gradle execution | Not run; repository clone was unavailable in the execution environment | Not run |
 | Physical head unit | Not performed; user explicitly requested code-based implementation without vehicle testing | Not performed |
 
@@ -55,7 +56,8 @@
 - PR: [#232](https://github.com/IsmailAabedah/Quick_Cockpit/pull/232) — merged by squash.
 - PR head SHA validated: `b4586481219edad37259bec99843e9fa299cf3b7`.
 - Merge commit SHA: `18ef4b70d8223261067a32039edb21c3c5aa524e`.
-- Final main SHA verified: `18ef4b70d8223261067a32039edb21c3c5aa524e`.
+- Main SHA immediately after merge: `18ef4b70d8223261067a32039edb21c3c5aa524e`.
+- Current main SHA after this documentation-only validation record update: `5adcaf33e58a94436bc7213da0e4e936bc46efa0`.
 
 ## Remaining limitations / follow-up
 

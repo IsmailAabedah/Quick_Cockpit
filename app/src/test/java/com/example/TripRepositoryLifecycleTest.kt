@@ -40,7 +40,7 @@ class TripRepositoryLifecycleTest {
     @Before
     fun setUp() {
         database = Room.inMemoryDatabaseBuilder(
-            RuntimeEnvironment.getApplication<Application>(),
+            RuntimeEnvironment.getApplication(),
             AppDatabase::class.java
         ).allowMainThreadQueries().build()
         repositoryScope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)

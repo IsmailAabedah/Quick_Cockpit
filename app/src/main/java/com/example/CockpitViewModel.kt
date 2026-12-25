@@ -1503,13 +1503,13 @@ class CockpitViewModel(application: Application) : AndroidViewModel(application)
         } else emitFeedback(LauncherFeedbackMessage.TRIP_NOT_ACTIVE, LauncherFeedbackKind.WARNING)
     }
 
-    fun resetCurrentTrip() = viewModelScope.launch(Dispatchers.IO) {
+    fun startNewTrip() = viewModelScope.launch(Dispatchers.IO) {
         val reset = executeSafely("Trips", "Reset current trip", LauncherFeedbackMessage.TRIP_ACTION_FAILED) {
-            app.tripRepository.resetCurrentTrip()
+            app.tripRepository.startNewTrip()
         } ?: return@launch
         if (reset) {
             scheduleBackupAfterMutationSafely()
-            emitFeedback(LauncherFeedbackMessage.TRIP_RESET)
+            emitFeedback(LauncherFeedbackMessage.TRIP_NEW_STARTED)
         } else emitFeedback(LauncherFeedbackMessage.TRIP_ACTION_FAILED, LauncherFeedbackKind.ERROR)
     }
 

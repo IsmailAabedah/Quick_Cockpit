@@ -248,6 +248,10 @@ class VehicleDetailsThemeIntegrationTest {
                     firstBounds.top, secondBounds.top, 1f)
                 assertEquals("Paired status cells should share width in $palette: $firstTag/$secondTag",
                     firstBounds.width, secondBounds.width, 1f)
+                assertEquals("Paired status cells should share height in $palette: $firstTag/$secondTag",
+                    firstBounds.height, secondBounds.height, 1f)
+                assertEquals("Paired status cells should share a bottom edge in $palette: $firstTag/$secondTag",
+                    firstBounds.bottom, secondBounds.bottom, 1f)
             }
             assertEquals(
                 "The non-working A/C sensor must not be visible in Vehicle Details",

@@ -980,7 +980,8 @@ fun CockpitStatusPill(
     label: String,
     color: Color,
     modifier: Modifier = Modifier,
-    icon: (@Composable () -> Unit)? = null
+    icon: (@Composable () -> Unit)? = null,
+    labelTestTag: String? = null
 ) {
     val tokens = LocalCockpitDesignTokens.current
     val shape = MaterialTheme.shapes.small
@@ -1005,6 +1006,7 @@ fun CockpitStatusPill(
         }
         Text(
             text = label,
+            modifier = labelTestTag?.let { Modifier.testTag(it) } ?: Modifier,
             style = MaterialTheme.typography.labelMedium,
             fontWeight = FontWeight.SemiBold,
             color = color,

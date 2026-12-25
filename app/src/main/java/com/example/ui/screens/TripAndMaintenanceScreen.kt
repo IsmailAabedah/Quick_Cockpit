@@ -2057,7 +2057,8 @@ private fun MaintenanceTab(
                             CockpitStatusPill(
                                 label = statusLabel,
                                 color = statusColor,
-                                modifier = Modifier.testTag("maintenance_status_${item.id}")
+                                modifier = Modifier.testTag("maintenance_status_${item.id}"),
+                                labelTestTag = "maintenance_status_${item.id}_label"
                             )
                         }
                         Column(

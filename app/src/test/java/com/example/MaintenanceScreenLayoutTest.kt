@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsNotEnabled
@@ -141,16 +140,13 @@ class MaintenanceScreenLayoutTest {
         composeTestRule.onNodeWithTag("maintenance_edit_clear_warning").performScrollTo().assertIsDisplayed()
         composeTestRule.onNodeWithTag("maintenance_edit_clear_confirm").performScrollTo().performClick()
 
-        fun clearedScheduleStatusIsVisible(): Boolean {
-            val statusNode = composeTestRule.onNodeWithTag(
-                "maintenance_status_1",
+        fun clearedScheduleStatusIsVisible(): Boolean = runCatching {
+            composeTestRule.onNodeWithTag(
+                "maintenance_status_1_label",
                 useUnmergedTree = true
-            ).fetchSemanticsNode()
-            return statusNode.children.any { child ->
-                child.config.getOrNull(SemanticsProperties.Text)
-                    ?.any { it.text == "غير مضبوط" } == true
-            }
-        }
+            ).assertTextContains("غير مضبوط")
+        }.isSuccess
+
         composeTestRule.waitUntil(timeoutMillis = 10_000L) {
             clearedScheduleStatusIsVisible()
         }
@@ -159,6 +155,9 @@ class MaintenanceScreenLayoutTest {
             clearedScheduleStatusIsVisible()
         )
         composeTestRule.onNodeWithTag("maintenance_status_1").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("maintenance_status_1_label", useUnmergedTree = true)
+            .assertIsDisplayed()
+            .assertTextContains("غير مضبوط")
     }
 
     @Test

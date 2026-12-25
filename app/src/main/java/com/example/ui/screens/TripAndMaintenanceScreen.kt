@@ -5,6 +5,7 @@ import com.example.ui.touch.touchFeedbackClickable
 import com.example.ui.touch.rememberTouchFeedbackInteractionSource
 
 import com.example.ui.components.CockpitMetricSurface
+import com.example.ui.components.CockpitInlineDataRow
 import com.example.ui.components.animateScrollToItemCenteredWhenPossible
 
 import androidx.compose.foundation.Canvas
@@ -491,16 +492,22 @@ private fun TripsTab(
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
                                 )
-                                Text(
-                                    text = when (settings.language) {
-                                        AppLanguage.AR -> "إشعال: ${NumeralFormatter.formatDuration(trip.ignitionDurationSec, settings.numeralStyle)} • محرك: ${NumeralFormatter.formatDuration(trip.engineRunningDurationSec, settings.numeralStyle)}"
-                                        AppLanguage.EN -> "Ign: ${NumeralFormatter.formatDuration(trip.ignitionDurationSec, settings.numeralStyle)} • Engine: ${NumeralFormatter.formatDuration(trip.engineRunningDurationSec, settings.numeralStyle)}"
-                                        AppLanguage.FA -> "سوئیچ: ${NumeralFormatter.formatDuration(trip.ignitionDurationSec, settings.numeralStyle)} • موتور: ${NumeralFormatter.formatDuration(trip.engineRunningDurationSec, settings.numeralStyle)}"
-                                    },
+                                CockpitInlineDataRow(
+                                    items = listOf(
+                                        when (settings.language) {
+                                            AppLanguage.AR -> "إشعال: ${NumeralFormatter.formatDuration(trip.ignitionDurationSec, settings.numeralStyle)}"
+                                            AppLanguage.EN -> "Ign: ${NumeralFormatter.formatDuration(trip.ignitionDurationSec, settings.numeralStyle)}"
+                                            AppLanguage.FA -> "سوئیچ: ${NumeralFormatter.formatDuration(trip.ignitionDurationSec, settings.numeralStyle)}"
+                                        },
+                                        when (settings.language) {
+                                            AppLanguage.AR -> "محرك: ${NumeralFormatter.formatDuration(trip.engineRunningDurationSec, settings.numeralStyle)}"
+                                            AppLanguage.EN -> "Engine: ${NumeralFormatter.formatDuration(trip.engineRunningDurationSec, settings.numeralStyle)}"
+                                            AppLanguage.FA -> "موتور: ${NumeralFormatter.formatDuration(trip.engineRunningDurationSec, settings.numeralStyle)}"
+                                        }
+                                    ),
+                                    modifier = Modifier.fillMaxWidth(),
                                     style = MaterialTheme.typography.labelMedium,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                             }
                             Column(horizontalAlignment = Alignment.End) {
@@ -697,14 +704,14 @@ private fun FuelLogTab(
     val formattedCount = NumeralFormatter.formatDigits(fuelLogs.size.toString(), settings.numeralStyle)
 
     val litersLabel = when (lang) {
-        AppLanguage.AR -> "الكمية • لتر"
-        AppLanguage.EN -> "Fuel • L"
-        AppLanguage.FA -> "مقدار • لیتر"
+        AppLanguage.AR -> "الكمية (لتر)"
+        AppLanguage.EN -> "Fuel (L)"
+        AppLanguage.FA -> "مقدار (لیتر)"
     }
     val odoLabel = when (lang) {
-        AppLanguage.AR -> "قراءة العداد • كم"
-        AppLanguage.EN -> "Odometer • km"
-        AppLanguage.FA -> "کیلومترشمار • km"
+        AppLanguage.AR -> "قراءة العداد (كم)"
+        AppLanguage.EN -> "Odometer (km)"
+        AppLanguage.FA -> "کیلومترشمار (km)"
     }
     val costLabel = when (lang) {
         AppLanguage.AR -> "التكلفة"
@@ -787,19 +794,19 @@ private fun FuelLogTab(
         AppLanguage.FA -> "مجموع سوخت"
     }
     val measuredAvgLabel = when (lang) {
-        AppLanguage.AR -> "استهلاك مقاس • لتر/100 كم"
-        AppLanguage.EN -> "Measured • L/100 km"
+        AppLanguage.AR -> "استهلاك مقاس (لتر/100 كم)"
+        AppLanguage.EN -> "Measured (L/100 km)"
         AppLanguage.FA -> "مصرف اندازه‌گیری‌شده"
     }
     val estimatedAvgLabel = when (lang) {
-        AppLanguage.AR -> "استهلاك تقديري • لتر/100 كم"
-        AppLanguage.EN -> "Estimated • L/100 km"
+        AppLanguage.AR -> "استهلاك تقديري (لتر/100 كم)"
+        AppLanguage.EN -> "Estimated (L/100 km)"
         AppLanguage.FA -> "مصرف تخمینی"
     }
     val avgLabel = when (lang) {
-        AppLanguage.AR -> "الاستهلاك • لتر/100 كم"
-        AppLanguage.EN -> "Consumption • L/100 km"
-        AppLanguage.FA -> "مصرف • لیتر/۱۰۰کم"
+        AppLanguage.AR -> "الاستهلاك (لتر/100 كم)"
+        AppLanguage.EN -> "Consumption (L/100 km)"
+        AppLanguage.FA -> "مصرف (لیتر/۱۰۰کم)"
     }
     val costPerKmLabel = when (lang) {
         AppLanguage.AR -> "تكلفة الكيلومتر"
@@ -1430,12 +1437,13 @@ private fun FuelLogHistoryCard(
     onDelete: () -> Unit
 ) {
     val semantic = LocalCockpitSemanticColors.current
-    val dateTime = NumeralFormatter.formatDate(
+    val dateText = NumeralFormatter.formatDate(
         log.timestampMs,
         settings.calendarType,
         settings.language,
         settings.numeralStyle
-    ) + " • " + NumeralFormatter.formatTime(
+    )
+    val timeText = NumeralFormatter.formatTime(
         log.timestampMs,
         settings.use24HourClock,
         settings.numeralStyle
@@ -1502,30 +1510,25 @@ private fun FuelLogHistoryCard(
                     color = if (log.fullTank) semantic.good else MaterialTheme.colorScheme.secondary
                 )
             }
-            Text(
-                text = dateTime,
+            CockpitInlineDataRow(
+                items = listOf(dateText, timeText),
+                modifier = Modifier.fillMaxWidth(),
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
+                separatorHeight = 9.dp,
+                itemGap = 5.dp
             )
-            Text(
-                text = buildString {
-                    append(odometerLabel)
-                    append(" ")
-                    append(odometerValue)
-                    append(" km")
-                    append("  •  ")
-                    append(costValue?.let { "$costLabel $it" } ?: "$costLabel: $missingCostLabel")
-                    if (noteText.isNotEmpty()) {
-                        append("  •  ")
-                        append(noteText)
-                    }
+            CockpitInlineDataRow(
+                items = buildList {
+                    add("$odometerLabel $odometerValue km")
+                    add(costValue?.let { "$costLabel $it" } ?: "$costLabel: $missingCostLabel")
+                    noteText.takeIf { it.isNotEmpty() }?.let(::add)
                 },
+                modifier = Modifier.fillMaxWidth(),
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
+                separatorHeight = 9.dp,
+                itemGap = 5.dp
             )
         }
 
@@ -1834,16 +1837,24 @@ private fun MaintenanceTab(
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis
                                     )
-                                    Text(
-                                        when (lang) {
-                                            AppLanguage.AR -> "كل ${reminder.targetIntervalKm} كم • آخر صيانة: ${reminder.previousServiceOdoKm} كم"
-                                            AppLanguage.EN -> "Every ${reminder.targetIntervalKm} km • Last: ${reminder.previousServiceOdoKm} km"
-                                            AppLanguage.FA -> "هر ${reminder.targetIntervalKm} کیلومتر • آخرین: ${reminder.previousServiceOdoKm}"
-                                        },
+                                    CockpitInlineDataRow(
+                                        items = listOf(
+                                            when (lang) {
+                                                AppLanguage.AR -> "كل ${reminder.targetIntervalKm} كم"
+                                                AppLanguage.EN -> "Every ${reminder.targetIntervalKm} km"
+                                                AppLanguage.FA -> "هر ${reminder.targetIntervalKm} کیلومتر"
+                                            },
+                                            when (lang) {
+                                                AppLanguage.AR -> "آخر صيانة: ${reminder.previousServiceOdoKm} كم"
+                                                AppLanguage.EN -> "Last: ${reminder.previousServiceOdoKm} km"
+                                                AppLanguage.FA -> "آخرین: ${reminder.previousServiceOdoKm}"
+                                            }
+                                        ),
+                                        modifier = Modifier.fillMaxWidth(),
                                         style = MaterialTheme.typography.labelSmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
+                                        separatorHeight = 9.dp,
+                                        itemGap = 5.dp
                                     )
                                 }
                                 CockpitStatusPill(label = remaining, color = remainingColor)
@@ -1917,50 +1928,101 @@ private fun MaintenanceTab(
             val lastServiceDate = item.lastServiceDateMs?.let {
                 NumeralFormatter.formatDate(it, settings.calendarType, lang, settings.numeralStyle)
             }
-            val subtitle = when (lang) {
-                AppLanguage.AR -> buildList {
-                    if (item.intervalKm != null) add("كل ${item.intervalKm} كم")
-                    if (item.intervalDays != null) add("كل ${item.intervalDays} يوم")
-                    if (item.intervalKm == null && item.intervalDays == null) add("اضبط جدول الصيانة")
-                    item.lastServiceOdoKm?.let { add("آخر عداد ${it.toInt()} كم") }
-                    lastServiceDate?.let { add("آخر صيانة $it") }
-                    if (schedule.awaitingServiceRecord) add("سجّل آخر صيانة لبدء احتساب المواعيد")
-                    if (schedule.awaitingServiceDate) add("أدخل تاريخ آخر صيانة لاحتساب الفاصل بالأيام")
-                    if (schedule.awaitingServiceOdometer) add("أدخل عداد آخر صيانة لاحتساب فاصل الكيلومترات")
-                    if (schedule.awaitingCurrentOdometer) add("قراءة العداد الحالية غير متاحة")
-                    kmRemaining?.let { add(if (it <= 0) "متأخر ${kotlin.math.abs(it)} كم" else "متبقي $it كم") }
-                    daysRemaining?.let { add(if (it <= 0) "متأخر ${kotlin.math.abs(it)} يوم" else "متبقي $it يوم") }
-                    item.notes.takeIf { it.isNotBlank() }?.let { add("ملاحظة: $it") }
-                }.joinToString(" • ")
-                AppLanguage.EN -> buildList {
-                    if (item.intervalKm != null) add("Every ${item.intervalKm} km")
-                    if (item.intervalDays != null) add("Every ${item.intervalDays} days")
-                    if (item.intervalKm == null && item.intervalDays == null) add("Configure schedule")
-                    item.lastServiceOdoKm?.let { add("Last ODO ${it.toInt()} km") }
-                    lastServiceDate?.let { add("Last service $it") }
-                    if (schedule.awaitingServiceRecord) add("Log the last service to start the countdown")
-                    if (schedule.awaitingServiceDate) add("Add the last service date for the calendar interval")
-                    if (schedule.awaitingServiceOdometer) add("Add the last service odometer for the mileage interval")
-                    if (schedule.awaitingCurrentOdometer) add("Current odometer reading is unavailable")
-                    kmRemaining?.let { add(if (it <= 0) "Overdue ${kotlin.math.abs(it)} km" else "$it km left") }
-                    daysRemaining?.let { add(if (it <= 0) "Overdue ${kotlin.math.abs(it)} days" else "$it days left") }
-                    item.notes.takeIf { it.isNotBlank() }?.let { add("Note: $it") }
-                }.joinToString(" • ")
-                AppLanguage.FA -> buildList {
-                    if (item.intervalKm != null) add("هر ${item.intervalKm} کیلومتر")
-                    if (item.intervalDays != null) add("هر ${item.intervalDays} روز")
-                    if (item.intervalKm == null && item.intervalDays == null) add("برنامه سرویس را تنظیم کنید")
-                    item.lastServiceOdoKm?.let { add("آخرین کیلومتر ${it.toInt()}") }
-                    lastServiceDate?.let { add("آخرین سرویس $it") }
-                    if (schedule.awaitingServiceRecord) add("آخرین سرویس را ثبت کنید تا محاسبه شروع شود")
-                    if (schedule.awaitingServiceDate) add("برای بازه روزانه، تاریخ آخرین سرویس را وارد کنید")
-                    if (schedule.awaitingServiceOdometer) add("برای بازه کیلومتری، کیلومتر آخرین سرویس را وارد کنید")
-                    if (schedule.awaitingCurrentOdometer) add("خواندن کیلومتر فعلی در دسترس نیست")
-                    kmRemaining?.let { add(if (it <= 0) "${kotlin.math.abs(it)} کیلومتر عقب‌افتاده" else "$it کیلومتر مانده") }
-                    daysRemaining?.let { add(if (it <= 0) "${kotlin.math.abs(it)} روز عقب‌افتاده" else "$it روز مانده") }
-                    item.notes.takeIf { it.isNotBlank() }?.let { add("یادداشت: $it") }
-                }.joinToString(" • ")
-            }
+            val listSeparator = if (lang == AppLanguage.EN) ", " else "، "
+            val scheduleText = buildList {
+                when (lang) {
+                    AppLanguage.AR -> {
+                        if (item.intervalKm != null) add("كل ${item.intervalKm} كم")
+                        if (item.intervalDays != null) add("كل ${item.intervalDays} يوم")
+                        if (item.intervalKm == null && item.intervalDays == null) add("اضبط جدول الصيانة")
+                    }
+                    AppLanguage.EN -> {
+                        if (item.intervalKm != null) add("Every ${item.intervalKm} km")
+                        if (item.intervalDays != null) add("Every ${item.intervalDays} days")
+                        if (item.intervalKm == null && item.intervalDays == null) add("Configure schedule")
+                    }
+                    AppLanguage.FA -> {
+                        if (item.intervalKm != null) add("هر ${item.intervalKm} کیلومتر")
+                        if (item.intervalDays != null) add("هر ${item.intervalDays} روز")
+                        if (item.intervalKm == null && item.intervalDays == null) add("برنامه سرویس را تنظیم کنید")
+                    }
+                }
+            }.joinToString(listSeparator)
+            val lastServiceText = buildList {
+                when (lang) {
+                    AppLanguage.AR -> item.lastServiceOdoKm?.let { add("آخر عداد ${it.toInt()} كم") }
+                    AppLanguage.EN -> item.lastServiceOdoKm?.let { add("Last ODO ${it.toInt()} km") }
+                    AppLanguage.FA -> item.lastServiceOdoKm?.let { add("آخرین کیلومتر ${it.toInt()}") }
+                }
+                lastServiceDate?.let { date ->
+                    add(
+                        when (lang) {
+                            AppLanguage.AR -> "آخر صيانة $date"
+                            AppLanguage.EN -> "Last service $date"
+                            AppLanguage.FA -> "آخرین سرویس $date"
+                        }
+                    )
+                }
+            }.joinToString(listSeparator)
+            val progressText = buildList {
+                kmRemaining?.let {
+                    add(
+                        when (lang) {
+                            AppLanguage.AR -> if (it <= 0) "متأخر ${kotlin.math.abs(it)} كم" else "متبقي $it كم"
+                            AppLanguage.EN -> if (it <= 0) "Overdue ${kotlin.math.abs(it)} km" else "$it km left"
+                            AppLanguage.FA -> if (it <= 0) "${kotlin.math.abs(it)} کیلومتر عقب‌افتاده" else "$it کیلومتر مانده"
+                        }
+                    )
+                }
+                daysRemaining?.let {
+                    add(
+                        when (lang) {
+                            AppLanguage.AR -> if (it <= 0) "متأخر ${kotlin.math.abs(it)} يوم" else "متبقي $it يوم"
+                            AppLanguage.EN -> if (it <= 0) "Overdue ${kotlin.math.abs(it)} days" else "$it days left"
+                            AppLanguage.FA -> if (it <= 0) "${kotlin.math.abs(it)} روز عقب‌افتاده" else "${it} روز مانده"
+                        }
+                    )
+                }
+            }.joinToString(listSeparator)
+            val guidanceAndNoteText = buildList {
+                if (schedule.awaitingServiceRecord) add(
+                    when (lang) {
+                        AppLanguage.AR -> "سجّل آخر صيانة لبدء احتساب المواعيد"
+                        AppLanguage.EN -> "Log the last service to start the countdown"
+                        AppLanguage.FA -> "آخرین سرویس را ثبت کنید تا محاسبه شروع شود"
+                    }
+                )
+                if (schedule.awaitingServiceDate) add(
+                    when (lang) {
+                        AppLanguage.AR -> "أدخل تاريخ آخر صيانة لاحتساب الفاصل بالأيام"
+                        AppLanguage.EN -> "Add the last service date for the calendar interval"
+                        AppLanguage.FA -> "برای بازه روزانه، تاریخ آخرین سرویس را وارد کنید"
+                    }
+                )
+                if (schedule.awaitingServiceOdometer) add(
+                    when (lang) {
+                        AppLanguage.AR -> "أدخل عداد آخر صيانة لاحتساب فاصل الكيلومترات"
+                        AppLanguage.EN -> "Add the last service odometer for the mileage interval"
+                        AppLanguage.FA -> "برای بازه کیلومتری، کیلومتر آخرین سرویس را وارد کنید"
+                    }
+                )
+                if (schedule.awaitingCurrentOdometer) add(
+                    when (lang) {
+                        AppLanguage.AR -> "قراءة العداد الحالية غير متاحة"
+                        AppLanguage.EN -> "Current odometer reading is unavailable"
+                        AppLanguage.FA -> "خواندن کیلومتر فعلی در دسترس نیست"
+                    }
+                )
+                item.notes.takeIf { it.isNotBlank() }?.let {
+                    add(
+                        when (lang) {
+                            AppLanguage.AR -> "ملاحظة: $it"
+                            AppLanguage.EN -> "Note: $it"
+                            AppLanguage.FA -> "یادداشت: $it"
+                        }
+                    )
+                }
+            }.joinToString(listSeparator)
             CockpitGlassCard(
                 modifier = Modifier.fillMaxWidth()
                     .testTag("maintenance_item_${item.id}")
@@ -1998,14 +2060,27 @@ private fun MaintenanceTab(
                                 modifier = Modifier.testTag("maintenance_status_${item.id}")
                             )
                         }
-                        Text(
-                            subtitle,
+                        Column(
                             modifier = Modifier.fillMaxWidth(),
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 2,
-                            overflow = TextOverflow.Ellipsis
-                        )
+                            verticalArrangement = Arrangement.spacedBy(2.dp)
+                        ) {
+                            CockpitInlineDataRow(
+                                items = listOf(scheduleText, lastServiceText),
+                                modifier = Modifier.fillMaxWidth(),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                separatorHeight = 9.dp,
+                                itemGap = 5.dp
+                            )
+                            CockpitInlineDataRow(
+                                items = listOf(progressText, guidanceAndNoteText),
+                                modifier = Modifier.fillMaxWidth(),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                separatorHeight = 9.dp,
+                                itemGap = 5.dp
+                            )
+                        }
                     }
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
@@ -2461,7 +2536,14 @@ private fun MaintenanceTab(
                                         entry.workshop.takeIf { it.isNotBlank() }?.let { add(it) }
                                     }
                                     if (details.isNotEmpty()) {
-                                        Text(details.joinToString(" • "), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                        CockpitInlineDataRow(
+                                            items = details,
+                                            modifier = Modifier.fillMaxWidth(),
+                                            style = MaterialTheme.typography.labelMedium,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            separatorHeight = 10.dp,
+                                            itemGap = 5.dp
+                                        )
                                     }
                                     if (entry.notes.isNotBlank()) {
                                         Text(entry.notes, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)

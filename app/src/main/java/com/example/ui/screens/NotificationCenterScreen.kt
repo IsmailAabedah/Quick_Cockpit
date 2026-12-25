@@ -3,6 +3,8 @@ package com.example.ui.screens
 import com.example.ui.touch.touchFeedbackClickable
 import com.example.ui.components.CockpitGlassCard
 import com.example.ui.components.CockpitIconContainer
+import com.example.ui.components.CockpitInlineDataRow
+import com.example.ui.components.CockpitInlineSeparator
 import com.example.ui.components.CockpitSegmentedTab
 
 import androidx.compose.foundation.background
@@ -195,12 +197,14 @@ private fun NotificationEventRow(
     val subtitle = buildString {
         append(event.message)
         if (event.targetSubId?.isNotBlank() == true && event.targetEntityId == "tpms") {
-            append(" · ")
+            append(" (")
             append(wheelNames(event.targetSubId, language))
+            append(")")
         }
         if (event.source == "EXPERIMENTAL") {
-            append(" · ")
+            append(" (")
             append(label(language, "تنبيه احتمالي غير مؤكد", "Heuristic reminder; not definitive", "یادآور احتمالی و غیرقطعی"))
+            append(")")
         }
     }.ifBlank { event.details }
     val severityColor = when {
@@ -270,16 +274,21 @@ private fun NotificationEventRow(
                 }
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(7.dp),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text(
-                        NumeralFormatter.formatDate(event.createdAtMs, settings.calendarType, language, settings.numeralStyle) +
-                            " · " + NumeralFormatter.formatTime(event.createdAtMs, settings.use24HourClock, settings.numeralStyle),
+                    CockpitInlineDataRow(
+                        items = listOf(
+                            NumeralFormatter.formatDate(event.createdAtMs, settings.calendarType, language, settings.numeralStyle),
+                            NumeralFormatter.formatTime(event.createdAtMs, settings.use24HourClock, settings.numeralStyle)
+                        ),
+                        modifier = Modifier.weight(1.1f),
                         style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        separatorHeight = 8.dp,
+                        itemGap = 4.dp
                     )
-                    Text("·", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    CockpitInlineSeparator(height = 9.dp)
                     Text(
                         when (event.status) {
                             "ACTIVE" -> label(language, "قيد المتابعة", "Ongoing", "در حال پیگیری")
@@ -287,14 +296,21 @@ private fun NotificationEventRow(
                             "CANCELLED" -> label(language, "أُلغي", "Cancelled", "لغوشده")
                             else -> label(language, "سجل سابق", "Previous record", "سابقه")
                         },
+                        modifier = Modifier.weight(0.85f),
                         style = MaterialTheme.typography.labelSmall,
-                        color = if (active) severityColor else MaterialTheme.colorScheme.onSurfaceVariant
+                        color = if (active) severityColor else MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
                     )
                     if (event.source == "EXPERIMENTAL") {
+                        CockpitInlineSeparator(height = 9.dp)
                         Text(
                             label(language, "تجريبي", "Experimental", "آزمایشی"),
+                            modifier = Modifier.weight(0.7f),
                             style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.tertiary
+                            color = MaterialTheme.colorScheme.tertiary,
+                            maxLines = 1,
+                            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
                         )
                     }
                 }

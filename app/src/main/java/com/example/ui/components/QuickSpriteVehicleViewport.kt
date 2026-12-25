@@ -445,7 +445,7 @@ private fun VehicleViewportHudOverlay(
                 )
             }
             HudPill(
-                text = openLabels.joinToString(" • "),
+                items = openLabels,
                 bg = semantic.warning.copy(alpha = 0.92f),
                 fg = semantic.onWarning,
                 modifier = Modifier.align(Alignment.BottomStart).testTag("vehicle_hud_open_doors_pill")
@@ -456,20 +456,30 @@ private fun VehicleViewportHudOverlay(
 
 @Composable
 private fun HudPill(
-    text: String,
+    items: List<String>,
     bg: Color,
     fg: Color,
     modifier: Modifier = Modifier
 ) {
-    Text(
-        text = text,
-        color = fg,
-        fontSize = 10.sp,
-        fontWeight = FontWeight.Bold,
+    Row(
         modifier = modifier
             .clip(MaterialTheme.shapes.extraSmall)
             .background(bg)
             .border(0.5.dp, Color.White.copy(alpha = 0.25f), MaterialTheme.shapes.extraSmall)
-            .padding(horizontal = 6.dp, vertical = 2.dp)
-    )
+            .padding(horizontal = 6.dp, vertical = 2.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(4.dp)
+    ) {
+        items.forEachIndexed { index, item ->
+            if (index > 0) CockpitInlineSeparator(height = 9.dp)
+            Text(
+                text = item,
+                color = fg,
+                fontSize = 10.sp,
+                fontWeight = FontWeight.Bold,
+                maxLines = 1,
+                softWrap = false
+            )
+        }
+    }
 }

@@ -33,8 +33,10 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.sp
 import com.example.model.GaugeStyle
 import com.example.model.GearPosition
@@ -257,9 +259,9 @@ fun CircularSpeedometer(
                 maxLines = 1,
                 softWrap = false
             )
-            Text(
-                text = if (speedSource == SpeedSource.GPS) "$unitLabel • GPS" else unitLabel,
-                modifier = Modifier.testTag("speedometer_unit_label"),
+            SpeedometerUnitLabel(
+                unitLabel = unitLabel,
+                speedSource = speedSource,
                 style = MaterialTheme.typography.labelMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -317,14 +319,12 @@ fun SegmentedDigitalSpeedometer(
                 maxLines = 1,
                 softWrap = false
             )
-            Text(
-                text = if (speedSource == SpeedSource.GPS) "$unitLabel • GPS" else unitLabel,
-                modifier = Modifier.testTag("speedometer_unit_label"),
+            SpeedometerUnitLabel(
+                unitLabel = unitLabel,
+                speedSource = speedSource,
                 style = MaterialTheme.typography.titleMedium,
                 fontSize = unitFontSize,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
-                softWrap = false
+                color = MaterialTheme.colorScheme.onSurfaceVariant
             )
             Spacer(Modifier.height((gaugeHeight * 0.03f).coerceIn(2.dp, 5.dp)))
             Row(
@@ -396,14 +396,13 @@ fun DigitalHudSpeedometer(
                 maxLines = 1,
                 softWrap = false
             )
-            Text(
-                text = if (speedSource == SpeedSource.GPS) "$unitLabel • GPS" else unitLabel,
-                modifier = Modifier.testTag("speedometer_unit_label"),
+            SpeedometerUnitLabel(
+                unitLabel = unitLabel,
+                speedSource = speedSource,
                 style = MaterialTheme.typography.titleMedium,
                 fontSize = unitFontSize,
                 color = primary,
-                fontWeight = FontWeight.SemiBold,
-                maxLines = 1
+                fontWeight = FontWeight.SemiBold
             )
             Spacer(Modifier.height((gaugeHeight * 0.04f).coerceIn(2.dp, 6.dp)))
             Box(
@@ -491,9 +490,9 @@ fun MinimalistRingSpeedometer(
                 maxLines = 1,
                 softWrap = false
             )
-            Text(
-                text = if (speedSource == SpeedSource.GPS) "$unitLabel • GPS" else unitLabel,
-                modifier = Modifier.testTag("speedometer_unit_label"),
+            SpeedometerUnitLabel(
+                unitLabel = unitLabel,
+                speedSource = speedSource,
                 style = MaterialTheme.typography.labelLarge,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -600,4 +599,44 @@ fun GearSelectorStrip(
         }
     }
     }
+
+@Composable
+private fun SpeedometerUnitLabel(
+    unitLabel: String,
+    speedSource: SpeedSource,
+    style: TextStyle,
+    color: Color,
+    modifier: Modifier = Modifier,
+    fontSize: TextUnit = TextUnit.Unspecified,
+    fontWeight: FontWeight? = null
+) {
+    Row(
+        modifier = modifier.testTag("speedometer_unit_label"),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(4.dp)
+    ) {
+        Text(
+            text = unitLabel,
+            style = style,
+            fontSize = fontSize,
+            color = color,
+            fontWeight = fontWeight,
+            maxLines = 1,
+            softWrap = false
+        )
+        if (speedSource == SpeedSource.GPS) {
+            CockpitInlineSeparator(height = 10.dp)
+            Text(
+                text = "GPS",
+                style = style,
+                fontSize = fontSize,
+                color = color,
+                fontWeight = fontWeight,
+                maxLines = 1,
+                softWrap = false
+            )
+        }
+    }
+}
+
 }

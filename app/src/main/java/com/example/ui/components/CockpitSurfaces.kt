@@ -54,6 +54,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.draw.alpha
 import com.example.model.TpmsState
 import com.example.model.TpmsWheelState
@@ -890,6 +891,83 @@ fun CockpitSeparator(modifier: Modifier = Modifier) {
             .height(tokens.separatorThickness)
             .background(MaterialTheme.colorScheme.outlineVariant.copy(alpha = tokens.separatorAlpha))
     )
+}
+
+/**
+ * A compact visual divider between independent metadata values.
+ *
+ * The divider uses the active design profile's separator tokens, so it remains
+ * consistent across all Cockpit themes without changing the displayed data.
+ */
+@Composable
+fun CockpitInlineSeparator(
+    modifier: Modifier = Modifier,
+    height: Dp = 12.dp,
+    testTag: String? = null
+) {
+    val tokens = LocalCockpitDesignTokens.current
+    Box(
+        modifier = modifier
+            .width(tokens.separatorThickness)
+            .height(height)
+            .background(
+                MaterialTheme.colorScheme.outlineVariant.copy(alpha = tokens.separatorAlpha)
+            )
+            .then(testTag?.let { Modifier.testTag(it) } ?: Modifier)
+    )
+}
+
+/**
+ * Displays independent, short metadata values in one measured row.
+ *
+ * Every value remains an ordinary Text node; separators are decorative and
+ * excluded from accessibility text. Long values ellipsize within their share
+ * of the available width instead of pushing sibling content off-screen.
+ */
+@Composable
+fun CockpitInlineDataRow(
+    items: List<String>,
+    modifier: Modifier = Modifier,
+    style: TextStyle = MaterialTheme.typography.labelSmall,
+    color: Color = MaterialTheme.colorScheme.onSurfaceVariant,
+    fontWeight: FontWeight? = null,
+    maxLines: Int = 1,
+    textAlign: TextAlign = TextAlign.Start,
+    separatorHeight: Dp = 12.dp,
+    itemGap: Dp = 6.dp,
+    separatorTestTag: String? = null
+) {
+    if (items.none { it.isNotBlank() }) return
+
+    Row(
+        modifier = modifier,
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(itemGap)
+    ) {
+        var renderedCount = 0
+        items.forEach { item ->
+            if (item.isNotBlank()) {
+                if (renderedCount > 0) {
+                    CockpitInlineSeparator(
+                        height = separatorHeight,
+                        testTag = separatorTestTag
+                    )
+                }
+                Text(
+                    text = item,
+                    modifier = Modifier.weight(1f, fill = false),
+                    style = style,
+                    color = color,
+                    fontWeight = fontWeight,
+                    maxLines = maxLines,
+                    overflow = TextOverflow.Ellipsis,
+                    softWrap = maxLines > 1,
+                    textAlign = textAlign
+                )
+                renderedCount++
+            }
+        }
+    }
 }
 
 @Composable

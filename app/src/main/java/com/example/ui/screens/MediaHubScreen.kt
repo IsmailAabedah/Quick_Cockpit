@@ -95,6 +95,7 @@ import com.example.model.UsbTrackItem
 import com.example.model.VehicleState
 import com.example.ui.components.CockpitAnimatedContent
 import com.example.ui.components.CockpitFilterChip
+import com.example.ui.components.CockpitInlineDataRow
 import com.example.ui.components.CockpitGlassCard
 import com.example.ui.components.CockpitSecondaryButton
 import com.example.ui.components.CockpitSectionHeader
@@ -589,18 +590,19 @@ private fun RadioTab(
         favorites.sortedWith(compareBy<RadioFavoriteEntity> { it.band }.thenBy { it.frequencyRaw })
     }
 
-    val stationDetails = listOf(rad.stationName, rad.radioText)
+    val stationItems = listOf(rad.stationName, rad.radioText)
         .map { it.trim() }
         .filter { it.isNotBlank() }
         .distinct()
-        .joinToString("  •  ")
-    val stationDisplay = stationDetails.ifBlank {
-        when (lang) {
-            AppLanguage.AR -> "اسم المحطة غير متاح"
-            AppLanguage.EN -> "STATION NAME UNAVAILABLE"
-            AppLanguage.FA -> "نام ایستگاه در دسترس نیست"
+        .ifEmpty {
+            listOf(
+                when (lang) {
+                    AppLanguage.AR -> "اسم المحطة غير متاح"
+                    AppLanguage.EN -> "STATION NAME UNAVAILABLE"
+                    AppLanguage.FA -> "نام ایستگاه در دسترس نیست"
+                }
+            )
         }
-    }
     val signalLabel = when (lang) {
         AppLanguage.AR -> "قوة الإشارة"
         AppLanguage.EN -> "SIGNAL"
@@ -805,13 +807,13 @@ private fun RadioTab(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
-                        Text(
-                            text = stationDisplay,
+                        CockpitInlineDataRow(
+                            items = stationItems,
                             modifier = Modifier.weight(1f).testTag("radio_station_name"),
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurface,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
+                            separatorHeight = 8.dp,
+                            itemGap = 5.dp
                         )
                         Row(
                             verticalAlignment = Alignment.CenterVertically,

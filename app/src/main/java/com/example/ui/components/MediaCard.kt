@@ -155,19 +155,22 @@ fun MediaCard(
             }
         }
     }
-    // Keep the dedicated playback-state badge and remove a duplicate copy coming
-    // from USB artist metadata. Other media sources retain their existing behavior.
-    val usbLabels = if (mediaState.activeSource == MediaSourceType.USB_MUSIC) {
-        resolveUsbMediaCardLabels(subtitle, strings.liveBadge, mediaState.isPlaying)
+    // The home USB card reserves its second metadata row for playback state.
+    // Artist ID3 metadata remains available to other consumers but is not rendered here.
+    val usbStatus = if (mediaState.activeSource == MediaSourceType.USB_MUSIC) {
+        resolveUsbMediaCardStatus(
+            isMounted = mediaState.usbMounted,
+            isPlaying = mediaState.isPlaying,
+            liveBadge = strings.liveBadge,
+            notPlayingLabel = strings.mediaNotPlaying,
+            unavailableLabel = strings.unavailable
+        )
     } else {
         null
     }
-    val displaySubtitle = usbLabels?.artistSubtitle ?: subtitle
-    val showPlaybackBadge = if (usbLabels != null) {
-        usbLabels.playbackBadge != null
-    } else {
+    val displaySubtitle = if (usbStatus == null) subtitle else ""
+    val showPlaybackBadge = usbStatus == null &&
         mediaState.isPlaying && subtitle != strings.liveBadge
-    }
     val spin by rememberInfiniteTransition(label = "media_cover_motion").animateFloat(
         initialValue = 0f,
         targetValue = if (mediaState.isPlaying) 360f else 0f,
@@ -337,7 +340,9 @@ fun MediaCard(
                         size = coverSize
                     )
                     Column(
-                        modifier = Modifier.weight(1f),
+                        modifier = Modifier
+                            .weight(1f)
+                            .testTag("media_card_metadata"),
                         verticalArrangement = Arrangement.Center
                     ) {
                         Text(
@@ -348,36 +353,57 @@ fun MediaCard(
                             color = MaterialTheme.colorScheme.onSurface,
                             maxLines = if (ultraCompact) 1 else 2,
                             overflow = TextOverflow.Ellipsis,
-                            softWrap = true
+                            softWrap = true,
+                            modifier = Modifier.testTag("media_card_title")
                         )
-                        if (displaySubtitle.isNotBlank()) {
+                        if (usbStatus != null) {
                             Text(
-                                text = displaySubtitle,
-                                fontSize = if (ultraCompact) 9.sp else if (compact) 10.sp else 12.sp,
-                                lineHeight = 13.sp,
-                                color = if (mediaState.isPlaying) semantic.good else MaterialTheme.colorScheme.onSurfaceVariant,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        }
-                        if (showPlaybackBadge || (isBluetoothMusic && mediaState.btPlaybackStateAssumed)) {
-                            val statusLabel = if (isBluetoothMusic && mediaState.btPlaybackStateAssumed) {
-                                "≈ " + if (mediaState.isPlaying) strings.liveBadge else strings.mediaNotPlaying
-                            } else {
-                                usbLabels?.playbackBadge ?: strings.liveBadge
-                            }
-                            Text(
-                                text = statusLabel,
+                                text = usbStatus,
                                 fontSize = 9.sp,
                                 lineHeight = 11.sp,
-                                color = if (isBluetoothMusic && mediaState.btPlaybackStateAssumed) {
-                                    MaterialTheme.colorScheme.onSurfaceVariant
-                                } else {
+                                color = if (mediaState.usbMounted && mediaState.isPlaying) {
                                     semantic.good
+                                } else {
+                                    MaterialTheme.colorScheme.onSurfaceVariant
                                 },
                                 fontWeight = FontWeight.Bold,
-                                maxLines = 1
+                                maxLines = 1,
+                                softWrap = false,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .testTag("media_usb_status")
                             )
+                        } else {
+                            if (displaySubtitle.isNotBlank()) {
+                                Text(
+                                    text = displaySubtitle,
+                                    fontSize = if (ultraCompact) 9.sp else if (compact) 10.sp else 12.sp,
+                                    lineHeight = 13.sp,
+                                    color = if (mediaState.isPlaying) semantic.good else MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                            if (showPlaybackBadge || (isBluetoothMusic && mediaState.btPlaybackStateAssumed)) {
+                                val statusLabel = if (isBluetoothMusic && mediaState.btPlaybackStateAssumed) {
+                                    "≈ " + if (mediaState.isPlaying) strings.liveBadge else strings.mediaNotPlaying
+                                } else {
+                                    strings.liveBadge
+                                }
+                                Text(
+                                    text = statusLabel,
+                                    fontSize = 9.sp,
+                                    lineHeight = 11.sp,
+                                    color = if (isBluetoothMusic && mediaState.btPlaybackStateAssumed) {
+                                        MaterialTheme.colorScheme.onSurfaceVariant
+                                    } else {
+                                        semantic.good
+                                    },
+                                    fontWeight = FontWeight.Bold,
+                                    maxLines = 1
+                                )
+                            }
                         }
                     }
                 }

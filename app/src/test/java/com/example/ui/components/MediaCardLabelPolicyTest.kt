@@ -1,68 +1,98 @@
 package com.example.ui.components
 
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNull
 import org.junit.Test
 
 class MediaCardLabelPolicyTest {
 
     @Test
-    fun usbArtistSubtitleThatRepeatsLiveBadgeIsRemovedButPlaybackBadgeRemains() {
-        val labels = resolveUsbMediaCardLabels(
-            artistSubtitle = "مباشر",
-            liveBadge = "مباشر",
-            isPlaying = true
+    fun mountedPlayingUsbAlwaysShowsLiveStatus() {
+        assertEquals(
+            "مباشر",
+            resolveUsbMediaCardStatus(
+                isMounted = true,
+                isPlaying = true,
+                liveBadge = "مباشر",
+                notPlayingLabel = "متوقف مؤقتاً",
+                unavailableLabel = "غير متاح"
+            )
         )
-
-        assertEquals("", labels.artistSubtitle)
-        assertEquals("مباشر", labels.playbackBadge)
     }
 
     @Test
-    fun bidiFormattedUsbArtistSubtitleThatLooksLikeLiveBadgeIsRemoved() {
-        val labels = resolveUsbMediaCardLabels(
-            artistSubtitle = "\u200Fمباشر\u200E",
-            liveBadge = "مباشر",
-            isPlaying = true
+    fun mountedPausedUsbShowsNotPlayingStatusEvenWhenArtistMetadataExists() {
+        // Artist ID3 data is deliberately absent from the status policy.
+        assertEquals(
+            "متوقف مؤقتاً",
+            resolveUsbMediaCardStatus(
+                isMounted = true,
+                isPlaying = false,
+                liveBadge = "مباشر",
+                notPlayingLabel = "متوقف مؤقتاً",
+                unavailableLabel = "غير متاح"
+            )
         )
-
-        assertEquals("", labels.artistSubtitle)
-        assertEquals("مباشر", labels.playbackBadge)
     }
 
     @Test
-    fun realArtistNameRemainsVisibleAlongsidePlaybackBadge() {
-        val labels = resolveUsbMediaCardLabels(
-            artistSubtitle = "أم كلثوم",
-            liveBadge = "مباشر",
-            isPlaying = true
+    fun unmountedUsbShowsUnavailableInsteadOfStalePlaybackState() {
+        assertEquals(
+            "غير متاح",
+            resolveUsbMediaCardStatus(
+                isMounted = false,
+                isPlaying = false,
+                liveBadge = "مباشر",
+                notPlayingLabel = "متوقف مؤقتاً",
+                unavailableLabel = "غير متاح"
+            )
         )
-
-        assertEquals("أم كلثوم", labels.artistSubtitle)
-        assertEquals("مباشر", labels.playbackBadge)
     }
 
     @Test
-    fun missingArtistShowsOnlyPlaybackBadgeWhilePlaying() {
-        val labels = resolveUsbMediaCardLabels(
-            artistSubtitle = "",
-            liveBadge = "مباشر",
-            isPlaying = true
+    fun unmountedUsbTakesPriorityOverAnOutdatedPlayingFlag() {
+        assertEquals(
+            "غير متاح",
+            resolveUsbMediaCardStatus(
+                isMounted = false,
+                isPlaying = true,
+                liveBadge = "مباشر",
+                notPlayingLabel = "متوقف مؤقتاً",
+                unavailableLabel = "غير متاح"
+            )
         )
-
-        assertEquals("", labels.artistSubtitle)
-        assertEquals("مباشر", labels.playbackBadge)
     }
 
     @Test
-    fun pausedUsbTrackDoesNotShowPlaybackBadgeAndKeepsActualArtist() {
-        val labels = resolveUsbMediaCardLabels(
-            artistSubtitle = "أم كلثوم",
-            liveBadge = "مباشر",
-            isPlaying = false
+    fun statusUsesTheLocalizedLabelsWithoutInventingFallbackText() {
+        assertEquals(
+            "LIVE",
+            resolveUsbMediaCardStatus(
+                isMounted = true,
+                isPlaying = true,
+                liveBadge = "LIVE",
+                notPlayingLabel = "Paused",
+                unavailableLabel = "N/A"
+            )
         )
-
-        assertEquals("أم كلثوم", labels.artistSubtitle)
-        assertNull(labels.playbackBadge)
+        assertEquals(
+            "Paused",
+            resolveUsbMediaCardStatus(
+                isMounted = true,
+                isPlaying = false,
+                liveBadge = "LIVE",
+                notPlayingLabel = "Paused",
+                unavailableLabel = "N/A"
+            )
+        )
+        assertEquals(
+            "N/A",
+            resolveUsbMediaCardStatus(
+                isMounted = false,
+                isPlaying = false,
+                liveBadge = "LIVE",
+                notPlayingLabel = "Paused",
+                unavailableLabel = "N/A"
+            )
+        )
     }
 }

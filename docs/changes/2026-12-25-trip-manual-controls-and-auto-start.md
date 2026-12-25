@@ -57,7 +57,7 @@
 - PR head SHA validated: `b4586481219edad37259bec99843e9fa299cf3b7`.
 - Merge commit SHA: `18ef4b70d8223261067a32039edb21c3c5aa524e`.
 - Main SHA immediately after merge: `18ef4b70d8223261067a32039edb21c3c5aa524e`.
-- Current main SHA after this documentation-only validation record update: `5adcaf33e58a94436bc7213da0e4e936bc46efa0`.
+- Follow-up documentation-only commits record the successful post-merge check; they do not modify application source and are excluded from the Android build workflow by its path filters.
 
 ## Remaining limitations / follow-up
 

@@ -456,6 +456,26 @@ private fun VehicleViewportHudOverlay(
 
 @Composable
 private fun HudPill(
+    text: String,
+    bg: Color,
+    fg: Color,
+    modifier: Modifier = Modifier
+) {
+    Text(
+        text = text,
+        color = fg,
+        fontSize = 10.sp,
+        fontWeight = FontWeight.Bold,
+        modifier = modifier
+            .clip(MaterialTheme.shapes.extraSmall)
+            .background(bg)
+            .border(0.5.dp, Color.White.copy(alpha = 0.25f), MaterialTheme.shapes.extraSmall)
+            .padding(horizontal = 6.dp, vertical = 2.dp)
+    )
+}
+
+@Composable
+private fun HudPill(
     items: List<String>,
     bg: Color,
     fg: Color,
@@ -470,10 +490,10 @@ private fun HudPill(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(4.dp)
     ) {
-        items.forEachIndexed { index, item ->
+        for (index in items.indices) {
             if (index > 0) CockpitInlineSeparator(height = 9.dp)
             Text(
-                text = item,
+                text = items[index],
                 color = fg,
                 fontSize = 10.sp,
                 fontWeight = FontWeight.Bold,

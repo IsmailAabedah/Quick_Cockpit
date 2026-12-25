@@ -975,18 +975,26 @@ private fun TpmsDetailCard(
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Text(wheelLabel, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(5.dp)
-            ) {
-                Text(tempText, style = MaterialTheme.typography.labelMedium, color = col, maxLines = 1)
-                CockpitInlineSeparator(height = 8.dp)
-                Text(freshnessText, style = MaterialTheme.typography.labelMedium, color = col, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            }
+            Text(
+                wheelLabel,
+                modifier = Modifier.weight(0.8f, fill = false),
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            CockpitInlineDataRow(
+                items = listOf(tempText, freshnessText),
+                modifier = Modifier.weight(1.2f),
+                style = MaterialTheme.typography.labelMedium,
+                color = col,
+                maxLines = 1,
+                separatorHeight = 8.dp,
+                itemGap = 5.dp
+            )
         }
         Text(
             text = pressureText,

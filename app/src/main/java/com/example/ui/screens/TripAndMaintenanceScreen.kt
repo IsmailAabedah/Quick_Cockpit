@@ -2073,13 +2073,22 @@ private fun MaintenanceTab(
                                 itemGap = 5.dp
                             )
                             CockpitInlineDataRow(
-                                items = listOf(progressText, guidanceAndNoteText),
+                                items = listOf(progressText),
                                 modifier = Modifier.fillMaxWidth(),
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 separatorHeight = 9.dp,
                                 itemGap = 5.dp
                             )
+                            if (guidanceAndNoteText.isNotBlank()) {
+                                Text(
+                                    text = guidanceAndNoteText,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
                         }
                     }
                     Row(

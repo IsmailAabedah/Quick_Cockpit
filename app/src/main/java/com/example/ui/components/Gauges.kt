@@ -599,6 +599,7 @@ fun GearSelectorStrip(
         }
     }
     }
+}
 
 @Composable
 private fun SpeedometerUnitLabel(
@@ -639,4 +640,3 @@ private fun SpeedometerUnitLabel(
     }
 }
 
-}

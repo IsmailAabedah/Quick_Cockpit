@@ -95,7 +95,7 @@ class TripMaintenanceThemeIntegrationTest {
                             strings = com.example.ui.strings.LocalizedStrings.get(AppLanguage.AR),
                             onStartTrip = {},
                             onEndTrip = {},
-                            onResetTrip = {},
+                            onNewTrip = {},
                             onArmZeroToHundred = {},
                             onCancelZeroToHundred = {},
                             onClearTrips = {},
@@ -118,6 +118,56 @@ class TripMaintenanceThemeIntegrationTest {
                                 fuelLogsState.value = fuelLogsState.value.filterNot { it.id == id }
                                 savedRecords.removeAll { it.id == id }
                             },
+                            onUpdateMaintenance = {},
+                            onToggleMaintenanceNotifications = {},
+                            onRecordMaintenanceService = { _, _, _, _, _, _ -> },
+                            onUpdateMaintenanceServiceRecord = { _, _, _, _, _, _ -> },
+                            onAddCustomMaintenance = { _, _, _ -> }
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    private fun setTripControlScreenContent(
+        liveTripState: androidx.compose.runtime.MutableState<com.example.model.LiveTripMetrics>,
+        operations: MutableList<String>
+    ) {
+        val settings = LauncherSettings(language = AppLanguage.AR)
+        composeTestRule.activity.setContent {
+            com.example.ui.theme.QuickCockpitTheme(settings = settings) {
+                androidx.compose.runtime.CompositionLocalProvider(
+                    com.example.ui.components.LocalCockpitMetrics provides
+                        com.example.ui.components.CockpitViewportMetrics(widthDp = 634f, heightDp = 400f)
+                ) {
+                    androidx.compose.foundation.layout.Box(
+                        modifier = androidx.compose.ui.Modifier.size(width = 634.dp, height = 400.dp)
+                    ) {
+                        com.example.ui.screens.TripAndMaintenanceScreen(
+                            vehicleState = com.example.model.VehicleState(),
+                            liveTrip = liveTripState.value,
+                            tripHistory = emptyList(),
+                            tpmsHistory = emptyList(),
+                            fuelLogs = emptyList(),
+                            maintenanceItems = emptyList(),
+                            maintenanceHistory = emptyList(),
+                            notificationsPermissionGranted = true,
+                            onRequestNotificationPermission = {},
+                            factoryReminders = emptyList(),
+                            zeroToHundredMs = null,
+                            zeroToHundredState = com.example.data.ZeroToHundredState.IDLE,
+                            settings = settings,
+                            strings = com.example.ui.strings.LocalizedStrings.get(AppLanguage.AR),
+                            onStartTrip = { operations += "start" },
+                            onEndTrip = { operations += "end" },
+                            onNewTrip = { operations += "new" },
+                            onArmZeroToHundred = {},
+                            onCancelZeroToHundred = {},
+                            onClearTrips = {},
+                            onDeleteTrip = {},
+                            onAddFuelLog = { _, _, _, _, _ -> },
+                            onDeleteFuelLog = {},
                             onUpdateMaintenance = {},
                             onToggleMaintenanceNotifications = {},
                             onRecordMaintenanceService = { _, _, _, _, _, _ -> },
@@ -255,6 +305,37 @@ class TripMaintenanceThemeIntegrationTest {
         // The outgoing Dashboard is now disposed, so the route can safely reach Compose idle.
         composeTestRule.waitForIdle()
         composeTestRule.onNodeWithTag("tab_trips").assertIsDisplayed()
+    }
+
+    @Test
+    @Config(sdk = [25, 36], qualifiers = "land-hdpi-952x600")
+    fun tripControlsFollowActiveTripStateAndDisableNewTripWhenInactive() {
+        val liveTripState = androidx.compose.runtime.mutableStateOf(
+            com.example.model.LiveTripMetrics(isActive = true)
+        )
+        val operations = mutableListOf<String>()
+        setTripControlScreenContent(liveTripState, operations)
+
+        composeTestRule.onNodeWithTag("trip_end_save_button")
+            .assertIsDisplayed()
+            .assertTextContains("إنهاء وحفظ")
+            .performClick()
+        composeTestRule.onNodeWithTag("trip_new_button")
+            .assertIsDisplayed()
+            .assertTextContains("رحلة جديدة")
+            .performClick()
+        assertEquals(listOf("end", "new"), operations)
+
+        composeTestRule.runOnUiThread {
+            liveTripState.value = com.example.model.LiveTripMetrics()
+        }
+        composeTestRule.waitForIdle()
+
+        composeTestRule.onNodeWithTag("trip_start_button")
+            .assertIsDisplayed()
+            .performClick()
+        composeTestRule.onNodeWithTag("trip_new_button").assertIsNotEnabled()
+        assertEquals(listOf("end", "new", "start"), operations)
     }
 
     @Test

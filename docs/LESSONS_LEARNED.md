@@ -526,6 +526,14 @@ This file records verified implementation lessons that should shape future maint
 - Regression/validation record: PR #191 passed all 482 JUnit/Robolectric tests (0 failures, 0 errors, 0 skipped), Android Lint, Debug APK assembly, APK verification and artifact upload on exact head `76f44ee7ab0dc648b8d17bce11d7dd4338395323` in Build Android APK run #1211: https://github.com/IsmailAabedah/Quick_Cockpit/actions/runs/50881249676. The final APK SHA-256 is `05202577bdaf89d24d2d3e1fc2c36984bfaa0ce41021940815a69e1aa5760bb6`. Physical API 25 head-unit appearance was not tested.
 
 
+## 2026-12-25 — Give the transient feedback icon and message independent compartments
+
+- Do not centre a status message in the same full-width box that also contains an overlaid icon. A centred Text can remain geometrically centred on the pill while the icon has no actual reserved area, making the two elements appear crowded or visually unbalanced.
+- Use one logical-direction-aware `Row`: a fixed 40dp logical-start icon compartment with the 18dp icon centred inside it, a restrained 1dp severity-coloured divider, and a flexible message compartment that centres its own Text. Row must provide the RTL/LTR mirroring; do not calculate a manual icon inset or overlay the icon above the message.
+- Preserve the existing message measurement, pill-width formula, maximum text width, ellipsis, accessibility source text, vertical padding, natural height, live-region semantics, event priority and dismissal animation. The icon slot and divider must fit inside the already-reserved pill width without changing the existing width formula.
+- Regression guard: `LauncherFeedbackLayoutTest` verifies icon-centre alignment, message-container and rendered-line centring within the message compartment, divider visibility, text fit, and logical-start ordering in RTL/LTR. It also covers short/long Arabic and English messages, the existing overflow/accessibility behavior and all four feedback kinds on Robolectric API 25/API 36.
+- Verified delivery: PR [#230](https://github.com/IsmailAabedah/Quick_Cockpit/pull/230) was squash-merged as `a2d5d45ed8d5e509c343c77e8ca7655e65a3444c`. Build Android APK [#1324](https://github.com/IsmailAabedah/Quick_Cockpit/actions/runs/51749158331) passed on exact head `4bc9e5de15417aa4b2e777adcb3a90fcd648a1d5`: 559 tests, 0 failures, 0 errors, 0 skipped; Android Lint, Debug APK build, verification and artifact upload all passed. Physical Android 7.1.2 display verification remains unperformed.
+
 ## 2026-12-22 — Batch CI changes and keep documentation-only work out of validated code PRs
 
 - GitHub's `paths-ignore` rules are evaluated against the full set of changed files in a PR, not just the newest commit. A docs-only commit added to a PR that still contains app/test changes still launches the full Android workflow.

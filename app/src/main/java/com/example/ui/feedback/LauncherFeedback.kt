@@ -62,7 +62,7 @@ enum class LauncherFeedbackMessage {
     TRIP_STARTED,
     TRIP_SAVED,
     TRIP_NOT_ACTIVE,
-    TRIP_RESET,
+    TRIP_NEW_STARTED,
     TRIPS_CLEARED,
     TRIPS_CLEAR_FAILED,
     TRIPS_EMPTY,
@@ -222,7 +222,7 @@ object LauncherFeedbackText {
             LauncherFeedbackMessage.TRIP_STARTED -> Triple("بدأ تسجيل الرحلة", "Trip recording started", "ثبت سفر آغاز شد")
             LauncherFeedbackMessage.TRIP_SAVED -> Triple("تم حفظ الرحلة بنجاح", "Trip saved successfully", "سفر با موفقیت ذخیره شد")
             LauncherFeedbackMessage.TRIP_NOT_ACTIVE -> Triple("لا توجد رحلة نشطة لإنهائها", "There is no active trip to finish", "سفر فعالی برای پایان دادن وجود ندارد")
-            LauncherFeedbackMessage.TRIP_RESET -> Triple("تم تصفير بيانات الرحلة وبدء رحلة جديدة", "Trip data reset and a new trip started", "اطلاعات سفر بازنشانی و سفر جدید آغاز شد")
+            LauncherFeedbackMessage.TRIP_NEW_STARTED -> Triple("تم حفظ الرحلة السابقة وبدء رحلة جديدة", "Previous trip saved and a new trip started", "سفر قبلی ذخیره شد و سفر جدید آغاز شد")
             LauncherFeedbackMessage.TRIPS_CLEARED -> Triple("تم مسح سجل الرحلات", "Trip history cleared", "تاریخچه سفرها پاک شد")
             LauncherFeedbackMessage.TRIPS_CLEAR_FAILED -> Triple("تعذر مسح سجل الرحلات", "Unable to clear trip history", "پاک کردن تاریخچه سفرها ممکن نشد")
             LauncherFeedbackMessage.TRIPS_EMPTY -> Triple("لا توجد رحلات محفوظة لمسحها", "There are no saved trips to clear", "سفر ذخیره‌شده‌ای برای پاک کردن وجود ندارد")

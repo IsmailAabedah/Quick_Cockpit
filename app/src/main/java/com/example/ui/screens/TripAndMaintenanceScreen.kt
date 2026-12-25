@@ -137,7 +137,7 @@ fun TripAndMaintenanceScreen(
     strings: CockpitStrings,
     onStartTrip: () -> Unit,
     onEndTrip: () -> Unit,
-    onResetTrip: () -> Unit,
+    onNewTrip: () -> Unit,
     onArmZeroToHundred: () -> Unit,
     onCancelZeroToHundred: () -> Unit,
     onClearTrips: () -> Unit,
@@ -211,7 +211,7 @@ fun TripAndMaintenanceScreen(
                     strings = strings,
                     onStartTrip = onStartTrip,
                     onEndTrip = onEndTrip,
-                    onResetTrip = onResetTrip,
+                    onNewTrip = onNewTrip,
                     onArmZeroToHundred = onArmZeroToHundred,
                     onCancelZeroToHundred = onCancelZeroToHundred,
                     onClearTrips = onClearTrips,
@@ -282,7 +282,7 @@ private fun TripsTab(
     strings: CockpitStrings,
     onStartTrip: () -> Unit,
     onEndTrip: () -> Unit,
-    onResetTrip: () -> Unit,
+    onNewTrip: () -> Unit,
     onArmZeroToHundred: () -> Unit,
     onCancelZeroToHundred: () -> Unit,
     onClearTrips: () -> Unit,
@@ -349,22 +349,23 @@ private fun TripsTab(
                         CockpitPrimaryButton(
                             text = strings.startTripBtn,
                             onClick = onStartTrip,
-                            modifier = Modifier.weight(1f).height(40.dp)
+                            modifier = Modifier.weight(1f).height(40.dp).testTag("trip_start_button")
                         )
                     } else {
                         CockpitSecondaryButton(
                             onClick = onEndTrip,
                             highlighted = true,
-                            modifier = Modifier.weight(1f).height(40.dp)
+                            modifier = Modifier.weight(1f).height(40.dp).testTag("trip_end_save_button")
                         ) {
                             Text(strings.endTripBtn, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, maxLines = 1)
                         }
                     }
                     CockpitSecondaryButton(
-                        onClick = onResetTrip,
-                        modifier = Modifier.weight(1f).height(40.dp)
+                        onClick = onNewTrip,
+                        enabled = liveTrip.isActive,
+                        modifier = Modifier.weight(1f).height(40.dp).testTag("trip_new_button")
                     ) {
-                        Text(strings.resetTripBtn, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                        Text(strings.newTripBtn, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold, maxLines = 1)
                     }
                 }
 

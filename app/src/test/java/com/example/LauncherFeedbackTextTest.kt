@@ -10,6 +10,22 @@ import org.junit.Test
 
 class LauncherFeedbackTextTest {
     @Test
+    fun newTripFeedbackClearlyConfirmsThePreviousTripWasSaved() {
+        assertTrue(
+            LauncherFeedbackText.resolve(LauncherFeedbackMessage.TRIP_NEW_STARTED, AppLanguage.AR)
+                .contains("حفظ الرحلة السابقة")
+        )
+        assertTrue(
+            LauncherFeedbackText.resolve(LauncherFeedbackMessage.TRIP_NEW_STARTED, AppLanguage.EN)
+                .contains("Previous trip saved")
+        )
+        assertTrue(
+            LauncherFeedbackText.resolve(LauncherFeedbackMessage.TRIP_NEW_STARTED, AppLanguage.FA)
+                .contains("سفر قبلی ذخیره شد")
+        )
+    }
+
+    @Test
     fun everyFeedbackMessageHasTextInAllSupportedLanguages() {
         LauncherFeedbackMessage.entries.forEach { message ->
             val arabic = LauncherFeedbackText.resolve(message, AppLanguage.AR)

@@ -725,7 +725,7 @@ fun CockpitRoot(viewModel: CockpitViewModel) {
                                     strings = strings,
                                     onStartTrip = { viewModel.startManualTrip() },
                                     onEndTrip = { viewModel.endManualTrip() },
-                                    onResetTrip = { viewModel.resetCurrentTrip() },
+                                    onNewTrip = { viewModel.startNewTrip() },
                                     onArmZeroToHundred = { viewModel.armZeroToHundred() },
                                     onCancelZeroToHundred = { viewModel.cancelZeroToHundred() },
                                     onClearTrips = { viewModel.clearTrips() },

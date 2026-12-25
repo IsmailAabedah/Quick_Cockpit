@@ -836,3 +836,14 @@ Historical implementation note: this fixed-trigger plus separate modal-editor de
 ## 2026-12-25 — Assert mixed-direction text in logical insertion order
 
 Compose text-field values and the `EditableText` semantics property expose the logical Unicode string, not the visual reading order produced by the bidirectional text algorithm. In a test that enters `Amir` and then calls `performTextInput(" سراج")` while the caret remains at the end, the correct value is `Amir سراج`. Expecting ` سراجAmir` confuses RTL visual ordering with the actual insertion sequence and creates a false regression on every API level. Keep the application's query value unchanged; correct the test's expected logical value. Test visual placement/direction separately through rendered text bounds or screenshot-based assertions when that is the behavior under test.
+
+
+## 2026-12-25 — Manual trip end must suppress the automatic empty-trip fallback
+
+- Automatic trip creation remains the normal path: when no active trip exists and the current power signal is fresh and alive, TripRepository starts a trip. A manual End & Save is the one explicit exception; without a repository-owned suppression flag, the next one-second tick recreates a trip immediately.
+- Keep the suppression decision inside TripRepository and under its existing lifecycle mutex. Disabling a UI button alone is not protection against the periodic repository loop.
+- Treat End & Save and New Trip as different operations. Manual end suppresses recreation; New Trip first closes the current active row, then inserts a separate active row. Reject New Trip when there is no active row to replace.
+- New trip creation must publish a fresh active LiveTripMetrics snapshot immediately; otherwise the UI can continue to show an inactive trip until the next polling tick.
+- Re-arm only from evidence already represented in fresh vehicle-state updates (OFF followed by power-on, or a new CRANKING transition). Repeated snapshots of the same CRANKING frame are not a new ignition event. Do not invent a timeout or persist a suppression flag that can remain stuck if the head unit sleeps before the shutdown signal is observed.
+- Keep the suppression process-local so a fresh application process preserves the existing auto-start behavior. Be explicit that if the still-running process misses both OFF and CRANKING during head-unit sleep, a steady ON value alone cannot prove that a new ignition cycle occurred.
+- Regression tests should cover automatic start, manual-end suppression, OFF/ON re-arm, CRANKING edge re-arm, duplicate CRANKING snapshots, manual start, New Trip archive/replacement, and process-restart behavior. UI tests must assert that New Trip is disabled when the live trip is inactive.

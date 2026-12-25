@@ -354,7 +354,7 @@ class TripRepository(
             now >= powerSignal.updatedAtMs &&
             now - powerSignal.updatedAtMs <= 5_000L
         val power = if (powerFresh) powerSignal.value ?: PowerMode.UNKNOWN else PowerMode.UNKNOWN
-        val isPowerAlive = isPowerAlive(power)
+        val isPowerAlive = isPowerModeAlive(power)
 
         // OFF is a supporting re-arm signal, not a required event: the head unit may sleep
         // before the app can process it. A new CRANKING transition is handled below.
@@ -535,7 +535,7 @@ class TripRepository(
             if (manualEndSuppressed) {
                 when {
                     mode == PowerMode.OFF -> powerOffObservedAfterManualEnd = true
-                    powerOffObservedAfterManualEnd && isPowerAlive(mode) -> ignitionRestartPending = true
+                    powerOffObservedAfterManualEnd && isPowerModeAlive(mode) -> ignitionRestartPending = true
                 }
 
                 // A CRANKING transition is positive evidence of a new ignition attempt.
@@ -573,7 +573,7 @@ class TripRepository(
         }
     }
 
-    private fun isPowerAlive(mode: PowerMode): Boolean =
+    private fun isPowerModeAlive(mode: PowerMode): Boolean =
         mode == PowerMode.ACC || mode == PowerMode.IGNITION_ON || mode == PowerMode.CRANKING
 
     private suspend fun endCurrentTrip(): Boolean {

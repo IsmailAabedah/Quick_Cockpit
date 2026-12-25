@@ -42,20 +42,20 @@
 
 | Check | Exact command / workflow | Result |
 |---|---|---|
-| Focused test | `./gradlew :app:testDebugUnitTest --tests com.example.TripRepositoryLifecycleTest --tests com.example.TripMaintenanceThemeIntegrationTest --tests com.example.LauncherFeedbackTextTest` | Pending |
-| Unit/Robolectric suite | `./gradlew :app:testDebugUnitTest` | Pending |
-| Android Lint | `./gradlew :app:lintDebug` | Pending |
-| Debug APK build / verification | Build Android APK workflow | Pending |
-| PR CI | Not opened yet | Pending |
+| Unit/Robolectric suite (includes trip lifecycle, trip UI and feedback tests) | `./gradlew :app:testDebugUnitTest --stacktrace --console=plain` via CI run #1328 | Passed |
+| Android Lint | `./gradlew :app:lintDebug --stacktrace --console=plain` via CI run #1328 | Passed |
+| Debug APK build / verification | `./gradlew :app:assembleDebug --stacktrace --console=plain` plus APK existence verification, CI run #1328 | Passed |
+| PR CI | [Build Android APK #1328](https://github.com/IsmailAabedah/Quick_Cockpit/actions/runs/51757036415), exact PR head `b4586481219edad37259bec99843e9fa299cf3b7` | Passed |
+| Local Gradle execution | Not run; repository clone was unavailable in the execution environment | Not run |
 | Physical head unit | Not performed; user explicitly requested code-based implementation without vehicle testing | Not performed |
 
 ## Delivery
 
 - Branch: `fix/trip-manual-end-suppression`
-- PR: Pending
-- PR head SHA validated: Pending
-- Merge commit SHA: Pending
-- Final main SHA verified: Pending
+- PR: [#232](https://github.com/IsmailAabedah/Quick_Cockpit/pull/232) — merged by squash.
+- PR head SHA validated: `b4586481219edad37259bec99843e9fa299cf3b7`.
+- Merge commit SHA: `18ef4b70d8223261067a32039edb21c3c5aa524e`.
+- Final main SHA verified: `18ef4b70d8223261067a32039edb21c3c5aa524e`.
 
 ## Remaining limitations / follow-up
 

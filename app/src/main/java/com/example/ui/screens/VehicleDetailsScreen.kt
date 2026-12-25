@@ -8,6 +8,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -314,7 +315,10 @@ fun VehicleDetailsScreen(
                     }
 
                     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Row(
+                            Modifier.fillMaxWidth().height(IntrinsicSize.Min),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
                             TelemetryGridTile(
                                 label = when (lang) {
                                     AppLanguage.AR -> "السرعة (${speedUnitLabel})"
@@ -329,7 +333,7 @@ fun VehicleDetailsScreen(
                                 labelTestTag = "vehicle_status_speed_label",
                                 valueTestTag = "vehicle_status_speed_value",
                                 supportingTestTag = "vehicle_status_speed_source",
-                                modifier = Modifier.weight(1f).testTag("vehicle_status_speed_tile")
+                                modifier = Modifier.weight(1f).fillMaxHeight().testTag("vehicle_status_speed_tile")
                             )
                             TelemetryGridTile(
                                 label = strings.odometer,
@@ -339,7 +343,7 @@ fun VehicleDetailsScreen(
                                 supportingColor = MaterialTheme.colorScheme.onSurfaceVariant,
                                 useMono = true,
                                 valueTestTag = "vehicle_status_odometer_value",
-                                modifier = Modifier.weight(1f).testTag("vehicle_status_odometer_tile")
+                                modifier = Modifier.weight(1f).fillMaxHeight().testTag("vehicle_status_odometer_tile")
                             )
                         }
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {

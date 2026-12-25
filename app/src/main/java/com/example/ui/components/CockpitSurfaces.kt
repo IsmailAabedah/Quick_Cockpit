@@ -487,7 +487,8 @@ fun CockpitSectionHeader(
     title: String,
     badge: String? = null,
     badgeColor: Color = MaterialTheme.colorScheme.primary,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    titleColor: Color = MaterialTheme.colorScheme.onSurface
 ) {
     val tokens = LocalCockpitDesignTokens.current
     val markerShape = RoundedCornerShape(tokens.sectionMarkerRadius)
@@ -513,7 +514,7 @@ fun CockpitSectionHeader(
                 text = title,
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = MaterialTheme.typography.titleMedium.fontWeight ?: FontWeight.Bold,
-                color = MaterialTheme.colorScheme.onSurface,
+                color = titleColor,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )

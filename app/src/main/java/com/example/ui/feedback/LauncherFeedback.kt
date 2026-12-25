@@ -428,8 +428,7 @@ fun LauncherFeedbackHost(
                 Row(
                     modifier = Modifier
                         .padding(horizontal = 13.dp, vertical = 8.dp)
-                        .width(contentWidth)
-                        .height(18.dp),
+                        .width(contentWidth),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Box(
@@ -458,7 +457,6 @@ fun LauncherFeedbackHost(
                     Box(
                         modifier = Modifier
                             .weight(1f)
-                            .height(18.dp)
                             .testTag("launcher_feedback_message_slot"),
                         contentAlignment = Alignment.Center
                     ) {

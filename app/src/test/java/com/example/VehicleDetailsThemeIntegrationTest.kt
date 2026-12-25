@@ -230,7 +230,7 @@ class VehicleDetailsThemeIntegrationTest {
             composeTestRule.onNodeWithTag("vehicle_status_odometer_tile", useUnmergedTree = true).assertIsDisplayed()
             composeTestRule.onNodeWithTag("vehicle_status_speed_value", useUnmergedTree = true).assertTextContains("57")
             assertTrue(normalizedSemanticsText("vehicle_status_speed_source").contains("CAN"))
-            composeTestRule.onNodeWithTag("vehicle_status_odometer_value", useUnmergedTree = true).assertTextContains("53342.4")
+            assertTrue(normalizedSemanticsText("vehicle_status_odometer_value").contains("53342.4"))
 
             val balancedStatusRows = listOf(
                 "vehicle_status_speed_tile" to "vehicle_status_odometer_tile",

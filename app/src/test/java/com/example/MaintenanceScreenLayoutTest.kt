@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsNotEnabled
@@ -19,11 +20,8 @@ import androidx.compose.ui.test.click
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.hasTestTag
-import androidx.compose.ui.test.hasParent
-import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
-import androidx.compose.ui.test.onNode
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -143,14 +141,23 @@ class MaintenanceScreenLayoutTest {
         composeTestRule.onNodeWithTag("maintenance_edit_clear_warning").performScrollTo().assertIsDisplayed()
         composeTestRule.onNodeWithTag("maintenance_edit_clear_confirm").performScrollTo().performClick()
 
-        val clearedScheduleStatus = hasText("غير مضبوط") and
-            hasParent(hasTestTag("maintenance_status_1"))
-        composeTestRule.waitUntil(timeoutMillis = 10_000L) {
-            runCatching {
-                composeTestRule.onNode(clearedScheduleStatus, useUnmergedTree = true).assertIsDisplayed()
-            }.isSuccess
+        fun clearedScheduleStatusIsVisible(): Boolean {
+            val statusNode = composeTestRule.onNodeWithTag(
+                "maintenance_status_1",
+                useUnmergedTree = true
+            ).fetchSemanticsNode()
+            return statusNode.children.any { child ->
+                child.config.getOrNull(SemanticsProperties.Text)
+                    ?.any { it.text == "غير مضبوط" } == true
+            }
         }
-        composeTestRule.onNode(clearedScheduleStatus, useUnmergedTree = true).assertIsDisplayed()
+        composeTestRule.waitUntil(timeoutMillis = 10_000L) {
+            clearedScheduleStatusIsVisible()
+        }
+        assertTrue(
+            "The selected maintenance item must show its cleared schedule state",
+            clearedScheduleStatusIsVisible()
+        )
         composeTestRule.onNodeWithTag("maintenance_status_1").assertIsDisplayed()
     }
 

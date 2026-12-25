@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.assertIsDisplayed
@@ -228,7 +229,7 @@ class VehicleDetailsThemeIntegrationTest {
             composeTestRule.onNodeWithTag("vehicle_status_speed_tile", useUnmergedTree = true).assertIsDisplayed()
             composeTestRule.onNodeWithTag("vehicle_status_odometer_tile", useUnmergedTree = true).assertIsDisplayed()
             composeTestRule.onNodeWithTag("vehicle_status_speed_value", useUnmergedTree = true).assertTextContains("57")
-            composeTestRule.onNodeWithTag("vehicle_status_speed_source", useUnmergedTree = true).assertTextContains("CAN")
+            assertTrue(normalizedSemanticsText("vehicle_status_speed_source").contains("CAN"))
             composeTestRule.onNodeWithTag("vehicle_status_odometer_value", useUnmergedTree = true).assertTextContains("53342.4")
 
             val balancedStatusRows = listOf(
@@ -388,11 +389,13 @@ class VehicleDetailsThemeIntegrationTest {
             }
         }
         composeTestRule.waitForIdle()
-        composeTestRule.onNodeWithTag("vehicle_status_speed_label", useUnmergedTree = true)
-            .assertTextContains(strings.speedUnitMph)
+        assertTrue(
+            normalizedSemanticsText("vehicle_status_speed_label")
+                .contains(normalizeFormatCharacters(strings.speedUnitMph))
+        )
         composeTestRule.onNodeWithTag("vehicle_status_speed_value", useUnmergedTree = true).assertTextContains("39")
-        composeTestRule.onNodeWithTag("vehicle_status_speed_source", useUnmergedTree = true).assertTextContains("GPS")
-        composeTestRule.onNodeWithTag("vehicle_status_speed_source", useUnmergedTree = true).assertTextContains("مباشر")
+        assertTrue(normalizedSemanticsText("vehicle_status_speed_source").contains("GPS"))
+        assertTrue(normalizedSemanticsText("vehicle_status_speed_source").contains("مباشر"))
 
         composeTestRule.runOnIdle {
             state.value = state.value.copy(
@@ -401,7 +404,7 @@ class VehicleDetailsThemeIntegrationTest {
         }
         composeTestRule.waitForIdle()
         composeTestRule.onNodeWithTag("vehicle_status_speed_value", useUnmergedTree = true).assertTextContains("39")
-        composeTestRule.onNodeWithTag("vehicle_status_speed_source", useUnmergedTree = true).assertTextContains("متأخر")
+        assertTrue(normalizedSemanticsText("vehicle_status_speed_source").contains("متأخر"))
 
         composeTestRule.runOnIdle {
             state.value = state.value.copy(
@@ -411,4 +414,17 @@ class VehicleDetailsThemeIntegrationTest {
         composeTestRule.waitForIdle()
         composeTestRule.onNodeWithTag("vehicle_status_speed_value", useUnmergedTree = true).assertTextContains(strings.unavailable)
     }
+
+    private fun normalizedSemanticsText(testTag: String): String {
+        val text = composeTestRule.onNodeWithTag(testTag, useUnmergedTree = true)
+            .fetchSemanticsNode()
+            .config
+            .getOrNull(SemanticsProperties.Text)
+            .orEmpty()
+            .joinToString(separator = "") { it.text }
+        return normalizeFormatCharacters(text)
+    }
+
+    private fun normalizeFormatCharacters(value: String): String =
+        value.filterNot { Character.getType(it) == Character.FORMAT }
 }

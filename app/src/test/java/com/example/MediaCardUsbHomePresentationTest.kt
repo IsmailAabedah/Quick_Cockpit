@@ -5,10 +5,11 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.test.assertDoesNotExist
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.unit.Dp
@@ -68,8 +69,9 @@ class MediaCardUsbHomePresentationTest {
 
                     composeTestRule.onNodeWithTag("media_card_title").assertIsDisplayed()
                     composeTestRule.onNodeWithTag("media_usb_status")
+                        .assertIsDisplayed()
                         .assertTextEquals(LocalizedStrings.get(AppLanguage.AR).liveBadge)
-                    composeTestRule.onNodeWithText("أم كلثوم").assertDoesNotExist()
+                    assertArtistIsHidden()
 
                     val titleBounds = composeTestRule.onNodeWithTag("media_card_title")
                         .fetchSemanticsNode().boundsInRoot
@@ -114,8 +116,9 @@ class MediaCardUsbHomePresentationTest {
                     )
                 )
                 composeTestRule.onNodeWithTag("media_usb_status")
+                    .assertIsDisplayed()
                     .assertTextEquals(strings.mediaNotPlaying)
-                composeTestRule.onNodeWithText("أم كلثوم").assertDoesNotExist()
+                assertArtistIsHidden()
 
                 renderCard(
                     settings = settings,
@@ -128,8 +131,9 @@ class MediaCardUsbHomePresentationTest {
                     )
                 )
                 composeTestRule.onNodeWithTag("media_usb_status")
+                    .assertIsDisplayed()
                     .assertTextEquals(strings.unavailable)
-                composeTestRule.onNodeWithText("أم كلثوم").assertDoesNotExist()
+                assertArtistIsHidden()
             }
         } finally {
             disposeCardAndRestoreClock()
@@ -154,10 +158,24 @@ class MediaCardUsbHomePresentationTest {
 
             composeTestRule.onNodeWithText("أم كلثوم").assertIsDisplayed()
             composeTestRule.onNodeWithText(strings.liveBadge).assertIsDisplayed()
-            composeTestRule.onNodeWithTag("media_usb_status").assertDoesNotExist()
+            assertNoUsbStatusNode()
         } finally {
             disposeCardAndRestoreClock()
         }
+    }
+
+    private fun assertArtistIsHidden() {
+        assertTrue(
+            "USB artist metadata must not be visible in the home media card",
+            composeTestRule.onAllNodesWithText("أم كلثوم").fetchSemanticsNodes().isEmpty()
+        )
+    }
+
+    private fun assertNoUsbStatusNode() {
+        assertTrue(
+            "Non-USB sources must not expose the home USB playback-status node",
+            composeTestRule.onAllNodesWithTag("media_usb_status").fetchSemanticsNodes().isEmpty()
+        )
     }
 
     private fun renderCard(

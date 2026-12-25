@@ -869,3 +869,10 @@ Compose text-field values and the `EditableText` semantics property expose the l
 - Regression guard: `MediaCardUsbHomePresentationTest` verifies that the artist is absent, the USB status is directly below the title and spans the metadata column across all four themes and regular/ultra-compact card sizes; it also checks Arabic, English and Persian paused/unavailable labels and unchanged Bluetooth artist/status presentation. `MediaCardLabelPolicyTest` covers mounted/playing, mounted/not-playing, unmounted priority and localized labels.
 - A Compose/Robolectric test validates the composable contract, not the physical Android 7.1.2 head unit. Record hardware display validation separately; never infer it from a passing CI run.
 
+## 2026-12-25 — Equalize cards with different intrinsic content heights in a Compose Row
+
+- A Compose Row does not automatically stretch each child surface to the row's tallest child's measured height. If adjacent cards contain different typography (for example, a 21sp emphasized value beside a regular body-size value), their outer borders can end at different vertical positions even when their widths are equal.
+- For a small, content-driven pair of cards, set the Row's height from its tallest child's intrinsic minimum height with `height(IntrinsicSize.Min)`, then apply `fillMaxHeight()` to both card modifiers. The taller card determines the row height and both surfaces fill that same height. This avoids brittle fixed dp heights and preserves responsive text/theme sizing.
+- Regression guard: measure both tagged cards with `boundsInRoot` and assert equal width, height, top and bottom positions. Run the geometry assertion across all supported theme palettes and in the actual compact viewport.
+- Keep this local to the row that needs equalized cards; do not change the global metric surface or its content padding to compensate for a single layout mismatch.
+

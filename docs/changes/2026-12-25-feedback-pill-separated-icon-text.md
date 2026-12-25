@@ -38,26 +38,29 @@
 - [x] Existing event priority, duration, dismissal and localized message source remain untouched.
 - [x] Existing pill width calculation, outer margins, internal padding, text cap, ellipsis and full accessibility description remain unchanged.
 - [x] RTL/LTR ordering is explicitly asserted in the layout regression.
+- [x] All four status kinds use the same icon slot and separator geometry.
 - [ ] Physical head-unit appearance on Android 7.1.2 — not performed.
 
 ## Validation actually completed
 
 | Check | Exact command / workflow | Result |
 |---|---|---|
-| Focused test | `:app:testDebugUnitTest --tests com.example.LauncherFeedbackLayoutTest` | Not run separately; the single final PR gate will execute the full test suite. |
-| Unit/Robolectric suite | Build Android APK PR workflow | Pending. |
-| Android Lint | Build Android APK PR workflow | Pending. |
-| Debug APK build / verification | Build Android APK PR workflow | Pending. |
-| PR CI | Not opened yet | Pending. |
+| Focused layout regression | `:app:testDebugUnitTest` — `LauncherFeedbackLayoutTest` on Robolectric API 25 and API 36 | Passed both test variants (2 tests, 0 failures, 0 errors, 0 skipped), included in the full unit-test task rather than run separately. |
+| Unit/Robolectric suite | Build Android APK run [#1324](https://github.com/IsmailAabedah/Quick_Cockpit/actions/runs/51749158331), exact head `4bc9e5de15417aa4b2e777adcb3a90fcd648a1d5` | Passed 559 tests across 97 suites: 0 failures, 0 errors, 0 skipped. |
+| Android Lint | Build Android APK run #1324, same exact head | Passed. |
+| Debug APK build / verification | Build Android APK run #1324, same exact head | Debug APK build and APK verification passed. |
+| APK artifact upload | Build Android APK run #1324 | Passed; artifact `quick-cockpit-debug-apk`, ID `17833862819`, 38,226,382 bytes. Unit-test report artifact ID: `17834353168`. |
+| Preliminary compile attempt | Build Android APK run #1323 on initial head `312ed4fedbb298c5414955bc7811d940b2e5e760` | Failed before tests because the Compose `background` import used the `foundation.layout` package. Corrected to `androidx.compose.foundation.background`; no other implementation change was made in that correction. |
+| Final PR gate | PR [#230](https://github.com/IsmailAabedah/Quick_Cockpit/pull/230), Build Android APK run #1324 | Completed with overall conclusion `success` on exact PR head `4bc9e5de15417aa4b2e777adcb3a90fcd648a1d5`. |
 | Physical head unit | Android 7.1.2 target device | Not performed. |
 
 ## Delivery
 
 - Branch: `fix/feedback-pill-icon-divider-20261225`.
-- PR: Pending.
-- PR head SHA validated: Pending.
-- Merge commit SHA: Pending.
-- Final main SHA verified: Pending.
+- PR: [#230](https://github.com/IsmailAabedah/Quick_Cockpit/pull/230), squash-merged.
+- PR head SHA validated: `4bc9e5de15417aa4b2e777adcb3a90fcd648a1d5`.
+- Merge commit SHA: `a2d5d45ed8d5e509c343c77e8ca7655e65a3444c`.
+- Final `main` SHA verified: `a2d5d45ed8d5e509c343c77e8ca7655e65a3444c`.
 
 ## Remaining limitations / follow-up
 

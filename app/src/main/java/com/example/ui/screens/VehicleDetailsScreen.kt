@@ -420,7 +420,6 @@ fun VehicleDetailsScreen(
                                 modifier = Modifier.testTag("vehicle_odometer_mismatch")
                             )
                         }
-                    }
                 }
             }
 

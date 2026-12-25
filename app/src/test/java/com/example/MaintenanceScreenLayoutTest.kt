@@ -457,7 +457,7 @@ class MaintenanceScreenLayoutTest {
                             strings = com.example.ui.strings.LocalizedStrings.get(com.example.model.AppLanguage.AR),
                             onStartTrip = {},
                             onEndTrip = {},
-                            onResetTrip = {},
+                            onNewTrip = {},
                             onArmZeroToHundred = {},
                             onCancelZeroToHundred = {},
                             onClearTrips = {},

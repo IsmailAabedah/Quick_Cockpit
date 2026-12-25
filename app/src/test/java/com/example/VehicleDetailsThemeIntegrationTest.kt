@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.assertIsDisplayed
@@ -13,6 +14,7 @@ import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.unit.dp
@@ -23,6 +25,7 @@ import com.example.model.LauncherSettings
 import com.example.model.LightsState
 import com.example.model.SeatbeltState
 import com.example.model.SignalStatus
+import com.example.model.SpeedUnit
 import com.example.model.SignalValue
 import com.example.model.ThemePalette
 import com.example.model.TpmsState
@@ -35,6 +38,7 @@ import com.example.ui.screens.VehicleDetailsScreen
 import com.example.ui.strings.LocalizedStrings
 import com.example.ui.theme.QuickCockpitTheme
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -142,6 +146,9 @@ class VehicleDetailsThemeIntegrationTest {
         )
 
         val vehicleState = VehicleState(
+            speedKmh = SignalValue(value = 57, status = SignalStatus.LIVE, updatedAtMs = 100L, source = "CAN"),
+            odometerIcmKm = SignalValue(value = 53342.4, status = SignalStatus.LIVE, updatedAtMs = 100L, source = "ICM1219"),
+            odometerBcmKm = SignalValue(value = 53342.1, status = SignalStatus.LIVE, updatedAtMs = 100L, source = "BCM800"),
             doors = DoorsState(
                 frontLeft = DoorOpenState.CLOSED,
                 frontRight = DoorOpenState.CLOSED,
@@ -219,6 +226,34 @@ class VehicleDetailsThemeIntegrationTest {
             composeTestRule.onNodeWithTag("vehicle_status_header", useUnmergedTree = true).assertIsDisplayed()
             composeTestRule.onNodeWithTag("vehicle_status_power_tile", useUnmergedTree = true).assertIsDisplayed()
             composeTestRule.onNodeWithTag("vehicle_status_engine_tile", useUnmergedTree = true).assertIsDisplayed()
+            composeTestRule.onNodeWithTag("vehicle_status_speed_tile", useUnmergedTree = true).assertIsDisplayed()
+            composeTestRule.onNodeWithTag("vehicle_status_odometer_tile", useUnmergedTree = true).assertIsDisplayed()
+            composeTestRule.onNodeWithTag("vehicle_status_speed_value", useUnmergedTree = true).assertTextContains("57")
+            assertTrue(normalizedSemanticsText("vehicle_status_speed_source").contains("CAN"))
+            assertTrue(normalizedSemanticsText("vehicle_status_odometer_value").contains("53342.4"))
+
+            val balancedStatusRows = listOf(
+                "vehicle_status_speed_tile" to "vehicle_status_odometer_tile",
+                "vehicle_status_power_tile" to "vehicle_status_engine_tile",
+                "vehicle_status_gear_tile" to "vehicle_status_handbrake_tile",
+                "vehicle_status_central_lock_tile" to "vehicle_status_child_lock_tile",
+                "vehicle_status_winter_tile" to "vehicle_status_brake_pedal_tile"
+            )
+            balancedStatusRows.forEach { (firstTag, secondTag) ->
+                val firstBounds = composeTestRule.onNodeWithTag(firstTag, useUnmergedTree = true)
+                    .fetchSemanticsNode().boundsInRoot
+                val secondBounds = composeTestRule.onNodeWithTag(secondTag, useUnmergedTree = true)
+                    .fetchSemanticsNode().boundsInRoot
+                assertEquals("Paired status cells should share a top edge in $palette: $firstTag/$secondTag",
+                    firstBounds.top, secondBounds.top, 1f)
+                assertEquals("Paired status cells should share width in $palette: $firstTag/$secondTag",
+                    firstBounds.width, secondBounds.width, 1f)
+            }
+            assertEquals(
+                "The non-working A/C sensor must not be visible in Vehicle Details",
+                0,
+                composeTestRule.onAllNodesWithText("المكيّف", useUnmergedTree = true).fetchSemanticsNodes().size
+            )
             composeTestRule.onNodeWithTag("vehicle_doors_summary").assertIsDisplayed()
             composeTestRule.onNodeWithTag("vehicle_seatbelt_summary").assertIsDisplayed()
             composeTestRule.onNodeWithTag("hood_preview_toggle").assertIsDisplayed().performClick()
@@ -271,6 +306,123 @@ class VehicleDetailsThemeIntegrationTest {
             }
             composeTestRule.waitForIdle()
             composeTestRule.onNodeWithTag("vehicle_lighting_card", useUnmergedTree = true).assertIsDisplayed()
+            val lightingPairs = listOf(
+                "vehicle_light_drl" to "vehicle_light_position",
+                "vehicle_light_low_beam" to "vehicle_light_high_beam",
+                "vehicle_light_front_fog" to "vehicle_light_rear_fog",
+                "vehicle_light_defroster" to "vehicle_light_left_indicator",
+                "vehicle_light_right_indicator" to "vehicle_light_hazards",
+                "vehicle_light_brake_lamp" to "vehicle_light_reverse_lamp"
+            )
+            lightingPairs.forEach { (firstTag, secondTag) ->
+                val firstBounds = composeTestRule.onNodeWithTag(firstTag, useUnmergedTree = true)
+                    .fetchSemanticsNode().boundsInRoot
+                val secondBounds = composeTestRule.onNodeWithTag(secondTag, useUnmergedTree = true)
+                    .fetchSemanticsNode().boundsInRoot
+                assertEquals("Lighting cells should share a top edge in $palette: $firstTag/$secondTag",
+                    firstBounds.top, secondBounds.top, 1f)
+                assertEquals("Lighting cells should have equal column widths in $palette: $firstTag/$secondTag",
+                    firstBounds.width, secondBounds.width, 1f)
+            }
         }
     }
+
+    @Test
+    fun vehicleDetailsColumnsMirrorForArabicPersianAndEnglish() {
+        listOf(AppLanguage.AR, AppLanguage.FA, AppLanguage.EN).forEach { language ->
+            val settings = LauncherSettings(language = language)
+            composeTestRule.activity.setContent {
+                QuickCockpitTheme(settings = settings) {
+                    CompositionLocalProvider(
+                        LocalCockpitMetrics provides CockpitViewportMetrics(widthDp = 634f, heightDp = 400f)
+                    ) {
+                        Box(Modifier.size(width = 634.dp, height = 400.dp)) {
+                            VehicleDetailsScreen(
+                                vehicleState = VehicleState(),
+                                settings = settings,
+                                strings = LocalizedStrings.get(language),
+                                onOpenFactoryCarSettings = {},
+                                modifier = Modifier.fillMaxSize()
+                            )
+                        }
+                    }
+                }
+            }
+            composeTestRule.waitForIdle()
+            val information = composeTestRule.onNodeWithTag("vehicle_information_list")
+                .fetchSemanticsNode().boundsInRoot
+            val showroom = composeTestRule.onNodeWithTag("vehicle_showroom_card", useUnmergedTree = true)
+                .fetchSemanticsNode().boundsInRoot
+            if (language == AppLanguage.EN) {
+                assertTrue("Information should be first from the left in English LTR", information.center.x < showroom.center.x)
+            } else {
+                assertTrue("Information should be first from the right in Arabic/Persian RTL", information.center.x > showroom.center.x)
+            }
+        }
+    }
+
+    @Test
+    fun vehicleSpeedTilePreservesSourceAndDoesNotShowUnavailableCachedValues() {
+        val strings = LocalizedStrings.get(AppLanguage.AR)
+        val state = mutableStateOf(
+            VehicleState(
+                speedKmh = SignalValue(value = 63, status = SignalStatus.LIVE, updatedAtMs = 100L, source = "GPS")
+            )
+        )
+        val settings = LauncherSettings(language = AppLanguage.AR, speedUnit = SpeedUnit.MPH)
+
+        composeTestRule.activity.setContent {
+            QuickCockpitTheme(settings = settings) {
+                CompositionLocalProvider(
+                    LocalCockpitMetrics provides CockpitViewportMetrics(widthDp = 634f, heightDp = 400f)
+                ) {
+                    Box(Modifier.size(width = 634.dp, height = 400.dp)) {
+                        VehicleDetailsScreen(
+                            vehicleState = state.value,
+                            settings = settings,
+                            strings = strings,
+                            onOpenFactoryCarSettings = {},
+                            modifier = Modifier.fillMaxSize()
+                        )
+                    }
+                }
+            }
+        }
+        composeTestRule.waitForIdle()
+        assertTrue(
+            normalizedSemanticsText("vehicle_status_speed_label")
+                .contains(normalizeFormatCharacters(strings.speedUnitMph))
+        )
+        composeTestRule.onNodeWithTag("vehicle_status_speed_value", useUnmergedTree = true).assertTextContains("39")
+        assertTrue(normalizedSemanticsText("vehicle_status_speed_source").contains("GPS"))
+        assertTrue(normalizedSemanticsText("vehicle_status_speed_source").contains("مباشر"))
+
+        composeTestRule.runOnIdle {
+            state.value = state.value.copy(
+                speedKmh = SignalValue(value = 63, status = SignalStatus.STALE, updatedAtMs = 100L, source = "GPS")
+            )
+        }
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("vehicle_status_speed_value", useUnmergedTree = true).assertTextContains("39")
+        assertTrue(normalizedSemanticsText("vehicle_status_speed_source").contains("متأخر"))
+
+        composeTestRule.runOnIdle {
+            state.value = state.value.copy(
+                speedKmh = SignalValue(value = 63, status = SignalStatus.UNAVAILABLE, updatedAtMs = 100L, source = "GPS")
+            )
+        }
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("vehicle_status_speed_value", useUnmergedTree = true).assertTextContains(strings.unavailable)
+    }
+
+    private fun normalizedSemanticsText(testTag: String): String {
+        val text = composeTestRule.onNodeWithTag(testTag, useUnmergedTree = true)
+            .fetchSemanticsNode()
+            .config[SemanticsProperties.Text]
+            .joinToString(separator = "") { it.text }
+        return normalizeFormatCharacters(text)
+    }
+
+    private fun normalizeFormatCharacters(value: String): String =
+        value.filterNot { Character.getType(it) == Character.FORMAT.toInt() }
 }

@@ -809,7 +809,8 @@ private fun RadioTab(
                     ) {
                         CockpitInlineDataRow(
                             items = stationItems,
-                            modifier = Modifier.weight(1f).testTag("radio_station_name"),
+                            modifier = Modifier.weight(1f),
+                            semanticsTag = "radio_station_name",
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurface,
                             separatorHeight = 8.dp,

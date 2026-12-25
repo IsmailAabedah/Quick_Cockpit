@@ -405,7 +405,7 @@ fun ScreensaverOverlay(
                                             AppLanguage.FA, AppLanguage.EN -> NumeralFormatter.formatDigits(String.format(Locale.US, "%.1f km", liveTrip.distanceKm), settings.numeralStyle)
                                         }
                                     ),
-                                    modifier = Modifier.testTag("screensaver_trip_summary"),
+                                    semanticsTag = "screensaver_trip_summary",
                                     style = MaterialTheme.typography.labelLarge,
                                     color = Color.White.copy(alpha = 0.68f),
                                     separatorHeight = 10.dp,

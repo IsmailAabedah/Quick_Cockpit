@@ -332,7 +332,8 @@ fun VehicleDetailsScreen(
                                 supportingContent = {
                                     CockpitInlineDataRow(
                                         items = speedSupportingItems,
-                                        modifier = Modifier.fillMaxWidth().testTag("vehicle_status_speed_source"),
+                                        modifier = Modifier.fillMaxWidth(),
+                                        semanticsTag = "vehicle_status_speed_source",
                                         style = MaterialTheme.typography.labelSmall,
                                         color = speedStatusColor,
                                         separatorHeight = 8.dp,
@@ -430,7 +431,8 @@ fun VehicleDetailsScreen(
                                     "ICM $icmValue",
                                     "BCM $bcmValue"
                                 ),
-                                modifier = Modifier.fillMaxWidth().testTag("vehicle_odometer_mismatch"),
+                                modifier = Modifier.fillMaxWidth(),
+                                semanticsTag = "vehicle_odometer_mismatch",
                                 style = MaterialTheme.typography.labelMedium,
                                 color = semantic.warning,
                                 fontWeight = FontWeight.SemiBold,

@@ -46,6 +46,8 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.testTag
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -928,6 +930,7 @@ fun CockpitInlineSeparator(
 fun CockpitInlineDataRow(
     items: List<String>,
     modifier: Modifier = Modifier,
+    semanticsTag: String? = null,
     style: TextStyle = MaterialTheme.typography.labelSmall,
     color: Color = MaterialTheme.colorScheme.onSurfaceVariant,
     fontWeight: FontWeight? = null,
@@ -940,7 +943,9 @@ fun CockpitInlineDataRow(
     if (items.none { it.isNotBlank() }) return
 
     Row(
-        modifier = modifier,
+        modifier = Modifier.semantics(mergeDescendants = true) {
+            semanticsTag?.let { testTag = it }
+        }.then(modifier),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(itemGap)
     ) {

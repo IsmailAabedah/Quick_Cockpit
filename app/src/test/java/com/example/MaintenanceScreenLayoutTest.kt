@@ -14,11 +14,13 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.hasParent
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
@@ -141,9 +143,16 @@ class MaintenanceScreenLayoutTest {
         composeTestRule.onNodeWithTag("maintenance_edit_clear_confirm").performScrollTo().performClick()
 
         composeTestRule.waitUntil(timeoutMillis = 10_000L) {
-            composeTestRule.onAllNodesWithText("غير مضبوط").fetchSemanticsNodes().isNotEmpty()
+            composeTestRule.onAllNodesWithText("غير مضبوط", useUnmergedTree = true)
+                .filter(hasParent(hasTestTag("maintenance_status_1")))
+                .fetchSemanticsNodes()
+                .isNotEmpty()
         }
-        composeTestRule.onNodeWithText("غير مضبوط").assertIsDisplayed()
+        composeTestRule.onAllNodesWithText("غير مضبوط", useUnmergedTree = true)
+            .filter(hasParent(hasTestTag("maintenance_status_1")))
+            .assertCountEquals(1)
+            .onFirst()
+            .assertIsDisplayed()
         composeTestRule.onNodeWithTag("maintenance_status_1").assertIsDisplayed()
     }
 

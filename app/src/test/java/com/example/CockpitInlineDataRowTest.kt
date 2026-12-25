@@ -49,7 +49,8 @@ class CockpitInlineDataRowTest {
                 Box(modifier = Modifier.size(width = 320.dp, height = 48.dp)) {
                     CockpitInlineDataRow(
                         items = listOf("FIRST", "SECOND", "THIRD"),
-                        modifier = Modifier.fillMaxWidth().testTag("inline_metadata_row"),
+                        modifier = Modifier.fillMaxWidth(),
+                        semanticsTag = "inline_metadata_row",
                         style = androidx.compose.material3.MaterialTheme.typography.labelMedium,
                         color = androidx.compose.material3.MaterialTheme.colorScheme.onSurface,
                         separatorHeight = 12.dp,

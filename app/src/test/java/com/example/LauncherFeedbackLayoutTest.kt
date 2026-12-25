@@ -62,7 +62,7 @@ class LauncherFeedbackLayoutTest {
 
         val shortPill = pillBounds()
         assertPillKeepsHorizontalMargins()
-        assertRenderedLineIsCentered()
+        assertCompartmentsAndTextCentered(expectedRtl = true)
 
         val longArabicMessage = "تم حفظ بيانات الرحلة بعد التأكد من اكتمال العملية بنجاح"
         composeTestRule.runOnUiThread {
@@ -88,7 +88,7 @@ class LauncherFeedbackLayoutTest {
         assertEquals("The Arabic feedback must remain on one line.", 1, longArabicLayout.lineCount)
         assertCompleteSingleLine(longArabicLayout, longArabicMessage)
         assertPillKeepsHorizontalMargins()
-        assertRenderedLineIsCentered()
+        assertCompartmentsAndTextCentered(expectedRtl = true)
 
         val longEnglishMessage = "The operation was completed successfully and all changes were saved"
         composeTestRule.runOnUiThread {
@@ -108,7 +108,7 @@ class LauncherFeedbackLayoutTest {
             longEnglishPill.width > shortPill.width + 30f
         )
         assertPillKeepsHorizontalMargins()
-        assertRenderedLineIsCentered()
+        assertCompartmentsAndTextCentered(expectedRtl = false)
 
         val overLimitMessage =
             "Destination could not be saved; it may be a duplicate or the list may be full. ".repeat(3)
@@ -138,7 +138,20 @@ class LauncherFeedbackLayoutTest {
         )
         assertCompleteSingleLine(messageLayout(), visibleOverLimitText)
         assertPillKeepsHorizontalMargins()
-        assertRenderedLineIsCentered()
+        assertCompartmentsAndTextCentered(expectedRtl = false)
+
+        // All four severity variants use the same fixed icon compartment and separator.
+        listOf(
+            LauncherFeedbackKind.ERROR,
+            LauncherFeedbackKind.WARNING,
+            LauncherFeedbackKind.INFO
+        ).forEachIndexed { index, kind ->
+            composeTestRule.runOnUiThread {
+                eventState.value = feedbackEvent(5L + index, "Status").copy(kind = kind)
+            }
+            composeTestRule.waitForIdle()
+            assertCompartmentsAndTextCentered(expectedRtl = false)
+        }
     }
 
     private fun pillBounds() = composeTestRule
@@ -181,15 +194,34 @@ class LauncherFeedbackLayoutTest {
         )
     }
 
-    private fun assertRenderedLineIsCentered() {
-        val pill = pillBounds()
+    private fun nodeBounds(tag: String) = composeTestRule
+        .onNodeWithTag(tag, useUnmergedTree = true)
+        .fetchSemanticsNode()
+        .boundsInRoot
+
+    private fun assertCompartmentsAndTextCentered(expectedRtl: Boolean) {
+        val iconSlot = nodeBounds("launcher_feedback_icon_slot")
+        val icon = nodeBounds("launcher_feedback_icon")
+        val divider = nodeBounds("launcher_feedback_divider")
+        val messageSlot = nodeBounds("launcher_feedback_message_slot")
         val message = messageBounds()
         val layout = messageLayout()
-        val pillCenter = (pill.left + pill.right) / 2f
 
         assertEquals(
-            "The message composable must be centered on the feedback pill, not offset by its status icon.",
-            pillCenter,
+            "The status icon must be centered inside its fixed compartment.",
+            (iconSlot.left + iconSlot.right) / 2f,
+            (icon.left + icon.right) / 2f,
+            1.5f
+        )
+        assertEquals(
+            "The status icon must be vertically centered inside its compartment.",
+            (iconSlot.top + iconSlot.bottom) / 2f,
+            (icon.top + icon.bottom) / 2f,
+            1.5f
+        )
+        assertEquals(
+            "The message container must be centered inside the flexible message compartment.",
+            (messageSlot.left + messageSlot.right) / 2f,
             (message.left + message.right) / 2f,
             1.5f
         )
@@ -198,17 +230,43 @@ class LauncherFeedbackLayoutTest {
             TextAlign.Center,
             layout.layoutInput.style.textAlign
         )
+        assertTrue("The internal divider must have a visible layout width.", divider.width > 0f)
+        assertTrue("The internal divider must have a visible layout height.", divider.height > 0f)
+        assertTrue(
+            "The measured message must fit inside the flexible message compartment.",
+            message.width <= messageSlot.width + 1.5f
+        )
+
+        if (expectedRtl) {
+            assertTrue(
+                "In RTL, the icon compartment must be on the logical start (right) side of the divider.",
+                iconSlot.left >= divider.right - 1f
+            )
+            assertTrue(
+                "In RTL, the message compartment must be on the logical end (left) side of the divider.",
+                messageSlot.right <= divider.left + 1f
+            )
+        } else {
+            assertTrue(
+                "In LTR, the icon compartment must be on the logical start (left) side of the divider.",
+                iconSlot.right <= divider.left + 1f
+            )
+            assertTrue(
+                "In LTR, the message compartment must be on the logical end (right) side of the divider.",
+                divider.right <= messageSlot.left + 1f
+            )
+        }
+
         // Robolectric's API 25 text stack returns a zero-width Arabic line for the long
         // RTL fixture (left == right == half the Text width). Do not treat those invalid
-        // glyph bounds as a production centring result. The Text container geometry is
-        // still asserted above; API 36 verifies the actual rendered glyph-line centre.
+        // glyph bounds as a production centring result. API 36 verifies the rendered line.
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
 
         val lineLeft = message.left + minOf(layout.getLineLeft(0), layout.getLineRight(0))
         val lineRight = message.left + maxOf(layout.getLineLeft(0), layout.getLineRight(0))
         assertEquals(
-            "The visible text line itself must be centered, not only its Text container.",
-            pillCenter,
+            "The visible text line itself must be centered in the message compartment.",
+            (messageSlot.left + messageSlot.right) / 2f,
             (lineLeft + lineRight) / 2f,
             1.5f
         )

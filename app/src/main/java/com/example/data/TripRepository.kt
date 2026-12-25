@@ -8,6 +8,7 @@ import com.example.model.LauncherSettings
 import com.example.model.LiveTripMetrics
 import com.example.model.PowerMode
 import com.example.model.SignalStatus
+import com.example.model.SignalValue
 import com.example.model.SpeedSource
 import com.example.model.VehicleState
 import kotlinx.coroutines.CoroutineDispatcher
@@ -86,6 +87,17 @@ class TripRepository(
     private var lastConnectivity = ConnectivityState()
     private var lastSettings = LauncherSettings()
 
+    // A manual end suppresses automatic recreation for this ignition session only.
+    // The state is intentionally process-local: a fresh application process retains the
+    // existing automatic-start behavior instead of risking a permanent stale lock.
+    @Volatile
+    private var manualEndSuppressed = false
+    private val powerObservationLock = Any()
+    private var lastObservedPowerMode: PowerMode? = null
+    private var lastObservedPowerUpdatedAtMs = 0L
+    private var powerOffObservedAfterManualEnd = false
+    private var ignitionRestartPending = false
+
     // 0-100 acceleration test state (only for parked/private tracks)
     private val _zeroToHundredMs = MutableStateFlow<Long?>(null)
     val zeroToHundredMs: StateFlow<Long?> = _zeroToHundredMs.asStateFlow()
@@ -135,6 +147,7 @@ class TripRepository(
         lastConnectivity = connectivity
         lastSettings = settings
         val nowMs = System.currentTimeMillis()
+        observePowerMode(state.powerMode, nowMs)
         val speed = freshSpeedKmh(nowMs)
         if (accelArmed && speed != null) {
             val startThreshold = if (lastVehicleState.speedSource == SpeedSource.GPS) 3 else 1
@@ -240,30 +253,40 @@ class TripRepository(
                 startLon = existing.startLon
             )
         }
+        if (committed) clearManualEndSuppression()
         archiveRestoreInProgress = false
     }
+
     suspend fun startManualTrip(): Boolean = archiveRestoreMutex.withLock {
         if (archiveRestoreInProgress) return@withLock false
         val now = System.currentTimeMillis()
         if (activeTripEntity != null || tripDao.getActiveTrip() != null) {
             if (!endCurrentTrip()) return@withLock false
         }
-        createNewTrip(now)
-        activeTripEntity != null
+        val started = createNewTrip(now)
+        if (started) clearManualEndSuppression()
+        started
     }
 
     suspend fun endManualTrip(): Boolean = archiveRestoreMutex.withLock {
         if (archiveRestoreInProgress) return@withLock false
-        endCurrentTrip()
+        val ended = endCurrentTrip()
+        if (ended) suppressAutomaticRestartAfterManualEnd()
+        ended
     }
 
-    suspend fun resetCurrentTrip(): Boolean = archiveRestoreMutex.withLock {
+    suspend fun startNewTrip(): Boolean = archiveRestoreMutex.withLock {
         if (archiveRestoreInProgress) return@withLock false
-        if (activeTripEntity != null || tripDao.getActiveTrip() != null) {
-            if (!endCurrentTrip()) return@withLock false
+        if (activeTripEntity == null && tripDao.getActiveTrip() == null) {
+            return@withLock false
         }
-        createNewTrip(System.currentTimeMillis())
-        activeTripEntity != null
+        if (!endCurrentTrip()) return@withLock false
+
+        // Keep the logger suppressed if creating the replacement trip fails.
+        suppressAutomaticRestartAfterManualEnd()
+        val started = createNewTrip(System.currentTimeMillis())
+        if (started) clearManualEndSuppression()
+        started
     }
 
     suspend fun addFuelLog(
@@ -319,7 +342,7 @@ class TripRepository(
         deleted
     }
 
-    private suspend fun tickOneSecond() {
+    internal suspend fun tickOneSecond() {
         archiveRestoreMutex.withLock {
             if (archiveRestoreInProgress) return@withLock
         val now = System.currentTimeMillis()
@@ -331,14 +354,20 @@ class TripRepository(
             now >= powerSignal.updatedAtMs &&
             now - powerSignal.updatedAtMs <= 5_000L
         val power = if (powerFresh) powerSignal.value ?: PowerMode.UNKNOWN else PowerMode.UNKNOWN
-        val isPowerAlive = power == PowerMode.ACC || power == PowerMode.IGNITION_ON || power == PowerMode.CRANKING
+        val isPowerAlive = isPowerAlive(power)
 
-        if (activeTripEntity == null && powerFresh && isPowerAlive) {
-            createNewTrip(now)
-        } else if (activeTripEntity != null && powerFresh && power == PowerMode.OFF) {
-            // Power OFF is acted on only while the power signal itself is fresh.
-            endCurrentTrip()
+        // OFF is a supporting re-arm signal, not a required event: the head unit may sleep
+        // before the app can process it. A new CRANKING transition is handled below.
+        if (powerFresh && power == PowerMode.OFF) {
+            clearManualEndSuppression()
+            if (activeTripEntity != null) endCurrentTrip()
             return@withLock
+        }
+
+        if (consumePendingIgnitionRestart()) clearManualEndSuppression()
+
+        if (activeTripEntity == null && !manualEndSuppressed && powerFresh && isPowerAlive) {
+            if (!createNewTrip(now)) return@withLock
         }
 
         val trip = activeTripEntity ?: return@withLock
@@ -428,7 +457,7 @@ class TripRepository(
         }
     }
 
-    private suspend fun createNewTrip(nowMs: Long) {
+    private suspend fun createNewTrip(nowMs: Long): Boolean {
         val nowElapsedMs = SystemClock.elapsedRealtime()
         lastTickElapsedMs = nowElapsedMs
         lastPersistElapsedMs = nowElapsedMs
@@ -472,8 +501,80 @@ class TripRepository(
             isActive = true
         )
         val id = tripDao.insert(entity)
-        activeTripEntity = entity.copy(id = id)
+        if (id <= 0L) return false
+        val created = entity.copy(id = id)
+        activeTripEntity = created
+        _liveTrip.value = LiveTripMetrics(
+            isActive = true,
+            tripId = created.id,
+            startTimeMs = created.startTimeMs,
+            startOdoKm = created.startOdoKm,
+            currentOdoKm = created.endOdoKm,
+            avgAmbientTempC = created.avgAmbientTempC,
+            maxAmbientTempC = created.maxAmbientTempC,
+            startLat = created.startLat,
+            startLon = created.startLon
+        )
+        return true
     }
+
+    private fun observePowerMode(signal: SignalValue<PowerMode>, nowMs: Long) {
+        val mode = signal.value ?: return
+        if (
+            signal.status != SignalStatus.LIVE ||
+            signal.updatedAtMs <= 0L ||
+            nowMs < signal.updatedAtMs ||
+            nowMs - signal.updatedAtMs > 5_000L
+        ) return
+
+        synchronized(powerObservationLock) {
+            if (signal.updatedAtMs == lastObservedPowerUpdatedAtMs && mode == lastObservedPowerMode) {
+                return
+            }
+
+            if (manualEndSuppressed) {
+                when {
+                    mode == PowerMode.OFF -> powerOffObservedAfterManualEnd = true
+                    powerOffObservedAfterManualEnd && isPowerAlive(mode) -> ignitionRestartPending = true
+                }
+
+                // A CRANKING transition is positive evidence of a new ignition attempt.
+                // Repeated snapshots of the same CRANKING frame do not release the manual lock.
+                if (mode == PowerMode.CRANKING && lastObservedPowerMode != PowerMode.CRANKING) {
+                    ignitionRestartPending = true
+                }
+            }
+
+            lastObservedPowerMode = mode
+            lastObservedPowerUpdatedAtMs = signal.updatedAtMs
+        }
+    }
+
+    private fun consumePendingIgnitionRestart(): Boolean = synchronized(powerObservationLock) {
+        val pending = ignitionRestartPending
+        ignitionRestartPending = false
+        if (pending) powerOffObservedAfterManualEnd = false
+        pending
+    }
+
+    private fun suppressAutomaticRestartAfterManualEnd() {
+        synchronized(powerObservationLock) {
+            manualEndSuppressed = true
+            ignitionRestartPending = false
+            powerOffObservedAfterManualEnd = false
+        }
+    }
+
+    private fun clearManualEndSuppression() {
+        synchronized(powerObservationLock) {
+            manualEndSuppressed = false
+            ignitionRestartPending = false
+            powerOffObservedAfterManualEnd = false
+        }
+    }
+
+    private fun isPowerAlive(mode: PowerMode): Boolean =
+        mode == PowerMode.ACC || mode == PowerMode.IGNITION_ON || mode == PowerMode.CRANKING
 
     private suspend fun endCurrentTrip(): Boolean {
         val trip = activeTripEntity ?: tripDao.getActiveTrip() ?: return false

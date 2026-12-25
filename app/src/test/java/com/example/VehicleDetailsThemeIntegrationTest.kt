@@ -418,13 +418,11 @@ class VehicleDetailsThemeIntegrationTest {
     private fun normalizedSemanticsText(testTag: String): String {
         val text = composeTestRule.onNodeWithTag(testTag, useUnmergedTree = true)
             .fetchSemanticsNode()
-            .config
-            .getOrNull(SemanticsProperties.Text)
-            .orEmpty()
+            .config[SemanticsProperties.Text]
             .joinToString(separator = "") { it.text }
         return normalizeFormatCharacters(text)
     }
 
     private fun normalizeFormatCharacters(value: String): String =
-        value.filterNot { Character.getType(it) == Character.FORMAT }
+        value.filterNot { Character.getType(it) == Character.FORMAT.toInt() }
 }

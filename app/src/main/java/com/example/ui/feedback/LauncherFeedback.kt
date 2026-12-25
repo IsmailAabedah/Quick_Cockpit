@@ -8,6 +8,9 @@ import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.background
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -400,8 +403,6 @@ fun LauncherFeedbackHost(
             val messageWidth = feedbackTextLayout.width
             val pillWidth = (messageWidth + 80.dp).coerceIn(180.dp, 500.dp)
             val contentWidth = pillWidth - 26.dp
-            val centeredSideSlot = (contentWidth - messageWidth) / 2
-            val iconStartInset = (centeredSideSlot - 27.dp).coerceAtLeast(0.dp)
             Surface(
                 modifier = Modifier
                     .padding(horizontal = 8.dp, vertical = 4.dp)
@@ -420,35 +421,62 @@ fun LauncherFeedbackHost(
                     LauncherFeedbackKind.WARNING -> Icons.Filled.Warning
                     LauncherFeedbackKind.INFO -> Icons.Filled.Info
                 }
-                Box(
+                // Keep the icon in its own fixed logical-start compartment. The flexible
+                // message compartment then centres the text independently of the icon.
+                // Row mirrors the compartments automatically for RTL/LTR; the pill width,
+                // text measurement and truncation policy remain unchanged.
+                Row(
                     modifier = Modifier
                         .padding(horizontal = 13.dp, vertical = 8.dp)
                         .width(contentWidth)
+                        .height(18.dp),
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text(
-                        text = feedbackTextLayout.visibleText,
+                    Box(
                         modifier = Modifier
-                            .align(Alignment.Center)
-                            .width(messageWidth)
-                            .semantics { contentDescription = active.message }
-                            .testTag("launcher_feedback_message"),
-                        style = messageTextStyle,
-                        textAlign = TextAlign.Center,
-                        softWrap = false,
-                        maxLines = 1,
-                        // A visible ellipsis is added before layout when the width is capped.
-                        // Clip is only a final guard against platform-specific pixel rounding.
-                        overflow = TextOverflow.Clip
-                    )
-                    Icon(
-                        imageVector = icon,
-                        contentDescription = null,
-                        tint = accent,
+                            .width(40.dp)
+                            .height(18.dp)
+                            .testTag("launcher_feedback_icon_slot"),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = icon,
+                            contentDescription = null,
+                            tint = accent,
+                            modifier = Modifier
+                                .size(18.dp)
+                                .testTag("launcher_feedback_icon")
+                        )
+                    }
+                    Box(
                         modifier = Modifier
-                            .align(Alignment.CenterStart)
-                            .padding(start = iconStartInset)
-                            .size(18.dp)
+                            .width(1.dp)
+                            .height(16.dp)
+                            .background(accent.copy(alpha = 0.34f))
+                            .testTag("launcher_feedback_divider")
                     )
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(18.dp)
+                            .testTag("launcher_feedback_message_slot"),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = feedbackTextLayout.visibleText,
+                            modifier = Modifier
+                                .width(messageWidth)
+                                .semantics { contentDescription = active.message }
+                                .testTag("launcher_feedback_message"),
+                            style = messageTextStyle,
+                            textAlign = TextAlign.Center,
+                            softWrap = false,
+                            maxLines = 1,
+                            // A visible ellipsis is added before layout when the width is capped.
+                            // Clip is only a final guard against platform-specific pixel rounding.
+                            overflow = TextOverflow.Clip
+                        )
+                    }
                 }
             }
         }

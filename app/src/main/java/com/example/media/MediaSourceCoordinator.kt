@@ -342,10 +342,13 @@ class MediaSourceCoordinator(
             // would accidentally seek the tuner. Wait for the original generic owner to resolve;
             // if it does not within the short transition window, drop this one stale event safely.
             scope.launch(ioDispatcher) {
-                val sourceResolved = withTimeoutOrNull(500L) {
+                val resolved = withTimeoutOrNull(500L) {
                     mediaState.first { it.activeSource != MediaSourceType.RADIO }
-                } != null
-                if (!sourceResolved) return@launch
+                } ?: return@launch
+                // Re-check immediately before the existing dispatcher re-reads MediaState.
+                if (resolved.activeSource == MediaSourceType.RADIO ||
+                    _mediaState.value.activeSource == MediaSourceType.RADIO
+                ) return@launch
                 if (forward) nextCurrent() else prevCurrent()
             }
             return

@@ -6,6 +6,7 @@
 - Give inline dividers their own width and polarity-specific contrast tokens, leaving horizontal section separators untouched. Use the theme's `outline` role in daylight and `onSurfaceVariant` in night mode so both select colors designed for their background polarity.
 - Preserve contextual contrast when a shared divider is placed inside a semantic surface (for example, an amber door-warning pill): allow an explicit tint from the owning foreground instead of forcing the neutral surface color into that context.
 - Validate actual theme color resolution across all four profiles and both day/night modes, and assert the minimum divider/background contrast as well as physical dp width. Compose geometry tests alone do not catch a low-contrast color.
+- Validation outcome: PR #243 passed the single final Build Android APK gate (#1351) on head `db5f17101f80126e7b3720f8e4d2dfcaeb55d8df`; unit tests, Lint, Debug APK build, APK verification and artifact upload all succeeded. The color regression test passed for all four palettes in both DAY and NIGHT modes at ≥3:1 contrast against `colorScheme.surface`. The PR was squash-merged as `34b29c7331b223864ed4545e2a8c8927691aa9d0`. This remains automated theme-color validation, not physical-device verification; always inspect both polarities on the target head unit before declaring final visual sign-off.
 
 ## 2026-12-26 — Keep Accessibility window events out of foreground ownership
 

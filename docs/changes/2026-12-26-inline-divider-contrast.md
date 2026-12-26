@@ -20,14 +20,21 @@
 - Add theme-coverage regression checks for all four palettes in both day and night modes, including a minimum 3:1 divider-to-surface contrast check and compact-width geometry.
 - Update the design-system reference and reusable lessons. No data, CAN, trip lifecycle, maintenance persistence, audio, navigation, or hardware behavior is in scope.
 
-## Validation
+## Validation actually completed
 
-- Focused regression checks added for theme polarity, contrast and geometry; final Android gate pending.
-- Physical Android 7.1.2 head-unit appearance: pending; must be checked in daylight and night mode after installing the resulting APK.
+- **Accepted final gate:** [Build Android APK #1351](https://github.com/IsmailAabedah/Quick_Cockpit/actions/runs/51982912090) completed with conclusion **success** against the exact application PR head `db5f17101f80126e7b3720f8e4d2dfcaeb55d8df`.
+- Unit tests, Android Lint, Debug APK assembly, APK verification and artifact upload all completed successfully.
+- The new divider regression coverage passed: all four design palettes were checked in DAY and NIGHT polarity for a minimum 3:1 divider-to-`surface` contrast; existing layout tests also verified divider bounds, vertical orientation, RTL/LTR ordering and the target-width threshold.
+- No additional full Android workflow was launched after this successful gate.
+- Physical Android 7.1.2 head-unit appearance/interaction was **not performed**. The daylight report that initiated the change came from the user's physical test; the corrected build still needs visual confirmation on the device in daylight and night mode.
 
 ## Delivery
 
-- Branch: `fix/inline-divider-contrast-20261226`
-- PR: pending.
-- Final validated head SHA / workflow: pending.
-- Merge SHA: pending.
+- Application branch: `fix/inline-divider-contrast-20261226`
+- Application PR: [#243 — improve inline divider contrast in day and night themes](https://github.com/IsmailAabedah/Quick_Cockpit/pull/243)
+- Validated application head SHA: `db5f17101f80126e7b3720f8e4d2dfcaeb55d8df`
+- Merge method: Squash
+- Merge commit: `34b29c7331b223864ed4545e2a8c8927691aa9d0`
+- Merge time: 2026-12-26T17:39:21Z
+- Post-merge verification: PR #243 is closed and merged, and refreshed `main` points to the exact merge commit SHA.
+- Documentation follow-up: this validation record and the verified lesson were updated separately in a docs-only PR, avoiding a redundant Android build.

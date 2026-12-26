@@ -943,3 +943,11 @@ Compose text-field values and the `EditableText` semantics property expose the l
 - Treat factory button meanings independently: 87/88 = next/previous, 85/79 = toggle, 126/127 = explicit play/pause. Codes 89/90 are rewind/fast-forward, not track skips; the exported USB AIDL does not expose those operations, and 86 is a no-op.
 - Keep page buttons on their existing UI-facing state path; apply authoritative Logic-source routing only to Logic media-button events. Explicit PLAY, PAUSE and toggle stay distinct for each active source. During Bluetooth calls, issue no media command. Bluetooth uses only its existing approved serial commands; generic non-Bluetooth media keys must not invoke the A2DP acquire handshake.
 - Regression guards: `LogicMediaButtonPolicyTest` validates source authority, unknown-source fallback, active-call guard and supported factory key codes; `BluetoothMusicCommandTest` validates dedicated AT#MS/AT#MJ controls.
+
+
+## 2026-12-27 — Freeze Dashboard animation before Settings accordion semantics actions
+
+- `SettingsRedesignTest.settingsAccordionAndSearchNavigateToTheExactGroup` can start while a previously playing Dashboard `MediaCard` remains composed with an infinite rotation. A direct `performClick()` on the Settings navigation item waits for global Compose idleness and can therefore hang until the CI timeout.
+- Before the first Dashboard semantics click, set `mainClock.autoAdvance = false`, advance a bounded frame, and drain only a short main-looper slice. Wait for the Settings route while continuing bounded frame/looper advancement; then finish the finite outgoing `AnimatedContent` transition before restoring automatic clock advancement or calling `waitForIdle()`.
+- The `finally` block must also recover to a finite Settings route before resetting state, including when an assertion fails during the Dashboard transition.
+- CI diagnostic signature: test reports `STARTED` for this test but not `PASSED`, and the workflow's 8-minute unit-test watchdog expires. This is a test clock/lifecycle deadlock, not evidence of a failure in USB/Bluetooth/radio production logic.

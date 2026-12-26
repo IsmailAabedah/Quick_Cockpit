@@ -275,11 +275,25 @@ class SettingsRedesignTest {
     fun settingsAccordionAndSearchNavigateToTheExactGroup() {
         val vm = ViewModelProvider(composeTestRule.activity)[CockpitViewModel::class.java]
         try {
+            assertFalse(vm.screensaverVisible.value)
+
+            // A previous test can leave a playing MediaCard composed on Dashboard. Freeze its
+            // infinite rotation before performClick(), because Compose semantics actions wait for
+            // global idleness and that animation prevents the Dashboard from ever becoming idle.
+            pauseClockForDashboardAnimation()
+            println("SETTINGS_ACCORDION_STAGE=dashboard_clock_paused")
+
             composeTestRule.onNodeWithTag("nav_settings").performClick()
             composeTestRule.waitUntil(timeoutMillis = 5_000L) {
-                Shadows.shadowOf(Looper.getMainLooper()).idleFor(1L, TimeUnit.MILLISECONDS)
+                advanceComposeFrameAndDrainMainLooper()
                 vm.currentRoute.value == CockpitRoute.SETTINGS
             }
+
+            // The route changes before AnimatedContent has necessarily disposed the outgoing
+            // Dashboard. Finish that finite exit while the MediaCard rotation remains paused.
+            finishDashboardExitTransitionWhileClockPaused()
+            resumeClockAfterDashboardIsDisposed()
+            println("SETTINGS_ACCORDION_STAGE=settings_ready")
 
             val firstSectionByCategory = listOf(
                 "display-home-editor",
@@ -336,7 +350,22 @@ class SettingsRedesignTest {
             composeTestRule.onNodeWithTag("settings_section_display-brightness").assertIsDisplayed()
             composeTestRule.onNodeWithTag("settings_screen_brightness_slider").performScrollTo().assertIsDisplayed()
         } finally {
+            // Recover to a finite Settings route even if an assertion fails while Dashboard is
+            // still active. Never restore autoAdvance while its infinite MediaCard is composed.
+            if (vm.currentRoute.value == CockpitRoute.DASHBOARD) {
+                pauseClockForDashboardAnimation()
+                composeTestRule.onNodeWithTag("nav_settings").performClick()
+                composeTestRule.waitUntil(timeoutMillis = 5_000L) {
+                    advanceComposeFrameAndDrainMainLooper()
+                    vm.currentRoute.value == CockpitRoute.SETTINGS
+                }
+            }
+            if (!composeTestRule.mainClock.autoAdvance && vm.currentRoute.value == CockpitRoute.SETTINGS) {
+                finishDashboardExitTransitionWhileClockPaused()
+                resumeClockAfterDashboardIsDisposed()
+            }
             resetSettingsAndAwait(vm)
+            composeTestRule.mainClock.autoAdvance = true
         }
     }
 

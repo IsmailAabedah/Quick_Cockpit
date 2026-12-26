@@ -63,7 +63,8 @@ data class UsbTrackItem(
     val parentPath: String,
     val title: String,
     val artist: String,
-    val album: String
+    val album: String,
+    val storageUuid: String = ""
 )
 
 data class RadioState(

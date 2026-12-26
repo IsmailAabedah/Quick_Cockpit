@@ -965,3 +965,15 @@ Compose text-field values and the `EditableText` semantics property expose the l
 - `SettingsRedesignTest.viewModelSettingsUpdatePublishesDayNightChange` changes only `dayNightMode`; its cleanup must restore the original mode, not overwrite the entire DataStore-backed `LauncherSettings` object with constructor defaults. Broad cleanup can race or erase unrelated settings initialized by app migrations or neighboring integration tests.
 - For asynchronous preferences tests, wait for both the update job to complete and the targeted `StateFlow` field to publish the requested value. In `finally`, await the same targeted restoration and assert the original field is visible again.
 - The prior CI failure was in `resetSettingsAndAwait()` from this focused test's `finally`, not in its Day/Night update assertion. The revised test keeps unrelated settings intact and makes the actual contract explicit.
+
+
+## 2026-12-27 — Never infer the factory USB queue from mount order or an unknown play mode
+
+- The target unit's USB stick is observed under /storage/udisk2. Prefer that root when enumerating known USB mount candidates, but never assume the first mounted path is the active factory queue when multiple volumes exist.
+- Query content://com.zhonghong.media/id3 for path,uuid; map UUID values to actual mounted StorageVolume identities. If multiple mounted roots remain plausible, require current factory metadata candidates to point to one root. Conflicting UUIDs or candidates across disks must remain unresolved.
+- Reproduce the factory's PersiaAbsFileComparator literally: Persian-character detection uses [ء-ی]; paths are compared after the 40-entry rank transformation; unmapped characters are discarded from that key; non-Persian audio entries compare by case-sensitive file name. Do not substitute Collator, natural sort, lowercase matching or folder-scoped ordering.
+- The factory comparator may return equality for distinct files. Preserve stable source order. The provider's _id is an integer primary key and is the best available reconstruction of insertion order, but because the exported provider ignores sortOrder, exact tie order is not contractually guaranteed.
+- UsbMusicBinder does not forward its internal onPlayPath or onPlayMode callback to exported AIDL listeners. record_play_info/play_mode is inside the factory app's private preferences. A normal launcher must not read or invent that state.
+- PlayListHelper chooses a fresh random row for every manual NEXT/PREV in RANDOM. Manual NEXT/PREV is cyclic for LOOP, SINGLE and ORDER. Therefore the absence of a mode observation means a different-file selection cannot be safely planned, even when the provider queue order is reproduced.
+- Perform all disk, target-identity, current-track and mode preflight checks before switching Logic/USB source or silencing another audio player. A rejected tap must be side-effect free. Keep ordinary one-step NEXT/PREV commands functional.
+- Regression tests must cover udisk2, multi-volume ambiguity, per-file UUID mismatches, factory comparator semantics, stable tie order, and fail-closed selection with RANDOM/UNKNOWN.

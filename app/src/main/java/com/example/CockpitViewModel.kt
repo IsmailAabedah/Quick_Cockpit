@@ -651,7 +651,7 @@ class CockpitViewModel(application: Application) : AndroidViewModel(application)
 
     private fun stepDashboardMedia(forward: Boolean) {
         if (mediaState.value.activeSource == MediaSourceType.RADIO) {
-            app.radioRepository.stepToSavedPreset(forward)
+            app.radioRepository.stepToSavedPreset(forward, allowApsWhenNoSavedStations = true)
         } else if (forward) {
             mediaNext()
         } else {

@@ -1,17 +1,20 @@
 package com.example.media
 
+import android.os.SystemClock
 import com.example.data.RadioFavoriteDao
 import com.example.data.RadioFavoriteEntity
-import com.example.media.RadioPresetNavigationPolicy
 import com.example.model.AdapterHealth
 import com.example.model.CapabilityConfidence
 import com.example.model.RadioState
 import com.example.vehicle.DiagnosticCenter
 import com.example.vehicle.LogicRepository
 import com.example.vehicle.McuRepository
+import com.example.vehicle.RadioMcuPort
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -26,13 +29,28 @@ import java.util.Locale
  * Radio-only MCU controller. Radio writes are serialized so a tune, directional seek and APS scan
  * cannot overlap. USB and Bluetooth remain owned by their existing independent repositories.
  */
+enum class RadioPresetStepResult {
+    PRESET_CONFIRMED,
+    DIRECTIONAL_SEEK_CONFIRMED,
+    NO_STATION_FOUND,
+    SNAPSHOT_UNAVAILABLE,
+    INVALID_TUNER_STATE,
+    DATABASE_UNAVAILABLE,
+    RADIO_BUSY,
+    APS_COMPLETED,
+    APS_NOT_COMPLETED,
+    TUNE_NOT_CONFIRMED,
+    FAILED
+}
+
 class RadioRepository(
-    private val mcuRepository: McuRepository,
+    private val mcuRepository: RadioMcuPort,
     private val logicRepository: LogicRepository,
     private val diagnostics: DiagnosticCenter,
     private val scope: CoroutineScope,
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
-    private val radioFavoriteDao: RadioFavoriteDao? = null
+    private val radioFavoriteDao: RadioFavoriteDao? = null,
+    private val clockMs: () -> Long = { SystemClock.elapsedRealtime() }
 ) {
     companion object {
         const val BAND_FM = 0
@@ -46,6 +64,8 @@ class RadioRepository(
         private const val SEEK_TIMEOUT_MS = 7_000L
         private const val APS_TIMEOUT_MS = 30_000L
         private const val APS_START_TIMEOUT_MS = 2_500L
+        private const val TUNE_CONFIRM_ATTEMPTS = 10
+        private const val TUNE_CONFIRM_INTERVAL_MS = 160L
 
         fun encodeAmFrequency(freqKhz: Int): Int = (BAND_AM shl 14) or (freqKhz and 16383)
     }
@@ -132,25 +152,56 @@ class RadioRepository(
     }
 
     private suspend fun tuneBandFrequencyLocked(band: Int, frequencyRaw: Int): Boolean {
-        val safeBand = if (band == BAND_AM) BAND_AM else BAND_FM
-        val safeFrequency = if (safeBand == BAND_AM) {
-            frequencyRaw.coerceIn(AM_MIN, AM_MAX)
-        } else {
-            frequencyRaw.coerceIn(FM_MIN, FM_MAX)
+        if (band != BAND_FM && band != BAND_AM) {
+            diagnostics.log("RadioRepository", "WARN", "Tune rejected: unsupported band=$band")
+            return false
         }
-        val encoded = if (safeBand == BAND_AM) encodeAmFrequency(safeFrequency) else safeFrequency
+        if (frequencyRaw !in validRange(band)) {
+            diagnostics.log("RadioRepository", "WARN", "Tune rejected: out-of-range frequency band=$band freq=$frequencyRaw")
+            return false
+        }
+
+        val current = _state.value
+        if (current.band == band && current.frequencyRaw == frequencyRaw) {
+            val fresh = mcuRepository.readDomain1Radio()
+            if (fresh != null) {
+                updateFromSnapshot(fresh)
+                val actual = RadioSnapshotParser.parse(fresh)
+                if (actual.band == band && actual.frequencyRaw == frequencyRaw) return true
+            }
+        }
+
+        val encoded = if (band == BAND_AM) encodeAmFrequency(frequencyRaw) else frequencyRaw
         val accepted = mcuRepository.sendRadioCommand(
             McuRepository.DOMAIN_RADIO,
             JSONObject().put("freq", encoded)
         )
         if (!accepted) {
-            diagnostics.log("RadioRepository", "WARN", "Tune command rejected for band=$safeBand freq=$safeFrequency")
+            diagnostics.log("RadioRepository", "WARN", "Tune command rejected for band=$band freq=$frequencyRaw")
             return false
         }
-        delay(350L)
-        val json = mcuRepository.readDomain1Radio()
-        if (json != null) updateFromSnapshot(json)
-        return json != null
+
+        // A successful Binder transaction only proves that the MCU accepted the command.
+        // Confirm the actual tuner state using fresh Domain 1 reads; a non-null but stale snapshot
+        // is not evidence that the requested station was selected.
+        repeat(TUNE_CONFIRM_ATTEMPTS) {
+            delay(TUNE_CONFIRM_INTERVAL_MS)
+            val json = mcuRepository.readDomain1Radio() ?: return@repeat
+            updateFromSnapshot(json)
+            val actual = RadioSnapshotParser.parse(json)
+            if (actual.band == band && actual.frequencyRaw == frequencyRaw) {
+                diagnostics.log("RadioRepository", "INFO", "Tune confirmed band=$band freq=$frequencyRaw")
+                return true
+            }
+        }
+
+        val actual = _state.value
+        diagnostics.log(
+            "RadioRepository",
+            "WARN",
+            "Tune not confirmed: requested=$band/$frequencyRaw actual=${actual.band}/${actual.frequencyRaw}"
+        )
+        return false
     }
 
     fun seekNext() = requestDirectionalSeek(forward = true)
@@ -165,37 +216,133 @@ class RadioRepository(
     /**
      * Shared dashboard/steering-wheel station navigation.
      *
-     * Saved stations are always preferred. Directional RF seek and APS are used only when the
-     * current band's saved-station list is empty, matching the dashboard's existing fallback.
-     * The full operation is serialized with manual tuning and APS by commandMutex.
+     * A fresh Domain 1 snapshot selects the current band/frequency. Saved presets are preferred.
+     * When no different preset is available, all callers perform one directional RF seek. The
+     * Dashboard/Android caller may opt into its legacy empty-list seek + APS population fallback;
+     * steering-wheel callers leave that flag false so a key press never starts a full-band scan.
+     * All radio commands remain serialized with manual tuning and APS by commandMutex.
      */
-    fun stepToSavedPreset(forward: Boolean) {
-        scope.launch(ioDispatcher) {
-            commandMutex.withLock {
-                val band = _state.value.band
-                val favorites = radioFavoriteDao?.getForBand(band).orEmpty()
-                val target = RadioPresetNavigationPolicy.nextStation(
-                    favorites = favorites,
-                    band = band,
-                    currentFrequency = _state.value.frequencyRaw,
-                    forward = forward
+    fun stepToSavedPreset(
+        forward: Boolean,
+        allowApsWhenNoSavedStations: Boolean = false
+    ): Job = scope.launch(ioDispatcher) {
+        val result = try {
+            stepToSavedPresetNow(forward, allowApsWhenNoSavedStations)
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (failure: Throwable) {
+            diagnostics.log(
+                "RadioRepository",
+                "ERROR",
+                "Preset step failed: ${failure.javaClass.simpleName}: ${failure.message ?: "unknown"}"
+            )
+            RadioPresetStepResult.FAILED
+        }
+        diagnostics.log("RadioRepository", "INFO", "Radio preset step forward=$forward apsFallback=$allowApsWhenNoSavedStations result=$result")
+    }
+
+    /**
+     * Execute one steering/dashboard station step under the radio command mutex.
+     *
+     * A fresh Domain 1 snapshot is mandatory before choosing a preset. If a valid preset exists,
+     * tune it and require an exact band/frequency read-back. If no different preset exists (empty
+     * list, or the only saved station is already tuned), perform one directional RF seek.
+     *
+     * Steering callers leave the APS fallback disabled so one key press never queues a full-band
+     * scan. The Dashboard/Android caller opts into the legacy APS fallback only when the current
+     * band's valid saved-station list is empty.
+     */
+    internal suspend fun stepToSavedPresetNow(
+        forward: Boolean,
+        allowApsWhenNoSavedStations: Boolean = false
+    ): RadioPresetStepResult =
+        commandMutex.withLock {
+            val json = mcuRepository.readDomain1Radio()
+            if (json == null) {
+                diagnostics.log("RadioRepository", "WARN", "Preset step aborted: fresh Domain 1 snapshot unavailable")
+                return@withLock RadioPresetStepResult.SNAPSHOT_UNAVAILABLE
+            }
+
+            updateFromSnapshot(json)
+            val snapshot = RadioSnapshotParser.parse(json)
+            if (snapshot.isAutoScanning || snapshot.isSeeking) {
+                diagnostics.log(
+                    "RadioRepository",
+                    "INFO",
+                    "Preset step deferred: tuner busy seeking=${snapshot.isSeeking} aps=${snapshot.isAutoScanning}"
                 )
+                return@withLock RadioPresetStepResult.RADIO_BUSY
+            }
 
-                if (target != null) {
-                    tuneBandFrequencyLocked(target.band, target.frequencyRaw)
-                    return@withLock
+            val band = snapshot.band
+            if ((band != BAND_FM && band != BAND_AM) || snapshot.frequencyRaw !in validRange(band)) {
+                diagnostics.log(
+                    "RadioRepository",
+                    "WARN",
+                    "Preset step aborted: invalid tuner state band=$band freq=${snapshot.frequencyRaw}"
+                )
+                return@withLock RadioPresetStepResult.INVALID_TUNER_STATE
+            }
+
+            val dao = radioFavoriteDao
+            if (dao == null) {
+                diagnostics.log("RadioRepository", "ERROR", "Preset step aborted: station database unavailable")
+                return@withLock RadioPresetStepResult.DATABASE_UNAVAILABLE
+            }
+            val favorites = try {
+                dao.getForBand(band)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (failure: Throwable) {
+                diagnostics.log(
+                    "RadioRepository",
+                    "ERROR",
+                    "Preset database read failed: ${failure.javaClass.simpleName}: ${failure.message ?: "unknown"}"
+                )
+                return@withLock RadioPresetStepResult.DATABASE_UNAVAILABLE
+            }
+
+            val validFavorites = favorites.filter {
+                it.band == band && RadioPresetNavigationPolicy.isValidStation(it)
+            }
+            val target = RadioPresetNavigationPolicy.nextStation(
+                favorites = validFavorites,
+                band = band,
+                currentFrequency = snapshot.frequencyRaw,
+                forward = forward
+            )
+
+            if (target != null) {
+                return@withLock if (tuneBandFrequencyLocked(target.band, target.frequencyRaw)) {
+                    RadioPresetStepResult.PRESET_CONFIRMED
+                } else {
+                    RadioPresetStepResult.TUNE_NOT_CONFIRMED
                 }
+            }
 
-                val locked = directionalSeekLocked(forward)
-                val restoreFrequency = if (locked) {
+            // No different saved station exists. Both origins may perform one directional seek.
+            // Only the explicit dashboard/Android transport path retains the former empty-list
+            // seek + APS population behavior. A steering-wheel press never starts a full-band scan.
+            val seekLocked = directionalSeekLocked(forward)
+            if (validFavorites.isEmpty() && allowApsWhenNoSavedStations) {
+                val restoreFrequency = if (seekLocked) {
                     _state.value.frequencyRaw.takeIf { it in validRange(band) }
                 } else {
                     null
                 }
-                runApsScanLocked(band, restoreFrequency)
+                return@withLock if (runApsScanLocked(band, restoreFrequency)) {
+                    RadioPresetStepResult.APS_COMPLETED
+                } else {
+                    RadioPresetStepResult.APS_NOT_COMPLETED
+                }
+            }
+
+            if (seekLocked) {
+                RadioPresetStepResult.DIRECTIONAL_SEEK_CONFIRMED
+            } else {
+                RadioPresetStepResult.NO_STATION_FOUND
             }
         }
-    }
 
     fun startAutoScan() {
         scope.launch(ioDispatcher) {
@@ -233,9 +380,9 @@ class RadioRepository(
 
         var previousFrequency = -1
         var stableSamples = 0
-        val startedAt = System.currentTimeMillis()
+        val startedAt = clockMs()
         try {
-            while (System.currentTimeMillis() - startedAt < SEEK_TIMEOUT_MS) {
+            while (clockMs() - startedAt < SEEK_TIMEOUT_MS) {
                 delay(250L)
                 val json = mcuRepository.readDomain1Radio() ?: continue
                 val snapshot = RadioSnapshotParser.parse(json)
@@ -289,12 +436,12 @@ class RadioRepository(
             return false
         }
 
-        val startedAt = System.currentTimeMillis()
+        val startedAt = clockMs()
         var scanConfirmed = false
         var scanCompleted = false
         var stopSent = false
         try {
-            while (System.currentTimeMillis() - startedAt < APS_TIMEOUT_MS) {
+            while (clockMs() - startedAt < APS_TIMEOUT_MS) {
                 if (stopApsRequested) {
                     mcuRepository.sendRadioCommand(McuRepository.DOMAIN_RADIO, JSONObject().put("stop_scan", 0))
                     stopSent = true
@@ -312,7 +459,7 @@ class RadioRepository(
                     scanCompleted = true
                     break
                 }
-                if (!scanConfirmed && System.currentTimeMillis() - startedAt >= APS_START_TIMEOUT_MS) {
+                if (!scanConfirmed && clockMs() - startedAt >= APS_START_TIMEOUT_MS) {
                     diagnostics.log("RadioRepository", "WARN", "APS command accepted but MCU did not confirm scan start")
                     break
                 }

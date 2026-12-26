@@ -31,7 +31,7 @@ class McuRepository(
     private val diagnostics: DiagnosticCenter,
     private val scope: CoroutineScope,
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO
-) {
+) : RadioMcuPort {
     companion object {
         const val SERVICE_NAME = "zhonghong.mcu"
         const val INTERFACE_DESCRIPTOR = "android.zhonghong.IMcuService"
@@ -64,7 +64,7 @@ class McuRepository(
     private val audioCommandMutex = Mutex()
 
     private val _radioJson = MutableStateFlow<JSONObject?>(null)
-    val radioJson: StateFlow<JSONObject?> = _radioJson.asStateFlow()
+    override val radioJson: StateFlow<JSONObject?> = _radioJson.asStateFlow()
 
     @Volatile
     private var radioDataListenerRegistered = false
@@ -478,11 +478,11 @@ class McuRepository(
         }
     }
 
-    suspend fun sendRadioCommand(domain: Int, payload: JSONObject): Boolean {
+    override suspend fun sendRadioCommand(domain: Int, payload: JSONObject): Boolean {
         return sendInfoRaw(domain, payload.toString())
     }
 
-    fun readDomain1Radio(): JSONObject? {
+    override fun readDomain1Radio(): JSONObject? {
         val inner = obtainAllJson(DOMAIN_RADIO)
         _radioJson.value = inner
         return inner

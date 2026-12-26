@@ -492,7 +492,7 @@ private fun HudPill(
         horizontalArrangement = Arrangement.spacedBy(4.dp)
     ) {
         for (index in items.indices) {
-            if (index > 0) CockpitInlineSeparator(height = 9.dp)
+            if (index > 0) CockpitInlineSeparator(height = 9.dp, color = fg.copy(alpha = 0.44f))
             Text(
                 text = items[index],
                 color = fg,

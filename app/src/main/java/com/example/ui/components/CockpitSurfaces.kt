@@ -64,6 +64,7 @@ import com.example.ui.theme.CockpitCardGradientAxis
 import com.example.ui.theme.CockpitDesignProfile
 import com.example.ui.theme.LocalCockpitDesignTokens
 import com.example.ui.theme.LocalCockpitThemeSpec
+import com.example.ui.theme.cockpitInlineSeparatorColor
 
 /**
  * Container-measured viewport class so layouts adapt cleanly between tight
@@ -905,16 +906,21 @@ fun CockpitSeparator(modifier: Modifier = Modifier) {
 fun CockpitInlineSeparator(
     modifier: Modifier = Modifier,
     height: Dp = 12.dp,
-    testTag: String? = null
+    testTag: String? = null,
+    color: Color? = null
 ) {
     val tokens = LocalCockpitDesignTokens.current
+    val themeSpec = LocalCockpitThemeSpec.current
+    val separatorColor = color ?: cockpitInlineSeparatorColor(
+        colorScheme = MaterialTheme.colorScheme,
+        isDaylight = themeSpec.isDaylight,
+        tokens = tokens
+    )
     Box(
         modifier = modifier
-            .width(tokens.separatorThickness)
+            .width(tokens.inlineSeparatorThickness)
             .height(height)
-            .background(
-                MaterialTheme.colorScheme.outlineVariant.copy(alpha = tokens.separatorAlpha)
-            )
+            .background(separatorColor)
             .then(testTag?.let { Modifier.testTag(it) } ?: Modifier)
     )
 }

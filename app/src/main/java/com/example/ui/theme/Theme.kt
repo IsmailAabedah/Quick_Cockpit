@@ -163,8 +163,12 @@ data class CockpitDesignTokens(
     val metricPanelFillAlpha: Float = 0.72f,
     val metricPanelBorderAlpha: Float = 0.34f,
     val metricAccentAlpha: Float = 0.16f,
+    // Inline metadata dividers need their own contrast budget; horizontal rules keep the legacy tokens above.
     val separatorThickness: Dp = 1.dp,
     val separatorAlpha: Float = 0.24f,
+    val inlineSeparatorThickness: Dp = 1.25.dp,
+    val inlineSeparatorDayAlpha: Float = 0.92f,
+    val inlineSeparatorNightAlpha: Float = 0.46f,
     val dialTrackAlpha: Float = 0.48f,
     val dialGlowAlpha: Float = 0.25f,
     val dialStartAngle: Float = 135f,
@@ -317,6 +321,16 @@ fun cockpitDesignTokensFor(profile: CockpitDesignProfile): CockpitDesignTokens =
         backdropSilverPrimaryAlphaDark = 0.025f, backdropSilverPrimaryAlphaLight = 0.018f,
         backdropSilverBaselineAlphaDark = 0.06f, backdropSilverBaselineAlphaLight = 0.045f
     )
+}
+
+fun cockpitInlineSeparatorColor(
+    colorScheme: ColorScheme,
+    isDaylight: Boolean,
+    tokens: CockpitDesignTokens
+): Color = if (isDaylight) {
+    colorScheme.outline.copy(alpha = tokens.inlineSeparatorDayAlpha)
+} else {
+    colorScheme.onSurfaceVariant.copy(alpha = tokens.inlineSeparatorNightAlpha)
 }
 
 val LocalCockpitDesignTokens = staticCompositionLocalOf {

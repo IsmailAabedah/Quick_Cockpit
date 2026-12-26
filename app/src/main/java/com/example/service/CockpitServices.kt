@@ -34,6 +34,7 @@ import android.view.WindowManager
 import android.view.accessibility.AccessibilityEvent
 import android.widget.ImageView
 import android.widget.Toast
+import java.util.concurrent.CopyOnWriteArraySet
 import androidx.core.content.ContextCompat
 import com.example.MainActivity
 import com.example.R
@@ -202,6 +203,8 @@ class CockpitNotificationListenerService : NotificationListenerService() {
         var isConnected: Boolean = false
             private set
 
+        private val connectionObservers = CopyOnWriteArraySet<(Boolean) -> Unit>()
+
         fun componentName(context: Context): ComponentName =
             ComponentName(context.applicationContext, CockpitNotificationListenerService::class.java)
 
@@ -217,15 +220,32 @@ class CockpitNotificationListenerService : NotificationListenerService() {
                 parsed == comp || token == comp.flattenToString() || token == comp.flattenToShortString()
             }
         }
+
+        fun addConnectionObserver(observer: (Boolean) -> Unit) {
+            connectionObservers.add(observer)
+            runCatching { observer(isConnected) }
+        }
+
+        fun removeConnectionObserver(observer: (Boolean) -> Unit) {
+            connectionObservers.remove(observer)
+        }
+
+        private fun publishConnectionState(connected: Boolean) {
+            connectionObservers.forEach { observer ->
+                runCatching { observer(connected) }
+            }
+        }
     }
 
     override fun onListenerConnected() {
         super.onListenerConnected()
         isConnected = true
+        publishConnectionState(true)
     }
 
     override fun onListenerDisconnected() {
         isConnected = false
+        publishConnectionState(false)
         super.onListenerDisconnected()
     }
 }

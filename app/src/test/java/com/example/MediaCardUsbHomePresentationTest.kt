@@ -141,6 +141,33 @@ class MediaCardUsbHomePresentationTest {
     }
 
     @Test
+    fun bluetoothPausedFallbackShowsNotPlayingInsteadOfAStaleLiveBadge() {
+        composeTestRule.mainClock.autoAdvance = false
+        try {
+            val strings = LocalizedStrings.get(AppLanguage.AR)
+            renderCard(
+                settings = LauncherSettings(language = AppLanguage.AR),
+                mediaState = MediaState(
+                    activeSource = MediaSourceType.BLUETOOTH_MUSIC,
+                    isPlaying = false,
+                    btConnected = true,
+                    btPlaybackStateKnown = true,
+                    btPlaybackStateAssumed = true
+                )
+            )
+
+            composeTestRule.onNodeWithText("≈ " + strings.mediaNotPlaying).assertIsDisplayed()
+            assertTrue(
+                "A paused Bluetooth observation must not leave the live badge visible",
+                composeTestRule.onAllNodesWithText(strings.liveBadge).fetchSemanticsNodes().isEmpty()
+            )
+            assertNoUsbStatusNode()
+        } finally {
+            disposeCardAndRestoreClock()
+        }
+    }
+
+    @Test
     fun bluetoothArtistAndPlaybackBadgeRemainUnchanged() {
         composeTestRule.mainClock.autoAdvance = false
         try {

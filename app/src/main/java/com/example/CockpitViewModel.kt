@@ -587,6 +587,10 @@ class CockpitViewModel(application: Application) : AndroidViewModel(application)
 
     fun onLauncherPaused() {
         app.mediaCoordinator.onLauncherPaused()
+        // Paused Activities can remain visible under translucent factory/system windows and may
+        // never reach onStop immediately. Use the same non-restarting debounce; onResume or direct
+        // input will cancel it if this was only a transient interruption.
+        setLauncherForeground(false)
     }
 
     fun enforceBrightnessLockTick() {

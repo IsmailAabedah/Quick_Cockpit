@@ -135,13 +135,11 @@ class CockpitAccessibilityService : AccessibilityService() {
             )
         }
         // Same-package events can come from our non-focusable overlay or another app-owned
-        // window. Only MainActivity lifecycle/focus callbacks may confirm launcher foreground.
-        // Keep those events out of both the foreground arbiter and external-window tracker.
+        // window. Only MainActivity lifecycle/focus/direct-input callbacks confirm foreground.
+        // Keep same-package events out of both foreground ownership and external-window tracking.
         if (observedPackage != null && observedPackage != packageName) {
-            FloatingReturnController.reportObservedWindowPackage(
-                packageName = observedPackage,
-                launcherPackageName = packageName
-            )
+            // Package changes are used only for touch-window recovery. They never decide whether
+            // MainActivity is foreground: IMEs and transient OEM windows can emit late events.
             if (
                 floatingReturnWindowTracker.shouldRestoreAfterReturn(
                     currentPackageName = observedPackage,
@@ -233,12 +231,12 @@ class CockpitNotificationListenerService : NotificationListenerService() {
 }
 
 /**
- * Resolves the launcher's foreground state from lifecycle hints and observed top-window packages.
+ * Resolves launcher foreground only from evidence about the owning Activity.
  *
- * Activity.onStop() and an external package event are background candidates, not an instruction
- * to expose the overlay immediately. A single stabilization deadline filters brief OEM/window
- * transitions. Only the owning Activity lifecycle/focus callbacks can confirm foreground; a
- * same-package accessibility event may belong to our non-focusable overlay or another window.
+ * Activity.onStop() is a delayed background candidate. Activity start/resume, focus regain, and
+ * user input dispatched by MainActivity positively confirm foreground. Accessibility window-state
+ * events expose the topmost package, not the owning Activity's lifecycle, so they are deliberately
+ * excluded from this decision and remain exclusively in the external-window recovery tracker.
  */
 internal class FloatingReturnForegroundArbiter(
     private val handler: Handler,
@@ -274,14 +272,9 @@ internal class FloatingReturnForegroundArbiter(
         }
     }
 
-    fun reportWindowPackage(packageName: String?, launcherPackageName: String) {
-        val observedPackage = packageName?.trim()?.takeIf { it.isNotEmpty() } ?: return
-        when {
-            // Package identity is not Activity identity. Our overlay also reports this package.
-            observedPackage == launcherPackageName -> Unit
-            observedPackage == "android" || observedPackage == "com.android.systemui" -> Unit
-            else -> reportLifecycleForeground(false)
-        }
+    /** A real touch/key event routed through MainActivity confirms the launcher is in use. */
+    fun reportUserInteraction() {
+        confirmForeground(true)
     }
 
     /** Losing focus is common for dialogs/system UI; only a true focus regain confirms foreground. */
@@ -407,19 +400,19 @@ object FloatingReturnController {
         }
     }
 
-    /** Activity start/resume is authoritative and restores launcher foreground immediately. */
+    /** Activity start/resume and stop lifecycle callbacks are the primary foreground evidence. */
     fun reportLauncherLifecycleForeground(foreground: Boolean) {
         foregroundArbiter.reportLifecycleForeground(foreground)
+    }
+
+    /** Only called for direct input delivered to the launcher's own Activity window. */
+    fun reportLauncherUserInteraction() {
+        foregroundArbiter.reportUserInteraction()
     }
 
     /** A real Activity window-focus regain is positive foreground evidence; focus loss is not. */
     fun reportLauncherWindowFocus(hasFocus: Boolean) {
         foregroundArbiter.reportWindowFocus(hasFocus)
-    }
-
-    /** External packages are background evidence; same-package events are deliberately ignored. */
-    fun reportObservedWindowPackage(packageName: String, launcherPackageName: String) {
-        foregroundArbiter.reportWindowPackage(packageName, launcherPackageName)
     }
 
     fun update(

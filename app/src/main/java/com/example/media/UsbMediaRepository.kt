@@ -179,7 +179,9 @@ class UsbMediaRepository(
     private val connection = object : ServiceConnection {
         override fun onServiceConnected(name: ComponentName?, service: IBinder?) {
             binder = service ?: return
-            _state.value = _state.value.copy(serviceBound = true)
+            synchronized(callbackStateLock) {
+                _state.value = _state.value.copy(serviceBound = true)
+            }
             scope.launch(ioDispatcher) {
                 commandMutex.withLock {
                     if (binder !== service || !service.isBinderAlive) return@withLock
@@ -464,8 +466,14 @@ class UsbMediaRepository(
             try { val f = File(path); f.exists() && f.canRead() && (f.listFiles()?.isNotEmpty() == true) } catch (_: Throwable) { false }
         }
         val tracks = queryMediaLibraryTracks()
-        val previous = _state.value
-        _state.value = previous.copy(usbMounted = mounts.isNotEmpty() || tracks.isNotEmpty(), mountPaths = mounts, tracks = tracks)
+        synchronized(callbackStateLock) {
+            val current = _state.value
+            _state.value = current.copy(
+                usbMounted = mounts.isNotEmpty() || tracks.isNotEmpty(),
+                mountPaths = mounts,
+                tracks = tracks
+            )
+        }
     }
     private fun sendSimpleCommand(txCode: Int) {
         scope.launch(ioDispatcher) {

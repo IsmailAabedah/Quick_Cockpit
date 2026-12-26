@@ -9,8 +9,8 @@ internal enum class LogicMediaButtonAction {
 
 /**
  * Key meanings verified against the factory MediaCtrlManager.
- * Rewind/fast-forward (89/90) and key 86 are deliberately ignored because the factory
- * USB handler does not map them to NEXT/PREVIOUS/STOP.
+ * Codes 89/90 are rewind/fast-forward, not track skips; the exported USB AIDL has no matching
+ * operations, so they are ignored rather than aliased to NEXT/PREVIOUS. Key 86 is a no-op.
  */
 internal fun resolveLogicMediaButtonAction(keyCode: Int): LogicMediaButtonAction = when (keyCode) {
     KeyEvent.KEYCODE_MEDIA_NEXT, 87 -> LogicMediaButtonAction.NEXT

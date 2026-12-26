@@ -14,7 +14,7 @@
 - NEXT/PREV captured the previous metadata after sending the command, so a fast metadata update could occur before the baseline was recorded.
 - The provider inventory and the path traversal used for tapped-file selection both had an arbitrary 400-row cap.
 - The factory player's queue contains all audio files on its selected disk; its folder list is only a browsing view. The launcher incorrectly sent repeated NEXT/PREV commands to emulate a folder-only queue.
-- Logic media-button routing treated rewind/fast-forward as next/previous, key 86 as Stop, and explicit Play/Pause codes 126/127 as toggle.
+- Logic media-button routing treated rewind/fast-forward codes 89/90 as next/previous, key 86 as Stop, and explicit Play/Pause codes 126/127 as toggle. Factory codes 89/90 are distinct rewind/fast-forward actions; the exported USB AIDL does not provide those operations.
 
 ## Implementation
 
@@ -23,7 +23,7 @@
 - Capture the metadata baseline before each NEXT/PREV Binder transaction.
 - Removed the arbitrary 400-row cap from provider inventory and tapped-file traversal.
 - Kept folder filtering in the browser while restoring one-step native NEXT/PREV on the factory disk-wide queue.
-- Added a tested Logic key policy: NEXT/PREV 87/88, toggle 85/79, explicit Play/Pause 126/127; 86/89/90 and unknown codes are ignored.
+- Added a tested Logic key policy: NEXT/PREV 87/88, toggle 85/79, explicit Play/Pause 126/127; 86 is ignored, 89/90 are left unused rather than misrouted because USB AIDL has no rewind/fast-forward calls, and unknown codes are ignored.
 - Routed explicit Play/Pause using the current live Logic source: USB Binder play/pause, Radio's existing MCU operation, Bluetooth's approved AT#MS/AT#MJ commands, and a plain Android media key for phone-link/third-party/video playback. The non-Bluetooth path does not perform an A2DP handshake.
 - Kept tapped-file selection as metadata-confirmed traversal. No undocumented Binder transaction, provider mutation or app-owned player was introduced.
 

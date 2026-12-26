@@ -77,6 +77,7 @@ import com.example.model.VehicleState
 import com.example.ui.components.AdaptiveSpeedometer
 import com.example.ui.components.CockpitGlassCard
 import com.example.ui.components.CockpitSectionHeader
+import com.example.ui.components.CockpitInlineDataRow
 import com.example.ui.components.CockpitStatusPill
 import com.example.ui.components.GearSelectorStrip
 import com.example.ui.components.LocalCockpitMetrics
@@ -526,13 +527,17 @@ private fun LuxuryCockpitLayout(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 1
                     )
-                    Text(
-                        text = NumeralFormatter.formatDigits(String.format(Locale.US, "%.1f km  •  %.0f %s", trip.distanceKm, trip.averageSpeedKmh, unitLabel), settings.numeralStyle),
+                    CockpitInlineDataRow(
+                        items = listOf(
+                            NumeralFormatter.formatDigits(String.format(Locale.US, "%.1f km", trip.distanceKm), settings.numeralStyle),
+                            NumeralFormatter.formatDigits(String.format(Locale.US, "%.0f %s", trip.averageSpeedKmh, unitLabel), settings.numeralStyle)
+                        ),
+                        modifier = Modifier.weight(1f),
                         style = MaterialTheme.typography.labelLarge,
                         color = primary,
                         fontWeight = FontWeight.Bold,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
+                        separatorHeight = 11.dp,
+                        itemGap = 5.dp
                     )
                 }
             }
@@ -987,8 +992,24 @@ private fun InformationTripLayout(
             )
             MetricTile(
                 label = strings.tripCurrent,
-                value = "${NumeralFormatter.formatDigits(String.format(Locale.US, "%.1f km", trip.distanceKm), settings.numeralStyle)} • ${NumeralFormatter.formatDuration(trip.ignitionElapsedSec, settings.numeralStyle)}",
-                modifier = Modifier.fillMaxWidth().touchFeedbackClickable { onNavigate(CockpitRoute.TRIP_MAINTENANCE) }
+                value = "",
+                modifier = Modifier.fillMaxWidth().touchFeedbackClickable { onNavigate(CockpitRoute.TRIP_MAINTENANCE) },
+                valueContent = {
+                    CockpitInlineDataRow(
+                        items = listOf(
+                            NumeralFormatter.formatDigits(String.format(Locale.US, "%.1f km", trip.distanceKm), settings.numeralStyle),
+                            NumeralFormatter.formatDuration(trip.ignitionElapsedSec, settings.numeralStyle)
+                        ),
+                        modifier = Modifier.fillMaxWidth(),
+                        style = MaterialTheme.typography.titleMedium.copy(
+                            fontSize = if (LocalCockpitMetrics.current.isCompactHeadUnit) 13.sp else 15.sp
+                        ),
+                        color = MaterialTheme.colorScheme.onSurface,
+                        fontWeight = FontWeight.Bold,
+                        separatorHeight = 10.dp,
+                        itemGap = 5.dp
+                    )
+                }
             )
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 MetricTile(
@@ -1230,7 +1251,8 @@ private fun MetricTile(
     value: String,
     modifier: Modifier = Modifier,
     valueColor: Color = MaterialTheme.colorScheme.onSurface,
-    leadingIcon: (@Composable () -> Unit)? = null
+    leadingIcon: (@Composable () -> Unit)? = null,
+    valueContent: (@Composable () -> Unit)? = null
 ) {
     val compact = LocalCockpitMetrics.current.isCompactHeadUnit
     Row(
@@ -1259,15 +1281,19 @@ private fun MetricTile(
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
-            Text(
-                text = value,
-                style = MaterialTheme.typography.titleMedium,
-                fontSize = if (compact) 13.sp else 15.sp,
-                fontWeight = FontWeight.Bold,
-                color = valueColor,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
+            if (valueContent != null) {
+                valueContent()
+            } else {
+                Text(
+                    text = value,
+                    style = MaterialTheme.typography.titleMedium,
+                    fontSize = if (compact) 13.sp else 15.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = valueColor,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
         }
     }
 }

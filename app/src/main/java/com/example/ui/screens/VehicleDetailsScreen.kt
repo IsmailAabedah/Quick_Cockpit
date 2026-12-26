@@ -1,6 +1,8 @@
 package com.example.ui.screens
 
 import com.example.ui.components.CockpitMetricSurface
+import com.example.ui.components.CockpitInlineDataRow
+import com.example.ui.components.CockpitInlineSeparator
 import com.example.ui.components.animateScrollToItemCenteredWhenPossible
 
 import androidx.compose.foundation.background
@@ -237,7 +239,7 @@ fun VehicleDetailsScreen(
                         else -> null
                     }
                     val speedStatusLabel = signalStatusLabel(speedStatus, lang)
-                    val speedSupportingText = listOfNotNull(speedSourceLabel, speedStatusLabel).joinToString(" · ")
+                    val speedSupportingItems = listOfNotNull(speedSourceLabel, speedStatusLabel)
                     val speedStatusColor = signalStatusColor(speedStatus)
                     val speedValueColor = when (speedStatus) {
                         SignalStatus.LIVE -> MaterialTheme.colorScheme.primary
@@ -327,8 +329,17 @@ fun VehicleDetailsScreen(
                                 },
                                 value = speedValue,
                                 valueColor = speedValueColor,
-                                supportingText = speedSupportingText,
-                                supportingColor = speedStatusColor,
+                                supportingContent = {
+                                    CockpitInlineDataRow(
+                                        items = speedSupportingItems,
+                                        modifier = Modifier.fillMaxWidth(),
+                                        semanticsTag = "vehicle_status_speed_source",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = speedStatusColor,
+                                        separatorHeight = 8.dp,
+                                        itemGap = 5.dp
+                                    )
+                                },
                                 emphasized = true,
                                 labelTestTag = "vehicle_status_speed_label",
                                 valueTestTag = "vehicle_status_speed_value",
@@ -410,18 +421,23 @@ fun VehicleDetailsScreen(
                             val bcmValue = vehicleState.odometerBcmKm.value?.let {
                                 NumeralFormatter.formatDigits(String.format("%.1f km", it), settings.numeralStyle)
                             } ?: "--"
-                            Text(
-                                text = when (lang) {
-                                    AppLanguage.AR -> "اختلاف العدادين: ICM $icmValue • BCM $bcmValue"
-                                    AppLanguage.EN -> "Mismatch: ICM $icmValue • BCM $bcmValue"
-                                    AppLanguage.FA -> "اختلاف: ICM $icmValue • BCM $bcmValue"
-                                },
-                                color = semantic.warning,
+                            CockpitInlineDataRow(
+                                items = listOf(
+                                    when (lang) {
+                                        AppLanguage.AR -> "اختلاف العدادين"
+                                        AppLanguage.EN -> "Mismatch"
+                                        AppLanguage.FA -> "اختلاف"
+                                    },
+                                    "ICM $icmValue",
+                                    "BCM $bcmValue"
+                                ),
+                                modifier = Modifier.fillMaxWidth(),
+                                semanticsTag = "vehicle_odometer_mismatch",
                                 style = MaterialTheme.typography.labelMedium,
+                                color = semantic.warning,
                                 fontWeight = FontWeight.SemiBold,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier.testTag("vehicle_odometer_mismatch")
+                                separatorHeight = 10.dp,
+                                itemGap = 5.dp
                             )
                         }
                 }
@@ -694,9 +710,9 @@ fun VehicleDetailsScreen(
                     val doorsStatus = vehicleState.doors.status
                     val doorSummary = when {
                         doorsStatus == SignalStatus.LIVE && doorOpenCount > 0 -> "${strings.doorOpenAlert}: $doorOpenCount"
-                        doorsStatus == SignalStatus.STALE && doorOpenCount > 0 -> "${strings.doorOpenAlert}: $doorOpenCount · ${signalStatusLabel(doorsStatus, lang)}"
+                        doorsStatus == SignalStatus.STALE && doorOpenCount > 0 -> "${strings.doorOpenAlert}: $doorOpenCount (${signalStatusLabel(doorsStatus, lang)})"
                         doorsStatus == SignalStatus.LIVE && allDoorsKnown -> strings.doorsAllClosed
-                        doorsStatus == SignalStatus.STALE && allDoorsKnown -> "${strings.doorsAllClosed} · ${signalStatusLabel(doorsStatus, lang)}"
+                        doorsStatus == SignalStatus.STALE && allDoorsKnown -> "${strings.doorsAllClosed} (${signalStatusLabel(doorsStatus, lang)})"
                         else -> strings.unavailable
                     }
                     val doorColor = when {
@@ -834,7 +850,7 @@ private fun <T> displaySignalValue(
     val value = signal.value ?: return unavailableText
     return when (signal.status) {
         SignalStatus.LIVE -> formatter(value)
-        SignalStatus.STALE -> "${formatter(value)} · $staleLabel"
+        SignalStatus.STALE -> "${formatter(value)} ($staleLabel)"
         SignalStatus.UNKNOWN, SignalStatus.UNAVAILABLE -> unavailableText
     }
 }
@@ -848,6 +864,7 @@ private fun TelemetryGridTile(
     useMono: Boolean = false,
     supportingText: String? = null,
     supportingColor: Color = MaterialTheme.colorScheme.onSurfaceVariant,
+    supportingContent: (@Composable () -> Unit)? = null,
     emphasized: Boolean = false,
     labelTestTag: String? = null,
     valueTestTag: String? = null,
@@ -860,7 +877,7 @@ private fun TelemetryGridTile(
     ) {
         Column(
             modifier = Modifier.fillMaxWidth(),
-            verticalArrangement = Arrangement.spacedBy(if (supportingText.isNullOrBlank()) 1.dp else 2.dp)
+            verticalArrangement = Arrangement.spacedBy(if (supportingContent == null && supportingText.isNullOrBlank()) 1.dp else 2.dp)
         ) {
             Text(
                 text = label,
@@ -882,7 +899,9 @@ private fun TelemetryGridTile(
                 overflow = TextOverflow.Ellipsis,
                 modifier = valueTestTag?.let { Modifier.testTag(it) } ?: Modifier
             )
-            if (!supportingText.isNullOrBlank()) {
+            if (supportingContent != null) {
+                supportingContent()
+            } else if (!supportingText.isNullOrBlank()) {
                 Text(
                     text = supportingText,
                     style = MaterialTheme.typography.labelSmall,
@@ -956,9 +975,28 @@ private fun TpmsDetailCard(
             .padding(horizontal = 9.dp, vertical = 7.dp),
         verticalArrangement = Arrangement.spacedBy(2.dp)
     ) {
-        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            Text(wheelLabel, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
-            Text("$tempText · $freshnessText", style = MaterialTheme.typography.labelMedium, color = col, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                wheelLabel,
+                modifier = Modifier.weight(0.8f, fill = false),
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            CockpitInlineDataRow(
+                items = listOf(tempText, freshnessText),
+                modifier = Modifier.weight(1.2f),
+                style = MaterialTheme.typography.labelMedium,
+                color = col,
+                maxLines = 1,
+                separatorHeight = 8.dp,
+                itemGap = 5.dp
+            )
         }
         Text(
             text = pressureText,
@@ -1000,7 +1038,7 @@ private fun LightMatrixCell(
     }
     val stateText = when (signalStatus) {
         SignalStatus.LIVE -> if (active) onText else offText
-        SignalStatus.STALE -> "${if (active) onText else offText} · $staleText"
+        SignalStatus.STALE -> "${if (active) onText else offText} ($staleText)"
         SignalStatus.UNKNOWN, SignalStatus.UNAVAILABLE -> unknownText
     }
     Row(

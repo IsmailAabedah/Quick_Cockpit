@@ -203,10 +203,8 @@ class MediaHubThemeIntegrationTest {
             composeTestRule.onNodeWithTag("radio_frequency_display").assertIsDisplayed()
             composeTestRule.onNodeWithTag("radio_station_name").assertIsDisplayed()
             composeTestRule.onNodeWithTag("radio_signal_level").assertIsDisplayed()
-            assertTrue(
-                "Station/RDS text must appear in the tuner metric for $palette",
-                composeTestRule.onAllNodesWithText("راديو الاختبار  •  بث مباشر").fetchSemanticsNodes().isNotEmpty()
-            )
+            composeTestRule.onNodeWithText("راديو الاختبار", useUnmergedTree = true).assertIsDisplayed()
+            composeTestRule.onNodeWithText("بث مباشر", useUnmergedTree = true).assertIsDisplayed()
             composeTestRule.onNodeWithText("قوة الإشارة").assertIsDisplayed()
             composeTestRule.onNodeWithTag("radio_aps_scan_button").assertIsDisplayed()
             composeTestRule.onNodeWithText("بحث المحطات").assertIsDisplayed()

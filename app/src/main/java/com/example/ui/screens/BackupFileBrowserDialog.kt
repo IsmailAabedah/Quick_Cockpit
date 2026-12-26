@@ -53,6 +53,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
+import com.example.ui.components.CockpitInlineDataRow
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
@@ -647,12 +648,16 @@ private fun BackupBrowserEntryRow(
         Column(modifier = Modifier.weight(1f)) {
             Text(entry.file.name, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
             if (!entry.isDirectory) {
-                Text(
-                    formatBackupSize(entry.sizeBytes) + " • " + DateFormat.getDateInstance(DateFormat.SHORT).format(Date(entry.modifiedAtMs)),
+                CockpitInlineDataRow(
+                    items = listOf(
+                        formatBackupSize(entry.sizeBytes),
+                        DateFormat.getDateInstance(DateFormat.SHORT).format(Date(entry.modifiedAtMs))
+                    ),
+                    modifier = Modifier.fillMaxWidth(),
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
+                    separatorHeight = 8.dp,
+                    itemGap = 5.dp
                 )
             }
         }

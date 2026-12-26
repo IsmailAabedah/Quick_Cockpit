@@ -1,5 +1,12 @@
 # Lessons Learned
 
+## 2026-12-25 — Scope Compose status-label tests through the actual Text node
+
+- The repository pins Compose BOM 2024.09.00. Do not assume newer SemanticsConfiguration convenience APIs such as getOrNull() exist in this version; the test compiler rejects APIs not present in the pinned Compose artifact.
+- When a test needs to verify one label inside a reusable status pill, add an optional test tag to the actual Text node while preserving the existing container tag used for layout/visibility checks. Assert the value with the supported Compose test matcher (onNodeWithTag(..., useUnmergedTree = true).assertTextContains(...)) rather than manually walking SemanticsNode.children and configuration internals.
+- Use runCatching only as a bounded waitUntil predicate for an expected asynchronous text transition, then repeat the exact matcher assertion outside the predicate so a final mismatch still fails with a meaningful test diagnostic.
+- A successful application-source compile does not prove the unit-test source compiles. Confirm compileDebugUnitTestKotlin and the actual focused/full test result before claiming the UI regression is fixed.
+
 This file records verified implementation lessons that should shape future maintenance and data-lifecycle work.
 
 ## 2026-12-23 — Serialize USB playback navigation and resolve tracks by verified identity

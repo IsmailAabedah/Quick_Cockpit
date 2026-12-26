@@ -58,6 +58,8 @@ import com.example.model.RawCanFrameDebug
 import com.example.model.SeatbeltState
 import com.example.model.VehicleState
 import com.example.ui.components.CockpitGlassCard
+import com.example.ui.components.CockpitInlineDataRow
+import com.example.ui.components.CockpitInlineSeparator
 import com.example.ui.components.CockpitMetricSurface
 import com.example.ui.components.CockpitSecondaryButton
 import com.example.ui.components.CockpitSectionHeader
@@ -244,16 +246,28 @@ fun DiagnosticsScreen(
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis
                                     )
-                                    Text(
-                                        "${adapterHealthLabel(adapter.health, lang)} · ${adapter.confidence.name}",
+                                    CockpitInlineDataRow(
+                                        items = listOf(
+                                            adapterHealthLabel(adapter.health, lang),
+                                            adapter.confidence.name
+                                        ),
+                                        modifier = Modifier.weight(0.9f),
                                         style = MaterialTheme.typography.labelMedium,
                                         color = color,
-                                        maxLines = 1
+                                        separatorHeight = 8.dp,
+                                        itemGap = 4.dp
                                     )
                                 }
-                                Text(
-                                    "${adapter.activeRoute}${if (adapter.details.isNotBlank()) " • ${adapter.details}" else ""}",
-                                    style = MaterialTheme.typography.labelMedium
+                                CockpitInlineDataRow(
+                                    items = listOfNotNull(
+                                        adapter.activeRoute.takeIf { it.isNotBlank() },
+                                        adapter.details.takeIf { it.isNotBlank() }
+                                    ),
+                                    modifier = Modifier.fillMaxWidth(),
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                    separatorHeight = 8.dp,
+                                    itemGap = 5.dp
                                 )
                                 adapter.lastError?.let { error ->
                                     Text(
@@ -316,12 +330,13 @@ fun DiagnosticsScreen(
                             ),
                             badge = logs.size.toString()
                         )
-                        Text(
-                            text = logStatsLabel(logFileStats, lang),
+                        CockpitInlineDataRow(
+                            items = logStatsItems(logFileStats, lang),
+                            modifier = Modifier.fillMaxWidth(),
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
+                            separatorHeight = 8.dp,
+                            itemGap = 5.dp
                         )
                     }
                     Box {
@@ -749,11 +764,14 @@ private fun SimulationToolsDialog(
                                 shape = MaterialTheme.shapes.small,
                                 onClick = { onToggleDoor(door.key) },
                                 label = {
-                                    Text(
-                                        "${door.label} · ${doorStateLabel(door.state, language)}",
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                    ) {
+                                        Text(door.label, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                        CockpitInlineSeparator(height = 9.dp)
+                                        Text(doorStateLabel(door.state, language), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    }
                                 },
                                 modifier = Modifier
                                     .weight(1f)
@@ -768,15 +786,22 @@ private fun SimulationToolsDialog(
                     shape = MaterialTheme.shapes.small,
                     onClick = onToggleSeatbelt,
                     label = {
-                        Text(
-                            "${strings.seatbeltTitle} · ${when (vehicleState.driverSeatbelt.value) {
-                                SeatbeltState.BUCKLED -> strings.seatbeltBuckled
-                                SeatbeltState.UNBUCKLED -> strings.seatbeltUnbuckled
-                                else -> strings.unavailable
-                            }}",
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            Text(strings.seatbeltTitle, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            CockpitInlineSeparator(height = 9.dp)
+                            Text(
+                                when (vehicleState.driverSeatbelt.value) {
+                                    SeatbeltState.BUCKLED -> strings.seatbeltBuckled
+                                    SeatbeltState.UNBUCKLED -> strings.seatbeltUnbuckled
+                                    else -> strings.unavailable
+                                },
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
                     },
                     modifier = Modifier
                         .fillMaxWidth()
@@ -797,11 +822,19 @@ private fun SimulationToolsDialog(
                                 shape = MaterialTheme.shapes.small,
                                 onClick = { onToggleLight(light.key) },
                                 label = {
-                                    Text(
-                                        "${light.label} · ${if (light.active) localized(language, "مفعّل", "On", "روشن") else localized(language, "متوقف", "Off", "خاموش")}",
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                    ) {
+                                        Text(light.label, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                        CockpitInlineSeparator(height = 9.dp)
+                                        Text(
+                                            if (light.active) localized(language, "مفعّل", "On", "روشن")
+                                            else localized(language, "متوقف", "Off", "خاموش"),
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    }
                                 },
                                 modifier = Modifier
                                     .weight(1f)
@@ -892,12 +925,12 @@ private fun adapterHealthLabel(health: AdapterHealth, language: AppLanguage): St
     AdapterHealth.UNAVAILABLE -> localized(language, "غير متاح", "Unavailable", "در دسترس نیست")
 }
 
-private fun logStatsLabel(stats: Pair<Int, Long>, language: AppLanguage): String {
+private fun logStatsItems(stats: Pair<Int, Long>, language: AppLanguage): List<String> {
     val sizeKb = stats.second / 1024
     return when (language) {
-        AppLanguage.AR -> "${stats.first} ملف · ${sizeKb} كيلوبايت"
-        AppLanguage.EN -> "${stats.first} files · ${sizeKb} KB"
-        AppLanguage.FA -> "${stats.first} فایل · ${sizeKb} کیلوبایت"
+        AppLanguage.AR -> listOf("${stats.first} ملف", "${sizeKb} كيلوبايت")
+        AppLanguage.EN -> listOf("${stats.first} files", "${sizeKb} KB")
+        AppLanguage.FA -> listOf("${stats.first} فایل", "${sizeKb} کیلوبایت")
     }
 }
 

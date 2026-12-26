@@ -54,6 +54,7 @@ import com.example.model.ScreensaverStyle
 import com.example.model.SpeedUnit
 import com.example.model.VehicleState
 import com.example.model.WeatherState
+import com.example.ui.components.CockpitInlineDataRow
 import com.example.ui.strings.CockpitStrings
 import com.example.ui.theme.CockpitDesignProfile
 import com.example.ui.theme.DigitalSpeedFontFamily
@@ -392,18 +393,23 @@ fun ScreensaverOverlay(
                             )
 
                             if (liveTrip.distanceKm > 0.0 || liveTrip.ignitionElapsedSec > 0L) {
-                                val tripText = when (settings.language) {
-                                    AppLanguage.AR -> "الرحلة  •  ${NumeralFormatter.formatDigits(String.format(Locale.US, "%.1f كم", liveTrip.distanceKm), settings.numeralStyle)}"
-                                    AppLanguage.FA -> "سفر  •  ${NumeralFormatter.formatDigits(String.format(Locale.US, "%.1f km", liveTrip.distanceKm), settings.numeralStyle)}"
-                                    AppLanguage.EN -> "TRIP  •  ${NumeralFormatter.formatDigits(String.format(Locale.US, "%.1f km", liveTrip.distanceKm), settings.numeralStyle)}"
-                                }
-                                Text(
-                                    text = tripText,
+                                CockpitInlineDataRow(
+                                    items = listOf(
+                                        when (settings.language) {
+                                            AppLanguage.AR -> "الرحلة"
+                                            AppLanguage.FA -> "سفر"
+                                            AppLanguage.EN -> "TRIP"
+                                        },
+                                        when (settings.language) {
+                                            AppLanguage.AR -> NumeralFormatter.formatDigits(String.format(Locale.US, "%.1f كم", liveTrip.distanceKm), settings.numeralStyle)
+                                            AppLanguage.FA, AppLanguage.EN -> NumeralFormatter.formatDigits(String.format(Locale.US, "%.1f km", liveTrip.distanceKm), settings.numeralStyle)
+                                        }
+                                    ),
+                                    semanticsTag = "screensaver_trip_summary",
                                     style = MaterialTheme.typography.labelLarge,
                                     color = Color.White.copy(alpha = 0.68f),
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                    modifier = Modifier.testTag("screensaver_trip_summary")
+                                    separatorHeight = 10.dp,
+                                    itemGap = 5.dp
                                 )
                             }
                         }

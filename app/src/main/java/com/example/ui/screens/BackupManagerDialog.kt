@@ -53,6 +53,7 @@ import com.example.data.backup.BackupUiState
 import com.example.model.AppLanguage
 import com.example.model.LauncherSettings
 import com.example.ui.components.CockpitImeAwareDialog
+import com.example.ui.components.CockpitInlineDataRow
 import com.example.ui.touch.rememberTouchFeedbackCheckedChange
 import com.example.ui.touch.rememberTouchFeedbackInteractionSource
 import java.io.File
@@ -480,7 +481,17 @@ private fun BackupRestorePreviewContent(
                 )
                 Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
                     Text(backupModuleLabel(info.id, language), style = MaterialTheme.typography.bodySmall)
-                    Text(info.recordCount.toString() + " " + t("سجل", "records", "رکورد") + " • " + formatBackupBytes(info.sizeBytes), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    CockpitInlineDataRow(
+                        items = listOf(
+                            info.recordCount.toString() + " " + t("سجل", "records", "رکورد"),
+                            formatBackupBytes(info.sizeBytes)
+                        ),
+                        modifier = Modifier.fillMaxWidth(),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        separatorHeight = 8.dp,
+                        itemGap = 5.dp
+                    )
                 }
             }
         }

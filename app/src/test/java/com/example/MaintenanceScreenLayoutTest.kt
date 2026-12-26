@@ -140,11 +140,24 @@ class MaintenanceScreenLayoutTest {
         composeTestRule.onNodeWithTag("maintenance_edit_clear_warning").performScrollTo().assertIsDisplayed()
         composeTestRule.onNodeWithTag("maintenance_edit_clear_confirm").performScrollTo().performClick()
 
+        fun clearedScheduleStatusIsVisible(): Boolean = runCatching {
+            composeTestRule.onNodeWithTag(
+                "maintenance_status_1_label",
+                useUnmergedTree = true
+            ).assertTextContains("غير مضبوط")
+        }.isSuccess
+
         composeTestRule.waitUntil(timeoutMillis = 10_000L) {
-            composeTestRule.onAllNodesWithText("غير مضبوط").fetchSemanticsNodes().isNotEmpty()
+            clearedScheduleStatusIsVisible()
         }
-        composeTestRule.onNodeWithText("غير مضبوط").assertIsDisplayed()
+        assertTrue(
+            "The selected maintenance item must show its cleared schedule state",
+            clearedScheduleStatusIsVisible()
+        )
         composeTestRule.onNodeWithTag("maintenance_status_1").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("maintenance_status_1_label", useUnmergedTree = true)
+            .assertIsDisplayed()
+            .assertTextContains("غير مضبوط")
     }
 
     @Test

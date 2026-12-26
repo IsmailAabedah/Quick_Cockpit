@@ -420,7 +420,7 @@ class VehicleDetailsThemeIntegrationTest {
     }
 
     private fun normalizedSemanticsText(testTag: String): String {
-        val text = composeTestRule.onNodeWithTag(testTag, useUnmergedTree = true)
+        val text = composeTestRule.onNodeWithTag(testTag)
             .fetchSemanticsNode()
             .config[SemanticsProperties.Text]
             .joinToString(separator = "") { it.text }

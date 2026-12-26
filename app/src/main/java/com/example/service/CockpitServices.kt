@@ -233,8 +233,9 @@ class CockpitNotificationListenerService : NotificationListenerService() {
 /**
  * Resolves launcher foreground only from evidence about the owning Activity.
  *
- * Activity.onStop() is a delayed background candidate. Activity start/resume, focus regain, and
- * user input dispatched by MainActivity positively confirm foreground. Accessibility window-state
+ * Activity.onPause()/onStop() are delayed background candidates. Activity start/resume,
+ * focus regain, and user input dispatched by MainActivity positively confirm foreground.
+ * Accessibility window-state
  * events expose the topmost package, not the owning Activity's lifecycle, so they are deliberately
  * excluded from this decision and remain exclusively in the external-window recovery tracker.
  */

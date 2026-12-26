@@ -509,6 +509,22 @@ class CockpitViewModel(application: Application) : AndroidViewModel(application)
         if (_screensaverVisible.value) {
             _screensaverVisible.value = false
         }
+
+        // dispatchTouchEvent/onKeyDown are delivered only when the user is interacting with
+        // MainActivity. Treat this as positive evidence even if a delayed accessibility event
+        // previously left the policy's foreground state stale.
+        val wasForeground = _isLauncherForeground.value &&
+            FloatingReturnController.state.value.launcherForeground
+        _isLauncherForeground.value = true
+        FloatingReturnController.reportLauncherUserInteraction()
+        CockpitAccessibilityService.resetFloatingReturnWindowTracking()
+        if (!wasForeground) {
+            app.diagnostics.log(
+                "FloatingReturnForeground",
+                "INFO",
+                "MainActivity user interaction confirmed launcher foreground"
+            )
+        }
     }
 
     fun showScreensaver() {

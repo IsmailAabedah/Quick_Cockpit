@@ -443,6 +443,26 @@ class FloatingReturnGestureTest {
     }
 
     @Test
+    fun controllerDirectInteractionHidesAStaleVisibleOverlayImmediately() {
+        FloatingReturnController.reset()
+        FloatingReturnController.update(
+            enabled = true,
+            inReverse = false,
+            reverseStateKnown = true,
+            inActiveCall = false
+        )
+        FloatingReturnController.reportLauncherLifecycleForeground(false)
+        Shadows.shadowOf(Looper.getMainLooper()).idleFor(600L, TimeUnit.MILLISECONDS)
+        assertTrue(FloatingReturnController.state.value.shouldBeVisible)
+
+        FloatingReturnController.reportLauncherUserInteraction()
+
+        assertTrue(FloatingReturnController.state.value.launcherForeground)
+        assertFalse(FloatingReturnController.state.value.shouldBeVisible)
+        FloatingReturnController.reset()
+    }
+
+    @Test
     fun accessibilityImeAndExternalAppWindowEventsCannotMarkTheResumedLauncherAsBackground() {
         FloatingReturnController.reset()
         FloatingReturnController.update(

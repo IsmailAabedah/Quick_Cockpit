@@ -443,7 +443,7 @@ class FloatingReturnGestureTest {
     }
 
     @Test
-    fun accessibilityImeWindowEventCannotMarkTheResumedLauncherAsBackground() {
+    fun accessibilityImeAndExternalAppWindowEventsCannotMarkTheResumedLauncherAsBackground() {
         FloatingReturnController.reset()
         FloatingReturnController.update(
             enabled = true,
@@ -454,13 +454,17 @@ class FloatingReturnGestureTest {
         val serviceController = org.robolectric.Robolectric
             .buildService(CockpitAccessibilityService::class.java)
         val service = serviceController.create().get()
-        val event = AccessibilityEvent.obtain(AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED).apply {
-            packageName = "com.android.inputmethod.latin"
-            className = "InputMethod"
-        }
+        val event = AccessibilityEvent.obtain(AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED)
 
         try {
+            event.packageName = "com.android.inputmethod.latin"
+            event.className = "InputMethod"
             service.onAccessibilityEvent(event)
+
+            event.packageName = "com.example.external"
+            event.className = "ExternalActivity"
+            service.onAccessibilityEvent(event)
+
             Shadows.shadowOf(Looper.getMainLooper()).idleFor(700L, TimeUnit.MILLISECONDS)
 
             assertTrue(FloatingReturnController.state.value.launcherForeground)

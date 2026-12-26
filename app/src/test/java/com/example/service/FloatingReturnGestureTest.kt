@@ -5,6 +5,7 @@ import android.content.Context
 import android.os.Handler
 import android.os.Looper
 import android.provider.Settings
+import android.view.accessibility.AccessibilityEvent
 import androidx.test.core.app.ApplicationProvider
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -391,7 +392,7 @@ class FloatingReturnGestureTest {
     }
 
     @Test
-    fun samePackageWindowEventCannotCancelPendingBackgroundOrResurrectForeground() {
+    fun directUserInteractionCancelsPendingBackgroundAndRestoresForeground() {
         var committedForeground = true
         val arbiter = FloatingReturnForegroundArbiter(
             handler = Handler(Looper.getMainLooper()),
@@ -399,16 +400,85 @@ class FloatingReturnGestureTest {
         ) { committedForeground = it }
 
         arbiter.reportLifecycleForeground(false)
-        Shadows.shadowOf(Looper.getMainLooper()).idleFor(250L, TimeUnit.MILLISECONDS)
-        arbiter.reportWindowPackage("com.quickcockpit", "com.quickcockpit")
+        Shadows.shadowOf(Looper.getMainLooper()).idleFor(400L, TimeUnit.MILLISECONDS)
+        arbiter.reportUserInteraction()
 
         assertTrue(committedForeground)
-        Shadows.shadowOf(Looper.getMainLooper()).idleFor(350L, TimeUnit.MILLISECONDS)
+        assertTrue(arbiter.isForeground)
+        Shadows.shadowOf(Looper.getMainLooper()).idleFor(600L, TimeUnit.MILLISECONDS)
+        assertTrue(committedForeground)
+
+        arbiter.reportLifecycleForeground(false)
+        Shadows.shadowOf(Looper.getMainLooper()).idleFor(600L, TimeUnit.MILLISECONDS)
         assertFalse(committedForeground)
 
-        // A delayed event from our own overlay must not undo the committed background state.
-        arbiter.reportWindowPackage("com.quickcockpit", "com.quickcockpit")
-        assertFalse(committedForeground)
+        arbiter.reportUserInteraction()
+        assertTrue(committedForeground)
+    }
+
+    @Test
+    fun accessibilityImeWindowEventCannotMarkTheResumedLauncherAsBackground() {
+        FloatingReturnController.reset()
+        FloatingReturnController.update(
+            enabled = true,
+            inReverse = false,
+            reverseStateKnown = true,
+            inActiveCall = false
+        )
+        val serviceController = org.robolectric.Robolectric
+            .buildService(CockpitAccessibilityService::class.java)
+        val service = serviceController.create().get()
+        val event = AccessibilityEvent.obtain(AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED).apply {
+            packageName = "com.android.inputmethod.latin"
+            className = "InputMethod"
+        }
+
+        try {
+            service.onAccessibilityEvent(event)
+            Shadows.shadowOf(Looper.getMainLooper()).idleFor(700L, TimeUnit.MILLISECONDS)
+
+            assertTrue(FloatingReturnController.state.value.launcherForeground)
+            assertFalse(FloatingReturnController.state.value.shouldBeVisible)
+        } finally {
+            event.recycle()
+            serviceController.destroy()
+            FloatingReturnController.reset()
+        }
+    }
+
+    @Test
+    fun accessibilityImeEventDoesNotCancelAnActualActivityStopCandidate() {
+        FloatingReturnController.reset()
+        FloatingReturnController.update(
+            enabled = true,
+            inReverse = false,
+            reverseStateKnown = true,
+            inActiveCall = false
+        )
+        FloatingReturnController.reportLauncherLifecycleForeground(false)
+        Shadows.shadowOf(Looper.getMainLooper()).idleFor(300L, TimeUnit.MILLISECONDS)
+
+        val serviceController = org.robolectric.Robolectric
+            .buildService(CockpitAccessibilityService::class.java)
+        val service = serviceController.create().get()
+        val event = AccessibilityEvent.obtain(AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED).apply {
+            packageName = "com.android.inputmethod.latin"
+            className = "InputMethod"
+        }
+
+        try {
+            service.onAccessibilityEvent(event)
+            Shadows.shadowOf(Looper.getMainLooper()).idleFor(299L, TimeUnit.MILLISECONDS)
+            assertTrue(FloatingReturnController.state.value.launcherForeground)
+
+            Shadows.shadowOf(Looper.getMainLooper()).idleFor(1L, TimeUnit.MILLISECONDS)
+            assertFalse(FloatingReturnController.state.value.launcherForeground)
+            assertTrue(FloatingReturnController.state.value.shouldBeVisible)
+        } finally {
+            event.recycle()
+            serviceController.destroy()
+            FloatingReturnController.reset()
+        }
     }
 
     @Test
@@ -434,22 +504,6 @@ class FloatingReturnGestureTest {
     }
 
     @Test
-    fun externalWindowEventUsesTheSameStabilizationDeadline() {
-        var committedForeground = true
-        val arbiter = FloatingReturnForegroundArbiter(
-            handler = Handler(Looper.getMainLooper()),
-            backgroundDebounceMs = 600L
-        ) { committedForeground = it }
-
-        arbiter.reportWindowPackage("com.maps", "com.quickcockpit")
-        Shadows.shadowOf(Looper.getMainLooper()).idleFor(599L, TimeUnit.MILLISECONDS)
-        assertTrue(committedForeground)
-
-        Shadows.shadowOf(Looper.getMainLooper()).idleFor(1L, TimeUnit.MILLISECONDS)
-        assertFalse(committedForeground)
-    }
-
-    @Test
     fun launcherLifecycleResetClearsAnInterruptedExternalReturnSequence() {
         val tracker = FloatingReturnExternalWindowTracker()
 
@@ -458,57 +512,6 @@ class FloatingReturnGestureTest {
         tracker.reset()
 
         assertFalse(tracker.shouldRestoreAfterReturn("com.maps", "com.quickcockpit"))
-    }
-
-    @Test
-    fun externalWindowEvidenceDoesNotRestartAnExistingBackgroundDeadline() {
-        var committedForeground = true
-        val arbiter = FloatingReturnForegroundArbiter(
-            handler = Handler(Looper.getMainLooper()),
-            backgroundDebounceMs = 600L
-        ) { committedForeground = it }
-
-        arbiter.reportLifecycleForeground(false)
-        Shadows.shadowOf(Looper.getMainLooper()).idleFor(200L, TimeUnit.MILLISECONDS)
-        arbiter.reportWindowPackage("com.maps", "com.quickcockpit")
-        Shadows.shadowOf(Looper.getMainLooper()).idleFor(399L, TimeUnit.MILLISECONDS)
-        assertTrue(committedForeground)
-
-        Shadows.shadowOf(Looper.getMainLooper()).idleFor(1L, TimeUnit.MILLISECONDS)
-        assertFalse(committedForeground)
-    }
-
-    @Test
-    fun genericSystemWindowPackagesDoNotChangeForegroundOwnership() {
-        var committedForeground = true
-        val arbiter = FloatingReturnForegroundArbiter(
-            handler = Handler(Looper.getMainLooper()),
-            backgroundDebounceMs = 600L
-        ) { committedForeground = it }
-
-        arbiter.reportWindowPackage("android", "com.quickcockpit")
-        arbiter.reportWindowPackage("com.android.systemui", "com.quickcockpit")
-
-        assertTrue(committedForeground)
-        assertTrue(arbiter.isForeground)
-    }
-
-    @Test
-    fun systemWindowEventsDoNotCancelAnExistingLifecycleBackgroundCandidate() {
-        var committedForeground = true
-        val arbiter = FloatingReturnForegroundArbiter(
-            handler = Handler(Looper.getMainLooper()),
-            backgroundDebounceMs = 600L
-        ) { committedForeground = it }
-
-        arbiter.reportLifecycleForeground(false)
-        Shadows.shadowOf(Looper.getMainLooper()).idleFor(300L, TimeUnit.MILLISECONDS)
-        arbiter.reportWindowPackage("com.android.systemui", "com.quickcockpit")
-        Shadows.shadowOf(Looper.getMainLooper()).idleFor(299L, TimeUnit.MILLISECONDS)
-        assertTrue(committedForeground)
-
-        Shadows.shadowOf(Looper.getMainLooper()).idleFor(1L, TimeUnit.MILLISECONDS)
-        assertFalse(committedForeground)
     }
 
     @Test

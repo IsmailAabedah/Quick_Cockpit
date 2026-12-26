@@ -20,6 +20,7 @@
 
 - Corrected the listener descriptor and ID3 parcel order through a tested wire-contract helper.
 - Added callback-revision protection around multi-getter snapshots and invalidate in-flight reads on unmount/reset or service disconnect.
+- Preserved the factory's observed isPlaying state when a stale post-Pause callback/getter still reports playing; userExplicitlyPaused remains the separate guard that blocks auto-resume and recent-play timestamp refresh.
 - Capture the metadata baseline before each NEXT/PREV Binder transaction.
 - Removed the arbitrary 400-row cap from provider inventory and tapped-file traversal.
 - Kept folder filtering in the browser while restoring one-step native NEXT/PREV on the factory disk-wide queue.
@@ -56,7 +57,7 @@
 | Check | Exact command / workflow | Result |
 |---|---|---|
 | Added/updated tests | `UsbMusicAidlContractTest`, `LogicMediaButtonPolicyTest`, `UsbTrackNavigationPolicyTest`, `BluetoothMusicCommandTest` | Added; pending final PR gate |
-| Unit/Robolectric suite | Build Android APK PR gate | Initial attempt timed out in unrelated `SettingsRedesignTest.settingsAccordionAndSearchNavigateToTheExactGroup`; added the established paused-Compose-clock transition/cleanup fix; rerun pending |
+| Unit/Robolectric suite | Build Android APK PR gate | First attempt timed out in `SettingsRedesignTest.settingsAccordionAndSearchNavigateToTheExactGroup`; second run passed that test and reached 624 tests but exposed the stale-post-Pause observation regression at `VehicleLogicAndMcuTest.kt:1139`; separated observed playback state from the explicit-pause auto-resume guard; final rerun pending |
 | Android Lint | Build Android APK PR gate | Pending |
 | Debug APK build / verification | Build Android APK PR gate | Pending |
 | Physical head unit | ZhongHong `zh_dragon`, Android 7.1.2 / API 25 | Not performed |
@@ -75,4 +76,5 @@
 - The service exposes neither active disk identity nor play mode; multiple mounted disks and Random/Loop modes prevent universal prediction of factory player traversal from the provider inventory.
 - Complete provider inventory increases memory use relative to the old arbitrary 400-row cap; actual large-library traversal time and callbacks require measurement.
 - Verify listener callbacks, explicit play/pause, disk-wide next/previous, reset during an in-flight snapshot, and multi-USB behavior on the physical head unit.
+- Re-run the full Android unit suite after the stale factory snapshot handling fix; require all 624+ tests, including the media subpackage tests, to pass before Lint/APK validation.
 - Re-run the full unit suite after the Dashboard animation test fix; confirm the media-package test classes are reached before treating the USB/Logic policy tests as validated.

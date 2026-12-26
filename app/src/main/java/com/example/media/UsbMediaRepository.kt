@@ -131,14 +131,16 @@ class UsbMediaRepository(
                     synchronized(callbackStateLock) {
                         serviceCallbackRevision += 1L
                         val current = _state.value
-                        val acceptedPlaying = playing && !userExplicitlyPaused
-                        if (acceptedPlaying) {
+                        // Keep the factory's observed playback state truthful even after an
+                        // explicit user Pause. The pause override controls resume policy/timestamps,
+                        // not whether we report the service's current isPlaying observation.
+                        if (playing && !userExplicitlyPaused) {
                             lastConfirmedPlayingAtMs = System.currentTimeMillis()
                             lastServicePausedAtMs = 0L
-                        } else if (current.isPlaying) {
+                        } else if (!playing && current.isPlaying) {
                             lastServicePausedAtMs = System.currentTimeMillis()
                         }
-                        _state.value = current.copy(isPlaying = acceptedPlaying)
+                        _state.value = current.copy(isPlaying = playing)
                     }
                     // Re-query isPlaying() to avoid flicker during track changes
                     scope.launch(ioDispatcher) {
@@ -498,15 +500,17 @@ class UsbMediaRepository(
                 !isUsbMusicSnapshotCurrent(revisionAtReadStart, serviceCallbackRevision)
             ) return
             val current = _state.value
-            val acceptedPlaying = playing && !userExplicitlyPaused
-            if (acceptedPlaying) {
+            // A stale factory snapshot may still report playback after the user requested Pause.
+            // Preserve that observation in isPlaying, but never refresh resume timestamps while
+            // the explicit-pause override is active.
+            if (playing && !userExplicitlyPaused) {
                 lastConfirmedPlayingAtMs = System.currentTimeMillis()
                 lastServicePausedAtMs = 0L
-            } else if (current.isPlaying) {
+            } else if (!playing && current.isPlaying) {
                 lastServicePausedAtMs = System.currentTimeMillis()
             }
             _state.value = current.copy(
-                isPlaying = acceptedPlaying,
+                isPlaying = playing,
                 title = title ?: current.title,
                 album = album ?: current.album,
                 artist = artist ?: current.artist

@@ -951,3 +951,10 @@ Compose text-field values and the `EditableText` semantics property expose the l
 - Before the first Dashboard semantics click, set `mainClock.autoAdvance = false`, advance a bounded frame, and drain only a short main-looper slice. Wait for the Settings route while continuing bounded frame/looper advancement; then finish the finite outgoing `AnimatedContent` transition before restoring automatic clock advancement or calling `waitForIdle()`.
 - The `finally` block must also recover to a finite Settings route before resetting state, including when an assertion fails during the Dashboard transition.
 - CI diagnostic signature: test reports `STARTED` for this test but not `PASSED`, and the workflow's 8-minute unit-test watchdog expires. This is a test clock/lifecycle deadlock, not evidence of a failure in USB/Bluetooth/radio production logic.
+
+
+## 2026-12-27 — Keep observed USB playback separate from explicit-pause resume intent
+
+- A factory isPlaying=true callback/getter remains a real service observation even if the user has just requested Pause and the OEM snapshot is stale. Preserve that value in UsbState.isPlaying; do not rewrite the observation to false merely because the user-pause override is active.
+- The explicit-pause flag is a separate policy guard: it prevents shouldAutoResumeOnReturn() from restarting playback and prevents stale isPlaying=true observations from refreshing the recent-play timestamp. It must not falsify the live playback state.
+- Regression guard: VehicleLogicAndMcuTest explicitly simulates a stale factory snapshot after Pause and asserts both that the live state reflects the service's playing report and that userExplicitlyPaused stays true.

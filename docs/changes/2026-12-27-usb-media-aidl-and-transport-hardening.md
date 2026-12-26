@@ -38,6 +38,7 @@
 - `app/src/test/java/com/example/media/UsbMusicAidlContractTest.kt` (new)
 - `app/src/test/java/com/example/media/LogicMediaButtonPolicyTest.kt` (new)
 - `app/src/test/java/com/example/media/BluetoothMusicCommandTest.kt`
+- `app/src/test/java/com/example/SettingsRedesignTest.kt`
 - `docs/PROJECT_MAP.md`
 - `docs/LESSONS_LEARNED.md`
 
@@ -57,7 +58,7 @@
 | Check | Exact command / workflow | Result |
 |---|---|---|
 | Added/updated tests | `UsbMusicAidlContractTest`, `LogicMediaButtonPolicyTest`, `UsbTrackNavigationPolicyTest`, `BluetoothMusicCommandTest` | Added; pending final PR gate |
-| Unit/Robolectric suite | Build Android APK PR gate | First attempt timed out in `SettingsRedesignTest.settingsAccordionAndSearchNavigateToTheExactGroup`; second run passed that test and reached 624 tests but exposed the stale-post-Pause observation regression at `VehicleLogicAndMcuTest.kt:1139`; separated observed playback state from the explicit-pause auto-resume guard; final rerun pending |
+| Unit/Robolectric suite | Build Android APK PR gate | Run 1 timed out in the Dashboard animation test; run 2 exposed the USB stale-post-Pause state regression; run 3 passed the USB integration test and all media-policy tests but failed in the Day/Night test's broad finally cleanup (`resetSettingsAndAwait`); run 4 pending after targeted preference restoration |
 | Android Lint | Build Android APK PR gate | Pending |
 | Debug APK build / verification | Build Android APK PR gate | Pending |
 | Physical head unit | ZhongHong `zh_dragon`, Android 7.1.2 / API 25 | Not performed |
@@ -76,5 +77,4 @@
 - The service exposes neither active disk identity nor play mode; multiple mounted disks and Random/Loop modes prevent universal prediction of factory player traversal from the provider inventory.
 - Complete provider inventory increases memory use relative to the old arbitrary 400-row cap; actual large-library traversal time and callbacks require measurement.
 - Verify listener callbacks, explicit play/pause, disk-wide next/previous, reset during an in-flight snapshot, and multi-USB behavior on the physical head unit.
-- Re-run the full Android unit suite after the stale factory snapshot handling fix; require all 624+ tests, including the media subpackage tests, to pass before Lint/APK validation.
-- Re-run the full unit suite after the Dashboard animation test fix; confirm the media-package test classes are reached before treating the USB/Logic policy tests as validated.
+- Require the next full Android unit suite to pass all 624+ tests, including the Dashboard navigation, day/night persistence cleanup, USB integration, and media-policy tests, before Lint/APK validation.

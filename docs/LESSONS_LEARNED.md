@@ -958,3 +958,10 @@ Compose text-field values and the `EditableText` semantics property expose the l
 - A factory isPlaying=true callback/getter remains a real service observation even if the user has just requested Pause and the OEM snapshot is stale. Preserve that value in UsbState.isPlaying; do not rewrite the observation to false merely because the user-pause override is active.
 - The explicit-pause flag is a separate policy guard: it prevents shouldAutoResumeOnReturn() from restarting playback and prevents stale isPlaying=true observations from refreshing the recent-play timestamp. It must not falsify the live playback state.
 - Regression guard: VehicleLogicAndMcuTest explicitly simulates a stale factory snapshot after Pause and asserts both that the live state reflects the service's playing report and that userExplicitlyPaused stays true.
+
+
+## 2026-12-27 — Restore only the preference changed by a focused ViewModel test
+
+- `SettingsRedesignTest.viewModelSettingsUpdatePublishesDayNightChange` changes only `dayNightMode`; its cleanup must restore the original mode, not overwrite the entire DataStore-backed `LauncherSettings` object with constructor defaults. Broad cleanup can race or erase unrelated settings initialized by app migrations or neighboring integration tests.
+- For asynchronous preferences tests, wait for both the update job to complete and the targeted `StateFlow` field to publish the requested value. In `finally`, await the same targeted restoration and assert the original field is visible again.
+- The prior CI failure was in `resetSettingsAndAwait()` from this focused test's `finally`, not in its Day/Night update assertion. The revised test keeps unrelated settings intact and makes the actual contract explicit.

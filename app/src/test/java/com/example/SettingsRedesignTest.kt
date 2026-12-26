@@ -588,21 +588,30 @@ class SettingsRedesignTest {
     @Test
     fun viewModelSettingsUpdatePublishesDayNightChange() {
         val vm = ViewModelProvider(composeTestRule.activity)[CockpitViewModel::class.java]
+        val originalMode = vm.settings.value.dayNightMode
+        val requestedMode = if (originalMode == DayNightMode.DAY) DayNightMode.NIGHT else DayNightMode.DAY
         try {
             val completionFailure = java.util.concurrent.atomic.AtomicReference<Throwable?>(null)
-            val updateJob = vm.updateSettings { it.copy(dayNightMode = DayNightMode.DAY) }
+            val updateJob = vm.updateSettings { it.copy(dayNightMode = requestedMode) }
             updateJob.invokeOnCompletion { cause -> completionFailure.set(cause) }
             composeTestRule.waitUntil(timeoutMillis = 5_000L) {
                 Shadows.shadowOf(Looper.getMainLooper()).idleFor(1L, TimeUnit.MILLISECONDS)
-                updateJob.isCompleted
+                updateJob.isCompleted && vm.settings.value.dayNightMode == requestedMode
             }
             assertFalse(
                 "Settings update coroutine was cancelled or failed: ${completionFailure.get()}",
                 updateJob.isCancelled
             )
-            assertEquals(DayNightMode.DAY, vm.settings.value.dayNightMode)
+            assertEquals(requestedMode, vm.settings.value.dayNightMode)
         } finally {
-            resetSettingsAndAwait(vm)
+            // This test owns only Day/Night. Restore the original field rather than writing a
+            // full LauncherSettings() snapshot that can overwrite unrelated persisted settings.
+            val restoreJob = vm.updateSettings { it.copy(dayNightMode = originalMode) }
+            composeTestRule.waitUntil(timeoutMillis = 5_000L) {
+                Shadows.shadowOf(Looper.getMainLooper()).idleFor(1L, TimeUnit.MILLISECONDS)
+                restoreJob.isCompleted && vm.settings.value.dayNightMode == originalMode
+            }
+            assertEquals(originalMode, vm.settings.value.dayNightMode)
         }
     }
 

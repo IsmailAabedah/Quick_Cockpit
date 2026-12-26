@@ -251,8 +251,16 @@ class RadioPresetNavigationPolicyTest {
             RadioPresetNavigationPolicy.nextStation(
                 favorites = listOf(
                     onlyCurrent,
-                    RadioFavoriteEntity(RadioRepository.BAND_FM, 9050, "FM 90.5"),
-                    RadioFavoriteEntity(RadioRepository.BAND_FM, 12000, "Invalid FM")
+                    RadioFavoriteEntity(
+                        band = RadioRepository.BAND_FM,
+                        frequencyRaw = 9050,
+                        label = "FM 90.5"
+                    ),
+                    RadioFavoriteEntity(
+                        band = RadioRepository.BAND_FM,
+                        frequencyRaw = 12000,
+                        label = "Invalid FM"
+                    )
                 ),
                 band = RadioRepository.BAND_FM,
                 currentFrequency = 9800,

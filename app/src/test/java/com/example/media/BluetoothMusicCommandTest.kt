@@ -28,6 +28,14 @@ class BluetoothMusicCommandTest {
     }
 
     @Test
+    fun explicitPlayAndPauseHaveDedicatedFactoryCommands() {
+        assertEquals("AT#MS", BluetoothMusicCommand.PLAY.wireCommand)
+        assertEquals("AT#MJ", BluetoothMusicCommand.PAUSE.wireCommand)
+        assertTrue(BluetoothMusicCommand.PLAY.wireCommand != BluetoothMusicCommand.TOGGLE_PLAY_PAUSE.wireCommand)
+        assertTrue(BluetoothMusicCommand.PAUSE.wireCommand != BluetoothMusicCommand.TOGGLE_PLAY_PAUSE.wireCommand)
+    }
+
+    @Test
     fun muteAndUnmuteShareOneDebounceButton() {
         assertEquals(
             BluetoothMusicCommand.MUTE.button,

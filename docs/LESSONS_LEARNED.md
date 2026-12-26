@@ -935,3 +935,33 @@ Compose text-field values and the `EditableText` semantics property expose the l
 - The automatic post-merge push workflow [#1359](https://github.com/IsmailAabedah/Quick_Cockpit/actions/runs/52000803469) also completed successfully. Its validation-detection job found the PR head already passed and skipped the duplicate APK build; this is not a second full test/build run.
 - The earlier automatic run #1357 targeted the superseded commit `4e29cf2953b8173e07c7ff317fdcfae7c39c76de` and ended `cancelled`. Do not use it as evidence for the merged head.
 - The tests establish the Android code/policy/UI behavior under the CI environment only. The factory MediaSession publication, vendor broadcast payloads and phone-side pause/resume still have to be exercised on the physical ZhongHong `zh_dragon` head unit; that test was not performed during this task.
+
+
+## 2026-12-27 — Route Logic media buttons from the authoritative source snapshot
+
+- `LogicRepository.handleEvent("onSourceChanged")` updates its StateFlow synchronously before the event is emitted; `MediaState` is combine-derived and can lag during transitions. Steering-wheel and factory Logic media-button callbacks must resolve the current source from `LogicRepository.state.value.sourceId`, not the stale combined snapshot or the unverified vendor `extra/sourceId` callback field.
+- Treat factory button meanings independently: 87/88 = next/previous, 85/79 = toggle, 126/127 = explicit play/pause. Codes 89/90 are rewind/fast-forward, not track skips; the exported USB AIDL does not expose those operations, and 86 is a no-op.
+- Keep page buttons on their existing UI-facing state path; apply authoritative Logic-source routing only to Logic media-button events. Explicit PLAY, PAUSE and toggle stay distinct for each active source. During Bluetooth calls, issue no media command. Bluetooth uses only its existing approved serial commands; generic non-Bluetooth media keys must not invoke the A2DP acquire handshake.
+- Regression guards: `LogicMediaButtonPolicyTest` validates source authority, unknown-source fallback, active-call guard and supported factory key codes; `BluetoothMusicCommandTest` validates dedicated AT#MS/AT#MJ controls.
+
+
+## 2026-12-27 — Freeze Dashboard animation before Settings accordion semantics actions
+
+- `SettingsRedesignTest.settingsAccordionAndSearchNavigateToTheExactGroup` can start while a previously playing Dashboard `MediaCard` remains composed with an infinite rotation. A direct `performClick()` on the Settings navigation item waits for global Compose idleness and can therefore hang until the CI timeout.
+- Before the first Dashboard semantics click, set `mainClock.autoAdvance = false`, advance a bounded frame, and drain only a short main-looper slice. Wait for the Settings route while continuing bounded frame/looper advancement; then finish the finite outgoing `AnimatedContent` transition before restoring automatic clock advancement or calling `waitForIdle()`.
+- The `finally` block must also recover to a finite Settings route before resetting state, including when an assertion fails during the Dashboard transition.
+- CI diagnostic signature: test reports `STARTED` for this test but not `PASSED`, and the workflow's 8-minute unit-test watchdog expires. This is a test clock/lifecycle deadlock, not evidence of a failure in USB/Bluetooth/radio production logic.
+
+
+## 2026-12-27 — Keep observed USB playback separate from explicit-pause resume intent
+
+- A factory isPlaying=true callback/getter remains a real service observation even if the user has just requested Pause and the OEM snapshot is stale. Preserve that value in UsbState.isPlaying; do not rewrite the observation to false merely because the user-pause override is active.
+- The explicit-pause flag is a separate policy guard: it prevents shouldAutoResumeOnReturn() from restarting playback and prevents stale isPlaying=true observations from refreshing the recent-play timestamp. It must not falsify the live playback state.
+- Regression guard: VehicleLogicAndMcuTest explicitly simulates a stale factory snapshot after Pause and asserts both that the live state reflects the service's playing report and that userExplicitlyPaused stays true.
+
+
+## 2026-12-27 — Restore only the preference changed by a focused ViewModel test
+
+- `SettingsRedesignTest.viewModelSettingsUpdatePublishesDayNightChange` changes only `dayNightMode`; its cleanup must restore the original mode, not overwrite the entire DataStore-backed `LauncherSettings` object with constructor defaults. Broad cleanup can race or erase unrelated settings initialized by app migrations or neighboring integration tests.
+- For asynchronous preferences tests, wait for both the update job to complete and the targeted `StateFlow` field to publish the requested value. In `finally`, await the same targeted restoration and assert the original field is visible again.
+- The prior CI failure was in `resetSettingsAndAwait()` from this focused test's `finally`, not in its Day/Night update assertion. The revised test keeps unrelated settings intact and makes the actual contract explicit.

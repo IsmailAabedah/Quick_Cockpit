@@ -294,15 +294,65 @@ class MediaSourceCoordinator(
     }
 
     fun onLogicMediaButton(event: LogicRepository.LogicMediaButtonEvent) {
-        when (event.keyCode) {
-            KeyEvent.KEYCODE_MEDIA_NEXT, 87, 90 -> stepFromSteeringWheel(forward = true)
-            KeyEvent.KEYCODE_MEDIA_PREVIOUS, 88, 89 -> stepFromSteeringWheel(forward = false)
-            KeyEvent.KEYCODE_MEDIA_STOP, 86 -> stopCurrent()
-            KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE,
-            KeyEvent.KEYCODE_MEDIA_PLAY,
-            KeyEvent.KEYCODE_MEDIA_PAUSE,
-            KeyEvent.KEYCODE_HEADSETHOOK,
-            85, 79, 126, 127 -> playPauseCurrent()
+        when (resolveLogicMediaButtonAction(event.keyCode)) {
+            LogicMediaButtonAction.NEXT -> stepFromSteeringWheel(forward = true)
+            LogicMediaButtonAction.PREVIOUS -> stepFromSteeringWheel(forward = false)
+            LogicMediaButtonAction.PLAY_PAUSE -> toggleCurrentForLogicEvent()
+            LogicMediaButtonAction.PLAY -> playCurrent()
+            LogicMediaButtonAction.PAUSE -> pauseCurrent()
+            LogicMediaButtonAction.IGNORE -> Unit
+        }
+    }
+
+    /**
+     * Explicit PLAY/PAUSE uses the live Logic source when it is concrete; combined MediaState can
+     * lag a source callback. The event's extra/sourceId is intentionally not used because its
+     * vendor meaning is unverified.
+     */
+    private fun resolveExplicitPlaybackSource(): MediaSourceType {
+        val logic = logicRepository.state.value
+        return resolveLogicMediaButtonSource(
+            logicSourceId = logic.sourceId,
+            thirdSourceId = logic.thirdSourceId,
+            callPhase = systemStateRepository.state.value.btCallPhase,
+            fallbackSource = _mediaState.value.activeSource
+        )
+    }
+
+    private fun toggleCurrentForLogicEvent() {
+        when (resolveExplicitPlaybackSource()) {
+            MediaSourceType.USB_MUSIC -> usbMediaRepository.playPause()
+            MediaSourceType.RADIO -> radioRepository.togglePlayPause(!radioRepository.state.value.isPlaying)
+            MediaSourceType.BLUETOOTH_MUSIC -> bluetoothRepository.playPause()
+            MediaSourceType.PHONE_LINK,
+            MediaSourceType.THIRD_PARTY,
+            MediaSourceType.VIDEO -> bluetoothRepository.dispatchNonBluetoothMediaButton(KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE)
+            // Do not issue a generic media key during calls, AUX, voice or an unresolved idle route.
+            else -> Unit
+        }
+    }
+
+    private fun playCurrent() {
+        when (resolveExplicitPlaybackSource()) {
+            MediaSourceType.USB_MUSIC -> usbMediaRepository.play()
+            MediaSourceType.RADIO -> radioRepository.togglePlayPause(true)
+            MediaSourceType.BLUETOOTH_MUSIC -> bluetoothRepository.play()
+            MediaSourceType.PHONE_LINK,
+            MediaSourceType.THIRD_PARTY,
+            MediaSourceType.VIDEO -> bluetoothRepository.dispatchNonBluetoothMediaButton(KeyEvent.KEYCODE_MEDIA_PLAY)
+            else -> Unit
+        }
+    }
+
+    private fun pauseCurrent() {
+        when (resolveExplicitPlaybackSource()) {
+            MediaSourceType.USB_MUSIC -> usbMediaRepository.pause()
+            MediaSourceType.RADIO -> radioRepository.togglePlayPause(false)
+            MediaSourceType.BLUETOOTH_MUSIC -> bluetoothRepository.pause()
+            MediaSourceType.PHONE_LINK,
+            MediaSourceType.THIRD_PARTY,
+            MediaSourceType.VIDEO -> bluetoothRepository.dispatchNonBluetoothMediaButton(KeyEvent.KEYCODE_MEDIA_PAUSE)
+            else -> Unit
         }
     }
 
@@ -491,15 +541,9 @@ class MediaSourceCoordinator(
         usbMediaRepository.clearNavigationSession()
     }
 
-    private fun ensureUsbLogicSource() {
-        if (logicRepository.state.value.sourceId != 1) {
-            logicRepository.setSourceId(1)
-        }
-    }
-
     fun nextCurrent() {
         when (_mediaState.value.activeSource) {
-            MediaSourceType.USB_MUSIC -> usbMediaRepository.next(::ensureUsbLogicSource)
+            MediaSourceType.USB_MUSIC -> usbMediaRepository.next()
             MediaSourceType.RADIO -> radioRepository.seekNext()
             MediaSourceType.BLUETOOTH_MUSIC -> bluetoothRepository.next()
             else -> bluetoothRepository.nextLegacy()
@@ -508,7 +552,7 @@ class MediaSourceCoordinator(
 
     fun prevCurrent() {
         when (_mediaState.value.activeSource) {
-            MediaSourceType.USB_MUSIC -> usbMediaRepository.prev(::ensureUsbLogicSource)
+            MediaSourceType.USB_MUSIC -> usbMediaRepository.prev()
             MediaSourceType.RADIO -> radioRepository.seekPrev()
             MediaSourceType.BLUETOOTH_MUSIC -> bluetoothRepository.previous()
             else -> bluetoothRepository.previousLegacy()

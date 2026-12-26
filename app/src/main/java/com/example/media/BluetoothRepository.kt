@@ -174,6 +174,7 @@ class BluetoothRepository(
     }
 
     private val commandMutex = Mutex()
+    private val nonBluetoothMediaKeyMutex = Mutex()
     private val serialExecutor = Executors.newSingleThreadExecutor { runnable ->
         Thread(runnable, "quick-cockpit-bt-serial").apply { isDaemon = true }
     }
@@ -963,7 +964,31 @@ class BluetoothRepository(
     }
 
     fun playPause(): Boolean = sendMusicCommand(BluetoothMusicCommand.TOGGLE_PLAY_PAUSE)
+    fun play(): Boolean = sendMusicCommand(BluetoothMusicCommand.PLAY)
+    fun pause(): Boolean = sendMusicCommand(BluetoothMusicCommand.PAUSE)
     fun stopPlayback(): Boolean = sendMusicCommand(BluetoothMusicCommand.STOP)
+
+    /** Dispatch an explicit media key to a non-Bluetooth owner without an A2DP handshake. */
+    fun dispatchNonBluetoothMediaButton(keyCode: Int): Boolean {
+        if (keyCode != KeyEvent.KEYCODE_MEDIA_PLAY &&
+            keyCode != KeyEvent.KEYCODE_MEDIA_PAUSE &&
+            keyCode != KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE
+        ) return false
+        scope.launch(ioDispatcher) {
+            try {
+                nonBluetoothMediaKeyMutex.withLock {
+                    dispatchAudioManagerMediaKeyOnMain(keyCode, A1_HOLD_MS)
+                }
+            } catch (failure: Throwable) {
+                diagnostics.log(
+                    "BluetoothRepository",
+                    "WARN",
+                    "Non-Bluetooth media key dispatch failed: " + (failure.message ?: "unknown error")
+                )
+            }
+        }
+        return true
+    }
     fun next(): Boolean = sendMusicCommand(BluetoothMusicCommand.NEXT)
     fun previous(): Boolean = sendMusicCommand(BluetoothMusicCommand.PREVIOUS)
 

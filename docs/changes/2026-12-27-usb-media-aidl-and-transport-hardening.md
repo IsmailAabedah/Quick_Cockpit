@@ -23,8 +23,8 @@
 - Capture the metadata baseline before each NEXT/PREV Binder transaction.
 - Removed the arbitrary 400-row cap from provider inventory and tapped-file traversal.
 - Kept folder filtering in the browser while restoring one-step native NEXT/PREV on the factory disk-wide queue.
-- Added a tested Logic key policy: NEXT/PREV 87/88, toggle 85/79, explicit Play/Pause 126/127; 86 is ignored, 89/90 are left unused rather than misrouted because USB AIDL has no rewind/fast-forward calls, and unknown codes are ignored.
-- Routed explicit Play/Pause using the current live Logic source: USB Binder play/pause, Radio's existing MCU operation, Bluetooth's approved AT#MS/AT#MJ commands, and a plain Android media key for phone-link/third-party/video playback. The non-Bluetooth path does not perform an A2DP handshake.
+- Added a tested Logic key policy: NEXT/PREV 87/88, toggle 85/79, explicit Play/Pause 126/127; 86 is ignored, 89/90 are left unused rather than misrouted because USB AIDL has no rewind/fast-forward calls, and unknown codes are ignored. Policy tests prove the synchronous Logic source wins over a stale combined snapshot and active calls are guarded.
+- Routed Logic toggle and explicit Play/Pause using the current synchronous Logic source rather than lagging combined MediaState or the unverified callback extra: USB Binder play/pause, Radio's existing MCU operation, Bluetooth's approved AT#MA/AT#MS/AT#MJ commands, and serialized plain Android media keys for phone-link/third-party/video playback. The non-Bluetooth path does not perform an A2DP handshake. Page-button behavior remains on its existing MediaState path.
 - Kept tapped-file selection as metadata-confirmed traversal. No undocumented Binder transaction, provider mutation or app-owned player was introduced.
 
 ## Files changed
@@ -38,6 +38,7 @@
 - `app/src/test/java/com/example/media/LogicMediaButtonPolicyTest.kt` (new)
 - `app/src/test/java/com/example/media/BluetoothMusicCommandTest.kt`
 - `docs/PROJECT_MAP.md`
+- `docs/LESSONS_LEARNED.md`
 
 ## Invariants checked
 

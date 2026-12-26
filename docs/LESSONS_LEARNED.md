@@ -935,3 +935,11 @@ Compose text-field values and the `EditableText` semantics property expose the l
 - The automatic post-merge push workflow [#1359](https://github.com/IsmailAabedah/Quick_Cockpit/actions/runs/52000803469) also completed successfully. Its validation-detection job found the PR head already passed and skipped the duplicate APK build; this is not a second full test/build run.
 - The earlier automatic run #1357 targeted the superseded commit `4e29cf2953b8173e07c7ff317fdcfae7c39c76de` and ended `cancelled`. Do not use it as evidence for the merged head.
 - The tests establish the Android code/policy/UI behavior under the CI environment only. The factory MediaSession publication, vendor broadcast payloads and phone-side pause/resume still have to be exercised on the physical ZhongHong `zh_dragon` head unit; that test was not performed during this task.
+
+
+## 2026-12-27 — Route Logic media buttons from the authoritative source snapshot
+
+- `LogicRepository.handleEvent("onSourceChanged")` updates its StateFlow synchronously before the event is emitted; `MediaState` is combine-derived and can lag during transitions. Steering-wheel and factory Logic media-button callbacks must resolve the current source from `LogicRepository.state.value.sourceId`, not the stale combined snapshot or the unverified vendor `extra/sourceId` callback field.
+- Treat factory button meanings independently: 87/88 = next/previous, 85/79 = toggle, 126/127 = explicit play/pause. Codes 89/90 are rewind/fast-forward, not track skips; the exported USB AIDL does not expose those operations, and 86 is a no-op.
+- Keep page buttons on their existing UI-facing state path; apply authoritative Logic-source routing only to Logic media-button events. Explicit PLAY, PAUSE and toggle stay distinct for each active source. During Bluetooth calls, issue no media command. Bluetooth uses only its existing approved serial commands; generic non-Bluetooth media keys must not invoke the A2DP acquire handshake.
+- Regression guards: `LogicMediaButtonPolicyTest` validates source authority, unknown-source fallback, active-call guard and supported factory key codes; `BluetoothMusicCommandTest` validates dedicated AT#MS/AT#MJ controls.

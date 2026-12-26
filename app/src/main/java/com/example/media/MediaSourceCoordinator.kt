@@ -297,7 +297,7 @@ class MediaSourceCoordinator(
         when (resolveLogicMediaButtonAction(event.keyCode)) {
             LogicMediaButtonAction.NEXT -> stepFromSteeringWheel(forward = true)
             LogicMediaButtonAction.PREVIOUS -> stepFromSteeringWheel(forward = false)
-            LogicMediaButtonAction.PLAY_PAUSE -> playPauseCurrent()
+            LogicMediaButtonAction.PLAY_PAUSE -> toggleCurrentForLogicEvent()
             LogicMediaButtonAction.PLAY -> playCurrent()
             LogicMediaButtonAction.PAUSE -> pauseCurrent()
             LogicMediaButtonAction.IGNORE -> Unit
@@ -311,15 +311,24 @@ class MediaSourceCoordinator(
      */
     private fun resolveExplicitPlaybackSource(): MediaSourceType {
         val logic = logicRepository.state.value
-        if (logic.thirdSourceId == 13 ||
-            systemStateRepository.state.value.btCallPhase == BtCallPhase.OUTGOING_OR_ACTIVE
-        ) return MediaSourceType.BT_CALL
+        return resolveLogicMediaButtonSource(
+            logicSourceId = logic.sourceId,
+            thirdSourceId = logic.thirdSourceId,
+            callPhase = systemStateRepository.state.value.btCallPhase,
+            fallbackSource = _mediaState.value.activeSource
+        )
+    }
 
-        val logicSource = MediaSourceType.fromLogicId(logic.sourceId)
-        return if (logicSource != MediaSourceType.NONE && logicSource != MediaSourceType.UNKNOWN) {
-            logicSource
-        } else {
-            _mediaState.value.activeSource
+    private fun toggleCurrentForLogicEvent() {
+        when (resolveExplicitPlaybackSource()) {
+            MediaSourceType.USB_MUSIC -> usbMediaRepository.playPause()
+            MediaSourceType.RADIO -> radioRepository.togglePlayPause(!radioRepository.state.value.isPlaying)
+            MediaSourceType.BLUETOOTH_MUSIC -> bluetoothRepository.playPause()
+            MediaSourceType.PHONE_LINK,
+            MediaSourceType.THIRD_PARTY,
+            MediaSourceType.VIDEO -> bluetoothRepository.dispatchNonBluetoothMediaButton(KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE)
+            // Do not issue a generic media key during calls, AUX, voice or an unresolved idle route.
+            else -> Unit
         }
     }
 

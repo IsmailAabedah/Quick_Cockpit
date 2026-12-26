@@ -1,6 +1,8 @@
 package com.example.media
 
 import android.view.KeyEvent
+import com.example.model.BtCallPhase
+import com.example.model.MediaSourceType
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
@@ -24,5 +26,31 @@ class LogicMediaButtonPolicyTest {
         assertEquals(LogicMediaButtonAction.IGNORE, resolveLogicMediaButtonAction(89))
         assertEquals(LogicMediaButtonAction.IGNORE, resolveLogicMediaButtonAction(90))
         assertEquals(LogicMediaButtonAction.IGNORE, resolveLogicMediaButtonAction(999))
+    }
+
+    @Test fun authoritativeLogicSourceWinsOverAStaleCombinedMediaSource() {
+        assertEquals(
+            MediaSourceType.USB_MUSIC,
+            resolveLogicMediaButtonSource(1, 4096, BtCallPhase.IDLE, MediaSourceType.RADIO)
+        )
+        assertEquals(
+            MediaSourceType.BLUETOOTH_MUSIC,
+            resolveLogicMediaButtonSource(4099, 4096, BtCallPhase.IDLE, MediaSourceType.RADIO)
+        )
+    }
+
+    @Test fun activeCallsBlockPlaybackAndUnknownLogicFallsBackSafely() {
+        assertEquals(
+            MediaSourceType.BT_CALL,
+            resolveLogicMediaButtonSource(1, 13, BtCallPhase.IDLE, MediaSourceType.USB_MUSIC)
+        )
+        assertEquals(
+            MediaSourceType.BT_CALL,
+            resolveLogicMediaButtonSource(3, 4096, BtCallPhase.OUTGOING_OR_ACTIVE, MediaSourceType.RADIO)
+        )
+        assertEquals(
+            MediaSourceType.RADIO,
+            resolveLogicMediaButtonSource(4096, 4096, BtCallPhase.IDLE, MediaSourceType.RADIO)
+        )
     }
 }

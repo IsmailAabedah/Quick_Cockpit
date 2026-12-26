@@ -970,7 +970,10 @@ class BluetoothRepository(
 
     /** Dispatch an explicit media key to a non-Bluetooth owner without an A2DP handshake. */
     fun dispatchNonBluetoothMediaButton(keyCode: Int): Boolean {
-        if (keyCode != KeyEvent.KEYCODE_MEDIA_PLAY && keyCode != KeyEvent.KEYCODE_MEDIA_PAUSE) return false
+        if (keyCode != KeyEvent.KEYCODE_MEDIA_PLAY &&
+            keyCode != KeyEvent.KEYCODE_MEDIA_PAUSE &&
+            keyCode != KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE
+        ) return false
         scope.launch(ioDispatcher) {
             try {
                 nonBluetoothMediaKeyMutex.withLock {

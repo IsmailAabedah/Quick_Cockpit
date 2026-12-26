@@ -25,7 +25,9 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 
 /**
  * Coordinates actual active audio source from Logic, MCU cross-check, USB, Bluetooth, and Radio
@@ -78,8 +80,10 @@ class MediaSourceCoordinator(
                 }
             ) { logic, mcuSrc, broker, usb, (bt, rad, opt) ->
                 if (lastObservedLogicSourceId != null && lastObservedLogicSourceId != logic.sourceId && opt != null) {
-                    val expected = sourceTypeMatchesLogic(opt.first, logic.sourceId)
-                    if (expected) {
+                    val observedSource = MediaSourceType.fromLogicId(logic.sourceId)
+                    val changedToConcreteSource = observedSource != MediaSourceType.NONE &&
+                        observedSource != MediaSourceType.UNKNOWN
+                    if (changedToConcreteSource) {
                         _optimisticSource.value = null
                     }
                 }
@@ -303,24 +307,52 @@ class MediaSourceCoordinator(
     }
 
     /**
-     * Route steering-wheel NEXT/PREVIOUS from the coordinator's currently resolved source.
+     * Route steering-wheel NEXT/PREVIOUS using the source known at callback time.
      *
-     * LogicRepository reads the vendor callback's "extra" string into event.sourceId, but
-     * that field's meaning for onMediaButtonPressed has not been verified on the target unit.
-     * It must not be used as an ownership gate that can silently discard every Radio key.
-     *
-     * The resolved MediaState is the same source decision already used by nextCurrent/prevCurrent.
-     * Only Radio changes behavior here: use saved presets. Every non-radio source retains the
-     * exact generic nextCurrent/prevCurrent transport route used before the Radio change.
+     * LogicRepository updates its StateFlow synchronously inside the vendor callback; MediaState
+     * is combine-derived and may briefly lag. Do not use event.sourceId because it is copied from
+     * the vendor "extra" field whose source-ID meaning is unverified. Only Radio receives the
+     * saved-preset behavior; non-radio sources keep the original generic transport calls.
      */
     private fun stepFromSteeringWheel(forward: Boolean) {
-        if (RadioPresetNavigationPolicy.usesSavedPresets(_mediaState.value.activeSource)) {
+        val logic = logicRepository.state.value
+        val optimistic = _optimisticSource.value
+        val callActive = logic.thirdSourceId == 13 ||
+            systemStateRepository.state.value.btCallPhase == BtCallPhase.OUTGOING_OR_ACTIVE
+        val useRadioPresets = RadioPresetNavigationPolicy.shouldUseRadioPresetsForSteering(
+            logicSourceId = logic.sourceId,
+            previousLogicSourceId = lastObservedLogicSourceId,
+            resolvedSource = _mediaState.value.activeSource,
+            radioIsActive = radioRepository.state.value.isActive,
+            optimisticSource = optimistic?.first,
+            optimisticSourceAtMs = optimistic?.second,
+            nowMs = System.currentTimeMillis(),
+            callActive = callActive
+        )
+
+        if (useRadioPresets) {
             radioRepository.stepToSavedPreset(forward)
-        } else if (forward) {
-            nextCurrent()
-        } else {
-            prevCurrent()
+            return
         }
+
+        val resolvedSource = _mediaState.value.activeSource
+        if (RadioPresetNavigationPolicy.shouldWaitForGenericSourceResolution(resolvedSource, useRadioPresets)) {
+            // Logic can report the new non-radio source before the combine-derived MediaState
+            // catches up. Calling nextCurrent()/prevCurrent() against that stale Radio snapshot
+            // would accidentally seek the tuner. Wait for the original generic owner to resolve;
+            // if it does not within the short transition window, drop this one stale event safely.
+            scope.launch(ioDispatcher) {
+                val sourceResolved = withTimeoutOrNull(500L) {
+                    mediaState.first { it.activeSource != MediaSourceType.RADIO }
+                } != null
+                if (!sourceResolved) return@launch
+                if (forward) nextCurrent() else prevCurrent()
+            }
+            return
+        }
+
+        // Preserve the existing non-radio transport route byte-for-byte.
+        if (forward) nextCurrent() else prevCurrent()
     }
 
     fun selectSource(
@@ -525,16 +557,6 @@ class MediaSourceCoordinator(
         MediaSourceType.AUX -> 11
         MediaSourceType.PHONE_LINK -> 12
         else -> null
-    }
-
-    private fun sourceTypeMatchesLogic(source: MediaSourceType, logicId: Int): Boolean = when (source) {
-        MediaSourceType.RADIO -> logicId == 0
-        MediaSourceType.USB_MUSIC -> logicId == 1
-        MediaSourceType.VIDEO -> logicId == 2
-        MediaSourceType.BLUETOOTH_MUSIC -> logicId == 3
-        MediaSourceType.AUX -> logicId == 11
-        MediaSourceType.PHONE_LINK -> logicId == 12
-        else -> false
     }
 
     private fun resolveActiveSource(

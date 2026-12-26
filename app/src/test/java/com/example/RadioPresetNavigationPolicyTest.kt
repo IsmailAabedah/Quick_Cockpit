@@ -46,6 +46,133 @@ class RadioPresetNavigationPolicyTest {
     }
 
     @Test
+    fun steeringRoutingUsesLiveLogicWhenCombinedMediaStateLags() {
+        assertTrue(
+            RadioPresetNavigationPolicy.shouldUseRadioPresetsForSteering(
+                logicSourceId = MediaSourceType.RADIO.logicSourceId,
+                previousLogicSourceId = MediaSourceType.USB_MUSIC.logicSourceId,
+                resolvedSource = MediaSourceType.USB_MUSIC,
+                radioIsActive = false,
+                optimisticSource = null,
+                optimisticSourceAtMs = null,
+                nowMs = 10_000L,
+                callActive = false
+            )
+        )
+        assertFalse(
+            RadioPresetNavigationPolicy.shouldUseRadioPresetsForSteering(
+                logicSourceId = MediaSourceType.USB_MUSIC.logicSourceId,
+                previousLogicSourceId = MediaSourceType.RADIO.logicSourceId,
+                resolvedSource = MediaSourceType.RADIO,
+                radioIsActive = true,
+                optimisticSource = null,
+                optimisticSourceAtMs = null,
+                nowMs = 10_000L,
+                callActive = false
+            )
+        )
+    }
+
+    @Test
+    fun recentOptimisticSelectionWinsUntilLogicConfirmsTheNewSource() {
+        // While Logic is still on the source from which the user initiated the switch,
+        // the fresh explicit Radio transition remains authoritative.
+        assertTrue(
+            RadioPresetNavigationPolicy.shouldUseRadioPresetsForSteering(
+                logicSourceId = MediaSourceType.USB_MUSIC.logicSourceId,
+                previousLogicSourceId = MediaSourceType.USB_MUSIC.logicSourceId,
+                resolvedSource = MediaSourceType.USB_MUSIC,
+                radioIsActive = false,
+                optimisticSource = MediaSourceType.RADIO,
+                optimisticSourceAtMs = 9_000L,
+                nowMs = 10_000L,
+                callActive = false
+            )
+        )
+        // Once a later concrete Logic callback establishes another source, stale optimism loses.
+        assertFalse(
+            RadioPresetNavigationPolicy.shouldUseRadioPresetsForSteering(
+                logicSourceId = MediaSourceType.USB_MUSIC.logicSourceId,
+                previousLogicSourceId = MediaSourceType.RADIO.logicSourceId,
+                resolvedSource = MediaSourceType.RADIO,
+                radioIsActive = true,
+                optimisticSource = MediaSourceType.RADIO,
+                optimisticSourceAtMs = 9_000L,
+                nowMs = 10_000L,
+                callActive = false
+            )
+        )
+        // A later concrete Radio source is trusted over an older USB selection request.
+        assertTrue(
+            RadioPresetNavigationPolicy.shouldUseRadioPresetsForSteering(
+                logicSourceId = MediaSourceType.RADIO.logicSourceId,
+                previousLogicSourceId = MediaSourceType.USB_MUSIC.logicSourceId,
+                resolvedSource = MediaSourceType.RADIO,
+                radioIsActive = true,
+                optimisticSource = MediaSourceType.USB_MUSIC,
+                optimisticSourceAtMs = 9_000L,
+                nowMs = 10_000L,
+                callActive = false
+            )
+        )
+        assertFalse(
+            RadioPresetNavigationPolicy.shouldUseRadioPresetsForSteering(
+                logicSourceId = MediaSourceType.USB_MUSIC.logicSourceId,
+                previousLogicSourceId = MediaSourceType.USB_MUSIC.logicSourceId,
+                resolvedSource = MediaSourceType.RADIO,
+                radioIsActive = true,
+                optimisticSource = MediaSourceType.RADIO,
+                optimisticSourceAtMs = 6_000L,
+                nowMs = 10_000L,
+                callActive = false
+            )
+        )
+    }
+    @Test
+    fun unknownLogicSourceUsesRadioFallbackOnlyWhileTunerIsActive() {
+        assertTrue(
+            RadioPresetNavigationPolicy.shouldUseRadioPresetsForSteering(
+                logicSourceId = MediaSourceType.NONE.logicSourceId,
+                previousLogicSourceId = null,
+                resolvedSource = MediaSourceType.RADIO,
+                radioIsActive = true,
+                optimisticSource = null,
+                optimisticSourceAtMs = null,
+                nowMs = 10_000L,
+                callActive = false
+            )
+        )
+        assertFalse(
+            RadioPresetNavigationPolicy.shouldUseRadioPresetsForSteering(
+                logicSourceId = MediaSourceType.NONE.logicSourceId,
+                previousLogicSourceId = null,
+                resolvedSource = MediaSourceType.RADIO,
+                radioIsActive = false,
+                optimisticSource = null,
+                optimisticSourceAtMs = null,
+                nowMs = 10_000L,
+                callActive = false
+            )
+        )
+    }
+
+    @Test
+    fun callOwnershipPreventsRadioSteeringInterception() {
+        assertFalse(
+            RadioPresetNavigationPolicy.shouldUseRadioPresetsForSteering(
+                logicSourceId = MediaSourceType.RADIO.logicSourceId,
+                previousLogicSourceId = MediaSourceType.USB_MUSIC.logicSourceId,
+                resolvedSource = MediaSourceType.RADIO,
+                radioIsActive = true,
+                optimisticSource = MediaSourceType.RADIO,
+                optimisticSourceAtMs = 9_900L,
+                nowMs = 10_000L,
+                callActive = true
+            )
+        )
+    }
+
+    @Test
     fun onlyResolvedRadioUsesSavedPresetNavigationForSteeringWheelKeys() {
         assertTrue(RadioPresetNavigationPolicy.usesSavedPresets(MediaSourceType.RADIO))
         listOf(
@@ -79,6 +206,58 @@ class RadioPresetNavigationPolicyTest {
                 currentFrequency = 9800,
                 forward = true
             )
+        )
+    }
+
+    @Test
+    fun staleRadioMediaStateDefersGenericNonRadioDispatch() {
+        assertTrue(
+            RadioPresetNavigationPolicy.shouldWaitForGenericSourceResolution(
+                resolvedSource = MediaSourceType.RADIO,
+                useRadioPresets = false
+            )
+        )
+        assertFalse(
+            RadioPresetNavigationPolicy.shouldWaitForGenericSourceResolution(
+                resolvedSource = MediaSourceType.RADIO,
+                useRadioPresets = true
+            )
+        )
+        assertFalse(
+            RadioPresetNavigationPolicy.shouldWaitForGenericSourceResolution(
+                resolvedSource = MediaSourceType.USB_MUSIC,
+                useRadioPresets = false
+            )
+        )
+    }
+
+    @Test
+    fun singleCurrentPresetHasNoDifferentPresetTargetAndInvalidFrequenciesAreIgnored() {
+        val onlyCurrent = RadioFavoriteEntity(
+            band = RadioRepository.BAND_FM,
+            frequencyRaw = 9800,
+            label = "FM 98.0"
+        )
+        assertNull(
+            RadioPresetNavigationPolicy.nextStation(
+                favorites = listOf(onlyCurrent),
+                band = RadioRepository.BAND_FM,
+                currentFrequency = 9800,
+                forward = true
+            )
+        )
+        assertEquals(
+            9050,
+            RadioPresetNavigationPolicy.nextStation(
+                favorites = listOf(
+                    onlyCurrent,
+                    RadioFavoriteEntity(RadioRepository.BAND_FM, 9050, "FM 90.5"),
+                    RadioFavoriteEntity(RadioRepository.BAND_FM, 12000, "Invalid FM")
+                ),
+                band = RadioRepository.BAND_FM,
+                currentFrequency = 9800,
+                forward = false
+            )?.frequencyRaw
         )
     }
 

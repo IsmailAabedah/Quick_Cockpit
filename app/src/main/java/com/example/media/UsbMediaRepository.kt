@@ -379,6 +379,8 @@ class UsbMediaRepository(
         // Refresh before doing anything that changes the active source. A rejected tap must not
         // pause another source, switch Logic to USB, or send speculative NEXT/PREV transactions.
         refreshMountAndLibraryLocked()
+        // Read the factory's latest metadata before resolving the active disk and current index.
+        queryCurrentSnapshotLocked(b)
         val snapshot = _state.value
         val activeMount = snapshot.activeQueueMountPath ?: run {
             diagnostics.log("UsbMediaRepository", "WARN", "Track selection rejected: active factory USB disk is unresolved")

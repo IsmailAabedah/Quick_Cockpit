@@ -265,7 +265,7 @@ class BluetoothRepository(
                     if (playing != null) {
                         applyVendorPlaybackState(playing)
                     } else {
-                        markPlaybackUnknownUnlessMediaSessionIsFresh()
+                        markPlaybackUnknownUnlessAuthoritativeIsFresh()
                     }
                 }
                 "com.android.music.metachanged",
@@ -294,7 +294,7 @@ class BluetoothRepository(
                             "INFO",
                             "Vendor playstatechanged had no Boolean playback extra; keys=" + keys
                         )
-                        markPlaybackUnknownUnlessMediaSessionIsFresh()
+                        markPlaybackUnknownUnlessAuthoritativeIsFresh()
                     }
                 }
                 "com.android.music.playbackcomplete" -> {
@@ -365,10 +365,10 @@ class BluetoothRepository(
         diagnostics.updateAdapter(
             id = "bluetooth_media",
             name = "Bluetooth Media & EasyConnected",
-            activeRoute = "Read-only factory MediaSession + existing vendor playback broadcasts + guarded AudioManager fallback; allow-listed /dev/goc_serial AT# controls",
+            activeRoute = "Allow-listed /dev/goc_serial AT# music commands + existing A2DP source selection",
             confidence = CapabilityConfidence.FIELD_CONFIRMED,
             health = AdapterHealth.ACTIVE,
-            details = "Playback observation sends no transport commands. Serial protocol remains one write per command, no reads or termios changes, and no VC/VD calls."
+            details = "Factory playback observation is read-only and depends on the OEM MediaSession/verified broadcasts being exposed. Serial commands remain one write per command, no reads or termios changes, and no VC/VD calls."
         )
     }
 
@@ -476,6 +476,7 @@ class BluetoothRepository(
         }
         detachActiveBtController()
         mediaSessionManager = null
+        clearMediaSessionObservationIfOwned()
     }
 
     @SuppressLint("MissingPermission")
@@ -583,7 +584,6 @@ class BluetoothRepository(
     }
 
     private fun applyVendorPlaybackState(playing: Boolean) {
-        if (hasFreshMediaSessionObservation()) return
         applyPlaybackObservation(
             playing = playing,
             source = BluetoothPlaybackStatePolicy.SignalSource.VENDOR_BROADCAST,
@@ -591,14 +591,15 @@ class BluetoothRepository(
         )
     }
 
-    private fun hasFreshMediaSessionObservation(): Boolean =
-        activeBtController != null &&
-            playbackSignalSource == BluetoothPlaybackStatePolicy.SignalSource.MEDIA_SESSION &&
+    private fun hasFreshAuthoritativeObservation(): Boolean =
+        (playbackSignalSource == BluetoothPlaybackStatePolicy.SignalSource.MEDIA_SESSION ||
+            playbackSignalSource == BluetoothPlaybackStatePolicy.SignalSource.VENDOR_BROADCAST) &&
+            playbackSignalAtElapsedMs > 0L &&
             SystemClock.elapsedRealtime() - playbackSignalAtElapsedMs <
                 BluetoothPlaybackStatePolicy.AUTHORITATIVE_SIGNAL_GRACE_MS
 
-    private fun markPlaybackUnknownUnlessMediaSessionIsFresh() {
-        if (hasFreshMediaSessionObservation()) return
+    private fun markPlaybackUnknownUnlessAuthoritativeIsFresh() {
+        if (hasFreshAuthoritativeObservation()) return
         playbackSignalSource = BluetoothPlaybackStatePolicy.SignalSource.UNKNOWN
         playbackSignalAtElapsedMs = 0L
         audioFallbackProgress = BluetoothPlaybackStatePolicy.SampleProgress()

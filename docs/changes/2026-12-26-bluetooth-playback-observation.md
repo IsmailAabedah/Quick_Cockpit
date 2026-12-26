@@ -30,7 +30,7 @@
   - `docs/WORKING_RULES.md`, `docs/PROJECT_MAP.md`, `docs/LESSONS_LEARNED.md`.
 - Repository registers a read-only active-session listener using the existing Notification Listener component, filters the exact factory package, observes playback/metadata callbacks, and tears down on session/service/repository lifecycle changes.
 - Vendor playback parsing preserves explicit Boolean false and does not treat missing/malformed state as the old state.
-- A 750ms polling fallback requires three agreeing samples, only on Logic BT source 3/4099 while connected and outside an active BT call. It cannot supersede a fresh explicit observation for 4.5 seconds and is marked `playbackStateAssumed`.
+- A 750ms polling fallback requires three agreeing samples, only on Logic BT source 3/4099 while connected and outside an active BT call. It cannot supersede the most recent explicit MediaSession/vendor observation until it is 4.5 seconds old and is marked `playbackStateAssumed`.
 - Existing BT transport command allowlist, `/dev/goc_serial`, serial pacing/debounce, phone commands, call flow, A2DP acquire path, USB/Radio, CAN and vehicle paths are unchanged.
 
 ## Invariants checked

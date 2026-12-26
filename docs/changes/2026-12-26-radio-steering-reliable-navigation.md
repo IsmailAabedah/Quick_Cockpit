@@ -43,27 +43,28 @@
 - [x] A steering press does not overlap an already-running tuner seek or APS operation.
 - [x] A missing favorite database does not fall through to an arbitrary RF seek.
 - [x] No CAN, vehicle telemetry, call handling, audio-volume, UI layout, resource or dependency changes.
-- [ ] Full unit/Robolectric suite, Android Lint and APK validation — pending exact-head Build Android APK CI.
+- [x] Full unit/Robolectric suite, Android Lint and APK validation — passed on the exact PR head in Build Android APK run #51986470119.
 - [ ] Physical head-unit steering and tuner behavior — not performed; this requires device verification after installing the validated APK.
 
 ## Validation
 
 | Check | Result |
 |---|---|
-| Focused radio policy/repository regression tests | Added; pending exact-head CI |
-| Full `:app:testDebugUnitTest` | Pending |
-| Android Lint | Pending |
-| Debug APK build and verification | Pending |
-| Final exact-head workflow | Pending |
-| Physical ZhongHong radio / steering-wheel behavior | Not performed |
+| Focused radio policy/repository regression tests | Added and passed in the exact-head CI run |
+| Full `:app:testDebugUnitTest` | Passed |
+| Android Lint | Passed |
+| Debug APK build and verification | Passed |
+| Final exact-head workflow | Passed — [run #51986470119](https://github.com/IsmailAabedah/Quick_Cockpit/actions/runs/51986470119), head `dbf82eaf4464e11147dbe32c237ca16095c2d01d` |
+| Physical ZhongHong radio / steering-wheel behavior | Not performed; still requires installation and on-device verification |
 
 ## Delivery
 
 - Branch: `fix/radio-steering-reliable-navigation-20261226`
-- Pull request: pending creation.
-- Validated head SHA: pending.
-- Merge commit SHA: pending; no merge performed.
-- Final `main` SHA: not changed by this task yet.
+- Pull request: [#245 — Fix reliable steering-wheel Radio NEXT/PREVIOUS navigation](https://github.com/IsmailAabedah/Quick_Cockpit/pull/245) — merged.
+- Validated PR head SHA: `dbf82eaf4464e11147dbe32c237ca16095c2d01d`.
+- Exact-head Build Android APK workflow: [run #51986470119](https://github.com/IsmailAabedah/Quick_Cockpit/actions/runs/51986470119) — completed successfully.
+- Squash merge commit SHA: `45f3b8948c3350841f523c2273db152fcdafb3e2`.
+- Final `main` SHA after merge: `45f3b8948c3350841f523c2273db152fcdafb3e2`.
 
 ## Remaining limitations
 

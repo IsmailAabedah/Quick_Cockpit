@@ -977,24 +977,26 @@ class VehicleLogicAndMcuTest {
     }
 
     @Test
-    fun `UsbMediaRepository steps directly to tapped track and MediaSourceCoordinator preserves source and resumes dropped USB`() = runBlocking {
+    fun `UsbMediaRepository rejects unknown-mode track selection without side effects and preserves source recovery`() = runBlocking {
+        val storageParent = java.nio.file.Files.createTempDirectory("quick-cockpit-usb").toFile()
+        val usbRoot = java.io.File(storageParent, "udisk2").apply { check(mkdirs()) }
         val ctx = ApplicationProvider.getApplicationContext<Context>()
         val diag = DiagnosticCenter()
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
         val logic = LogicRepository(diag, scope, Dispatchers.Unconfined)
         val mcu = McuRepository(diag, scope, Dispatchers.Unconfined)
         val sys = SystemStateRepository(ctx, diag, scope)
-        val usb = UsbMediaRepository(ctx, diag, scope, Dispatchers.Unconfined)
+        val usb = UsbMediaRepository(ctx, diag, scope, Dispatchers.Unconfined, listOf(usbRoot.absolutePath))
         val bt = BluetoothRepository(ctx, logic, diag, scope, Dispatchers.Unconfined)
         val radio = RadioRepository(mcu, logic, diag, scope)
         val coordinator = MediaSourceCoordinator(logic, mcu, sys, usb, bt, radio, scope, ctx, Dispatchers.Unconfined)
 
         val tracks = listOf(
-            UsbTrackItem(1L, "/udisk1/01.mp3", "01.mp3", "/udisk1", "Track Zero", "Artist A", "Album"),
-            UsbTrackItem(2L, "/udisk1/02.mp3", "02.mp3", "/udisk1", "Track One", "Artist A", "Album"),
-            UsbTrackItem(3L, "/udisk1/03.mp3", "03.mp3", "/udisk1", "Track Two", "Artist B", "Album"),
-            UsbTrackItem(4L, "/udisk1/04.mp3", "04.mp3", "/udisk1", "Track Three", "Artist C", "Album"),
-            UsbTrackItem(5L, "/udisk1/05.mp3", "05.mp3", "/udisk1", "Track Four", "Artist D", "Album")
+            UsbTrackItem(1L, "${usbRoot.absolutePath}/01.mp3", "01.mp3", usbRoot.absolutePath, "Track Zero", "Artist A", "Album"),
+            UsbTrackItem(2L, "${usbRoot.absolutePath}/02.mp3", "02.mp3", usbRoot.absolutePath, "Track One", "Artist A", "Album"),
+            UsbTrackItem(3L, "${usbRoot.absolutePath}/03.mp3", "03.mp3", usbRoot.absolutePath, "Track Two", "Artist B", "Album"),
+            UsbTrackItem(4L, "${usbRoot.absolutePath}/04.mp3", "04.mp3", usbRoot.absolutePath, "Track Three", "Artist C", "Album"),
+            UsbTrackItem(5L, "${usbRoot.absolutePath}/05.mp3", "05.mp3", usbRoot.absolutePath, "Track Four", "Artist D", "Album")
         )
         var currentIndex = 0
         var playing = true
@@ -1099,14 +1101,18 @@ class VehicleLogicAndMcuTest {
         logic.handleEvent("onSourceChanged", "1", "4096")
         kotlinx.coroutines.delay(50L)
 
-        // Tap track index 4 from index 0 -> shortest wrap-around path is 1x TX_PREV!
+        assertEquals(usbRoot.absolutePath, usb.state.value.activeQueueMountPath)
+
+        // The single-drive queue and target metadata are valid, but the factory mode is private
+        // and may be RANDOM. Reject before SET_SOURCE or speculative NEXT/PREV commands.
         txLog.clear()
         coordinator.selectUsbTrack(tracks[4])
         kotlinx.coroutines.delay(350L)
-        assertEquals(4, currentIndex)
-        assertEquals("Track Four", usb.state.value.title)
-        assertTrue(txLog.contains(UsbMediaRepository.TX_PREV))
+        assertEquals(0, currentIndex)
+        assertEquals("Track Zero", usb.state.value.title)
+        assertFalse(txLog.contains(UsbMediaRepository.TX_SET_MUSIC_SOURCE))
         assertFalse(txLog.contains(UsbMediaRepository.TX_NEXT))
+        assertFalse(txLog.contains(UsbMediaRepository.TX_PREV))
 
         // Leaving to external app and returning: Logic temporarily reports 4096 (NONE) & yzmusic pauses USB
         coordinator.onLauncherPaused()
@@ -1164,6 +1170,7 @@ class VehicleLogicAndMcuTest {
 
         coordinator.stop()
         FakeZhonghongMediaProvider.tracks = emptyList()
+        storageParent.deleteRecursively()
         Shadows.shadowOf(Looper.getMainLooper()).idle()
         scope.cancel()
     }

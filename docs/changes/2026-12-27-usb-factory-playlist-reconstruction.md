@@ -38,12 +38,15 @@
 
 - Added/updated UsbTrackNavigationPolicyTest for the factory comparator, stable ties, selected-disk filtering, udisk2, UUID conflicts, multi-disk ambiguity and play-mode planning.
 - Updated coordinator source switching so a rejected preflight does not pause/switch another source.
-- Full Android gate: pending on this PR's exact head.
+- Replaced the obsolete navigation integration assertion with a real temporary udisk2 mount fixture. The test proves the single-disk queue and target identity resolve, then asserts UNKNOWN mode sends no SET_SOURCE/NEXT/PREV and leaves the current track untouched; resume recovery and explicit-pause guards remain covered.
+- Added localized USB browser feedback for taps on a different track. The current row remains actionable; other rows explain that the factory service does not expose play mode and advise using the transport controls. A repository-level fail-closed guard remains in place for non-UI callers.
+- Previous full Android gate on f193fa207a70c678e23ecb2fffa1f93eab385d02 completed with 639 tests and one obsolete USB integration expectation failing; Lint/APK were skipped after that failure. The fixture and behavior assertions are corrected in the next commit; one full final gate on the updated exact head remains pending.
 - Physical Android 7.1.2 head unit test: not performed.
 
 ## Delivery
 
 - Branch: fix/usb-factory-playlist-udisk2-20261227
 - Base SHA: fbe7f84822eeca4b0b3b1e93bd0b1d97c62ee379
-- PR: pending creation.
-- Exact PR head and CI result: pending.
+- PR: #250 (open; not merged).
+- Prior exact head: f193fa207a70c678e23ecb2fffa1f93eab385d02.
+- Next exact head and its final CI result: pending.

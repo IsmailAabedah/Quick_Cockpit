@@ -977,3 +977,12 @@ Compose text-field values and the `EditableText` semantics property expose the l
 - PlayListHelper chooses a fresh random row for every manual NEXT/PREV in RANDOM. Manual NEXT/PREV is cyclic for LOOP, SINGLE and ORDER. Therefore the absence of a mode observation means a different-file selection cannot be safely planned, even when the provider queue order is reproduced.
 - Perform all disk, target-identity, current-track and mode preflight checks before switching Logic/USB source or silencing another audio player. A rejected tap must be side-effect free. Keep ordinary one-step NEXT/PREV commands functional.
 - Regression tests must cover udisk2, multi-volume ambiguity, per-file UUID mismatches, factory comparator semantics, stable tie order, and fail-closed selection with RANDOM/UNKNOWN.
+
+
+## 2026-12-27 — Verify USB safe-selection preflight on the observed udisk2 mount
+
+- Do not keep USB integration fixtures on synthetic mount roots such as /udisk1 when production recognizes /storage/udisk2 and /storage/udisk1. Such tests can fail at disk resolution before reaching the play-mode guard.
+- UsbMediaRepository accepts a mount-root list as a test seam only; the production default remains /storage/udisk2 first and /storage/udisk1 second. Use a temporary directory named udisk2 and place provider rows beneath it to exercise the same mounted-root and queue path.
+- A valid single-disk queue plus a uniquely identified different target must still produce no TX_SET_MUSIC_SOURCE, TX_NEXT or TX_PREV when factory play mode is UNKNOWN. The current track must remain unchanged; preserve the independent resume-recovery and explicit-pause assertions.
+- A different-track tap must not fail silently in the USB browser. Show a localized explanation that factory direct selection is unavailable because the exported player does not expose its play mode; continue to dispatch the current-track row so the player can be reactivated or resumed.
+- Keep the repository preflight as a second safety boundary for non-UI callers; the UI guard is not a replacement for disk, identity and current-metadata validation.

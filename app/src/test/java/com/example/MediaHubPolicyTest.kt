@@ -9,8 +9,10 @@ import com.example.model.SignalValue
 import com.example.model.VehicleState
 import com.example.model.UsbTrackItem
 import com.example.ui.screens.canOpenMediaVideo
+import com.example.ui.screens.UsbTrackTapAction
 import com.example.ui.screens.buildUsbFolderOptions
 import com.example.ui.screens.filterUsbTracksByFolder
+import com.example.ui.screens.resolveUsbTrackTapAction
 import com.example.media.resolveUsbTrackFolderPath
 import com.example.ui.screens.resolveMediaHubEntrySource
 import org.junit.Assert.assertEquals
@@ -141,6 +143,18 @@ class MediaHubPolicyTest {
             isInReverse = true
         )
         assertFalse(canOpenMediaVideo(reverse))
+    }
+
+    @Test
+    fun usbTrackTapOnlyDispatchesTheAlreadyPlayingTrackWhenFactoryModeIsUnknown() {
+        assertEquals(
+            UsbTrackTapAction.ACTIVATE_CURRENT,
+            resolveUsbTrackTapAction(isCurrentTrack = true)
+        )
+        assertEquals(
+            UsbTrackTapAction.DIRECT_SELECTION_UNAVAILABLE,
+            resolveUsbTrackTapAction(isCurrentTrack = false)
+        )
     }
 
     @Test

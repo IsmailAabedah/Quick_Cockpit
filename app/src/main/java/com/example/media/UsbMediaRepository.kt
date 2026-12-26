@@ -41,7 +41,8 @@ class UsbMediaRepository(
     private val context: Context,
     private val diagnostics: DiagnosticCenter,
     private val scope: CoroutineScope,
-    private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO
+    private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
+    private val usbMountRoots: List<String> = USB_MOUNT_ROOTS
 ) {
     companion object {
         const val SERVICE_PKG = "com.zhonghong.yzmusic"
@@ -567,7 +568,11 @@ class UsbMediaRepository(
         }
     }
 
-    private fun queryMountedUsbPaths(): List<String> = USB_MOUNT_ROOTS.filter { path ->
+    private fun queryMountedUsbPaths(): List<String> = usbMountRoots
+        .map(::normalizeUsbTrackPath)
+        .filter(String::isNotBlank)
+        .distinct()
+        .filter { path ->
         val directory = File(path)
         if (!directory.isDirectory || !directory.canRead()) {
             false

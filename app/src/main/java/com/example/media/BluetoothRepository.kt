@@ -161,23 +161,7 @@ class BluetoothRepository(
             mainHandler.post { refreshActiveBtController(controllers) }
         }
 
-    private val mediaControllerCallback = object : MediaController.Callback() {
-        override fun onPlaybackStateChanged(state: PlaybackState?) {
-            handleMediaSessionPlaybackState(state)
-        }
-
-        override fun onMetadataChanged(metadata: MediaMetadata?) {
-            applyMediaSessionMetadata(metadata)
-        }
-
-        override fun onSessionDestroyed() {
-            mainHandler.post {
-                detachActiveBtController()
-                clearMediaSessionObservationIfOwned()
-                refreshActiveBtController()
-            }
-        }
-    }
+    private var activeBtControllerCallback: MediaController.Callback? = null
 
     private val notificationListenerConnectionObserver: (Boolean) -> Unit = { connected ->
         mainHandler.post {
@@ -506,8 +490,8 @@ class BluetoothRepository(
         val current = activeBtController
         if (current == null && controller == null) return
         if (current != null && controller != null && current.sessionToken == controller.sessionToken) {
-            applyMediaSessionMetadata(controller.metadata)
-            handleMediaSessionPlaybackState(controller.playbackState)
+            // Playback and metadata callbacks are already attached; do not re-apply a stale
+            // snapshot merely because the active-session list changed for another package.
             return
         }
         detachActiveBtController()
@@ -517,7 +501,9 @@ class BluetoothRepository(
             return
         }
         try {
-            controller.registerCallback(mediaControllerCallback, mainHandler)
+            val callback = createMediaControllerCallback(controller)
+            activeBtControllerCallback = callback
+            controller.registerCallback(callback, mainHandler)
             applyMediaSessionMetadata(controller.metadata)
             handleMediaSessionPlaybackState(controller.playbackState)
             diagnostics.log(
@@ -527,6 +513,7 @@ class BluetoothRepository(
             )
         } catch (failure: Throwable) {
             activeBtController = null
+            activeBtControllerCallback = null
             clearMediaSessionObservationIfOwned()
             diagnostics.log(
                 "BluetoothRepository",
@@ -537,10 +524,41 @@ class BluetoothRepository(
         }
     }
 
+    private fun createMediaControllerCallback(controller: MediaController): MediaController.Callback {
+        val expectedToken = controller.sessionToken
+        return object : MediaController.Callback() {
+            override fun onPlaybackStateChanged(state: PlaybackState?) {
+                if (activeBtController?.sessionToken == expectedToken) {
+                    handleMediaSessionPlaybackState(state)
+                }
+            }
+
+            override fun onMetadataChanged(metadata: MediaMetadata?) {
+                if (activeBtController?.sessionToken == expectedToken) {
+                    applyMediaSessionMetadata(metadata)
+                }
+            }
+
+            override fun onSessionDestroyed() {
+                mainHandler.post {
+                    if (activeBtController?.sessionToken == expectedToken) {
+                        detachActiveBtController()
+                        clearMediaSessionObservationIfOwned()
+                        refreshActiveBtController()
+                    }
+                }
+            }
+        }
+    }
+
     private fun detachActiveBtController() {
-        val controller = activeBtController ?: return
-        runCatching { controller.unregisterCallback(mediaControllerCallback) }
+        val controller = activeBtController
+        val callback = activeBtControllerCallback
+        if (controller != null && callback != null) {
+            runCatching { controller.unregisterCallback(callback) }
+        }
         activeBtController = null
+        activeBtControllerCallback = null
     }
 
     private fun applyMediaSessionMetadata(metadata: MediaMetadata?) {

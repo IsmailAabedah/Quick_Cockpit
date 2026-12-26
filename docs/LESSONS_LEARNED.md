@@ -1,5 +1,13 @@
 # Lessons Learned
 
+## 2026-12-26 — Keep Accessibility window events out of foreground ownership
+
+- An Accessibility `TYPE_WINDOW_STATE_CHANGED` event identifies the package/class of a topmost window; it does not prove that the launcher's Activity has stopped. IMEs and transient OEM/factory windows can emit delayed events after the Activity has resumed. Never let package identity alone start the floating-return background debounce.
+- Keep two independent responsibilities: `MainActivity` lifecycle, focus regain and direct Activity input own foreground evidence; `FloatingReturnExternalWindowTracker` may use external package transitions only to recover the overlay's WindowManager touch target. Do not merge the two signals or use a package allowlist as a substitute for Activity lifecycle.
+- `MainActivity.dispatchTouchEvent()` and `onKeyDown()` already funnel through `CockpitViewModel.onUserInteraction()`. That path must explicitly confirm foreground in the arbiter even when the ViewModel's own foreground mirror is already `true`; otherwise a stale controller-only background state can survive a real interaction.
+- Preserve the 600 ms non-restarting `onStop()` stabilization and keep focus loss/IME display from hiding or showing the button by themselves. A modal opening is not a blanket hide condition; a user's dialog-close touch/key is simply valid positive Activity input.
+- Regression coverage should exercise a real synthetic IME `TYPE_WINDOW_STATE_CHANGED` event while the launcher is resumed, prove that it cannot demote foreground, prove it cannot cancel a genuine `onStop()` candidate, and prove direct user interaction cancels/restores foreground before and after the debounce deadline. Keep reverse UNKNOWN/LIVE and call suppression tests intact. These tests do not replace a physical vendor-camera/IME validation.
+
 ## 2026-12-25 — Scope Compose status-label tests through the actual Text node
 
 - The repository pins Compose BOM 2024.09.00. Do not assume newer SemanticsConfiguration convenience APIs such as getOrNull() exist in this version; the test compiler rejects APIs not present in the pinned Compose artifact.

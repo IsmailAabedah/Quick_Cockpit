@@ -532,7 +532,7 @@ class MediaSourceCoordinator(
         usbMediaRepository.clearNavigationSession()
     }
 
-remove helper that was only for NEXT/PREV    fun nextCurrent() {
+    fun nextCurrent() {
         when (_mediaState.value.activeSource) {
             MediaSourceType.USB_MUSIC -> usbMediaRepository.next()
             MediaSourceType.RADIO -> radioRepository.seekNext()

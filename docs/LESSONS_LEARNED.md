@@ -7,6 +7,22 @@
 - Use runCatching only as a bounded waitUntil predicate for an expected asynchronous text transition, then repeat the exact matcher assertion outside the predicate so a final mismatch still fails with a meaningful test diagnostic.
 - A successful application-source compile does not prove the unit-test source compiles. Confirm compileDebugUnitTestKotlin and the actual focused/full test result before claiming the UI regression is fixed.
 
+## 2026-12-26 — Validate shared Compose refactors against source and pinned test APIs
+
+- Treat changes to a shared composable's parameters as repository-wide API migrations. Search every call site before editing. When a component must support both a single label and a structured row (for example, `HudPill`), preserve the established text call contract and add a distinct, explicit overload/parameter for the new form; do not silently replace the old signature and then discover unrelated callers only through CI.
+- A Compose function cannot be invoked from an ordinary non-composable callback such as the lambda passed to `forEachIndexed`. When emitting repeated composables from imperative code, use a normal `for` loop or a Compose-aware lazy/layout DSL. Do not move composables into a regular collection callback to reduce boilerplate.
+- After inserting or moving a helper composable, inspect the complete surrounding scope and brace structure. A missing closing brace can make a supposedly file-level helper (such as a gauge unit label) a local declaration inside the preceding composable. Check the full enclosing function, not only the compiler's reported line.
+- New Compose layout primitives still require their exact imports. Review imports alongside the changed call sites; a missing `Row` import in a distant screen can be the only remaining application-source compile failure after the main refactor is correct.
+- The repository pins Compose BOM 2024.09.00. Use only test APIs actually present in the resolved dependency set; do not infer availability from current online examples or a newer Compose version. During this change, `SemanticsNodeInteractionCollection.filter()`, `onFirst()`, `onNode()` and `SemanticsConfiguration.getOrNull()` were unavailable in the project's test API. Prefer established matchers such as `onNodeWithTag`, `onAllNodesWithTag(...).fetchSemanticsNodes()`, and supported assertions.
+- A refactor from a single joined `Text` to a multi-child `Row` changes the semantics tree and the shape of text assertions. Replace stale bullet-joined string expectations with assertions against the intended accessible row/text contract; do not assume the old single Text node still exists.
+- Keep separate test hooks for separate responsibilities: retain a container tag for visibility/geometry checks and, when one label inside a reusable status component must be verified, add an optional tag to the actual label `Text`. Use `useUnmergedTree = true` only when the specific child node is intentionally needed. Avoid walking `SemanticsNode.children` or reading internal configuration values when a public matcher can assert the user-visible text.
+- Diagnose test failures before relaxing assertions. Distinguish a genuine UI regression from an obsolete expectation caused by a deliberate semantics restructure, and update tests to assert the new user-facing contract while preserving accessibility coverage.
+- Before the one final full Android gate, review all changed composable scopes, imports, shared-component call sites, pinned test APIs, semantics expectations and the entire diff together. A successful app-source compile alone is insufficient: unit-test source compilation and test execution must also complete before Lint/APK results can validate the change.
+
+This sequence was exposed concretely by PR #239: #51793000619 found a composable-scope/signature problem; #51797880817 found the missing `Row` import; #51798137113 exposed stale text/semantics assertions; #51811751820 and #51812091970 used unavailable Compose test-query APIs; and #51812605101 used unavailable `SemanticsConfiguration.getOrNull()`. The consolidated correction passed the complete workflow #51816174959 on head `227a53f4fdc683a24844769700841ba3b2e828e2`. The PR was then squash-merged as `6a67794830b54a5eebdeebc81acb5fbf308cd2ab`. Automated validation did not include a physical head-unit test.
+
+
+
 This file records verified implementation lessons that should shape future maintenance and data-lifecycle work.
 
 ## 2026-12-23 — Serialize USB playback navigation and resolve tracks by verified identity

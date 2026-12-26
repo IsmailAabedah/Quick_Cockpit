@@ -6,6 +6,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.media.AudioManager
+import android.media.MediaMetadata
 import android.media.session.MediaController
 import android.media.session.MediaSessionManager
 import android.media.session.PlaybackState
@@ -38,6 +39,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -145,6 +147,47 @@ class BluetoothRepository(
     }
     private val mainHandler: Handler by lazy { Handler(Looper.getMainLooper()) }
     private var systemStateObserverJob: Job? = null
+    private var playbackMonitorJob: Job? = null
+
+    private var mediaSessionManager: MediaSessionManager? = null
+    private var mediaSessionListenerRegistered = false
+    private var activeBtController: MediaController? = null
+    private var playbackSignalSource = BluetoothPlaybackStatePolicy.SignalSource.UNKNOWN
+    private var playbackSignalAtElapsedMs = 0L
+    private var audioFallbackProgress = BluetoothPlaybackStatePolicy.SampleProgress()
+
+    private val activeSessionsListener =
+        MediaSessionManager.OnActiveSessionsChangedListener { controllers ->
+            mainHandler.post { refreshActiveBtController(controllers) }
+        }
+
+    private val mediaControllerCallback = object : MediaController.Callback() {
+        override fun onPlaybackStateChanged(state: PlaybackState?) {
+            handleMediaSessionPlaybackState(state)
+        }
+
+        override fun onMetadataChanged(metadata: MediaMetadata?) {
+            applyMediaSessionMetadata(metadata)
+        }
+
+        override fun onSessionDestroyed() {
+            mainHandler.post {
+                detachActiveBtController()
+                clearMediaSessionObservationIfOwned()
+                refreshActiveBtController()
+            }
+        }
+    }
+
+    private val notificationListenerConnectionObserver: (Boolean) -> Unit = { connected ->
+        mainHandler.post {
+            if (connected) {
+                registerMediaSessionObservation()
+            } else {
+                unregisterMediaSessionObservation()
+            }
+        }
+    }
 
     private val commandMutex = Mutex()
     private val serialExecutor = Executors.newSingleThreadExecutor { runnable ->
@@ -176,16 +219,15 @@ class BluetoothRepository(
                     // This broadcast has no verified device-name payload. Re-read the system state
                     // instead of treating a one-way event as a durable connection snapshot.
                     refreshCoarseState()
+                    mainHandler.post { refreshActiveBtController() }
                     if (_state.value.btControlProbeComplete && !_state.value.btControlAvailable) {
                         probeSerialAccess(force = true)
                     }
                 }
                 "net.easyconn.bt.closed" -> {
                     a2dpAcquireGate.reset()
+                    resetPlaybackObservation()
                     _state.value = _state.value.copy(
-                        isPlaying = false,
-                        playbackStateKnown = false,
-                        playbackStateAssumed = false,
                         btMutedAssumed = null,
                         btDeviceName = "",
                         btTrackTitle = "",
@@ -194,6 +236,7 @@ class BluetoothRepository(
                         easyConnTrackTitle = "",
                         easyConnTrackArtist = ""
                     )
+                    mainHandler.post { setActiveBtController(null) }
                     refreshCoarseState()
                 }
                 "net.easyconn.mirror.in" -> {
@@ -211,21 +254,19 @@ class BluetoothRepository(
                 "net.easyconn.music.status" -> {
                     val title = intent.getStringExtra("title") ?: intent.getStringExtra("music_name") ?: ""
                     val artist = intent.getStringExtra("artist") ?: ""
-                    val playing = if (intent.hasExtra("playing")) {
-                        intent.getBooleanExtra("playing", _state.value.isPlaying)
-                    } else if (intent.hasExtra("isPlaying")) {
-                        intent.getBooleanExtra("isPlaying", _state.value.isPlaying)
-                    } else {
-                        _state.value.isPlaying
-                    }
-                    val hasPlaybackState = intent.hasExtra("playing") || intent.hasExtra("isPlaying")
                     _state.value = _state.value.copy(
                         easyConnTrackTitle = title.ifBlank { _state.value.easyConnTrackTitle },
-                        easyConnTrackArtist = artist.ifBlank { _state.value.easyConnTrackArtist },
-                        isPlaying = playing,
-                        playbackStateKnown = hasPlaybackState || _state.value.playbackStateKnown,
-                        playbackStateAssumed = if (hasPlaybackState) false else _state.value.playbackStateAssumed
+                        easyConnTrackArtist = artist.ifBlank { _state.value.easyConnTrackArtist }
                     )
+                    val playing = BluetoothPlaybackStatePolicy.broadcastPlaying(
+                        intent.extras?.get("playing"),
+                        intent.extras?.get("isPlaying")
+                    )
+                    if (playing != null) {
+                        applyVendorPlaybackState(playing)
+                    } else {
+                        markPlaybackUnknownUnlessAuthoritativeIsFresh()
+                    }
                 }
                 "com.android.music.metachanged",
                 "com.android.music.playstatechanged",
@@ -234,28 +275,30 @@ class BluetoothRepository(
                     val title = intent.getStringExtra("track") ?: intent.getStringExtra("title") ?: ""
                     val artist = intent.getStringExtra("artist") ?: ""
                     val album = intent.getStringExtra("album") ?: ""
-                    val hasPlayExtra = intent.hasExtra("playing") || intent.hasExtra("isPlaying")
-                    val playing = when {
-                        intent.hasExtra("playing") -> intent.getBooleanExtra("playing", false)
-                        intent.hasExtra("isPlaying") -> intent.getBooleanExtra("isPlaying", false)
-                        else -> _state.value.isPlaying
-                    }
                     _state.value = _state.value.copy(
                         btTrackTitle = title.ifBlank { _state.value.btTrackTitle },
                         btTrackArtist = artist.ifBlank { _state.value.btTrackArtist },
                         btTrackAlbum = album.ifBlank { _state.value.btTrackAlbum },
-                        isPlaying = playing,
-                        playbackStateKnown = hasPlayExtra || _state.value.playbackStateKnown,
-                        playbackStateAssumed = if (hasPlayExtra) false else _state.value.playbackStateAssumed,
                         audioManagerMusicActive = runCatching { audioManager.isMusicActive }.getOrDefault(false)
                     )
+                    val playing = BluetoothPlaybackStatePolicy.broadcastPlaying(
+                        intent.extras?.get("playing"),
+                        intent.extras?.get("isPlaying")
+                    )
+                    if (playing != null) {
+                        applyVendorPlaybackState(playing)
+                    } else if (action == "com.android.music.playstatechanged") {
+                        val keys = intent.extras?.keySet()?.sorted()?.joinToString(",").orEmpty()
+                        diagnostics.log(
+                            "BluetoothRepository",
+                            "INFO",
+                            "Vendor playstatechanged had no Boolean playback extra; keys=" + keys
+                        )
+                        markPlaybackUnknownUnlessAuthoritativeIsFresh()
+                    }
                 }
                 "com.android.music.playbackcomplete" -> {
-                    _state.value = _state.value.copy(
-                        isPlaying = false,
-                        playbackStateKnown = true,
-                        playbackStateAssumed = false
-                    )
+                    applyVendorPlaybackState(false)
                 }
             }
         }
@@ -306,12 +349,17 @@ class BluetoothRepository(
                 }
             }
         }
+        CockpitNotificationListenerService.addConnectionObserver(notificationListenerConnectionObserver)
+        if (CockpitNotificationListenerService.isEnabled(context)) {
+            registerMediaSessionObservation()
+        }
         logicObserverJob?.cancel()
         logicObserverJob = scope.launch {
             logicRepository.state.collect { st ->
                 a2dpAcquireGate.onSourceObserved(st.sourceId)
             }
         }
+        startPlaybackMonitor()
         refreshCoarseState()
         probeSerialAccess()
         diagnostics.updateAdapter(
@@ -320,13 +368,17 @@ class BluetoothRepository(
             activeRoute = "Allow-listed /dev/goc_serial AT# music commands + existing A2DP source selection",
             confidence = CapabilityConfidence.FIELD_CONFIRMED,
             health = AdapterHealth.ACTIVE,
-            details = "One write per command; no serial reads, termios changes, or VC/VD calls"
+            details = "Factory playback observation is read-only and depends on the OEM MediaSession/verified broadcasts being exposed. Serial commands remain one write per command, no reads or termios changes, and no VC/VD calls."
         )
     }
 
     fun stop() {
         logicObserverJob?.cancel()
         logicObserverJob = null
+        playbackMonitorJob?.cancel()
+        playbackMonitorJob = null
+        CockpitNotificationListenerService.removeConnectionObserver(notificationListenerConnectionObserver)
+        unregisterMediaSessionObservation()
         a2dpAcquireGate.reset()
         systemStateObserverJob?.cancel()
         systemStateObserverJob = null
@@ -334,6 +386,254 @@ class BluetoothRepository(
             context.unregisterReceiver(receiver)
         } catch (_: Throwable) {
         }
+    }
+
+    private fun startPlaybackMonitor() {
+        if (playbackMonitorJob?.isActive == true) return
+        playbackMonitorJob = scope.launch {
+            while (isActive) {
+                val logic = logicRepository.state.value
+                val callActive =
+                    systemStateRepository?.state?.value?.btCallPhase ==
+                        com.example.model.BtCallPhase.OUTGOING_OR_ACTIVE ||
+                        logic.thirdSourceId == 13
+                val bluetoothSourceActive =
+                    BluetoothPlaybackStatePolicy.isBluetoothLogicSource(logic.sourceId)
+                if (bluetoothSourceActive && _state.value.btConnected && !callActive) {
+                    val active = runCatching { audioManager.isMusicActive }.getOrDefault(false)
+                    val now = SystemClock.elapsedRealtime()
+                    _state.value = _state.value.copy(audioManagerMusicActive = active)
+                    audioFallbackProgress = BluetoothPlaybackStatePolicy.advanceStableSample(
+                        previous = audioFallbackProgress,
+                        sample = active
+                    )
+                    val stableValue = audioFallbackProgress.resolvedValue
+                    if (stableValue != null && BluetoothPlaybackStatePolicy.canUseAudioManagerFallback(
+                            source = playbackSignalSource,
+                            lastSignalAtElapsedMs = playbackSignalAtElapsedMs,
+                            nowElapsedMs = now
+                        )
+                    ) {
+                        val current = _state.value
+                        if (!current.playbackStateKnown || current.isPlaying != stableValue) {
+                            applyPlaybackObservation(
+                                playing = stableValue,
+                                source = BluetoothPlaybackStatePolicy.SignalSource.AUDIO_MANAGER,
+                                assumed = true
+                            )
+                        }
+                    }
+                } else {
+                    audioFallbackProgress = BluetoothPlaybackStatePolicy.SampleProgress()
+                }
+                delay(BluetoothPlaybackStatePolicy.AUDIO_FALLBACK_INTERVAL_MS)
+            }
+        }
+    }
+
+    @SuppressLint("MissingPermission")
+    private fun registerMediaSessionObservation() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.LOLLIPOP) return
+        if (!CockpitNotificationListenerService.isEnabled(context)) return
+        val manager = try {
+            context.getSystemService(Context.MEDIA_SESSION_SERVICE) as? MediaSessionManager
+        } catch (_: Throwable) {
+            null
+        } ?: return
+        mediaSessionManager = manager
+        try {
+            if (!mediaSessionListenerRegistered) {
+                manager.addOnActiveSessionsChangedListener(
+                    activeSessionsListener,
+                    CockpitNotificationListenerService.componentName(context),
+                    mainHandler
+                )
+                mediaSessionListenerRegistered = true
+            }
+            refreshActiveBtController()
+        } catch (_: SecurityException) {
+            diagnostics.log(
+                "BluetoothRepository",
+                "WARN",
+                "MediaSession observation unavailable: notification-listener access was not granted"
+            )
+            unregisterMediaSessionObservation()
+        } catch (failure: Throwable) {
+            diagnostics.log(
+                "BluetoothRepository",
+                "WARN",
+                "MediaSession observation could not be registered: " + (failure.message ?: "unknown error")
+            )
+            unregisterMediaSessionObservation()
+        }
+    }
+
+    private fun unregisterMediaSessionObservation() {
+        val manager = mediaSessionManager
+        if (manager != null && mediaSessionListenerRegistered) {
+            runCatching { manager.removeOnActiveSessionsChangedListener(activeSessionsListener) }
+            mediaSessionListenerRegistered = false
+        }
+        detachActiveBtController()
+        mediaSessionManager = null
+        clearMediaSessionObservationIfOwned()
+    }
+
+    @SuppressLint("MissingPermission")
+    private fun refreshActiveBtController(controllers: List<MediaController>? = null) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.LOLLIPOP) return
+        val manager = mediaSessionManager ?: return
+        val available = try {
+            controllers ?: manager.getActiveSessions(
+                CockpitNotificationListenerService.componentName(context)
+            )
+        } catch (_: SecurityException) {
+            diagnostics.log(
+                "BluetoothRepository",
+                "WARN",
+                "MediaSession list is unavailable because notification-listener access was lost"
+            )
+            unregisterMediaSessionObservation()
+            return
+        } catch (_: Throwable) {
+            return
+        }
+        val next = available.firstOrNull { it.packageName == ZHONGHONG_BT_PACKAGE }
+        setActiveBtController(next)
+    }
+
+    private fun setActiveBtController(controller: MediaController?) {
+        val current = activeBtController
+        if (current == null && controller == null) return
+        if (current != null && controller != null && current.sessionToken == controller.sessionToken) {
+            applyMediaSessionMetadata(controller.metadata)
+            handleMediaSessionPlaybackState(controller.playbackState)
+            return
+        }
+        detachActiveBtController()
+        activeBtController = controller
+        if (controller == null) {
+            clearMediaSessionObservationIfOwned()
+            return
+        }
+        try {
+            controller.registerCallback(mediaControllerCallback, mainHandler)
+            applyMediaSessionMetadata(controller.metadata)
+            handleMediaSessionPlaybackState(controller.playbackState)
+            diagnostics.log(
+                "BluetoothRepository",
+                "INFO",
+                "Attached read-only playback observer to active factory Bluetooth MediaSession"
+            )
+        } catch (failure: Throwable) {
+            activeBtController = null
+            clearMediaSessionObservationIfOwned()
+            diagnostics.log(
+                "BluetoothRepository",
+                "WARN",
+                "Could not attach the factory Bluetooth MediaSession callback: " +
+                    (failure.message ?: "unknown error")
+            )
+        }
+    }
+
+    private fun detachActiveBtController() {
+        val controller = activeBtController ?: return
+        runCatching { controller.unregisterCallback(mediaControllerCallback) }
+        activeBtController = null
+    }
+
+    private fun applyMediaSessionMetadata(metadata: MediaMetadata?) {
+        val current = _state.value
+        val title = metadata?.getString(MediaMetadata.METADATA_KEY_TITLE).orEmpty()
+        val artist = metadata?.getString(MediaMetadata.METADATA_KEY_ARTIST).orEmpty()
+        val album = metadata?.getString(MediaMetadata.METADATA_KEY_ALBUM).orEmpty()
+        _state.value = current.copy(
+            btTrackTitle = title.ifBlank { current.btTrackTitle },
+            btTrackArtist = artist.ifBlank { current.btTrackArtist },
+            btTrackAlbum = album.ifBlank { current.btTrackAlbum }
+        )
+    }
+
+    private fun handleMediaSessionPlaybackState(state: PlaybackState?) {
+        val playing = BluetoothPlaybackStatePolicy.mediaSessionPlaying(state?.state)
+        when {
+            playing != null -> applyPlaybackObservation(
+                playing = playing,
+                source = BluetoothPlaybackStatePolicy.SignalSource.MEDIA_SESSION,
+                assumed = false
+            )
+            state == null || state.state == PlaybackState.STATE_NONE ->
+                clearMediaSessionObservationIfOwned()
+        }
+    }
+
+    private fun applyPlaybackObservation(
+        playing: Boolean,
+        source: BluetoothPlaybackStatePolicy.SignalSource,
+        assumed: Boolean
+    ) {
+        playbackSignalSource = source
+        playbackSignalAtElapsedMs = SystemClock.elapsedRealtime()
+        audioFallbackProgress = BluetoothPlaybackStatePolicy.SampleProgress()
+        _state.value = _state.value.copy(
+            isPlaying = playing,
+            playbackStateKnown = true,
+            playbackStateAssumed = assumed
+        )
+    }
+
+    private fun applyVendorPlaybackState(playing: Boolean) {
+        applyPlaybackObservation(
+            playing = playing,
+            source = BluetoothPlaybackStatePolicy.SignalSource.VENDOR_BROADCAST,
+            assumed = false
+        )
+    }
+
+    private fun hasFreshAuthoritativeObservation(): Boolean =
+        (playbackSignalSource == BluetoothPlaybackStatePolicy.SignalSource.MEDIA_SESSION ||
+            playbackSignalSource == BluetoothPlaybackStatePolicy.SignalSource.VENDOR_BROADCAST) &&
+            playbackSignalAtElapsedMs > 0L &&
+            SystemClock.elapsedRealtime() - playbackSignalAtElapsedMs <
+                BluetoothPlaybackStatePolicy.AUTHORITATIVE_SIGNAL_GRACE_MS
+
+    private fun markPlaybackUnknownUnlessAuthoritativeIsFresh() {
+        if (hasFreshAuthoritativeObservation()) return
+        playbackSignalSource = BluetoothPlaybackStatePolicy.SignalSource.UNKNOWN
+        playbackSignalAtElapsedMs = 0L
+        audioFallbackProgress = BluetoothPlaybackStatePolicy.SampleProgress()
+        _state.value = _state.value.copy(
+            isPlaying = false,
+            playbackStateKnown = false,
+            playbackStateAssumed = false
+        )
+    }
+
+    private fun clearMediaSessionObservationIfOwned() {
+        if (playbackSignalSource != BluetoothPlaybackStatePolicy.SignalSource.MEDIA_SESSION) return
+        playbackSignalSource = BluetoothPlaybackStatePolicy.SignalSource.UNKNOWN
+        playbackSignalAtElapsedMs = 0L
+        audioFallbackProgress = BluetoothPlaybackStatePolicy.SampleProgress()
+        _state.value = _state.value.copy(
+            isPlaying = false,
+            playbackStateKnown = false,
+            playbackStateAssumed = false,
+            btTrackTitle = "",
+            btTrackArtist = "",
+            btTrackAlbum = ""
+        )
+    }
+
+    private fun resetPlaybackObservation() {
+        playbackSignalSource = BluetoothPlaybackStatePolicy.SignalSource.UNKNOWN
+        playbackSignalAtElapsedMs = 0L
+        audioFallbackProgress = BluetoothPlaybackStatePolicy.SampleProgress()
+        _state.value = _state.value.copy(
+            isPlaying = false,
+            playbackStateKnown = false,
+            playbackStateAssumed = false
+        )
     }
 
     fun refreshCoarseState() {
@@ -368,10 +668,9 @@ class BluetoothRepository(
             previous != BluetoothConnectionStatus.DISCONNECTED
         ) {
             a2dpAcquireGate.reset()
+            resetPlaybackObservation()
+            mainHandler.post { setActiveBtController(null) }
             _state.value = _state.value.copy(
-                isPlaying = false,
-                playbackStateKnown = false,
-                playbackStateAssumed = false,
                 btMutedAssumed = null,
                 btDeviceName = "",
                 btTrackTitle = "",
@@ -380,6 +679,10 @@ class BluetoothRepository(
                 easyConnTrackTitle = "",
                 easyConnTrackArtist = ""
             )
+        } else if (connectionStatus == BluetoothConnectionStatus.CONNECTED &&
+            previous != BluetoothConnectionStatus.CONNECTED
+        ) {
+            mainHandler.post { refreshActiveBtController() }
         }
     }
     fun refreshStreamMusicVolume() {
@@ -782,27 +1085,27 @@ class BluetoothRepository(
 
     private fun applyAssumedCommandState(command: BluetoothMusicCommand) {
         val current = _state.value
-        _state.value = when (command) {
-            BluetoothMusicCommand.TOGGLE_PLAY_PAUSE -> current.copy(
-                isPlaying = !current.isPlaying,
-                playbackStateKnown = true,
-                playbackStateAssumed = true
+        when (command) {
+            BluetoothMusicCommand.TOGGLE_PLAY_PAUSE -> applyPlaybackObservation(
+                playing = !current.isPlaying,
+                source = BluetoothPlaybackStatePolicy.SignalSource.COMMAND_ASSUMED,
+                assumed = true
             )
             BluetoothMusicCommand.PLAY,
             BluetoothMusicCommand.NEXT,
-            BluetoothMusicCommand.PREVIOUS -> current.copy(
-                isPlaying = true,
-                playbackStateKnown = true,
-                playbackStateAssumed = true
+            BluetoothMusicCommand.PREVIOUS -> applyPlaybackObservation(
+                playing = true,
+                source = BluetoothPlaybackStatePolicy.SignalSource.COMMAND_ASSUMED,
+                assumed = true
             )
             BluetoothMusicCommand.PAUSE,
-            BluetoothMusicCommand.STOP -> current.copy(
-                isPlaying = false,
-                playbackStateKnown = true,
-                playbackStateAssumed = true
+            BluetoothMusicCommand.STOP -> applyPlaybackObservation(
+                playing = false,
+                source = BluetoothPlaybackStatePolicy.SignalSource.COMMAND_ASSUMED,
+                assumed = true
             )
-            BluetoothMusicCommand.MUTE -> current.copy(btMutedAssumed = true)
-            BluetoothMusicCommand.UNMUTE -> current.copy(btMutedAssumed = false)
+            BluetoothMusicCommand.MUTE -> _state.value = current.copy(btMutedAssumed = true)
+            BluetoothMusicCommand.UNMUTE -> _state.value = current.copy(btMutedAssumed = false)
         }
     }
 

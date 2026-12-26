@@ -47,20 +47,22 @@
 
 | Check | Exact command / workflow | Result |
 |---|---|---|
-| Focused policy tests | `BluetoothPlaybackStatePolicyTest` | Pending PR CI |
-| Unit/Robolectric suite | `:app:testDebugUnitTest` | Pending PR CI |
-| Android Lint | Build Android APK workflow | Pending PR CI |
-| Debug APK build / verification | Build Android APK workflow | Pending PR CI |
-| PR CI | Exact run URL and head SHA to be recorded after the PR gate completes | Pending |
+| Focused policy tests | `BluetoothPlaybackStatePolicyTest` (part of `:app:testDebugUnitTest`) | Passed in PR workflow #1358 |
+| Unit/Robolectric suite | `:app:testDebugUnitTest` | Passed; workflow run [#1358](https://github.com/IsmailAabedah/Quick_Cockpit/actions/runs/51998255772) |
+| Android Lint | Build Android APK workflow #1358 | Passed |
+| Debug APK build / verification | Build Android APK workflow #1358 | Build, verification and APK artifact upload passed |
+| PR CI exact head | PR head `200d558aeff3a5bf676b6af4c5e2d81d89b459bd` | All jobs successful in [run #1358](https://github.com/IsmailAabedah/Quick_Cockpit/actions/runs/51998255772) |
+| Post-merge workflow | Push run #1359 on merge SHA | Completed successfully; validation-detection succeeded and duplicate Build APK job was skipped because PR head had already passed |
+| Superseded CI | Earlier PR run #1357 on `4e29cf2953b8173e07c7ff317fdcfae7c39c76de` | Cancelled; not counted as final validation |
 | Physical head unit | Factory Bluetooth app + paired-phone pause/resume on ZhongHong `zh_dragon` | Not performed |
 
 ## Delivery
 
 - Branch: `fix/bluetooth-playback-observation-20261226`.
-- PR: Pending creation.
-- PR head SHA validated: Pending.
-- Merge commit SHA: Not merged; no merge requested.
-- Final main SHA verified: Baseline `112b6e78e21a11cc59b96f704391422c580a9daf` at task start.
+- PR: [#247](https://github.com/IsmailAabedah/Quick_Cockpit/pull/247), squash-merged successfully.
+- PR head SHA validated: `200d558aeff3a5bf676b6af4c5e2d81d89b459bd`.
+- Merge commit SHA: `fe53abb61c59bf735dc4fe53305ed49a43b72e62`.
+- Final `main` SHA verified after merge: `fe53abb61c59bf735dc4fe53305ed49a43b72e62`.
 
 ## Remaining limitations / follow-up
 

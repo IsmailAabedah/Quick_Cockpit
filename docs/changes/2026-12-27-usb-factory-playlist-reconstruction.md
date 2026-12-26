@@ -23,7 +23,8 @@
 - Reworked selection preflight to resolve the active disk, queue, target path and current metadata before any source switch or competing-player pause. It no longer interprets a metadata timeout as a queue boundary or probes the opposite direction.
 - Kept ordinary transport NEXT/PREV unchanged. The repository selection planner supports deterministic LOOP/SINGLE/ORDER plans, but the actual factory play mode remains UNKNOWN because the exported interface does not expose it. Selection of a different file therefore fails closed; a uniquely confirmed already-current file may still be activated/played.
 - Moved MediaSourceCoordinator source-switch/silence/optimistic-state side effects into the repository post-preflight callback. A rejected tap no longer changes the active source or pauses another player. Preserved the legacy display-only mounted-root fallback in MediaState.usbMountPath; it is not used for active-disk inference.
-- Empty mounted USB directories are now detected as mounted based on StorageVolume state rather than requiring at least one child file.
+- Empty mounted USB directories are now detected as mounted based on StorageVolume state rather than requiring at least one child file. Read-only mounted volumes remain eligible for browsing/playback selection.
+- Recompute the active queue root from the latest metadata inside the state lock and clear it when that fresh resolution is ambiguous; never retain an older disk inference after a metadata transition.
 
 ## Known limitations after this change
 

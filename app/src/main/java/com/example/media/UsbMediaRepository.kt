@@ -549,13 +549,6 @@ class UsbMediaRepository(
         mountedStorageUuids = storageUuids
         val id3StorageUuids = queryId3StorageUuids()
         val tracks = queryMediaLibraryTracks(id3StorageUuids)
-        val current = _state.value
-        val activeMount = resolveUsbActiveMountPath(
-            mounts,
-            tracks,
-            UsbPlaybackMetadata(current.title, current.artist, current.album),
-            storageUuids
-        )
         synchronized(callbackStateLock) {
             val latest = _state.value
             _state.value = latest.copy(
@@ -566,7 +559,7 @@ class UsbMediaRepository(
                     tracks,
                     UsbPlaybackMetadata(latest.title, latest.artist, latest.album),
                     storageUuids
-                ) ?: activeMount,
+                ),
                 tracks = tracks
             )
         }
@@ -579,7 +572,9 @@ class UsbMediaRepository(
         } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
             val manager = context.getSystemService(Context.STORAGE_SERVICE) as? StorageManager
             val volume = runCatching { manager?.getStorageVolume(directory) }.getOrNull()
-            volume?.state?.let { it == Environment.MEDIA_MOUNTED } ?: (directory.listFiles() != null)
+            volume?.state?.let {
+                it == Environment.MEDIA_MOUNTED || it == Environment.MEDIA_MOUNTED_READ_ONLY
+            } ?: (directory.listFiles() != null)
         } else {
             directory.listFiles() != null
         }

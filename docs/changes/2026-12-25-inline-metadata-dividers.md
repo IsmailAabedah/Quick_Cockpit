@@ -53,26 +53,40 @@
 
 ## Validation actually completed
 
-| Check | Exact command / workflow | Result |
+The following failed runs were diagnostic iterations on intermediate PR heads. Each exposed a distinct source/test issue; none is the accepted final validation:
+
+| Workflow run | Confirmed failure | Correction carried into a later head |
 |---|---|---|
-| Application Kotlin compilation | Build Android APK workflow #51812605101, head 968e0275a2002b08e400cd899c921caa8289aeda | Passed before test compilation |
-| Unit-test source compilation | Same workflow, compileDebugUnitTestKotlin | Failed: unresolved SemanticsConfiguration.getOrNull() in MaintenanceScreenLayoutTest |
-| Unit/Robolectric suite on that head | Same workflow | Not executed; compilation stopped first |
-| Earlier runtime regression attempt | Workflow #51798137113 on an earlier head | 5 test failures; the corresponding assertions/semantics were subsequently revised |
-| Android Lint | #51812605101 | Skipped because unit-test compilation failed |
-| Debug APK build / verification | #51812605101 | Skipped because unit-test compilation failed |
-| Final workflow for the corrective head | To be triggered after this consolidated correction | Pending |
-| Physical head unit | Device interaction | Not performed |
+| [#51793000619](https://github.com/IsmailAabedah/Quick_Cockpit/actions/runs/51793000619) | Kotlin compilation found an incorrectly scoped helper caused by a missing closing brace; the `HudPill` API change also broke existing text callers and placed composables inside a non-composable `forEachIndexed` callback. | Closed the composable scope correctly, preserved the text-based `HudPill` contract, added a distinct structured-items path and used a normal loop. |
+| [#51797880817](https://github.com/IsmailAabedah/Quick_Cockpit/actions/runs/51797880817) | Application compilation found a missing `androidx.compose.foundation.layout.Row` import in `QuickSpriteVehicleViewport.kt`. | Added the required import. |
+| [#51798137113](https://github.com/IsmailAabedah/Quick_Cockpit/actions/runs/51798137113) | Five UI tests failed because assertions still expected the old bullet-joined Text/semantics structure, or searched for labels at the old semantics node. | Updated assertions and tags to target the new row and its actual accessible text. |
+| [#51811751820](https://github.com/IsmailAabedah/Quick_Cockpit/actions/runs/51811751820) | Unit-test compilation used unavailable `SemanticsNodeInteractionCollection.filter()` and `onFirst()` APIs. | Replaced those calls with APIs supported by the pinned Compose test dependency. |
+| [#51812091970](https://github.com/IsmailAabedah/Quick_Cockpit/actions/runs/51812091970) | Unit-test compilation used an unavailable `onNode()` API. | Switched to supported tag-based Compose test matchers. |
+| [#51812605101](https://github.com/IsmailAabedah/Quick_Cockpit/actions/runs/51812605101) | Application compilation passed, but unit-test compilation failed because `SemanticsConfiguration.getOrNull()` is not present in the pinned Compose BOM 2024.09.00. Lint and APK steps did not run. | Added an optional tag to the actual maintenance status-label Text and asserted it using `onNodeWithTag(..., useUnmergedTree = true).assertTextContains(...)`. |
+
+**Accepted final gate:** [workflow #51816174959](https://github.com/IsmailAabedah/Quick_Cockpit/actions/runs/51816174959), on the exact PR head `227a53f4fdc683a24844769700841ba3b2e828e2`, completed with conclusion **success**. The Build APK job's unit tests, Android Lint, Debug APK build, APK verification and artifact upload all succeeded.
+
+| Check | Final result |
+|---|---|
+| Application and unit-test compilation | Passed as part of the successful workflow |
+| Unit/Robolectric tests | Passed |
+| Android Lint | Passed |
+| Debug APK assembly | Passed |
+| APK verification | Passed |
+| Debug APK artifact upload | Passed |
+| Physical Android 7.1.2 head unit | Not performed |
 
 ## Delivery
 
-- Branch: ui/inline-data-dividers-20261225
-- PR: https://github.com/IsmailAabedah/Quick_Cockpit/pull/239
-- Head SHA described above is the pre-correction head; validate the new exact head before delivery.
-- Merge commit SHA: none; PR remains open and unmerged.
-- Final main SHA verified: not applicable; main was not modified.
+- Application branch: `ui/inline-data-dividers-20261225`
+- Pull request: [#239 — Unify inline metadata dividers across launcher](https://github.com/IsmailAabedah/Quick_Cockpit/pull/239)
+- Validated PR head: `227a53f4fdc683a24844769700841ba3b2e828e2`
+- Merge method: Squash
+- Merge commit: `6a67794830b54a5eebdeebc81acb5fbf308cd2ab`
+- Merge time: 2026-12-26T00:12:34Z
+- Post-merge verification: PR state is `closed`, `merged = true`, and the refreshed `main` branch points to the same merge commit SHA.
 
 ## Remaining limitations / follow-up
 
-- The corrected status-label assertion must still pass the full PR workflow on the new exact head; no guarantee of success is claimed before that result.
-- Automated Compose tests do not prove rendering on the physical Android 7.1.2 head unit. Physical verification remains not performed.
+- Physical appearance, touch behavior and integration on the actual Android 7.1.2 head unit have not been tested. Passing Compose/Robolectric tests, Lint and APK verification do not prove the screen's exact on-device rendering.
+- No CAN, trip/maintenance data calculation or persistence, Bluetooth/USB/MCU transport, navigation or notification lifecycle behavior was changed by this UI task.

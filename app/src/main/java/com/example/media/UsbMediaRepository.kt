@@ -45,7 +45,7 @@ class UsbMediaRepository(
         const val SERVICE_PKG = "com.zhonghong.yzmusic"
         const val SERVICE_CLS = "com.zhonghong.music.model.service.UsbMusicService"
         const val IFACE = "com.zhonghong.mediaaidl.usbmusic.IUsbMusicAidlInterface"
-        const val LISTENER_DESC = "com.zhonghong.mediaaidl.usbmusic.IUsbMusicDataChangeListener"
+        const val LISTENER_DESC = USB_MUSIC_LISTENER_DESCRIPTOR
 
         const val TX_REGISTER = 1
         const val TX_UNREGISTER = 2
@@ -61,7 +61,6 @@ class UsbMediaRepository(
         const val TX_PAUSE = 12
         private const val TRACK_CHANGE_TIMEOUT_MS = 2_000L
         private const val TRACK_CHANGE_POLL_MS = 80L
-        private const val MAX_TRACK_NAVIGATION_STEPS = 400
     }
 
     data class UsbState(
@@ -96,6 +95,8 @@ class UsbMediaRepository(
 
     private var trackSeekJob: Job? = null
     private val commandMutex = Mutex()
+    private val callbackStateLock = Any()
+    private var serviceCallbackRevision = 0L
     @Volatile private var navigationFolderPath: String? = null
 
     private val listener = object : Binder() {
@@ -105,30 +106,40 @@ class UsbMediaRepository(
 
         override fun onTransact(code: Int, data: Parcel, reply: Parcel?, flags: Int): Boolean {
             return when (code) {
-                1 -> { // onId3(title, artist, album)
+                1 -> { // onId3(title, album, artist)
                     data.enforceInterface(LISTENER_DESC)
-                    val t = data.readString() ?: ""
-                    val a = data.readString() ?: ""
-                    val al = data.readString() ?: ""
+                    val metadata = decodeUsbMusicId3Callback(
+                        titleFromParcel = data.readString(),
+                        albumFromParcel = data.readString(),
+                        artistFromParcel = data.readString()
+                    )
                     reply?.writeNoException()
-                    _state.value = _state.value.copy(title = t, artist = a, album = al)
+                    synchronized(callbackStateLock) {
+                        serviceCallbackRevision += 1L
+                        _state.value = _state.value.copy(
+                            title = metadata.title,
+                            artist = metadata.artist,
+                            album = metadata.album
+                        )
+                    }
                     true
                 }
                 2 -> { // onPlayState(playing)
                     data.enforceInterface(LISTENER_DESC)
                     val playing = data.readInt() != 0
                     reply?.writeNoException()
-                    if (playing) {
-                        // A delayed "playing" callback can arrive after the user pressed Pause.
-                        // Only explicit playback intent may clear the pause override.
-                        if (!userExplicitlyPaused) {
+                    synchronized(callbackStateLock) {
+                        serviceCallbackRevision += 1L
+                        val current = _state.value
+                        val acceptedPlaying = playing && !userExplicitlyPaused
+                        if (acceptedPlaying) {
                             lastConfirmedPlayingAtMs = System.currentTimeMillis()
                             lastServicePausedAtMs = 0L
+                        } else if (current.isPlaying) {
+                            lastServicePausedAtMs = System.currentTimeMillis()
                         }
-                    } else if (_state.value.isPlaying) {
-                        lastServicePausedAtMs = System.currentTimeMillis()
+                        _state.value = current.copy(isPlaying = acceptedPlaying)
                     }
-                    _state.value = _state.value.copy(isPlaying = playing)
                     // Re-query isPlaying() to avoid flicker during track changes
                     scope.launch(ioDispatcher) {
                         delay(150L)
@@ -182,7 +193,10 @@ class UsbMediaRepository(
         override fun onServiceDisconnected(name: ComponentName?) {
             binder = null
             listenerRegistered = false
-            _state.value = _state.value.copy(serviceBound = false)
+            synchronized(callbackStateLock) {
+                serviceCallbackRevision += 1L
+                _state.value = _state.value.copy(serviceBound = false)
+            }
         }
     }
 
@@ -260,12 +274,15 @@ class UsbMediaRepository(
         navigationFolderPath = null
         lastConfirmedPlayingAtMs = 0L
         lastServicePausedAtMs = 0L
-        _state.value = _state.value.copy(
-            isPlaying = false,
-            title = "",
-            artist = "",
-            album = ""
-        )
+        synchronized(callbackStateLock) {
+            serviceCallbackRevision += 1L
+            _state.value = _state.value.copy(
+                isPlaying = false,
+                title = "",
+                artist = "",
+                album = ""
+            )
+        }
     }
 
     fun shouldAutoResumeOnReturn(
@@ -321,55 +338,11 @@ class UsbMediaRepository(
                     diagnostics.log("UsbMediaRepository", "WARN", "USB navigation skipped: service unavailable")
                     return@withLock
                 }
-                val folder = navigationFolderPath
-                if (folder == null) sendCommandAndRefreshLocked(b, if (forward) TX_NEXT else TX_PREV)
-                else navigateWithinFolderLocked(b, folder, forward, onEnsureUsbSource)
+                // The factory queue is disk-wide; the selected browser folder filters UI rows only.
+                onEnsureUsbSource()
+                sendCommandAndRefreshLocked(b, if (forward) TX_NEXT else TX_PREV)
             }
         }
-    }
-
-    private suspend fun navigateWithinFolderLocked(b: IBinder, folderPath: String, forward: Boolean, onEnsureUsbSource: () -> Unit) {
-        refreshMountAndLibraryLocked()
-        val tracks = _state.value.tracks
-        val folderKey = normalizeUsbTrackPath(folderPath)
-        if (tracks.none { normalizeUsbTrackPath(resolveUsbTrackFolderPath(it)) == folderKey }) {
-            diagnostics.log("UsbMediaRepository", "INFO", "Folder navigation skipped: folder no longer exists")
-            return
-        }
-        onEnsureUsbSource()
-        if (!transactSimpleSync(b, TX_SET_MUSIC_SOURCE)) return
-        delay(120L)
-        queryCurrentSnapshotLocked(b)
-        val startKey = playbackMetadataKey(UsbPlaybackMetadata(_state.value.title, _state.value.artist, _state.value.album))
-        val tx = if (forward) TX_NEXT else TX_PREV
-        repeat(tracks.size.coerceAtMost(MAX_TRACK_NAVIGATION_STEPS)) {
-            if (navigationFolderPath != folderPath) {
-                diagnostics.log("UsbMediaRepository", "INFO", "Folder navigation cancelled because the USB browser session ended")
-                return
-            }
-            val before = playbackMetadataKey(UsbPlaybackMetadata(_state.value.title, _state.value.artist, _state.value.album))
-            if (!transactSimpleSync(b, tx)) return
-            val current = awaitTrackChangeLocked(b, before) ?: run {
-                diagnostics.log("UsbMediaRepository", "WARN", "Folder navigation stopped: no confirmed track change")
-                return
-            }
-            when (val match = resolveUsbPlaybackTrackIndex(tracks, UsbPlaybackMetadata(current.title, current.artist, current.album))) {
-                is UsbTrackResolution.Match -> if (normalizeUsbTrackPath(resolveUsbTrackFolderPath(tracks[match.index])) == folderKey) {
-                    ensurePlaybackLocked(b); return
-                }
-                UsbTrackResolution.Ambiguous -> {
-                    diagnostics.log("UsbMediaRepository", "WARN", "Folder navigation stopped: current metadata is ambiguous")
-                    return
-                }
-                UsbTrackResolution.NotFound -> Unit
-            }
-            val now = playbackMetadataKey(UsbPlaybackMetadata(_state.value.title, _state.value.artist, _state.value.album))
-            if (startKey.isNotBlank() && now == startKey) {
-                diagnostics.log("UsbMediaRepository", "INFO", "Folder navigation completed a player cycle without a folder match")
-                return
-            }
-        }
-        diagnostics.log("UsbMediaRepository", "WARN", "Folder navigation reached bounded scan limit")
     }
 
     fun setMusicSource() = sendSimpleCommand(TX_SET_MUSIC_SOURCE)
@@ -417,7 +390,7 @@ class UsbMediaRepository(
         for ((directionIndex, tx) in directions.withIndex()) {
             val directionStartKey = playbackMetadataKey(UsbPlaybackMetadata(_state.value.title, _state.value.artist, _state.value.album))
             var reachedBoundary = false
-            for (step in 0 until tracks.size.coerceAtMost(MAX_TRACK_NAVIGATION_STEPS)) {
+            for (step in 0 until tracks.size) {
                 val before = playbackMetadataKey(UsbPlaybackMetadata(_state.value.title, _state.value.artist, _state.value.album))
                 if (!transactSimpleSync(b, tx)) return
                 val current = awaitTrackChangeLocked(b, before)
@@ -457,9 +430,12 @@ class UsbMediaRepository(
         if (!_state.value.isPlaying && transactSimpleSync(b, TX_PLAY)) { delay(150L); queryCurrentSnapshotLocked(b) }
     }
     private suspend fun sendCommandAndRefreshLocked(b: IBinder, tx: Int) {
+        // Capture before the command: factory metadata may change immediately after transact().
+        val previousKey = if (tx == TX_NEXT || tx == TX_PREV) {
+            playbackMetadataKey(UsbPlaybackMetadata(_state.value.title, _state.value.artist, _state.value.album))
+        } else ""
         if (!transactSimpleSync(b, tx)) return
         if (tx == TX_NEXT || tx == TX_PREV) {
-            val previousKey = playbackMetadataKey(UsbPlaybackMetadata(_state.value.title, _state.value.artist, _state.value.album))
             if (awaitTrackChangeLocked(b, previousKey) == null) {
                 diagnostics.log("UsbMediaRepository", "WARN", "USB transport command sent but the player did not confirm a track change")
             }
@@ -504,22 +480,31 @@ class UsbMediaRepository(
     }
     private fun queryCurrentSnapshotLocked(b: IBinder) {
         if (!b.isBinderAlive) return
+        val revisionAtReadStart = synchronized(callbackStateLock) { serviceCallbackRevision }
         val previous = _state.value
         val playing = transactBoolean(b, TX_IS_PLAYING) ?: previous.isPlaying
-        val title = transactString(b, TX_GET_TITLE) ?: previous.title
-        val album = transactString(b, TX_GET_ALBUM) ?: previous.album
-        val artist = transactString(b, TX_GET_ARTIST) ?: previous.artist
-        if (playing) {
-            // Snapshot reads may race a pause request and briefly return the previous "playing"
-            // state. Do not let an observation clear the user's explicit pause intent.
-            if (!userExplicitlyPaused) {
+        val title = transactString(b, TX_GET_TITLE)
+        val album = transactString(b, TX_GET_ALBUM)
+        val artist = transactString(b, TX_GET_ARTIST)
+        synchronized(callbackStateLock) {
+            if (binder !== b || !b.isBinderAlive ||
+                !isUsbMusicSnapshotCurrent(revisionAtReadStart, serviceCallbackRevision)
+            ) return
+            val current = _state.value
+            val acceptedPlaying = playing && !userExplicitlyPaused
+            if (acceptedPlaying) {
                 lastConfirmedPlayingAtMs = System.currentTimeMillis()
                 lastServicePausedAtMs = 0L
+            } else if (current.isPlaying) {
+                lastServicePausedAtMs = System.currentTimeMillis()
             }
-        } else if (previous.isPlaying) {
-            lastServicePausedAtMs = System.currentTimeMillis()
+            _state.value = current.copy(
+                isPlaying = acceptedPlaying,
+                title = title ?: current.title,
+                album = album ?: current.album,
+                artist = artist ?: current.artist
+            )
         }
-        _state.value = previous.copy(isPlaying = playing, title = title, album = album, artist = artist)
     }
 
     private fun transactSimpleSync(b: IBinder, txCode: Int): Boolean {
@@ -572,7 +557,7 @@ class UsbMediaRepository(
                 val idxTitle = c.getColumnIndex("title")
                 val idxAlbum = c.getColumnIndex("album")
                 val idxArtist = c.getColumnIndex("artist")
-                while (c.moveToNext() && list.size < 400) {
+                while (c.moveToNext()) {
                     val path = if (idxPath >= 0) c.getString(idxPath) ?: "" else ""
                     val name = if (idxName >= 0) c.getString(idxName) ?: "" else ""
                     val title = (if (idxTitle >= 0) c.getString(idxTitle) else null)
@@ -603,7 +588,10 @@ class UsbMediaRepository(
         try {
             data.writeInterfaceToken(IFACE)
             data.writeStrongBinder(listener)
-            b.transact(TX_REGISTER, data, reply, 0)
+            if (!b.transact(TX_REGISTER, data, reply, 0)) {
+                diagnostics.log("UsbMediaRepository", "WARN", "USB music service did not handle listener registration")
+                return
+            }
             reply.readException()
             listenerRegistered = true
         } catch (t: Throwable) {
@@ -620,8 +608,7 @@ class UsbMediaRepository(
         try {
             data.writeInterfaceToken(IFACE)
             data.writeStrongBinder(listener)
-            b.transact(TX_UNREGISTER, data, reply, 0)
-            reply.readException()
+            if (b.transact(TX_UNREGISTER, data, reply, 0)) reply.readException()
         } catch (_: Throwable) {
         } finally {
             listenerRegistered = false

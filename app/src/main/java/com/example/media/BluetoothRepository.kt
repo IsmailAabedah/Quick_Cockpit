@@ -174,6 +174,7 @@ class BluetoothRepository(
     }
 
     private val commandMutex = Mutex()
+    private val nonBluetoothMediaKeyMutex = Mutex()
     private val serialExecutor = Executors.newSingleThreadExecutor { runnable ->
         Thread(runnable, "quick-cockpit-bt-serial").apply { isDaemon = true }
     }
@@ -972,7 +973,9 @@ class BluetoothRepository(
         if (keyCode != KeyEvent.KEYCODE_MEDIA_PLAY && keyCode != KeyEvent.KEYCODE_MEDIA_PAUSE) return false
         scope.launch(ioDispatcher) {
             try {
-                dispatchAudioManagerMediaKeyOnMain(keyCode, A1_HOLD_MS)
+                nonBluetoothMediaKeyMutex.withLock {
+                    dispatchAudioManagerMediaKeyOnMain(keyCode, A1_HOLD_MS)
+                }
             } catch (failure: Throwable) {
                 diagnostics.log(
                     "BluetoothRepository",

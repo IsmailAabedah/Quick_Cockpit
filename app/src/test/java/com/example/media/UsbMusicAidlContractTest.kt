@@ -8,6 +8,7 @@ import org.junit.Test
 class UsbMusicAidlContractTest {
     @Test fun listenerDescriptorMatchesTheFactoryAidlStub() {
         assertEquals("com.zhonghong.mediaaidl.usbmusic.IUsbMusicAidlListener", USB_MUSIC_LISTENER_DESCRIPTOR)
+        assertEquals(USB_MUSIC_LISTENER_DESCRIPTOR, UsbMediaRepository.LISTENER_DESC)
     }
 
     @Test fun factoryId3ParcelOrderIsTitleAlbumArtist() {

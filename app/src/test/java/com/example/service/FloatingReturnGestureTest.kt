@@ -392,6 +392,32 @@ class FloatingReturnGestureTest {
     }
 
     @Test
+    fun activityPauseStartsBackgroundCandidateAndResumeCancelsIt() {
+        var committedForeground = true
+        val arbiter = FloatingReturnForegroundArbiter(
+            handler = Handler(Looper.getMainLooper()),
+            backgroundDebounceMs = 600L
+        ) { committedForeground = it }
+
+        // Activity.onPause() and onStop() both report the same idempotent background candidate.
+        arbiter.reportLifecycleForeground(false)
+        Shadows.shadowOf(Looper.getMainLooper()).idleFor(400L, TimeUnit.MILLISECONDS)
+        arbiter.reportLifecycleForeground(false)
+        Shadows.shadowOf(Looper.getMainLooper()).idleFor(199L, TimeUnit.MILLISECONDS)
+        assertTrue(committedForeground)
+
+        // A quick resume cancels the candidate instead of leaving a stale visible overlay.
+        arbiter.reportLifecycleForeground(true)
+        Shadows.shadowOf(Looper.getMainLooper()).idleFor(600L, TimeUnit.MILLISECONDS)
+        assertTrue(committedForeground)
+
+        // If the interruption is real and the Activity remains paused/stopped, it becomes background.
+        arbiter.reportLifecycleForeground(false)
+        Shadows.shadowOf(Looper.getMainLooper()).idleFor(600L, TimeUnit.MILLISECONDS)
+        assertFalse(committedForeground)
+    }
+
+    @Test
     fun directUserInteractionCancelsPendingBackgroundAndRestoresForeground() {
         var committedForeground = true
         val arbiter = FloatingReturnForegroundArbiter(

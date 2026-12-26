@@ -123,6 +123,10 @@ class UsbTrackNavigationPolicyTest {
         assertEquals(listOf(valid), buildUsbFactoryPlaylist(listOf(valid, stale), "/storage/udisk2", "UUID-2"))
     }
 
+    @Test fun factoryFallbackUuidMatchesTheManufacturerPathRule() {
+        assertEquals("_storage_udisk2FFFF-FFFF", factoryFallbackStorageUuid("/storage/udisk2"))
+    }
+
     @Test fun udisk20IsNotTreatedAsAChildOfUdisk2() {
         assertNull(resolveUsbMountPathForTrack("/storage/udisk20/song.mp3", listOf("/storage/udisk2")))
     }

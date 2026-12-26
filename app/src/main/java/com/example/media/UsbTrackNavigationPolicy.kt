@@ -101,7 +101,7 @@ internal fun buildUsbFactoryPlaylist(
                     track.storageUuid == expectedStorageUuid)
         }
         .sortedBy { it.id }
-        .sortedWith(::compareUsbFactoryPlaylistTracks)
+        .sortedWith(Comparator { left, right -> compareUsbFactoryPlaylistTracks(left, right) })
 }
 
 internal fun factoryFallbackStorageUuid(mountPath: String): String =

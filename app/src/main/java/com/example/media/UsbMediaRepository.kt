@@ -619,7 +619,6 @@ class UsbMediaRepository(
     }
 
     private fun sendSimpleCommand(txCode: Int) {
-    private fun sendSimpleCommand(txCode: Int) {
         scope.launch(ioDispatcher) {
             commandMutex.withLock {
                 val b = binder?.takeIf { it.isBinderAlive } ?: return@withLock
@@ -746,7 +745,6 @@ class UsbMediaRepository(
         }
     }
 
-    private fun registerListener(b: IBinder) {
     private fun registerListener(b: IBinder) {
         if (listenerRegistered) return
         val data = Parcel.obtain()

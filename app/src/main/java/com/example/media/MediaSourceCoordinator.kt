@@ -141,7 +141,8 @@ class MediaSourceCoordinator(
                     artist = artist,
                     album = album,
                     usbMounted = usb.usbMounted,
-                    usbMountPath = usb.activeQueueMountPath ?: "",
+                    // Display fallback only; it is not proof of the factory queue disk.
+                    usbMountPath = usb.mountPaths.firstOrNull() ?: "",
                     usbTracks = usb.tracks,
                     btConnected = btConnectionStatus == BluetoothConnectionStatus.CONNECTED,
                     btConnectionStatus = btConnectionStatus,

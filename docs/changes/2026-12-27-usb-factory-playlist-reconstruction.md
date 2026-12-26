@@ -22,7 +22,7 @@
 - Reproduced the active Persia comparator's 40 ranks, regex branch and non-Persian file-name comparison. Tests protect mapped-letter order, Arabic/Persian versus Latin branch, case sensitivity, ignored-character ties and stable order.
 - Reworked selection preflight to resolve the active disk, queue, target path and current metadata before any source switch or competing-player pause. It no longer interprets a metadata timeout as a queue boundary or probes the opposite direction.
 - Kept ordinary transport NEXT/PREV unchanged. The repository selection planner supports deterministic LOOP/SINGLE/ORDER plans, but the actual factory play mode remains UNKNOWN because the exported interface does not expose it. Selection of a different file therefore fails closed; a uniquely confirmed already-current file may still be activated/played.
-- Moved MediaSourceCoordinator source-switch/silence/optimistic-state side effects into the repository's post-preflight callback. A rejected tap no longer changes the active source or pauses another player.
+- Moved MediaSourceCoordinator source-switch/silence/optimistic-state side effects into the repository post-preflight callback. A rejected tap no longer changes the active source or pauses another player. Preserved the legacy display-only mounted-root fallback in MediaState.usbMountPath; it is not used for active-disk inference.
 - Empty mounted USB directories are now detected as mounted based on StorageVolume state rather than requiring at least one child file.
 
 ## Known limitations after this change

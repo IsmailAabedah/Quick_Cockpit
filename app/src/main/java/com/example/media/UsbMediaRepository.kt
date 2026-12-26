@@ -329,10 +329,10 @@ class UsbMediaRepository(
         navigationFolderPath = null
         trackSeekJob?.cancel()
     }
-    fun next(onEnsureUsbSource: () -> Unit = {}) = navigate(true, onEnsureUsbSource)
-    fun prev(onEnsureUsbSource: () -> Unit = {}) = navigate(false, onEnsureUsbSource)
+    fun next() = navigate(forward = true)
+    fun prev() = navigate(forward = false)
 
-    private fun navigate(forward: Boolean, onEnsureUsbSource: () -> Unit) {
+    private fun navigate(forward: Boolean) {
         userExplicitlyPaused = false
         scope.launch(ioDispatcher) {
             commandMutex.withLock {
@@ -340,8 +340,7 @@ class UsbMediaRepository(
                     diagnostics.log("UsbMediaRepository", "WARN", "USB navigation skipped: service unavailable")
                     return@withLock
                 }
-                // The factory queue is disk-wide; the selected browser folder filters UI rows only.
-                onEnsureUsbSource()
+                // The caller already selected USB when needed. Folder selection filters UI rows only.
                 sendCommandAndRefreshLocked(b, if (forward) TX_NEXT else TX_PREV)
             }
         }

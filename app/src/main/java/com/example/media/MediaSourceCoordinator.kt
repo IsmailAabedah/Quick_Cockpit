@@ -532,15 +532,9 @@ class MediaSourceCoordinator(
         usbMediaRepository.clearNavigationSession()
     }
 
-    private fun ensureUsbLogicSource() {
-        if (logicRepository.state.value.sourceId != 1) {
-            logicRepository.setSourceId(1)
-        }
-    }
-
-    fun nextCurrent() {
+remove helper that was only for NEXT/PREV    fun nextCurrent() {
         when (_mediaState.value.activeSource) {
-            MediaSourceType.USB_MUSIC -> usbMediaRepository.next(::ensureUsbLogicSource)
+            MediaSourceType.USB_MUSIC -> usbMediaRepository.next()
             MediaSourceType.RADIO -> radioRepository.seekNext()
             MediaSourceType.BLUETOOTH_MUSIC -> bluetoothRepository.next()
             else -> bluetoothRepository.nextLegacy()
@@ -549,7 +543,7 @@ class MediaSourceCoordinator(
 
     fun prevCurrent() {
         when (_mediaState.value.activeSource) {
-            MediaSourceType.USB_MUSIC -> usbMediaRepository.prev(::ensureUsbLogicSource)
+            MediaSourceType.USB_MUSIC -> usbMediaRepository.prev()
             MediaSourceType.RADIO -> radioRepository.seekPrev()
             MediaSourceType.BLUETOOTH_MUSIC -> bluetoothRepository.previous()
             else -> bluetoothRepository.previousLegacy()

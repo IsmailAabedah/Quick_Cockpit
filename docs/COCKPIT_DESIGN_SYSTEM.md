@@ -25,7 +25,7 @@ For Midnight Luxury, action buttons and selectable controls share one 10dp corne
 - **Backgrounds, cards and surfaces:** Ambient backdrop glow/grid/lane alpha, gradient direction and stops, variant-surface placement, border widths/alphas, top sheen, accent stripes, highlight glow and edge lines.
 - **Headers and controls:** Header marker, badge fill/border, segmented-control height/padding/selected and idle states, status-pill fill and border.
 - **Reusable content wells:** Icon-container size/radius/fill/border and metric-surface radius/fill/border/accent.
-- **Instrumentation:** Dial sweep/start angles, track cap, stroke scale, bezel, tick weights, track and center-glow alpha, plus shared separator thickness and contrast.
+- **Instrumentation:** Dial sweep/start angles, track cap, stroke scale, bezel, tick weights, track and center-glow alpha. Horizontal section separators and compact inline metadata dividers have separate thickness/contrast tokens; inline dividers resolve against `outline` in daylight and `onSurfaceVariant` at night.
 - **Typography:** Per-profile headline and title weights are stored in the same design-token source, while Arabic, Persian and English retain their existing font families and user-selected font scaling.
 
 ## Shared Compose primitives

@@ -90,6 +90,8 @@ class CockpitDesignTokensTest {
                 tokens.metricPanelBorderAlpha,
                 tokens.metricAccentAlpha,
                 tokens.separatorAlpha,
+                tokens.inlineSeparatorDayAlpha,
+                tokens.inlineSeparatorNightAlpha,
                 tokens.dialTrackAlpha,
                 tokens.dialGlowAlpha,
                 tokens.dialBezelAlpha,
@@ -120,6 +122,9 @@ class CockpitDesignTokensTest {
             assertTrue("$profile icon container size must be positive", tokens.iconContainerSize.value > 0f)
             assertTrue("$profile metric radius must be positive", tokens.metricPanelRadius.value > 0f)
             assertTrue("$profile separator thickness must be positive", tokens.separatorThickness.value > 0f)
+            assertTrue("$profile inline separator must resolve to two pixels on the target 1.5-density display", tokens.inlineSeparatorThickness.value >= 1.2f)
+            assertTrue("$profile day inline divider must remain clearly visible", tokens.inlineSeparatorDayAlpha >= 0.90f)
+            assertTrue("$profile night inline divider must remain clearly visible", tokens.inlineSeparatorNightAlpha >= 0.45f)
             assertTrue("$profile dial sweep must be positive", tokens.dialSweepAngle > 0f)
             assertTrue("$profile dial stroke scale must be positive", tokens.dialStrokeScale > 0f)
             assertTrue("$profile dial bezel must be positive", tokens.dialBezelStroke > 0f)

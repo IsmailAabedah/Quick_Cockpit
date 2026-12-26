@@ -1,5 +1,12 @@
 # Lessons Learned
 
+## 2026-12-26 — Keep inline metadata dividers contrast-safe in both polarities
+
+- Do not reuse the subdued `outlineVariant` + horizontal `separatorAlpha` combination for compact vertical metadata dividers. In light themes, a pale outline variant multiplied by a low alpha can disappear on real automotive displays.
+- Give inline dividers their own width and polarity-specific contrast tokens, leaving horizontal section separators untouched. Use the theme's `outline` role in daylight and `onSurfaceVariant` in night mode so both select colors designed for their background polarity.
+- Preserve contextual contrast when a shared divider is placed inside a semantic surface (for example, an amber door-warning pill): allow an explicit tint from the owning foreground instead of forcing the neutral surface color into that context.
+- Validate actual theme color resolution across all four profiles and both day/night modes, and assert the minimum divider/background contrast as well as physical dp width. Compose geometry tests alone do not catch a low-contrast color.
+
 ## 2026-12-26 — Keep Accessibility window events out of foreground ownership
 
 - An Accessibility `TYPE_WINDOW_STATE_CHANGED` event identifies the package/class of a topmost window; it does not prove that the launcher's Activity has stopped. IMEs and transient OEM/factory windows can emit delayed events after the Activity has resumed. Never let package identity alone start the floating-return background debounce.

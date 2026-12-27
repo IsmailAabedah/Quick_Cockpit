@@ -181,3 +181,8 @@ Record important rejected approaches or reversions when they explain a decision 
 - Route Logic media callbacks 85/79, 87/88, 126 and 127 to the local player only while its verified owner state is true. Keep existing radio preset navigation and Bluetooth serial transport unchanged when the local owner is inactive.
 - When switching from local USB to Radio, Bluetooth, AUX, Video or another source, await local player stop/audio-focus release before dispatching the next source command. All dedicated Bluetooth transport buttons must obey the same handoff order.
 - The USB page must use the CockpitPageViewport-derived metrics, not fixed screen assumptions. Re-evaluate toolbar, panel padding, player artwork and touch targets in both banner-visible and banner-hidden layouts.
+
+
+- Reverse-camera state must be freshly queried from the Logic AIDL getter during USB local playback. Unknown, malformed or unavailable reverse state blocks local start or stops an active session; a stale cached false value is not proof of safe operation.
+- Never release Logic source 15 solely because the numeric source ID remains 15. For an established session, release only while hasFocusById(15) still confirms our source focus. For a failed initial reservation, roll back only a transition this handoff successfully requested from a different known prior source.
+- USB playback modes (Order, Repeat All, Repeat One and Shuffle) remain inside Quick Cockpit and never change the OEM player's queue. Seeking must revalidate ownership before applying the position.

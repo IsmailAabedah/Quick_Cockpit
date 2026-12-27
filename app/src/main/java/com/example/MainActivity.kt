@@ -710,6 +710,8 @@ fun CockpitRoot(viewModel: CockpitViewModel) {
                                             )
                                         }
                                     },
+                                    onCycleUsbQueueMode = { viewModel.cycleUsbQueueMode() },
+                                    onSeekUsbPlayback = { viewModel.seekUsbPlayback(it) },
                                     usbStoragePermissionGranted = hasUsbStoragePermission,
                                     onRequestUsbStoragePermission = {
                                         usbStoragePermissionLauncher.launch(

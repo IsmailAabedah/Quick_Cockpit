@@ -174,6 +174,7 @@ class MediaSourceCoordinator(
                     usbLocalDurationMs = local.durationMs,
                     usbLocalQueueCount = local.queue.size,
                     usbLocalPlaybackError = local.error.orEmpty(),
+                    usbLocalQueueMode = local.queueMode.name,
                     usbLocalTracks = library.tracks,
                     usbLocalLibraryReady = library.isReady,
                     usbLocalLibraryScanning = library.isScanning,
@@ -329,6 +330,14 @@ class MediaSourceCoordinator(
      */
     fun refreshUsbLibrary() {
         usbLocalLibraryRepository?.refresh()
+    }
+
+    fun cycleUsbQueueMode() {
+        usbLocalPlaybackController?.cycleQueueMode()
+    }
+
+    fun seekUsbPlayback(positionMs: Long) {
+        usbLocalPlaybackController?.seekTo(positionMs)
     }
 
     fun selectUsbTrack(track: UsbTrackItem, visibleQueue: List<UsbTrackItem>) {

@@ -133,6 +133,7 @@ data class MediaState(
     val usbLocalDurationMs: Long = 0L,
     val usbLocalQueueCount: Int = 0,
     val usbLocalPlaybackError: String = "",
+    val usbLocalQueueMode: String = "REPEAT_ALL",
     val usbLocalTracks: List<UsbTrackItem> = emptyList(),
     val usbLocalLibraryReady: Boolean = false,
     val usbLocalLibraryScanning: Boolean = false

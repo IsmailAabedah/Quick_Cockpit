@@ -656,6 +656,14 @@ class CockpitViewModel(application: Application) : AndroidViewModel(application)
         app.mediaCoordinator.refreshUsbLibrary()
     }
 
+    fun cycleUsbQueueMode() {
+        app.mediaCoordinator.cycleUsbQueueMode()
+    }
+
+    fun seekUsbPlayback(positionMs: Long) {
+        app.mediaCoordinator.seekUsbPlayback(positionMs)
+    }
+
     fun setUsbNavigationFolder(folderPath: String?) {
         app.mediaCoordinator.setUsbNavigationFolder(folderPath)
     }

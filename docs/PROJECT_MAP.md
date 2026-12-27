@@ -427,3 +427,7 @@ The four-theme design language is documented in [COCKPIT_DESIGN_SYSTEM.md](COCKP
 - MediaSourceCoordinator maps local track metadata and progress into MediaState only while the controller's verified ownership flag is true. Local owner callbacks receive Logic media buttons 85/79, 87/88, 126 and 127. Factory source-1 navigation is preserved when the local owner is false.
 - The local file index is exposed through MediaState.usbLocalTracks and rendered in the existing two-panel USB page. CockpitPageViewport geometry shrinks under the global vehicle-alert banner; the USB panels apply tighter spacing/artwork when the resulting height becomes ultra-compact.
 - The independent scan does not prove target USB mount paths, media formats, OEM pause behavior or exclusive Logic focus on every head-unit build. Physical head-unit verification remains a separate acceptance gate.
+
+
+- The local USB queue mode is application-owned: Order stops after the final file, Repeat All wraps, Repeat One replays the current file on completion, and Shuffle chooses a different index than the current one.
+- Seeking is a local-player-only operation. The UI previews the target during dragging and commits once at gesture completion after controller ownership/duration validation.

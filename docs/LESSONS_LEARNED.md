@@ -1018,3 +1018,11 @@ Compose text-field values and the `EditableText` semantics property expose the l
 - Monitor ownership while preparing as well as playing. If a competing factory player resumes, pause the local engine first, then quiesce the factory player; do not leave both audio streams active while waiting for a factory PAUSE.
 - Explicit Bluetooth transport commands must wait for local USB stop and audio-focus release before acquiring or controlling Bluetooth. A source-switch wrapper alone is insufficient if a separate BT button sends its transport command immediately after starting an asynchronous handoff.
 - Unit tests cover recursive multi-root indexing, duplicate basenames on distinct volumes, provider metadata enrichment, path confinement, source-15 recovery exclusion and the complete set of ownership predicates. They do not prove factory focus arbitration or steering-wheel hardware events on the physical head unit.
+
+
+## 2026-12-28 — USB queue modes, seeking and reverse-state polling
+
+- Query Logic's live isInBackState getter for local USB arbitration. Do not rely on an old event timestamp or interpret an unknown back-state as safe.
+- The numeric source 15 is not an ownership token. Roll back a failed source transition only when the local request was accepted and the known previous source was different; once playback was established, release only while source-scoped focus remains true.
+- Queue progression is explicit: Order stops at the last item, Repeat All wraps, Repeat One restarts the current item, and Shuffle never immediately chooses the current item. A completed item in Order mode must rewind before a later Play command.
+- Commit seek only when local ownership is revalidated; the visual scrub state must not mutate playback on every drag frame.

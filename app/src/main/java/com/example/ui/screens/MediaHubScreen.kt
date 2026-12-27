@@ -158,6 +158,8 @@ fun MediaHubScreen(
     onOpenFactoryRadio: () -> Unit,
     onOpenFactoryUsbMusic: () -> Unit,
     onSelectUsbTrack: (UsbTrackItem, List<UsbTrackItem>) -> Unit = { _, _ -> },
+    onCycleUsbQueueMode: () -> Unit = {},
+    onSeekUsbPlayback: (Long) -> Unit = {},
     usbStoragePermissionGranted: Boolean = true,
     onRequestUsbStoragePermission: () -> Unit = {},
     onSetUsbNavigationFolder: (String?) -> Unit,
@@ -528,6 +530,8 @@ fun MediaHubScreen(
                         onPrev = onPrev,
                         onOpenFactory = onOpenFactoryUsbMusic,
                         onSelectTrack = onSelectUsbTrack,
+                        onCycleQueueMode = onCycleUsbQueueMode,
+                        onSeekPlayback = onSeekUsbPlayback,
                         usbStoragePermissionGranted = usbStoragePermissionGranted,
                         onRequestStoragePermission = onRequestUsbStoragePermission,
                         onSetNavigationFolder = onSetUsbNavigationFolder,
@@ -1152,6 +1156,8 @@ private fun UsbTab(
     onPrev: () -> Unit,
     onOpenFactory: () -> Unit,
     onSelectTrack: (UsbTrackItem, List<UsbTrackItem>) -> Unit,
+    onCycleQueueMode: () -> Unit,
+    onSeekPlayback: (Long) -> Unit,
     usbStoragePermissionGranted: Boolean,
     onRequestStoragePermission: () -> Unit,
     onSetNavigationFolder: (String?) -> Unit,
@@ -1167,6 +1173,8 @@ private fun UsbTab(
         (mediaState.usbLocalTracks.isNotEmpty() || mediaState.usbTracks.isEmpty())
     ) mediaState.usbLocalTracks else mediaState.usbTracks
     var searchQuery by remember { mutableStateOf("") }
+    var seekDraft by remember(mediaState.usbLocalTrackPath) { mutableFloatStateOf(0f) }
+    var isSeeking by remember(mediaState.usbLocalTrackPath) { mutableStateOf(false) }
     val filteredTracks = remember(browseTracks, searchQuery) {
         val query = searchQuery.trim()
         if (query.isEmpty()) browseTracks else browseTracks.filter { track ->
@@ -1272,6 +1280,28 @@ private fun UsbTab(
         AppLanguage.AR -> "متوقف مؤقتاً"
         AppLanguage.EN -> "PAUSED"
         AppLanguage.FA -> "مکث"
+    }
+    val queueModeLabel = when (mediaState.usbLocalQueueMode) {
+        "ORDER" -> when (lang) {
+            AppLanguage.AR -> "ترتيب"
+            AppLanguage.EN -> "IN ORDER"
+            AppLanguage.FA -> "به‌ترتیب"
+        }
+        "REPEAT_ONE" -> when (lang) {
+            AppLanguage.AR -> "تكرار المقطع"
+            AppLanguage.EN -> "REPEAT ONE"
+            AppLanguage.FA -> "تکرار آهنگ"
+        }
+        "SHUFFLE" -> when (lang) {
+            AppLanguage.AR -> "عشوائي"
+            AppLanguage.EN -> "SHUFFLE"
+            AppLanguage.FA -> "تصادفی"
+        }
+        else -> when (lang) {
+            AppLanguage.AR -> "تكرار الكل"
+            AppLanguage.EN -> "REPEAT ALL"
+            AppLanguage.FA -> "تکرار همه"
+        }
     }
     val directTrackSelectionUnavailableLabel = when (lang) {
         AppLanguage.AR -> "لا يتيح مشغل المصنع اختيار مقطع آخر بأمان لأنه لا يكشف وضع التشغيل. استخدم التالي أو السابق."
@@ -1585,6 +1615,20 @@ private fun UsbTab(
                         }
 
                         Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.End,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            CockpitFilterChip(
+                                label = queueModeLabel,
+                                selected = mediaState.usbLocalPlaybackActive,
+                                onClick = onCycleQueueMode,
+                                compact = true,
+                                modifier = Modifier.testTag("usb_queue_mode")
+                            )
+                        }
+
+                        Row(
                             modifier = Modifier
                                 .weight(1f)
                                 .fillMaxWidth()
@@ -1696,28 +1740,39 @@ private fun UsbTab(
 
                         if (mediaState.usbLocalPlaybackActive && mediaState.usbLocalDurationMs > 0L) {
                             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                BoxWithConstraints(
+                                val liveProgress = (
+                                    mediaState.usbLocalPositionMs.toFloat() /
+                                        mediaState.usbLocalDurationMs.toFloat()
+                                    ).coerceIn(0f, 1f)
+                                Slider(
+                                    value = if (isSeeking) seekDraft else liveProgress,
+                                    onValueChange = {
+                                        seekDraft = it
+                                        isSeeking = true
+                                    },
+                                    onValueChangeFinished = {
+                                        onSeekPlayback((seekDraft * mediaState.usbLocalDurationMs).toLong())
+                                        isSeeking = false
+                                    },
+                                    enabled = mediaState.usbLocalPlaybackActive && !mediaState.usbLocalPlaybackPreparing,
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .height(4.dp)
-                                        .clip(CircleShape)
-                                        .background(MaterialTheme.colorScheme.surfaceVariant)
-                                ) {
-                                    val progress = (mediaState.usbLocalPositionMs.toFloat() /
-                                        mediaState.usbLocalDurationMs.toFloat()).coerceIn(0f, 1f)
-                                    Box(
-                                        modifier = Modifier
-                                            .fillMaxHeight()
-                                            .fillMaxWidth(progress)
-                                            .background(primary, CircleShape)
+                                        .height(if (ultraCompact) 18.dp else 22.dp),
+                                    colors = SliderDefaults.colors(
+                                        thumbColor = primary,
+                                        activeTrackColor = primary,
+                                        inactiveTrackColor = MaterialTheme.colorScheme.surfaceVariant
                                     )
-                                }
+                                )
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),
                                     horizontalArrangement = Arrangement.SpaceBetween
                                 ) {
                                     Text(
-                                        text = formatUsbPlaybackTime(mediaState.usbLocalPositionMs),
+                                        text = formatUsbPlaybackTime(
+                                            if (isSeeking) (seekDraft * mediaState.usbLocalDurationMs).toLong()
+                                            else mediaState.usbLocalPositionMs
+                                        ),
                                         style = MaterialTheme.typography.labelSmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )

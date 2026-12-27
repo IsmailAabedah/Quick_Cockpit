@@ -1300,11 +1300,6 @@ private fun UsbTab(
             AppLanguage.FA -> "تکرار همه"
         }
     }
-    val directTrackSelectionUnavailableLabel = when (lang) {
-        AppLanguage.AR -> "لا يتيح مشغل المصنع اختيار مقطع آخر بأمان لأنه لا يكشف وضع التشغيل. استخدم التالي أو السابق."
-        AppLanguage.EN -> "The factory player does not expose its play mode, so another track cannot be selected safely. Use Next or Previous."
-        AppLanguage.FA -> "پخش‌کننده کارخانه حالت پخش را ارائه نمی‌کند؛ انتخاب مستقیم آهنگ دیگر ایمن نیست. از بعدی یا قبلی استفاده کنید."
-    }
     val currentTitle = mediaState.title.ifBlank { chooseTrackLabel }
     val currentSubtitle = mediaState.artist.ifBlank {
         mediaState.album.ifBlank { mediaState.usbMountPath }

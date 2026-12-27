@@ -26,15 +26,20 @@
 - Balad Offline is listed separately as `ir.balad.offlinemaps`; its search/offline POI coverage is not assumed.
 - Updated the selected-provider resolver, localized service descriptions and typed error feedback; replaced URI-only tests and added Accessibility selector policy tests.
 
-## Validation actually completed
+## Validation completed
 
 | Check | Exact command / workflow | Result |
 |---|---|---|
-| Focused tests | `:app:testDebugUnitTest` — navigation intent policy and Accessibility search policy | Added; pending CI |
-| Unit/Robolectric suite | Build Android APK workflow | Pending |
-| Android Lint | Build Android APK workflow | Pending |
-| Debug APK build / verification | Build Android APK workflow | Pending |
-| PR CI | To be recorded after the exact PR head completes | Pending |
+| Unit/Robolectric suite | Build Android APK #1372, exact head `60e502ebc45ddb38cd2df601ebc038f87852d287` | Passed |
+| Unit-test report upload | `quick-cockpit-unit-test-reports`, artifact 17943208516 | Uploaded successfully |
+| Android Lint | `:app:lintDebug`, workflow #1372 | Passed |
+| Debug APK build | `:app:assembleDebug`, workflow #1372 | Passed |
+| APK verification | `app/build/outputs/apk/debug/app-debug.apk` existence check | Passed |
+| Debug APK upload | `quick-cockpit-debug-apk`, artifact 17944391087 (38,292,301 bytes) | Uploaded successfully |
+| Initial superseded PR attempt | Build Android APK #1371, head `9428015495f74a44562ecd565be739a9284e73ac` | Failed at `:app:mergeDebugResources` on merged accessibility-service description; corrected in the next PR head |
+| Final PR CI | Build Android APK #1372, exact PR head `60e502ebc45ddb38cd2df601ebc038f87852d287` | All required steps passed |
+| Merge | PR #251 squash merge | Merged as `fc1a2753365e840bfd613431bff1c67d96cb9727` |
+| Post-merge workflow | Build Android APK #1373 on merge SHA | Validation detector passed; duplicate full APK build skipped |
 | Physical head unit | Neshan/Balad search with downloaded maps and network disabled | Not performed |
 
 ## Invariants and limitations
@@ -50,7 +55,9 @@
 
 - Base main SHA: `2005935aee5924b79326b4ec5919a6468168b02e`
 - Branch: `fix/navigation-provider-accessibility-search-20261227`
-- PR: Pending.
-- PR head SHA validated: Pending.
-- Merge commit SHA: Not merged.
-- Final main SHA verified: Not applicable.
+- PR: [#251](https://github.com/IsmailAabedah/Quick_Cockpit/pull/251) — merged.
+- PR head SHA validated: `60e502ebc45ddb38cd2df601ebc038f87852d287`.
+- Successful full validation: Build Android APK #1372 — all unit tests, Lint, Debug APK build, APK existence verification and artifacts passed.
+- Merge commit SHA: `fc1a2753365e840bfd613431bff1c67d96cb9727`.
+- Post-merge check: #1373 succeeded at validation detection and skipped the duplicate build.
+- Final main SHA at code merge: `fc1a2753365e840bfd613431bff1c67d96cb9727`; the documentation follow-up PR will record its own final main SHA.

@@ -244,7 +244,13 @@ class CockpitAccessibilityService : AccessibilityService() {
         )
         val timeout = Runnable {
             if (pendingNavigationSearch?.requestId == requestId) {
-                finishPendingNavigationSearch(NavigationAccessibilitySearchFailure.TIMEOUT)
+                // If the user left the selected provider before automation completed, do not
+                // surface a stale failure over the launcher. Report timeout only while its
+                // window is still present and available for search interaction.
+                val providerStillVisible = findNavigationSearchRoot(packageName) != null
+                finishPendingNavigationSearch(
+                    NavigationAccessibilitySearchFailure.TIMEOUT.takeIf { providerStillVisible }
+                )
             }
         }
         navigationSearchTimeout = timeout

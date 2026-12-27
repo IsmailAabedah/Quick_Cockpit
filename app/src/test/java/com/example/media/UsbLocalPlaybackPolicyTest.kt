@@ -20,7 +20,7 @@ class UsbLocalPlaybackPolicyTest {
     @Test
     fun callAndReverseStatesBlockLocalPlayback() {
         assertTrue(isUsbPlaybackAllowedDuringVehicleState(callActive = false, inReverse = false))
-        assertTrue(isUsbPlaybackAllowedDuringVehicleState(callActive = false, inReverse = null))
+        assertFalse(isUsbPlaybackAllowedDuringVehicleState(callActive = false, inReverse = null))
         assertFalse(isUsbPlaybackAllowedDuringVehicleState(callActive = true, inReverse = false))
         assertFalse(isUsbPlaybackAllowedDuringVehicleState(callActive = false, inReverse = true))
         assertFalse(isUsbPlaybackAllowedDuringVehicleState(callActive = true, inReverse = true))

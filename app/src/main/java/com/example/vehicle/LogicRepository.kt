@@ -188,6 +188,28 @@ class LogicRepository(
     }
 
     /**
+     * Fresh back-camera state query. Unknown values remain null so audio never starts while
+     * reverse state cannot be established.
+     */
+    fun queryInReverseSync(): Boolean? {
+        val binder = logicBinder ?: return null
+        if (!binder.isBinderAlive) return null
+        val reverse = when (getValue("isInBackState", "").trim().lowercase()) {
+            "true", "1" -> true
+            "false", "0" -> false
+            else -> null
+        }
+        if (reverse != null && logicBinder === binder && binder.isBinderAlive) {
+            _state.value = _state.value.copy(
+                connected = true,
+                inReverse = reverse,
+                inReverseUpdatedAtMs = System.currentTimeMillis()
+            )
+        }
+        return reverse
+    }
+
+    /**
      * Synchronously queries `getSourceId` from _logic_service (must be called off main/inside IO or worker).
      * Returns null if Logic binder is currently unavailable.
      */

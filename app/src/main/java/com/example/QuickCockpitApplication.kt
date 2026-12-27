@@ -138,7 +138,7 @@ class QuickCockpitApplication : Application() {
                 broker.btCallPhase == com.example.model.BtCallPhase.OUTGOING_OR_ACTIVE ||
                     logicRepository.state.value.thirdSourceId == 13
             },
-            isInReverse = { systemStateRepository.state.value.inReverse }
+            isInReverse = { logicRepository.queryInReverseSync() }
         )
     }
     val bluetoothRepository by lazy { BluetoothRepository(this, logicRepository, diagnostics, appScope, systemStateRepository = systemStateRepository) }

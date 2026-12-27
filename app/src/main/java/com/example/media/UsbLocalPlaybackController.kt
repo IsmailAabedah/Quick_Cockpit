@@ -28,6 +28,13 @@ import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.FileInputStream
 
+enum class UsbLocalQueueMode {
+    ORDER,
+    REPEAT_ALL,
+    REPEAT_ONE,
+    SHUFFLE
+}
+
 data class UsbLocalPlaybackState(
     val ownsLogicSource: Boolean = false,
     val isPreparing: Boolean = false,
@@ -37,6 +44,7 @@ data class UsbLocalPlaybackState(
     val currentIndex: Int = -1,
     val positionMs: Long = 0L,
     val durationMs: Long = 0L,
+    val queueMode: UsbLocalQueueMode = UsbLocalQueueMode.REPEAT_ALL,
     val error: String? = null
 )
 
@@ -69,6 +77,7 @@ class UsbLocalPlaybackController(
     private var ownershipMonitor: Job? = null
     private var audioFocusHeld = false
     private var resumeAfterFocusGain = false
+    private var queueMode = UsbLocalQueueMode.REPEAT_ALL
 
     private val focusListener = AudioManager.OnAudioFocusChangeListener { change ->
         scope.launch(ioDispatcher) {
@@ -176,9 +185,21 @@ class UsbLocalPlaybackController(
                 // Source 15 is requested explicitly only on the initial handoff. Track changes
                 // within an already verified session retain the same source reservation.
                 if (!wasLocalOwner) {
+                    val previousSourceId = logicRepository.querySourceIdSync()
+                    if (previousSourceId == null) {
+                        abortLocalHandoff("logic_service_unavailable", releaseLogicSource = false)
+                        return@withLock
+                    }
                     val reserved = logicRepository.setSourceIdSync(15)
-                    if (!reserved || !awaitOwnership()) {
-                        abortLocalHandoff("logic_ownership_not_confirmed", releaseLogicSource = true)
+                    if (!reserved) {
+                        abortLocalHandoff("logic_ownership_not_confirmed", releaseLogicSource = false)
+                        return@withLock
+                    }
+                    if (!awaitOwnership()) {
+                        if (previousSourceId != 15 && logicRepository.querySourceIdSync() == 15) {
+                            logicRepository.releaseSourceId(15)
+                        }
+                        abortLocalHandoff("logic_ownership_not_confirmed", releaseLogicSource = false)
                         return@withLock
                     }
                     beforeTakeover()
@@ -197,7 +218,8 @@ class UsbLocalPlaybackController(
                     isPlaying = false,
                     currentTrack = current,
                     queue = canonicalQueue,
-                    currentIndex = selectedIndex
+                    currentIndex = selectedIndex,
+                    queueMode = queueMode
                 )
                 startOwnershipMonitorLocked()
                 try {
@@ -238,7 +260,7 @@ class UsbLocalPlaybackController(
                             }
                         }
                         mediaPlayer.setOnCompletionListener {
-                            next()
+                            handleTrackCompletion()
                         }
                         mediaPlayer.setOnErrorListener { failed, _, _ ->
                             scope.launch(ioDispatcher) {
@@ -278,7 +300,14 @@ class UsbLocalPlaybackController(
                     _state.value = _state.value.copy(isPlaying = false)
                     UsbPlaybackForegroundService.update(appContext, isPlaying = false)
                 } else if (confirmOwnership()) {
-                    runCatching { withContext(playerDispatcher) { active.start() } }
+                    runCatching {
+                        withContext(playerDispatcher) {
+                            if (_state.value.durationMs > 0L &&
+                                active.currentPosition >= _state.value.durationMs - 250L
+                            ) active.seekTo(0)
+                            active.start()
+                        }
+                    }
                     _state.value = _state.value.copy(isPreparing = false, isPlaying = true, error = null)
                     UsbPlaybackForegroundService.update(appContext, isPlaying = true)
                 } else {
@@ -293,7 +322,14 @@ class UsbLocalPlaybackController(
             commandMutex.withLock {
                 val active = player ?: return@withLock
                 if (_state.value.ownsLogicSource && confirmOwnership()) {
-                    runCatching { withContext(playerDispatcher) { active.start() } }
+                    runCatching {
+                        withContext(playerDispatcher) {
+                            if (_state.value.durationMs > 0L &&
+                                active.currentPosition >= _state.value.durationMs - 250L
+                            ) active.seekTo(0)
+                            active.start()
+                        }
+                    }
                     _state.value = _state.value.copy(isPreparing = false, isPlaying = true, error = null)
                     UsbPlaybackForegroundService.update(appContext, isPlaying = true)
                 } else {
@@ -319,6 +355,78 @@ class UsbLocalPlaybackController(
     fun next() = moveInQueue(1)
     fun previous() = moveInQueue(-1)
 
+    fun cycleQueueMode() {
+        queueMode = when (queueMode) {
+            UsbLocalQueueMode.ORDER -> UsbLocalQueueMode.REPEAT_ALL
+            UsbLocalQueueMode.REPEAT_ALL -> UsbLocalQueueMode.REPEAT_ONE
+            UsbLocalQueueMode.REPEAT_ONE -> UsbLocalQueueMode.SHUFFLE
+            UsbLocalQueueMode.SHUFFLE -> UsbLocalQueueMode.ORDER
+        }
+        _state.value = _state.value.copy(queueMode = queueMode)
+    }
+
+    fun seekTo(positionMs: Long) {
+        scope.launch(ioDispatcher) {
+            commandMutex.withLock {
+                val active = player ?: return@withLock
+                val snapshot = _state.value
+                if (!snapshot.ownsLogicSource || snapshot.isPreparing ||
+                    snapshot.durationMs <= 0L || !confirmOwnership()
+                ) return@withLock
+                val target = positionMs.coerceIn(0L, snapshot.durationMs)
+                runCatching { withContext(playerDispatcher) { active.seekTo(target.toInt()) } }
+                _state.value = _state.value.copy(positionMs = target)
+            }
+        }
+    }
+
+    private fun handleTrackCompletion() {
+        when (queueMode) {
+            UsbLocalQueueMode.REPEAT_ONE -> restartCompletedTrack()
+            UsbLocalQueueMode.ORDER -> {
+                val snapshot = _state.value
+                if (snapshot.currentIndex < snapshot.queue.lastIndex) {
+                    moveInQueue(1)
+                } else {
+                    scope.launch(ioDispatcher) {
+                        commandMutex.withLock {
+                            _state.value = _state.value.copy(
+                                isPlaying = false,
+                                positionMs = _state.value.durationMs
+                            )
+                            UsbPlaybackForegroundService.update(appContext, isPlaying = false)
+                        }
+                    }
+                }
+            }
+            UsbLocalQueueMode.REPEAT_ALL,
+            UsbLocalQueueMode.SHUFFLE -> moveInQueue(1)
+        }
+    }
+
+    private fun restartCompletedTrack() {
+        scope.launch(ioDispatcher) {
+            commandMutex.withLock {
+                val active = player ?: return@withLock
+                if (!_state.value.ownsLogicSource || !confirmOwnership()) {
+                    stopPlayerLocked(clearState = true, stopForeground = true, releaseLogicSource = true)
+                    return@withLock
+                }
+                try {
+                    withContext(playerDispatcher) {
+                        active.seekTo(0)
+                        active.start()
+                    }
+                    _state.value = _state.value.copy(isPlaying = true, positionMs = 0L, error = null)
+                    UsbPlaybackForegroundService.update(appContext, isPlaying = true)
+                } catch (_: Throwable) {
+                    stopPlayerLocked(clearState = true, stopForeground = true, releaseLogicSource = true)
+                    publishError("media_restart_failed")
+                }
+            }
+        }
+    }
+
     /**
      * Stop before handing Logic to another launcher source. Source switching is then performed by
      * the existing coordinator; we intentionally do not release source 15 during that transition.
@@ -338,7 +446,12 @@ class UsbLocalPlaybackController(
         if (!snapshot.ownsLogicSource || snapshot.queue.isEmpty() ||
             snapshot.currentIndex !in snapshot.queue.indices
         ) return
-        val nextIndex = (snapshot.currentIndex + delta + snapshot.queue.size) % snapshot.queue.size
+        val nextIndex = if (queueMode == UsbLocalQueueMode.SHUFFLE && snapshot.queue.size > 1) {
+            val random = kotlin.random.Random.nextInt(snapshot.queue.size - 1)
+            if (random >= snapshot.currentIndex) random + 1 else random
+        } else {
+            (snapshot.currentIndex + delta + snapshot.queue.size) % snapshot.queue.size
+        }
         playQueue(snapshot.queue, nextIndex)
     }
 
@@ -498,7 +611,7 @@ class UsbLocalPlaybackController(
             UsbPlaybackForegroundService.stop(appContext)
         }
         val hadOwner = _state.value.ownsLogicSource
-        if (clearState) _state.value = UsbLocalPlaybackState()
+        if (clearState) _state.value = UsbLocalPlaybackState(queueMode = queueMode)
         if (releaseLogicSource && hadOwner) releaseLogicSourceIfStillCurrent()
     }
 
@@ -541,7 +654,10 @@ class UsbLocalPlaybackController(
     }
 
     private fun releaseLogicSourceIfStillCurrent() {
-        if (logicRepository.querySourceIdSync() == 15) {
+        if (
+            logicRepository.querySourceIdSync() == 15 &&
+            logicRepository.queryHasFocusByIdSync(15) == true
+        ) {
             logicRepository.releaseSourceId(15)
         }
     }

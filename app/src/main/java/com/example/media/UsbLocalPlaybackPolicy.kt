@@ -40,4 +40,4 @@ internal fun isLogicSourceEligibleForFactoryUsbRecovery(sourceId: Int): Boolean 
 internal fun isUsbPlaybackAllowedDuringVehicleState(
     callActive: Boolean,
     inReverse: Boolean?
-): Boolean = !callActive && inReverse != true
+): Boolean = !callActive && inReverse == false

@@ -27,6 +27,31 @@ class UsbLocalPlaybackPolicyTest {
     }
 
     @Test
+    fun queueModeCycleIsDeterministic() {
+        assertEquals(UsbLocalQueueMode.REPEAT_ALL, nextUsbQueueMode(UsbLocalQueueMode.ORDER))
+        assertEquals(UsbLocalQueueMode.REPEAT_ONE, nextUsbQueueMode(UsbLocalQueueMode.REPEAT_ALL))
+        assertEquals(UsbLocalQueueMode.SHUFFLE, nextUsbQueueMode(UsbLocalQueueMode.REPEAT_ONE))
+        assertEquals(UsbLocalQueueMode.ORDER, nextUsbQueueMode(UsbLocalQueueMode.SHUFFLE))
+    }
+
+    @Test
+    fun orderedQueueWrapsForManualNavigationAndOrderStopsOnNaturalCompletion() {
+        assertEquals(0, resolveUsbQueueIndex(3, 2, UsbLocalQueueMode.ORDER, 1))
+        assertEquals(2, resolveUsbQueueIndex(3, 0, UsbLocalQueueMode.ORDER, -1))
+        assertFalse(shouldStopAfterUsbQueueCompletion(UsbLocalQueueMode.ORDER, 1, 3))
+        assertTrue(shouldStopAfterUsbQueueCompletion(UsbLocalQueueMode.ORDER, 2, 3))
+        assertFalse(shouldStopAfterUsbQueueCompletion(UsbLocalQueueMode.REPEAT_ALL, 2, 3))
+    }
+
+    @Test
+    fun shuffleNeverReturnsCurrentIndexAndHandlesSingleTrack() {
+        assertEquals(2, resolveUsbQueueIndex(4, 1, UsbLocalQueueMode.SHUFFLE, 1, randomCandidate = 1))
+        assertEquals(1, resolveUsbQueueIndex(4, 2, UsbLocalQueueMode.SHUFFLE, -1, randomCandidate = 1))
+        assertEquals(0, resolveUsbQueueIndex(1, 0, UsbLocalQueueMode.SHUFFLE, 1))
+        assertEquals(null, resolveUsbQueueIndex(0, 0, UsbLocalQueueMode.SHUFFLE, 1))
+    }
+
+    @Test
     fun source15NeverLooksLikeAnIdleFactoryRecoveryTarget() {
         assertTrue(isLogicSourceEligibleForFactoryUsbRecovery(4096))
         assertTrue(isLogicSourceEligibleForFactoryUsbRecovery(-1))

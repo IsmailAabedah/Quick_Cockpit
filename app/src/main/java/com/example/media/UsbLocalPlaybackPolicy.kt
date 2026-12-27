@@ -41,3 +41,36 @@ internal fun isUsbPlaybackAllowedDuringVehicleState(
     callActive: Boolean,
     inReverse: Boolean?
 ): Boolean = !callActive && inReverse == false
+
+/** Cycles the app-owned queue mode without touching the factory player's private play mode. */
+internal fun nextUsbQueueMode(current: UsbLocalQueueMode): UsbLocalQueueMode =
+    when (current) {
+        UsbLocalQueueMode.ORDER -> UsbLocalQueueMode.REPEAT_ALL
+        UsbLocalQueueMode.REPEAT_ALL -> UsbLocalQueueMode.REPEAT_ONE
+        UsbLocalQueueMode.REPEAT_ONE -> UsbLocalQueueMode.SHUFFLE
+        UsbLocalQueueMode.SHUFFLE -> UsbLocalQueueMode.ORDER
+    }
+
+/** Resolves a manual queue step. Shuffle never returns the currently playing item when possible. */
+internal fun resolveUsbQueueIndex(
+    queueSize: Int,
+    currentIndex: Int,
+    mode: UsbLocalQueueMode,
+    delta: Int,
+    randomCandidate: Int = 0
+): Int? {
+    if (queueSize <= 0 || currentIndex !in 0 until queueSize) return null
+    if (queueSize == 1) return 0
+    if (mode == UsbLocalQueueMode.SHUFFLE) {
+        val candidate = randomCandidate.coerceIn(0, queueSize - 2)
+        return if (candidate >= currentIndex) candidate + 1 else candidate
+    }
+    return (currentIndex + delta + queueSize) % queueSize
+}
+
+/** Order mode ends naturally at its last item; the other modes continue/repeat. */
+internal fun shouldStopAfterUsbQueueCompletion(
+    mode: UsbLocalQueueMode,
+    currentIndex: Int,
+    queueSize: Int
+): Boolean = mode == UsbLocalQueueMode.ORDER && queueSize > 0 && currentIndex >= queueSize - 1

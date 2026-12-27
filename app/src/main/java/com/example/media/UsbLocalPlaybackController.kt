@@ -356,12 +356,7 @@ class UsbLocalPlaybackController(
     fun previous() = moveInQueue(-1)
 
     fun cycleQueueMode() {
-        queueMode = when (queueMode) {
-            UsbLocalQueueMode.ORDER -> UsbLocalQueueMode.REPEAT_ALL
-            UsbLocalQueueMode.REPEAT_ALL -> UsbLocalQueueMode.REPEAT_ONE
-            UsbLocalQueueMode.REPEAT_ONE -> UsbLocalQueueMode.SHUFFLE
-            UsbLocalQueueMode.SHUFFLE -> UsbLocalQueueMode.ORDER
-        }
+        queueMode = nextUsbQueueMode(queueMode)
         _state.value = _state.value.copy(queueMode = queueMode)
     }
 
@@ -385,7 +380,12 @@ class UsbLocalPlaybackController(
             UsbLocalQueueMode.REPEAT_ONE -> restartCompletedTrack()
             UsbLocalQueueMode.ORDER -> {
                 val snapshot = _state.value
-                if (snapshot.currentIndex < snapshot.queue.lastIndex) {
+                if (!shouldStopAfterUsbQueueCompletion(
+                        queueMode,
+                        snapshot.currentIndex,
+                        snapshot.queue.size
+                    )
+                ) {
                     moveInQueue(1)
                 } else {
                     scope.launch(ioDispatcher) {
@@ -446,12 +446,15 @@ class UsbLocalPlaybackController(
         if (!snapshot.ownsLogicSource || snapshot.queue.isEmpty() ||
             snapshot.currentIndex !in snapshot.queue.indices
         ) return
-        val nextIndex = if (queueMode == UsbLocalQueueMode.SHUFFLE && snapshot.queue.size > 1) {
-            val random = kotlin.random.Random.nextInt(snapshot.queue.size - 1)
-            if (random >= snapshot.currentIndex) random + 1 else random
-        } else {
-            (snapshot.currentIndex + delta + snapshot.queue.size) % snapshot.queue.size
-        }
+        val nextIndex = resolveUsbQueueIndex(
+            queueSize = snapshot.queue.size,
+            currentIndex = snapshot.currentIndex,
+            mode = queueMode,
+            delta = delta,
+            randomCandidate = if (queueMode == UsbLocalQueueMode.SHUFFLE && snapshot.queue.size > 1) {
+                kotlin.random.Random.nextInt(snapshot.queue.size - 1)
+            } else 0
+        ) ?: return
         playQueue(snapshot.queue, nextIndex)
     }
 

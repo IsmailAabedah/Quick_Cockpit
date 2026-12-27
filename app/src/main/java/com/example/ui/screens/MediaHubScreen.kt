@@ -1744,26 +1744,41 @@ private fun UsbTab(
                                     mediaState.usbLocalPositionMs.toFloat() /
                                         mediaState.usbLocalDurationMs.toFloat()
                                     ).coerceIn(0f, 1f)
-                                Slider(
-                                    value = if (isSeeking) seekDraft else liveProgress,
-                                    onValueChange = {
-                                        seekDraft = it
-                                        isSeeking = true
-                                    },
-                                    onValueChangeFinished = {
-                                        onSeekPlayback((seekDraft * mediaState.usbLocalDurationMs).toLong())
-                                        isSeeking = false
-                                    },
-                                    enabled = mediaState.usbLocalPlaybackActive && !mediaState.usbLocalPlaybackPreparing,
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .height(if (ultraCompact) 18.dp else 22.dp),
-                                    colors = SliderDefaults.colors(
-                                        thumbColor = primary,
-                                        activeTrackColor = primary,
-                                        inactiveTrackColor = MaterialTheme.colorScheme.surfaceVariant
+                                if (ultraCompact) {
+                                    BoxWithConstraints(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .height(4.dp)
+                                            .clip(CircleShape)
+                                            .background(MaterialTheme.colorScheme.surfaceVariant)
+                                    ) {
+                                        Box(
+                                            modifier = Modifier
+                                                .fillMaxHeight()
+                                                .fillMaxWidth(if (isSeeking) seekDraft else liveProgress)
+                                                .background(primary, CircleShape)
+                                        )
+                                    }
+                                } else {
+                                    Slider(
+                                        value = if (isSeeking) seekDraft else liveProgress,
+                                        onValueChange = {
+                                            seekDraft = it
+                                            isSeeking = true
+                                        },
+                                        onValueChangeFinished = {
+                                            onSeekPlayback((seekDraft * mediaState.usbLocalDurationMs).toLong())
+                                            isSeeking = false
+                                        },
+                                        enabled = mediaState.usbLocalPlaybackActive && !mediaState.usbLocalPlaybackPreparing,
+                                        modifier = Modifier.fillMaxWidth().height(34.dp),
+                                        colors = SliderDefaults.colors(
+                                            thumbColor = primary,
+                                            activeTrackColor = primary,
+                                            inactiveTrackColor = MaterialTheme.colorScheme.surfaceVariant
+                                        )
                                     )
-                                )
+                                }
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),
                                     horizontalArrangement = Arrangement.SpaceBetween

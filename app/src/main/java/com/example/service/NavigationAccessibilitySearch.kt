@@ -99,9 +99,9 @@ internal object NavigationAccessibilitySearchPolicy {
     }
 
     private fun uniqueHighest(candidates: List<Pair<Int, Int>>): Int? {
-        if (candidates.isEmpty()) return null
-        val highest = candidates.maxOf { it.second }
-        return candidates.filter { it.second == highest }.singleOrNull()?.first
+        // Any second plausible field/control makes the target ambiguous, even if one label
+        // happens to score higher because the provider exposes more metadata for that node.
+        return candidates.singleOrNull()?.first
     }
 
     private fun searchScore(node: NavigationAccessibilityNodeDescriptor): Int {

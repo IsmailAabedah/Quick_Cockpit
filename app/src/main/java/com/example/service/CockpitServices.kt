@@ -236,6 +236,7 @@ class CockpitAccessibilityService : AccessibilityService() {
 
         finishPendingNavigationSearch(null)
         val requestId = nextNavigationSearchRequestId++
+        lastNavigationSearchAttemptAtMs = 0L
         pendingNavigationSearch = PendingNavigationSearch(
             requestId = requestId,
             packageName = packageName,

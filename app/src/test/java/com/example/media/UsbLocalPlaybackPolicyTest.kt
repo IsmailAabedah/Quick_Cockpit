@@ -18,6 +18,15 @@ class UsbLocalPlaybackPolicyTest {
         assertFalse(isUsbLocalPlaybackOwnershipConfirmed(15, true, true, false))
     }
     @Test
+    fun callAndReverseStatesBlockLocalPlayback() {
+        assertTrue(isUsbPlaybackAllowedDuringVehicleState(callActive = false, inReverse = false))
+        assertTrue(isUsbPlaybackAllowedDuringVehicleState(callActive = false, inReverse = null))
+        assertFalse(isUsbPlaybackAllowedDuringVehicleState(callActive = true, inReverse = false))
+        assertFalse(isUsbPlaybackAllowedDuringVehicleState(callActive = false, inReverse = true))
+        assertFalse(isUsbPlaybackAllowedDuringVehicleState(callActive = true, inReverse = true))
+    }
+
+    @Test
     fun source15NeverLooksLikeAnIdleFactoryRecoveryTarget() {
         assertTrue(isLogicSourceEligibleForFactoryUsbRecovery(4096))
         assertTrue(isLogicSourceEligibleForFactoryUsbRecovery(-1))

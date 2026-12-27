@@ -35,3 +35,9 @@ internal fun isCanonicalUsbFileInsideMounts(path: String, mountPaths: List<Strin
  */
 internal fun isLogicSourceEligibleForFactoryUsbRecovery(sourceId: Int): Boolean =
     sourceId == 4096 || sourceId == -1 || sourceId == 4099
+
+/** Local USB audio must yield immediately to a phone call or reverse-camera state. */
+internal fun isUsbPlaybackAllowedDuringVehicleState(
+    callActive: Boolean,
+    inReverse: Boolean?
+): Boolean = !callActive && inReverse != true

@@ -51,7 +51,9 @@ class UsbLocalPlaybackController(
     private val logicRepository: LogicRepository,
     private val factoryUsbRepository: UsbMediaRepository,
     private val scope: CoroutineScope,
-    private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO
+    private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
+    private val isCallActive: () -> Boolean = { false },
+    private val isInReverse: () -> Boolean? = { null }
 ) {
     private val appContext = context.applicationContext
     private val audioManager = appContext.getSystemService(Context.AUDIO_SERVICE) as AudioManager
@@ -143,6 +145,14 @@ class UsbLocalPlaybackController(
                 }
                 if (canonicalQueue.isEmpty() || selectedIndex < 0) {
                     publishError("selected_track_unavailable")
+                    return@withLock
+                }
+                if (!isUsbPlaybackAllowedDuringVehicleState(isCallActive(), isInReverse())) {
+                    if (_state.value.ownsLogicSource) {
+                        abortLocalHandoff("playback_blocked_by_call_or_reverse", releaseLogicSource = true)
+                    } else {
+                        publishError("playback_blocked_by_call_or_reverse")
+                    }
                     return@withLock
                 }
 
@@ -341,6 +351,7 @@ class UsbLocalPlaybackController(
     }
 
     private suspend fun confirmOwnership(): Boolean {
+        if (!isUsbPlaybackAllowedDuringVehicleState(isCallActive(), isInReverse())) return false
         val source = logicRepository.querySourceIdSync()
         val focus = logicRepository.queryHasFocusByIdSync(15)
         val factoryStopped = factoryUsbRepository.isFactoryPlaybackStoppedForLocal()

@@ -684,7 +684,9 @@ class UsbLocalPlaybackController(
             logicRepository.querySourceIdSync() == 15 &&
             logicRepository.queryHasFocusByIdSync(15) == true
         ) {
-            logicRepository.releaseSourceId(15)
+            // This method runs on the controller's IO dispatcher. Complete the release before
+            // the coordinator sends a new source command; an async release could arrive late.
+            logicRepository.releaseSourceIdSync(15)
         }
     }
 

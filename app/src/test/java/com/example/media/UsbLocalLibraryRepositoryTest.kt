@@ -6,12 +6,13 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
+import java.nio.file.Files
 
 class UsbLocalLibraryRepositoryTest {
     @Test
     fun scanDiscoversAudioRecursivelyAcrossMountsAndKeepsDuplicateNamesDistinct() = runBlocking {
-        val firstRoot = createTempDir(prefix = "usb-first-")
-        val secondRoot = createTempDir(prefix = "usb-second-")
+        val firstRoot = Files.createTempDirectory("usb-first-").toFile()
+        val secondRoot = Files.createTempDirectory("usb-second-").toFile()
         try {
             val firstSong = File(firstRoot, "Rock/Shared.mp3").apply {
                 parentFile?.mkdirs()
@@ -39,7 +40,7 @@ class UsbLocalLibraryRepositoryTest {
 
     @Test
     fun providerMetadataEnrichesButDoesNotRemoveLocalFiles() = runBlocking {
-        val root = createTempDir(prefix = "usb-metadata-")
+        val root = Files.createTempDirectory("usb-metadata-").toFile()
         try {
             val song = File(root, "Songs/Track.mp3").apply {
                 parentFile?.mkdirs()

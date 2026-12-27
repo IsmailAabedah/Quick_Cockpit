@@ -5,6 +5,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
+import java.nio.file.Files
 
 class UsbLocalPlaybackPolicyTest {
     @Test
@@ -74,7 +75,7 @@ class UsbLocalPlaybackPolicyTest {
 
     @Test
     fun canonicalFileMustRemainInsideTheMountedUsbRoot() {
-        val root = createTempDir(prefix = "usb-root-")
+        val root = Files.createTempDirectory("usb-root-").toFile()
         try {
             val inside = File(root, "music/song.mp3")
             inside.parentFile?.mkdirs()

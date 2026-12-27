@@ -141,6 +141,7 @@ class MediaSourceCoordinator(
                     artist = artist,
                     album = album,
                     usbMounted = usb.usbMounted,
+                    // Display fallback only; it is not proof of the factory queue disk.
                     usbMountPath = usb.mountPaths.firstOrNull() ?: "",
                     usbTracks = usb.tracks,
                     btConnected = btConnectionStatus == BluetoothConnectionStatus.CONNECTED,
@@ -270,23 +271,25 @@ class MediaSourceCoordinator(
     }
 
     fun selectUsbTrack(track: UsbTrackItem) {
-        val target = MediaSourceType.USB_MUSIC
-        lastStickyMusicSource = target
-        pausedMusicSource = target
-        pausedWasPlaying = true
-        if (_mediaState.value.activeSource != MediaSourceType.USB_MUSIC) {
-            if (radioRepository.state.value.isPlaying) {
-                radioRepository.togglePlayPause(false)
-            }
-            silenceCompetingAndroidApps(sendPauseKey = true)
-            _optimisticSource.value = target to System.currentTimeMillis()
-            optimisticTimeoutJob?.cancel()
-            optimisticTimeoutJob = scope.launch(ioDispatcher) {
-                delay(2_500L)
-                _optimisticSource.value = null
-            }
-        }
+        // The repository performs disk/identity/play-mode preflight first. Only if the
+        // request is safe does this callback switch sources or silence another player.
         usbMediaRepository.selectTrack(track) {
+            val target = MediaSourceType.USB_MUSIC
+            lastStickyMusicSource = target
+            pausedMusicSource = target
+            pausedWasPlaying = true
+            if (_mediaState.value.activeSource != MediaSourceType.USB_MUSIC) {
+                if (radioRepository.state.value.isPlaying) {
+                    radioRepository.togglePlayPause(false)
+                }
+                silenceCompetingAndroidApps(sendPauseKey = true)
+                _optimisticSource.value = target to System.currentTimeMillis()
+                optimisticTimeoutJob?.cancel()
+                optimisticTimeoutJob = scope.launch(ioDispatcher) {
+                    delay(2_500L)
+                    _optimisticSource.value = null
+                }
+            }
             if (logicRepository.state.value.sourceId != 1) {
                 logicRepository.setSourceId(1)
             }

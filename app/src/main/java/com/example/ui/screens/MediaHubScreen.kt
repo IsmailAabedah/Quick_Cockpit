@@ -70,8 +70,10 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
+import android.widget.Toast
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.LineHeightStyle
@@ -107,6 +109,15 @@ import com.example.ui.strings.CockpitStrings
 import com.example.ui.theme.DigitalSpeedFontFamily
 import com.example.ui.theme.LocalCockpitSemanticColors
 import com.example.ui.theme.LocalCockpitThemeSpec
+
+internal enum class UsbTrackTapAction {
+    ACTIVATE_CURRENT,
+    DIRECT_SELECTION_UNAVAILABLE
+}
+
+internal fun resolveUsbTrackTapAction(isCurrentTrack: Boolean): UsbTrackTapAction =
+    if (isCurrentTrack) UsbTrackTapAction.ACTIVATE_CURRENT
+    else UsbTrackTapAction.DIRECT_SELECTION_UNAVAILABLE
 
 private fun tabIndexForSource(source: MediaSourceType): Int? = when (source) {
     MediaSourceType.RADIO -> 0
@@ -1143,6 +1154,7 @@ private fun UsbTab(
     val primary = MaterialTheme.colorScheme.primary
     val semantic = LocalCockpitSemanticColors.current
     val contentDirection = LocalLayoutDirection.current
+    val context = LocalContext.current
     val folderPaths = remember(mediaState.usbTracks) {
         buildUsbFolderOptions(mediaState.usbTracks)
     }
@@ -1228,6 +1240,11 @@ private fun UsbTab(
         AppLanguage.AR -> "متوقف مؤقتاً"
         AppLanguage.EN -> "PAUSED"
         AppLanguage.FA -> "مکث"
+    }
+    val directTrackSelectionUnavailableLabel = when (lang) {
+        AppLanguage.AR -> "لا يتيح مشغل المصنع اختيار مقطع آخر بأمان لأنه لا يكشف وضع التشغيل. استخدم التالي أو السابق."
+        AppLanguage.EN -> "The factory player does not expose its play mode, so another track cannot be selected safely. Use Next or Previous."
+        AppLanguage.FA -> "پخش‌کننده کارخانه حالت پخش را ارائه نمی‌کند؛ انتخاب مستقیم آهنگ دیگر ایمن نیست. از بعدی یا قبلی استفاده کنید."
     }
     val currentTitle = mediaState.title.ifBlank { chooseTrackLabel }
     val currentSubtitle = mediaState.artist.ifBlank {
@@ -1345,7 +1362,17 @@ private fun UsbTab(
                                                 color = if (isCurrent) primary.copy(alpha = 0.58f) else Color.Transparent,
                                                 shape = MaterialTheme.shapes.small
                                             )
-                                            .touchFeedbackClickable { onSelectTrack(track) }
+                                            .touchFeedbackClickable {
+                                                when (resolveUsbTrackTapAction(isCurrent)) {
+                                                    UsbTrackTapAction.ACTIVATE_CURRENT -> onSelectTrack(track)
+                                                    UsbTrackTapAction.DIRECT_SELECTION_UNAVAILABLE ->
+                                                        Toast.makeText(
+                                                            context,
+                                                            directTrackSelectionUnavailableLabel,
+                                                            Toast.LENGTH_LONG
+                                                        ).show()
+                                                }
+                                            }
                                             .testTag("usb_track_item_" + entry.index)
                                             .padding(horizontal = 9.dp, vertical = 6.dp),
                                         verticalAlignment = Alignment.CenterVertically,

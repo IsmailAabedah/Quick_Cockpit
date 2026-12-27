@@ -13,6 +13,8 @@ import android.os.Binder
 import android.os.Build
 import android.os.IBinder
 import android.os.Parcel
+import android.os.Environment
+import android.os.storage.StorageManager
 import androidx.core.content.ContextCompat
 import com.example.model.AdapterHealth
 import com.example.model.CapabilityConfidence
@@ -39,7 +41,8 @@ class UsbMediaRepository(
     private val context: Context,
     private val diagnostics: DiagnosticCenter,
     private val scope: CoroutineScope,
-    private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO
+    private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
+    private val usbMountRoots: List<String> = USB_MOUNT_ROOTS
 ) {
     companion object {
         const val SERVICE_PKG = "com.zhonghong.yzmusic"
@@ -59,6 +62,7 @@ class UsbMediaRepository(
         const val TX_PLAY_PAUSE = 10
         const val TX_PLAY = 11
         const val TX_PAUSE = 12
+        private val USB_MOUNT_ROOTS = listOf("/storage/udisk2", "/storage/udisk1")
         private const val TRACK_CHANGE_TIMEOUT_MS = 2_000L
         private const val TRACK_CHANGE_POLL_MS = 80L
     }
@@ -67,6 +71,7 @@ class UsbMediaRepository(
         val serviceBound: Boolean = false,
         val usbMounted: Boolean = false,
         val mountPaths: List<String> = emptyList(),
+        val activeQueueMountPath: String? = null,
         val isPlaying: Boolean = false,
         val title: String = "",
         val artist: String = "",
@@ -98,6 +103,7 @@ class UsbMediaRepository(
     private val callbackStateLock = Any()
     private var serviceCallbackRevision = 0L
     @Volatile private var navigationFolderPath: String? = null
+    @Volatile private var mountedStorageUuids: Map<String, String> = emptyMap()
 
     private val listener = object : Binder() {
         init {
@@ -116,10 +122,19 @@ class UsbMediaRepository(
                     reply?.writeNoException()
                     synchronized(callbackStateLock) {
                         serviceCallbackRevision += 1L
-                        _state.value = _state.value.copy(
+                        val current = _state.value
+                        val updated = current.copy(
                             title = metadata.title,
                             artist = metadata.artist,
                             album = metadata.album
+                        )
+                        _state.value = updated.copy(
+                            activeQueueMountPath = resolveUsbActiveMountPath(
+                                updated.mountPaths,
+                                updated.tracks,
+                                UsbPlaybackMetadata(updated.title, updated.artist, updated.album),
+                                mountedStorageUuids
+                            )
                         )
                     }
                     true
@@ -284,7 +299,8 @@ class UsbMediaRepository(
                 isPlaying = false,
                 title = "",
                 artist = "",
-                album = ""
+                album = "",
+                activeQueueMountPath = null
             )
         }
     }
@@ -351,76 +367,141 @@ class UsbMediaRepository(
     fun setMusicSource() = sendSimpleCommand(TX_SET_MUSIC_SOURCE)
 
     fun selectTrack(requestedTrack: UsbTrackItem, onEnsureUsbSource: () -> Unit = {}) {
-        userExplicitlyPaused = false
         trackSeekJob?.cancel()
         trackSeekJob = scope.launch(ioDispatcher) { commandMutex.withLock { selectTrackLocked(requestedTrack, onEnsureUsbSource) } }
     }
 
     private suspend fun selectTrackLocked(requestedTrack: UsbTrackItem, onEnsureUsbSource: () -> Unit) {
-        onEnsureUsbSource()
         val b = binder?.takeIf { it.isBinderAlive } ?: run {
-            diagnostics.log("UsbMediaRepository", "WARN", "Track selection skipped: USB service unavailable"); return
+            diagnostics.log("UsbMediaRepository", "WARN", "Track selection skipped: service unavailable")
+            return
         }
-        refreshMountAndLibraryLocked()
-        val tracks = _state.value.tracks
-        if (tracks.isEmpty()) {
-            diagnostics.log("UsbMediaRepository", "WARN", "Track selection skipped: library is empty"); return
-        }
-        val targetIndex = resolveUsbTrackIdentityIndex(tracks, requestedTrack) ?: run {
-            diagnostics.log("UsbMediaRepository", "WARN", "Track selection rejected: tapped path missing from refreshed library"); return
-        }
-        val currentLibraryTarget = tracks[targetIndex]
-        val target = UsbPlaybackMetadata(currentLibraryTarget.title.ifBlank { currentLibraryTarget.name }, currentLibraryTarget.artist, currentLibraryTarget.album)
-        val targetMatch = resolveUsbPlaybackTrackIndex(tracks, target)
-        if (targetMatch !is UsbTrackResolution.Match || targetMatch.index != targetIndex) {
-            diagnostics.log("UsbMediaRepository", "WARN", "Track selection rejected: metadata cannot uniquely identify tapped row"); return
-        }
-        if (!transactSimpleSync(b, TX_SET_MUSIC_SOURCE)) return
-        delay(120L)
-        queryCurrentSnapshotLocked(b)
-        if (isRequestedTrackPlaying(tracks, targetIndex, _state.value)) { ensurePlaybackLocked(b); return }
 
-        val currentIndex = when (val m = resolveUsbPlaybackTrackIndex(tracks, UsbPlaybackMetadata(_state.value.title, _state.value.artist, _state.value.album))) {
-            is UsbTrackResolution.Match -> m.index
-            UsbTrackResolution.NotFound, UsbTrackResolution.Ambiguous -> -1
+        // Refresh before doing anything that changes the active source. A rejected tap must not
+        // pause another source, switch Logic to USB, or send speculative NEXT/PREV transactions.
+        refreshMountAndLibraryLocked()
+        // Read the factory's latest metadata before resolving the active disk and current index.
+        queryCurrentSnapshotLocked(b)
+        val snapshot = _state.value
+        val activeMount = snapshot.activeQueueMountPath ?: run {
+            diagnostics.log("UsbMediaRepository", "WARN", "Track selection rejected: active factory USB disk is unresolved")
+            return
         }
-        val preferred = if (currentIndex >= 0) {
-            val nextDistance = (targetIndex - currentIndex + tracks.size) % tracks.size
-            val prevDistance = (currentIndex - targetIndex + tracks.size) % tracks.size
-            if (prevDistance < nextDistance) TX_PREV else TX_NEXT
-        } else TX_NEXT
-        val directions = listOf(preferred, if (preferred == TX_NEXT) TX_PREV else TX_NEXT)
-        for ((directionIndex, tx) in directions.withIndex()) {
-            val directionStartKey = playbackMetadataKey(UsbPlaybackMetadata(_state.value.title, _state.value.artist, _state.value.album))
-            var reachedBoundary = false
-            for (step in 0 until tracks.size) {
-                val before = playbackMetadataKey(UsbPlaybackMetadata(_state.value.title, _state.value.artist, _state.value.album))
-                if (!transactSimpleSync(b, tx)) return
-                val current = awaitTrackChangeLocked(b, before)
-                if (current == null) {
-                    // The vendor player may expose a linear queue whose provider order differs.
-                    // Try the opposite direction once, from the last confirmed position.
-                    if (directionIndex == 0) {
-                        reachedBoundary = true
-                        break
+        val expectedUuid = mountedStorageUuids[normalizeUsbTrackPath(activeMount)]
+        val queue = buildUsbFactoryPlaylist(snapshot.tracks, activeMount, expectedUuid)
+        if (queue.isEmpty()) {
+            diagnostics.log("UsbMediaRepository", "WARN", "Track selection rejected: active factory disk playlist is empty")
+            return
+        }
+
+        val targetIndex = resolveUsbTrackIdentityIndex(queue, requestedTrack) ?: run {
+            diagnostics.log("UsbMediaRepository", "WARN", "Track selection rejected: tapped file is not on the active factory disk")
+            return
+        }
+        val targetTrack = queue[targetIndex]
+        val targetMatch = resolveUsbPlaybackTrackIndex(
+            queue,
+            UsbPlaybackMetadata(
+                targetTrack.title.ifBlank { targetTrack.name },
+                targetTrack.artist,
+                targetTrack.album
+            )
+        )
+        if (targetMatch !is UsbTrackResolution.Match || targetMatch.index != targetIndex) {
+            diagnostics.log("UsbMediaRepository", "WARN", "Track selection rejected: target metadata is not unique on the active factory disk")
+            return
+        }
+
+        // The factory persists play_mode in its private SharedPreferences and its exported USB
+        // AIDL does not expose that value. Do not infer it from provider order or from one NEXT.
+        val currentMetadata = UsbPlaybackMetadata(snapshot.title, snapshot.artist, snapshot.album)
+        val plan = resolveUsbTrackSelectionPlan(
+            orderedTracks = queue,
+            currentMetadata = currentMetadata,
+            targetIndex = targetIndex,
+            playMode = UsbFactoryPlayMode.UNKNOWN
+        )
+
+        when (plan) {
+            UsbTrackSelectionPlan.AlreadyCurrent -> {
+                userExplicitlyPaused = false
+                onEnsureUsbSource()
+                if (!transactSimpleSync(b, TX_SET_MUSIC_SOURCE)) return
+                delay(120L)
+                queryCurrentSnapshotLocked(b)
+                if (!isRequestedTrackPlaying(queue, targetIndex, _state.value)) {
+                    diagnostics.log("UsbMediaRepository", "WARN", "Current USB file could not be re-confirmed after source activation")
+                    return
+                }
+                ensurePlaybackLocked(b)
+                diagnostics.log("UsbMediaRepository", "INFO", "The requested USB file is already current and was confirmed")
+            }
+
+            is UsbTrackSelectionPlan.Navigate -> {
+                userExplicitlyPaused = false
+                onEnsureUsbSource()
+                if (!transactSimpleSync(b, TX_SET_MUSIC_SOURCE)) return
+                delay(120L)
+                queryCurrentSnapshotLocked(b)
+
+                val activatedIndex = when (
+                    val current = resolveUsbPlaybackTrackIndex(
+                        queue,
+                        UsbPlaybackMetadata(_state.value.title, _state.value.artist, _state.value.album)
+                    )
+                ) {
+                    is UsbTrackResolution.Match -> current.index
+                    UsbTrackResolution.NotFound, UsbTrackResolution.Ambiguous -> -1
+                }
+                if (activatedIndex != plan.startIndex) {
+                    diagnostics.log("UsbMediaRepository", "WARN", "Track selection aborted: current factory track changed during source activation")
+                    return
+                }
+
+                for (step in 1..plan.steps) {
+                    val expectedIndex = (
+                        plan.startIndex + if (plan.forward) step else -step + queue.size
+                    ) % queue.size
+                    val before = playbackMetadataKey(
+                        UsbPlaybackMetadata(_state.value.title, _state.value.artist, _state.value.album)
+                    )
+                    val tx = if (plan.forward) TX_NEXT else TX_PREV
+                    if (!transactSimpleSync(b, tx)) return
+                    val observed = awaitTrackChangeLocked(b, before) ?: run {
+                        diagnostics.log("UsbMediaRepository", "WARN", "Track selection stopped: factory did not confirm the next track")
+                        return
                     }
-                    diagnostics.log("UsbMediaRepository", "WARN", "Track selection reached a player boundary without finding the requested item")
-                    return
+                    val observedIndex = when (
+                        val current = resolveUsbPlaybackTrackIndex(
+                            queue,
+                            UsbPlaybackMetadata(observed.title, observed.artist, observed.album)
+                        )
+                    ) {
+                        is UsbTrackResolution.Match -> current.index
+                        UsbTrackResolution.NotFound, UsbTrackResolution.Ambiguous -> -1
+                    }
+                    if (observedIndex != expectedIndex) {
+                        diagnostics.log("UsbMediaRepository", "WARN", "Track selection stopped: factory traversal differs from the verified ordered queue")
+                        return
+                    }
                 }
-                if (isRequestedTrackPlaying(tracks, targetIndex, current)) {
+
+                if (isRequestedTrackPlaying(queue, targetIndex, _state.value)) {
                     ensurePlaybackLocked(b)
-                    diagnostics.log("UsbMediaRepository", "INFO", "Requested USB library item confirmed by playback metadata")
-                    return
-                }
-                val now = playbackMetadataKey(UsbPlaybackMetadata(_state.value.title, _state.value.artist, _state.value.album))
-                if (directionStartKey.isNotBlank() && now == directionStartKey) {
-                    diagnostics.log("UsbMediaRepository", "WARN", "Track selection completed a full player cycle without target")
-                    return
+                    diagnostics.log("UsbMediaRepository", "INFO", "Requested USB library item confirmed by ordered factory traversal")
+                } else {
+                    diagnostics.log("UsbMediaRepository", "WARN", "Requested USB item was not confirmed after ordered traversal")
                 }
             }
-            if (!reachedBoundary && directionIndex == 1) break
+
+            UsbTrackSelectionPlan.CurrentTrackUnresolved -> {
+                diagnostics.log("UsbMediaRepository", "WARN", "Track selection rejected: current factory track is missing or ambiguous")
+            }
+
+            UsbTrackSelectionPlan.PlayModeUnavailable -> {
+                diagnostics.log("UsbMediaRepository", "WARN", "Track selection rejected safely: factory play mode is not externally observable; NEXT/PREV traversal may be random")
+            }
         }
-        diagnostics.log("UsbMediaRepository", "WARN", "Track selection completed bounded forward/backward traversal without confirmation")
     }
 
     private fun isRequestedTrackPlaying(tracks: List<UsbTrackItem>, targetIndex: Int, playback: UsbState): Boolean =
@@ -462,20 +543,83 @@ class UsbMediaRepository(
     fun refreshMountAndLibrary() {
         scope.launch(ioDispatcher) { commandMutex.withLock { refreshMountAndLibraryLocked() } }
     }
+
     private fun refreshMountAndLibraryLocked() {
-        val mounts = listOf("/storage/udisk1", "/storage/udisk2").filter { path ->
-            try { val f = File(path); f.exists() && f.canRead() && (f.listFiles()?.isNotEmpty() == true) } catch (_: Throwable) { false }
-        }
-        val tracks = queryMediaLibraryTracks()
+        // This firmware exposes the physical USB stick as /storage/udisk2. Keep it first,
+        // but never mistake mount-list order for the factory player's active queue disk.
+        val mounts = queryMountedUsbPaths()
+        val storageUuids = queryMountedStorageUuids(mounts)
+        mountedStorageUuids = storageUuids
+        val id3StorageUuids = queryId3StorageUuids()
+        val tracks = queryMediaLibraryTracks(id3StorageUuids)
         synchronized(callbackStateLock) {
-            val current = _state.value
-            _state.value = current.copy(
+            val latest = _state.value
+            _state.value = latest.copy(
                 usbMounted = mounts.isNotEmpty() || tracks.isNotEmpty(),
                 mountPaths = mounts,
+                activeQueueMountPath = resolveUsbActiveMountPath(
+                    mounts,
+                    tracks,
+                    UsbPlaybackMetadata(latest.title, latest.artist, latest.album),
+                    storageUuids
+                ),
                 tracks = tracks
             )
         }
     }
+
+    private fun queryMountedUsbPaths(): List<String> = usbMountRoots
+        .map(::normalizeUsbTrackPath)
+        .filter(String::isNotBlank)
+        .distinct()
+        .filter { path ->
+        val directory = File(path)
+        if (!directory.isDirectory || !directory.canRead()) {
+            false
+        } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+            val manager = context.getSystemService(Context.STORAGE_SERVICE) as? StorageManager
+            val volume = runCatching { manager?.getStorageVolume(directory) }.getOrNull()
+            volume?.state?.let {
+                it == Environment.MEDIA_MOUNTED || it == Environment.MEDIA_MOUNTED_READ_ONLY
+            } ?: (directory.listFiles() != null)
+        } else {
+            directory.listFiles() != null
+        }
+    }
+
+    private fun queryMountedStorageUuids(mounts: List<String>): Map<String, String> {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.N) return emptyMap()
+        val manager = context.getSystemService(Context.STORAGE_SERVICE) as? StorageManager ?: return emptyMap()
+        return mounts.mapNotNull { path ->
+            val volume = runCatching { manager.getStorageVolume(File(path)) }.getOrNull()
+                ?: return@mapNotNull null
+            val uuid = volume.uuid?.takeIf { it.isNotBlank() } ?: factoryFallbackStorageUuid(path)
+            normalizeUsbTrackPath(path) to uuid
+        }.toMap()
+    }
+
+    private fun queryId3StorageUuids(): Map<String, String> {
+        if (!isProviderAvailable("com.zhonghong.media")) return emptyMap()
+        return runCatching {
+            val records = LinkedHashMap<String, String>()
+            val uri = Uri.parse("content://com.zhonghong.media/id3")
+            context.contentResolver.query(uri, arrayOf("path", "uuid"), null, null, null)?.use { cursor ->
+                val pathIndex = cursor.getColumnIndex("path")
+                val uuidIndex = cursor.getColumnIndex("uuid")
+                if (pathIndex >= 0 && uuidIndex >= 0) {
+                    while (cursor.moveToNext()) {
+                        val path = cursor.getString(pathIndex).orEmpty()
+                        val uuid = cursor.getString(uuidIndex).orEmpty()
+                        if (path.isNotBlank() && uuid.isNotBlank()) {
+                            records[normalizeUsbTrackPath(path)] = uuid
+                        }
+                    }
+                }
+            }
+            records
+        }.getOrDefault(emptyMap())
+    }
+
     private fun sendSimpleCommand(txCode: Int) {
         scope.launch(ioDispatcher) {
             commandMutex.withLock {
@@ -509,11 +653,19 @@ class UsbMediaRepository(
             } else if (!playing && current.isPlaying) {
                 lastServicePausedAtMs = System.currentTimeMillis()
             }
-            _state.value = current.copy(
+            val updated = current.copy(
                 isPlaying = playing,
                 title = title ?: current.title,
                 album = album ?: current.album,
                 artist = artist ?: current.artist
+            )
+            _state.value = updated.copy(
+                activeQueueMountPath = resolveUsbActiveMountPath(
+                    updated.mountPaths,
+                    updated.tracks,
+                    UsbPlaybackMetadata(updated.title, updated.artist, updated.album),
+                    mountedStorageUuids
+                )
             )
         }
     }
@@ -555,7 +707,7 @@ class UsbMediaRepository(
         return info != null
     }
 
-    private fun queryMediaLibraryTracks(): List<UsbTrackItem> {
+    private fun queryMediaLibraryTracks(id3StorageUuids: Map<String, String>): List<UsbTrackItem> {
         if (!isProviderAvailable("com.zhonghong.media")) return emptyList()
         val list = mutableListOf<UsbTrackItem>()
         return try {
@@ -569,8 +721,9 @@ class UsbMediaRepository(
                 val idxAlbum = c.getColumnIndex("album")
                 val idxArtist = c.getColumnIndex("artist")
                 while (c.moveToNext()) {
-                    val path = if (idxPath >= 0) c.getString(idxPath) ?: "" else ""
-                    val name = if (idxName >= 0) c.getString(idxName) ?: "" else ""
+                    val path = if (idxPath >= 0) c.getString(idxPath).orEmpty() else ""
+                    if (path.isBlank()) continue
+                    val name = if (idxName >= 0) c.getString(idxName).orEmpty() else ""
                     val title = (if (idxTitle >= 0) c.getString(idxTitle) else null)
                         ?.takeIf { it.isNotBlank() } ?: name
                     list.add(
@@ -578,16 +731,18 @@ class UsbMediaRepository(
                             id = if (idxId >= 0) c.getLong(idxId) else list.size.toLong(),
                             path = path,
                             name = name,
-                            parentPath = if (idxParent >= 0) c.getString(idxParent) ?: "" else "",
+                            parentPath = if (idxParent >= 0) c.getString(idxParent).orEmpty() else "",
                             title = title,
-                            artist = if (idxArtist >= 0) c.getString(idxArtist) ?: "" else "",
-                            album = if (idxAlbum >= 0) c.getString(idxAlbum) ?: "" else ""
+                            artist = if (idxArtist >= 0) c.getString(idxArtist).orEmpty() else "",
+                            album = if (idxAlbum >= 0) c.getString(idxAlbum).orEmpty() else "",
+                            storageUuid = id3StorageUuids[normalizeUsbTrackPath(path)].orEmpty()
                         )
                     )
                 }
             }
             list
-        } catch (_: Throwable) {
+        } catch (failure: Throwable) {
+            diagnostics.log("UsbMediaRepository", "WARN", "Media library query failed: " + failure.message)
             emptyList()
         }
     }

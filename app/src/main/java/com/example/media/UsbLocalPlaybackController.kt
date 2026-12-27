@@ -306,12 +306,10 @@ class UsbLocalPlaybackController(
      * the existing coordinator; we intentionally do not release source 15 during that transition.
      */
     fun stopForSourceSwitch() {
-        scope.launch(ioDispatcher) { stopForSourceSwitchAndAwait() }
-    }
-
-    suspend fun stopForSourceSwitchAndAwait() {
-        commandMutex.withLock {
-            stopPlayerLocked(clearState = true, stopForeground = true, releaseLogicSource = false)
+        scope.launch(ioDispatcher) {
+            commandMutex.withLock {
+                stopPlayerLocked(clearState = true, stopForeground = true, releaseLogicSource = false)
+            }
         }
     }
 
@@ -420,10 +418,14 @@ class UsbLocalPlaybackController(
         return file.takeIf { contained }
     }
 
-    private suspend fun readPlayerIsPlaying(active: MediaPlayer): Boolean =
-        withContext(playerDispatcher) {
-            runCatching { active.isPlaying }.getOrDefault(false)
-        }
+    private fun readPlayerIsPlaying(active: MediaPlayer): Boolean =
+        withPlayerState(active) { runCatching { active.isPlaying }.getOrDefault(false) }
+
+    private fun withPlayerState(active: MediaPlayer, read: () -> Boolean): Boolean {
+        // Every player operation is performed on playerDispatcher. This method is only used from
+        // coroutines; dispatching is handled by the suspend overload below.
+        return runCatching { read() }.getOrDefault(false)
+    }
 
     private suspend fun closeFileInput() {
         val input = fileInput

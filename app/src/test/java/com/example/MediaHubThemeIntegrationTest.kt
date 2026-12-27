@@ -479,6 +479,11 @@ class MediaHubThemeIntegrationTest {
             composeTestRule.onNodeWithTag("media_tab_usb").performClick()
             composeTestRule.waitForIdle()
             composeTestRule.onNodeWithTag("usb_file_browser_panel").assertIsDisplayed()
+            assertEquals(
+                "Opening USB is browse-only and must not select or start the factory USB player for $palette",
+                emptyList<MediaSourceType>(),
+                selectedSources
+            )
             composeTestRule.onNodeWithTag("usb_player_panel").assertIsDisplayed()
             assertTrue(
                 "The redundant USB AUDIO subheading must be removed for $palette",
@@ -514,9 +519,8 @@ class MediaHubThemeIntegrationTest {
             composeTestRule.onNodeWithTag("radio_frequency_display").assertIsDisplayed()
 
             assertEquals(
-                "Source-selection callbacks must remain connected for $palette",
+                "Only explicit Bluetooth, AUX and Radio selections may change the source; USB browsing must not do so for $palette",
                 listOf(
-                    MediaSourceType.USB_MUSIC,
                     MediaSourceType.BLUETOOTH_MUSIC,
                     MediaSourceType.AUX,
                     MediaSourceType.RADIO

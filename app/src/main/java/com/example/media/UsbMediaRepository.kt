@@ -631,6 +631,46 @@ class UsbMediaRepository(
     fun queryCurrentSnapshot() {
         scope.launch(ioDispatcher) { commandMutex.withLock { binder?.takeIf { it.isBinderAlive }?.let(::queryCurrentSnapshotLocked) } }
     }
+
+    /**
+     * Quiesce the OEM player before handing USB audio to Quick Cockpit.
+     *
+     * The factory's focus callback can restart after a one-time PAUSE, so this requires
+     * a stable, fresh false isPlaying observation instead of trusting the command response.
+     * It deliberately does not change Logic source ownership or stop the OEM package.
+     */
+    suspend fun pauseAndConfirmForLocalPlayback(stableForMs: Long = 350L): Boolean =
+        commandMutex.withLock {
+            val service = binder?.takeIf { it.isBinderAlive } ?: return@withLock false
+            userExplicitlyPaused = true
+            if (!transactSimpleSync(service, TX_PAUSE)) return@withLock false
+
+            val deadline = System.currentTimeMillis() + 1_800L
+            var stoppedSince = 0L
+            while (System.currentTimeMillis() < deadline) {
+                if (binder !== service || !service.isBinderAlive) return@withLock false
+                val playing = transactBoolean(service, TX_IS_PLAYING) ?: return@withLock false
+                val now = System.currentTimeMillis()
+                if (playing) {
+                    stoppedSince = 0L
+                } else {
+                    if (stoppedSince == 0L) stoppedSince = now
+                    if (now - stoppedSince >= stableForMs) {
+                        queryCurrentSnapshotLocked(service)
+                        return@withLock true
+                    }
+                }
+                delay(100L)
+            }
+            false
+        }
+
+    /** Null means the OEM Binder could not provide a fresh playback observation. */
+    suspend fun isFactoryPlaybackStoppedForLocal(): Boolean? =
+        commandMutex.withLock {
+            val service = binder?.takeIf { it.isBinderAlive } ?: return@withLock null
+            transactBoolean(service, TX_IS_PLAYING)?.not()
+        }
     private fun queryCurrentSnapshotLocked(b: IBinder) {
         if (!b.isBinderAlive) return
         val revisionAtReadStart = synchronized(callbackStateLock) { serviceCallbackRevision }

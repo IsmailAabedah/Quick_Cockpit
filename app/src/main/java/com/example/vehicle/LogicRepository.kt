@@ -145,6 +145,49 @@ class LogicRepository(
     }
 
     /**
+     * Reserves a Logic source synchronously. Must only be called on an IO/worker dispatcher.
+     * The caller must still verify the source-scoped focus and competing-player state.
+     */
+    fun setSourceIdSync(sourceId: Int): Boolean {
+        val binder = logicBinder ?: return false
+        if (!binder.isBinderAlive) return false
+        val data = Parcel.obtain()
+        val reply = Parcel.obtain()
+        val sent = try {
+            data.writeInterfaceToken(INTERFACE_DESCRIPTOR)
+            data.writeString("setSourceId")
+            data.writeString(sourceId.toString())
+            data.writeString("")
+            if (!binder.transact(TX_SET_CMD, data, reply, 0)) return false
+            reply.readException()
+            true
+        } catch (failure: Throwable) {
+            diagnostics.log("LogicRepository", "WARN", "setSourceIdSync($sourceId) failed: " + (failure.message ?: "unknown"))
+            false
+        } finally {
+            data.recycle()
+            reply.recycle()
+        }
+        if (!sent || logicBinder !== binder || !binder.isBinderAlive) return false
+        val observed = getValue("getSourceId", "").toIntOrNull() ?: return false
+        _state.value = _state.value.copy(connected = true, sourceId = observed)
+        return observed == sourceId
+    }
+
+    /**
+     * Reads Logic's source-scoped focus state. Unknown/malformed responses remain null.
+     */
+    fun queryHasFocusByIdSync(sourceId: Int): Boolean? {
+        val binder = logicBinder ?: return null
+        if (!binder.isBinderAlive) return null
+        return when (getValue("hasFocusById", sourceId.toString()).trim().lowercase()) {
+            "true", "1" -> true
+            "false", "0" -> false
+            else -> null
+        }
+    }
+
+    /**
      * Synchronously queries `getSourceId` from _logic_service (must be called off main/inside IO or worker).
      * Returns null if Logic binder is currently unavailable.
      */

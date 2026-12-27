@@ -157,6 +157,8 @@ fun MediaHubScreen(
     onOpenFactoryRadio: () -> Unit,
     onOpenFactoryUsbMusic: () -> Unit,
     onSelectUsbTrack: (UsbTrackItem, List<UsbTrackItem>) -> Unit = { _, _ -> },
+    usbStoragePermissionGranted: Boolean = true,
+    onRequestUsbStoragePermission: () -> Unit = {},
     onSetUsbNavigationFolder: (String?) -> Unit,
     onClearUsbNavigationSession: () -> Unit,
     onOpenFactoryBtMusic: () -> Unit,
@@ -525,6 +527,8 @@ fun MediaHubScreen(
                         onPrev = onPrev,
                         onOpenFactory = onOpenFactoryUsbMusic,
                         onSelectTrack = onSelectUsbTrack,
+                        usbStoragePermissionGranted = usbStoragePermissionGranted,
+                        onRequestStoragePermission = onRequestUsbStoragePermission,
                         onSetNavigationFolder = onSetUsbNavigationFolder,
                         onClearNavigationSession = onClearUsbNavigationSession
                     )
@@ -1147,6 +1151,8 @@ private fun UsbTab(
     onPrev: () -> Unit,
     onOpenFactory: () -> Unit,
     onSelectTrack: (UsbTrackItem, List<UsbTrackItem>) -> Unit,
+    usbStoragePermissionGranted: Boolean,
+    onRequestStoragePermission: () -> Unit,
     onSetNavigationFolder: (String?) -> Unit,
     onClearNavigationSession: () -> Unit
 ) {
@@ -1155,7 +1161,10 @@ private fun UsbTab(
     val primary = MaterialTheme.colorScheme.primary
     val semantic = LocalCockpitSemanticColors.current
     val contentDirection = LocalLayoutDirection.current
-    val browseTracks = if (mediaState.usbLocalLibraryReady) mediaState.usbLocalTracks else mediaState.usbTracks
+    val browseTracks = if (
+        mediaState.usbLocalLibraryReady &&
+        (mediaState.usbLocalTracks.isNotEmpty() || mediaState.usbTracks.isEmpty())
+    ) mediaState.usbLocalTracks else mediaState.usbTracks
     val folderPaths = remember(browseTracks) {
         buildUsbFolderOptions(browseTracks)
     }
@@ -1348,11 +1357,37 @@ private fun UsbTab(
                                 modifier = Modifier.weight(1f).fillMaxWidth(),
                                 contentAlignment = Alignment.Center
                             ) {
-                                Text(
-                                    text = if (browseTracks.isEmpty()) noMediaLabel else folderEmptyLabel,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    style = MaterialTheme.typography.bodySmall
-                                )
+                                Column(
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    Text(
+                                        text = if (browseTracks.isEmpty()) noMediaLabel else folderEmptyLabel,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        style = MaterialTheme.typography.bodySmall
+                                    )
+                                    if (
+                                        mediaState.usbMounted &&
+                                        mediaState.usbLocalLibraryReady &&
+                                        browseTracks.isEmpty() &&
+                                        !usbStoragePermissionGranted
+                                    ) {
+                                        Button(
+                                            onClick = onRequestStoragePermission,
+                                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp)
+                                        ) {
+                                            Text(
+                                                text = when (lang) {
+                                                    AppLanguage.AR -> "السماح بقراءة ملفات USB"
+                                                    AppLanguage.EN -> "Allow USB file access"
+                                                    AppLanguage.FA -> "اجازه خواندن فایل‌های USB"
+                                                },
+                                                style = MaterialTheme.typography.labelSmall,
+                                                maxLines = 1
+                                            )
+                                        }
+                                    }
+                                }
                             }
                         } else {
                             LazyColumn(

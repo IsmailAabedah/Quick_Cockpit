@@ -710,6 +710,13 @@ fun CockpitRoot(viewModel: CockpitViewModel) {
                                             )
                                         }
                                     },
+                                    usbStoragePermissionGranted = hasUsbStoragePermission,
+                                    onRequestUsbStoragePermission = {
+                                        usbStoragePermissionLauncher.launch(
+                                            if (android.os.Build.VERSION.SDK_INT >= 33) Manifest.permission.READ_MEDIA_AUDIO
+                                            else Manifest.permission.READ_EXTERNAL_STORAGE
+                                        )
+                                    },
                                     onSetUsbNavigationFolder = { viewModel.setUsbNavigationFolder(it) },
                                     onClearUsbNavigationSession = { viewModel.clearUsbNavigationSession() },
                                     onOpenFactoryBtMusic = { viewModel.openFactoryBtMusic() },

@@ -222,9 +222,9 @@ class UsbLocalPlaybackController(
                             }
                             true
                         }
-                        mediaPlayer.setDataSource(stream.fd)
                         fileInput = stream
                         player = mediaPlayer
+                        mediaPlayer.setDataSource(stream.fd)
                         mediaPlayer.prepareAsync()
                         mediaPlayer
                     }

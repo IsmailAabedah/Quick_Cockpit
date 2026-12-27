@@ -60,4 +60,5 @@
 - Successful full validation: Build Android APK #1372 — all unit tests, Lint, Debug APK build, APK existence verification and artifacts passed.
 - Merge commit SHA: `fc1a2753365e840bfd613431bff1c67d96cb9727`.
 - Post-merge check: #1373 succeeded at validation detection and skipped the duplicate build.
-- Final main SHA at code merge: `fc1a2753365e840bfd613431bff1c67d96cb9727`; the documentation follow-up PR will record its own final main SHA.
+- Code merge SHA for PR #251: `fc1a2753365e840bfd613431bff1c67d96cb9727`.
+- Documentation validation follow-up PR #252: squash-merged as `98e44f2b3dc0dc6623be0435cdceddafec4d88fe`; a post-merge read-back confirmed `main` at that SHA.

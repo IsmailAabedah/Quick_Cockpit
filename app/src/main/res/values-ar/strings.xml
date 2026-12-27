@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">كويك كوكبيت</string>
-    <string name="accessibility_service_description">يوفر اختصارَي الرجوع والصفحة الرئيسية، ويُدخل عبارة البحث في نشان أو بلد فقط بعد طلب صريح من المستخدم. يقرأ عناصر البحث في التطبيق المحدد أثناء العملية ولا يحفظ محتواها.</string>
+    <string name="accessibility_service_description">يوفر اختصاري الرجوع والصفحة الرئيسية. بعد طلب البحث، يُدخل العبارة في تطبيق نشان أو بلد المحدد. يقرأ عناصر التطبيق لهذه العملية فقط ولا يحتفظ بمحتوى التطبيقات الأخرى.</string>
 </resources>

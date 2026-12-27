@@ -181,11 +181,14 @@ class UsbLocalPlaybackController(
                     queue = canonicalQueue,
                     currentIndex = selectedIndex
                 )
+                startOwnershipMonitorLocked()
                 try {
                     UsbPlaybackForegroundService.start(appContext)
                     val opened = withContext(playerDispatcher) {
                         val stream = FileInputStream(File(current.path))
+                        fileInput = stream
                         val mediaPlayer = MediaPlayer()
+                        player = mediaPlayer
                         mediaPlayer.setAudioStreamType(AudioManager.STREAM_MUSIC)
                         mediaPlayer.setOnPreparedListener { prepared ->
                             scope.launch(ioDispatcher) {
@@ -230,8 +233,6 @@ class UsbLocalPlaybackController(
                             }
                             true
                         }
-                        fileInput = stream
-                        player = mediaPlayer
                         mediaPlayer.setDataSource(stream.fd)
                         mediaPlayer.prepareAsync()
                         mediaPlayer
@@ -241,7 +242,6 @@ class UsbLocalPlaybackController(
                         publishError("media_prepare_cancelled")
                         return@withLock
                     }
-                    startOwnershipMonitorLocked()
                 } catch (_: Throwable) {
                     stopPlayerLocked(clearState = true, stopForeground = true, releaseLogicSource = true)
                     publishError("media_prepare_failed")
@@ -373,10 +373,22 @@ class UsbLocalPlaybackController(
             while (_state.value.ownsLogicSource) {
                 delay(350L)
                 if (!confirmOwnership()) {
-                    val factoryStopped = factoryUsbRepository.isFactoryPlaybackStoppedForLocal()
-                    if (factoryStopped == false) factoryUsbRepository.pause()
                     commandMutex.withLock {
                         if (_state.value.ownsLogicSource) {
+                            // Quiet our own player first. Only then attempt to quiesce the OEM
+                            // player if its fresh state says it has resumed.
+                            player?.let { active ->
+                                if (readPlayerIsPlaying(active)) {
+                                    runCatching { withContext(playerDispatcher) { active.pause() } }
+                                }
+                            }
+                            _state.value = _state.value.copy(
+                                isPlaying = false,
+                                isPreparing = false
+                            )
+                            if (factoryUsbRepository.isFactoryPlaybackStoppedForLocal() == false) {
+                                factoryUsbRepository.pauseAndConfirmForLocalPlayback(stableForMs = 150L)
+                            }
                             stopPlayerLocked(clearState = true, stopForeground = true, releaseLogicSource = true)
                             publishError("audio_ownership_lost")
                         }

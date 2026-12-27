@@ -169,3 +169,15 @@ Record important rejected approaches or reversions when they explain a decision 
 - Treat the current source and tests as the implementation truth; use the map to find owners and call paths, not as permission to skip code review.
 - When a newer explicit owner instruction conflicts with an older note, follow the newer instruction and update the note in the same task.
 - Historical AI Studio prompts, stale phase notes and old chat summaries do not override the current repository or a newer owner-approved decision.
+
+
+## Local USB player ownership and integration
+
+- The USB tab is browse-only. Selecting a local file is the only action that may initiate Quick Cockpit playback. Do not switch Logic source or invoke factory PLAY merely by entering the page or selecting its tab.
+- Keep the OEM USB Binder/provider alive and untouched. Never force-stop, unbind, replace or mutate the ZhongHong music application. The local library scans mounted USB paths independently; OEM ContentProvider metadata is optional enrichment only.
+- Before local start require a readable canonical audio file contained inside a currently mounted USB root, a bound/live OEM service, a stable stopped OEM player state, Logic source 15 readback, hasFocusById(15) == true, and Android audio focus. Any unknown result fails closed.
+- During preparation and playback, continuously verify source-15 focus, OEM playback stopped state and that the selected file remains inside a mounted volume. Pause Quick Cockpit locally before attempting to pause an OEM player that has resumed; then stop/release local ownership on any loss of proof.
+- Keep the local playlist independent from the factory playlist and from the browser folder selection after a track starts. A new folder browsing action must not replace the active queue.
+- Route Logic media callbacks 85/79, 87/88, 126 and 127 to the local player only while its verified owner state is true. Keep existing radio preset navigation and Bluetooth serial transport unchanged when the local owner is inactive.
+- When switching from local USB to Radio, Bluetooth, AUX, Video or another source, await local player stop/audio-focus release before dispatching the next source command. All dedicated Bluetooth transport buttons must obey the same handoff order.
+- The USB page must use the CockpitPageViewport-derived metrics, not fixed screen assumptions. Re-evaluate toolbar, panel padding, player artwork and touch targets in both banner-visible and banner-hidden layouts.

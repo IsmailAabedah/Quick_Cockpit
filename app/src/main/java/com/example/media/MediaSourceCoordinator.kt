@@ -242,12 +242,9 @@ class MediaSourceCoordinator(
         val usb = usbMediaRepository.state.value
         val bt = bluetoothRepository.state.value
         val rad = radioRepository.state.value
-        val amActive = bt.audioManagerMusicActive || runCatching { audioManager?.isMusicActive == true }.getOrDefault(false)
         val preLeave = pausedMusicSource ?: lastStickyMusicSource
 
-        val droppedToNoneOrIdle = logic.sourceId == 4096 ||
-            logic.sourceId == -1 ||
-            logic.sourceId == 4099
+        val droppedToNoneOrIdle = isLogicSourceEligibleForFactoryUsbRecovery(logic.sourceId)
 
         if (preLeave != null && droppedToNoneOrIdle) {
             if (preLeave != MediaSourceType.USB_MUSIC || usb.usbMounted) {
@@ -281,7 +278,6 @@ class MediaSourceCoordinator(
         val usb = usbMediaRepository.state.value
         val bt = bluetoothRepository.state.value
         val rad = radioRepository.state.value
-        val amActive = bt.audioManagerMusicActive || runCatching { audioManager?.isMusicActive == true }.getOrDefault(false)
         val preLeave = pausedMusicSource ?: lastStickyMusicSource
 
         val usbShouldBePlaying = ((preLeave == MediaSourceType.USB_MUSIC && pausedWasPlaying) ||
@@ -673,31 +669,35 @@ class MediaSourceCoordinator(
         }
     }
 
-    fun btPlayPause() {
-        if (_mediaState.value.activeSource != MediaSourceType.BLUETOOTH_MUSIC) {
-            selectSource(MediaSourceType.BLUETOOTH_MUSIC, triggerBtAcquire = false)
+    private fun dispatchBluetoothCommandAfterLocalHandoff(command: () -> Unit) {
+        val local = usbLocalPlaybackController
+        if (local?.state?.value?.ownsLogicSource == true) {
+            scope.launch(ioDispatcher) {
+                local.stopForSourceSwitchAndAwait()
+                selectSourceNow(MediaSourceType.BLUETOOTH_MUSIC, triggerBtAcquire = false)
+                command()
+            }
+        } else {
+            if (_mediaState.value.activeSource != MediaSourceType.BLUETOOTH_MUSIC) {
+                selectSource(MediaSourceType.BLUETOOTH_MUSIC, triggerBtAcquire = false)
+            }
+            command()
         }
+    }
+
+    fun btPlayPause() = dispatchBluetoothCommandAfterLocalHandoff {
         bluetoothRepository.playPause()
     }
 
-    fun btStop() {
-        if (_mediaState.value.activeSource != MediaSourceType.BLUETOOTH_MUSIC) {
-            selectSource(MediaSourceType.BLUETOOTH_MUSIC, triggerBtAcquire = false)
-        }
+    fun btStop() = dispatchBluetoothCommandAfterLocalHandoff {
         bluetoothRepository.stopPlayback()
     }
 
-    fun btNext() {
-        if (_mediaState.value.activeSource != MediaSourceType.BLUETOOTH_MUSIC) {
-            selectSource(MediaSourceType.BLUETOOTH_MUSIC, triggerBtAcquire = false)
-        }
+    fun btNext() = dispatchBluetoothCommandAfterLocalHandoff {
         bluetoothRepository.next()
     }
 
-    fun btPrev() {
-        if (_mediaState.value.activeSource != MediaSourceType.BLUETOOTH_MUSIC) {
-            selectSource(MediaSourceType.BLUETOOTH_MUSIC, triggerBtAcquire = false)
-        }
+    fun btPrev() = dispatchBluetoothCommandAfterLocalHandoff {
         bluetoothRepository.previous()
     }
 

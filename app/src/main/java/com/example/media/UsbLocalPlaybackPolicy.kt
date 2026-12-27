@@ -28,3 +28,10 @@ internal fun isCanonicalUsbFileInsideMounts(path: String, mountPaths: List<Strin
         file.path.startsWith(root.path.trimEnd(File.separatorChar) + File.separator)
     }
 }
+
+/**
+ * Source 15 is never an idle fallback: it is an externally reserved source and must not trigger
+ * automatic restoration of the factory USB player.
+ */
+internal fun isLogicSourceEligibleForFactoryUsbRecovery(sourceId: Int): Boolean =
+    sourceId == 4096 || sourceId == -1 || sourceId == 4099

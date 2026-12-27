@@ -417,3 +417,13 @@ The four-theme design language is documented in [COCKPIT_DESIGN_SYSTEM.md](COCKP
 - Regression guards: comparator rank/branch tests, udisk2 and path-boundary tests, ID3 UUID conflict tests, multi-disk ambiguity tests, selection-plan tests for LOOP/SINGLE/ORDER versus RANDOM/UNKNOWN, and a coordinator preflight test/review proving a rejected tap cannot pause/switch another source.
 - UsbMediaRepository accepts injectable mount roots for isolated tests; production defaults remain /storage/udisk2 first and /storage/udisk1 second. Its integration fixture uses a temporary udisk2 root to prove that a valid mounted single-disk queue still rejects a different-track tap with UNKNOWN play mode before source/transport side effects. The USB browser explains this limitation on a non-current row tap and only dispatches the confirmed current row.
 - CI and emulator tests do not prove actual StorageVolume UUID values, ID3 UUID population, or factory playback mode on the head unit. Those remain physical-device observations.
+
+
+## Local USB library and player architecture (2026-12-27)
+
+- UsbLocalLibraryRepository scans the canonical mounted USB roots independently of ZhongHong's audio ContentProvider. It handles multiple roots, recursive folders, duplicate filenames on different drives, symlink/path-boundary safety and cancellation when a mount changes. It uses the OEM provider only to enrich matching files with title/artist/album/UUID.
+- UsbLocalPlaybackController owns a separate Android MediaPlayer on a dedicated HandlerThread, an independent visible-folder queue, progress state and source-15 ownership checks. The controller remains application-scoped when the Media Hub page is left.
+- UsbPlaybackForegroundService keeps the launcher process in a media-playback foreground state for the app-owned player. It is private and does not bind to or control factory services.
+- MediaSourceCoordinator maps local track metadata and progress into MediaState only while the controller's verified ownership flag is true. Local owner callbacks receive Logic media buttons 85/79, 87/88, 126 and 127. Factory source-1 navigation is preserved when the local owner is false.
+- The local file index is exposed through MediaState.usbLocalTracks and rendered in the existing two-panel USB page. CockpitPageViewport geometry shrinks under the global vehicle-alert banner; the USB panels apply tighter spacing/artwork when the resulting height becomes ultra-compact.
+- The independent scan does not prove target USB mount paths, media formats, OEM pause behavior or exclusive Logic focus on every head-unit build. Physical head-unit verification remains a separate acceptance gate.

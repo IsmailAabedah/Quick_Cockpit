@@ -18,6 +18,17 @@ class UsbLocalPlaybackPolicyTest {
         assertFalse(isUsbLocalPlaybackOwnershipConfirmed(15, true, true, false))
     }
     @Test
+    fun source15NeverLooksLikeAnIdleFactoryRecoveryTarget() {
+        assertTrue(isLogicSourceEligibleForFactoryUsbRecovery(4096))
+        assertTrue(isLogicSourceEligibleForFactoryUsbRecovery(-1))
+        assertTrue(isLogicSourceEligibleForFactoryUsbRecovery(4099))
+        assertFalse(isLogicSourceEligibleForFactoryUsbRecovery(15))
+        assertFalse(isLogicSourceEligibleForFactoryUsbRecovery(0))
+        assertFalse(isLogicSourceEligibleForFactoryUsbRecovery(1))
+        assertFalse(isLogicSourceEligibleForFactoryUsbRecovery(3))
+    }
+
+    @Test
     fun canonicalFileMustRemainInsideTheMountedUsbRoot() {
         val root = createTempDir(prefix = "usb-root-")
         try {

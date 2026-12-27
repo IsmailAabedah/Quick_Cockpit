@@ -1007,3 +1007,14 @@ Compose text-field values and the `EditableText` semantics property expose the l
 - PR #251 was squash-merged after its exact head passed, producing code merge commit `fc1a2753365e840bfd613431bff1c67d96cb9727`. Verify that `main` points to the returned merge SHA before recording the merge as complete.
 - Post-merge workflow #1373 successfully detected that the merged PR head already passed the full gate. Its validation-detection job succeeded and the duplicate APK build job was skipped. This is intentional: do not launch another full APK build simply because a push to `main` occurred after a successfully validated PR merge.
 - The CI result proves build, automated tests and Lint only. It does not prove Neshan or Balad expose a searchable Accessibility node tree, render result lists, or return offline POIs on the physical Android 7.1.2 head unit. Record that hardware test as not performed until it is actually run.
+
+
+## 2026-12-27 — Independent USB file index and exclusive local playback
+
+- Do not use the OEM music provider as the only source of playable files. Scan the mounted removable-volume filesystem independently, then enrich matching canonical file paths with OEM ID3/provider metadata when available. A provider omission must not make a readable audio file disappear from the local playlist.
+- During recursive USB scanning, canonicalize every child, require it to remain beneath the canonical mount root, track visited canonical directories, and check coroutine cancellation while walking. This prevents symlink escapes, cycles and stale results from a volume detached during scanning.
+- Keep the factory library and local library in separate MediaState fields. Replacing the OEM track list globally can break legacy queue identity and existing factory controls.
+- Logic source 15 is not an idle recovery target. Do not run old factory USB auto-resume logic while the local owner is active, and never equate the source number alone with Quick Cockpit ownership.
+- Monitor ownership while preparing as well as playing. If a competing factory player resumes, pause the local engine first, then quiesce the factory player; do not leave both audio streams active while waiting for a factory PAUSE.
+- Explicit Bluetooth transport commands must wait for local USB stop and audio-focus release before acquiring or controlling Bluetooth. A source-switch wrapper alone is insufficient if a separate BT button sends its transport command immediately after starting an asynchronous handoff.
+- Unit tests cover recursive multi-root indexing, duplicate basenames on distinct volumes, provider metadata enrichment, path confinement, source-15 recovery exclusion and the complete set of ownership predicates. They do not prove factory focus arbitration or steering-wheel hardware events on the physical head unit.

@@ -1,6 +1,7 @@
 package com.example.media
 
 import com.example.model.UsbTrackItem
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -43,6 +44,7 @@ class UsbLocalLibraryRepository(
 
     @Volatile private var started = false
     private var mountScanJob: Job? = null
+    private var metadataJob: Job? = null
 
     fun start() {
         if (started) return
@@ -60,8 +62,12 @@ class UsbLocalLibraryRepository(
                     )
                     if (roots.isEmpty()) return@collectLatest
 
-                    val result = runCatching {
-                        scanUsbAudioFiles(roots, factoryUsbRepository.state.value.tracks)
+                    val result = try {
+                        Result.success(scanUsbAudioFiles(roots, factoryUsbRepository.state.value.tracks))
+                    } catch (cancelled: CancellationException) {
+                        throw cancelled
+                    } catch (failure: Throwable) {
+                        Result.failure(failure)
                     }
                     val latestMounts = factoryUsbRepository.state.value.mountPaths.distinct()
                     if (latestMounts != roots) return@collectLatest
@@ -76,7 +82,7 @@ class UsbLocalLibraryRepository(
                 }
         }
 
-        scope.launch(ioDispatcher) {
+        metadataJob = scope.launch(ioDispatcher) {
             factoryUsbRepository.state
                 .map { state -> state.tracks }
                 .distinctUntilChanged()
@@ -94,6 +100,8 @@ class UsbLocalLibraryRepository(
     fun stop() {
         mountScanJob?.cancel()
         mountScanJob = null
+        metadataJob?.cancel()
+        metadataJob = null
         started = false
         _state.value = UsbLocalLibraryState()
     }

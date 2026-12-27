@@ -90,7 +90,7 @@ class UsbLocalLibraryRepository(
             isReady = roots.isEmpty(),
             scannedRoots = roots
         )
-        if (roots.isEmpty()) return
+        if (roots.isEmpty()) return@withLock
 
         val result: Result<List<UsbTrackItem>> = try {
             Result.success(scanUsbAudioFiles(roots, factoryUsbRepository.state.value.tracks))

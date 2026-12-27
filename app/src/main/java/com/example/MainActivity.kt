@@ -244,15 +244,26 @@ fun CockpitRoot(viewModel: CockpitViewModel) {
     var pendingUsbSelection by remember {
         mutableStateOf<Pair<com.example.model.UsbTrackItem, List<com.example.model.UsbTrackItem>>?>(null)
     }
+    var pendingUsbLibraryAction by remember { mutableStateOf<String?>(null) }
+    var pendingUsbFolderPath by remember { mutableStateOf<String?>(null) }
     val usbStoragePermissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission()
     ) { granted ->
         hasUsbStoragePermission = granted
         if (granted) {
-            viewModel.refreshUsbLibrary()
-            pendingUsbSelection?.let { (track, queue) -> viewModel.selectUsbTrack(track, queue) }
+            when (pendingUsbLibraryAction) {
+                "folder" -> pendingUsbFolderPath?.let(viewModel::playUsbFolder)
+                "all" -> viewModel.playAllUsbTracks()
+                "refresh" -> viewModel.refreshUsbLibrary()
+                else -> {
+                    viewModel.refreshUsbLibrary()
+                    pendingUsbSelection?.let { (track, queue) -> viewModel.selectUsbTrack(track, queue) }
+                }
+            }
         }
         pendingUsbSelection = null
+        pendingUsbLibraryAction = null
+        pendingUsbFolderPath = null
     }
     val vehicleState by viewModel.vehicleState.collectAsStateWithLifecycle()
     val tpmsHistory by viewModel.tpmsHistory.collectAsStateWithLifecycle()
@@ -710,6 +721,40 @@ fun CockpitRoot(viewModel: CockpitViewModel) {
                                             )
                                         }
                                     },
+                                    onPlayUsbFolder = { folder ->
+                                        if (hasUsbStoragePermission) viewModel.playUsbFolder(folder)
+                                        else {
+                                            pendingUsbLibraryAction = "folder"
+                                            pendingUsbFolderPath = folder
+                                            usbStoragePermissionLauncher.launch(
+                                                if (android.os.Build.VERSION.SDK_INT >= 33) Manifest.permission.READ_MEDIA_AUDIO
+                                                else Manifest.permission.READ_EXTERNAL_STORAGE
+                                            )
+                                        }
+                                    },
+                                    onPlayUsbAll = {
+                                        if (hasUsbStoragePermission) viewModel.playAllUsbTracks()
+                                        else {
+                                            pendingUsbLibraryAction = "all"
+                                            usbStoragePermissionLauncher.launch(
+                                                if (android.os.Build.VERSION.SDK_INT >= 33) Manifest.permission.READ_MEDIA_AUDIO
+                                                else Manifest.permission.READ_EXTERNAL_STORAGE
+                                            )
+                                        }
+                                    },
+                                    onRefreshUsbLibrary = {
+                                        if (hasUsbStoragePermission) viewModel.refreshUsbLibrary()
+                                        else {
+                                            pendingUsbLibraryAction = "refresh"
+                                            usbStoragePermissionLauncher.launch(
+                                                if (android.os.Build.VERSION.SDK_INT >= 33) Manifest.permission.READ_MEDIA_AUDIO
+                                                else Manifest.permission.READ_EXTERNAL_STORAGE
+                                            )
+                                        }
+                                    },
+                                    onUsbLocalPlayPause = { viewModel.toggleUsbLocalPlayback() },
+                                    onUsbLocalNext = { viewModel.nextUsbLocalTrack() },
+                                    onUsbLocalPrevious = { viewModel.previousUsbLocalTrack() },
                                     onCycleUsbQueueMode = { viewModel.cycleUsbQueueMode() },
                                     onSeekUsbPlayback = { viewModel.seekUsbPlayback(it) },
                                     usbStoragePermissionGranted = hasUsbStoragePermission,

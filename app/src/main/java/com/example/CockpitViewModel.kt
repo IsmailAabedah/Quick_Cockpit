@@ -652,6 +652,12 @@ class CockpitViewModel(application: Application) : AndroidViewModel(application)
         app.mediaCoordinator.selectUsbTrack(track, visibleQueue)
     }
 
+    fun playAllUsbTracks() = app.mediaCoordinator.playAllUsbTracks()
+    fun playUsbFolder(folderPath: String) = app.mediaCoordinator.playUsbFolder(folderPath)
+    fun toggleUsbLocalPlayback() = app.mediaCoordinator.toggleUsbLocalPlayback()
+    fun nextUsbLocalTrack() = app.mediaCoordinator.nextUsbLocalTrack()
+    fun previousUsbLocalTrack() = app.mediaCoordinator.previousUsbLocalTrack()
+
     fun refreshUsbLibrary() {
         app.mediaCoordinator.refreshUsbLibrary()
     }

@@ -2,6 +2,7 @@ package com.example.ui.screens
 
 import com.example.model.GearPosition
 import com.example.media.resolveUsbTrackFolderPath
+import com.example.media.normalizeUsbTrackPath
 import com.example.model.MediaSourceType
 import com.example.model.VehicleState
 
@@ -51,22 +52,31 @@ internal data class IndexedUsbTrack(
 internal fun buildUsbFolderOptions(
     tracks: List<com.example.model.UsbTrackItem>
 ): List<String> {
-    return tracks
-        .map(::resolveUsbTrackFolderPath)
-        .distinct()
-        .sortedBy { it.lowercase() }
+    val folders = LinkedHashSet<String>()
+    tracks.forEach { track ->
+        var current = normalizeUsbTrackPath(resolveUsbTrackFolderPath(track))
+        while (current.isNotBlank()) {
+            folders += current
+            val leaf = current.substringAfterLast('/')
+            if (leaf.matches(Regex("udisk\\d+|usb(?:[\\w-]+)?|usbotg", RegexOption.IGNORE_CASE))) break
+            val parent = current.substringBeforeLast('/', "")
+            if (parent.isBlank() || parent == current) break
+            current = parent
+        }
+    }
+    return folders.sortedBy { it.lowercase() }
 }
 
 internal fun filterUsbTracksByFolder(
     tracks: List<com.example.model.UsbTrackItem>,
     selectedFolderPath: String?
 ): List<IndexedUsbTrack> {
+    val selectedRoot = selectedFolderPath?.let(::normalizeUsbTrackPath)
     return tracks.mapIndexedNotNull { index, track ->
-        if (selectedFolderPath == null || resolveUsbTrackFolderPath(track) == selectedFolderPath) {
-            IndexedUsbTrack(index, track)
-        } else {
-            null
-        }
+        val folder = normalizeUsbTrackPath(resolveUsbTrackFolderPath(track))
+        val isInTree = selectedRoot == null || folder == selectedRoot ||
+            folder.startsWith(selectedRoot.trimEnd('/') + "/")
+        if (isInTree) IndexedUsbTrack(index, track) else null
     }
 }
 

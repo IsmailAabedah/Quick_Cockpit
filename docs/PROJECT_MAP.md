@@ -431,3 +431,10 @@ The four-theme design language is documented in [COCKPIT_DESIGN_SYSTEM.md](COCKP
 
 - The local USB queue mode is application-owned: Order stops after the final file, Repeat All wraps, Repeat One replays the current file on completion, and Shuffle chooses a different index than the current one.
 - Seeking is a local-player-only operation. The UI previews the target during dragging and commits once at gesture completion after controller ownership/duration validation.
+
+
+### USB player and insertion recovery (2026-12-28)
+
+- Factory USB auto-start is independent of launcher foreground recovery. The insertion guard keeps MainActivity on the Media/USB tab and suppresses OEM AIDL playback only while the insertion-return window remains active. The first PAUSE is immediate, followed by restart-aware AIDL confirmation and recurring checks until the window expires. Intentional external launches cancel suppression; the explicit factory USB shortcut clears the pause override before opening the OEM app.
+- The local USB file index is authoritative. Folder options include ancestor directories, folder queues include descendants, and Play All / Play Folder await a fresh local index. The USB page transport targets only the local player and remains disabled outside a verified local session.
+- The local queue is exposed in a compact pop-up for preview and selection. Player intent survives preparation/focus changes, undecodable files are skipped with a bounded traversal, and already-owned local sessions avoid repeating the full factory pause wait for each track.

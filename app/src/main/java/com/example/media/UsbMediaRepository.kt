@@ -336,6 +336,12 @@ class UsbMediaRepository(
         sendSimpleCommand(TX_PAUSE)
     }
 
+    /** Clears the insertion-time pause intent for an explicit factory-player shortcut. */
+    fun markUserRequestedFactoryPlayback() {
+        userExplicitlyPaused = false
+        lastServicePausedAtMs = 0L
+    }
+
     fun setNavigationFolder(folderPath: String?) {
         val nextPath = folderPath?.trim()?.replace('\\', '/')?.trimEnd('/')?.takeIf { it.isNotBlank() }
         if (navigationFolderPath != nextPath) trackSeekJob?.cancel()
@@ -639,31 +645,64 @@ class UsbMediaRepository(
      * a stable, fresh false isPlaying observation instead of trusting the command response.
      * It deliberately does not change Logic source ownership or stop the OEM package.
      */
-    suspend fun pauseAndConfirmForLocalPlayback(stableForMs: Long = 350L): Boolean =
-        commandMutex.withLock {
-            val service = binder?.takeIf { it.isBinderAlive } ?: return@withLock false
-            userExplicitlyPaused = true
-            if (!transactSimpleSync(service, TX_PAUSE)) return@withLock false
+    suspend fun pauseAndConfirmForLocalPlayback(
+        stableForMs: Long = 350L,
+        minimumObservationMs: Long = 0L,
+        timeoutMs: Long = 1_800L,
+        reissuePauseOnRestart: Boolean = false,
+        shouldContinue: () -> Boolean = { true }
+    ): Boolean = commandMutex.withLock {
+        val service = binder?.takeIf { it.isBinderAlive } ?: return@withLock false
+        if (!shouldContinue()) return@withLock false
+        userExplicitlyPaused = true
+        lastConfirmedPlayingAtMs = 0L
+        if (!transactSimpleSync(service, TX_PAUSE)) return@withLock false
 
-            val deadline = System.currentTimeMillis() + 1_800L
-            var stoppedSince = 0L
-            while (System.currentTimeMillis() < deadline) {
-                if (binder !== service || !service.isBinderAlive) return@withLock false
-                val playing = transactBoolean(service, TX_IS_PLAYING) ?: return@withLock false
-                val now = System.currentTimeMillis()
-                if (playing) {
-                    stoppedSince = 0L
-                } else {
-                    if (stoppedSince == 0L) stoppedSince = now
-                    if (now - stoppedSince >= stableForMs) {
-                        queryCurrentSnapshotLocked(service)
-                        return@withLock true
-                    }
-                }
-                delay(100L)
+        val startedAt = System.currentTimeMillis()
+        val deadline = startedAt + timeoutMs
+        var lastPauseAt = startedAt
+        var stoppedSince = 0L
+        while (System.currentTimeMillis() < deadline) {
+            if (!shouldContinue()) {
+                userExplicitlyPaused = false
+                lastServicePausedAtMs = 0L
+                return@withLock false
             }
-            false
+            if (binder !== service || !service.isBinderAlive) return@withLock false
+            val playing = transactBoolean(service, TX_IS_PLAYING) ?: return@withLock false
+            val now = System.currentTimeMillis()
+            if (playing) {
+                stoppedSince = 0L
+                if (reissuePauseOnRestart && now - lastPauseAt >= 300L) {
+                    if (!transactSimpleSync(service, TX_PAUSE)) return@withLock false
+                    lastPauseAt = now
+                }
+            } else {
+                if (stoppedSince == 0L) stoppedSince = now
+                if (now - startedAt >= minimumObservationMs && now - stoppedSince >= stableForMs) {
+                    queryCurrentSnapshotLocked(service)
+                    return@withLock true
+                }
+            }
+            delay(100L)
         }
+        false
+    }
+
+    /**
+     * Quiesces factory USB autoplay after insertion. Repeated PAUSE observations catch delayed
+     * OEM focus-resume callbacks. The insertion policy is rechecked on every poll so an
+     * intentional external app launch is never interrupted by this guard.
+     */
+    suspend fun suppressFactoryAutoplayAfterUsbInsertion(
+        shouldContinue: () -> Boolean = { true }
+    ): Boolean = pauseAndConfirmForLocalPlayback(
+        stableForMs = 650L,
+        minimumObservationMs = 650L,
+        timeoutMs = 3_800L,
+        reissuePauseOnRestart = true,
+        shouldContinue = shouldContinue
+    )
 
     /** Null means the OEM Binder could not provide a fresh playback observation. */
     suspend fun isFactoryPlaybackStoppedForLocal(): Boolean? =

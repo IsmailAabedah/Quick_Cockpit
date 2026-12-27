@@ -173,10 +173,13 @@ class MediaSourceCoordinator(
                     btConnectionStatus = btConnectionStatus,
                     usbLocalPlaybackActive = local.ownsLogicSource,
                     usbLocalPlaybackPreparing = local.isPreparing,
+                    usbLocalWantsPlayback = local.wantsPlayback,
                     usbLocalTrackPath = local.currentTrack?.path.orEmpty(),
                     usbLocalPositionMs = local.positionMs,
                     usbLocalDurationMs = local.durationMs,
                     usbLocalQueueCount = local.queue.size,
+                    usbLocalQueueTracks = local.queue,
+                    usbLocalQueueIndex = local.currentIndex,
                     usbLocalPlaybackError = local.error.orEmpty(),
                     usbLocalQueueMode = local.queueMode.name,
                     usbLocalTracks = library.tracks,
@@ -345,21 +348,48 @@ class MediaSourceCoordinator(
     }
 
     fun selectUsbTrack(track: UsbTrackItem, visibleQueue: List<UsbTrackItem>) {
+        val selectedIndex = visibleQueue.indexOfFirst {
+            normalizeUsbTrackPath(it.path) == normalizeUsbTrackPath(track.path)
+        }
+        if (selectedIndex >= 0) startLocalUsbQueue(visibleQueue, selectedIndex)
+    }
+
+    fun playAllUsbTracks() {
+        scope.launch(ioDispatcher) {
+            val tracks = usbLocalLibraryRepository?.refreshAndAwait()?.tracks.orEmpty()
+            if (tracks.isNotEmpty()) startLocalUsbQueue(tracks, 0)
+        }
+    }
+
+    fun playUsbFolder(folderPath: String) {
+        val root = normalizeUsbTrackPath(folderPath)
+        if (root.isBlank()) return
+        scope.launch(ioDispatcher) {
+            val tracks = usbLocalLibraryRepository?.refreshAndAwait()?.tracks.orEmpty()
+            val folderTracks = tracks.filter { track ->
+                val parent = normalizeUsbTrackPath(resolveUsbTrackFolderPath(track))
+                parent == root || parent.startsWith(root.trimEnd('/') + "/")
+            }
+            if (folderTracks.isNotEmpty()) startLocalUsbQueue(folderTracks, 0)
+        }
+    }
+
+    fun toggleUsbLocalPlayback() = usbLocalPlaybackController?.togglePlayPause() ?: Unit
+    fun nextUsbLocalTrack() = usbLocalPlaybackController?.next() ?: Unit
+    fun previousUsbLocalTrack() = usbLocalPlaybackController?.previous() ?: Unit
+
+    private fun startLocalUsbQueue(queue: List<UsbTrackItem>, selectedIndex: Int) {
         val localPlayer = usbLocalPlaybackController ?: run {
-            selectUsbTrack(track)
+            queue.getOrNull(selectedIndex)?.let { track -> selectUsbTrack(track) }
             return
         }
+        if (queue.isEmpty() || selectedIndex !in queue.indices) return
         val logic = logicRepository.state.value
         if (logic.thirdSourceId == 13 ||
             systemStateRepository.state.value.btCallPhase == BtCallPhase.OUTGOING_OR_ACTIVE
         ) return
 
-        val selectedIndex = visibleQueue.indexOfFirst {
-            normalizeUsbTrackPath(it.path) == normalizeUsbTrackPath(track.path)
-        }
-        if (selectedIndex < 0) return
-
-        localPlayer.playQueue(visibleQueue, selectedIndex) {
+        localPlayer.playQueue(queue, selectedIndex) {
             if (radioRepository.state.value.isPlaying) radioRepository.togglePlayPause(false)
             if (bluetoothRepository.state.value.isPlaying) bluetoothRepository.pause()
             val current = _mediaState.value.activeSource
@@ -521,6 +551,10 @@ class MediaSourceCoordinator(
                     // Retain that behavior while leaving other factory shortcuts unchanged.
                     selectSourceNow(targetSource, triggerBtAcquire = false)
                     delay(250L)
+                }
+                if (targetSource == MediaSourceType.USB_MUSIC) {
+                    // This is an intentional factory-app shortcut, not insertion autoplay.
+                    usbMediaRepository.markUserRequestedFactoryPlayback()
                 }
                 withContext(Dispatchers.Main.immediate) {
                     launchFactoryApp()

@@ -84,6 +84,13 @@ class UsbLocalLibraryRepository(
         }
     }
 
+    /** Refresh the currently mounted roots and return only after the local index is published. */
+    suspend fun refreshAndAwait(): UsbLocalLibraryState {
+        val roots = factoryUsbRepository.state.value.mountPaths.distinct()
+        scanAndPublish(roots)
+        return _state.value
+    }
+
     private suspend fun scanAndPublish(roots: List<String>) = scanMutex.withLock {
         _state.value = UsbLocalLibraryState(
             isScanning = roots.isNotEmpty(),

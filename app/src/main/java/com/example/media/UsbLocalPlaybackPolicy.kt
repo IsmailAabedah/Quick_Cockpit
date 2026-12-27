@@ -75,6 +75,9 @@ internal fun shouldStopAfterUsbQueueCompletion(
     queueSize: Int
 ): Boolean = mode == UsbLocalQueueMode.ORDER && queueSize > 0 && currentIndex >= queueSize - 1
 
+internal fun shouldStartPreparedUsbTrack(desiredPlayback: Boolean, focusBlocked: Boolean): Boolean =
+    desiredPlayback && !focusBlocked
+
 /**
  * A non-local source-15 session must not be adopted by Quick Cockpit from the numeric source ID
  * alone. The local controller may continue an already established ownership session.

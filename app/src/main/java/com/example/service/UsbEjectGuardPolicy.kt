@@ -8,7 +8,7 @@ package com.example.service
 class UsbEjectGuardPolicy(
     private val foregroundWindowMs: Long = 3_000L,
     private val externalLaunchSuppressionMs: Long = 3_000L,
-    private val usbInsertionReturnWindowMs: Long = 6_000L,
+    private val usbInsertionReturnWindowMs: Long = 15_000L,
     private val factoryWindowThrottleMs: Long = 500L
 ) {
     @Volatile

@@ -54,6 +54,13 @@ class UsbLocalPlaybackPolicyTest {
     }
 
     @Test
+    fun preparedPlayerStartsOnlyWhenUserIntentAndAudioFocusAllowIt() {
+        assertTrue(shouldStartPreparedUsbTrack(desiredPlayback = true, focusBlocked = false))
+        assertFalse(shouldStartPreparedUsbTrack(desiredPlayback = false, focusBlocked = false))
+        assertFalse(shouldStartPreparedUsbTrack(desiredPlayback = true, focusBlocked = true))
+    }
+
+    @Test
     fun source15CanOnlyBeClaimedFromAKnownDifferentSource() {
         assertTrue(canClaimUsbLocalPlaybackSource(previousSourceId = 1, alreadyLocalOwner = false))
         assertTrue(canClaimUsbLocalPlaybackSource(previousSourceId = 3, alreadyLocalOwner = false))

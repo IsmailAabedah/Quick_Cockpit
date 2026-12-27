@@ -512,12 +512,14 @@ class MediaSourceCoordinator(
     ) {
         scope.launch(ioDispatcher) {
             sourceTransitionMutex.withLock {
-                val local = usbLocalPlaybackController
-                if (local?.state?.value?.ownsLogicSource == true) {
-                    local.stopForSourceSwitchAndAwait(releaseLogicSource = true)
+                val localWasStopped = usbLocalPlaybackController
+                    ?.stopForSourceSwitchAndAwait(releaseLogicSource = true) == true
+                // Preserve legacy OEM launch behavior when our local engine was not the owner.
+                // Only change Logic source when this transaction actually handed off local audio.
+                if (localWasStopped) {
+                    selectSourceNow(targetSource, triggerBtAcquire = false)
+                    delay(250L)
                 }
-                selectSourceNow(targetSource, triggerBtAcquire = false)
-                delay(250L)
                 withContext(Dispatchers.Main.immediate) {
                     launchFactoryApp()
                 }

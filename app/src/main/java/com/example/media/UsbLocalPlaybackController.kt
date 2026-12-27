@@ -146,28 +146,36 @@ class UsbLocalPlaybackController(
                     return@withLock
                 }
 
+                val wasLocalOwner = _state.value.ownsLogicSource
+                if (wasLocalOwner && !confirmOwnership()) {
+                    abortLocalHandoff("audio_ownership_lost", releaseLogicSource = true)
+                    return@withLock
+                }
+
                 // First silence and verify the factory player. Its focus callback may restart it,
                 // so TX_PAUSE alone is deliberately not accepted as an ownership guarantee.
                 if (!factoryUsbRepository.pauseAndConfirmForLocalPlayback()) {
-                    publishError("factory_player_not_safely_paused")
+                    if (wasLocalOwner) {
+                        abortLocalHandoff("factory_player_not_safely_paused", releaseLogicSource = true)
+                    } else {
+                        publishError("factory_player_not_safely_paused")
+                    }
                     return@withLock
                 }
 
-                // Source 15 is requested explicitly, then verified through the source-scoped
-                // focus query. An unknown/malformed focus value is never treated as success.
-                val reserved = logicRepository.setSourceIdSync(15)
-                if (!reserved || !awaitOwnership()) {
-                    if (reserved) releaseLogicSourceIfStillCurrent()
-                    publishError("logic_ownership_not_confirmed")
-                    return@withLock
+                // Source 15 is requested explicitly only on the initial handoff. Track changes
+                // within an already verified session retain the same source reservation.
+                if (!wasLocalOwner) {
+                    val reserved = logicRepository.setSourceIdSync(15)
+                    if (!reserved || !awaitOwnership()) {
+                        abortLocalHandoff("logic_ownership_not_confirmed", releaseLogicSource = true)
+                        return@withLock
+                    }
+                    beforeTakeover()
                 }
 
-                beforeTakeover()
-
-                if (!requestAudioFocus() || !confirmOwnership()) {
-                    releaseAudioFocus()
-                    releaseLogicSourceIfStillCurrent()
-                    publishError("audio_focus_or_factory_conflict")
+                if ((!audioFocusHeld && !requestAudioFocus()) || !confirmOwnership()) {
+                    abortLocalHandoff("audio_focus_or_factory_conflict", releaseLogicSource = true)
                     return@withLock
                 }
 
@@ -481,6 +489,44 @@ class UsbLocalPlaybackController(
         val hadOwner = _state.value.ownsLogicSource
         if (clearState) _state.value = UsbLocalPlaybackState()
         if (releaseLogicSource && hadOwner) releaseLogicSourceIfStillCurrent()
+    }
+
+    /**
+     * Fail closed when a replacement track cannot safely take over an active local session.
+     * Stop our engine first, then make a best-effort PAUSE of a factory player that has resumed.
+     */
+    private suspend fun abortLocalHandoff(
+        errorCode: String,
+        releaseLogicSource: Boolean
+    ) {
+        val hadLocalOwner = _state.value.ownsLogicSource
+        if (hadLocalOwner) {
+            player?.let { active ->
+                if (readPlayerIsPlaying(active)) {
+                    runCatching { withContext(playerDispatcher) { active.pause() } }
+                }
+            }
+            _state.value = _state.value.copy(isPlaying = false, isPreparing = false)
+        }
+
+        if (factoryUsbRepository.isFactoryPlaybackStoppedForLocal() == false) {
+            factoryUsbRepository.pauseAndConfirmForLocalPlayback(stableForMs = 150L)
+        }
+
+        if (hadLocalOwner) {
+            stopPlayerLocked(
+                clearState = true,
+                stopForeground = true,
+                releaseLogicSource = releaseLogicSource
+            )
+        } else {
+            releaseAudioFocus()
+            UsbPlaybackForegroundService.stop(appContext)
+            if (releaseLogicSource && logicRepository.querySourceIdSync() == 15) {
+                releaseLogicSourceIfStillCurrent()
+            }
+        }
+        publishError(errorCode)
     }
 
     private fun releaseLogicSourceIfStillCurrent() {

@@ -648,6 +648,10 @@ class CockpitViewModel(application: Application) : AndroidViewModel(application)
         app.mediaCoordinator.selectUsbTrack(track)
     }
 
+    fun selectUsbTrack(track: UsbTrackItem, visibleQueue: List<UsbTrackItem>) {
+        app.mediaCoordinator.selectUsbTrack(track, visibleQueue)
+    }
+
     fun setUsbNavigationFolder(folderPath: String?) {
         app.mediaCoordinator.setUsbNavigationFolder(folderPath)
     }

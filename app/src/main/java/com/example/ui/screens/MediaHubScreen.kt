@@ -156,7 +156,7 @@ fun MediaHubScreen(
     onDeleteRadioFavorite: (Long) -> Unit,
     onOpenFactoryRadio: () -> Unit,
     onOpenFactoryUsbMusic: () -> Unit,
-    onSelectUsbTrack: (UsbTrackItem) -> Unit = { },
+    onSelectUsbTrack: (UsbTrackItem, List<UsbTrackItem>) -> Unit = { _, _ -> },
     onSetUsbNavigationFolder: (String?) -> Unit,
     onClearUsbNavigationSession: () -> Unit,
     onOpenFactoryBtMusic: () -> Unit,
@@ -207,11 +207,11 @@ fun MediaHubScreen(
             selectedTab = tabIndexForSource(entrySource) ?: 0
             when (entrySource) {
                 MediaSourceType.RADIO,
-                MediaSourceType.USB_MUSIC,
                 MediaSourceType.BLUETOOTH_MUSIC,
                 MediaSourceType.AUX -> {
                     if (mediaState.activeSource != entrySource) onSelectSource(entrySource)
                 }
+                MediaSourceType.USB_MUSIC -> Unit
                 else -> Unit
             }
             entrySourceApplied = true
@@ -402,8 +402,8 @@ fun MediaHubScreen(
                         label = usbTabLabel,
                         selected = selectedTab == 1,
                         onClick = {
+                            // Opening the USB tab is browsing only; a track tap requests playback.
                             selectedTab = 1
-                            onSelectSource(MediaSourceType.USB_MUSIC)
                         },
                         compact = metrics.isCompactHeadUnit,
                         expanded = true,
@@ -1146,11 +1146,12 @@ private fun UsbTab(
     onNext: () -> Unit,
     onPrev: () -> Unit,
     onOpenFactory: () -> Unit,
-    onSelectTrack: (UsbTrackItem) -> Unit,
+    onSelectTrack: (UsbTrackItem, List<UsbTrackItem>) -> Unit,
     onSetNavigationFolder: (String?) -> Unit,
     onClearNavigationSession: () -> Unit
 ) {
     val metrics = LocalCockpitMetrics.current
+    val ultraCompact = metrics.isUltraCompactHeight || metrics.heightDp < 292f
     val primary = MaterialTheme.colorScheme.primary
     val semantic = LocalCockpitSemanticColors.current
     val contentDirection = LocalLayoutDirection.current
@@ -1250,7 +1251,12 @@ private fun UsbTab(
     val currentSubtitle = mediaState.artist.ifBlank {
         mediaState.album.ifBlank { mediaState.usbMountPath }
     }
-    val activeTrackIndex = when (val match = resolveUsbPlaybackTrackIndex(
+    val localActiveTrackIndex = mediaState.usbLocalTrackPath.takeIf { it.isNotBlank() }?.let { path ->
+        mediaState.usbTracks.indexOfFirst { track ->
+            track.path.replace('\\\\', '/').trimEnd('/') == path.replace('\\\\', '/').trimEnd('/')
+        }.takeIf { it >= 0 }
+    }
+    val activeTrackIndex = localActiveTrackIndex ?: when (val match = resolveUsbPlaybackTrackIndex(
         mediaState.usbTracks,
         UsbPlaybackMetadata(mediaState.title, mediaState.artist, mediaState.album)
     )) {
@@ -1266,11 +1272,19 @@ private fun UsbTab(
             CompositionLocalProvider(LocalLayoutDirection provides contentDirection) {
                 CockpitGlassCard(
                     modifier = Modifier.weight(1.06f).fillMaxHeight().testTag("usb_file_browser_panel"),
-                    contentPadding = if (metrics.isCompactHeadUnit) 8.dp else 11.dp
+                    contentPadding = when {
+                        ultraCompact -> 5.dp
+                        metrics.isCompactHeadUnit -> 7.dp
+                        else -> 11.dp
+                    }
                 ) {
                     Column(
                         modifier = Modifier.fillMaxSize(),
-                        verticalArrangement = Arrangement.spacedBy(7.dp)
+                        verticalArrangement = Arrangement.spacedBy(when {
+                            ultraCompact -> 3.dp
+                            metrics.isCompactHeadUnit -> 5.dp
+                            else -> 7.dp
+                        })
                     ) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
@@ -1363,15 +1377,7 @@ private fun UsbTab(
                                                 shape = MaterialTheme.shapes.small
                                             )
                                             .touchFeedbackClickable {
-                                                when (resolveUsbTrackTapAction(isCurrent)) {
-                                                    UsbTrackTapAction.ACTIVATE_CURRENT -> onSelectTrack(track)
-                                                    UsbTrackTapAction.DIRECT_SELECTION_UNAVAILABLE ->
-                                                        Toast.makeText(
-                                                            context,
-                                                            directTrackSelectionUnavailableLabel,
-                                                            Toast.LENGTH_LONG
-                                                        ).show()
-                                                }
+                                                onSelectTrack(track, visibleTracks.map { it.track })
                                             }
                                             .testTag("usb_track_item_" + entry.index)
                                             .padding(horizontal = 9.dp, vertical = 6.dp),
@@ -1423,11 +1429,19 @@ private fun UsbTab(
                     modifier = Modifier.weight(0.94f).fillMaxHeight().testTag("usb_player_panel"),
                     accentColor = primary,
                     highlighted = mediaState.activeSource == MediaSourceType.USB_MUSIC,
-                    contentPadding = if (metrics.isCompactHeadUnit) 9.dp else 12.dp
+                    contentPadding = when {
+                        ultraCompact -> 5.dp
+                        metrics.isCompactHeadUnit -> 7.dp
+                        else -> 12.dp
+                    }
                 ) {
                     Column(
                         modifier = Modifier.fillMaxSize(),
-                        verticalArrangement = Arrangement.spacedBy(if (metrics.isCompactHeadUnit) 8.dp else 10.dp)
+                        verticalArrangement = Arrangement.spacedBy(when {
+                            ultraCompact -> 3.dp
+                            metrics.isCompactHeadUnit -> 6.dp
+                            else -> 10.dp
+                        })
                     ) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
@@ -1484,7 +1498,11 @@ private fun UsbTab(
                         ) {
                             Box(
                                 modifier = Modifier
-                                    .size(if (metrics.isCompactHeadUnit) 72.dp else 82.dp)
+                                    .size(when {
+                                        ultraCompact -> 48.dp
+                                        metrics.isCompactHeadUnit -> 62.dp
+                                        else -> 82.dp
+                                    })
                                     .clip(MaterialTheme.shapes.large)
                                     .background(
                                         Brush.linearGradient(
@@ -1506,7 +1524,11 @@ private fun UsbTab(
                                     imageVector = Icons.Filled.Usb,
                                     contentDescription = null,
                                     tint = MaterialTheme.colorScheme.onSurface,
-                                    modifier = Modifier.size(if (metrics.isCompactHeadUnit) 35.dp else 42.dp)
+                                    modifier = Modifier.size(when {
+                                        ultraCompact -> 25.dp
+                                        metrics.isCompactHeadUnit -> 31.dp
+                                        else -> 42.dp
+                                    })
                                 )
                                 Box(
                                     modifier = Modifier
@@ -1553,6 +1575,71 @@ private fun UsbTab(
                             }
                         }
 
+                        if (mediaState.usbLocalPlaybackActive && mediaState.usbLocalDurationMs > 0L) {
+                            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                BoxWithConstraints(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .height(4.dp)
+                                        .clip(CircleShape)
+                                        .background(MaterialTheme.colorScheme.surfaceVariant)
+                                ) {
+                                    val progress = (mediaState.usbLocalPositionMs.toFloat() /
+                                        mediaState.usbLocalDurationMs.toFloat()).coerceIn(0f, 1f)
+                                    Box(
+                                        modifier = Modifier
+                                            .fillMaxHeight()
+                                            .fillMaxWidth(progress)
+                                            .background(primary, CircleShape)
+                                    )
+                                }
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween
+                                ) {
+                                    Text(
+                                        text = formatUsbPlaybackTime(mediaState.usbLocalPositionMs),
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                    Text(
+                                        text = mediaState.usbLocalQueueCount.toString() + " " + when (lang) {
+                                            AppLanguage.AR -> "مقاطع"
+                                            AppLanguage.EN -> "tracks"
+                                            AppLanguage.FA -> "آهنگ"
+                                        },
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        maxLines = 1
+                                    )
+                                    Text(
+                                        text = formatUsbPlaybackTime(mediaState.usbLocalDurationMs),
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                            }
+                        }
+                        if (mediaState.usbLocalPlaybackError.isNotBlank()) {
+                            Text(
+                                text = when (mediaState.usbLocalPlaybackError) {
+                                    "permission_required" -> when (lang) {
+                                        AppLanguage.AR -> "اسمح بالوصول إلى ملفات الصوت لتشغيل USB."
+                                        AppLanguage.EN -> "Allow audio-file access to play USB music."
+                                        AppLanguage.FA -> "برای پخش موسیقی USB، دسترسی فایل‌های صوتی را بدهید."
+                                    }
+                                    else -> when (lang) {
+                                        AppLanguage.AR -> "تعذّر بدء التشغيل الآمن؛ لم نشغّل مشغّل المصنع."
+                                        AppLanguage.EN -> "Safe playback could not start; the factory player was not started."
+                                        AppLanguage.FA -> "پخش ایمن آغاز نشد؛ پخش‌کننده کارخانه اجرا نشد."
+                                    }
+                                },
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.error,
+                                maxLines = 2
+                            )
+                        }
+
                         MediaTransportDeck(
                             isPlaying = mediaState.isPlaying,
                             strings = strings,
@@ -1570,6 +1657,11 @@ private fun UsbTab(
             }
         }
     }
+}
+
+private fun formatUsbPlaybackTime(milliseconds: Long): String {
+    val seconds = milliseconds.coerceAtLeast(0L) / 1_000L
+    return (seconds / 60L).toString() + ":" + (seconds % 60L).toString().padStart(2, '0')
 }
 
 private fun usbFolderChipLabel(

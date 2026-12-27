@@ -31,6 +31,7 @@ import com.example.media.MediaSourceCoordinator
 import com.example.media.PhoneIntegrationRepository
 import com.example.media.RadioRepository
 import com.example.media.UsbMediaRepository
+import com.example.media.UsbLocalPlaybackController
 import com.example.service.UsbEjectGuardPolicy
 import com.example.service.UsbEjectGuardService
 import com.example.vehicle.CanRepository
@@ -119,6 +120,14 @@ class QuickCockpitApplication : Application() {
     }
 
     val usbMediaRepository by lazy { UsbMediaRepository(this, diagnostics, appScope) }
+    internal val usbLocalPlaybackController by lazy {
+        UsbLocalPlaybackController(
+            context = this,
+            logicRepository = logicRepository,
+            factoryUsbRepository = usbMediaRepository,
+            scope = appScope
+        )
+    }
     val bluetoothRepository by lazy { BluetoothRepository(this, logicRepository, diagnostics, appScope, systemStateRepository = systemStateRepository) }
     val radioRepository by lazy {
         RadioRepository(
@@ -138,7 +147,8 @@ class QuickCockpitApplication : Application() {
             bluetoothRepository = bluetoothRepository,
             radioRepository = radioRepository,
             scope = appScope,
-            context = this
+            context = this,
+            usbLocalPlaybackController = usbLocalPlaybackController
         )
     }
 

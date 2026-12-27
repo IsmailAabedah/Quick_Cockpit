@@ -43,13 +43,10 @@ class MediaSourceCoordinator(
     val radioRepository: RadioRepository,
     private val scope: CoroutineScope,
     private val context: Context? = null,
-    private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
-    private val usbLocalPlaybackController: UsbLocalPlaybackController? = null
+    private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO
 ) {
     private val _mediaState = MutableStateFlow(MediaState())
     val mediaState: StateFlow<MediaState> = _mediaState.asStateFlow()
-    private val localPlaybackState: StateFlow<UsbLocalPlaybackState> =
-        usbLocalPlaybackController?.state ?: MutableStateFlow(UsbLocalPlaybackState())
 
     private val _optimisticSource = MutableStateFlow<Pair<MediaSourceType, Long>?>(null)
     private var optimisticTimeoutJob: Job? = null
@@ -78,15 +75,10 @@ class MediaSourceCoordinator(
                 mcuRepository.mcuSourceId,
                 systemStateRepository.state,
                 usbMediaRepository.state,
-                combine(
-                    bluetoothRepository.state,
-                    radioRepository.state,
-                    _optimisticSource,
-                    localPlaybackState
-                ) { bt, rad, opt, local ->
-                    AudioSourceSnapshot(bt, rad, opt, local)
+                combine(bluetoothRepository.state, radioRepository.state, _optimisticSource) { bt, rad, opt ->
+                    Triple(bt, rad, opt)
                 }
-            ) { logic, mcuSrc, broker, usb, (bt, rad, opt, local) ->
+            ) { logic, mcuSrc, broker, usb, (bt, rad, opt) ->
                 if (lastObservedLogicSourceId != null && lastObservedLogicSourceId != logic.sourceId && opt != null) {
                     val observedSource = MediaSourceType.fromLogicId(logic.sourceId)
                     val changedToConcreteSource = observedSource != MediaSourceType.NONE &&
@@ -98,7 +90,7 @@ class MediaSourceCoordinator(
                 lastObservedLogicSourceId = logic.sourceId
 
                 val activeOpt = opt?.takeIf { (System.currentTimeMillis() - it.second) < 2_500L }?.first
-                val resolvedSource = if (local.ownsLogicSource) MediaSourceType.USB_MUSIC else activeOpt ?: resolveActiveSource(
+                val resolvedSource = activeOpt ?: resolveActiveSource(
                     logicSourceId = logic.sourceId,
                     thirdSourceId = logic.thirdSourceId,
                     callPhase = broker.btCallPhase,
@@ -112,15 +104,7 @@ class MediaSourceCoordinator(
                     }
                 }
                 val (title, artist, album, playing) = when (resolvedSource) {
-                    MediaSourceType.USB_MUSIC -> if (local.ownsLogicSource) {
-                        val track = local.currentTrack
-                        Quad(
-                            track?.title?.ifBlank { track.name } ?: "",
-                            track?.artist.orEmpty(),
-                            track?.album.orEmpty(),
-                            local.isPlaying
-                        )
-                    } else Quad(
+                    MediaSourceType.USB_MUSIC -> Quad(
                         usb.title.ifBlank { "" },
                         usb.artist,
                         usb.album,
@@ -151,7 +135,7 @@ class MediaSourceCoordinator(
                     rawLogicSourceId = logic.sourceId,
                     rawThirdSourceId = logic.thirdSourceId,
                     mcuSourceId = mcuSrc,
-                    hasAudioFocus = if (local.ownsLogicSource) true else logic.focusState > 0,
+                    hasAudioFocus = logic.focusState > 0,
                     isPlaying = playing,
                     title = title,
                     artist = artist,
@@ -162,13 +146,6 @@ class MediaSourceCoordinator(
                     usbTracks = usb.tracks,
                     btConnected = btConnectionStatus == BluetoothConnectionStatus.CONNECTED,
                     btConnectionStatus = btConnectionStatus,
-                    usbLocalPlaybackActive = local.ownsLogicSource,
-                    usbLocalPlaybackPreparing = local.isPreparing,
-                    usbLocalTrackPath = local.currentTrack?.path.orEmpty(),
-                    usbLocalPositionMs = local.positionMs,
-                    usbLocalDurationMs = local.durationMs,
-                    usbLocalQueueCount = local.queue.size,
-                    usbLocalPlaybackError = local.error.orEmpty(),
                     btDeviceName = "",
                     btControlAvailable = bt.btControlAvailable,
                     btControlProbeComplete = bt.btControlProbeComplete,
@@ -226,7 +203,6 @@ class MediaSourceCoordinator(
     }
 
     private fun recoverSourceAndUsbPlaybackAfterResume() {
-        if (usbLocalPlaybackController?.state?.value?.ownsLogicSource == true) return
         val logic = logicRepository.state.value
         val callPhase = systemStateRepository.state.value.btCallPhase
         if (callPhase == BtCallPhase.OUTGOING_OR_ACTIVE || logic.thirdSourceId == 13) return
@@ -239,7 +215,8 @@ class MediaSourceCoordinator(
 
         val droppedToNoneOrIdle = logic.sourceId == 4096 ||
             logic.sourceId == -1 ||
-            logic.sourceId == 4099
+            logic.sourceId == 4099 ||
+            (logic.sourceId == 15 && !amActive && !bt.isPlaying && !usb.isPlaying && !rad.isPlaying)
 
         if (preLeave != null && droppedToNoneOrIdle) {
             if (preLeave != MediaSourceType.USB_MUSIC || usb.usbMounted) {
@@ -265,7 +242,6 @@ class MediaSourceCoordinator(
     }
 
     private fun recoverUsbPlaybackIfDropped() {
-        if (usbLocalPlaybackController?.state?.value?.ownsLogicSource == true) return
         val logic = logicRepository.state.value
         val callPhase = systemStateRepository.state.value.btCallPhase
         if (callPhase == BtCallPhase.OUTGOING_OR_ACTIVE || logic.thirdSourceId == 13) return
@@ -280,7 +256,8 @@ class MediaSourceCoordinator(
             usbMediaRepository.shouldAutoResumeOnReturn()) &&
             !usbMediaRepository.userExplicitlyPaused
 
-        val noCompetingAudio = (logic.sourceId == 1 || logic.sourceId == 4096 || logic.sourceId == -1 || logic.sourceId == 4099) &&
+        val noCompetingAudio = (logic.sourceId == 1 || logic.sourceId == 4096 || logic.sourceId == -1 || logic.sourceId == 4099 ||
+            (logic.sourceId == 15 && !amActive)) &&
             !rad.isPlaying &&
             !(logic.sourceId == 3 || bt.isPlaying)
 
@@ -319,41 +296,6 @@ class MediaSourceCoordinator(
         }
     }
 
-    /**
-     * A row tap in the USB browser explicitly starts Quick Cockpit's own folder-scoped queue.
-     * Merely opening the tab or browsing directories never takes Logic source ownership.
-     */
-    fun selectUsbTrack(track: UsbTrackItem, visibleQueue: List<UsbTrackItem>) {
-        val localPlayer = usbLocalPlaybackController ?: run {
-            selectUsbTrack(track)
-            return
-        }
-        val logic = logicRepository.state.value
-        if (logic.thirdSourceId == 13 ||
-            systemStateRepository.state.value.btCallPhase == BtCallPhase.OUTGOING_OR_ACTIVE
-        ) return
-
-        val selectedIndex = visibleQueue.indexOfFirst {
-            normalizeUsbTrackPath(it.path) == normalizeUsbTrackPath(track.path)
-        }
-        if (selectedIndex < 0) return
-
-        localPlayer.playQueue(visibleQueue, selectedIndex) {
-            if (radioRepository.state.value.isPlaying) {
-                radioRepository.togglePlayPause(false)
-            }
-            if (bluetoothRepository.state.value.isPlaying) {
-                bluetoothRepository.pause()
-            }
-            val current = _mediaState.value.activeSource
-            if (current == MediaSourceType.THIRD_PARTY || current == MediaSourceType.VIDEO ||
-                runCatching { audioManager?.isMusicActive == true }.getOrDefault(false)
-            ) {
-                silenceCompetingAndroidApps(sendPauseKey = true)
-            }
-        }
-    }
-
     fun onLogicMediaButton(event: LogicRepository.LogicMediaButtonEvent) {
         when (resolveLogicMediaButtonAction(event.keyCode)) {
             LogicMediaButtonAction.NEXT -> stepFromSteeringWheel(forward = true)
@@ -371,9 +313,6 @@ class MediaSourceCoordinator(
      * vendor meaning is unverified.
      */
     private fun resolveExplicitPlaybackSource(): MediaSourceType {
-        if (usbLocalPlaybackController?.state?.value?.ownsLogicSource == true) {
-            return MediaSourceType.USB_MUSIC
-        }
         val logic = logicRepository.state.value
         return resolveLogicMediaButtonSource(
             logicSourceId = logic.sourceId,
@@ -429,10 +368,6 @@ class MediaSourceCoordinator(
      * saved-preset behavior; non-radio sources keep the original generic transport calls.
      */
     private fun stepFromSteeringWheel(forward: Boolean) {
-        if (usbLocalPlaybackController?.state?.value?.ownsLogicSource == true) {
-            if (forward) usbLocalPlaybackController.next() else usbLocalPlaybackController.previous()
-            return
-        }
         val logic = logicRepository.state.value
         val optimistic = _optimisticSource.value
         val callActive = logic.thirdSourceId == 13 ||
@@ -479,25 +414,6 @@ class MediaSourceCoordinator(
     fun selectSource(
         target: MediaSourceType,
         triggerBtAcquire: Boolean = true
-    ) {
-    fun selectSource(
-        target: MediaSourceType,
-        triggerBtAcquire: Boolean = true
-    ) {
-        val local = usbLocalPlaybackController
-        if (target != MediaSourceType.USB_MUSIC && local?.state?.value?.ownsLogicSource == true) {
-            scope.launch(ioDispatcher) {
-                local.stopForSourceSwitchAndAwait()
-                selectSourceNow(target, triggerBtAcquire)
-            }
-        } else {
-            selectSourceNow(target, triggerBtAcquire)
-        }
-    }
-
-    private fun selectSourceNow(
-        target: MediaSourceType,
-        triggerBtAcquire: Boolean
     ) {
         val prev = _mediaState.value.activeSource
         if (target != MediaSourceType.USB_MUSIC) {
@@ -599,10 +515,6 @@ class MediaSourceCoordinator(
     }
 
     fun playPauseCurrent() {
-        if (usbLocalPlaybackController?.state?.value?.ownsLogicSource == true) {
-            usbLocalPlaybackController.togglePlayPause()
-            return
-        }
         when (_mediaState.value.activeSource) {
             MediaSourceType.USB_MUSIC -> usbMediaRepository.playPause()
             MediaSourceType.RADIO -> radioRepository.togglePlayPause(!_mediaState.value.radio.isPlaying)
@@ -616,10 +528,6 @@ class MediaSourceCoordinator(
     }
 
     fun stopCurrent() {
-        if (usbLocalPlaybackController?.state?.value?.ownsLogicSource == true) {
-            usbLocalPlaybackController.pause()
-            return
-        }
         when (_mediaState.value.activeSource) {
             MediaSourceType.USB_MUSIC -> usbMediaRepository.pause()
             MediaSourceType.RADIO -> radioRepository.togglePlayPause(false)
@@ -637,10 +545,6 @@ class MediaSourceCoordinator(
     }
 
     fun nextCurrent() {
-        if (usbLocalPlaybackController?.state?.value?.ownsLogicSource == true) {
-            usbLocalPlaybackController.next()
-            return
-        }
         when (_mediaState.value.activeSource) {
             MediaSourceType.USB_MUSIC -> usbMediaRepository.next()
             MediaSourceType.RADIO -> radioRepository.seekNext()
@@ -650,10 +554,6 @@ class MediaSourceCoordinator(
     }
 
     fun prevCurrent() {
-        if (usbLocalPlaybackController?.state?.value?.ownsLogicSource == true) {
-            usbLocalPlaybackController.previous()
-            return
-        }
         when (_mediaState.value.activeSource) {
             MediaSourceType.USB_MUSIC -> usbMediaRepository.prev()
             MediaSourceType.RADIO -> radioRepository.seekPrev()
@@ -739,18 +639,11 @@ class MediaSourceCoordinator(
     }
 
     fun stop() {
-        usbLocalPlaybackController?.stopForSourceSwitch()
         optimisticTimeoutJob?.cancel()
         resumeRecoveryJob?.cancel()
         usbMediaRepository.stop()
         bluetoothRepository.stop()
     }
 
-    private data class AudioSourceSnapshot(
-        val bluetooth: BluetoothRepository.BtState,
-        val radio: RadioState,
-        val optimisticSource: Pair<MediaSourceType, Long>?,
-        val localPlayback: UsbLocalPlaybackState
-    )
     private data class Quad(val a: String, val b: String, val c: String, val d: Boolean)
 }

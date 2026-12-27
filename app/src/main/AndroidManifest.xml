@@ -13,6 +13,7 @@
 
     <!-- Local USB/internal storage media & diagnostic/backup export (Android 7.1.2 / API 25-32) -->
     <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32" />
+    <uses-permission android:name="android.permission.READ_MEDIA_AUDIO" />
     <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="29" />
 
     <!-- Connectivity status & optional external OBD adapter (never opens /dev/goc_serial) -->
@@ -35,6 +36,7 @@
     <!-- Optional startup awareness; HOME category remains primary launcher mechanism -->
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
 
@@ -104,6 +106,11 @@
         <service
             android:name=".service.FloatingReturnService"
             android:exported="false" />
+
+        <service
+            android:name=".service.UsbPlaybackForegroundService"
+            android:exported="false"
+            android:foregroundServiceType="mediaPlayback" />
 
         <service
             android:name=".service.UsbEjectGuardService"

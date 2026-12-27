@@ -458,9 +458,21 @@ class UsbLocalPlaybackController(
         playQueue(snapshot.queue, nextIndex)
     }
 
+    /**
+     * Requires continuous, fresh agreement from Logic source focus and the OEM player for
+     * 1.2 seconds after source acquisition. A delayed factory focus-resume breaks the window.
+     */
     private suspend fun awaitOwnership(): Boolean {
-        repeat(12) {
-            if (confirmOwnership()) return true
+        val deadline = System.currentTimeMillis() + 3_500L
+        var stableSince = 0L
+        while (System.currentTimeMillis() < deadline) {
+            val now = System.currentTimeMillis()
+            if (confirmOwnership()) {
+                if (stableSince == 0L) stableSince = now
+                if (now - stableSince >= 1_200L) return true
+            } else {
+                stableSince = 0L
+            }
             delay(100L)
         }
         return false

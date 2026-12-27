@@ -28,6 +28,8 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 /**
  * Coordinates actual active audio source from Logic, MCU cross-check, USB, Bluetooth, and Radio
@@ -53,6 +55,7 @@ class MediaSourceCoordinator(
         usbLocalPlaybackController?.state ?: MutableStateFlow(UsbLocalPlaybackState())
     private val localLibraryState: StateFlow<UsbLocalLibraryState> =
         usbLocalLibraryRepository?.state ?: MutableStateFlow(UsbLocalLibraryState())
+    private val sourceTransitionMutex = Mutex()
 
     private val _optimisticSource = MutableStateFlow<Pair<MediaSourceType, Long>?>(null)
     private var optimisticTimeoutJob: Job? = null
@@ -506,8 +509,12 @@ class MediaSourceCoordinator(
         if (target == MediaSourceType.USB_MUSIC && local?.state?.value?.ownsLogicSource == true) return
         if (target != MediaSourceType.USB_MUSIC && local?.state?.value?.ownsLogicSource == true) {
             scope.launch(ioDispatcher) {
-                local.stopForSourceSwitchAndAwait()
-                selectSourceNow(target, triggerBtAcquire)
+                sourceTransitionMutex.withLock {
+                    if (local.state.value.ownsLogicSource) {
+                        local.stopForSourceSwitchAndAwait()
+                    }
+                    selectSourceNow(target, triggerBtAcquire)
+                }
             }
         } else {
             selectSourceNow(target, triggerBtAcquire)
@@ -686,9 +693,13 @@ class MediaSourceCoordinator(
         val local = usbLocalPlaybackController
         if (local?.state?.value?.ownsLogicSource == true) {
             scope.launch(ioDispatcher) {
-                local.stopForSourceSwitchAndAwait()
-                selectSourceNow(MediaSourceType.BLUETOOTH_MUSIC, triggerBtAcquire = false)
-                command()
+                sourceTransitionMutex.withLock {
+                    if (local.state.value.ownsLogicSource) {
+                        local.stopForSourceSwitchAndAwait()
+                    }
+                    selectSourceNow(MediaSourceType.BLUETOOTH_MUSIC, triggerBtAcquire = false)
+                    command()
+                }
             }
         } else {
             if (_mediaState.value.activeSource != MediaSourceType.BLUETOOTH_MUSIC) {

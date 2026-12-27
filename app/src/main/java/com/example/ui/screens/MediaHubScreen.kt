@@ -556,10 +556,7 @@ fun MediaHubScreen(
                         vehicleState = vehicleState,
                         lang = lang,
                         strings = strings,
-                        onOpenFactoryVideo = {
-                            onSelectSource(MediaSourceType.VIDEO)
-                            onOpenFactoryVideo()
-                        },
+                        onOpenFactoryVideo = onOpenFactoryVideo,
                         onOpenFactoryPicture = onOpenFactoryPicture
                     )
                 }

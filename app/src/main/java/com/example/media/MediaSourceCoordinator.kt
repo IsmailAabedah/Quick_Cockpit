@@ -28,6 +28,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
@@ -500,6 +501,29 @@ class MediaSourceCoordinator(
         if (forward) nextCurrent() else prevCurrent()
     }
 
+
+    /**
+     * Open an OEM media screen only after the local USB engine has stopped and relinquished
+     * audio focus. The factory screen is launched after the requested source transition.
+     */
+    fun runFactoryMediaAppAfterUsbHandoff(
+        targetSource: MediaSourceType,
+        launchFactoryApp: () -> Unit
+    ) {
+        scope.launch(ioDispatcher) {
+            sourceTransitionMutex.withLock {
+                val local = usbLocalPlaybackController
+                if (local?.state?.value?.ownsLogicSource == true) {
+                    local.stopForSourceSwitchAndAwait(releaseLogicSource = true)
+                }
+                selectSourceNow(targetSource, triggerBtAcquire = false)
+                delay(250L)
+                withContext(Dispatchers.Main.immediate) {
+                    launchFactoryApp()
+                }
+            }
+        }
+    }
 
     fun selectSource(
         target: MediaSourceType,

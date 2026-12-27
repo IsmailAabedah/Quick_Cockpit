@@ -1367,21 +1367,15 @@ class CockpitViewModel(application: Application) : AndroidViewModel(application)
     }
 
     fun openActiveFactoryMedia() {
-        val ok = when (mediaState.value.activeSource) {
-            MediaSourceType.RADIO -> app.appCatalogRepository.openFactoryRadio()
-            MediaSourceType.USB_MUSIC -> app.appCatalogRepository.openFactoryUsbMusic()
-            MediaSourceType.VIDEO -> app.appCatalogRepository.openFactoryVideo()
-            MediaSourceType.BLUETOOTH_MUSIC -> app.appCatalogRepository.openFactoryBtMusic()
-            MediaSourceType.AUX -> app.appCatalogRepository.openFactoryAux()
-            MediaSourceType.PHONE_LINK -> app.appCatalogRepository.launchEasyConnected(7)
-            MediaSourceType.BT_CALL -> app.appCatalogRepository.openFactoryBtDialer()
-            else -> {
-                navigateTo(CockpitRoute.MEDIA)
-                true
-            }
-        }
-        if (!ok) {
-            emitFeedback(LauncherFeedbackMessage.APP_LAUNCH_FAILED, LauncherFeedbackKind.ERROR)
+        when (mediaState.value.activeSource) {
+            MediaSourceType.RADIO -> openFactoryRadio()
+            MediaSourceType.USB_MUSIC -> openFactoryUsbMusic()
+            MediaSourceType.VIDEO -> openFactoryVideo()
+            MediaSourceType.BLUETOOTH_MUSIC -> openFactoryBtMusic()
+            MediaSourceType.AUX -> openFactoryAux()
+            MediaSourceType.PHONE_LINK -> launchOrToast { app.appCatalogRepository.launchEasyConnected(7) }
+            MediaSourceType.BT_CALL -> launchOrToast { app.appCatalogRepository.openFactoryBtDialer() }
+            else -> navigateTo(CockpitRoute.MEDIA)
         }
     }
 
@@ -1391,14 +1385,33 @@ class CockpitViewModel(application: Application) : AndroidViewModel(application)
         }
     }
 
-    fun openFactoryUsbMusic() = launchOrToast { app.appCatalogRepository.openFactoryUsbMusic() }
-    fun openFactoryRadio() = launchOrToast { app.appCatalogRepository.openFactoryRadio() }
+    private fun openFactoryMediaAfterUsbHandoff(
+        targetSource: MediaSourceType,
+        attempt: () -> Boolean
+    ) {
+        app.mediaCoordinator.runFactoryMediaAppAfterUsbHandoff(targetSource) {
+            launchOrToast(attempt)
+        }
+    }
+
+    fun openFactoryUsbMusic() = openFactoryMediaAfterUsbHandoff(MediaSourceType.USB_MUSIC) {
+        app.appCatalogRepository.openFactoryUsbMusic()
+    }
+    fun openFactoryRadio() = openFactoryMediaAfterUsbHandoff(MediaSourceType.RADIO) {
+        app.appCatalogRepository.openFactoryRadio()
+    }
     fun openFactoryBtDialer() = launchOrToast { app.appCatalogRepository.openFactoryBtDialer() }
-    fun openFactoryBtMusic() = launchOrToast { app.appCatalogRepository.openFactoryBtMusic() }
+    fun openFactoryBtMusic() = openFactoryMediaAfterUsbHandoff(MediaSourceType.BLUETOOTH_MUSIC) {
+        app.appCatalogRepository.openFactoryBtMusic()
+    }
     fun openFactoryBtSettings() = launchOrToast { app.appCatalogRepository.openFactoryBtSettings() }
-    fun openFactoryVideo() = launchOrToast { app.appCatalogRepository.openFactoryVideo() }
+    fun openFactoryVideo() = openFactoryMediaAfterUsbHandoff(MediaSourceType.VIDEO) {
+        app.appCatalogRepository.openFactoryVideo()
+    }
     fun openFactoryPicture() = launchOrToast { app.appCatalogRepository.openFactoryPicture() }
-    fun openFactoryAux() = launchOrToast { app.appCatalogRepository.openFactoryAux() }
+    fun openFactoryAux() = openFactoryMediaAfterUsbHandoff(MediaSourceType.AUX) {
+        app.appCatalogRepository.openFactoryAux()
+    }
     fun openFactoryCarSettings() = launchOrToast { app.appCatalogRepository.openFactoryCarSettings() }
     fun openFactorySoundSettings() = launchOrToast { app.appCatalogRepository.openFactorySoundSettings() }
     fun openFactoryEq() = launchOrToast { app.appCatalogRepository.openFactoryEqualizer() }

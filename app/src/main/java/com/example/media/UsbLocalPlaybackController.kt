@@ -435,9 +435,13 @@ class UsbLocalPlaybackController(
         scope.launch(ioDispatcher) { stopForSourceSwitchAndAwait() }
     }
 
-    suspend fun stopForSourceSwitchAndAwait() {
+    suspend fun stopForSourceSwitchAndAwait(releaseLogicSource: Boolean = false) {
         commandMutex.withLock {
-            stopPlayerLocked(clearState = true, stopForeground = true, releaseLogicSource = false)
+            stopPlayerLocked(
+                clearState = true,
+                stopForeground = true,
+                releaseLogicSource = releaseLogicSource
+            )
         }
     }
 

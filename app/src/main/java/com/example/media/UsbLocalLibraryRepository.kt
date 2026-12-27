@@ -8,6 +8,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -45,6 +47,8 @@ class UsbLocalLibraryRepository(
     @Volatile private var started = false
     private var mountScanJob: Job? = null
     private var metadataJob: Job? = null
+    private var refreshJob: Job? = null
+    private val scanMutex = Mutex()
 
     fun start() {
         if (started) return
@@ -74,12 +78,13 @@ class UsbLocalLibraryRepository(
 
     /** Re-scan after storage permission is granted or when the user explicitly refreshes USB. */
     fun refresh() {
-        scope.launch(ioDispatcher) {
+        refreshJob?.cancel()
+        refreshJob = scope.launch(ioDispatcher) {
             scanAndPublish(factoryUsbRepository.state.value.mountPaths.distinct())
         }
     }
 
-    private suspend fun scanAndPublish(roots: List<String>) {
+    private suspend fun scanAndPublish(roots: List<String>) = scanMutex.withLock {
         _state.value = UsbLocalLibraryState(
             isScanning = roots.isNotEmpty(),
             isReady = roots.isEmpty(),
@@ -95,10 +100,14 @@ class UsbLocalLibraryRepository(
             Result.failure(failure)
         }
         val latestMounts = factoryUsbRepository.state.value.mountPaths.distinct()
-        if (latestMounts != roots) return
+        if (latestMounts != roots) return@withLock
+        val enrichedTracks = mergeUsbLocalTrackMetadata(
+            result.getOrDefault(emptyList()),
+            factoryUsbRepository.state.value.tracks
+        )
 
         _state.value = UsbLocalLibraryState(
-            tracks = result.getOrDefault(emptyList()),
+            tracks = enrichedTracks,
             isScanning = false,
             isReady = true,
             scannedRoots = roots,
@@ -111,6 +120,8 @@ class UsbLocalLibraryRepository(
         mountScanJob = null
         metadataJob?.cancel()
         metadataJob = null
+        refreshJob?.cancel()
+        refreshJob = null
         started = false
         _state.value = UsbLocalLibraryState()
     }

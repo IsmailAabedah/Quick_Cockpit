@@ -29,6 +29,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -1165,6 +1166,17 @@ private fun UsbTab(
         mediaState.usbLocalLibraryReady &&
         (mediaState.usbLocalTracks.isNotEmpty() || mediaState.usbTracks.isEmpty())
     ) mediaState.usbLocalTracks else mediaState.usbTracks
+    var searchQuery by remember { mutableStateOf("") }
+    val filteredTracks = remember(browseTracks, searchQuery) {
+        val query = searchQuery.trim()
+        if (query.isEmpty()) browseTracks else browseTracks.filter { track ->
+            track.title.contains(query, ignoreCase = true) ||
+                track.name.contains(query, ignoreCase = true) ||
+                track.artist.contains(query, ignoreCase = true) ||
+                track.album.contains(query, ignoreCase = true) ||
+                track.path.contains(query, ignoreCase = true)
+        }
+    }
     val folderPaths = remember(browseTracks) {
         buildUsbFolderOptions(browseTracks)
     }
@@ -1186,8 +1198,8 @@ private fun UsbTab(
         onSetNavigationFolder(validFolderPath)
     }
 
-    val visibleTracks = remember(browseTracks, selectedFolderPath) {
-        filterUsbTracksByFolder(browseTracks, selectedFolderPath)
+    val visibleTracks = remember(filteredTracks, selectedFolderPath) {
+        filterUsbTracksByFolder(filteredTracks, selectedFolderPath)
     }
     val playerTitle = when (lang) {
         AppLanguage.AR -> "مشغّل USB"
@@ -1213,6 +1225,11 @@ private fun UsbTab(
         AppLanguage.AR -> "لم يتم اختيار ملف"
         AppLanguage.EN -> "No track selected"
         AppLanguage.FA -> "فایلی انتخاب نشده"
+    }
+    val searchHint = when (lang) {
+        AppLanguage.AR -> "ابحث بالاسم أو الفنان أو الألبوم..."
+        AppLanguage.EN -> "Search title, artist or album..."
+        AppLanguage.FA -> "جست‌وجوی نام، هنرمند یا آلبوم..."
     }
     val noMediaLabel = when {
         mediaState.usbLocalLibraryScanning -> when (lang) {
@@ -1266,12 +1283,12 @@ private fun UsbTab(
         mediaState.album.ifBlank { mediaState.usbMountPath }
     }
     val localActiveTrackIndex = mediaState.usbLocalTrackPath.takeIf { it.isNotBlank() }?.let { path ->
-        browseTracks.indexOfFirst { track ->
+        filteredTracks.indexOfFirst { track ->
             track.path.replace('\\\\', '/').trimEnd('/') == path.replace('\\\\', '/').trimEnd('/')
         }.takeIf { it >= 0 }
     }
     val activeTrackIndex = localActiveTrackIndex ?: when (val match = resolveUsbPlaybackTrackIndex(
-        browseTracks,
+        filteredTracks,
         UsbPlaybackMetadata(mediaState.title, mediaState.artist, mediaState.album)
     )) {
         is UsbTrackResolution.Match -> match.index
@@ -1312,7 +1329,7 @@ private fun UsbTab(
                                     maxLines = 1
                                 )
                                 Text(
-                                    text = visibleTracks.size.toString() + " / " + browseTracks.size,
+                                    text = visibleTracks.size.toString() + " / " + filteredTracks.size,
                                     style = MaterialTheme.typography.labelSmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     maxLines = 1
@@ -1322,6 +1339,44 @@ private fun UsbTab(
                                 label = if (mediaState.usbMounted) mountedLabel else noDriveLabel,
                                 color = if (mediaState.usbMounted) semantic.good else semantic.muted
                             )
+                        }
+
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(if (ultraCompact) 30.dp else 34.dp)
+                                .clip(CircleShape)
+                                .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.58f))
+                                .border(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f), CircleShape)
+                                .padding(horizontal = 9.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.Search,
+                                contentDescription = null,
+                                modifier = Modifier.size(15.dp),
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            Spacer(Modifier.width(7.dp))
+                            Box(modifier = Modifier.weight(1f)) {
+                                if (searchQuery.isBlank()) {
+                                    Text(
+                                        text = searchHint,
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        maxLines = 1
+                                    )
+                                }
+                                BasicTextField(
+                                    value = searchQuery,
+                                    onValueChange = { searchQuery = it },
+                                    modifier = Modifier.fillMaxWidth(),
+                                    singleLine = true,
+                                    textStyle = MaterialTheme.typography.bodySmall.copy(
+                                        color = MaterialTheme.colorScheme.onSurface
+                                    )
+                                )
+                            }
                         }
 
                         if (folderPaths.isNotEmpty()) {
@@ -1366,6 +1421,22 @@ private fun UsbTab(
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                                         style = MaterialTheme.typography.bodySmall
                                     )
+                                    if (searchQuery.isNotBlank() && filteredTracks.isEmpty()) {
+                                        Button(
+                                            onClick = { searchQuery = "" },
+                                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp)
+                                        ) {
+                                            Text(
+                                                text = when (lang) {
+                                                    AppLanguage.AR -> "مسح البحث"
+                                                    AppLanguage.EN -> "Clear search"
+                                                    AppLanguage.FA -> "پاک‌کردن جست‌وجو"
+                                                },
+                                                style = MaterialTheme.typography.labelSmall,
+                                                maxLines = 1
+                                            )
+                                        }
+                                    }
                                     if (
                                         mediaState.usbMounted &&
                                         mediaState.usbLocalLibraryReady &&

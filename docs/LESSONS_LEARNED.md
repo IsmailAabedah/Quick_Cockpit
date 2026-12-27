@@ -1026,3 +1026,8 @@ Compose text-field values and the `EditableText` semantics property expose the l
 - The numeric source 15 is not an ownership token. Roll back a failed source transition only when the local request was accepted and the known previous source was different; once playback was established, release only while source-scoped focus remains true.
 - Queue progression is explicit: Order stops at the last item, Repeat All wraps, Repeat One restarts the current item, and Shuffle never immediately chooses the current item. A completed item in Order mode must rewind before a later Play command.
 - Commit seek only when local ownership is revalidated; the visual scrub state must not mutate playback on every drag frame.
+
+
+- Logic source 15 may already be occupied by another third-party player. When the local controller is not already active, require a known previous source other than 15 before issuing the source-15 request; the source ID and hasFocusById(15) alone cannot distinguish our ownership from an existing third-party owner.
+- Pause competing Radio/BT/external audio after file and factory-pause preflight but before requesting source 15, not after focus acquisition; otherwise an old source may continue audibly during the ownership negotiation.
+- For Kotlin character comparisons of Windows-style path separators, the character literal must contain exactly one escaped backslash; extra escaping in the generated file is an illegal Kotlin escape and is caught by compileDebugKotlin.

@@ -53,6 +53,15 @@ class UsbLocalPlaybackPolicyTest {
     }
 
     @Test
+    fun source15CanOnlyBeClaimedFromAKnownDifferentSource() {
+        assertTrue(canClaimUsbLocalPlaybackSource(previousSourceId = 1, alreadyLocalOwner = false))
+        assertTrue(canClaimUsbLocalPlaybackSource(previousSourceId = 3, alreadyLocalOwner = false))
+        assertFalse(canClaimUsbLocalPlaybackSource(previousSourceId = 15, alreadyLocalOwner = false))
+        assertFalse(canClaimUsbLocalPlaybackSource(previousSourceId = null, alreadyLocalOwner = false))
+        assertTrue(canClaimUsbLocalPlaybackSource(previousSourceId = 15, alreadyLocalOwner = true))
+    }
+
+    @Test
     fun source15NeverLooksLikeAnIdleFactoryRecoveryTarget() {
         assertTrue(isLogicSourceEligibleForFactoryUsbRecovery(4096))
         assertTrue(isLogicSourceEligibleForFactoryUsbRecovery(-1))

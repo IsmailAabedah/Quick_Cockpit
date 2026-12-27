@@ -186,3 +186,7 @@ Record important rejected approaches or reversions when they explain a decision 
 - Reverse-camera state must be freshly queried from the Logic AIDL getter during USB local playback. Unknown, malformed or unavailable reverse state blocks local start or stops an active session; a stale cached false value is not proof of safe operation.
 - Never release Logic source 15 solely because the numeric source ID remains 15. For an established session, release only while hasFocusById(15) still confirms our source focus. For a failed initial reservation, roll back only a transition this handoff successfully requested from a different known prior source.
 - USB playback modes (Order, Repeat All, Repeat One and Shuffle) remain inside Quick Cockpit and never change the OEM player's queue. Seeking must revalidate ownership before applying the position.
+
+
+- Never adopt Logic source 15 when the local controller is not already the established owner. A known previous source other than 15 is required before requesting source 15; an unknown or already-15 source fails closed without taking it over.
+- Once the exact file has passed validation and the factory player is confirmed stopped, pause competing launcher Radio/BT/external audio before requesting Logic source 15. Do not wait until after source-15 focus is acquired while another launcher source may still be audible.

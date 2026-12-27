@@ -186,10 +186,16 @@ class UsbLocalPlaybackController(
                 // within an already verified session retain the same source reservation.
                 if (!wasLocalOwner) {
                     val previousSourceId = logicRepository.querySourceIdSync()
-                    if (previousSourceId == null) {
-                        abortLocalHandoff("logic_service_unavailable", releaseLogicSource = false)
+                    if (!canClaimUsbLocalPlaybackSource(previousSourceId, alreadyLocalOwner = false)) {
+                        publishError(
+                            if (previousSourceId == 15) "logic_source_15_already_owned"
+                            else "logic_service_unavailable"
+                        )
                         return@withLock
                     }
+                    // The chosen file and factory USB pause have both been verified. Only now
+                    // silence competing launcher audio, immediately before requesting source 15.
+                    beforeTakeover()
                     val reserved = logicRepository.setSourceIdSync(15)
                     if (!reserved) {
                         abortLocalHandoff("logic_ownership_not_confirmed", releaseLogicSource = false)
@@ -202,7 +208,6 @@ class UsbLocalPlaybackController(
                         abortLocalHandoff("logic_ownership_not_confirmed", releaseLogicSource = false)
                         return@withLock
                     }
-                    beforeTakeover()
                 }
 
                 if ((!audioFocusHeld && !requestAudioFocus()) || !confirmOwnership()) {

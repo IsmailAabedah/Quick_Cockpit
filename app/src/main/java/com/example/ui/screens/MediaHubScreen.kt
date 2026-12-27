@@ -1306,7 +1306,7 @@ private fun UsbTab(
     }
     val localActiveTrackIndex = mediaState.usbLocalTrackPath.takeIf { it.isNotBlank() }?.let { path ->
         filteredTracks.indexOfFirst { track ->
-            track.path.replace('\\\\', '/').trimEnd('/') == path.replace('\\\\', '/').trimEnd('/')
+            track.path.replace('\\', '/').trimEnd('/') == path.replace('\\', '/').trimEnd('/')
         }.takeIf { it >= 0 }
     }
     val activeTrackIndex = localActiveTrackIndex ?: when (val match = resolveUsbPlaybackTrackIndex(

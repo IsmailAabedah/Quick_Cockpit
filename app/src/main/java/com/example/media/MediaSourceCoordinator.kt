@@ -44,12 +44,15 @@ class MediaSourceCoordinator(
     private val scope: CoroutineScope,
     private val context: Context? = null,
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
-    private val usbLocalPlaybackController: UsbLocalPlaybackController? = null
+    private val usbLocalPlaybackController: UsbLocalPlaybackController? = null,
+    private val usbLocalLibraryRepository: UsbLocalLibraryRepository? = null
 ) {
     private val _mediaState = MutableStateFlow(MediaState())
     val mediaState: StateFlow<MediaState> = _mediaState.asStateFlow()
     private val localPlaybackState: StateFlow<UsbLocalPlaybackState> =
         usbLocalPlaybackController?.state ?: MutableStateFlow(UsbLocalPlaybackState())
+    private val localLibraryState: StateFlow<UsbLocalLibraryState> =
+        usbLocalLibraryRepository?.state ?: MutableStateFlow(UsbLocalLibraryState())
 
     private val _optimisticSource = MutableStateFlow<Pair<MediaSourceType, Long>?>(null)
     private var optimisticTimeoutJob: Job? = null
@@ -69,6 +72,7 @@ class MediaSourceCoordinator(
 
     fun start() {
         usbMediaRepository.start()
+        usbLocalLibraryRepository?.start()
         bluetoothRepository.start()
         radioRepository.start()
 
@@ -82,11 +86,12 @@ class MediaSourceCoordinator(
                     bluetoothRepository.state,
                     radioRepository.state,
                     _optimisticSource,
-                    localPlaybackState
-                ) { bt, rad, opt, local ->
-                    AudioSourceSnapshot(bt, rad, opt, local)
+                    localPlaybackState,
+                    localLibraryState
+                ) { bt, rad, opt, local, library ->
+                    AudioSourceSnapshot(bt, rad, opt, local, library)
                 }
-            ) { logic, mcuSrc, broker, usb, (bt, rad, opt, local) ->
+            ) { logic, mcuSrc, broker, usb, (bt, rad, opt, local, library) ->
                 if (lastObservedLogicSourceId != null && lastObservedLogicSourceId != logic.sourceId && opt != null) {
                     val observedSource = MediaSourceType.fromLogicId(logic.sourceId)
                     val changedToConcreteSource = observedSource != MediaSourceType.NONE &&
@@ -169,6 +174,9 @@ class MediaSourceCoordinator(
                     usbLocalDurationMs = local.durationMs,
                     usbLocalQueueCount = local.queue.size,
                     usbLocalPlaybackError = local.error.orEmpty(),
+                    usbLocalTracks = library.tracks,
+                    usbLocalLibraryReady = library.isReady,
+                    usbLocalLibraryScanning = library.isScanning,
                     btDeviceName = "",
                     btControlAvailable = bt.btControlAvailable,
                     btControlProbeComplete = bt.btControlProbeComplete,
@@ -746,6 +754,7 @@ class MediaSourceCoordinator(
         optimisticTimeoutJob?.cancel()
         resumeRecoveryJob?.cancel()
         usbMediaRepository.stop()
+        usbLocalLibraryRepository?.stop()
         bluetoothRepository.stop()
     }
 
@@ -753,7 +762,8 @@ class MediaSourceCoordinator(
         val bluetooth: BluetoothRepository.BtState,
         val radio: RadioState,
         val optimisticSource: Pair<MediaSourceType, Long>?,
-        val localPlayback: UsbLocalPlaybackState
+        val localPlayback: UsbLocalPlaybackState,
+        val localLibrary: UsbLocalLibraryState
     )
     private data class Quad(val a: String, val b: String, val c: String, val d: Boolean)
 }

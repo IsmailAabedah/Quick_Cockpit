@@ -132,7 +132,10 @@ data class MediaState(
     val usbLocalPositionMs: Long = 0L,
     val usbLocalDurationMs: Long = 0L,
     val usbLocalQueueCount: Int = 0,
-    val usbLocalPlaybackError: String = ""
+    val usbLocalPlaybackError: String = "",
+    val usbLocalTracks: List<UsbTrackItem> = emptyList(),
+    val usbLocalLibraryReady: Boolean = false,
+    val usbLocalLibraryScanning: Boolean = false
 )
 
 data class McuAudioSettings(

@@ -1155,9 +1155,9 @@ private fun UsbTab(
     val primary = MaterialTheme.colorScheme.primary
     val semantic = LocalCockpitSemanticColors.current
     val contentDirection = LocalLayoutDirection.current
-    val context = LocalContext.current
-    val folderPaths = remember(mediaState.usbTracks) {
-        buildUsbFolderOptions(mediaState.usbTracks)
+    val browseTracks = if (mediaState.usbLocalLibraryReady) mediaState.usbLocalTracks else mediaState.usbTracks
+    val folderPaths = remember(browseTracks) {
+        buildUsbFolderOptions(browseTracks)
     }
     var selectedFolderPath by remember { mutableStateOf<String?>(null) }
 
@@ -1171,14 +1171,14 @@ private fun UsbTab(
         onSetNavigationFolder(folderPath)
     }
 
-    LaunchedEffect(mediaState.usbTracks, selectedFolderPath) {
+    LaunchedEffect(browseTracks, selectedFolderPath) {
         val validFolderPath = selectedFolderPath?.takeIf { it in folderPaths }
         if (validFolderPath != selectedFolderPath) selectedFolderPath = validFolderPath
         onSetNavigationFolder(validFolderPath)
     }
 
-    val visibleTracks = remember(mediaState.usbTracks, selectedFolderPath) {
-        filterUsbTracksByFolder(mediaState.usbTracks, selectedFolderPath)
+    val visibleTracks = remember(browseTracks, selectedFolderPath) {
+        filterUsbTracksByFolder(browseTracks, selectedFolderPath)
     }
     val playerTitle = when (lang) {
         AppLanguage.AR -> "مشغّل USB"
@@ -1206,6 +1206,11 @@ private fun UsbTab(
         AppLanguage.FA -> "فایلی انتخاب نشده"
     }
     val noMediaLabel = when {
+        mediaState.usbLocalLibraryScanning -> when (lang) {
+            AppLanguage.AR -> "جارٍ فحص ملفات USB..."
+            AppLanguage.EN -> "Scanning USB files..."
+            AppLanguage.FA -> "در حال بررسی فایل‌های USB..."
+        }
         mediaState.usbMounted -> when (lang) {
             AppLanguage.AR -> "لا توجد ملفات صوتية على USB."
             AppLanguage.EN -> "No audio files found on USB."
@@ -1252,12 +1257,12 @@ private fun UsbTab(
         mediaState.album.ifBlank { mediaState.usbMountPath }
     }
     val localActiveTrackIndex = mediaState.usbLocalTrackPath.takeIf { it.isNotBlank() }?.let { path ->
-        mediaState.usbTracks.indexOfFirst { track ->
+        browseTracks.indexOfFirst { track ->
             track.path.replace('\\\\', '/').trimEnd('/') == path.replace('\\\\', '/').trimEnd('/')
         }.takeIf { it >= 0 }
     }
     val activeTrackIndex = localActiveTrackIndex ?: when (val match = resolveUsbPlaybackTrackIndex(
-        mediaState.usbTracks,
+        browseTracks,
         UsbPlaybackMetadata(mediaState.title, mediaState.artist, mediaState.album)
     )) {
         is UsbTrackResolution.Match -> match.index
@@ -1298,7 +1303,7 @@ private fun UsbTab(
                                     maxLines = 1
                                 )
                                 Text(
-                                    text = visibleTracks.size.toString() + " / " + mediaState.usbTracks.size,
+                                    text = visibleTracks.size.toString() + " / " + browseTracks.size,
                                     style = MaterialTheme.typography.labelSmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     maxLines = 1
@@ -1344,7 +1349,7 @@ private fun UsbTab(
                                 contentAlignment = Alignment.Center
                             ) {
                                 Text(
-                                    text = if (mediaState.usbTracks.isEmpty()) noMediaLabel else folderEmptyLabel,
+                                    text = if (browseTracks.isEmpty()) noMediaLabel else folderEmptyLabel,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     style = MaterialTheme.typography.bodySmall
                                 )

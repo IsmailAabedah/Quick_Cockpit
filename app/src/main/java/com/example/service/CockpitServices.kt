@@ -20,9 +20,11 @@ import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.LayerDrawable
 import android.hardware.usb.UsbManager
 import android.os.Build
+import android.os.Bundle
 import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
+import android.os.SystemClock
 import android.provider.Settings
 import android.service.notification.NotificationListenerService
 import android.view.Gravity
@@ -32,8 +34,10 @@ import android.view.View
 import android.view.ViewConfiguration
 import android.view.WindowManager
 import android.view.accessibility.AccessibilityEvent
+import android.view.accessibility.AccessibilityNodeInfo
 import android.widget.ImageView
 import android.widget.Toast
+import java.util.ArrayDeque
 import java.util.concurrent.CopyOnWriteArraySet
 import androidx.core.content.ContextCompat
 import com.example.MainActivity
@@ -60,7 +64,24 @@ class BootCompletedReceiver : BroadcastReceiver() {
 }
 
 class CockpitAccessibilityService : AccessibilityService() {
+    private data class PendingNavigationSearch(
+        val requestId: Long,
+        val packageName: String,
+        val query: String,
+        var searchTriggerClicked: Boolean = false
+    )
+
+    private data class NavigationAccessibilityNodeRef(
+        val node: AccessibilityNodeInfo,
+        val descriptor: NavigationAccessibilityNodeDescriptor
+    )
+
     private val floatingReturnWindowTracker = FloatingReturnExternalWindowTracker()
+    private val navigationSearchHandler = Handler(Looper.getMainLooper())
+    private var pendingNavigationSearch: PendingNavigationSearch? = null
+    private var navigationSearchTimeout: Runnable? = null
+    private var nextNavigationSearchRequestId = 1L
+    private var lastNavigationSearchAttemptAtMs = 0L
     private var lastLoggedWindowEvent: String? = null
 
     companion object {
@@ -70,6 +91,11 @@ class CockpitAccessibilityService : AccessibilityService() {
 
         private val _connectionState = MutableStateFlow(false)
         val connectionState = _connectionState.asStateFlow()
+
+        private const val NAVIGATION_SEARCH_TIMEOUT_MS = 9_000L
+        private const val NAVIGATION_SEARCH_RETRY_GAP_MS = 180L
+        private const val NAVIGATION_SEARCH_POST_OPEN_DELAY_MS = 260L
+        private const val MAX_NAVIGATION_ACCESSIBILITY_NODES = 240
 
         /**
          * Checks the persisted Android accessibility setting, not just the current binding.
@@ -104,6 +130,13 @@ class CockpitAccessibilityService : AccessibilityService() {
             instance?.floatingReturnWindowTracker?.reset()
         }
 
+        fun prepareNavigationSearch(packageName: String, query: String): Long? =
+            instance?.prepareNavigationSearchInternal(packageName, query)
+
+        fun cancelNavigationSearch(requestId: Long) {
+            instance?.cancelNavigationSearchInternal(requestId)
+        }
+
         private fun clearConnection(service: CockpitAccessibilityService) {
             if (instance === service) {
                 instance = null
@@ -118,14 +151,20 @@ class CockpitAccessibilityService : AccessibilityService() {
     }
 
     override fun onUnbind(intent: Intent?): Boolean {
+        finishPendingNavigationSearch(NavigationAccessibilitySearchFailure.SERVICE_INTERRUPTED)
         clearConnection(this)
         return super.onUnbind(intent)
     }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
-        if (event?.eventType != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) return
+        if (event == null) return
 
         val observedPackage = event.packageName?.toString()?.takeIf { it.isNotBlank() }
+        if (observedPackage != null && isNavigationSearchEvent(event.eventType)) {
+            processPendingNavigationSearch(observedPackage)
+        }
+        if (event.eventType != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) return
+
         val eventSignature = observedPackage?.let { "$it:${event.className}:${event.windowId}" }
         if (eventSignature != null && eventSignature != lastLoggedWindowEvent) {
             lastLoggedWindowEvent = eventSignature
@@ -185,9 +224,195 @@ class CockpitAccessibilityService : AccessibilityService() {
             )
         }
     }
-    override fun onInterrupt() {}
+
+    internal fun prepareNavigationSearchInternal(packageName: String, query: String): Long? {
+        if (Looper.myLooper() != Looper.getMainLooper()) return null
+        if (!isEnabled(applicationContext) ||
+            !NavigationAccessibilitySearchPolicy.supportsSearchPackage(packageName)
+        ) return null
+
+        val safeQuery = query.trim().take(160)
+        if (safeQuery.isBlank()) return null
+
+        finishPendingNavigationSearch(null)
+        val requestId = nextNavigationSearchRequestId++
+        lastNavigationSearchAttemptAtMs = 0L
+        pendingNavigationSearch = PendingNavigationSearch(
+            requestId = requestId,
+            packageName = packageName,
+            query = safeQuery
+        )
+        val timeout = Runnable {
+            if (pendingNavigationSearch?.requestId == requestId) {
+                // If the user left the selected provider before automation completed, do not
+                // surface a stale failure over the launcher. Report timeout only while its
+                // window is still present and available for search interaction.
+                val providerStillVisible = findNavigationSearchRoot(packageName) != null
+                finishPendingNavigationSearch(
+                    NavigationAccessibilitySearchFailure.TIMEOUT.takeIf { providerStillVisible }
+                )
+            }
+        }
+        navigationSearchTimeout = timeout
+        navigationSearchHandler.postDelayed(timeout, NAVIGATION_SEARCH_TIMEOUT_MS)
+        return requestId
+    }
+
+    internal fun cancelNavigationSearchInternal(requestId: Long) {
+        if (pendingNavigationSearch?.requestId == requestId) {
+            finishPendingNavigationSearch(null)
+        }
+    }
+
+    private fun finishPendingNavigationSearch(
+        failure: NavigationAccessibilitySearchFailure?
+    ) {
+        val pending = pendingNavigationSearch ?: return
+        navigationSearchTimeout?.let(navigationSearchHandler::removeCallbacks)
+        navigationSearchTimeout = null
+        pendingNavigationSearch = null
+        if (failure != null) {
+            (application as? QuickCockpitApplication)?.diagnostics?.log(
+                "NavigationSearchAccessibility",
+                "WARN",
+                "Search handoff failed: package=${pending.packageName}, reason=${failure.name}"
+            )
+            NavigationAccessibilitySearchEvents.publish(
+                NavigationAccessibilitySearchEvent(
+                    requestId = pending.requestId,
+                    packageName = pending.packageName,
+                    failure = failure
+                )
+            )
+        }
+    }
+
+    private fun isNavigationSearchEvent(eventType: Int): Boolean =
+        eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED ||
+            eventType == AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED ||
+            eventType == AccessibilityEvent.TYPE_VIEW_FOCUSED ||
+            eventType == AccessibilityEvent.TYPE_VIEW_CLICKED ||
+            eventType == AccessibilityEvent.TYPE_VIEW_TEXT_CHANGED
+
+    private fun processPendingNavigationSearch(observedPackage: String) {
+        val pending = pendingNavigationSearch ?: return
+        if (observedPackage != pending.packageName) return
+
+        val now = SystemClock.elapsedRealtime()
+        if (now - lastNavigationSearchAttemptAtMs < NAVIGATION_SEARCH_RETRY_GAP_MS) return
+        lastNavigationSearchAttemptAtMs = now
+
+        val root = findNavigationSearchRoot(pending.packageName) ?: return
+        val nodes = collectNavigationSearchNodes(root)
+        val descriptors = nodes.map { it.descriptor }
+        val inputIndex = NavigationAccessibilitySearchPolicy.findSearchInputIndex(descriptors)
+
+        if (inputIndex != null) {
+            val arguments = Bundle().apply {
+                putCharSequence(
+                    AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE,
+                    pending.query
+                )
+            }
+            val accepted = runCatching {
+                nodes[inputIndex].node.performAction(
+                    AccessibilityNodeInfo.ACTION_SET_TEXT,
+                    arguments
+                )
+            }.getOrDefault(false)
+            if (!accepted) {
+                finishPendingNavigationSearch(
+                    NavigationAccessibilitySearchFailure.TEXT_ENTRY_REJECTED
+                )
+                return
+            }
+
+            // Some provider versions search on text change; when a distinct, uniquely labelled
+            // Search button is exposed, activate it. Never click a guessed icon or screen position.
+            val submitIndex = NavigationAccessibilitySearchPolicy.findSearchTriggerIndex(
+                descriptors,
+                excludedIndex = inputIndex
+            )
+            if (submitIndex != null) {
+                runCatching { nodes[submitIndex].node.performAction(AccessibilityNodeInfo.ACTION_CLICK) }
+            }
+            finishPendingNavigationSearch(null)
+            return
+        }
+
+        if (!pending.searchTriggerClicked) {
+            val triggerIndex = NavigationAccessibilitySearchPolicy.findSearchTriggerIndex(descriptors)
+            if (triggerIndex != null) {
+                val clicked = runCatching {
+                    nodes[triggerIndex].node.performAction(AccessibilityNodeInfo.ACTION_CLICK)
+                }.getOrDefault(false)
+                if (clicked) {
+                    pending.searchTriggerClicked = true
+                    val requestId = pending.requestId
+                    navigationSearchHandler.postDelayed({
+                        if (pendingNavigationSearch?.requestId == requestId) {
+                            processPendingNavigationSearch(pending.packageName)
+                        }
+                    }, NAVIGATION_SEARCH_POST_OPEN_DELAY_MS)
+                }
+            }
+        }
+    }
+
+    private fun findNavigationSearchRoot(targetPackage: String): AccessibilityNodeInfo? {
+        val activeRoot = runCatching { rootInActiveWindow }.getOrNull()
+        if (activeRoot?.packageName?.toString() == targetPackage) return activeRoot
+
+        val visibleWindows = runCatching { windows }.getOrNull().orEmpty()
+        visibleWindows.forEach { window ->
+            val windowRoot = runCatching { window.root }.getOrNull()
+            if (windowRoot?.packageName?.toString() == targetPackage) return windowRoot
+        }
+        return null
+    }
+
+    private fun collectNavigationSearchNodes(
+        root: AccessibilityNodeInfo
+    ): List<NavigationAccessibilityNodeRef> {
+        val result = ArrayList<NavigationAccessibilityNodeRef>()
+        val stack = ArrayDeque<AccessibilityNodeInfo>()
+        stack.addLast(root)
+        while (stack.isNotEmpty() && result.size < MAX_NAVIGATION_ACCESSIBILITY_NODES) {
+            val node = stack.removeLast()
+            val hint = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                node.hintText?.toString()
+            } else {
+                null
+            }
+            result.add(
+                NavigationAccessibilityNodeRef(
+                    node = node,
+                    descriptor = NavigationAccessibilityNodeDescriptor(
+                        viewId = runCatching { node.viewIdResourceName }.getOrNull(),
+                        text = node.text?.toString(),
+                        contentDescription = node.contentDescription?.toString(),
+                        hint = hint,
+                        editable = node.isEditable,
+                        clickable = node.isClickable,
+                        visibleToUser = node.isVisibleToUser,
+                        enabled = node.isEnabled
+                    )
+                )
+            )
+            for (index in 0 until node.childCount) {
+                val child = runCatching { node.getChild(index) }.getOrNull() ?: continue
+                stack.addLast(child)
+            }
+        }
+        return result
+    }
+
+    override fun onInterrupt() {
+        finishPendingNavigationSearch(NavigationAccessibilitySearchFailure.SERVICE_INTERRUPTED)
+    }
 
     override fun onDestroy() {
+        finishPendingNavigationSearch(NavigationAccessibilitySearchFailure.SERVICE_INTERRUPTED)
         clearConnection(this)
         super.onDestroy()
     }

@@ -3,6 +3,7 @@ package com.example.data
 import android.content.Intent
 import android.net.Uri
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -14,8 +15,6 @@ import org.robolectric.annotation.Config
 class NavigationSearchIntentPolicyTest {
 
     private fun queryParameter(uri: Uri, name: String): String? {
-        // geo: is an opaque URI on Android. Uri.getQueryParameter() throws for it, so
-        // read and decode the query carried in schemeSpecificPart explicitly.
         val queryPart = uri.schemeSpecificPart.substringAfter("?", "")
         if (queryPart.isEmpty()) return null
         val entry = queryPart.split('&').firstOrNull { it.substringBefore('=') == name }
@@ -25,26 +24,25 @@ class NavigationSearchIntentPolicyTest {
     @Test
     fun googleMapsReceivesCoordinateBiasedCategoricalGeoSearch() {
         val plan = NavigationSearchIntentPolicy.createPlan(
-            query = "رستوران",
+            query = "پمپ بنزین",
             preferredPackage = AppCatalogRepository.PKG_GMAPS,
             latitude = 35.7001,
             longitude = 51.4001,
             maxQueryLength = 100
         )
 
-        assertEquals(NavigationSearchLaunchResult.SEARCH_UNSUPPORTED, plan.unresolvedResult)
-        assertEquals(1, plan.intents.size)
-        val intent = plan.intents.single()
+        assertEquals(NavigationSearchTransport.GEO_INTENT, plan.transport)
+        val intent = plan.intent ?: throw AssertionError("Expected Google geo intent")
         assertEquals(Intent.ACTION_VIEW, intent.action)
         assertTrue(intent.categories?.contains(Intent.CATEGORY_DEFAULT) == true)
         assertEquals(AppCatalogRepository.PKG_GMAPS, intent.getPackage())
         assertEquals("geo", intent.data?.scheme)
         assertEquals("35.7001,51.4001", intent.data?.schemeSpecificPart?.substringBefore("?"))
-        assertEquals("رستوران", intent.data?.let { queryParameter(it, "q") })
+        assertEquals("پمپ بنزین", intent.data?.let { queryParameter(it, "q") })
     }
 
     @Test
-    fun neshanGetsSearchQueryWithoutCoordinateMarker() {
+    fun neshanUsesItsOwnSearchUiInsteadOfAnUndocumentedGeoQuery() {
         val plan = NavigationSearchIntentPolicy.createPlan(
             query = "پمپ بنزین",
             preferredPackage = AppCatalogRepository.PKG_NESHAN,
@@ -53,126 +51,120 @@ class NavigationSearchIntentPolicyTest {
             maxQueryLength = 100
         )
 
+        assertEquals(NavigationSearchTransport.ACCESSIBILITY_UI, plan.transport)
+        assertEquals(AppCatalogRepository.PKG_NESHAN, plan.packageName)
+        assertEquals("پمپ بنزین", plan.query)
+        assertNull(plan.intent)
         assertEquals(NavigationSearchLaunchResult.SEARCH_UNSUPPORTED, plan.unresolvedResult)
-        assertEquals(1, plan.intents.size)
-        val intent = plan.intents.single()
-        assertEquals(Intent.ACTION_VIEW, intent.action)
-        assertTrue(intent.categories?.contains(Intent.CATEGORY_DEFAULT) == true)
-        assertEquals(AppCatalogRepository.PKG_NESHAN, intent.getPackage())
-        assertEquals("0,0", intent.data?.schemeSpecificPart?.substringBefore("?"))
-        assertEquals("پمپ بنزین نزدیک من", intent.data?.let { queryParameter(it, "q") })
     }
 
     @Test
-    fun baladReceivesPackageScopedStandardGeoSearchWithNoCoordinateAsDestination() {
+    fun baladMainLegacyAndOfflinePackagesUseTheGuardedInAppSearchBridge() {
+        listOf(
+            AppCatalogRepository.PKG_BALAD,
+            AppCatalogRepository.PKG_BALAD_LEGACY,
+            AppCatalogRepository.PKG_BALAD_OFFLINE
+        ).forEach { packageName ->
+            val plan = NavigationSearchIntentPolicy.createPlan(
+                query = "تعمیرگاه",
+                preferredPackage = packageName,
+                latitude = 35.7001,
+                longitude = 51.4001,
+                maxQueryLength = 100
+            )
+            assertEquals(NavigationSearchTransport.ACCESSIBILITY_UI, plan.transport)
+            assertEquals(packageName, plan.packageName)
+            assertEquals("تعمیرگاه", plan.query)
+            assertNull(plan.intent)
+        }
+    }
+
+    @Test
+    fun genericGeoProvidersReceiveOnlyTheSelectedPackageIntent() {
         val plan = NavigationSearchIntentPolicy.createPlan(
             query = "تعمیرگاه",
-            preferredPackage = AppCatalogRepository.PKG_BALAD,
-            latitude = 35.7001,
-            longitude = 51.4001,
-            maxQueryLength = 100
-        )
-
-        assertEquals(NavigationSearchLaunchResult.SEARCH_UNSUPPORTED, plan.unresolvedResult)
-        assertEquals(1, plan.intents.size)
-        val intent = plan.intents.single()
-        assertEquals(Intent.ACTION_VIEW, intent.action)
-        assertTrue(intent.categories?.contains(Intent.CATEGORY_DEFAULT) == true)
-        assertEquals(AppCatalogRepository.PKG_BALAD, intent.getPackage())
-        assertEquals("0,0", intent.data?.schemeSpecificPart?.substringBefore("?"))
-        assertEquals("تعمیرگاه نزدیک من", intent.data?.let { queryParameter(it, "q") })
-    }
-
-    @Test
-    fun unknownProviderRemainsPackageScopedAndNeverFallsThroughToAnotherMap() {
-        val plan = NavigationSearchIntentPolicy.createPlan(
-            query = "hospital",
             preferredPackage = "org.example.customnav",
             latitude = 35.7,
             longitude = 51.4
         )
 
-        assertEquals(1, plan.intents.size)
-        val intent = plan.intents.single()
+        assertEquals(NavigationSearchTransport.GEO_INTENT, plan.transport)
+        val intent = plan.intent ?: throw AssertionError("Expected geo intent")
+        assertEquals(Intent.ACTION_VIEW, intent.action)
+        assertTrue(intent.categories?.contains(Intent.CATEGORY_DEFAULT) == true)
         assertEquals("org.example.customnav", intent.getPackage())
         assertEquals("0,0", intent.data?.schemeSpecificPart?.substringBefore("?"))
-        assertEquals("hospital نزدیک من", intent.data?.let { queryParameter(it, "q") })
-        assertTrue(plan.intents.none { it.getPackage() == AppCatalogRepository.PKG_NESHAN })
+        assertEquals("تعمیرگاه نزدیک من", intent.data?.let { queryParameter(it, "q") })
     }
 
     @Test
-    fun emptyPreferredPackageUsesGenericAndroidGeoSearch() {
+    fun typedGenericSearchDoesNotAddNearbyQualifierWithoutGpsCoordinates() {
         val plan = NavigationSearchIntentPolicy.createPlan(
-            query = "pharmacy",
-            preferredPackage = "",
-            latitude = 35.7,
-            longitude = 51.4
+            query = "خیابان آزادی",
+            preferredPackage = "org.example.customnav",
+            latitude = null,
+            longitude = null
         )
 
-        assertEquals(1, plan.intents.size)
-        assertEquals(Intent.ACTION_VIEW, plan.intents.single().action)
-        assertEquals(null, plan.intents.single().getPackage())
-        assertEquals("0,0", plan.intents.single().data?.schemeSpecificPart?.substringBefore("?"))
-        assertEquals("pharmacy نزدیک من", plan.intents.single().data?.let { queryParameter(it, "q") })
+        val intent = plan.intent ?: throw AssertionError("Expected geo intent")
+        assertEquals("خیابان آزادی", intent.data?.let { queryParameter(it, "q") })
+        assertEquals("0,0", intent.data?.schemeSpecificPart?.substringBefore("?"))
     }
 
     @Test
-    fun invalidGpsCenterDoesNotCreateAnInvalidGoogleGeoUriAndBlankQueryIsRejected() {
-        val invalidGpsPlan = NavigationSearchIntentPolicy.createPlan(
+    fun invalidGoogleGpsUsesZeroCenterAndBlankQueriesAreRejected() {
+        val invalidGps = NavigationSearchIntentPolicy.createPlan(
             query = "food",
             preferredPackage = AppCatalogRepository.PKG_GMAPS,
             latitude = 95.0,
             longitude = 51.0
         )
-        assertEquals("0,0", invalidGpsPlan.intents.single().data?.schemeSpecificPart?.substringBefore("?"))
+        assertEquals("0,0", invalidGps.intent?.data?.schemeSpecificPart?.substringBefore("?"))
 
-        val blankPlan = NavigationSearchIntentPolicy.createPlan(
+        val blank = NavigationSearchIntentPolicy.createPlan(
             query = "   ",
             preferredPackage = AppCatalogRepository.PKG_GMAPS,
             latitude = null,
             longitude = null
         )
-        assertTrue(blankPlan.intents.isEmpty())
+        assertNull(blank.intent)
+        assertEquals(NavigationSearchLaunchResult.NO_HANDLER, blank.unresolvedResult)
     }
 
-
     @Test
-    fun typedDestinationQueryDoesNotAddNearbyQualifierWithoutGpsCenter() {
-        val plan = NavigationSearchIntentPolicy.createPlan(
-            query = "خیابان آزادی",
-            preferredPackage = AppCatalogRepository.PKG_NESHAN,
-            latitude = null,
-            longitude = null
+    fun selectorAndRepositoryShareTheSamePreferredProviderResolution() {
+        val available = listOf(
+            AppCatalogRepository.PKG_GMAPS,
+            AppCatalogRepository.PKG_NESHAN,
+            AppCatalogRepository.PKG_BALAD
         )
 
         assertEquals(
-            "خیابان آزادی",
-            plan.intents.single().data?.let { queryParameter(it, "q") }
+            AppCatalogRepository.PKG_BALAD,
+            NavigationProviderSelectionPolicy.resolvePackage(
+                available,
+                AppCatalogRepository.PKG_BALAD
+            )
         )
-        assertEquals("0,0", plan.intents.single().data?.schemeSpecificPart?.substringBefore("?"))
+        assertEquals(
+            AppCatalogRepository.PKG_NESHAN,
+            NavigationProviderSelectionPolicy.resolvePackage(available, "")
+        )
+        assertEquals(
+            AppCatalogRepository.PKG_GMAPS,
+            NavigationProviderSelectionPolicy.resolvePackage(
+                listOf(AppCatalogRepository.PKG_GMAPS),
+                ""
+            )
+        )
+        assertNull(NavigationProviderSelectionPolicy.resolvePackage(emptyList(), ""))
     }
 
     @Test
-    fun currentAndLegacyBaladPackagesAreRecognizedAsNavigationApps() {
-        assertTrue(AppCatalogRepository.NAV_CANDIDATE_PACKAGES.contains(AppCatalogRepository.PKG_BALAD))
-        assertTrue(AppCatalogRepository.NAV_CANDIDATE_PACKAGES.contains(AppCatalogRepository.PKG_BALAD_LEGACY))
-    }
-
-    @Test
-    fun otherInstalledAppsAreRecognizedWhenTheyAdvertiseGeoSearchSupport() {
-        assertTrue(
-            AppCatalogRepository.isNavigationPackage(
-                packageName = "org.example.custommaps",
-                label = "Custom",
-                geoSearchPackages = setOf("org.example.custommaps")
-            )
-        )
-        assertTrue(
-            !AppCatalogRepository.isNavigationPackage(
-                packageName = "org.example.other",
-                label = "Custom",
-                geoSearchPackages = emptySet()
-            )
-        )
+    fun knownRegionalProvidersUseAccessibilityInsteadOfInventedSearchParameters() {
+        assertTrue(NavigationSearchIntentPolicy.usesAccessibilitySearch(AppCatalogRepository.PKG_NESHAN))
+        assertTrue(NavigationSearchIntentPolicy.usesAccessibilitySearch(AppCatalogRepository.PKG_BALAD))
+        assertTrue(NavigationSearchIntentPolicy.usesAccessibilitySearch(AppCatalogRepository.PKG_BALAD_OFFLINE))
+        assertTrue(!NavigationSearchIntentPolicy.usesAccessibilitySearch(AppCatalogRepository.PKG_GMAPS))
     }
 }

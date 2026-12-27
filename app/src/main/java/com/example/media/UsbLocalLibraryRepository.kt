@@ -54,32 +54,7 @@ class UsbLocalLibraryRepository(
             factoryUsbRepository.state
                 .map { state -> state.mountPaths.distinct() }
                 .distinctUntilChanged()
-                .collectLatest { roots ->
-                    _state.value = UsbLocalLibraryState(
-                        isScanning = roots.isNotEmpty(),
-                        isReady = roots.isEmpty(),
-                        scannedRoots = roots
-                    )
-                    if (roots.isEmpty()) return@collectLatest
-
-                    val result = try {
-                        Result.success(scanUsbAudioFiles(roots, factoryUsbRepository.state.value.tracks))
-                    } catch (cancelled: CancellationException) {
-                        throw cancelled
-                    } catch (failure: Throwable) {
-                        Result.failure(failure)
-                    }
-                    val latestMounts = factoryUsbRepository.state.value.mountPaths.distinct()
-                    if (latestMounts != roots) return@collectLatest
-
-                    _state.value = UsbLocalLibraryState(
-                        tracks = result.getOrDefault(emptyList()),
-                        isScanning = false,
-                        isReady = true,
-                        scannedRoots = roots,
-                        scanError = result.exceptionOrNull()?.message
-                    )
-                }
+                .collectLatest { roots -> scanAndPublish(roots) }
         }
 
         metadataJob = scope.launch(ioDispatcher) {
@@ -95,6 +70,40 @@ class UsbLocalLibraryRepository(
                     }
                 }
         }
+    }
+
+    /** Re-scan after storage permission is granted or when the user explicitly refreshes USB. */
+    fun refresh() {
+        scope.launch(ioDispatcher) {
+            scanAndPublish(factoryUsbRepository.state.value.mountPaths.distinct())
+        }
+    }
+
+    private suspend fun scanAndPublish(roots: List<String>) {
+        _state.value = UsbLocalLibraryState(
+            isScanning = roots.isNotEmpty(),
+            isReady = roots.isEmpty(),
+            scannedRoots = roots
+        )
+        if (roots.isEmpty()) return
+
+        val result: Result<List<UsbTrackItem>> = try {
+            Result.success(scanUsbAudioFiles(roots, factoryUsbRepository.state.value.tracks))
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (failure: Throwable) {
+            Result.failure(failure)
+        }
+        val latestMounts = factoryUsbRepository.state.value.mountPaths.distinct()
+        if (latestMounts != roots) return
+
+        _state.value = UsbLocalLibraryState(
+            tracks = result.getOrDefault(emptyList()),
+            isScanning = false,
+            isReady = true,
+            scannedRoots = roots,
+            scanError = result.exceptionOrNull()?.message
+        )
     }
 
     fun stop() {

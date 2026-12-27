@@ -327,6 +327,10 @@ class MediaSourceCoordinator(
      * A USB row tap explicitly starts the local folder-scoped queue. Opening the page or tab
      * remains browse-only and never acquires factory or local playback ownership.
      */
+    fun refreshUsbLibrary() {
+        usbLocalLibraryRepository?.refresh()
+    }
+
     fun selectUsbTrack(track: UsbTrackItem, visibleQueue: List<UsbTrackItem>) {
         val localPlayer = usbLocalPlaybackController ?: run {
             selectUsbTrack(track)

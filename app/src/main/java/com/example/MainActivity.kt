@@ -249,6 +249,7 @@ fun CockpitRoot(viewModel: CockpitViewModel) {
     ) { granted ->
         hasUsbStoragePermission = granted
         if (granted) {
+            viewModel.refreshUsbLibrary()
             pendingUsbSelection?.let { (track, queue) -> viewModel.selectUsbTrack(track, queue) }
         }
         pendingUsbSelection = null

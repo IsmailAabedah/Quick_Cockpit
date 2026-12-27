@@ -173,6 +173,14 @@ class UsbLocalPlaybackController(
 
                 stopPlayerLocked(clearState = false, stopForeground = false, releaseLogicSource = false)
                 val current = canonicalQueue[selectedIndex]
+                _state.value = UsbLocalPlaybackState(
+                    ownsLogicSource = true,
+                    isPreparing = true,
+                    isPlaying = false,
+                    currentTrack = current,
+                    queue = canonicalQueue,
+                    currentIndex = selectedIndex
+                )
                 try {
                     UsbPlaybackForegroundService.start(appContext)
                     val opened = withContext(playerDispatcher) {
@@ -228,14 +236,6 @@ class UsbLocalPlaybackController(
                         mediaPlayer.prepareAsync()
                         mediaPlayer
                     }
-                    _state.value = UsbLocalPlaybackState(
-                        ownsLogicSource = true,
-                        isPreparing = true,
-                        isPlaying = false,
-                        currentTrack = current,
-                        queue = canonicalQueue,
-                        currentIndex = selectedIndex
-                    )
                     if (player !== opened) {
                         stopPlayerLocked(clearState = true, stopForeground = true, releaseLogicSource = true)
                         publishError("media_prepare_cancelled")
@@ -336,11 +336,16 @@ class UsbLocalPlaybackController(
         val source = logicRepository.querySourceIdSync()
         val focus = logicRepository.queryHasFocusByIdSync(15)
         val factoryStopped = factoryUsbRepository.isFactoryPlaybackStoppedForLocal()
-        return isUsbLocalPlaybackOwnershipConfirmed(
+        val usbState = factoryUsbRepository.state.value
+        val currentTrackPath = _state.value.currentTrack?.path
+        val currentFileStillOnMountedUsb = currentTrackPath == null ||
+            (isCanonicalUsbFileInsideMounts(currentTrackPath, usbState.mountPaths) &&
+                runCatching { File(currentTrackPath).isFile && File(currentTrackPath).canRead() }.getOrDefault(false))
+        return currentFileStillOnMountedUsb && isUsbLocalPlaybackOwnershipConfirmed(
             sourceId = source,
             hasSourceFocus = focus,
             factoryPlaybackStopped = factoryStopped,
-            factoryServiceBound = factoryUsbRepository.state.value.serviceBound
+            factoryServiceBound = usbState.serviceBound
         )
     }
 
@@ -417,7 +422,9 @@ class UsbLocalPlaybackController(
             val root = runCatching { File(rawRoot).canonicalFile }.getOrNull() ?: return@any false
             file.path.startsWith(root.path.trimEnd(File.separatorChar) + File.separator)
         }
-        return file.takeIf { contained }
+        return file.takeIf {
+            contained && isCanonicalUsbFileInsideMounts(file.path, mountPaths)
+        }
     }
 
     private suspend fun readPlayerIsPlaying(active: MediaPlayer): Boolean =

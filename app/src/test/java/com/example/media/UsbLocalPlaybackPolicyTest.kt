@@ -3,6 +3,7 @@ package com.example.media
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.io.File
 
 class UsbLocalPlaybackPolicyTest {
     @Test
@@ -16,4 +17,26 @@ class UsbLocalPlaybackPolicyTest {
         assertFalse(isUsbLocalPlaybackOwnershipConfirmed(15, true, null, true))
         assertFalse(isUsbLocalPlaybackOwnershipConfirmed(15, true, true, false))
     }
+    @Test
+    fun canonicalFileMustRemainInsideTheMountedUsbRoot() {
+        val root = createTempDir(prefix = "usb-root-")
+        try {
+            val inside = File(root, "music/song.mp3")
+            inside.parentFile?.mkdirs()
+            inside.writeBytes(byteArrayOf(1, 2, 3))
+            val outside = File(root.parentFile, "outside-usb-song.mp3")
+            outside.writeBytes(byteArrayOf(1, 2, 3))
+            try {
+                assertTrue(isCanonicalUsbFileInsideMounts(inside.absolutePath, listOf(root.absolutePath)))
+                assertFalse(isCanonicalUsbFileInsideMounts(outside.absolutePath, listOf(root.absolutePath)))
+                assertFalse(isCanonicalUsbFileInsideMounts(File(root, "../outside-usb-song.mp3").path, listOf(root.absolutePath)))
+            } finally {
+                outside.delete()
+            }
+        } finally {
+            root.deleteRecursively()
+        }
+    }
+
 }
+

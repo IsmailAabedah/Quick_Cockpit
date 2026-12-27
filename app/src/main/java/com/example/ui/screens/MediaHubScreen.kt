@@ -1566,7 +1566,15 @@ private fun UsbTab(
                                     )
                                 }
                                 Text(
-                                    text = if (mediaState.isPlaying) playingLabel else pausedLabel,
+                                    text = when {
+                                        mediaState.usbLocalPlaybackPreparing -> when (lang) {
+                                            AppLanguage.AR -> "جارٍ تجهيز الملف..."
+                                            AppLanguage.EN -> "Preparing track..."
+                                            AppLanguage.FA -> "در حال آماده‌سازی..."
+                                        }
+                                        mediaState.isPlaying -> playingLabel
+                                        else -> pausedLabel
+                                    },
                                     style = MaterialTheme.typography.labelSmall,
                                     fontWeight = FontWeight.SemiBold,
                                     color = if (mediaState.isPlaying) semantic.good else MaterialTheme.colorScheme.onSurfaceVariant,

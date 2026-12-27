@@ -1,4 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Quick Cockpit</string>
-    <string name="accessibility_service_description">اختصارات الرجوع والصفحة الرئيسية وتبديل التطبيقات داخل قمرة القيادة (اختياري)</string>
+    <string name="accessibility_service_description">Provides Back/Home shortcuts and, only after an explicit navigation search action, enters the requested query in the selected Neshan or Balad app. It reads the selected app's search controls for that operation and does not store their content.</string>
 </resources>

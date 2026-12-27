@@ -73,6 +73,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.data.NavigationProviderSelectionPolicy
 import com.example.model.AppInfo
 import com.example.model.ConnectivityState
 import com.example.model.LauncherSettings
@@ -136,9 +137,11 @@ fun NavigationScreen(
     }
 
     val preferredApp = remember(navApps, settings.preferredNavPackage) {
-        navApps.firstOrNull { it.packageName == settings.preferredNavPackage }
-            ?: navApps.firstOrNull { it.packageName == AppCatalogNeshanPackage }
-            ?: navApps.firstOrNull()
+        val selectedPackage = NavigationProviderSelectionPolicy.resolvePackage(
+            availablePackages = navApps.map { it.packageName },
+            preferredPackage = settings.preferredNavPackage
+        )
+        navApps.firstOrNull { it.packageName == selectedPackage }
     }
     val accuracyText = connectivity.gpsAccuracyM?.let {
         "${ui.locationAccuracy}: ±${NumeralFormatter.formatDigits(it.roundToInt().toString(), settings.numeralStyle)} ${ui.metersUnit}"

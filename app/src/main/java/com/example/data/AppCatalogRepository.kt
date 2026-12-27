@@ -14,6 +14,7 @@ import android.os.Build
 import android.provider.Settings
 import android.util.LruCache
 import androidx.core.content.FileProvider
+import com.example.service.CockpitAccessibilityService
 import com.example.model.AppCategory
 import com.example.model.AppInfo
 import com.example.vehicle.DiagnosticCenter
@@ -48,6 +49,7 @@ class AppCatalogRepository(
         const val PKG_NESHAN = "org.rajman.neshan.traffic.tehran.navigator"
         const val PKG_BALAD = "com.baladmaps"
         const val PKG_BALAD_LEGACY = "ir.balad"
+        const val PKG_BALAD_OFFLINE = "ir.balad.offlinemaps"
         const val PKG_POLNAV = "com.polstar.polnav6"
         const val PKG_GMAPS = "com.google.android.apps.maps"
         const val PKG_GMAPS_LITE = "com.google.android.apps.mapslite"
@@ -57,6 +59,7 @@ class AppCatalogRepository(
             PKG_NESHAN,
             PKG_BALAD,
             PKG_BALAD_LEGACY,
+            PKG_BALAD_OFFLINE,
             PKG_GMAPS,
             PKG_GMAPS_LITE,
             PKG_POLNAV,
@@ -351,6 +354,12 @@ class AppCatalogRepository(
         )
     }
 
+    internal fun resolvePreferredNavigationPackage(preferredPackage: String): String? =
+        NavigationProviderSelectionPolicy.resolvePackage(
+            availablePackages = _navApps.value.map { it.packageName },
+            preferredPackage = preferredPackage
+        )
+
     private fun launchProviderNavigationSearch(
         query: String,
         preferredPackage: String,
@@ -358,38 +367,116 @@ class AppCatalogRepository(
         longitude: Double?,
         maxQueryLength: Int
     ): NavigationSearchLaunchResult {
+        val selectedPackage = resolvePreferredNavigationPackage(preferredPackage)
+            ?: return NavigationSearchLaunchResult.NO_HANDLER
         val plan = NavigationSearchIntentPolicy.createPlan(
             query = query,
-            preferredPackage = preferredPackage,
+            preferredPackage = selectedPackage,
             latitude = latitude,
             longitude = longitude,
             maxQueryLength = maxQueryLength
         )
-        if (plan.intents.isEmpty()) return plan.unresolvedResult
+        if (plan.query.isBlank()) return NavigationSearchLaunchResult.NO_HANDLER
 
-        plan.intents.forEach { intent ->
-            try {
-                // Check the exact selected provider/action before handing off. A successful
-                // startActivity for an unrelated geo handler is not proof that it performed search.
-                if (intent.resolveActivity(context.packageManager) == null) return@forEach
-                context.startActivity(intent)
-                onExternalLaunch?.invoke()
-                return NavigationSearchLaunchResult.LAUNCHED
-            } catch (failure: Throwable) {
+        if (plan.transport == NavigationSearchTransport.ACCESSIBILITY_UI) {
+            if (!CockpitAccessibilityService.isEnabled(context) ||
+                CockpitAccessibilityService.instance == null
+            ) {
                 diagnostics?.log(
                     "AppCatalogRepository",
                     "WARN",
-                    "Navigation search handoff failed: package=${intent.getPackage() ?: "default"}, action=${intent.action}, error=${failure.javaClass.simpleName}"
+                    "Navigation search requires the connected Accessibility service: package=$selectedPackage"
                 )
+                return NavigationSearchLaunchResult.ACCESSIBILITY_REQUIRED
+            }
+
+            val launchIntent = createNavigationSearchAppLaunchIntent(
+                packageName = selectedPackage,
+                latitude = latitude,
+                longitude = longitude
+            ) ?: return NavigationSearchLaunchResult.NO_HANDLER
+            val requestId = CockpitAccessibilityService.prepareNavigationSearch(
+                packageName = selectedPackage,
+                query = plan.query
+            ) ?: return NavigationSearchLaunchResult.ACCESSIBILITY_REQUIRED
+
+            return try {
+                launchIntent.addFlags(
+                    Intent.FLAG_ACTIVITY_NEW_TASK or
+                        Intent.FLAG_ACTIVITY_REORDER_TO_FRONT or
+                        Intent.FLAG_ACTIVITY_SINGLE_TOP
+                )
+                context.startActivity(launchIntent)
+                onExternalLaunch?.invoke()
+                NavigationSearchLaunchResult.ACCESSIBILITY_STARTED
+            } catch (failure: Throwable) {
+                CockpitAccessibilityService.cancelNavigationSearch(requestId)
+                diagnostics?.log(
+                    "AppCatalogRepository",
+                    "WARN",
+                    "Navigation provider launch failed: package=$selectedPackage, error=${failure.javaClass.simpleName}"
+                )
+                NavigationSearchLaunchResult.LAUNCH_FAILED
             }
         }
 
-        diagnostics?.log(
-            "AppCatalogRepository",
-            "WARN",
-            "Selected navigation provider did not expose a supported search handoff: package=$preferredPackage"
-        )
-        return plan.unresolvedResult
+        val intent = plan.intent ?: return plan.unresolvedResult
+        if (intent.resolveActivity(context.packageManager) == null) {
+            diagnostics?.log(
+                "AppCatalogRepository",
+                "WARN",
+                "Selected navigation provider has no matching geo search handler: package=$selectedPackage"
+            )
+            return plan.unresolvedResult
+        }
+        return try {
+            context.startActivity(intent)
+            onExternalLaunch?.invoke()
+            NavigationSearchLaunchResult.LAUNCHED
+        } catch (failure: Throwable) {
+            diagnostics?.log(
+                "AppCatalogRepository",
+                "WARN",
+                "Navigation search handoff failed: package=$selectedPackage, error=${failure.javaClass.simpleName}"
+            )
+            NavigationSearchLaunchResult.LAUNCH_FAILED
+        }
+    }
+
+    private fun createNavigationSearchAppLaunchIntent(
+        packageName: String,
+        latitude: Double?,
+        longitude: Double?
+    ): Intent? {
+        val hasCoordinate = latitude != null && longitude != null &&
+            latitude.isFinite() && latitude in -90.0..90.0 &&
+            longitude.isFinite() && longitude in -180.0..180.0
+
+        val centeredUri = if (hasCoordinate) {
+            when (packageName) {
+                PKG_NESHAN -> Uri.parse(
+                    "https://nshn.ir/?lat=$latitude&lng=$longitude"
+                )
+                PKG_BALAD, PKG_BALAD_LEGACY, PKG_BALAD_OFFLINE -> Uri.parse(
+                    "https://balad.ir/location?latitude=$latitude&longitude=$longitude&zoom=16"
+                )
+                else -> null
+            }
+        } else {
+            null
+        }
+
+        if (centeredUri != null) {
+            val centeredIntent = Intent(Intent.ACTION_VIEW, centeredUri).apply {
+                setPackage(packageName)
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            if (centeredIntent.resolveActivity(context.packageManager) != null) {
+                return centeredIntent
+            }
+        }
+
+        return context.packageManager.getLaunchIntentForPackage(packageName)
     }
     fun launchNavigationCoordinates(
         latitude: Double,

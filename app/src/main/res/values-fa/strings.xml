@@ -1,4 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">کوئیک کاکپیت</string>
-    <string name="accessibility_service_description">میانبرهای اختیاری بازگشت، خانه و برنامه‌های اخیر در محیط کابین خودرو</string>
+    <string name="accessibility_service_description">میانبرهای بازگشت و خانه را فراهم می‌کند و فقط پس از درخواست صریح جست‌وجو، عبارت را در نشان یا بلد وارد می‌کند. عناصر جست‌وجوی برنامه انتخاب‌شده را فقط هنگام همان عملیات می‌خواند و محتوای آن را ذخیره نمی‌کند.</string>
 </resources>

@@ -35,6 +35,7 @@ import com.example.model.LauncherSettings
 import com.example.model.MediaSourceType
 import com.example.model.UsbTrackItem
 import com.example.service.CockpitAccessibilityService
+import com.example.service.NavigationAccessibilitySearchEvents
 import com.example.service.FloatingReturnController
 import com.example.service.FloatingReturnService
 import com.example.ui.feedback.LauncherFeedbackEvent
@@ -242,6 +243,21 @@ class CockpitViewModel(application: Application) : AndroidViewModel(application)
     }
 
     init {
+        viewModelScope.launch {
+            NavigationAccessibilitySearchEvents.events.collect { event ->
+                app.diagnostics.log(
+                    "NavigationSearch",
+                    "WARN",
+                    "Accessibility search could not be completed: package=${event.packageName}, reason=${event.failure.name}"
+                )
+                emitFeedback(
+                    LauncherFeedbackMessage.NAV_SEARCH_AUTOMATION_FAILED,
+                    LauncherFeedbackKind.ERROR,
+                    force = true
+                )
+            }
+        }
+
         viewModelScope.launch(Dispatchers.IO) {
             val curBrightness = app.connectivityRepository.readScreenBrightness()
             app.settingsRepository.saveInitialBrightness(curBrightness)
@@ -1221,11 +1237,16 @@ class CockpitViewModel(application: Application) : AndroidViewModel(application)
             )
         }
         when (result) {
-            NavigationSearchLaunchResult.LAUNCHED -> Unit
+            NavigationSearchLaunchResult.LAUNCHED,
+            NavigationSearchLaunchResult.ACCESSIBILITY_STARTED -> Unit
+            NavigationSearchLaunchResult.ACCESSIBILITY_REQUIRED ->
+                emitFeedback(LauncherFeedbackMessage.NAV_ACCESSIBILITY_REQUIRED, LauncherFeedbackKind.ERROR)
             NavigationSearchLaunchResult.NO_HANDLER ->
                 emitFeedback(LauncherFeedbackMessage.NO_NAV_APP, LauncherFeedbackKind.ERROR)
             NavigationSearchLaunchResult.SEARCH_UNSUPPORTED ->
                 emitFeedback(LauncherFeedbackMessage.NAV_SEARCH_UNSUPPORTED, LauncherFeedbackKind.ERROR)
+            NavigationSearchLaunchResult.LAUNCH_FAILED ->
+                emitFeedback(LauncherFeedbackMessage.APP_LAUNCH_FAILED, LauncherFeedbackKind.ERROR)
         }
     }
 

@@ -1096,7 +1096,7 @@ Compose text-field values and the `EditableText` semantics property expose the l
 - A Compose test that only verifies the active Bluetooth UI must seed the Logic source and wait for the rendered state. It must not call the real coordinator source-selection API and accidentally turn a presentation test into a second asynchronous hardware transition.
 - Keep the Compose clock frozen while the dashboard's infinite media-cover animation is composed; wait for the finite source transition independently from the UI's other assertions.
 
-- A Compose integration test that calls `CockpitViewModel.updateSettings()` must wait for the relevant `settings` StateFlow value as well as the unrelated UI/source state before asserting the saved preference. Compose idleness alone does not await a ViewModel coroutine running on IO/DataStore.
+- A Compose integration test that calls `CockpitViewModel.updateSettings()` must wait for the relevant `settings` StateFlow value as well as the unrelated UI/source state before asserting the saved preference. Compose idleness alone does not await a ViewModel coroutine running on IO/DataStore; `runOnUiThread` returns `Unit`, so use observable StateFlow readback rather than trying to capture its lambda's `Job`.
 
 
 ## 2026-12-28 — Keep factory USB confirmation and its tests on one monotonic timeline
@@ -1110,6 +1110,12 @@ Compose text-field values and the `EditableText` semantics property expose the l
 ## 2026-12-28 — Compose fixture state must be seeded on the consumer dispatcher
 
 - A repository StateFlow mutation made from the Robolectric test worker is not proof that a UI-scoped collector has consumed the new value. For application repositories using `Dispatchers.Main.immediate`, seed test-only Logic events on the Android main/UI thread, then wait until both the repository and the consuming ViewModel state reflect the fixture.
-- When a Compose test changes settings through a ViewModel method that returns a `Job`, await job completion as well as the StateFlow value. A rendered-node check must not be the only evidence that the backing settings and source snapshots have settled.
+- `AndroidComposeTestRule.runOnUiThread` is a synchronization helper that returns `Unit`; do not attempt to capture a `Job` from inside its lambda. After dispatching a ViewModel write, wait for the authoritative settings and media `StateFlow` values and the relevant rendered node. A Compose frame or helper return is not proof that DataStore publication has completed.
 - UI presentation tests must not invoke source-selection transitions merely to manufacture presentation state. Seed the source snapshot directly, disable hardware/A2DP dependencies, and preserve/restore both source and third-source state plus the fake Binder even if assertions or settings restoration fail.
 - On timeout, include the actual Logic source, third-source, ViewModel raw/active source, settings values, and route in the assertion so the next report identifies the unsatisfied condition instead of only returning a generic ComposeTimeoutException.
+
+
+## 2026-12-28 — Wait for observable Compose state, not a UI-dispatch helper return
+
+- `AndroidComposeTestRule.runOnUiThread` executes a block on the activity thread and returns `Unit`; the block's return value is not forwarded. Dispatch ViewModel mutations through it, then wait for the authoritative StateFlow values and semantics nodes that prove the requested settings/source reached the UI.
+- For layout updates, verify the selected `LauncherSettings.layout` plus the rendered card node. For restoration, verify the complete previous settings snapshot. Do not assert completion of a coroutine handle that the Compose helper does not return.

@@ -89,3 +89,8 @@ Run #1391 passed the USB clock fix, the awaited track-selection/pause regression
 - restore the previous settings, Logic source, third-source and Binder in nested `finally` blocks.
 
 No production source-routing or handoff behavior was relaxed. The source-transition test and both vehicle/USB tests passed in #1391; this follow-up is limited to deterministic Compose test setup and cleanup.
+
+
+## CI follow-up — run #1392 compile result — 2026-12-28
+
+The #1392 run stopped at `compileDebugUnitTestKotlin` before executing tests. The compiler correctly reported that `runOnUiThread` returns `Unit`, not the value returned inside its lambda; the fixture had incorrectly treated it as returning the ViewModel `Job`. Removed all captures and `isCompleted` checks from the affected settings/layout/restore blocks. The tests now synchronize on the observable settings StateFlow, source StateFlow and rendered semantics node, which are the actual externally visible contract being tested. No production code was changed for this compile-only correction.

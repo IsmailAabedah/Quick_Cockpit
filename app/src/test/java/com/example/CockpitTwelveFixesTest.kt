@@ -377,7 +377,7 @@ class CockpitTwelveFixesTest {
         val previousThirdSource = logic.state.value.thirdSourceId
         val previousSettings = vm.settings.value
         try {
-            val settingsJob = composeTestRule.runOnUiThread {
+            composeTestRule.runOnUiThread {
                 installFakeLogicSourceBinder(logic)
                 logic.handleEvent("onThirdSourceChanged", "4096", previousThirdSource.toString())
                 logic.handleEvent("onSourceChanged", "3", previousSource.toString())
@@ -386,8 +386,7 @@ class CockpitTwelveFixesTest {
             try {
                 composeTestRule.waitUntil(timeoutMillis = 5_000L) {
                     advanceComposeFrameAndIdleMainLooper()
-                    settingsJob.isCompleted &&
-                        vm.settings.value.language == AppLanguage.AR &&
+                         vm.settings.value.language == AppLanguage.AR &&
                         vm.settings.value.showMediaCard &&
                         logic.state.value.sourceId == 3 &&
                         logic.state.value.thirdSourceId == 4096 &&
@@ -406,11 +405,10 @@ class CockpitTwelveFixesTest {
             }
 
             DashboardLayoutType.entries.forEach { layout ->
-                val layoutJob = composeTestRule.runOnUiThread { vm.applyDashboardLayout(layout) }
+                composeTestRule.runOnUiThread { vm.applyDashboardLayout(layout) }
                 composeTestRule.waitUntil(timeoutMillis = 5_000L) {
                     advanceComposeFrameAndIdleMainLooper()
-                    layoutJob.isCompleted &&
-                        vm.settings.value.layout == layout &&
+                         vm.settings.value.layout == layout &&
                         composeTestRule.onAllNodesWithTag("media_card").fetchSemanticsNodes().isNotEmpty()
                 }
                 advanceComposeAnimationsAndWait()
@@ -432,12 +430,12 @@ class CockpitTwelveFixesTest {
             }
         } finally {
             try {
-                val restoreSettingsJob = composeTestRule.runOnUiThread {
+                composeTestRule.runOnUiThread {
                     vm.updateSettings { previousSettings }
                 }
                 composeTestRule.waitUntil(timeoutMillis = 5_000L) {
                     advanceComposeFrameAndIdleMainLooper()
-                    restoreSettingsJob.isCompleted && vm.settings.value == previousSettings
+                    vm.settings.value == previousSettings
                 }
             } finally {
                 composeTestRule.runOnUiThread {
@@ -466,7 +464,7 @@ class CockpitTwelveFixesTest {
         installFakeLogicSourceBinder(logic)
 
         try {
-            val settingsJob = composeTestRule.runOnUiThread {
+            composeTestRule.runOnUiThread {
                 logic.handleEvent("onThirdSourceChanged", "4096", previousThirdSource.toString())
                 logic.handleEvent("onSourceChanged", "3", previousSource.toString())
                 vm.updateSettings { LauncherSettings().copy(language = AppLanguage.AR, showWeatherCard = true) }
@@ -481,8 +479,7 @@ class CockpitTwelveFixesTest {
             try {
                 composeTestRule.waitUntil(timeoutMillis = 5_000L) {
                     advanceComposeFrameAndIdleMainLooper()
-                    settingsJob.isCompleted &&
-                        logic.state.value.sourceId == 3 &&
+                         logic.state.value.sourceId == 3 &&
                         logic.state.value.thirdSourceId == 4096 &&
                         vm.mediaState.value.rawLogicSourceId == 3 &&
                         vm.mediaState.value.activeSource == MediaSourceType.BLUETOOTH_MUSIC &&

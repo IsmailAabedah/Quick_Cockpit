@@ -2033,6 +2033,21 @@ private fun UsbTab(
                                         AppLanguage.EN -> "Android could not decode or start this audio file."
                                         AppLanguage.FA -> "اندروید نتوانست این فایل صوتی را رمزگشایی یا اجرا کند."
                                     }
+                                    "media_pause_failed" -> when (lang) {
+                                        AppLanguage.AR -> "تعذّر إيقاف مشغّل USB المحلي؛ أُغلقت الجلسة لمنع تداخل الصوت."
+                                        AppLanguage.EN -> "The local USB player could not pause; its session was closed to prevent overlapping audio."
+                                        AppLanguage.FA -> "توقف پخش‌کننده محلی USB ناموفق بود؛ برای جلوگیری از هم‌پوشانی صدا، نشست بسته شد."
+                                    }
+                                    "media_prepare_cancelled" -> when (lang) {
+                                        AppLanguage.AR -> "تغيّر طلب التشغيل قبل اكتمال تهيئة الأغنية؛ أُلغي الطلب."
+                                        AppLanguage.EN -> "The playback request changed before track preparation finished; the request was cancelled."
+                                        AppLanguage.FA -> "درخواست پخش پیش از آماده‌شدن آهنگ تغییر کرد؛ درخواست لغو شد."
+                                    }
+                                    "media_restart_failed" -> when (lang) {
+                                        AppLanguage.AR -> "تعذّر استئناف الأغنية بعد انتهائها؛ أوقفنا المشغّل المحلي."
+                                        AppLanguage.EN -> "The track could not restart after completion; the local player was stopped."
+                                        AppLanguage.FA -> "شروع دوباره آهنگ پس از پایان ناموفق بود؛ پخش‌کننده محلی متوقف شد."
+                                    }
                                     else -> when (lang) {
                                         AppLanguage.AR -> "تعذّر بدء التشغيل الآمن؛ لم نشغّل مشغّل المصنع."
                                         AppLanguage.EN -> "Safe playback could not start; the factory player was not started."

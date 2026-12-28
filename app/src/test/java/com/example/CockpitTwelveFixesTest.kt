@@ -23,7 +23,6 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.unit.dp
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
-import androidx.lifecycle.ViewModelProvider
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import com.example.alerts.ArabicAudioClip
@@ -368,7 +367,7 @@ class CockpitTwelveFixesTest {
     @Test
     fun mediaCardNeverClipsAndKeepsLtrTransportOrderAcrossAllSixLayoutsInRtl() {
         pauseComposeClockForContinuousAnimations()
-        val vm = ViewModelProvider(composeTestRule.activity)[CockpitViewModel::class.java]
+        val vm = activeActivityViewModel()
         val app = composeTestRule.activity.application as QuickCockpitApplication
         val logic = app.logicRepository
         val binderField = logic.javaClass.getDeclaredField("logicBinder").apply { isAccessible = true }
@@ -451,7 +450,7 @@ class CockpitTwelveFixesTest {
     @Test
     fun mediaHubRestoresActiveBtTabAndTopBarRemainsCompactAndOrdered() {
         pauseComposeClockForContinuousAnimations()
-        val vm = ViewModelProvider(composeTestRule.activity)[CockpitViewModel::class.java]
+        val vm = activeActivityViewModel()
 
         // This is a MediaHub/UI test, not a hardware A2DP integration test. Install the
         // test Binder, force a real neutral -> Bluetooth Logic edge, and wait for the app's
@@ -638,7 +637,7 @@ class CockpitTwelveFixesTest {
         scope.cancel()
 
         pauseComposeClockForContinuousAnimations()
-        val vm = ViewModelProvider(composeTestRule.activity)[CockpitViewModel::class.java]
+        val vm = activeActivityViewModel()
         try {
             composeTestRule.onNodeWithTag("nav_settings").performClick()
             advanceComposeAnimationsAndWait()
@@ -818,12 +817,40 @@ class CockpitTwelveFixesTest {
      * new Bluetooth edge. Reassigning source 3 when Logic already contains 3 is a no-op for
      * StateFlow, so it cannot wake a stale MediaSourceCoordinator snapshot.
      */
+    /**
+     * Use the exact ViewModel held by MainActivity. Constructing a separate provider in a
+     * Robolectric Compose test can resolve a different AndroidViewModel/Application instance,
+     * making the test observe a stale app-scoped StateFlow instead of the one rendered by UI.
+     */
+    private fun activeActivityViewModel(): CockpitViewModel {
+        val activity = composeTestRule.activity
+        val getter = MainActivity::class.java.declaredMethods.firstOrNull {
+            it.name == "getViewModel" && it.parameterCount == 0
+        }
+        if (getter != null) {
+            getter.isAccessible = true
+            return getter.invoke(activity) as CockpitViewModel
+        }
+
+        val delegateField = MainActivity::class.java.getDeclaredField("viewModel\$delegate").apply {
+            isAccessible = true
+        }
+        val delegate = delegateField.get(activity) as Lazy<*>
+        return delegate.value as CockpitViewModel
+    }
+
     private fun seedBluetoothPresentationState(
         logic: LogicRepository,
         vm: CockpitViewModel
     ) {
         val app = composeTestRule.activity.application as QuickCockpitApplication
         val coordinator = app.mediaCoordinator
+        check(vm === activeActivityViewModel()) {
+            "The fixture must use the ViewModel currently rendered by MainActivity"
+        }
+        check(vm.mediaState === coordinator.mediaState) {
+            "ViewModel.mediaState is not the application MediaSourceCoordinator state"
+        }
         check(coordinator.usesLogicRepository(logic)) {
             "MediaSourceCoordinator is bound to a different LogicRepository"
         }

@@ -94,3 +94,15 @@ No production source-routing or handoff behavior was relaxed. The source-transit
 ## CI follow-up — run #1392 compile result — 2026-12-28
 
 The #1392 run stopped at `compileDebugUnitTestKotlin` before executing tests. The compiler correctly reported that `runOnUiThread` returns `Unit`, not the value returned inside its lambda; the fixture had incorrectly treated it as returning the ViewModel `Job`. Removed all captures and `isCompleted` checks from the affected settings/layout/restore blocks. The tests now synchronize on the observable settings StateFlow, source StateFlow and rendered semantics node, which are the actual externally visible contract being tested. No production code was changed for this compile-only correction.
+
+
+## Confirmed root cause of the remaining Compose failures — run #1391 — 2026-12-28
+
+The uploaded JUnit XML fixes the failure scope precisely: the full suite completed 669 tests and only `mediaHubRestoresActiveBtTabAndTopBarRemainsCompactAndOrdered` and `mediaCardNeverClipsAndKeepsLtrTransportOrderAcrossAllSixLayoutsInRtl` failed. The Radio→USB→Bluetooth coordinator transition and USB repository regression passed.
+
+The actual defect was test-state leakage plus StateFlow equality semantics, not an unconsumed A2DP handshake:
+- JUnit ran `bluetoothSerialTestSectionIsRemovedFromSettings` before the two presentation tests. That static Settings test unnecessarily assigned the application-wide Logic source to 3 and did not restore it.
+- Both later Compose fixtures read the already-3 value into `previousSource`, then assigned 3 again. `MutableStateFlow` suppresses equal-value assignments, so this did not create a new source event and could not force `MediaSourceCoordinator` to republish a stale `MediaState`.
+- Earlier changes moved the write to the UI thread and altered the coordinator call, but still did not ensure the source value actually changed. That is why the two presentation tests kept failing.
+
+Corrective change: remove the unrelated Logic mutation from the Settings-only test. The MediaCard and MediaHub tests now use one shared helper that installs the fake Binder on the UI thread, transitions to a neutral source distinct from the current source, waits until the ViewModel's raw Logic and third-source values prove the coordinator consumed that edge, transitions to source 3, and waits for the final Bluetooth MediaState before checking presentation. Diagnostics report both repository and ViewModel values at either boundary. No production StateFlow semantics, source routing, A2DP handling, USB handoff policy or CAN mapping was weakened or altered.

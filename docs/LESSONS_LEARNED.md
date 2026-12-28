@@ -1109,7 +1109,7 @@ Compose text-field values and the `EditableText` semantics property expose the l
 
 ## 2026-12-28 — Compose fixture state must be seeded on the consumer dispatcher
 
-- A repository StateFlow mutation made from the Robolectric test worker is not proof that a UI-scoped collector has consumed the new value. For application repositories using `Dispatchers.Main.immediate`, seed test-only Logic events on the Android main/UI thread, then wait until both the repository and the consuming ViewModel state reflect the fixture.
+- A repository StateFlow mutation made from the Robolectric test worker is not proof that a UI-scoped collector has consumed the new value. For application repositories using `Dispatchers.Main.immediate`, seed test-only Logic events on the Android main/UI thread, force a value change rather than reassigning the current source, then wait until both the repository and consuming ViewModel reflect the intermediate and final states.
 - `AndroidComposeTestRule.runOnUiThread` is a synchronization helper that returns `Unit`; do not attempt to capture a `Job` from inside its lambda. After dispatching a ViewModel write, wait for the authoritative settings and media `StateFlow` values and the relevant rendered node. A Compose frame or helper return is not proof that DataStore publication has completed.
 - UI presentation tests must not invoke source-selection transitions merely to manufacture presentation state. Seed the source snapshot directly, disable hardware/A2DP dependencies, and preserve/restore both source and third-source state plus the fake Binder even if assertions or settings restoration fail.
 - On timeout, include the actual Logic source, third-source, ViewModel raw/active source, settings values, and route in the assertion so the next report identifies the unsatisfied condition instead of only returning a generic ComposeTimeoutException.
@@ -1119,3 +1119,11 @@ Compose text-field values and the `EditableText` semantics property expose the l
 
 - `AndroidComposeTestRule.runOnUiThread` executes a block on the activity thread and returns `Unit`; the block's return value is not forwarded. Dispatch ViewModel mutations through it, then wait for the authoritative StateFlow values and semantics nodes that prove the requested settings/source reached the UI.
 - For layout updates, verify the selected `LauncherSettings.layout` plus the rendered card node. For restoration, verify the complete previous settings snapshot. Do not assert completion of a coroutine handle that the Compose helper does not return.
+
+
+## 2026-12-28 — Do not re-emit an unchanged Logic source in Compose tests
+
+- `MutableStateFlow` suppresses equal values. A fixture that writes source 3 while the shared application Logic state is already 3 has not created an event and must not expect `MediaSourceCoordinator` to republish a stale media snapshot.
+- Never mutate the application-wide Logic source in a UI test unless the test owns and restores that state. Static Settings-page tests must not change media source as an unrelated precondition.
+- For source-presentation tests, install the fake Binder on the main thread, move to a neutral Logic source that differs from the current value, wait until `MediaState.rawLogicSourceId` and the third-source snapshot confirm that edge, then move to Bluetooth source 3 and wait for `MediaState.activeSource`. This tests the real StateFlow/Coordinator/ViewModel pipeline without a hardware A2DP operation.
+- Each intermediate source transition must be observed before issuing the next one. Sending neutral and target values back-to-back can be conflated by StateFlow and does not prove that the consumer saw the neutral edge.

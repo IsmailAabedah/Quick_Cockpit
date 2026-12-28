@@ -377,16 +377,17 @@ class CockpitTwelveFixesTest {
         val previousThirdSource = logic.state.value.thirdSourceId
         val previousSettings = vm.settings.value
         try {
+            // This source may already be 3 because another UI test touched the shared application.
+            // Force and await a real neutral -> Bluetooth edge; StateFlow correctly suppresses
+            // equal-value writes, so assigning 3 again is not a synchronization operation.
+            seedBluetoothPresentationState(logic, vm)
             composeTestRule.runOnUiThread {
-                installFakeLogicSourceBinder(logic)
-                logic.handleEvent("onThirdSourceChanged", "4096", previousThirdSource.toString())
-                logic.handleEvent("onSourceChanged", "3", previousSource.toString())
                 vm.updateSettings { it.copy(language = AppLanguage.AR, showMediaCard = true) }
             }
             try {
                 composeTestRule.waitUntil(timeoutMillis = 5_000L) {
                     advanceComposeFrameAndIdleMainLooper()
-                         vm.settings.value.language == AppLanguage.AR &&
+                    vm.settings.value.language == AppLanguage.AR &&
                         vm.settings.value.showMediaCard &&
                         logic.state.value.sourceId == 3 &&
                         logic.state.value.thirdSourceId == 4096 &&
@@ -452,21 +453,19 @@ class CockpitTwelveFixesTest {
         pauseComposeClockForContinuousAnimations()
         val vm = ViewModelProvider(composeTestRule.activity)[CockpitViewModel::class.java]
 
-        // This is a MediaHub/UI test, not a hardware A2DP integration test. Give Logic a
-        // deterministic source-3 readback so the real coordinator can take its already-acquired
-        // path instead of waiting for the OEM Bluetooth app's broadcast in Robolectric.
+        // This is a MediaHub/UI test, not a hardware A2DP integration test. Install the
+        // test Binder, force a real neutral -> Bluetooth Logic edge, and wait for the app's
+        // MediaState collector to consume both snapshots before checking the presentation.
         val app = composeTestRule.activity.application as QuickCockpitApplication
         val logic = app.logicRepository
         val binderField = logic.javaClass.getDeclaredField("logicBinder").apply { isAccessible = true }
         val previousBinder = binderField.get(logic)
         val previousSource = logic.state.value.sourceId
         val previousThirdSource = logic.state.value.thirdSourceId
-        installFakeLogicSourceBinder(logic)
 
         try {
+            seedBluetoothPresentationState(logic, vm)
             composeTestRule.runOnUiThread {
-                logic.handleEvent("onThirdSourceChanged", "4096", previousThirdSource.toString())
-                logic.handleEvent("onSourceChanged", "3", previousSource.toString())
                 vm.updateSettings { LauncherSettings().copy(language = AppLanguage.AR, showWeatherCard = true) }
             }
 
@@ -801,10 +800,8 @@ class CockpitTwelveFixesTest {
     @Test
     fun bluetoothSerialTestSectionIsRemovedFromSettings() {
         pauseComposeClockForContinuousAnimations()
-        val app = composeTestRule.activity.application as QuickCockpitApplication
-        app.logicRepository.handleEvent("onSourceChanged", "3", "0")
-        idleMainLooperBriefly()
-
+        // This is a static Settings-page regression; it does not need to mutate the
+        // application-wide active media source as a test precondition.
         composeTestRule.onNodeWithTag("nav_settings").performClick()
         advanceComposeAnimationsAndWait()
         composeTestRule.onNodeWithTag("settings_cat_1").performClick()
@@ -814,6 +811,81 @@ class CockpitTwelveFixesTest {
             .assertDoesNotExist()
         composeTestRule.onNodeWithTag("bt_serial_test_toggle_play_pause")
             .assertDoesNotExist()
+    }
+
+    /**
+     * Installs a deterministic Logic Binder and proves the real source pipeline consumes a
+     * new Bluetooth edge. Reassigning source 3 when Logic already contains 3 is a no-op for
+     * StateFlow, so it cannot wake a stale MediaSourceCoordinator snapshot.
+     */
+    private fun seedBluetoothPresentationState(
+        logic: LogicRepository,
+        vm: CockpitViewModel
+    ) {
+        var neutralSourceId = MediaSourceType.NONE.logicSourceId
+        composeTestRule.runOnUiThread {
+            installFakeLogicSourceBinder(logic)
+            val currentSourceId = logic.state.value.sourceId
+            neutralSourceId = if (currentSourceId == MediaSourceType.NONE.logicSourceId) {
+                MediaSourceType.UNKNOWN.logicSourceId
+            } else {
+                MediaSourceType.NONE.logicSourceId
+            }
+            logic.handleEvent(
+                "onThirdSourceChanged",
+                MediaSourceType.NONE.logicSourceId.toString(),
+                logic.state.value.thirdSourceId.toString()
+            )
+            logic.handleEvent(
+                "onSourceChanged",
+                neutralSourceId.toString(),
+                currentSourceId.toString()
+            )
+        }
+
+        try {
+            composeTestRule.waitUntil(timeoutMillis = 5_000L) {
+                advanceComposeFrameAndIdleMainLooper()
+                vm.mediaState.value.rawLogicSourceId == neutralSourceId &&
+                    vm.mediaState.value.rawThirdSourceId == MediaSourceType.NONE.logicSourceId
+            }
+        } catch (failure: Throwable) {
+            throw AssertionError(
+                "MediaSourceCoordinator did not consume neutral Logic edge: " +
+                    "logicSource=${logic.state.value.sourceId}, " +
+                    "rawSource=${vm.mediaState.value.rawLogicSourceId}, " +
+                    "logicThird=${logic.state.value.thirdSourceId}, " +
+                    "rawThird=${vm.mediaState.value.rawThirdSourceId}",
+                failure
+            )
+        }
+
+        composeTestRule.runOnUiThread {
+            logic.handleEvent(
+                "onSourceChanged",
+                MediaSourceType.BLUETOOTH_MUSIC.logicSourceId.toString(),
+                neutralSourceId.toString()
+            )
+        }
+        try {
+            composeTestRule.waitUntil(timeoutMillis = 5_000L) {
+                advanceComposeFrameAndIdleMainLooper()
+                logic.state.value.sourceId == MediaSourceType.BLUETOOTH_MUSIC.logicSourceId &&
+                    vm.mediaState.value.rawLogicSourceId == MediaSourceType.BLUETOOTH_MUSIC.logicSourceId &&
+                    vm.mediaState.value.rawThirdSourceId == MediaSourceType.NONE.logicSourceId &&
+                    vm.mediaState.value.activeSource == MediaSourceType.BLUETOOTH_MUSIC
+            }
+        } catch (failure: Throwable) {
+            throw AssertionError(
+                "MediaSourceCoordinator did not consume Bluetooth Logic edge: " +
+                    "logicSource=${logic.state.value.sourceId}, " +
+                    "mediaSource=${vm.mediaState.value.rawLogicSourceId}, " +
+                    "thirdSource=${logic.state.value.thirdSourceId}, " +
+                    "mediaThirdSource=${vm.mediaState.value.rawThirdSourceId}, " +
+                    "activeSource=${vm.mediaState.value.activeSource}",
+                failure
+            )
+        }
     }
 
     /**

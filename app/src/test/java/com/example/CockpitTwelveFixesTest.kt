@@ -845,17 +845,11 @@ class CockpitTwelveFixesTest {
     ) {
         val app = vm.getApplication<QuickCockpitApplication>()
         val coordinator = app.mediaCoordinator
-        check(app === composeTestRule.activity.application) {
-            "Activity and its ViewModel do not share the same Application instance"
-        }
         check(vm === activeActivityViewModel()) {
             "The fixture must use the ViewModel currently rendered by MainActivity"
         }
         check(vm.mediaState === coordinator.mediaState) {
             "ViewModel.mediaState is not the application MediaSourceCoordinator state"
-        }
-        check(coordinator.usesLogicRepository(logic)) {
-            "MediaSourceCoordinator is bound to a different LogicRepository"
         }
         var neutralSourceId = MediaSourceType.NONE.logicSourceId
         composeTestRule.runOnUiThread {
@@ -890,8 +884,7 @@ class CockpitTwelveFixesTest {
                     "logicSource=${logic.state.value.sourceId}, " +
                     "rawSource=${vm.mediaState.value.rawLogicSourceId}, " +
                     "logicThird=${logic.state.value.thirdSourceId}, " +
-                    "rawThird=${vm.mediaState.value.rawThirdSourceId}, " +
-                    "collector={${coordinator.stateAggregationDiagnostics()}}",
+                    "rawThird=${vm.mediaState.value.rawThirdSourceId}",
                 failure
             )
         }
@@ -918,8 +911,7 @@ class CockpitTwelveFixesTest {
                     "mediaSource=${vm.mediaState.value.rawLogicSourceId}, " +
                     "thirdSource=${logic.state.value.thirdSourceId}, " +
                     "mediaThirdSource=${vm.mediaState.value.rawThirdSourceId}, " +
-                    "activeSource=${vm.mediaState.value.activeSource}, " +
-                    "collector={${coordinator.stateAggregationDiagnostics()}}",
+                    "activeSource=${vm.mediaState.value.activeSource}",
                 failure
             )
         }

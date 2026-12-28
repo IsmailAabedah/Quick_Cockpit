@@ -106,3 +106,19 @@ The actual defect was test-state leakage plus StateFlow equality semantics, not 
 - Earlier changes moved the write to the UI thread and altered the coordinator call, but still did not ensure the source value actually changed. That is why the two presentation tests kept failing.
 
 Corrective change: remove the unrelated Logic mutation from the Settings-only test. The MediaCard and MediaHub tests now use one shared helper that installs the fake Binder on the UI thread, transitions to a neutral source distinct from the current source, waits until the ViewModel's raw Logic and third-source values prove the coordinator consumed that edge, transitions to source 3, and waits for the final Bluetooth MediaState before checking presentation. Diagnostics report both repository and ViewModel values at either boundary. No production StateFlow semantics, source routing, A2DP handling, USB handoff policy or CAN mapping was weakened or altered.
+
+## Corrected root cause of the remaining Compose failures — runs #1397–#1399 — 2026-12-28
+The earlier StateFlow-equality and test-state-leak explanation was incomplete. Equal StateFlow assignments are suppressed, but that behavior did not explain the persistent stale state in the two Compose tests.
+
+The decisive evidence was:
+- Run #1397 showed the coordinator collector active, with `lastAggregatedLogicSource=-1` and `lastPublishedLogicSource=-1`, while the fixture ViewModel still reported 4096. The coordinator had consumed and published the event; the test was observing a different StateFlow.
+- Run #1398 showed that the ViewModel obtained from `MainActivity` still did not share the `mediaState` reference with the coordinator obtained separately from `activity.application`.
+- Run #1399 confirmed the actual Robolectric mismatch: `vm.getApplication<QuickCockpitApplication>()` and `activity.application` were different `Application` instances. The fixture was mutating the LogicRepository and coordinator from one Application while its rendered Activity ViewModel observed another.
+
+Corrective fixture:
+- Obtain the exact ViewModel owned by `MainActivity`.
+- Resolve the app-scoped repositories from `vm.getApplication<QuickCockpitApplication>()`, not from `activity.application`.
+- Assert `vm.mediaState === app.mediaCoordinator.mediaState` before injecting the fake Logic Binder or asserting UI.
+- Restore the original Logic Binder and source after each test as before.
+
+The unsuccessful dispatcher and coordinator-lifecycle experiments were reverted. Production `MediaSourceCoordinator`, source routing, Bluetooth acquisition, factory USB handoff and `QuickCockpitApplication` startup remain unchanged by this final correction. This is a Robolectric test-fixture isolation fix, not a production audio-source behavior change.

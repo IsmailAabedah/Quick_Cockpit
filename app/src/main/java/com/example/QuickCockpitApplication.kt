@@ -168,7 +168,7 @@ class QuickCockpitApplication : Application() {
             usbLocalPlaybackController = usbLocalPlaybackController,
             usbLocalLibraryRepository = usbLocalLibraryRepository,
             sourceTransitionGate = mediaSourceTransitionGate
-        ).also { it.start() }
+        )
     }
 
     val phoneIntegrationRepository by lazy {

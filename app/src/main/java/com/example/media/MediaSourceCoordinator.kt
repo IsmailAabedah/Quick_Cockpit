@@ -983,7 +983,7 @@ class MediaSourceCoordinator(
     fun nextCurrent() {
         val local = usbLocalPlaybackController
         if (shouldBlockFactoryUsbFallbackWhileLocalLeaseExists(local?.hasLocalSourceReservation == true)) {
-            if (local.state.value.ownsLogicSource) local.next()
+            local?.let { if (it.state.value.ownsLogicSource) it.next() }
             return
         }
         when (_mediaState.value.activeSource) {
@@ -997,7 +997,7 @@ class MediaSourceCoordinator(
     fun prevCurrent() {
         val local = usbLocalPlaybackController
         if (shouldBlockFactoryUsbFallbackWhileLocalLeaseExists(local?.hasLocalSourceReservation == true)) {
-            if (local.state.value.ownsLogicSource) local.previous()
+            local?.let { if (it.state.value.ownsLogicSource) it.previous() }
             return
         }
         when (_mediaState.value.activeSource) {

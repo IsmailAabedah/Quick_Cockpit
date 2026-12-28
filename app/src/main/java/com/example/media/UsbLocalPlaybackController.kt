@@ -735,10 +735,67 @@ class UsbLocalPlaybackController(
                 if (nowNanos - stableSince >= stableForNanos) return shouldContinue()
             } else {
                 stableSinceNanos = null
+                if (!isUsbPlaybackAllowedDuringVehicleState(isCallActive(), isInReverse())) return false
+                val logicSource = logicRepository.querySourceIdSync()
+                if (logicSource != null && logicSource != 15) return false
+
+                val factoryStopped = if (logicSource == 15) {
+                    factoryUsbRepository.isFactoryPlaybackStoppedForLocal()
+                } else {
+                    null
+                }
+                if (shouldReassertFactoryUsbPauseDuringLocalOwnershipWait(
+                        logicSourceId = logicSource,
+                        factoryPlaybackStopped = factoryStopped,
+                        vehicleAllowsPlayback = true,
+                        requestCurrent = shouldContinue()
+                    )
+                ) {
+                    // setSourceId(15) can itself wake the OEM player after the initial PAUSE
+                    // handshake. Reassert PAUSE while source 15 is still ours, then restart
+                    // the full 1.2-second stable ownership window on the next observation.
+                    if (!pauseFactoryWhileLocalSourceSelected(
+                            stableForMs = 300L,
+                            timeoutMs = 1_000L,
+                            shouldContinue = shouldContinue
+                        )
+                    ) return false
+                }
             }
             delay(100L)
         }
         return false
+    }
+
+    /**
+     * Quiesce the OEM USB player only while Logic still reports source 15. If the user or
+     * factory has selected another source, never send PAUSE to that newly selected source.
+     */
+    private suspend fun pauseFactoryWhileLocalSourceSelected(
+        stableForMs: Long,
+        timeoutMs: Long,
+        shouldContinue: () -> Boolean = { true }
+    ): Boolean {
+        if (!shouldContinue() ||
+            !isUsbPlaybackAllowedDuringVehicleState(isCallActive(), isInReverse()) ||
+            logicRepository.querySourceIdSync() != 15
+        ) return false
+
+        return when (factoryUsbRepository.isFactoryPlaybackStoppedForLocal()) {
+            true -> true
+            false -> factoryUsbRepository.pauseAndConfirmForLocalPlayback(
+                stableForMs = stableForMs,
+                minimumObservationMs = stableForMs,
+                timeoutMs = timeoutMs,
+                reissuePauseOnRestart = true,
+                shouldContinue = {
+                    shouldContinue() &&
+                        isUsbPlaybackAllowedDuringVehicleState(isCallActive(), isInReverse()) &&
+                        logicRepository.querySourceIdSync() == 15
+                }
+            )
+            null -> false
+        }
     }
 
     private suspend fun confirmOwnership(): Boolean {
@@ -804,9 +861,12 @@ class UsbLocalPlaybackController(
                                 isPlaying = false,
                                 isPreparing = false
                             )
-                            if (factoryUsbRepository.isFactoryPlaybackStoppedForLocal() == false) {
-                                factoryUsbRepository.pauseAndConfirmForLocalPlayback(stableForMs = 150L)
-                            }
+                            // Do not pause the OEM player if Logic has already moved to a
+                            // different source: that may be the user's newly selected playback.
+                            pauseFactoryWhileLocalSourceSelected(
+                                stableForMs = 150L,
+                                timeoutMs = 900L
+                            )
                             stopPlayerLocked(clearState = true, stopForeground = true, releaseLogicSource = true)
                             publishError("audio_ownership_lost")
                         }
@@ -924,8 +984,13 @@ class UsbLocalPlaybackController(
             _state.value = _state.value.copy(isPlaying = false, isPreparing = false)
         }
 
-        if (factoryUsbRepository.isFactoryPlaybackStoppedForLocal() == false) {
-            factoryUsbRepository.pauseAndConfirmForLocalPlayback(stableForMs = 150L)
+        if (hadLocalOwner) {
+            // Only quiesce the OEM player while Logic still identifies our local USB source.
+            // A source change means another player may now be the user's intended owner.
+            pauseFactoryWhileLocalSourceSelected(
+                stableForMs = 150L,
+                timeoutMs = 900L
+            )
         }
 
         if (hadLocalOwner) {

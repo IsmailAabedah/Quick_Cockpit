@@ -112,3 +112,16 @@ internal fun canHandOffBluetoothToLocalUsb(
     bluetoothSourceActive: Boolean,
     authoritativeStopped: Boolean
 ): Boolean = !bluetoothSourceActive || authoritativeStopped
+
+
+/** Reassert OEM PAUSE only while the local request still owns source 15 and the factory resumed. */
+internal fun shouldReassertFactoryUsbPauseDuringLocalOwnershipWait(
+    logicSourceId: Int?,
+    factoryPlaybackStopped: Boolean?,
+    vehicleAllowsPlayback: Boolean,
+    requestCurrent: Boolean
+): Boolean =
+    requestCurrent &&
+        vehicleAllowsPlayback &&
+        logicSourceId == 15 &&
+        factoryPlaybackStopped == false

@@ -116,6 +116,24 @@ class UsbLocalPlaybackPolicyTest {
     }
 
     @Test
+    fun factoryPauseIsReassertedOnlyWhileLocalSource15IsStillSelected() {
+        assertTrue(
+            shouldReassertFactoryUsbPauseDuringLocalOwnershipWait(
+                logicSourceId = 15,
+                factoryPlaybackStopped = false,
+                vehicleAllowsPlayback = true,
+                requestCurrent = true
+            )
+        )
+        assertFalse(shouldReassertFactoryUsbPauseDuringLocalOwnershipWait(1, false, true, true))
+        assertFalse(shouldReassertFactoryUsbPauseDuringLocalOwnershipWait(null, false, true, true))
+        assertFalse(shouldReassertFactoryUsbPauseDuringLocalOwnershipWait(15, true, true, true))
+        assertFalse(shouldReassertFactoryUsbPauseDuringLocalOwnershipWait(15, null, true, true))
+        assertFalse(shouldReassertFactoryUsbPauseDuringLocalOwnershipWait(15, false, false, true))
+        assertFalse(shouldReassertFactoryUsbPauseDuringLocalOwnershipWait(15, false, true, false))
+    }
+
+    @Test
     fun canonicalFileMustRemainInsideTheMountedUsbRoot() {
         val root = Files.createTempDirectory("usb-root-").toFile()
         try {

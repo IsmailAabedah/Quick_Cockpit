@@ -1083,3 +1083,9 @@ Compose text-field values and the `EditableText` semantics property expose the l
 
 - A Compose-only MediaHub test must not depend on the OEM A2DP broadcast or a live Logic service. Install the test Logic Binder, seed the already-acquired Bluetooth source, and restore the prior binder/source in a nested finally block so cleanup runs even when UI assertions fail.
 - CI unit-test timeout must allow the complete Robolectric/Compose suite on a cold hosted runner to finish. Keep a finite timeout, but set it based on observed runtime rather than cutting the test task off before the report is complete.
+
+## 2026-12-28 — Keep policy assertions aligned with their owning contract
+
+- Keep Bluetooth-to-local-USB handoff predicate assertions in `UsbLocalPlaybackPolicyTest`, where the current two-input policy contract is exercised. Do not retain stale copies in the unrelated transition-gate test after the policy API changes.
+- When a policy signature changes, update or remove every old call site. Do not expand production APIs solely to satisfy obsolete test arguments; verify that the policy-owner tests still cover the intended states.
+

@@ -54,11 +54,4 @@ class MediaSourceTransitionGateTest {
         assertFalse(shouldRollbackUsbLocalSourceReservation(1, 15, false))
     }
 
-    @Test
-    fun localUsbRejectsUnknownOrUnpausedBluetooth() {
-        assertFalse(canHandOffBluetoothToLocalUsb(true, false, false, false, false))
-        assertFalse(canHandOffBluetoothToLocalUsb(true, true, true, true, true))
-        assertTrue(canHandOffBluetoothToLocalUsb(true, true, false, false, false))
-        assertTrue(canHandOffBluetoothToLocalUsb(false, false, false, false, false))
-    }
 }

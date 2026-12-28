@@ -41,6 +41,7 @@ enum class UsbLocalQueueMode {
 
 data class UsbLocalPlaybackState(
     val ownsLogicSource: Boolean = false,
+    val hasAudioFocus: Boolean = false,
     val isPreparing: Boolean = false,
     val isPlaying: Boolean = false,
     val wantsPlayback: Boolean = false,
@@ -75,6 +76,7 @@ class UsbLocalPlaybackController(
     private val commandMutex = Mutex()
     private val _state = MutableStateFlow(UsbLocalPlaybackState())
     val state: StateFlow<UsbLocalPlaybackState> = _state.asStateFlow()
+    internal val hasLocalSourceReservation: Boolean get() = localSource15Reservation
 
     private val playerThread = HandlerThread("QuickCockpitUsbPlayer").apply { start() }
     private val playerDispatcher = Handler(playerThread.looper).asCoroutineDispatcher()
@@ -82,7 +84,12 @@ class UsbLocalPlaybackController(
     private var player: MediaPlayer? = null
     private var fileInput: FileInputStream? = null
     private var ownershipMonitor: Job? = null
-    private var audioFocusHeld = false
+    @Volatile private var audioFocusHeld = false
+    // Set only after this process successfully requested and read back Logic source 15.
+    // The numeric source ID is shared with other third-party players and is not ownership alone.
+    @Volatile private var localSource15Reservation = false
+    private var handoffInProgress = false
+    private var handoffResumePlayback = false
     private var resumeAfterFocusGain = false
     private var desiredPlayback = false
     private var focusBlocked = false
@@ -112,30 +119,36 @@ class UsbLocalPlaybackController(
         commandMutex.withLock {
             when (change) {
                 AudioManager.AUDIOFOCUS_LOSS -> {
+                    // A permanent Android focus loss is not permission to release Logic source 15.
+                    // Doing so can resume the factory USB player while the new app owns focus.
+                    audioFocusHeld = false
                     desiredPlayback = false
-                    stopPlayerLocked(clearState = true, stopForeground = true, releaseLogicSource = true)
+                    resumeAfterFocusGain = false
+                    focusBlocked = true
+                    duckedByFocus = false
+                    if (localSource15Reservation) {
+                        pauseOwnedPlayerLocked(wantsPlayback = false)
+                        pauseFactoryWhileLocalSourceSelected(stableForMs = 250L, timeoutMs = 1_000L)
+                    }
                 }
                 AudioManager.AUDIOFOCUS_LOSS_TRANSIENT -> {
+                    audioFocusHeld = false
                     duckedByFocus = false
                     applyFocusVolumeLocked()
-                    if (_state.value.ownsLogicSource) {
+                    if (localSource15Reservation) {
                         focusBlocked = true
-                        if (desiredPlayback) {
-                            resumeAfterFocusGain = true
-                            val active = player
-                            if (active != null && playerPrepared && readPlayerIsPlaying(active)) {
-                                runCatching { withContext(playerDispatcher) { active.pause() } }
-                            }
-                            _state.value = _state.value.copy(isPlaying = false, wantsPlayback = true)
-                            UsbPlaybackForegroundService.update(appContext, isPlaying = false, language = languageProvider())
-                        } else { resumeAfterFocusGain = false }
+                        resumeAfterFocusGain = desiredPlayback && !handoffInProgress
+                        pauseOwnedPlayerLocked(wantsPlayback = resumeAfterFocusGain)
+                        // This is a Binder command to the factory USB service only, guarded by
+                        // Logic source 15. It remains safe while calls/reverse have priority.
+                        pauseFactoryWhileLocalSourceSelected(stableForMs = 250L, timeoutMs = 1_000L)
                     }
                 }
                 AudioManager.AUDIOFOCUS_LOSS_TRANSIENT_CAN_DUCK -> {
                     if (shouldDuckUsbPlayback(
-                            ownsLocalSession = _state.value.ownsLogicSource,
+                            ownsLocalSession = localSource15Reservation,
                             wantsPlayback = desiredPlayback,
-                            focusBlocked = focusBlocked
+                            focusBlocked = focusBlocked || handoffInProgress
                         )
                     ) {
                         duckedByFocus = true
@@ -143,29 +156,75 @@ class UsbLocalPlaybackController(
                     }
                 }
                 AudioManager.AUDIOFOCUS_GAIN -> {
-                    val shouldResume = resumeAfterFocusGain && _state.value.ownsLogicSource
-                    resumeAfterFocusGain = false
+                    audioFocusHeld = true
                     focusBlocked = false
                     duckedByFocus = false
+                    _state.value = _state.value.copy(hasAudioFocus = true)
                     applyFocusVolumeLocked()
-                    if (shouldResume) {
-                        val active = player
-                        if (!confirmOwnership()) {
-                            stopPlayerLocked(clearState = true, stopForeground = true, releaseLogicSource = true)
-                        } else if (active != null && playerPrepared && desiredPlayback) {
-                            try {
-                                withContext(playerDispatcher) { active.start() }
-                                _state.value = _state.value.copy(isPlaying = true, wantsPlayback = true)
-                                UsbPlaybackForegroundService.update(appContext, isPlaying = true, language = languageProvider())
-                            } catch (_: Throwable) {
-                                stopPlayerLocked(clearState = true, stopForeground = true, releaseLogicSource = true)
-                                publishError("media_start_failed")
-                            }
-                        }
+                    if (resumeAfterFocusGain && !handoffInProgress) {
+                        resumeOwnedPlayerIfSafeLocked()
                     }
                 }
             }
         }
+    }
+
+    private suspend fun pauseOwnedPlayerLocked(wantsPlayback: Boolean) {
+        val active = player
+        if (active != null && playerPrepared && readPlayerIsPlaying(active)) {
+            runCatching { withContext(playerDispatcher) { active.pause() } }
+        }
+        _state.value = _state.value.copy(
+            isPlaying = false,
+            isPreparing = _state.value.isPreparing && active != null,
+            hasAudioFocus = audioFocusHeld,
+            wantsPlayback = wantsPlayback
+        )
+        if (localSource15Reservation) {
+            UsbPlaybackForegroundService.update(appContext, isPlaying = false, language = languageProvider())
+        }
+    }
+
+    private suspend fun resumeOwnedPlayerIfSafeLocked() {
+        if (!localSource15Reservation || !_state.value.ownsLogicSource ||
+            !desiredPlayback || handoffInProgress
+        ) return
+        if (!isUsbPlaybackAllowedDuringVehicleState(isCallActive(), isInReverse())) {
+            resumeAfterFocusGain = true
+            pauseOwnedPlayerLocked(wantsPlayback = true)
+            pauseFactoryWhileLocalSourceSelected(stableForMs = 250L, timeoutMs = 1_000L)
+            return
+        }
+        if (!ensureLocalSource15Ownership()) {
+            resumeAfterFocusGain = true
+            focusBlocked = true
+            pauseOwnedPlayerLocked(wantsPlayback = true)
+            return
+        }
+        val active = player
+        if (active != null && playerPrepared && !readPlayerIsPlaying(active)) {
+            try {
+                withContext(playerDispatcher) { active.start() }
+            } catch (_: Throwable) {
+                desiredPlayback = false
+                resumeAfterFocusGain = false
+                pauseOwnedPlayerLocked(wantsPlayback = false)
+                publishError("media_start_failed")
+                return
+            }
+        }
+        resumeAfterFocusGain = false
+        focusBlocked = false
+        _state.value = _state.value.copy(
+            isPlaying = active != null && playerPrepared,
+            hasAudioFocus = audioFocusHeld,
+            wantsPlayback = true
+        )
+        UsbPlaybackForegroundService.update(
+            appContext,
+            isPlaying = active != null && playerPrepared,
+            language = languageProvider()
+        )
     }
 
     /**
@@ -222,7 +281,7 @@ class UsbLocalPlaybackController(
         beforeTakeover: suspend () -> String? = { null }
     ) {
         commandMutex.withLock {
-            if (requireExistingOwner && !_state.value.ownsLogicSource) {
+            if (requireExistingOwner && !_state.value.ownsLogicSource && !localSource15Reservation) {
                 return@withLock
             }
             if (!shouldContinue()) return@withLock
@@ -274,93 +333,162 @@ class UsbLocalPlaybackController(
                 publishError("selected_track_unavailable")
                 return@withLock
             }
+            val sourceAtEntry = logicRepository.querySourceIdSync()
+            if (localSource15Reservation && sourceAtEntry != 15) {
+                val previousFocus = if (sourceAtEntry != null) {
+                    logicRepository.queryHasFocusByIdSync(sourceAtEntry)
+                } else null
+                if (isConfirmedLogicHandoffDestination(sourceAtEntry, previousFocus)) {
+                    if (!tryReleaseInactiveSource15(sourceAtEntry!!)) {
+                        publishError("audio_ownership_lost")
+                        return@withLock
+                    }
+                } else {
+                    // A call (13), voice (14), idle/off, or unreadable Logic state is not a
+                    // completed media handoff. Never reclaim source 15 over that owner.
+                    if (_state.value.ownsLogicSource) {
+                        desiredPlayback = _state.value.wantsPlayback
+                        resumeAfterFocusGain = desiredPlayback
+                        focusBlocked = true
+                        pauseOwnedPlayerLocked(wantsPlayback = desiredPlayback)
+                    }
+                    publishError("audio_ownership_lost")
+                    return@withLock
+                }
+            }
+
+            var previousSourceIdForRollback: Int? = null
+            val wasLocalOwner = localSource15Reservation
             if (!isUsbPlaybackAllowedDuringVehicleState(isCallActive(), isInReverse())) {
-                if (_state.value.ownsLogicSource) {
-                    abortLocalHandoff("playback_blocked_by_call_or_reverse", releaseLogicSource = true)
+                if (wasLocalOwner && logicRepository.querySourceIdSync() == 15) {
+                    // Preserve the existing lease/queue; the reverse camera or call owns audio.
+                    desiredPlayback = desiredPlayback || startPlayback
+                    resumeAfterFocusGain = desiredPlayback
+                    focusBlocked = true
+                    if (_state.value.ownsLogicSource) {
+                        pauseOwnedPlayerLocked(wantsPlayback = desiredPlayback)
+                    }
+                    pauseFactoryWhileLocalSourceSelected(stableForMs = 250L, timeoutMs = 1_000L)
                 } else {
                     publishError("playback_blocked_by_call_or_reverse")
                 }
                 return@withLock
             }
 
-            val wasLocalOwner = _state.value.ownsLogicSource
-            if (wasLocalOwner && !confirmOwnership()) {
-                abortLocalHandoff("audio_ownership_lost", releaseLogicSource = true)
-                return@withLock
-            }
-
-            // On the initial takeover, pause and verify the OEM player. The factory focus
-            // callback can restart it, so PAUSE alone is not sufficient. During an already
-            // owned local session, a fresh ownership check is enough; repeating the full
-            // pause/stability window here would add an avoidable gap between every track.
+            // Always require a fresh stopped observation. On a new takeover the longer
+            // stability window catches the OEM focus callback; for an existing lease it
+            // prevents a factory restart from overlapping a replacement local track.
             if (wasLocalOwner) {
-                if (!confirmOwnership()) {
-                    abortLocalHandoff("factory_player_not_safely_paused", releaseLogicSource = true)
+                if (logicRepository.querySourceIdSync() != 15) {
+                    publishError("audio_ownership_lost")
                     return@withLock
                 }
-            } else if (!factoryUsbRepository.pauseAndConfirmForLocalPlayback(
-                    reissuePauseOnRestart = true,
-                    shouldContinue = shouldContinue
-                )
-            ) {
-                Log.w("QuickCockpitUsbPlayback", "Local USB takeover stopped: OEM factory player did not remain paused")
-                publishError("factory_player_not_safely_paused")
-                return@withLock
-            }
+                // Explicitly selecting a new local track may take focus from another app,
+                // but only after Android grants our duckable request.
+                if (!audioFocusHeld && !requestAudioFocus()) {
+                    pauseOwnedPlayerLocked(wantsPlayback = desiredPlayback)
+                    publishError("audio_focus_or_factory_conflict")
+                    return@withLock
+                }
+                if (!ensureLocalSource15Ownership(shouldContinue)) {
+                    pauseOwnedPlayerLocked(wantsPlayback = desiredPlayback)
+                    publishError("logic_ownership_not_confirmed")
+                    return@withLock
+                } else if (!pauseFactoryWhileLocalSourceSelected(
+                        stableForMs = 150L,
+                        timeoutMs = 900L,
+                        shouldContinue = shouldContinue
+                    )
+                ) {
+                    pauseOwnedPlayerLocked(wantsPlayback = desiredPlayback)
+                    publishError("factory_player_not_safely_paused")
+                    return@withLock
+                }
+            } else {
+                if (!factoryUsbRepository.pauseAndConfirmForLocalPlayback(
+                        reissuePauseOnRestart = true,
+                        shouldContinue = shouldContinue
+                    )
+                ) {
+                    Log.w("QuickCockpitUsbPlayback", "Local USB takeover stopped: OEM factory player did not remain paused")
+                    publishError("factory_player_not_safely_paused")
+                    return@withLock
+                }
 
-            // Source 15 is requested explicitly only on the initial handoff. Track changes
-            // within an already verified session retain the same source reservation.
-            var previousSourceIdForRollback: Int? = null
-            var sourceReservationConfirmed = false
-            if (!wasLocalOwner) {
                 val previousSourceId = logicRepository.querySourceIdSync()
-                previousSourceIdForRollback = previousSourceId
                 if (!canClaimUsbLocalPlaybackSource(previousSourceId, alreadyLocalOwner = false)) {
                     val error = if (previousSourceId == 15) "logic_source_15_already_owned" else "logic_service_unavailable"
                     Log.w("QuickCockpitUsbPlayback", "Local USB source reservation rejected: previousSource=$previousSourceId")
                     publishError(error)
                     return@withLock
                 }
-                // The chosen file and factory USB pause have both been verified. Only now
-                // silence competing launcher audio, immediately before requesting source 15.
-                val takeoverError = if (!shouldContinue()) {
-                    "request_superseded"
-                } else {
-                    beforeTakeover()
-                }
+
+                // Stop the previous app only after the selected file and factory USB player
+                // have both been validated. Bluetooth acquire may legitimately change 4099 -> 3.
+                val takeoverError = if (!shouldContinue()) "request_superseded" else beforeTakeover()
                 if (takeoverError != null || !shouldContinue()) {
-                    val error = takeoverError ?: "request_superseded"
-                    Log.w("QuickCockpitUsbPlayback", "Local USB takeover preflight failed: $error")
-                    publishError(error)
+                    publishError(takeoverError ?: "request_superseded")
                     return@withLock
                 }
-                val reserved = logicRepository.setSourceIdSync(15)
-                if (!reserved) {
-                    // setSourceIdSync did not confirm this request acquired source 15.
-                    // Do not release an unverified reservation: another OEM client may have
-                    // changed the source concurrently after our read-back failed.
-                    Log.w("QuickCockpitUsbPlayback", "Logic did not confirm source-15 reservation; leaving unverified source state untouched")
+
+                val sourceAfterPreflight = logicRepository.querySourceIdSync()
+                if (!isUsbLocalTakeoverSourceStillExpected(previousSourceId, sourceAfterPreflight)) {
+                    Log.w(
+                        "QuickCockpitUsbPlayback",
+                        "Local USB takeover cancelled: Logic source changed during preflight (before=$previousSourceId after=$sourceAfterPreflight)"
+                    )
+                    publishError("request_superseded")
+                    return@withLock
+                }
+
+                if (!logicRepository.setSourceIdSync(15)) {
+                    // A failed read-back does not prove that this caller acquired the shared
+                    // third-party slot. Never release somebody else's source.
+                    Log.w("QuickCockpitUsbPlayback", "Logic did not confirm source-15 reservation")
                     abortLocalHandoff("logic_ownership_not_confirmed", releaseLogicSource = false)
                     return@withLock
                 }
-                sourceReservationConfirmed = true
+                localSource15Reservation = true
+                previousSourceIdForRollback = sourceAfterPreflight
                 if (!shouldContinue() || !awaitOwnership(shouldContinue)) {
-                    rollbackSource15ReservationIfOurs(previousSourceIdForRollback)
-                    sourceReservationConfirmed = false
+                    val current = logicRepository.querySourceIdSync()
+                    if (current == 15 &&
+                        isUsbPlaybackAllowedDuringVehicleState(isCallActive(), isInReverse())
+                    ) {
+                        rollbackSource15ReservationIfOurs(previousSourceIdForRollback)
+                    } else if (current == 15) {
+                        // A call/reverse interlock arrived after the request. Preserve source 15;
+                        // do not let rollback resume the factory player's previous source.
+                        pauseFactoryWhileLocalSourceSelected(stableForMs = 250L, timeoutMs = 1_000L)
+                    }
                     abortLocalHandoff("logic_ownership_not_confirmed", releaseLogicSource = false)
                     return@withLock
                 }
             }
 
-            if (!shouldContinue() || (!audioFocusHeld && !requestAudioFocus()) || !confirmOwnership() || !shouldContinue()) {
-                if (sourceReservationConfirmed) {
-                    rollbackSource15ReservationIfOurs(previousSourceIdForRollback)
-                    sourceReservationConfirmed = false
+            if (!shouldContinue()) {
+                abortLocalHandoff("request_superseded", releaseLogicSource = false)
+                return@withLock
+            }
+            if (!audioFocusHeld && !requestAudioFocus()) {
+                pauseFactoryWhileLocalSourceSelected(stableForMs = 250L, timeoutMs = 1_000L)
+                publishError("audio_focus_or_factory_conflict")
+                return@withLock
+            }
+            if (!confirmOwnership()) {
+                if (logicRepository.querySourceIdSync() == 15) {
+                    // Do not release the active source when focus is merely unavailable. A new
+                    // explicit Play can retry the duckable Android focus request.
+                    focusBlocked = true
+                    resumeAfterFocusGain = desiredPlayback || startPlayback
+                    if (_state.value.ownsLogicSource) {
+                        pauseOwnedPlayerLocked(wantsPlayback = resumeAfterFocusGain)
+                    }
+                    pauseFactoryWhileLocalSourceSelected(stableForMs = 250L, timeoutMs = 1_000L)
+                } else {
+                    abortLocalHandoff("audio_ownership_lost", releaseLogicSource = false)
                 }
-                abortLocalHandoff(
-                    if (!shouldContinue()) "request_superseded" else "audio_focus_or_factory_conflict",
-                    releaseLogicSource = wasLocalOwner
-                )
+                publishError("audio_focus_or_factory_conflict")
                 return@withLock
             }
 
@@ -377,7 +505,8 @@ class UsbLocalPlaybackController(
                 currentTrack = current,
                 queue = canonicalQueue,
                 currentIndex = selectedIndex,
-                queueMode = queueMode
+                queueMode = queueMode,
+                hasAudioFocus = audioFocusHeld
             )
             startOwnershipMonitorLocked()
             try {
@@ -397,14 +526,33 @@ class UsbLocalPlaybackController(
                                 if (player !== prepared || !_state.value.ownsLogicSource) return@withLock
                                 closeFileInput()
                                 playerPrepared = true
-                                if (!confirmOwnership()) {
-                                    stopPlayerLocked(clearState = true, stopForeground = true, releaseLogicSource = true)
+                                val duration = withContext(playerDispatcher) {
+                                    runCatching { prepared.duration.toLong() }.getOrDefault(0L)
+                                }
+                                if (!isUsbPlaybackAllowedDuringVehicleState(isCallActive(), isInReverse()) ||
+                                    !confirmLogicSource15Ownership() ||
+                                    (!audioFocusHeld && !requestAudioFocus())
+                                ) {
+                                    // Preparing a file is harmless during a call/reverse state,
+                                    // but playback is not. Keep the queue and source lease paused.
+                                    focusBlocked = true
+                                    resumeAfterFocusGain = desiredPlayback
+                                    _state.value = _state.value.copy(
+                                        isPreparing = false,
+                                        isPlaying = false,
+                                        wantsPlayback = desiredPlayback,
+                                        positionMs = 0L,
+                                        durationMs = duration
+                                    )
+                                    pauseFactoryWhileLocalSourceSelected(
+                                        stableForMs = 250L,
+                                        timeoutMs = 1_000L
+                                    )
+                                    UsbPlaybackForegroundService.update(appContext, isPlaying = false, language = languageProvider())
                                     return@withLock
                                 }
+                                focusBlocked = false
                                 try {
-                                    val duration = withContext(playerDispatcher) {
-                                        runCatching { prepared.duration.toLong() }.getOrDefault(0L)
-                                    }
                                     val shouldStart = shouldStartPreparedUsbTrack(desiredPlayback, focusBlocked)
                                     if (shouldStart) withContext(playerDispatcher) { prepared.start() }
                                     consecutiveDecodeFailures = 0
@@ -418,7 +566,7 @@ class UsbLocalPlaybackController(
                                     )
                                     UsbPlaybackForegroundService.update(appContext, isPlaying = shouldStart, language = languageProvider())
                                 } catch (_: Throwable) {
-                                    stopPlayerLocked(clearState = true, stopForeground = true, releaseLogicSource = true)
+                                    stopPlayerLocked(clearState = true, stopForeground = true, releaseLogicSource = false)
                                     publishError("media_start_failed")
                                 }
                             }
@@ -483,18 +631,8 @@ class UsbLocalPlaybackController(
     fun play() {
         scope.launch(ioDispatcher) {
             commandMutex.withLock {
-                if (!_state.value.ownsLogicSource) return@withLock
+                if (!_state.value.ownsLogicSource || !localSource15Reservation) return@withLock
                 desiredPlayback = true
-                if (focusBlocked) {
-                    resumeAfterFocusGain = true
-                    _state.value = _state.value.copy(isPlaying = false, wantsPlayback = true)
-                    UsbPlaybackForegroundService.update(
-                        appContext,
-                        isPlaying = false,
-                        language = languageProvider()
-                    )
-                    return@withLock
-                }
                 if (_state.value.isPreparing) {
                     _state.value = _state.value.copy(wantsPlayback = true)
                     return@withLock
@@ -546,22 +684,22 @@ class UsbLocalPlaybackController(
     }
 
     private suspend fun startPreparedTrackLocked(active: MediaPlayer) {
-        if (focusBlocked) {
-            desiredPlayback = true
-            resumeAfterFocusGain = true
-            _state.value = _state.value.copy(isPlaying = false, wantsPlayback = true)
-            UsbPlaybackForegroundService.update(
-                appContext,
-                isPlaying = false,
-                language = languageProvider()
-            )
-            return
-        }
-        if (!confirmOwnership()) {
-            stopPlayerLocked(clearState = true, stopForeground = true, releaseLogicSource = true)
-            return
-        }
         desiredPlayback = true
+        if (!audioFocusHeld && !requestAudioFocus()) {
+            focusBlocked = true
+            resumeAfterFocusGain = true
+            pauseOwnedPlayerLocked(wantsPlayback = true)
+            return
+        }
+        if (!isUsbPlaybackAllowedDuringVehicleState(isCallActive(), isInReverse()) ||
+            !ensureLocalSource15Ownership()
+        ) {
+            focusBlocked = true
+            resumeAfterFocusGain = true
+            pauseOwnedPlayerLocked(wantsPlayback = true)
+            return
+        }
+        focusBlocked = false
         try {
             withContext(playerDispatcher) {
                 if (_state.value.durationMs > 0L && active.currentPosition >= _state.value.durationMs - 250L) {
@@ -569,6 +707,7 @@ class UsbLocalPlaybackController(
                 }
                 active.start()
             }
+            resumeAfterFocusGain = false
             _state.value = _state.value.copy(
                 isPreparing = false,
                 isPlaying = true,
@@ -577,7 +716,7 @@ class UsbLocalPlaybackController(
             )
             UsbPlaybackForegroundService.update(appContext, isPlaying = true, language = languageProvider())
         } catch (_: Throwable) {
-            stopPlayerLocked(clearState = true, stopForeground = true, releaseLogicSource = true)
+            stopPlayerLocked(clearState = true, stopForeground = true, releaseLogicSource = false)
             publishError("media_start_failed")
         }
     }
@@ -659,8 +798,21 @@ class UsbLocalPlaybackController(
         scope.launch(ioDispatcher) {
             commandMutex.withLock {
                 val active = player ?: return@withLock
-                if (!_state.value.ownsLogicSource || !confirmOwnership()) {
-                    stopPlayerLocked(clearState = true, stopForeground = true, releaseLogicSource = true)
+                if (!_state.value.ownsLogicSource || !localSource15Reservation) return@withLock
+                desiredPlayback = true
+                if (!audioFocusHeld && !requestAudioFocus()) {
+                    focusBlocked = true
+                    resumeAfterFocusGain = true
+                    pauseOwnedPlayerLocked(wantsPlayback = true)
+                    return@withLock
+                }
+                if (!isUsbPlaybackAllowedDuringVehicleState(isCallActive(), isInReverse()) ||
+                    !confirmLogicSource15Ownership()
+                ) {
+                    focusBlocked = true
+                    resumeAfterFocusGain = true
+                    pauseOwnedPlayerLocked(wantsPlayback = true)
+                    pauseFactoryWhileLocalSourceSelected(stableForMs = 250L, timeoutMs = 1_000L)
                     return@withLock
                 }
                 try {
@@ -668,11 +820,12 @@ class UsbLocalPlaybackController(
                         active.seekTo(0)
                         active.start()
                     }
-                    desiredPlayback = true
+                    focusBlocked = false
+                    resumeAfterFocusGain = false
                     _state.value = _state.value.copy(isPlaying = true, wantsPlayback = true, positionMs = 0L, error = null)
                     UsbPlaybackForegroundService.update(appContext, isPlaying = true, language = languageProvider())
                 } catch (_: Throwable) {
-                    stopPlayerLocked(clearState = true, stopForeground = true, releaseLogicSource = true)
+                    stopPlayerLocked(clearState = true, stopForeground = true, releaseLogicSource = false)
                     publishError("media_restart_failed")
                 }
             }
@@ -680,8 +833,8 @@ class UsbLocalPlaybackController(
     }
 
     /**
-     * Stop before handing Logic to another launcher source. Source switching is then performed by
-     * the existing coordinator; we intentionally do not release source 15 during that transition.
+     * Quiesce the local and factory USB players while retaining source 15. The coordinator must
+     * select and verify the destination Logic source before removing this inactive stack entry.
      */
     fun stopForSourceSwitch() {
         scope.launch(ioDispatcher) { stopForSourceSwitchAndAwait() }
@@ -689,13 +842,137 @@ class UsbLocalPlaybackController(
 
     suspend fun stopForSourceSwitchAndAwait(releaseLogicSource: Boolean = false): Boolean {
         return commandMutex.withLock {
-            val hadLocalOwner = _state.value.ownsLogicSource
-            stopPlayerLocked(
-                clearState = true,
-                stopForeground = true,
-                releaseLogicSource = releaseLogicSource
-            )
-            hadLocalOwner
+            if (!localSource15Reservation) return@withLock false
+
+            val currentSource = logicRepository.querySourceIdSync()
+            handoffResumePlayback = _state.value.ownsLogicSource &&
+                (desiredPlayback || _state.value.wantsPlayback)
+            handoffInProgress = true
+            desiredPlayback = false
+            resumeAfterFocusGain = false
+            focusBlocked = true
+            if (_state.value.ownsLogicSource) {
+                // Always stop our own MediaPlayer. Only the factory USB Binder may be paused,
+                // and only while Logic still reports source 15.
+                pauseOwnedPlayerLocked(wantsPlayback = false)
+            }
+
+            val factoryStopped = when (currentSource) {
+                15 -> pauseFactoryWhileLocalSourceSelected(
+                    stableForMs = 300L,
+                    timeoutMs = 1_200L
+                )
+                null -> false // Unknown Logic owner is not proof that factory USB is safely quiesced.
+                else -> {
+                    // Logic may already be in a call or an externally selected route. Do not
+                    // send a factory USB PAUSE to that route; let the coordinator verify it.
+                    true
+                }
+            }
+            if (!factoryStopped) {
+                handoffInProgress = false
+                desiredPlayback = handoffResumePlayback
+                resumeAfterFocusGain = handoffResumePlayback
+                focusBlocked = !audioFocusHeld
+                handoffResumePlayback = false
+                if (audioFocusHeld && desiredPlayback && _state.value.ownsLogicSource) {
+                    resumeOwnedPlayerIfSafeLocked()
+                }
+                return@withLock false
+            }
+
+            if (releaseLogicSource) {
+                // Ordered application shutdown: stop MediaPlayer first. The guarded release
+                // helper restores the previous source only after factory/Logic are rechecked.
+                stopPlayerLocked(
+                    clearState = true,
+                    stopForeground = true,
+                    releaseLogicSource = true
+                )
+                handoffInProgress = false
+            }
+            true
+        }
+    }
+
+    /**
+     * The destination has already become Logic's active focused source. Only now can source 15
+     * be removed without invoking resumeLastSource() and reviving the previous factory player.
+     */
+    suspend fun completeSourceHandoffAfterDestinationSelected(destinationSourceId: Int): Boolean {
+        return commandMutex.withLock {
+            if (!localSource15Reservation) return@withLock true
+            val completed = tryReleaseInactiveSource15(destinationSourceId)
+            if (!completed) {
+                // Leave source 15 paused and monitored. Never resume the local player over a
+                // destination whose focus is already active.
+                handoffInProgress = false
+                desiredPlayback = false
+                resumeAfterFocusGain = false
+                if (_state.value.ownsLogicSource) {
+                    stopPlayerLocked(
+                        clearState = true,
+                        stopForeground = true,
+                        releaseLogicSource = false
+                    )
+                }
+                if (localSource15Reservation) startOwnershipMonitorLocked()
+            }
+            completed
+        }
+    }
+
+    /** Resume only if the target selection failed and Logic still identifies our source 15. */
+    suspend fun resumeAfterFailedSourceHandoff() {
+        commandMutex.withLock {
+            if (!localSource15Reservation) {
+                handoffInProgress = false
+                handoffResumePlayback = false
+                return@withLock
+            }
+
+            val current = logicRepository.querySourceIdSync()
+            val shouldResume = handoffResumePlayback
+            handoffResumePlayback = false
+            handoffInProgress = false
+
+            if (current != 15) {
+                if (!isUsbPlaybackAllowedDuringVehicleState(isCallActive(), isInReverse())) {
+                    // A call/reverse interlock may temporarily move Logic to source 13 or another
+                    // third-source state. Preserve the resume intent until the vehicle releases it.
+                    desiredPlayback = shouldResume
+                    resumeAfterFocusGain = shouldResume
+                    focusBlocked = true
+                    if (_state.value.ownsLogicSource) {
+                        pauseOwnedPlayerLocked(wantsPlayback = shouldResume)
+                    }
+                    return@withLock
+                }
+                desiredPlayback = false
+                resumeAfterFocusGain = false
+                return@withLock
+            }
+
+            desiredPlayback = shouldResume
+            resumeAfterFocusGain = shouldResume
+            if (!isUsbPlaybackAllowedDuringVehicleState(isCallActive(), isInReverse())) {
+                focusBlocked = true
+                pauseOwnedPlayerLocked(wantsPlayback = shouldResume)
+                pauseFactoryWhileLocalSourceSelected(stableForMs = 250L, timeoutMs = 1_000L)
+                return@withLock
+            }
+            if (shouldResume && !audioFocusHeld && !requestAudioFocus()) {
+                focusBlocked = true
+                pauseOwnedPlayerLocked(wantsPlayback = true)
+                return@withLock
+            }
+            if (!ensureLocalSource15Ownership()) {
+                focusBlocked = true
+                pauseOwnedPlayerLocked(wantsPlayback = shouldResume)
+                return@withLock
+            }
+            focusBlocked = false
+            if (shouldResume && audioFocusHeld) resumeOwnedPlayerIfSafeLocked()
         }
     }
 
@@ -776,38 +1053,36 @@ class UsbLocalPlaybackController(
         timeoutMs: Long,
         shouldContinue: () -> Boolean = { true }
     ): Boolean {
-        if (!shouldContinue() ||
-            !isUsbPlaybackAllowedDuringVehicleState(isCallActive(), isInReverse()) ||
-            logicRepository.querySourceIdSync() != 15
-        ) return false
+        // This is a targeted PAUSE to ZhongHong's USB service, never a generic media key.
+        // It is safe during a call/reverse interlock only while Logic still reports source 15.
+        if (!shouldContinue() || logicRepository.querySourceIdSync() != 15) return false
 
-        return when (factoryUsbRepository.isFactoryPlaybackStoppedForLocal()) {
-            true -> true
-            false -> factoryUsbRepository.pauseAndConfirmForLocalPlayback(
-                stableForMs = stableForMs,
-                minimumObservationMs = stableForMs,
-                timeoutMs = timeoutMs,
-                reissuePauseOnRestart = true,
-                shouldContinue = {
-                    shouldContinue() &&
-                        isUsbPlaybackAllowedDuringVehicleState(isCallActive(), isInReverse()) &&
-                        logicRepository.querySourceIdSync() == 15
-                }
-            )
-            null -> false
-        }
+        // Do not treat a single "stopped" sample as a stable handoff: the factory
+        // MediaCtrlManager may deliver its focus-resume callback after this observation.
+        // Always send PAUSE and require a fresh continuous stopped window, reissuing PAUSE
+        // every 300ms if the stock player restarts while source 15 is still selected.
+        return factoryUsbRepository.pauseAndConfirmForLocalPlayback(
+            stableForMs = stableForMs,
+            minimumObservationMs = stableForMs,
+            timeoutMs = timeoutMs,
+            reissuePauseOnRestart = true,
+            shouldContinue = {
+                shouldContinue() && logicRepository.querySourceIdSync() == 15
+            }
+        )
     }
 
-    private suspend fun confirmOwnership(): Boolean {
-        if (!isUsbPlaybackAllowedDuringVehicleState(isCallActive(), isInReverse())) return false
+    private suspend fun confirmLogicSource15Ownership(): Boolean {
         val source = logicRepository.querySourceIdSync()
         val focus = logicRepository.queryHasFocusByIdSync(15)
         val factoryStopped = factoryUsbRepository.isFactoryPlaybackStoppedForLocal()
         val usbState = factoryUsbRepository.state.value
         val currentTrackPath = _state.value.currentTrack?.path
-        val currentFileStillOnMountedUsb = currentTrackPath == null ||
-            (isCanonicalUsbFileInsideMounts(currentTrackPath, usbState.mountPaths) &&
-                runCatching { File(currentTrackPath).isFile && File(currentTrackPath).canRead() }.getOrDefault(false))
+        val currentFileStillOnMountedUsb = isUsbLocalTrackStillMounted(
+            currentTrackPath,
+            usbState.mountPaths
+        ) && (currentTrackPath == null ||
+            runCatching { File(currentTrackPath).isFile && File(currentTrackPath).canRead() }.getOrDefault(false))
         return currentFileStillOnMountedUsb && isUsbLocalPlaybackOwnershipConfirmed(
             sourceId = source,
             hasSourceFocus = focus,
@@ -816,12 +1091,96 @@ class UsbLocalPlaybackController(
         )
     }
 
+    /**
+     * Recover the app's established source-15 lease after Logic/Android transient focus loss.
+     * The request is never issued unless this controller already owns the lease and source 15
+     * is still current. The OEM USB player is then paused again because setSourceId can wake it.
+     */
+    private suspend fun ensureLocalSource15Ownership(
+        shouldContinue: () -> Boolean = { true }
+    ): Boolean {
+        if (!localSource15Reservation || !shouldContinue() ||
+            !isUsbPlaybackAllowedDuringVehicleState(isCallActive(), isInReverse()) ||
+            logicRepository.querySourceIdSync() != 15
+        ) return false
+
+        if (confirmLogicSource15Ownership()) return true
+
+        // setSourceIdSync returns false when the focus read-back has not completed yet.
+        // We still inspect the live source and bounded focus observations instead of treating
+        // that first immediate return as proof that source 15 was not reacquired.
+        logicRepository.setSourceIdSync(15)
+        if (!shouldContinue() || logicRepository.querySourceIdSync() != 15) return false
+
+        if (!pauseFactoryWhileLocalSourceSelected(
+                stableForMs = 300L,
+                timeoutMs = 1_200L,
+                shouldContinue = shouldContinue
+            )
+        ) return false
+
+        repeat(5) {
+            if (!shouldContinue() ||
+                !isUsbPlaybackAllowedDuringVehicleState(isCallActive(), isInReverse()) ||
+                logicRepository.querySourceIdSync() != 15
+            ) return false
+            if (confirmLogicSource15Ownership()) return true
+            delay(100L)
+        }
+        return false
+    }
+
+    private suspend fun confirmOwnership(): Boolean =
+        isUsbPlaybackAllowedDuringVehicleState(isCallActive(), isInReverse()) &&
+            confirmLogicSource15Ownership()
+
+    private suspend fun tryReleaseInactiveSource15(destinationSourceId: Int): Boolean {
+        val current = logicRepository.querySourceIdSync()
+        val focus = logicRepository.queryHasFocusByIdSync(destinationSourceId)
+        if (!isUsbPlaybackAllowedDuringVehicleState(isCallActive(), isInReverse()) ||
+            !isConfirmedLogicHandoffDestination(destinationSourceId, focus) ||
+            !shouldReleaseLocalUsbReservationAfterHandoff(
+                ownsReservation = localSource15Reservation,
+                currentSourceId = current,
+                destinationSourceId = destinationSourceId
+            )
+        ) return false
+
+        if (!logicRepository.releaseSourceIdSync(15)) {
+            Log.w("QuickCockpitUsbPlayback", "Could not remove the inactive source-15 entry after destination selection")
+            return false
+        }
+
+        // releaseSourceIdSync proves that source 15 is no longer current. Mark the lease gone
+        // before the second read-back so a racing source selection can never make us release it twice.
+        localSource15Reservation = false
+        handoffInProgress = false
+        handoffResumePlayback = false
+        resumeAfterFocusGain = false
+        desiredPlayback = false
+
+        val afterRelease = logicRepository.querySourceIdSync()
+        if (afterRelease != destinationSourceId) {
+            Log.w(
+                "QuickCockpitUsbPlayback",
+                "Source-15 cleanup read-back differed from destination (expected=$destinationSourceId actual=$afterRelease)"
+            )
+            stopPlayerLocked(clearState = true, stopForeground = true, releaseLogicSource = false)
+            return false
+        }
+
+        stopPlayerLocked(clearState = true, stopForeground = true, releaseLogicSource = false)
+        return true
+    }
+
     private suspend fun requestAudioFocus(): Boolean {
         @Suppress("DEPRECATION")
+        // Logic SourceHelper owns persistent STREAM_MUSIC focus for source 15. It ignores
+        // LOSS_TRANSIENT_CAN_DUCK (-3), whereas a permanent GAIN here would revoke Logic focus.
         val result = audioManager.requestAudioFocus(
             focusListener,
             AudioManager.STREAM_MUSIC,
-            AudioManager.AUDIOFOCUS_GAIN
+            localUsbAudioFocusGainHint()
         )
         audioFocusHeld = result == AudioManager.AUDIOFOCUS_REQUEST_GRANTED
         return audioFocusHeld
@@ -845,36 +1204,108 @@ class UsbLocalPlaybackController(
     private fun startOwnershipMonitorLocked() {
         ownershipMonitor?.cancel()
         ownershipMonitor = scope.launch(ioDispatcher) {
-            while (_state.value.ownsLogicSource) {
+            while (localSource15Reservation) {
                 delay(350L)
-                if (!confirmOwnership()) {
-                    commandMutex.withLock {
-                        if (_state.value.ownsLogicSource) {
-                            // Quiet our own player first. Only then attempt to quiesce the OEM
-                            // player if its fresh state says it has resumed.
-                            player?.let { active ->
-                                if (readPlayerIsPlaying(active)) {
-                                    runCatching { withContext(playerDispatcher) { active.pause() } }
-                                }
-                            }
-                            _state.value = _state.value.copy(
-                                isPlaying = false,
-                                isPreparing = false
-                            )
-                            // Do not pause the OEM player if Logic has already moved to a
-                            // different source: that may be the user's newly selected playback.
-                            pauseFactoryWhileLocalSourceSelected(
-                                stableForMs = 150L,
-                                timeoutMs = 900L
-                            )
-                            stopPlayerLocked(clearState = true, stopForeground = true, releaseLogicSource = true)
-                            publishError("audio_ownership_lost")
-                        }
-                    }
-                    break
-                }
                 commandMutex.withLock {
+                    if (!localSource15Reservation) return@withLock
+                    if (handoffInProgress) return@withLock
+
+                    val logicSource = logicRepository.querySourceIdSync()
+                    if (logicSource == null) {
+                        // Binder loss is an unknown state, not proof that another source owns
+                        // audio. Pause locally and retain the lease until Logic reconnects.
+                        if (_state.value.ownsLogicSource) {
+                            resumeAfterFocusGain = desiredPlayback
+                            focusBlocked = true
+                            pauseOwnedPlayerLocked(wantsPlayback = desiredPlayback)
+                        }
+                        return@withLock
+                    }
+
+                    if (logicSource != 15) {
+                        val destinationFocus = logicRepository.queryHasFocusByIdSync(logicSource)
+                        if (isConfirmedLogicHandoffDestination(logicSource, destinationFocus) &&
+                            isUsbPlaybackAllowedDuringVehicleState(isCallActive(), isInReverse())
+                        ) {
+                            // Another concrete source has won. It is now safe to remove our
+                            // inactive source-15 entry; never send USB PAUSE to this new source.
+                            tryReleaseInactiveSource15(logicSource)
+                        } else if (_state.value.ownsLogicSource) {
+                            // Source 13 is the call path; 14/idle/unknown states are not a
+                            // completed media handoff. Keep the source-15 lease for restoration.
+                            resumeAfterFocusGain = desiredPlayback
+                            focusBlocked = true
+                            pauseOwnedPlayerLocked(wantsPlayback = desiredPlayback)
+                        }
+                        return@withLock
+                    }
+
+                    if (!isUsbPlaybackAllowedDuringVehicleState(isCallActive(), isInReverse())) {
+                        // Calls and the reverse camera outrank music. Preserve the queue and
+                        // source-15 lease, pause both USB engines, and resume only after the
+                        // interlock clears and Logic/factory read-backs agree again.
+                        if (_state.value.ownsLogicSource) {
+                            resumeAfterFocusGain = desiredPlayback
+                            focusBlocked = true
+                            pauseOwnedPlayerLocked(wantsPlayback = desiredPlayback)
+                        }
+                        pauseFactoryWhileLocalSourceSelected(stableForMs = 250L, timeoutMs = 1_000L)
+                        return@withLock
+                    }
+
+                    val currentTrackPath = _state.value.currentTrack?.path
+                    val mountedRoots = factoryUsbRepository.state.value.mountPaths
+                    if (!isUsbLocalTrackStillMounted(currentTrackPath, mountedRoots)) {
+                        // A USB eject can leave an open file descriptor readable briefly.
+                        // Stop it explicitly and clear the stale path before accepting a new stick.
+                        desiredPlayback = false
+                        resumeAfterFocusGain = false
+                        focusBlocked = true
+                        pauseOwnedPlayerLocked(wantsPlayback = false)
+                        stopPlayerLocked(
+                            clearState = true,
+                            stopForeground = true,
+                            releaseLogicSource = false
+                        )
+                        publishError("selected_track_unavailable")
+                        return@withLock
+                    }
+
+                    if (!shouldReassertLocalUsbLogicFocus(
+                            ownsLocalLease = localSource15Reservation,
+                            androidAudioFocusHeld = audioFocusHeld,
+                            vehicleAllowsPlayback = true
+                        )
+                    ) {
+                        // Another Android app currently owns permanent focus. Keep this local
+                        // lease paused; background polling must not re-request Logic source 15.
+                        if (_state.value.ownsLogicSource) {
+                            resumeAfterFocusGain = desiredPlayback
+                            focusBlocked = true
+                            pauseOwnedPlayerLocked(wantsPlayback = desiredPlayback)
+                        }
+                        pauseFactoryWhileLocalSourceSelected(stableForMs = 250L, timeoutMs = 1_000L)
+                        return@withLock
+                    }
+
+                    if (!ensureLocalSource15Ownership()) {
+                        // A Logic-focus gap or OEM auto-resume is not permission to release
+                        // source 15. Retain the lease and keep both USB players silent.
+                        if (_state.value.ownsLogicSource) {
+                            resumeAfterFocusGain = desiredPlayback
+                            focusBlocked = true
+                            pauseOwnedPlayerLocked(wantsPlayback = desiredPlayback)
+                        }
+                        pauseFactoryWhileLocalSourceSelected(stableForMs = 250L, timeoutMs = 1_000L)
+                        return@withLock
+                    }
+
+                    if (resumeAfterFocusGain && desiredPlayback && audioFocusHeld) {
+                        resumeOwnedPlayerIfSafeLocked()
+                    }
+
                     val active = player ?: return@withLock
+                    if (!playerPrepared) return@withLock
                     val playing = readPlayerIsPlaying(active)
                     val position = if (playing) {
                         withContext(playerDispatcher) {
@@ -890,6 +1321,7 @@ class UsbLocalPlaybackController(
                     }
                     _state.value = _state.value.copy(
                         isPlaying = playing,
+                        hasAudioFocus = audioFocusHeld,
                         positionMs = position,
                         durationMs = duration
                     )
@@ -958,12 +1390,21 @@ class UsbLocalPlaybackController(
             resumeAfterFocusGain = false
             focusBlocked = false
             duckedByFocus = false
-            releaseAudioFocus()
             UsbPlaybackForegroundService.stop(appContext)
         }
         val hadOwner = _state.value.ownsLogicSource
         if (clearState) _state.value = UsbLocalPlaybackState(queueMode = queueMode)
-        if (releaseLogicSource && hadOwner) releaseLogicSourceIfStillCurrent()
+        // Keep our Android focus until the OEM player has been stably paused and Logic has
+        // synchronously removed our source-15 entry. Only then may Android focus be abandoned.
+        if (releaseLogicSource && (hadOwner || localSource15Reservation)) {
+            releaseLogicSourceIfStillCurrent()
+        }
+        if (stopForeground) releaseAudioFocus()
+        // An error may stop MediaPlayer while keeping source 15 as a safety lease. Keep
+        // observing Logic so a real focused destination can later remove that inactive entry.
+        if (clearState && localSource15Reservation && !handoffInProgress) {
+            startOwnershipMonitorLocked()
+        }
     }
 
     /**
@@ -1003,32 +1444,88 @@ class UsbLocalPlaybackController(
             resumeAfterFocusGain = false
             focusBlocked = false
             duckedByFocus = false
-            releaseAudioFocus()
             UsbPlaybackForegroundService.stop(appContext)
-            if (releaseLogicSource && logicRepository.querySourceIdSync() == 15) {
+            if (releaseLogicSource && localSource15Reservation) {
                 releaseLogicSourceIfStillCurrent()
             }
+            releaseAudioFocus()
         }
         publishError(errorCode)
-    }
-
-    private fun rollbackSource15ReservationIfOurs(previousSourceId: Int?) {
-        val currentSourceId = logicRepository.querySourceIdSync()
-        if (shouldRollbackUsbLocalSourceReservation(previousSourceId, currentSourceId)) {
-            if (!logicRepository.releaseSourceIdSync(15)) {
-                Log.w("QuickCockpitUsbPlayback", "Could not synchronously roll back failed source-15 reservation")
-            }
+        if (localSource15Reservation && !handoffInProgress) {
+            startOwnershipMonitorLocked()
         }
     }
 
-    private fun releaseLogicSourceIfStillCurrent() {
-        if (logicRepository.querySourceIdSync() == 15) {
-            // This method is called only after this controller established local ownership.
-            // Do not require focus to remain true: it must also clean up when focus was lost
-            // immediately before shutdown. The source-ID read-back protects a newer selection.
-            if (!logicRepository.releaseSourceIdSync(15)) {
-                Log.w("QuickCockpitUsbPlayback", "Could not synchronously release our source-15 ownership")
+    private suspend fun rollbackSource15ReservationIfOurs(previousSourceId: Int?) {
+        val currentSourceId = logicRepository.querySourceIdSync()
+        if (!shouldRollbackUsbLocalSourceReservation(previousSourceId, currentSourceId)) return
+        if (!isUsbPlaybackAllowedDuringVehicleState(isCallActive(), isInReverse()) ||
+            logicRepository.queryHasFocusByIdSync(15) != true ||
+            !pauseFactoryWhileLocalSourceSelected(stableForMs = 300L, timeoutMs = 1_200L) ||
+            logicRepository.querySourceIdSync() != 15 ||
+            logicRepository.queryHasFocusByIdSync(15) != true ||
+            factoryUsbRepository.isFactoryPlaybackStoppedForLocal() != true
+        ) {
+            Log.w("QuickCockpitUsbPlayback", "Retaining source-15 lease because call/reverse, Logic focus, or factory-stop state is not confirmed")
+            return
+        }
+        if (logicRepository.releaseSourceIdSync(15)) {
+            localSource15Reservation = false
+        } else {
+            Log.w("QuickCockpitUsbPlayback", "Could not synchronously roll back source-15 reservation")
+        }
+    }
+
+    /**
+     * Orderly teardown may restore the previous Logic source, but only after our MediaPlayer
+     * is stopped, the vehicle interlocks are clear, Logic still grants source-15 focus, and the
+     * OEM USB Binder confirms stopped after a final repeated PAUSE.
+     */
+    private suspend fun releaseLogicSourceIfStillCurrent() {
+        if (!localSource15Reservation) return
+
+        val currentSource = logicRepository.querySourceIdSync()
+        if (currentSource == null) {
+            Log.w("QuickCockpitUsbPlayback", "Source 15 retained: Logic current source is unavailable during teardown")
+            return
+        }
+
+        if (currentSource != 15) {
+            // A destination may have been selected just before Activity/Application teardown.
+            // Clean only our inactive stack entry when a concrete destination has focus and the
+            // vehicle is not in a call/reverse state; otherwise retain the fail-closed lease.
+            val destinationFocus = logicRepository.queryHasFocusByIdSync(currentSource)
+            if (!isUsbPlaybackAllowedDuringVehicleState(isCallActive(), isInReverse()) ||
+                !isConfirmedLogicHandoffDestination(currentSource, destinationFocus)
+            ) {
+                Log.w("QuickCockpitUsbPlayback", "Inactive source-15 entry retained: destination is not safely confirmed")
+                return
             }
+            if (tryReleaseInactiveSource15(currentSource)) {
+                Log.i("QuickCockpitUsbPlayback", "Removed inactive source-15 entry after confirmed destination during teardown")
+            } else {
+                Log.w("QuickCockpitUsbPlayback", "Inactive source-15 entry retained: final destination read-back failed")
+            }
+            return
+        }
+
+        // Active source 15 is released only while this process still owns Android focus, Logic
+        // source focus is confirmed, and the factory USB engine has remained stopped after PAUSE.
+        if (!audioFocusHeld ||
+            !isUsbPlaybackAllowedDuringVehicleState(isCallActive(), isInReverse()) ||
+            logicRepository.queryHasFocusByIdSync(15) != true ||
+            !pauseFactoryWhileLocalSourceSelected(stableForMs = 350L, timeoutMs = 1_500L) ||
+            logicRepository.querySourceIdSync() != 15 ||
+            logicRepository.queryHasFocusByIdSync(15) != true ||
+            factoryUsbRepository.isFactoryPlaybackStoppedForLocal() != true
+        ) {
+            Log.w("QuickCockpitUsbPlayback", "Source 15 retained: teardown could not prove safe factory/Logic ownership")
+            return
+        }
+        if (logicRepository.releaseSourceIdSync(15)) {
+            localSource15Reservation = false
+        } else {
+            Log.w("QuickCockpitUsbPlayback", "Could not synchronously release source 15 during orderly teardown")
         }
     }
 

@@ -447,3 +447,5 @@ The four-theme design language is documented in [COCKPIT_DESIGN_SYSTEM.md](COCKP
 - Local USB source-15 acquisition fails closed when Bluetooth is the active Logic source and its playback state is unknown or a confirmed PAUSE cannot be completed.
 - Factory USB and Radio source transitions require fresh stable playback readback; transition pause does not overwrite explicit user-pause intent.
 - `MediaSourceCoordinator.stopAndAwait()` releases local MediaPlayer/source/focus before OEM USB listener unregistration and service unbind.
+
+- `pauseFactoryWhileLocalSourceSelected` always issues the OEM USB PAUSE and waits for a continuous false `isPlaying` window, even if the first sample is false; delayed factory focus-resume callbacks are a known source of overlap. During orderly teardown, local MediaPlayer/FD is stopped first, Android focus is held through verified factory pause and Logic cleanup, then Android focus is abandoned. Active source-15 release is refused if Android focus was already lost; inactive source-15 cleanup requires a freshly rechecked concrete destination/focus both before and after release.

@@ -195,3 +195,7 @@ Record important rejected approaches or reversions when they explain a decision 
 
 - Never adopt Logic source 15 when the local controller is not already the established owner. A known previous source other than 15 is required before requesting source 15; an unknown or already-15 source fails closed without taking it over.
 - Once the exact file has passed validation and the factory player is confirmed stopped, pause competing launcher Radio/BT/external audio before requesting Logic source 15. Do not wait until after source-15 focus is acquired while another launcher source may still be audible.
+
+- Every local-to-factory/player handoff must send an OEM USB PAUSE and observe a continuous stopped window even when the first isPlaying read already says false. A single false sample cannot rule out the delayed factory MediaCtrlManager focus-resume callback.
+- On orderly teardown, stop/release the local MediaPlayer and close its file descriptor first; keep Android duckable audio focus while re-pausing/confirming OEM USB and synchronously cleaning the Logic source-15 entry. Only then abandon Android focus. If Android focus has already been lost and source 15 is still current, retain the lease instead of restoring the previous factory player under another app.
+- Before releasing an inactive source-15 stack entry, read the active destination and its hasFocusById value again immediately before release; then verify the active destination again after release. If any read is unknown or changes, keep the handoff fail-closed.

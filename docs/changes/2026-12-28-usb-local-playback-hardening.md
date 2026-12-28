@@ -158,3 +158,9 @@ The previous generic UI message hid whether a failure came from OEM readiness, v
 The source-15 compensation path was tightened: when this request changed a known previous source to 15 but ownership confirmation then failed, the failed reservation is synchronously rolled back while 15 remains current. A confirmed local session releases its own still-current source reservation synchronously on shutdown.
 
 Automated regression coverage models an OEM focus-callback restart and source-15 rollback. These changes do not alter CAN decoding, MCU mappings, the Bluetooth serial allowlist/wire format, factory USB AIDL descriptor/transaction IDs, radio tuning or USB path containment. The exact new PR-head CI result and any further physical acceptance result must be recorded separately; no physical retest is claimed by this change.
+
+## Final teardown and delayed factory-resume hardening — 2026-12-28
+
+The factory pause gate no longer short-circuits when the first `isPlaying` read is already false. It always sends the OEM PAUSE transaction and observes a continuous stopped window, reissuing PAUSE if the factory media controller resumes. This accounts for delayed focus-resume callbacks rather than treating a single false sample as stable.
+
+Orderly teardown stops the local MediaPlayer and closes its file descriptor, retains Android duckable focus while verifying the factory USB pause and releasing source 15, then abandons Android focus. If that Android focus was already lost and source 15 remains current, the controller retains its lease rather than triggering Logic `resumeLastSource` while another app may own audio focus. Inactive source-15 cleanup rechecks the destination ID/focus immediately before release and verifies it again afterward.

@@ -1160,3 +1160,7 @@ Compose text-field values and the `EditableText` semantics property expose the l
 
 
 - A factory focus-resume can occur after the initial stable PAUSE has completed, because acquiring Logic source 15 may itself trigger an OEM source/focus callback. During the subsequent 1.2-second ownership stability window, fresh OEM playing observations must trigger another bounded PAUSE/re-read cycle while source 15 remains selected. If Logic has moved away from 15, abort local acquisition and never send PAUSE to the newly selected source.
+
+- A current `isPlaying=false` sample is not a stable stop. The factory MediaCtrlManager can deliver a delayed focus-resume callback after a PAUSE; every takeover/track-replacement/handoff pause must issue PAUSE and observe the full requested stopped window, reissuing PAUSE on a restart.
+- During orderly teardown keep the local Android focus request until the OEM USB pause and Logic source cleanup are complete. Abandoning Android focus first can deliver focus gain to the factory player while source 15 is still current, creating an audible overlap. When focus has already been lost, do not release active source 15; leave the lease fail-closed.
+- `releaseSourceIdSync` only proves the active source is no longer 15; it does not prove it is the intended target. Re-read target source ID and `hasFocusById(target)` immediately before release, then read the destination back afterward. Vendor UI/source changes are outside the app's transition mutex and can race a handoff.

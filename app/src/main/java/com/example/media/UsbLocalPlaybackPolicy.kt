@@ -29,6 +29,12 @@ internal fun isCanonicalUsbFileInsideMounts(path: String, mountPaths: List<Strin
     }
 }
 
+/** A selected local track remains valid only while its canonical path is under a mounted USB root. */
+internal fun isUsbLocalTrackStillMounted(
+    trackPath: String?,
+    mountPaths: List<String>
+): Boolean = trackPath == null || isCanonicalUsbFileInsideMounts(trackPath, mountPaths)
+
 /**
  * Source 15 is never an idle fallback: it is an externally reserved source and must not trigger
  * automatic restoration of the factory USB player.
@@ -125,3 +131,49 @@ internal fun shouldReassertFactoryUsbPauseDuringLocalOwnershipWait(
         vehicleAllowsPlayback &&
         logicSourceId == 15 &&
         factoryPlaybackStopped == false
+
+
+/**
+ * A local takeover may see 4099 -> 3 when the existing Bluetooth pause handshake
+ * explicitly acquires A2DP. Any other source change during preflight belongs to a newer owner.
+ */
+internal fun isUsbLocalTakeoverSourceStillExpected(
+    previousSourceId: Int?,
+    currentSourceId: Int?
+): Boolean = when (previousSourceId) {
+    null, 15 -> false
+    4099 -> currentSourceId == 4099 || currentSourceId == 3
+    else -> currentSourceId == previousSourceId
+}
+
+/** Logic source 15 is removed only after a different destination is already selected. */
+internal fun shouldReleaseLocalUsbReservationAfterHandoff(
+    ownsReservation: Boolean,
+    currentSourceId: Int?,
+    destinationSourceId: Int?
+): Boolean =
+    ownsReservation &&
+        destinationSourceId != null &&
+        destinationSourceId in setOf(0, 1, 2, 3, 11, 12) &&
+        currentSourceId == destinationSourceId
+
+/** Only these source IDs represent confirmed non-call Logic destinations. */
+internal fun isConfirmedLogicHandoffDestination(
+    sourceId: Int?,
+    hasFocus: Boolean?
+): Boolean = sourceId != null && sourceId in setOf(0, 1, 2, 3, 11, 12) && hasFocus == true
+
+/**
+ * Logic SourceHelper keeps its persistent focus for AUDIOFOCUS_LOSS_TRANSIENT_CAN_DUCK (-3).
+ * A permanent GAIN from the local MediaPlayer would revoke Logic's hasFocusById(15).
+ */
+internal fun localUsbAudioFocusGainHint(): Int =
+    android.media.AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK
+
+
+/** Background recovery must not reclaim Logic while Android audio focus belongs to another app. */
+internal fun shouldReassertLocalUsbLogicFocus(
+    ownsLocalLease: Boolean,
+    androidAudioFocusHeld: Boolean,
+    vehicleAllowsPlayback: Boolean
+): Boolean = ownsLocalLease && androidAudioFocusHeld && vehicleAllowsPlayback

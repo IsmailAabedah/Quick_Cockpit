@@ -116,6 +116,57 @@ class UsbLocalPlaybackPolicyTest {
     }
 
     @Test
+    fun takeoverPreflightAllowsOnlyUnchangedSourceOrTheBluetoothAcquireTransition() {
+        assertTrue(isUsbLocalTakeoverSourceStillExpected(1, 1))
+        assertTrue(isUsbLocalTakeoverSourceStillExpected(0, 0))
+        assertTrue(isUsbLocalTakeoverSourceStillExpected(3, 3))
+        assertTrue(isUsbLocalTakeoverSourceStillExpected(4099, 4099))
+        assertTrue(isUsbLocalTakeoverSourceStillExpected(4099, 3))
+        assertFalse(isUsbLocalTakeoverSourceStillExpected(1, 0))
+        assertFalse(isUsbLocalTakeoverSourceStillExpected(0, 3))
+        assertFalse(isUsbLocalTakeoverSourceStillExpected(3, 0))
+        assertFalse(isUsbLocalTakeoverSourceStillExpected(4099, 1))
+        assertFalse(isUsbLocalTakeoverSourceStillExpected(null, 1))
+        assertFalse(isUsbLocalTakeoverSourceStillExpected(15, 15))
+    }
+
+    @Test
+    fun inactiveSource15CanBeRemovedOnlyAfterADifferentDestinationHasFocus() {
+        listOf(0, 1, 2, 3, 11, 12).forEach { destination ->
+            assertTrue(shouldReleaseLocalUsbReservationAfterHandoff(true, destination, destination))
+            assertTrue(isConfirmedLogicHandoffDestination(destination, true))
+            assertFalse(isConfirmedLogicHandoffDestination(destination, false))
+            assertFalse(isConfirmedLogicHandoffDestination(destination, null))
+        }
+        assertFalse(shouldReleaseLocalUsbReservationAfterHandoff(false, 0, 0))
+        assertFalse(shouldReleaseLocalUsbReservationAfterHandoff(true, 15, 0))
+        assertFalse(shouldReleaseLocalUsbReservationAfterHandoff(true, 0, 15))
+        assertFalse(shouldReleaseLocalUsbReservationAfterHandoff(true, 3, 0))
+        assertFalse(shouldReleaseLocalUsbReservationAfterHandoff(true, null, 0))
+        assertFalse(shouldReleaseLocalUsbReservationAfterHandoff(true, 0, null))
+        assertFalse(isConfirmedLogicHandoffDestination(13, true))
+        assertFalse(isConfirmedLogicHandoffDestination(15, true))
+        assertFalse(isConfirmedLogicHandoffDestination(4096, true))
+        assertFalse(isConfirmedLogicHandoffDestination(4097, true))
+    }
+
+    @Test
+    fun backgroundMonitorDoesNotReclaimLogicWhileAnotherAndroidAppHasFocus() {
+        assertTrue(shouldReassertLocalUsbLogicFocus(true, true, true))
+        assertFalse(shouldReassertLocalUsbLogicFocus(true, false, true))
+        assertFalse(shouldReassertLocalUsbLogicFocus(true, true, false))
+        assertFalse(shouldReassertLocalUsbLogicFocus(false, true, true))
+    }
+
+    @Test
+    fun localUsbUsesDuckableFocusAndDoesNotStealLogicPersistentSourceFocus() {
+        assertEquals(
+            android.media.AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK,
+            localUsbAudioFocusGainHint()
+        )
+    }
+
+    @Test
     fun factoryPauseIsReassertedOnlyWhileLocalSource15IsStillSelected() {
         assertTrue(
             shouldReassertFactoryUsbPauseDuringLocalOwnershipWait(
@@ -131,6 +182,20 @@ class UsbLocalPlaybackPolicyTest {
         assertFalse(shouldReassertFactoryUsbPauseDuringLocalOwnershipWait(15, null, true, true))
         assertFalse(shouldReassertFactoryUsbPauseDuringLocalOwnershipWait(15, false, false, true))
         assertFalse(shouldReassertFactoryUsbPauseDuringLocalOwnershipWait(15, false, true, false))
+    }
+
+    @Test
+    fun detachedUsbInvalidatesTheSelectedTrackButAnEmptyQueueNeedsNoPath() {
+        val root = Files.createTempDirectory("usb-detach-").toFile()
+        try {
+            val track = File(root, "song.mp3")
+            track.writeBytes(byteArrayOf(1, 2, 3))
+            assertTrue(isUsbLocalTrackStillMounted(track.absolutePath, listOf(root.absolutePath)))
+            assertFalse(isUsbLocalTrackStillMounted(track.absolutePath, emptyList()))
+            assertTrue(isUsbLocalTrackStillMounted(null, emptyList()))
+        } finally {
+            root.deleteRecursively()
+        }
     }
 
     @Test

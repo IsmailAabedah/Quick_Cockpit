@@ -1056,3 +1056,14 @@ Compose text-field values and the `EditableText` semantics property expose the l
 
 - Do not block a Logic source transition merely because Bluetooth playback is reported active when the direct serial-control capability has not been confirmed. Await the owner PAUSE only when its capability probe passed; the acknowledged Logic source change is still the authoritative routing handoff.
 - Activity-resume recovery should issue the factory USB source command once. Pass the confirmed selection into the common auto-resume path rather than repeating the same Binder command.
+
+
+## 2026-12-28 — Source confirmation and teardown must cover every owner
+
+- Roll back Logic source 15 only when this operation introduced it, a fresh read still reports 15, and Logic confirms focus for 15. Complete `releaseSourceIdSync(15)` before another source request; do not queue asynchronous rollback.
+- A Binder/MCU command acknowledgement is not playback confirmation. Factory USB PLAY/PAUSE and MCU Radio PLAYSTATE require fresh stable readback. Source-transition pause must preserve explicit user-pause intent and resume timestamps.
+- When local USB is about to claim source 15 from an active Bluetooth Logic source, unknown playback state is not proof of silence. Require a known stopped state or a confirmed allow-listed PAUSE.
+- Recursive USB library scans carry a source-intent generation; a newer user selection invalidates the scan before it can reserve source 15.
+- Route all Bluetooth music actions, including mute and route tests, through `MediaSourceCoordinator`; no UI or Logic media callback may trigger A2DP outside the shared gate.
+- Teardown order is local MediaPlayer stop, source/focus release, OEM listener unregister, then service unbind.
+- Integration tests crossing BT/Radio boundaries model the OEM Logic callback and RadioInfo readback and await completion; fixed 120ms sleeps are invalid for a 3-second A2DP handshake.

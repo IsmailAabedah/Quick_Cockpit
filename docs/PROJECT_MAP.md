@@ -438,3 +438,12 @@ The four-theme design language is documented in [COCKPIT_DESIGN_SYSTEM.md](COCKP
 - Factory USB auto-start is independent of launcher foreground recovery. The insertion guard keeps MainActivity on the Media/USB tab and suppresses OEM AIDL playback only while the insertion-return window remains active. The first PAUSE is immediate, followed by restart-aware AIDL confirmation and recurring checks until the window expires. Intentional external launches cancel suppression; the explicit factory USB shortcut clears the pause override before opening the OEM app.
 - The local USB file index is authoritative. Folder options include ancestor directories, folder queues include descendants, and Play All / Play Folder await a fresh local index. The USB page transport targets only the local player and remains disabled outside a verified local session.
 - The local queue is exposed in a compact pop-up for preview and selection. Player intent survives preparation/focus changes, undecodable files are skipped with a bounded traversal, and already-owned local sessions avoid repeating the full factory pause wait for each track.
+
+
+## Media source transition details — final review 2026-12-28
+
+- `MediaSourceIntentCounter` invalidates stale USB scans when a newer source/playback action arrives.
+- All Bluetooth music actions (including mute and route tests) are coordinator-owned and serialized before A2DP/serial work.
+- Local USB source-15 acquisition fails closed when Bluetooth is the active Logic source and its playback state is unknown or a confirmed PAUSE cannot be completed.
+- Factory USB and Radio source transitions require fresh stable playback readback; transition pause does not overwrite explicit user-pause intent.
+- `MediaSourceCoordinator.stopAndAwait()` releases local MediaPlayer/source/focus before OEM USB listener unregistration and service unbind.

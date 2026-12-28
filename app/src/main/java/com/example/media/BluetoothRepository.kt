@@ -31,6 +31,7 @@ import com.example.vehicle.LogicRepository
 import com.example.vehicle.SystemStateRepository
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -100,7 +101,12 @@ class BluetoothRepository(
     private val diagnostics: DiagnosticCenter,
     private val scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.IO),
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
-    private val systemStateRepository: SystemStateRepository? = null
+    private val systemStateRepository: SystemStateRepository? = null,
+    private val requestA2dpAcquire: () -> Unit = {
+        context.sendBroadcast(Intent("net.easyconn.a2dp.acquire").apply {
+            setPackage(ZHONGHONG_BT_PACKAGE)
+        })
+    }
 ) {
     companion object {
         const val ZHONGHONG_BT_PACKAGE = "com.zhonghong.bluetooth"
@@ -753,7 +759,7 @@ class BluetoothRepository(
     private suspend fun ensureBtSourceWithHandshake(
         retryFailedAttempt: Boolean = false
     ): Int? = withContext(ioDispatcher) {
-        val current = logicRepository.querySourceIdSync() ?: logicRepository.state.value.sourceId
+        val current = logicRepository.querySourceIdSync() ?: return@withContext null
         when (val decision = a2dpAcquireGate.begin(current, retryFailedAttempt)) {
             BluetoothA2dpAcquireGate.Decision.AlreadyAcquired -> {
                 return@withContext 3
@@ -774,10 +780,7 @@ class BluetoothRepository(
                 var confirmed = false
                 try {
                     try {
-                        val intent = Intent("net.easyconn.a2dp.acquire").apply {
-                            setPackage(ZHONGHONG_BT_PACKAGE)
-                        }
-                        context.sendBroadcast(intent)
+                        requestA2dpAcquire()
                         diagnostics.log("BluetoothRepository", "INFO", "Sent one-shot net.easyconn.a2dp.acquire (prevSource=$current)")
                     } catch (t: Throwable) {
                         diagnostics.log("BluetoothRepository", "WARN", "Failed sending net.easyconn.a2dp.acquire: ${t.message}")
@@ -785,7 +788,7 @@ class BluetoothRepository(
 
                     repeat(HANDSHAKE_MAX_POLLS) { step ->
                         delay(HANDSHAKE_POLL_INTERVAL_MS)
-                        val polled = logicRepository.querySourceIdSync() ?: logicRepository.state.value.sourceId
+                        val polled = logicRepository.querySourceIdSync() ?: return@withContext null
                         if (polled == 3) {
                             confirmed = true
                             diagnostics.log("BluetoothRepository", "INFO", "Logic source became 3 after ${(step + 1) * HANDSHAKE_POLL_INTERVAL_MS}ms")
@@ -1039,7 +1042,8 @@ class BluetoothRepository(
         if (!PhoneNumberPolicy.isAllowedWireCommand(command.wireCommand)) return false
         if (!reserveSerialButton("MUSIC_" + command.button.name)) return false
         return try {
-            commandMutex.withLock { ensureBtSourceWithHandshake() }
+            val acquiredSource = commandMutex.withLock { ensureBtSourceWithHandshake() }
+            if (acquiredSource != 3) return false
             val completion = CompletableDeferred<Boolean>()
             val queued = enqueueReservedSerialCommand(
                 command.wireCommand,
@@ -1050,7 +1054,9 @@ class BluetoothRepository(
                 onResult = { sent -> completion.complete(sent) }
             )
             if (!queued) return false
-            withTimeoutOrNull(5_000L) { completion.await() } ?: false
+            completion.await()
+        } catch (cancelled: CancellationException) {
+            throw cancelled
         } catch (failure: Throwable) {
             diagnostics.log("BluetoothRepository", "WARN", "Awaited BT command failed: " + (failure.message ?: "unknown"))
             false
@@ -1126,7 +1132,12 @@ class BluetoothRepository(
                     }
                 }
 
-                val sent = writeSerialCommand(commandLine)
+                val sent = try {
+                    writeSerialCommand(commandLine)
+                } catch (failure: Throwable) {
+                    diagnostics.log("BluetoothRepository", "WARN", "Serial write threw: " + (failure.message ?: failure.javaClass.simpleName))
+                    false
+                }
                 lastSerialCommandAtMs = SystemClock.elapsedRealtime()
                 try {
                     if (sent) {
@@ -1139,11 +1150,14 @@ class BluetoothRepository(
                             "Direct serial access failed; phone and Bluetooth direct controls disabled"
                         )
                     }
-                } finally { onResult?.invoke(sent) }
+                } finally {
+                    onResult?.invoke(sent)
+                }
             }
             true
         } catch (_: Throwable) {
             disableDirectSerialControls("Serial executor unavailable")
+            onResult?.invoke(false)
             false
         }
     }

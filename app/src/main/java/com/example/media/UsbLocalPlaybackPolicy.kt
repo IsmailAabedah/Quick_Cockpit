@@ -96,3 +96,28 @@ internal fun canClaimUsbLocalPlaybackSource(
     previousSourceId: Int?,
     alreadyLocalOwner: Boolean
 ): Boolean = alreadyLocalOwner || (previousSourceId != null && previousSourceId != 15)
+
+
+/** Roll back source 15 only when this operation introduced it and Logic confirms our focus. */
+internal fun shouldRollbackUsbLocalSourceReservation(
+    previousSourceId: Int?,
+    currentSourceId: Int?,
+    hasUsbLocalFocus: Boolean?
+): Boolean =
+    previousSourceId != null &&
+        previousSourceId != 15 &&
+        currentSourceId == 15 &&
+        hasUsbLocalFocus == true
+
+/** Local USB must not treat an unknown Bluetooth state as proof that the stream is silent. */
+internal fun canHandOffBluetoothToLocalUsb(
+    bluetoothSourceActive: Boolean,
+    playbackStateKnown: Boolean,
+    playbackStateAssumed: Boolean,
+    isPlaying: Boolean,
+    pauseConfirmed: Boolean
+): Boolean {
+    if (!bluetoothSourceActive) return true
+    if (!playbackStateKnown || playbackStateAssumed) return false
+    return if (isPlaying) pauseConfirmed else true
+}

@@ -13,6 +13,7 @@ import android.os.Binder
 import android.os.Build
 import android.os.IBinder
 import android.os.Parcel
+import android.os.SystemClock
 import android.os.Environment
 import android.os.storage.StorageManager
 import androidx.core.content.ContextCompat
@@ -100,6 +101,7 @@ class UsbMediaRepository(
 
     private var trackSeekJob: Job? = null
     private val commandMutex = Mutex()
+    @Volatile private var serviceBindRequested = false
     private val callbackStateLock = Any()
     private var serviceCallbackRevision = 0L
     @Volatile private var navigationFolderPath: String? = null
@@ -248,6 +250,7 @@ class UsbMediaRepository(
                 connection,
                 Context.BIND_AUTO_CREATE
             )
+            serviceBindRequested = ok
             diagnostics.updateAdapter(
                 id = "usb_music",
                 name = "USB Music Service",
@@ -271,20 +274,28 @@ class UsbMediaRepository(
     }
 
     fun stop() {
-        try {
-            context.unregisterReceiver(usbReceiver)
-        } catch (_: Throwable) {
+        scope.launch(ioDispatcher) { stopAndAwait() }
+    }
+
+    /** Wait for a pending factory track operation and unregister the listener before unbinding. */
+    suspend fun stopAndAwait() {
+        trackSeekJob?.cancel()
+        trackSeekJob?.join()
+        try { context.unregisterReceiver(usbReceiver) } catch (_: Throwable) { }
+        commandMutex.withLock {
+            val service = binder?.takeIf { it.isBinderAlive }
+            if (service != null && listenerRegistered) unregisterListener(service)
+            if (serviceBindRequested) {
+                try { context.unbindService(connection) } catch (_: Throwable) { }
+            }
+            serviceBindRequested = false
+            binder = null
+            listenerRegistered = false
+            synchronized(callbackStateLock) {
+                serviceCallbackRevision += 1L
+                _state.value = _state.value.copy(serviceBound = false, isPlaying = false)
+            }
         }
-        val b = binder
-        if (b != null && listenerRegistered) {
-            scope.launch(ioDispatcher) { commandMutex.withLock { unregisterListener(b) } }
-        }
-        try {
-            context.unbindService(connection)
-        } catch (_: Throwable) {
-        }
-        binder = null
-        listenerRegistered = false
     }
 
     fun clearStaleMetadata() {
@@ -372,16 +383,91 @@ class UsbMediaRepository(
 
     fun setMusicSource() = sendSimpleCommand(TX_SET_MUSIC_SOURCE)
     suspend fun setMusicSourceAndAwait(): Boolean = sendSimpleCommandAndAwait(TX_SET_MUSIC_SOURCE)
-    suspend fun playAndAwait(): Boolean {
-        userExplicitlyPaused = false
-        lastConfirmedPlayingAtMs = System.currentTimeMillis()
-        return sendSimpleCommandAndAwait(TX_PLAY)
+    /** Explicit source selection starts factory USB only after fresh stable PLAY readback. */
+    suspend fun playAndAwait(): Boolean = commandMutex.withLock {
+        val service = binder?.takeIf { it.isBinderAlive } ?: return@withLock false
+        val oldUserPause = userExplicitlyPaused
+        val oldPlayAt = lastConfirmedPlayingAtMs
+        val oldPauseAt = lastServicePausedAtMs
+        if (!transactSimpleSync(service, TX_PLAY)) return@withLock false
+        val confirmed = awaitFactoryPlaybackStateLocked(service, true, stableForMs = 120L, timeoutMs = 1_800L)
+        if (confirmed) {
+            userExplicitlyPaused = false
+            lastConfirmedPlayingAtMs = System.currentTimeMillis()
+            lastServicePausedAtMs = 0L
+        } else {
+            userExplicitlyPaused = oldUserPause
+            lastConfirmedPlayingAtMs = oldPlayAt
+            lastServicePausedAtMs = oldPauseAt
+        }
+        confirmed
     }
-    suspend fun pauseAndAwait(): Boolean {
-        userExplicitlyPaused = true
-        lastConfirmedPlayingAtMs = 0L
-        lastServicePausedAtMs = 0L
-        return sendSimpleCommandAndAwait(TX_PAUSE)
+
+    /** Source-transition pause preserves explicit user intent and resume timestamps. */
+    suspend fun pauseAndAwait(): Boolean = commandMutex.withLock {
+        val service = binder?.takeIf { it.isBinderAlive } ?: return@withLock false
+        val oldUserPause = userExplicitlyPaused
+        val oldPlayAt = lastConfirmedPlayingAtMs
+        val oldPauseAt = lastServicePausedAtMs
+        if (!transactSimpleSync(service, TX_PAUSE)) return@withLock false
+        val confirmed = awaitFactoryPlaybackStateLocked(
+            service, false, stableForMs = 300L, timeoutMs = 1_800L,
+            reissueCommand = TX_PAUSE, reissueIntervalMs = 300L
+        )
+        userExplicitlyPaused = oldUserPause
+        lastConfirmedPlayingAtMs = oldPlayAt
+        lastServicePausedAtMs = oldPauseAt
+        confirmed
+    }
+
+    /** Explicit user Pause is persisted only after the OEM player confirms that it has stopped. */
+    suspend fun pauseByUserAndAwait(): Boolean = commandMutex.withLock {
+        val service = binder?.takeIf { it.isBinderAlive } ?: return@withLock false
+        val oldUserPause = userExplicitlyPaused
+        val oldPlayAt = lastConfirmedPlayingAtMs
+        val oldPauseAt = lastServicePausedAtMs
+        if (!transactSimpleSync(service, TX_PAUSE)) return@withLock false
+        val confirmed = awaitFactoryPlaybackStateLocked(service, false, stableForMs = 200L, timeoutMs = 1_500L)
+        if (confirmed) {
+            userExplicitlyPaused = true
+            lastConfirmedPlayingAtMs = 0L
+            lastServicePausedAtMs = System.currentTimeMillis()
+        } else {
+            userExplicitlyPaused = oldUserPause
+            lastConfirmedPlayingAtMs = oldPlayAt
+            lastServicePausedAtMs = oldPauseAt
+        }
+        confirmed
+    }
+
+    suspend fun playPauseAndAwait(): Boolean = commandMutex.withLock {
+        val service = binder?.takeIf { it.isBinderAlive } ?: return@withLock false
+        val playing = transactBoolean(service, TX_IS_PLAYING) ?: return@withLock false
+        val targetPlaying = !playing
+        if (!transactSimpleSync(service, if (targetPlaying) TX_PLAY else TX_PAUSE)) return@withLock false
+        val confirmed = awaitFactoryPlaybackStateLocked(service, targetPlaying, stableForMs = 150L, timeoutMs = 1_500L)
+        if (confirmed) {
+            userExplicitlyPaused = !targetPlaying
+            if (targetPlaying) {
+                lastConfirmedPlayingAtMs = System.currentTimeMillis()
+                lastServicePausedAtMs = 0L
+            } else {
+                lastConfirmedPlayingAtMs = 0L
+                lastServicePausedAtMs = System.currentTimeMillis()
+            }
+        }
+        confirmed
+    }
+
+    suspend fun nextAndAwait(): Boolean = navigateAndAwait(TX_NEXT)
+    suspend fun previousAndAwait(): Boolean = navigateAndAwait(TX_PREV)
+
+    private suspend fun navigateAndAwait(command: Int): Boolean = commandMutex.withLock {
+        val service = binder?.takeIf { it.isBinderAlive } ?: return@withLock false
+        if (!transactSimpleSync(service, command)) return@withLock false
+        delay(150L)
+        queryCurrentSnapshotLocked(service)
+        true
     }
 
     fun selectTrack(requestedTrack: UsbTrackItem, onEnsureUsbSource: () -> Unit = {}) {
@@ -736,6 +822,38 @@ class UsbMediaRepository(
             val service = binder?.takeIf { it.isBinderAlive } ?: return@withLock null
             transactBoolean(service, TX_IS_PLAYING)?.not()
         }
+    private suspend fun awaitFactoryPlaybackStateLocked(
+        service: IBinder,
+        wantPlaying: Boolean,
+        stableForMs: Long,
+        timeoutMs: Long,
+        reissueCommand: Int? = null,
+        reissueIntervalMs: Long = 300L
+    ): Boolean {
+        val startedAt = SystemClock.elapsedRealtime()
+        val deadline = startedAt + timeoutMs
+        var stableSince = 0L
+        var lastReissueAt = startedAt
+        while (SystemClock.elapsedRealtime() < deadline) {
+            if (binder !== service || !service.isBinderAlive) return false
+            val observed = transactBoolean(service, TX_IS_PLAYING) ?: return false
+            val now = SystemClock.elapsedRealtime()
+            queryCurrentSnapshotLocked(service)
+            if (observed == wantPlaying) {
+                if (stableSince == 0L) stableSince = now
+                if (now - stableSince >= stableForMs) return true
+            } else {
+                stableSince = 0L
+                if (reissueCommand != null && now - lastReissueAt >= reissueIntervalMs) {
+                    if (!transactSimpleSync(service, reissueCommand)) return false
+                    lastReissueAt = now
+                }
+            }
+            delay(100L)
+        }
+        return false
+    }
+
     private fun queryCurrentSnapshotLocked(b: IBinder) {
         if (!b.isBinderAlive) return
         val revisionAtReadStart = synchronized(callbackStateLock) { serviceCallbackRevision }

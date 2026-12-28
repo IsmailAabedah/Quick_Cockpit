@@ -512,14 +512,46 @@ class RadioRepository(
         )
     }
 
-    fun togglePlayPause(play: Boolean) { scope.launch(ioDispatcher) { togglePlayPauseAndAwait(play) } }
-    suspend fun togglePlayPauseAndAwait(play: Boolean): Boolean = commandMutex.withLock {
-        val accepted = mcuRepository.sendRadioCommand(McuRepository.DOMAIN_RADIO,
-            JSONObject().put("RADIO_PLAYSTATE", if (play) 0 else 1))
-        if (accepted) { delay(350L); mcuRepository.readDomain1Radio()?.let(::updateFromSnapshot) }
-        accepted
+    fun togglePlayPause(play: Boolean) {
+        scope.launch(ioDispatcher) { togglePlayPauseAndAwait(play) }
     }
-    suspend fun refreshAfterSourceSwitch() {
-        commandMutex.withLock { delay(350L); mcuRepository.readDomain1Radio()?.let(::updateFromSnapshot) }
+
+    /** An accepted MCU write is not proof that RADIO_PLAYSTATE changed. */
+    suspend fun togglePlayPauseAndAwait(play: Boolean): Boolean = commandMutex.withLock {
+        val initial = mcuRepository.readDomain1Radio() ?: return@withLock false
+        updateFromSnapshot(initial)
+        if (RadioSnapshotParser.parse(initial).isPlaying == play) return@withLock true
+        val accepted = mcuRepository.sendRadioCommand(
+            McuRepository.DOMAIN_RADIO,
+            JSONObject().put("RADIO_PLAYSTATE", if (play) 0 else 1)
+        )
+        if (!accepted) return@withLock false
+
+        val deadline = SystemClock.elapsedRealtime() + 1_800L
+        var matches = 0
+        while (SystemClock.elapsedRealtime() < deadline) {
+            delay(120L)
+            val snapshot = mcuRepository.readDomain1Radio()
+            if (snapshot == null) {
+                matches = 0
+                continue
+            }
+            updateFromSnapshot(snapshot)
+            if (RadioSnapshotParser.parse(snapshot).isPlaying == play) {
+                matches += 1
+                if (matches >= 2) return@withLock true
+            } else {
+                matches = 0
+            }
+        }
+        diagnostics.log("RadioRepository", "WARN", "RADIO_PLAYSTATE readback did not confirm target=$play")
+        false
+    }
+
+    suspend fun refreshAfterSourceSwitch(): Boolean = commandMutex.withLock {
+        delay(120L)
+        val snapshot = mcuRepository.readDomain1Radio() ?: return@withLock false
+        updateFromSnapshot(snapshot)
+        true
     }
 }

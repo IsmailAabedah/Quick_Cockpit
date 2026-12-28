@@ -1,6 +1,7 @@
 package com.example.media
 
 import kotlinx.coroutines.sync.Mutex
+import java.util.concurrent.atomic.AtomicLong
 
 /**
  * Serializes local USB acquisition with factory-app launches and launcher source handoffs.
@@ -17,4 +18,12 @@ class MediaSourceTransitionGate {
             mutex.unlock()
         }
     }
+}
+
+
+/** Invalidates slow pre-gate work when the user makes a newer source/playback request. */
+internal class MediaSourceIntentCounter {
+    private val sequence = AtomicLong(0L)
+    fun beginIntent(): Long = sequence.incrementAndGet()
+    fun isCurrent(intent: Long): Boolean = sequence.get() == intent
 }

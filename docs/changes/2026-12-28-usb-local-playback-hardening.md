@@ -33,3 +33,10 @@ The first CI run after enforcing awaited source transitions exposed two integrat
 
 
 The #1383 run exposed that a Bluetooth source marked as playing could block switching to Radio/USB when direct serial control had not been confirmed available. That must not trap the user on Bluetooth: the direct PAUSE is now awaited only when its capability probe has positively passed; otherwise the subsequent acknowledged Logic source change remains the authoritative handoff. The resume recovery path also avoids sending the same factory USB source command twice when its initial source restore already succeeded.
+
+
+## Full dependency-path review and follow-up — 2026-12-28
+
+The full review found and addressed additional lifecycle and concurrency gaps beyond the original CI failure: synchronous ownership-aware rollback for failed source-15 reservation; stable factory USB pause/play readback that preserves explicit user intent; stable MCU Radio PLAYSTATE readback; strict known-stopped Bluetooth observation for local source-15 acquisition; intent generations for slow USB scans; coordinator routing for every Bluetooth music control; and ordered local-player/service shutdown.
+
+The A2DP and Radio integration fixtures model the OEM Logic source callback and RadioInfo readback and await the completed transition rather than sleeping for an assumed 120 ms. These automated fixtures validate protocol contracts, not physical proprietary head-unit behavior.

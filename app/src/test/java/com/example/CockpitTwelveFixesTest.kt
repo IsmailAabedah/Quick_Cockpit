@@ -176,14 +176,16 @@ class CockpitTwelveFixesTest {
         val mcu = McuRepository(diag, scope, Dispatchers.Unconfined)
         val sys = SystemStateRepository(ctx, diag, scope)
         val usb = UsbMediaRepository(ctx, diag, scope)
-        val bt = BluetoothRepository(ctx, logic, diag, scope, Dispatchers.Unconfined)
-        val radioPort = object : com.example.vehicle.RadioMcuPort {
-            override val radioJson = kotlinx.coroutines.flow.MutableStateFlow<org.json.JSONObject?>(null)
-            override suspend fun sendRadioCommand(domain: Int, payload: org.json.JSONObject): Boolean =
-                domain == McuRepository.DOMAIN_RADIO
-            override fun readDomain1Radio(): org.json.JSONObject? = null
-        }
-        val radio = RadioRepository(radioPort, logic, diag, scope)
+        val bt = BluetoothRepository(
+            ctx, logic, diag, scope, Dispatchers.Unconfined,
+            requestA2dpAcquire = {
+                ctx.sendBroadcast(android.content.Intent("net.easyconn.a2dp.acquire")
+                    .setPackage("com.zhonghong.bluetooth"))
+                val previous = logic.querySourceIdSync() ?: logic.state.value.sourceId
+                logic.handleEvent("onSourceChanged", "3", previous.toString())
+            }
+        )
+        val radio = RadioRepository(TestRadioMcuPort(), logic, diag, scope, Dispatchers.Unconfined)
         val coordinator = MediaSourceCoordinator(logic, mcu, sys, usb, bt, radio, scope, ctx)
 
         coordinator.start()
@@ -231,21 +233,20 @@ class CockpitTwelveFixesTest {
             .set(usb, fakeUsbBinder)
         delay(60L)
 
-        coordinator.selectSource(MediaSourceType.BLUETOOTH_MUSIC)
-        delay(120L)
-        assertEquals(MediaSourceType.BLUETOOTH_MUSIC, coordinator.mediaState.value.activeSource)
+        assertTrue(coordinator.selectSourceAndAwait(MediaSourceType.BLUETOOTH_MUSIC))
+        assertEquals(3, logic.querySourceIdSync())
         assertTrue(shadowApp.broadcastIntents.any { it.action == "net.easyconn.a2dp.acquire" })
-
-        coordinator.selectSource(MediaSourceType.RADIO)
-        delay(120L)
-        assertEquals(MediaSourceType.RADIO, coordinator.mediaState.value.activeSource)
-
-        coordinator.selectSource(MediaSourceType.USB_MUSIC)
-        delay(120L)
-        assertEquals(MediaSourceType.USB_MUSIC, coordinator.mediaState.value.activeSource)
-
-        bt.stop()
-        usb.stop()
+        assertTrue(coordinator.selectSourceAndAwait(MediaSourceType.RADIO))
+        kotlinx.coroutines.withTimeout(3_000L) {
+            while (coordinator.mediaState.value.activeSource != MediaSourceType.RADIO) delay(20L)
+        }
+        assertTrue(radio.state.value.isPlaying)
+        assertTrue(coordinator.selectSourceAndAwait(MediaSourceType.USB_MUSIC))
+        kotlinx.coroutines.withTimeout(2_000L) {
+            while (coordinator.mediaState.value.activeSource != MediaSourceType.USB_MUSIC) delay(20L)
+        }
+        assertTrue(usb.state.value.isPlaying)
+        coordinator.stopAndAwait()
         scope.cancel()
     }
 

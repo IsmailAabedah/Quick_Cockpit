@@ -707,15 +707,15 @@ class CockpitViewModel(application: Application) : AndroidViewModel(application)
     fun btStop() = app.mediaCoordinator.btStop()
     fun btNext() = app.mediaCoordinator.btNext()
     fun btPrev() = app.mediaCoordinator.btPrev()
-    fun toggleBtMute() = app.bluetoothRepository.toggleMute()
-    fun sendBtMusicCommand(command: BluetoothMusicCommand) = app.bluetoothRepository.sendMusicCommand(command)
+    fun toggleBtMute() = app.mediaCoordinator.btMute()
+    fun sendBtMusicCommand(command: BluetoothMusicCommand) = app.mediaCoordinator.sendBtMusicCommand(command)
     fun setStreamMusicVolume(level: Int) = app.bluetoothRepository.setStreamMusicVolume(level)
     fun adjustStreamMusicVolume(raise: Boolean) = app.bluetoothRepository.adjustStreamMusicVolume(raise)
 
     fun isBtRouteBAvailable(): Boolean = app.bluetoothRepository.isRouteBAvailable()
 
     fun testBtControlButton(keyCode: Int, route: BtControlRoute) {
-        app.bluetoothRepository.testBtControlRoute(keyCode, route)
+        app.mediaCoordinator.testBtControlRoute(keyCode)
     }
 
     fun adoptBtControlRoute(keyCode: Int, route: BtControlRoute) {

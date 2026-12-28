@@ -217,12 +217,14 @@ class UsbLocalPlaybackController(
         resetFailureCount: Boolean = true,
         startPlayback: Boolean = true,
         requireExistingOwner: Boolean = false,
+        shouldContinue: () -> Boolean = { true },
         beforeTakeover: suspend () -> Boolean = { true }
     ) {
         commandMutex.withLock {
             if (requireExistingOwner && !_state.value.ownsLogicSource) {
                 return@withLock
             }
+            if (!shouldContinue()) return@withLock
             if (resetFailureCount) consecutiveDecodeFailures = 0
             if (!hasStoragePermission()) {
                 publishError("permission_required")
@@ -297,25 +299,24 @@ class UsbLocalPlaybackController(
                 }
                 // The chosen file and factory USB pause have both been verified. Only now
                 // silence competing launcher audio, immediately before requesting source 15.
-                if (!beforeTakeover()) {
+                if (!shouldContinue() || !beforeTakeover() || !shouldContinue()) {
                     publishError("audio_focus_or_factory_conflict")
                     return@withLock
                 }
                 val reserved = logicRepository.setSourceIdSync(15)
                 if (!reserved) {
+                    rollbackSource15ReservationIfOurs(previousSourceId)
                     abortLocalHandoff("logic_ownership_not_confirmed", releaseLogicSource = false)
                     return@withLock
                 }
-                if (!awaitOwnership()) {
-                    if (previousSourceId != 15 && logicRepository.querySourceIdSync() == 15) {
-                        logicRepository.releaseSourceId(15)
-                    }
+                if (!shouldContinue() || !awaitOwnership(shouldContinue)) {
+                    rollbackSource15ReservationIfOurs(previousSourceId)
                     abortLocalHandoff("logic_ownership_not_confirmed", releaseLogicSource = false)
                     return@withLock
                 }
             }
 
-            if ((!audioFocusHeld && !requestAudioFocus()) || !confirmOwnership()) {
+            if (!shouldContinue() || (!audioFocusHeld && !requestAudioFocus()) || !confirmOwnership() || !shouldContinue()) {
                 abortLocalHandoff("audio_focus_or_factory_conflict", releaseLogicSource = true)
                 return@withLock
             }
@@ -676,14 +677,15 @@ class UsbLocalPlaybackController(
      * Requires continuous, fresh agreement from Logic source focus and the OEM player for
      * 1.2 seconds after source acquisition. A delayed factory focus-resume breaks the window.
      */
-    private suspend fun awaitOwnership(): Boolean {
+    private suspend fun awaitOwnership(shouldContinue: () -> Boolean): Boolean {
         val deadline = System.currentTimeMillis() + 3_500L
         var stableSince = 0L
         while (System.currentTimeMillis() < deadline) {
+            if (!shouldContinue()) return false
             val now = System.currentTimeMillis()
             if (confirmOwnership()) {
                 if (stableSince == 0L) stableSince = now
-                if (now - stableSince >= 1_200L) return true
+                if (now - stableSince >= 1_200L) return shouldContinue()
             } else {
                 stableSince = 0L
             }
@@ -895,6 +897,16 @@ class UsbLocalPlaybackController(
             }
         }
         publishError(errorCode)
+    }
+
+    private fun rollbackSource15ReservationIfOurs(previousSourceId: Int?) {
+        val currentSourceId = logicRepository.querySourceIdSync()
+        val focus = if (currentSourceId == 15) logicRepository.queryHasFocusByIdSync(15) else null
+        if (shouldRollbackUsbLocalSourceReservation(previousSourceId, currentSourceId, focus)) {
+            if (!logicRepository.releaseSourceIdSync(15)) {
+                Log.w("QuickCockpitUsbPlayback", "Could not synchronously roll back failed source-15 reservation")
+            }
+        }
     }
 
     private fun releaseLogicSourceIfStillCurrent() {

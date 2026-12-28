@@ -989,7 +989,7 @@ class VehicleLogicAndMcuTest {
         val sys = SystemStateRepository(ctx, diag, scope)
         val usb = UsbMediaRepository(ctx, diag, scope, Dispatchers.Unconfined, listOf(usbRoot.absolutePath))
         val bt = BluetoothRepository(ctx, logic, diag, scope, Dispatchers.Unconfined)
-        val radio = RadioRepository(mcu, logic, diag, scope)
+        val radio = RadioRepository(TestRadioMcuPort(), logic, diag, scope)
         val coordinator = MediaSourceCoordinator(logic, mcu, sys, usb, bt, radio, scope, ctx, Dispatchers.Unconfined)
 
         val tracks = listOf(
@@ -1160,16 +1160,17 @@ class VehicleLogicAndMcuTest {
         assertFalse("Resume recovery must not issue PLAY after an explicit user pause", txLog.contains(UsbMediaRepository.TX_PLAY))
 
         // Preserving RADIO source across leave -> idle/NONE -> return
-        coordinator.selectSource(MediaSourceType.RADIO)
-        logic.handleEvent("onSourceChanged", "0", "1")
-        kotlinx.coroutines.delay(60L)
+        assertTrue(coordinator.selectSourceAndAwait(MediaSourceType.RADIO))
+        withTimeout(3_000L) {
+            while (coordinator.mediaState.value.activeSource != MediaSourceType.RADIO) delay(20L)
+        }
         coordinator.onLauncherPaused()
         logic.handleEvent("onSourceChanged", "4096", "0")
         coordinator.refreshOnResume()
-        kotlinx.coroutines.delay(120L)
-        assertEquals(MediaSourceType.RADIO, coordinator.mediaState.value.activeSource)
-
-        coordinator.stop()
+        withTimeout(3_000L) {
+            while (coordinator.mediaState.value.activeSource != MediaSourceType.RADIO) delay(20L)
+        }
+        coordinator.stopAndAwait()
         FakeZhonghongMediaProvider.tracks = emptyList()
         storageParent.deleteRecursively()
         Shadows.shadowOf(Looper.getMainLooper()).idle()

@@ -177,3 +177,9 @@ internal fun shouldReassertLocalUsbLogicFocus(
     androidAudioFocusHeld: Boolean,
     vehicleAllowsPlayback: Boolean
 ): Boolean = ownsLocalLease && androidAudioFocusHeld && vehicleAllowsPlayback
+
+
+/** A retained local source-15 lease blocks every legacy factory USB or generic media fallback. */
+internal fun shouldBlockFactoryUsbFallbackWhileLocalLeaseExists(
+    hasLocalSourceReservation: Boolean
+): Boolean = hasLocalSourceReservation

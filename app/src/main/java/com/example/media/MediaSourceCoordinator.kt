@@ -246,7 +246,7 @@ class MediaSourceCoordinator(
         val shouldContinue = { sourceIntentCounter.isCurrent(intent) }
         sourceTransitionGate.withLock {
             if (!shouldContinue()) return@withLock
-            if (usbLocalPlaybackController?.hasLocalSourceReservation == true) return@withLock
+            if (shouldBlockFactoryUsbFallbackWhileLocalLeaseExists(usbLocalPlaybackController?.hasLocalSourceReservation == true)) return@withLock
             val logicSource = logicRepository.querySourceIdSync() ?: return@withLock
             if (!shouldContinue()) return@withLock
             if (systemStateRepository.state.value.btCallPhase == BtCallPhase.OUTGOING_OR_ACTIVE ||
@@ -363,25 +363,19 @@ class MediaSourceCoordinator(
         )
     }
 
-    private suspend fun awaitLogicSourceFocus(sourceId: Int, attempts: Int = 5): Boolean {
-        repeat(attempts.coerceAtLeast(1)) {
-            if (logicRepository.querySourceIdSync() == sourceId &&
-                logicRepository.queryHasFocusByIdSync(sourceId) == true
-            ) return true
-            delay(120L)
+    /**
+     * General source selection preserves the established factory contract: the acknowledged
+     * source ID is sufficient for ordinary routes. Source-scoped focus is required separately
+     * by finishLocalUsbSourceHandoff before the source-15 lease is removed.
+     */
+    private suspend fun setLogicSourceIdAndAwait(sourceId: Int): Boolean {
+        if (logicRepository.querySourceIdSync() == sourceId) return true
+        if (logicRepository.setSourceIdSync(sourceId)) return true
+        repeat(3) {
+            delay(100L)
+            if (logicRepository.querySourceIdSync() == sourceId) return true
         }
         return false
-    }
-
-    private suspend fun setLogicSourceIdAndAwait(sourceId: Int): Boolean {
-        if (logicRepository.querySourceIdSync() != sourceId ||
-            logicRepository.queryHasFocusByIdSync(sourceId) != true
-        ) {
-            // The source ID may be accepted before the focus callback is delivered. Do not
-            // treat a false immediate return as final until bounded fresh read-backs finish.
-            logicRepository.setSourceIdSync(sourceId)
-        }
-        return awaitLogicSourceFocus(sourceId)
     }
     fun selectUsbTrack(track: UsbTrackItem) {
         val intent = sourceIntentCounter.beginIntent()
@@ -402,11 +396,20 @@ class MediaSourceCoordinator(
     /** Caller already holds sourceTransitionGate. */
     private suspend fun selectFactoryUsbTrackNow(track: UsbTrackItem, intent: Long? = null): Boolean {
         val shouldContinue = { intent == null || sourceIntentCounter.isCurrent(intent) }
+        val local = usbLocalPlaybackController
+        val hasLocalLease = local?.hasLocalSourceReservation == true
+        if (hasLocalLease) {
+            if (isVehiclePlaybackInterlocked(failClosedOnUnknownReverse = true) ||
+                local?.stopForSourceSwitchAndAwait() != true
+            ) return false
+        }
         val leaving = _mediaState.value.activeSource != MediaSourceType.USB_MUSIC
         val selected = usbMediaRepository.selectTrackAndAwait(
             requestedTrack = track,
             onEnsureUsbSource = {
-                if (!shouldContinue()) return@selectTrackAndAwait false
+                if (!shouldContinue() ||
+                    isVehiclePlaybackInterlocked(failClosedOnUnknownReverse = hasLocalLease)
+                ) return@selectTrackAndAwait false
                 val leaving = _mediaState.value.activeSource != MediaSourceType.USB_MUSIC
                 if (leaving && radioRepository.state.value.isPlaying &&
                     !radioRepository.togglePlayPauseAndAwait(false)
@@ -420,12 +423,23 @@ class MediaSourceCoordinator(
                     runCatching { audioManager?.isMusicActive == true }.getOrDefault(false)) &&
                     !silenceCompetingAndroidApps(sendPauseKey = true)
                 ) return@selectTrackAndAwait false
-                if (!shouldContinue() || !setLogicSourceIdAndAwait(1)) return@selectTrackAndAwait false
-                shouldContinue()
+                if (!shouldContinue() ||
+                    isVehiclePlaybackInterlocked(failClosedOnUnknownReverse = hasLocalLease) ||
+                    !setLogicSourceIdAndAwait(1)
+                ) return@selectTrackAndAwait false
+                shouldContinue() &&
+                    !isVehiclePlaybackInterlocked(failClosedOnUnknownReverse = hasLocalLease)
             },
             shouldContinue = shouldContinue
         )
-        if (!selected || !shouldContinue()) return false
+        if (hasLocalLease) {
+            val completed = local?.let {
+                finishLocalUsbSourceHandoff(it, MediaSourceType.USB_MUSIC, selected)
+            } == true
+            if (!selected || !completed) return false
+        } else if (!selected || !shouldContinue()) {
+            return false
+        }
         lastStickyMusicSource = MediaSourceType.USB_MUSIC
         pausedMusicSource = MediaSourceType.USB_MUSIC
         pausedWasPlaying = true
@@ -562,8 +576,9 @@ class MediaSourceCoordinator(
     }
 
     private fun toggleCurrentForLogicEvent() {
-        if (usbLocalPlaybackController?.state?.value?.ownsLogicSource == true) {
-            usbLocalPlaybackController.togglePlayPause()
+        val local = usbLocalPlaybackController
+        if (shouldBlockFactoryUsbFallbackWhileLocalLeaseExists(local?.hasLocalSourceReservation == true)) {
+            local?.let { if (it.state.value.ownsLogicSource) it.togglePlayPause() }
             return
         }
         when (resolveExplicitPlaybackSource()) {
@@ -579,8 +594,9 @@ class MediaSourceCoordinator(
     }
 
     private fun playCurrent() {
-        if (usbLocalPlaybackController?.state?.value?.ownsLogicSource == true) {
-            usbLocalPlaybackController.play()
+        val local = usbLocalPlaybackController
+        if (shouldBlockFactoryUsbFallbackWhileLocalLeaseExists(local?.hasLocalSourceReservation == true)) {
+            local?.let { if (it.state.value.ownsLogicSource) it.play() }
             return
         }
         when (resolveExplicitPlaybackSource()) {
@@ -597,8 +613,9 @@ class MediaSourceCoordinator(
     }
 
     private fun pauseCurrent() {
-        if (usbLocalPlaybackController?.state?.value?.ownsLogicSource == true) {
-            usbLocalPlaybackController.pause()
+        val local = usbLocalPlaybackController
+        if (shouldBlockFactoryUsbFallbackWhileLocalLeaseExists(local?.hasLocalSourceReservation == true)) {
+            local?.let { if (it.state.value.ownsLogicSource) it.pause() }
             return
         }
         when (resolveExplicitPlaybackSource()) {
@@ -623,8 +640,13 @@ class MediaSourceCoordinator(
      * saved-preset behavior; non-radio sources keep the original generic transport calls.
      */
     private fun stepFromSteeringWheel(forward: Boolean) {
-        if (usbLocalPlaybackController?.state?.value?.ownsLogicSource == true) {
-            if (forward) usbLocalPlaybackController.next() else usbLocalPlaybackController.previous()
+        val local = usbLocalPlaybackController
+        if (shouldBlockFactoryUsbFallbackWhileLocalLeaseExists(local?.hasLocalSourceReservation == true)) {
+            local?.let {
+                if (it.state.value.ownsLogicSource) {
+                    if (forward) it.next() else it.previous()
+                }
+            }
             return
         }
         val logic = logicRepository.state.value
@@ -671,12 +693,13 @@ class MediaSourceCoordinator(
     }
 
 
-    private fun isVehiclePlaybackInterlocked(): Boolean {
+    private fun isVehiclePlaybackInterlocked(
+        failClosedOnUnknownReverse: Boolean = false
+    ): Boolean {
         val callActive = systemStateRepository.state.value.btCallPhase == BtCallPhase.OUTGOING_OR_ACTIVE ||
             logicRepository.state.value.thirdSourceId == 13
-        // Unknown reverse state fails closed for a music-source handoff.
         val reverse = logicRepository.queryInReverseSync()
-        return callActive || reverse != false
+        return callActive || reverse == true || (failClosedOnUnknownReverse && reverse == null)
     }
 
     /**
@@ -693,7 +716,7 @@ class MediaSourceCoordinator(
             local.resumeAfterFailedSourceHandoff()
             return false
         }
-        if (isVehiclePlaybackInterlocked()) {
+        if (isVehiclePlaybackInterlocked(failClosedOnUnknownReverse = true)) {
             // The transition was pre-empted by a call/reverse state. Keep the local lease and
             // resume intent; do not finalize or abandon the queue while vehicle priority is active.
             local.resumeAfterFailedSourceHandoff()
@@ -730,10 +753,10 @@ class MediaSourceCoordinator(
         val intent = sourceIntentCounter.beginIntent()
         scope.launch(ioDispatcher) {
             sourceTransitionGate.withLock {
-                if (!sourceIntentCounter.isCurrent(intent) || isVehiclePlaybackInterlocked()) return@withLock
+                if (!sourceIntentCounter.isCurrent(intent)) return@withLock
                 val local = usbLocalPlaybackController
                 val hasLocalLease = local?.hasLocalSourceReservation == true
-                if (hasLocalLease && isVehiclePlaybackInterlocked()) return@withLock
+                if (isVehiclePlaybackInterlocked(failClosedOnUnknownReverse = hasLocalLease)) return@withLock
                 if (hasLocalLease && logicIdForSource(targetSource) == null) return@withLock
 
                 val localWasStopped = if (hasLocalLease) {
@@ -747,7 +770,8 @@ class MediaSourceCoordinator(
 
                 if (localWasStopped || targetSource == MediaSourceType.VIDEO) {
                     val selected = selectSourceNow(targetSource, triggerBtAcquire = false) {
-                        sourceIntentCounter.isCurrent(intent) && !isVehiclePlaybackInterlocked()
+                        sourceIntentCounter.isCurrent(intent) &&
+                            !isVehiclePlaybackInterlocked(failClosedOnUnknownReverse = hasLocalLease)
                     }
                     if (localWasStopped) {
                         val completed = local?.let {
@@ -783,16 +807,26 @@ class MediaSourceCoordinator(
 
     private suspend fun selectSourceWithIntent(target: MediaSourceType, triggerBtAcquire: Boolean, intent: Long): Boolean =
         sourceTransitionGate.withLock {
-            if (!sourceIntentCounter.isCurrent(intent) || isVehiclePlaybackInterlocked()) return@withLock false
+            if (!sourceIntentCounter.isCurrent(intent)) return@withLock false
             val local = usbLocalPlaybackController
-            if (target == MediaSourceType.USB_MUSIC && local?.state?.value?.ownsLogicSource == true) {
-                return@withLock true
-            }
-
             val hasLocalLease = target != MediaSourceType.USB_MUSIC &&
                 local?.hasLocalSourceReservation == true
+            if (isVehiclePlaybackInterlocked(failClosedOnUnknownReverse = hasLocalLease ||
+                    (target == MediaSourceType.USB_MUSIC && local?.hasLocalSourceReservation == true))
+            ) return@withLock false
+            if (target == MediaSourceType.USB_MUSIC &&
+                shouldBlockFactoryUsbFallbackWhileLocalLeaseExists(local?.hasLocalSourceReservation == true)
+            ) {
+                // A retained lease may have no live MediaPlayer after an eject/error. Do not
+                // fall through to factory USB autoplay; the dedicated factory-app/track paths
+                // perform an explicit target-first handoff when that is what the user requested.
+                return@withLock local?.state?.value?.ownsLogicSource == true
+            }
+
             if (hasLocalLease) {
-                if (isVehiclePlaybackInterlocked() || logicIdForSource(target) == null) return@withLock false
+                if (isVehiclePlaybackInterlocked(failClosedOnUnknownReverse = true) ||
+                    logicIdForSource(target) == null
+                ) return@withLock false
                 if (local?.stopForSourceSwitchAndAwait() != true) return@withLock false
             }
 
@@ -802,7 +836,8 @@ class MediaSourceCoordinator(
             }
 
             val selected = selectSourceNow(target, triggerBtAcquire) {
-                sourceIntentCounter.isCurrent(intent) && !isVehiclePlaybackInterlocked()
+                sourceIntentCounter.isCurrent(intent) &&
+                    !isVehiclePlaybackInterlocked(failClosedOnUnknownReverse = hasLocalLease)
             }
             if (hasLocalLease) {
                 val completed = local?.let {
@@ -863,7 +898,7 @@ class MediaSourceCoordinator(
                         shouldContinue = shouldContinue
                     ) != 3
                 ) return abortTransition()
-                if (!shouldContinue() || !awaitLogicSourceFocus(3)) return abortTransition()
+                if (!shouldContinue()) return abortTransition()
             }
             MediaSourceType.AUX -> if (!setLogicSourceIdAndAwait(11)) return abortTransition()
             MediaSourceType.PHONE_LINK -> if (!setLogicSourceIdAndAwait(12)) return abortTransition()
@@ -914,8 +949,9 @@ class MediaSourceCoordinator(
         }
     }
     fun playPauseCurrent() {
-        if (usbLocalPlaybackController?.state?.value?.ownsLogicSource == true) {
-            usbLocalPlaybackController.togglePlayPause()
+        val local = usbLocalPlaybackController
+        if (shouldBlockFactoryUsbFallbackWhileLocalLeaseExists(local?.hasLocalSourceReservation == true)) {
+            local?.let { if (it.state.value.ownsLogicSource) it.togglePlayPause() }
             return
         }
         when (_mediaState.value.activeSource) {
@@ -931,8 +967,9 @@ class MediaSourceCoordinator(
     }
 
     fun stopCurrent() {
-        if (usbLocalPlaybackController?.state?.value?.ownsLogicSource == true) {
-            usbLocalPlaybackController.pause()
+        val local = usbLocalPlaybackController
+        if (shouldBlockFactoryUsbFallbackWhileLocalLeaseExists(local?.hasLocalSourceReservation == true)) {
+            local?.let { if (it.state.value.ownsLogicSource) it.pause() }
             return
         }
         when (_mediaState.value.activeSource) {
@@ -944,8 +981,9 @@ class MediaSourceCoordinator(
     }
 
     fun nextCurrent() {
-        if (usbLocalPlaybackController?.state?.value?.ownsLogicSource == true) {
-            usbLocalPlaybackController.next()
+        val local = usbLocalPlaybackController
+        if (shouldBlockFactoryUsbFallbackWhileLocalLeaseExists(local?.hasLocalSourceReservation == true)) {
+            if (local.state.value.ownsLogicSource) local.next()
             return
         }
         when (_mediaState.value.activeSource) {
@@ -957,8 +995,9 @@ class MediaSourceCoordinator(
     }
 
     fun prevCurrent() {
-        if (usbLocalPlaybackController?.state?.value?.ownsLogicSource == true) {
-            usbLocalPlaybackController.previous()
+        val local = usbLocalPlaybackController
+        if (shouldBlockFactoryUsbFallbackWhileLocalLeaseExists(local?.hasLocalSourceReservation == true)) {
+            if (local.state.value.ownsLogicSource) local.previous()
             return
         }
         when (_mediaState.value.activeSource) {
@@ -976,7 +1015,7 @@ class MediaSourceCoordinator(
             sourceTransitionGate.withLock {
                 if (!sourceIntentCounter.isCurrent(intent) ||
                     logicRepository.querySourceIdSync() != 1 ||
-                    usbLocalPlaybackController?.state?.value?.ownsLogicSource == true
+                    usbLocalPlaybackController?.hasLocalSourceReservation == true
                 ) return@withLock
                 command()
             }
@@ -987,9 +1026,10 @@ class MediaSourceCoordinator(
         val intent = sourceIntentCounter.beginIntent()
         scope.launch(ioDispatcher) {
             sourceTransitionGate.withLock {
-                if (!sourceIntentCounter.isCurrent(intent) || isVehiclePlaybackInterlocked()) return@withLock
+                if (!sourceIntentCounter.isCurrent(intent)) return@withLock
                 val local = usbLocalPlaybackController
                 val hasLocalLease = local?.hasLocalSourceReservation == true
+                if (isVehiclePlaybackInterlocked(failClosedOnUnknownReverse = hasLocalLease)) return@withLock
                 if (hasLocalLease && local?.stopForSourceSwitchAndAwait() != true) return@withLock
                 if (!sourceIntentCounter.isCurrent(intent)) {
                     if (hasLocalLease) local?.resumeAfterFailedSourceHandoff()
@@ -997,7 +1037,8 @@ class MediaSourceCoordinator(
                 }
 
                 val selected = selectSourceNow(MediaSourceType.BLUETOOTH_MUSIC, triggerBtAcquire = true) {
-                    sourceIntentCounter.isCurrent(intent) && !isVehiclePlaybackInterlocked()
+                    sourceIntentCounter.isCurrent(intent) &&
+                        !isVehiclePlaybackInterlocked(failClosedOnUnknownReverse = hasLocalLease)
                 }
                 if (hasLocalLease) {
                     val completed = local?.let {

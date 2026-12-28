@@ -151,6 +151,12 @@ class UsbLocalPlaybackPolicyTest {
     }
 
     @Test
+    fun retainedSource15LeaseBlocksEveryLegacyFactoryUsbFallback() {
+        assertTrue(shouldBlockFactoryUsbFallbackWhileLocalLeaseExists(true))
+        assertFalse(shouldBlockFactoryUsbFallbackWhileLocalLeaseExists(false))
+    }
+
+    @Test
     fun backgroundMonitorDoesNotReclaimLogicWhileAnotherAndroidAppHasFocus() {
         assertTrue(shouldReassertLocalUsbLogicFocus(true, true, true))
         assertFalse(shouldReassertLocalUsbLogicFocus(true, false, true))

@@ -368,7 +368,7 @@ class CockpitTwelveFixesTest {
     fun mediaCardNeverClipsAndKeepsLtrTransportOrderAcrossAllSixLayoutsInRtl() {
         pauseComposeClockForContinuousAnimations()
         val vm = activeActivityViewModel()
-        val app = composeTestRule.activity.application as QuickCockpitApplication
+        val app = vm.getApplication<QuickCockpitApplication>()
         val logic = app.logicRepository
         val binderField = logic.javaClass.getDeclaredField("logicBinder").apply { isAccessible = true }
         val previousBinder = binderField.get(logic)
@@ -455,7 +455,7 @@ class CockpitTwelveFixesTest {
         // This is a MediaHub/UI test, not a hardware A2DP integration test. Install the
         // test Binder, force a real neutral -> Bluetooth Logic edge, and wait for the app's
         // MediaState collector to consume both snapshots before checking the presentation.
-        val app = composeTestRule.activity.application as QuickCockpitApplication
+        val app = vm.getApplication<QuickCockpitApplication>()
         val logic = app.logicRepository
         val binderField = logic.javaClass.getDeclaredField("logicBinder").apply { isAccessible = true }
         val previousBinder = binderField.get(logic)
@@ -813,11 +813,6 @@ class CockpitTwelveFixesTest {
     }
 
     /**
-     * Installs a deterministic Logic Binder and proves the real source pipeline consumes a
-     * new Bluetooth edge. Reassigning source 3 when Logic already contains 3 is a no-op for
-     * StateFlow, so it cannot wake a stale MediaSourceCoordinator snapshot.
-     */
-    /**
      * Use the exact ViewModel held by MainActivity. Constructing a separate provider in a
      * Robolectric Compose test can resolve a different AndroidViewModel/Application instance,
      * making the test observe a stale app-scoped StateFlow instead of the one rendered by UI.
@@ -839,12 +834,20 @@ class CockpitTwelveFixesTest {
         return delegate.value as CockpitViewModel
     }
 
+    /**
+     * Installs a deterministic Logic Binder and proves the real source pipeline consumes a
+     * new Bluetooth edge. Reassigning source 3 when Logic already contains 3 is a no-op for
+     * StateFlow, so it cannot wake a stale MediaSourceCoordinator snapshot.
+     */
     private fun seedBluetoothPresentationState(
         logic: LogicRepository,
         vm: CockpitViewModel
     ) {
-        val app = composeTestRule.activity.application as QuickCockpitApplication
+        val app = vm.getApplication<QuickCockpitApplication>()
         val coordinator = app.mediaCoordinator
+        check(app === composeTestRule.activity.application) {
+            "Activity and its ViewModel do not share the same Application instance"
+        }
         check(vm === activeActivityViewModel()) {
             "The fixture must use the ViewModel currently rendered by MainActivity"
         }

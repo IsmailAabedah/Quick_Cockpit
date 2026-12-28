@@ -45,13 +45,13 @@ class MediaSourceTransitionGateTest {
     }
 
     @Test
-    fun source15RollbackRequiresOriginalOwnerAndFreshFocus() {
-        assertTrue(shouldRollbackUsbLocalSourceReservation(1, 15, true))
-        assertFalse(shouldRollbackUsbLocalSourceReservation(15, 15, true))
-        assertFalse(shouldRollbackUsbLocalSourceReservation(null, 15, true))
-        assertFalse(shouldRollbackUsbLocalSourceReservation(1, 1, true))
-        assertFalse(shouldRollbackUsbLocalSourceReservation(1, 15, null))
-        assertFalse(shouldRollbackUsbLocalSourceReservation(1, 15, false))
+    fun source15RollbackRequiresAConfirmedPreviousOwnerAndOurReservationStillCurrent() {
+        assertTrue(shouldRollbackUsbLocalSourceReservation(1, 15))
+        assertTrue(shouldRollbackUsbLocalSourceReservation(3, 15))
+        assertFalse(shouldRollbackUsbLocalSourceReservation(15, 15))
+        assertFalse(shouldRollbackUsbLocalSourceReservation(null, 15))
+        assertFalse(shouldRollbackUsbLocalSourceReservation(1, 1))
+        assertFalse(shouldRollbackUsbLocalSourceReservation(1, 3))
     }
 
 }

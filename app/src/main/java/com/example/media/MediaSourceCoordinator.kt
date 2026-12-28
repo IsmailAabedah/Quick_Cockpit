@@ -16,8 +16,8 @@ import com.example.model.UsbTrackItem
 import com.example.vehicle.LogicRepository
 import com.example.vehicle.McuRepository
 import com.example.vehicle.SystemStateRepository
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
-import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -63,6 +63,12 @@ class MediaSourceCoordinator(
     private var lastObservedLogicSourceId: Int? = null
     private val sourceIntentCounter = MediaSourceIntentCounter()
 
+    private var repositoriesStarted = false
+    @Volatile private var stateAggregationJob: Job? = null
+    @Volatile private var stateAggregationFailure: String? = null
+    @Volatile private var lastAggregatedLogicSourceId: Int? = null
+    @Volatile private var lastPublishedLogicSourceId: Int? = null
+
     @Volatile
     private var lastStickyMusicSource: MediaSourceType? = null
     @Volatile
@@ -74,139 +80,163 @@ class MediaSourceCoordinator(
         context?.getSystemService(Context.AUDIO_SERVICE) as? AudioManager
     }
 
+    @Synchronized
     fun start() {
-        usbMediaRepository.start()
-        usbLocalLibraryRepository?.start()
-        bluetoothRepository.start()
-        radioRepository.start()
+        if (stateAggregationJob?.isActive == true) return
+        if (!repositoriesStarted) {
+            usbMediaRepository.start()
+            usbLocalLibraryRepository?.start()
+            bluetoothRepository.start()
+            radioRepository.start()
+            repositoriesStarted = true
+        }
 
-        // State aggregation is not UI work. Keep the long-lived repository collector on the
-        // injected IO dispatcher, and subscribe to every hot StateFlow before start() returns.
-        // This prevents source callbacks arriving during startup from waiting behind the UI frame
-        // loop and keeps MediaState publication independent of Compose animation scheduling.
-        scope.launch(ioDispatcher, start = CoroutineStart.UNDISPATCHED) {
-            combine(
-                logicRepository.state,
-                mcuRepository.mcuSourceId,
-                systemStateRepository.state,
-                usbMediaRepository.state,
+        stateAggregationFailure = null
+        stateAggregationJob = scope.launch(ioDispatcher) {
+            try {
                 combine(
-                    bluetoothRepository.state,
-                    radioRepository.state,
-                    _optimisticSource,
-                    localPlaybackState,
-                    localLibraryState
-                ) { bt, rad, opt, local, library ->
-                    AudioSourceSnapshot(bt, rad, opt, local, library)
-                }
-            ) { logic, mcuSrc, broker, usb, (bt, rad, opt, local, library) ->
-                if (lastObservedLogicSourceId != null && lastObservedLogicSourceId != logic.sourceId && opt != null) {
-                    val observedSource = MediaSourceType.fromLogicId(logic.sourceId)
-                    val changedToConcreteSource = observedSource != MediaSourceType.NONE &&
-                        observedSource != MediaSourceType.UNKNOWN
-                    if (changedToConcreteSource) {
-                        _optimisticSource.value = null
+                    logicRepository.state,
+                    mcuRepository.mcuSourceId,
+                    systemStateRepository.state,
+                    usbMediaRepository.state,
+                    combine(
+                        bluetoothRepository.state,
+                        radioRepository.state,
+                        _optimisticSource,
+                        localPlaybackState,
+                        localLibraryState
+                    ) { bt, rad, opt, local, library ->
+                        AudioSourceSnapshot(bt, rad, opt, local, library)
                     }
-                }
-                lastObservedLogicSourceId = logic.sourceId
+                ) { logic, mcuSrc, broker, usb, (bt, rad, opt, local, library) ->
+                    lastAggregatedLogicSourceId = logic.sourceId
+                    if (lastObservedLogicSourceId != null && lastObservedLogicSourceId != logic.sourceId && opt != null) {
+                        val observedSource = MediaSourceType.fromLogicId(logic.sourceId)
+                        val changedToConcreteSource = observedSource != MediaSourceType.NONE &&
+                            observedSource != MediaSourceType.UNKNOWN
+                        if (changedToConcreteSource) {
+                            _optimisticSource.value = null
+                        }
+                    }
+                    lastObservedLogicSourceId = logic.sourceId
 
-                val activeOpt = opt?.takeIf { (System.currentTimeMillis() - it.second) < 2_500L }?.first
-                val resolvedSource = if (local.ownsLogicSource) MediaSourceType.USB_MUSIC else activeOpt ?: resolveActiveSource(
-                    logicSourceId = logic.sourceId,
-                    thirdSourceId = logic.thirdSourceId,
-                    callPhase = broker.btCallPhase,
-                    usb = usb,
-                    bt = bt,
-                    rad = rad
-                )
-                if (isPreservableMusicSource(resolvedSource)) {
-                    if (resolvedSource != MediaSourceType.USB_MUSIC || usb.usbMounted) {
-                        lastStickyMusicSource = resolvedSource
+                    val activeOpt = opt?.takeIf { (System.currentTimeMillis() - it.second) < 2_500L }?.first
+                    val resolvedSource = if (local.ownsLogicSource) MediaSourceType.USB_MUSIC else activeOpt ?: resolveActiveSource(
+                        logicSourceId = logic.sourceId,
+                        thirdSourceId = logic.thirdSourceId,
+                        callPhase = broker.btCallPhase,
+                        usb = usb,
+                        bt = bt,
+                        rad = rad
+                    )
+                    if (isPreservableMusicSource(resolvedSource)) {
+                        if (resolvedSource != MediaSourceType.USB_MUSIC || usb.usbMounted) {
+                            lastStickyMusicSource = resolvedSource
+                        }
                     }
-                }
-                val (title, artist, album, playing) = when (resolvedSource) {
-                    MediaSourceType.USB_MUSIC -> if (local.ownsLogicSource) {
-                        val track = local.currentTrack
-                        Quad(
-                            track?.title?.ifBlank { track.name } ?: "",
-                            track?.artist.orEmpty(),
-                            track?.album.orEmpty(),
-                            local.isPlaying
+                    val (title, artist, album, playing) = when (resolvedSource) {
+                        MediaSourceType.USB_MUSIC -> if (local.ownsLogicSource) {
+                            val track = local.currentTrack
+                            Quad(
+                                track?.title?.ifBlank { track.name } ?: "",
+                                track?.artist.orEmpty(),
+                                track?.album.orEmpty(),
+                                local.isPlaying
+                            )
+                        } else Quad(
+                            usb.title.ifBlank { "" },
+                            usb.artist,
+                            usb.album,
+                            usb.isPlaying
                         )
-                    } else Quad(
-                        usb.title.ifBlank { "" },
-                        usb.artist,
-                        usb.album,
-                        usb.isPlaying
+                        MediaSourceType.RADIO -> Quad(
+                            rad.stationName.ifBlank { rad.formattedFrequency },
+                            rad.radioText,
+                            "",
+                            rad.isPlaying
+                        )
+                        MediaSourceType.BLUETOOTH_MUSIC -> Quad("", "", "", bt.isPlaying)
+                        MediaSourceType.PHONE_LINK -> Quad("", "", "", bt.isPlaying || bt.audioManagerMusicActive)
+                        MediaSourceType.THIRD_PARTY -> Quad(
+                            bt.btTrackTitle,
+                            bt.btTrackArtist,
+                            bt.btTrackAlbum,
+                            bt.audioManagerMusicActive || bt.isPlaying
+                        )
+                        else -> Quad("", "", "", bt.audioManagerMusicActive)
+                    }
+
+                    // Both phone and media pages use the same central connection decision.
+                    val btConnectionStatus = broker.btConnectionStatus
+
+                    MediaState(
+                        activeSource = resolvedSource,
+                        rawLogicSourceId = logic.sourceId,
+                        rawThirdSourceId = logic.thirdSourceId,
+                        mcuSourceId = mcuSrc,
+                        hasAudioFocus = if (local.ownsLogicSource) true else logic.focusState > 0,
+                        isPlaying = playing,
+                        title = title,
+                        artist = artist,
+                        album = album,
+                        usbMounted = usb.usbMounted,
+                        // Display fallback only; it is not proof of the factory queue disk.
+                        usbMountPath = usb.mountPaths.firstOrNull() ?: "",
+                        usbTracks = usb.tracks,
+                        btConnected = btConnectionStatus == BluetoothConnectionStatus.CONNECTED,
+                        btConnectionStatus = btConnectionStatus,
+                        usbLocalPlaybackActive = local.ownsLogicSource,
+                        usbLocalPlaybackPreparing = local.isPreparing,
+                        usbLocalWantsPlayback = local.wantsPlayback,
+                        usbLocalTrackPath = local.currentTrack?.path.orEmpty(),
+                        usbLocalPositionMs = local.positionMs,
+                        usbLocalDurationMs = local.durationMs,
+                        usbLocalQueueCount = local.queue.size,
+                        usbLocalQueueTracks = local.queue,
+                        usbLocalQueueIndex = local.currentIndex,
+                        usbLocalPlaybackError = local.error.orEmpty(),
+                        usbLocalQueueMode = local.queueMode.name,
+                        usbLocalTracks = library.tracks,
+                        usbLocalLibraryReady = library.isReady,
+                        usbLocalLibraryScanning = library.isScanning,
+                        btDeviceName = "",
+                        btControlAvailable = bt.btControlAvailable,
+                        btControlProbeComplete = bt.btControlProbeComplete,
+                        btPlaybackStateKnown = bt.playbackStateKnown,
+                        btPlaybackStateAssumed = bt.playbackStateAssumed,
+                        btMutedAssumed = bt.btMutedAssumed,
+                        streamMusicVolume = bt.streamMusicVolume,
+                        streamMusicMaxVolume = bt.streamMusicMaxVolume,
+                        btCallPhase = broker.btCallPhase,
+                        easyConnMirrorActive = bt.easyConnMirrorActive,
+                        easyConnLinkActive = bt.easyConnLinkActive,
+                        radio = rad,
+                        updatedAtMs = System.currentTimeMillis()
                     )
-                    MediaSourceType.RADIO -> Quad(
-                        rad.stationName.ifBlank { rad.formattedFrequency },
-                        rad.radioText,
-                        "",
-                        rad.isPlaying
-                    )
-                    MediaSourceType.BLUETOOTH_MUSIC -> Quad("", "", "", bt.isPlaying)
-                    MediaSourceType.PHONE_LINK -> Quad("", "", "", bt.isPlaying || bt.audioManagerMusicActive)
-                    MediaSourceType.THIRD_PARTY -> Quad(
-                        bt.btTrackTitle,
-                        bt.btTrackArtist,
-                        bt.btTrackAlbum,
-                        bt.audioManagerMusicActive || bt.isPlaying
-                    )
-                    else -> Quad("", "", "", bt.audioManagerMusicActive)
+                }.collect { next ->
+                    _mediaState.value = next
+                    lastPublishedLogicSourceId = next.rawLogicSourceId
                 }
-
-                // Both phone and media pages use the same central connection decision.
-                val btConnectionStatus = broker.btConnectionStatus
-
-                MediaState(
-                    activeSource = resolvedSource,
-                    rawLogicSourceId = logic.sourceId,
-                    rawThirdSourceId = logic.thirdSourceId,
-                    mcuSourceId = mcuSrc,
-                    hasAudioFocus = if (local.ownsLogicSource) true else logic.focusState > 0,
-                    isPlaying = playing,
-                    title = title,
-                    artist = artist,
-                    album = album,
-                    usbMounted = usb.usbMounted,
-                    // Display fallback only; it is not proof of the factory queue disk.
-                    usbMountPath = usb.mountPaths.firstOrNull() ?: "",
-                    usbTracks = usb.tracks,
-                    btConnected = btConnectionStatus == BluetoothConnectionStatus.CONNECTED,
-                    btConnectionStatus = btConnectionStatus,
-                    usbLocalPlaybackActive = local.ownsLogicSource,
-                    usbLocalPlaybackPreparing = local.isPreparing,
-                    usbLocalWantsPlayback = local.wantsPlayback,
-                    usbLocalTrackPath = local.currentTrack?.path.orEmpty(),
-                    usbLocalPositionMs = local.positionMs,
-                    usbLocalDurationMs = local.durationMs,
-                    usbLocalQueueCount = local.queue.size,
-                    usbLocalQueueTracks = local.queue,
-                    usbLocalQueueIndex = local.currentIndex,
-                    usbLocalPlaybackError = local.error.orEmpty(),
-                    usbLocalQueueMode = local.queueMode.name,
-                    usbLocalTracks = library.tracks,
-                    usbLocalLibraryReady = library.isReady,
-                    usbLocalLibraryScanning = library.isScanning,
-                    btDeviceName = "",
-                    btControlAvailable = bt.btControlAvailable,
-                    btControlProbeComplete = bt.btControlProbeComplete,
-                    btPlaybackStateKnown = bt.playbackStateKnown,
-                    btPlaybackStateAssumed = bt.playbackStateAssumed,
-                    btMutedAssumed = bt.btMutedAssumed,
-                    streamMusicVolume = bt.streamMusicVolume,
-                    streamMusicMaxVolume = bt.streamMusicMaxVolume,
-                    btCallPhase = broker.btCallPhase,
-                    easyConnMirrorActive = bt.easyConnMirrorActive,
-                    easyConnLinkActive = bt.easyConnLinkActive,
-                    radio = rad,
-                    updatedAtMs = System.currentTimeMillis()
-                )
-            }.collect {
-                _mediaState.value = it
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (failure: Throwable) {
+                stateAggregationFailure = "${failure.javaClass.name}: ${failure.message ?: "no message"}"
+                throw failure
             }
         }
+    }
+
+    internal fun usesLogicRepository(repository: LogicRepository): Boolean =
+        logicRepository === repository
+
+    internal fun stateAggregationDiagnostics(): String {
+        val job = stateAggregationJob
+        val scopeJob = scope.coroutineContext[kotlinx.coroutines.Job]
+        return "collectorActive=${job?.isActive}, collectorCompleted=${job?.isCompleted}, " +
+            "collectorCancelled=${job?.isCancelled}, scopeActive=${scopeJob?.isActive}, " +
+            "lastAggregatedLogicSource=${lastAggregatedLogicSourceId}, " +
+            "lastPublishedLogicSource=${lastPublishedLogicSourceId}, " +
+            "failure=${stateAggregationFailure ?: "none"}"
     }
 
     fun onLauncherPaused() {
@@ -990,6 +1020,10 @@ class MediaSourceCoordinator(
 
     suspend fun stopAndAwait() {
         sourceIntentCounter.beginIntent()
+        val collector = stateAggregationJob
+        collector?.cancel()
+        collector?.join()
+        if (stateAggregationJob === collector) stateAggregationJob = null
         optimisticTimeoutJob?.cancel()
         resumeRecoveryJob?.cancel()
         resumeRecoveryJob?.join()

@@ -822,6 +822,11 @@ class CockpitTwelveFixesTest {
         logic: LogicRepository,
         vm: CockpitViewModel
     ) {
+        val app = composeTestRule.activity.application as QuickCockpitApplication
+        val coordinator = app.mediaCoordinator
+        check(coordinator.usesLogicRepository(logic)) {
+            "MediaSourceCoordinator is bound to a different LogicRepository"
+        }
         var neutralSourceId = MediaSourceType.NONE.logicSourceId
         composeTestRule.runOnUiThread {
             installFakeLogicSourceBinder(logic)
@@ -855,7 +860,8 @@ class CockpitTwelveFixesTest {
                     "logicSource=${logic.state.value.sourceId}, " +
                     "rawSource=${vm.mediaState.value.rawLogicSourceId}, " +
                     "logicThird=${logic.state.value.thirdSourceId}, " +
-                    "rawThird=${vm.mediaState.value.rawThirdSourceId}",
+                    "rawThird=${vm.mediaState.value.rawThirdSourceId}, " +
+                    "collector={${coordinator.stateAggregationDiagnostics()}}",
                 failure
             )
         }
@@ -882,7 +888,8 @@ class CockpitTwelveFixesTest {
                     "mediaSource=${vm.mediaState.value.rawLogicSourceId}, " +
                     "thirdSource=${logic.state.value.thirdSourceId}, " +
                     "mediaThirdSource=${vm.mediaState.value.rawThirdSourceId}, " +
-                    "activeSource=${vm.mediaState.value.activeSource}",
+                    "activeSource=${vm.mediaState.value.activeSource}, " +
+                    "collector={${coordinator.stateAggregationDiagnostics()}}",
                 failure
             )
         }

@@ -1095,3 +1095,5 @@ Compose text-field values and the `EditableText` semantics property expose the l
 - Bound each awaited source selection and teardown separately. A fake A2DP broadcast alone does not prove Logic source 3 was read back; log the fake Binder acknowledgement and report which individual transition exceeded its limit instead of letting the full Gradle step expire.
 - A Compose test that only verifies the active Bluetooth UI must seed the Logic source and wait for the rendered state. It must not call the real coordinator source-selection API and accidentally turn a presentation test into a second asynchronous hardware transition.
 - Keep the Compose clock frozen while the dashboard's infinite media-cover animation is composed; wait for the finite source transition independently from the UI's other assertions.
+
+- A Compose integration test that calls `CockpitViewModel.updateSettings()` must wait for the relevant `settings` StateFlow value as well as the unrelated UI/source state before asserting the saved preference. Compose idleness alone does not await a ViewModel coroutine running on IO/DataStore.

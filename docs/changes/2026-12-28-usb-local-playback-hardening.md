@@ -63,3 +63,6 @@ Run #1388 reached the unit-test suite on the exact head but did not complete. Th
 - `mediaCoordinatorSelectSourceSwitchesBetweenRadioUsbAndBt` began after that failure and remained active until the 15-minute Gradle step timeout. The test lacked phase-specific bounds and unconditional teardown. It now puts the whole coordinator lifecycle in `try/finally`, bounds Bluetooth/Radio/USB selection and cleanup separately, and emits stage markers so the next run identifies the exact blocking boundary rather than consuming the CI task timeout.
 
 This change narrows and bounds the test harness; it does not weaken production source handoff, Logic readback, OEM play-state confirmation, audio focus, or Bluetooth serial safety.
+
+
+The Compose follow-up also preserves the asynchronous settings persistence boundary: the presentation test waits for `showWeatherCard` to become true in the ViewModel StateFlow before asserting the top-bar treatment, rather than assuming a Compose frame implies DataStore completion.

@@ -438,7 +438,8 @@ class CockpitTwelveFixesTest {
             composeTestRule.waitUntil(timeoutMillis = 5_000L) {
                 advanceComposeFrameAndIdleMainLooper()
                 vm.mediaState.value.rawLogicSourceId == 3 &&
-                    vm.mediaState.value.activeSource == MediaSourceType.BLUETOOTH_MUSIC
+                    vm.mediaState.value.activeSource == MediaSourceType.BLUETOOTH_MUSIC &&
+                    vm.settings.value.showWeatherCard
             }
             assertTrue("The seeded BT source must remain reflected in the ViewModel", vm.settings.value.showWeatherCard)
             // Source, weather, GPS and launcher-map shortcuts are intentionally absent from the top bar.

@@ -172,14 +172,63 @@ class CockpitTwelveFixesTest {
         val diag = DiagnosticCenter()
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
         val logic = LogicRepository(diag, scope, Dispatchers.Unconfined)
+        installFakeLogicSourceBinder(logic)
         val mcu = McuRepository(diag, scope, Dispatchers.Unconfined)
         val sys = SystemStateRepository(ctx, diag, scope)
         val usb = UsbMediaRepository(ctx, diag, scope)
         val bt = BluetoothRepository(ctx, logic, diag, scope, Dispatchers.Unconfined)
-        val radio = RadioRepository(mcu, logic, diag, scope)
+        val radioPort = object : com.example.vehicle.RadioMcuPort {
+            override val radioJson = kotlinx.coroutines.flow.MutableStateFlow<org.json.JSONObject?>(null)
+            override suspend fun sendRadioCommand(domain: Int, payload: org.json.JSONObject): Boolean =
+                domain == McuRepository.DOMAIN_RADIO
+            override fun readDomain1Radio(): org.json.JSONObject? = null
+        }
+        val radio = RadioRepository(radioPort, logic, diag, scope)
         val coordinator = MediaSourceCoordinator(logic, mcu, sys, usb, bt, radio, scope, ctx)
 
         coordinator.start()
+        val fakeUsbBinder = object : android.os.Binder() {
+            private var playing = false
+            override fun onTransact(
+                code: Int,
+                data: android.os.Parcel,
+                reply: android.os.Parcel?,
+                flags: Int
+            ): Boolean {
+                data.enforceInterface(UsbMediaRepository.IFACE)
+                when (code) {
+                    UsbMediaRepository.TX_IS_PLAYING -> {
+                        reply?.writeNoException()
+                        reply?.writeInt(if (playing) 1 else 0)
+                        return true
+                    }
+                    UsbMediaRepository.TX_GET_TITLE,
+                    UsbMediaRepository.TX_GET_ALBUM,
+                    UsbMediaRepository.TX_GET_ARTIST -> {
+                        reply?.writeNoException()
+                        reply?.writeString("")
+                        return true
+                    }
+                    UsbMediaRepository.TX_SET_MUSIC_SOURCE -> {
+                        reply?.writeNoException()
+                        return true
+                    }
+                    UsbMediaRepository.TX_PLAY -> {
+                        playing = true
+                        reply?.writeNoException()
+                        return true
+                    }
+                    UsbMediaRepository.TX_PAUSE -> {
+                        playing = false
+                        reply?.writeNoException()
+                        return true
+                    }
+                }
+                return super.onTransact(code, data, reply, flags)
+            }
+        }
+        UsbMediaRepository::class.java.getDeclaredField("binder").apply { isAccessible = true }
+            .set(usb, fakeUsbBinder)
         delay(60L)
 
         coordinator.selectSource(MediaSourceType.BLUETOOTH_MUSIC)

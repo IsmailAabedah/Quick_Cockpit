@@ -984,6 +984,7 @@ class VehicleLogicAndMcuTest {
         val diag = DiagnosticCenter()
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
         val logic = LogicRepository(diag, scope, Dispatchers.Unconfined)
+        installFakeLogicSourceBinder(logic)
         val mcu = McuRepository(diag, scope, Dispatchers.Unconfined)
         val sys = SystemStateRepository(ctx, diag, scope)
         val usb = UsbMediaRepository(ctx, diag, scope, Dispatchers.Unconfined, listOf(usbRoot.absolutePath))

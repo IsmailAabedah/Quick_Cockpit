@@ -25,3 +25,8 @@ A further review found that general source changes away from active Bluetooth mu
 
 
 The #1381 follow-up run reached Kotlin compilation and found that the controller does not expose the diagnostics logger used by the new callback. The callback now reports through Android Log instead. The test is a synchronous JUnit test with a dedicated Unconfined coroutine scope that is explicitly cancelled, avoiding a long-lived actor child keeping a `runTest` scope alive; a second test verifies that an exception in one focus event does not stop processing the next.
+
+
+## Test harness follow-up — 2026-12-28
+
+The first CI run after enforcing awaited source transitions exposed two integration tests that had no Logic Binder or radio/USB command acknowledgements. Their previous optimistic-source assertions were not exercising the newly required hardware read-back. The tests now inject a minimal Logic Binder implementing the real `getSourceId`/`setSourceId` transaction shape, and the source-switch test supplies acknowledging radio and factory USB fakes. Production transitions remain fail-closed when the real source command cannot be confirmed; no safety check was relaxed to make the tests pass.

@@ -54,3 +54,12 @@ A final race review tightened Bluetooth-to-local-USB handoff: a serial PAUSE ack
 
 
 CI/test follow-up: the MediaHub presentation test now installs a deterministic fake Logic Binder with source 3, so it validates the Compose state without depending on the absent OEM A2DP broadcast in Robolectric. The fake Binder/source is restored in a nested finally block. The Android unit-test step timeout is 15 minutes because the previous run was terminated at its 8-minute step limit before the full suite completed.
+
+## CI root-cause follow-up — 2026-12-28
+
+Run #1388 reached the unit-test suite on the exact head but did not complete. The uploaded test log showed two independent issues:
+
+- `mediaHubRestoresActiveBtTabAndTopBarRemainsCompactAndOrdered` still timed out waiting for the combined Bluetooth-source/weather/top-bar condition. The test was incorrectly dispatching a real source-selection request while trying to validate presentation. It now seeds Logic source 3 and waits only for that source to be reflected, leaving the BT controls and top-bar assertions as UI-only checks.
+- `mediaCoordinatorSelectSourceSwitchesBetweenRadioUsbAndBt` began after that failure and remained active until the 15-minute Gradle step timeout. The test lacked phase-specific bounds and unconditional teardown. It now puts the whole coordinator lifecycle in `try/finally`, bounds Bluetooth/Radio/USB selection and cleanup separately, and emits stage markers so the next run identifies the exact blocking boundary rather than consuming the CI task timeout.
+
+This change narrows and bounds the test harness; it does not weaken production source handoff, Logic readback, OEM play-state confirmation, audio focus, or Bluetooth serial safety.

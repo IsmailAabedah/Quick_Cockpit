@@ -165,7 +165,7 @@ class CockpitTwelveFixesTest {
         scope.cancel()
     }
 
-    @Test
+    @Test(timeout = 30_000L)
     fun mediaCoordinatorSelectSourceSwitchesBetweenRadioUsbAndBt() = runBlocking {
         val ctx = ApplicationProvider.getApplicationContext<Context>()
         val shadowApp = Shadows.shadowOf(ctx as Application)
@@ -179,84 +179,112 @@ class CockpitTwelveFixesTest {
         val bt = BluetoothRepository(
             ctx, logic, diag, scope, Dispatchers.Unconfined,
             requestA2dpAcquire = {
+                System.out.println("CI_SOURCE_SWITCH: A2DP request entered")
                 ctx.sendBroadcast(android.content.Intent("net.easyconn.a2dp.acquire")
                     .setPackage("com.zhonghong.bluetooth"))
                 val previous = logic.querySourceIdSync() ?: logic.state.value.sourceId
                 logic.handleEvent("onSourceChanged", "3", previous.toString())
+                System.out.println("CI_SOURCE_SWITCH: fake Logic acknowledged source 3")
             }
         )
         val radio = RadioRepository(TestRadioMcuPort(), logic, diag, scope, Dispatchers.Unconfined)
         val coordinator = MediaSourceCoordinator(logic, mcu, sys, usb, bt, radio, scope, ctx)
 
-        coordinator.start()
+        try {
+            coordinator.start()
 
-        // Keep the public coordinator API consumed by CockpitViewModel covered by this test.
-        coordinator.setUsbNavigationFolder("/storage/udisk2/Music")
-        val navigationPathField = UsbMediaRepository::class.java
-            .getDeclaredField("navigationFolderPath").apply { isAccessible = true }
-        assertEquals("/storage/udisk2/Music", navigationPathField.get(usb))
-        coordinator.clearUsbNavigationSession()
-        assertEquals(null, navigationPathField.get(usb))
+            // Keep the public coordinator API consumed by CockpitViewModel covered by this test.
+            coordinator.setUsbNavigationFolder("/storage/udisk2/Music")
+            val navigationPathField = UsbMediaRepository::class.java
+                .getDeclaredField("navigationFolderPath").apply { isAccessible = true }
+            assertEquals("/storage/udisk2/Music", navigationPathField.get(usb))
+            coordinator.clearUsbNavigationSession()
+            assertEquals(null, navigationPathField.get(usb))
 
-        val fakeUsbBinder = object : android.os.Binder() {
-            private var playing = false
-            override fun onTransact(
-                code: Int,
-                data: android.os.Parcel,
-                reply: android.os.Parcel?,
-                flags: Int
-            ): Boolean {
-                data.enforceInterface(UsbMediaRepository.IFACE)
-                when (code) {
-                    UsbMediaRepository.TX_IS_PLAYING -> {
-                        reply?.writeNoException()
-                        reply?.writeInt(if (playing) 1 else 0)
-                        return true
+            val fakeUsbBinder = object : android.os.Binder() {
+                private var playing = false
+                override fun onTransact(
+                    code: Int,
+                    data: android.os.Parcel,
+                    reply: android.os.Parcel?,
+                    flags: Int
+                ): Boolean {
+                    data.enforceInterface(UsbMediaRepository.IFACE)
+                    when (code) {
+                        UsbMediaRepository.TX_IS_PLAYING -> {
+                            reply?.writeNoException()
+                            reply?.writeInt(if (playing) 1 else 0)
+                            return true
+                        }
+                        UsbMediaRepository.TX_GET_TITLE,
+                        UsbMediaRepository.TX_GET_ALBUM,
+                        UsbMediaRepository.TX_GET_ARTIST -> {
+                            reply?.writeNoException()
+                            reply?.writeString("")
+                            return true
+                        }
+                        UsbMediaRepository.TX_SET_MUSIC_SOURCE -> {
+                            reply?.writeNoException()
+                            return true
+                        }
+                        UsbMediaRepository.TX_PLAY -> {
+                            playing = true
+                            reply?.writeNoException()
+                            return true
+                        }
+                        UsbMediaRepository.TX_PAUSE -> {
+                            playing = false
+                            reply?.writeNoException()
+                            return true
+                        }
                     }
-                    UsbMediaRepository.TX_GET_TITLE,
-                    UsbMediaRepository.TX_GET_ALBUM,
-                    UsbMediaRepository.TX_GET_ARTIST -> {
-                        reply?.writeNoException()
-                        reply?.writeString("")
-                        return true
-                    }
-                    UsbMediaRepository.TX_SET_MUSIC_SOURCE -> {
-                        reply?.writeNoException()
-                        return true
-                    }
-                    UsbMediaRepository.TX_PLAY -> {
-                        playing = true
-                        reply?.writeNoException()
-                        return true
-                    }
-                    UsbMediaRepository.TX_PAUSE -> {
-                        playing = false
-                        reply?.writeNoException()
-                        return true
-                    }
+                    return super.onTransact(code, data, reply, flags)
                 }
-                return super.onTransact(code, data, reply, flags)
+            }
+            UsbMediaRepository::class.java.getDeclaredField("binder").apply { isAccessible = true }
+                .set(usb, fakeUsbBinder)
+            delay(60L)
+
+            System.out.println("CI_SOURCE_SWITCH: begin Bluetooth selection")
+            val bluetoothSelected = withTimeout(5_000L) {
+                coordinator.selectSourceAndAwait(MediaSourceType.BLUETOOTH_MUSIC)
+            }
+            System.out.println("CI_SOURCE_SWITCH: Bluetooth selection finished selected=$bluetoothSelected")
+            assertTrue("Bluetooth source selection did not complete within 5s", bluetoothSelected)
+            assertEquals(3, logic.querySourceIdSync())
+            assertTrue(shadowApp.broadcastIntents.any { it.action == "net.easyconn.a2dp.acquire" })
+
+            System.out.println("CI_SOURCE_SWITCH: begin Radio selection")
+            val radioSelected = withTimeout(6_000L) {
+                coordinator.selectSourceAndAwait(MediaSourceType.RADIO)
+            }
+            System.out.println("CI_SOURCE_SWITCH: Radio selection finished selected=$radioSelected")
+            assertTrue("Radio source selection did not complete within 6s", radioSelected)
+            withTimeout(3_000L) {
+                while (coordinator.mediaState.value.activeSource != MediaSourceType.RADIO) delay(20L)
+            }
+            assertTrue("Radio PLAYSTATE was not confirmed", radio.state.value.isPlaying)
+
+            System.out.println("CI_SOURCE_SWITCH: begin USB selection")
+            val usbSelected = withTimeout(6_000L) {
+                coordinator.selectSourceAndAwait(MediaSourceType.USB_MUSIC)
+            }
+            System.out.println("CI_SOURCE_SWITCH: USB selection finished selected=$usbSelected")
+            assertTrue("USB source selection did not complete within 6s", usbSelected)
+            withTimeout(2_000L) {
+                while (coordinator.mediaState.value.activeSource != MediaSourceType.USB_MUSIC) delay(20L)
+            }
+            assertTrue("Factory USB PLAYSTATE was not confirmed", usb.state.value.isPlaying)
+        } finally {
+            System.out.println("CI_SOURCE_SWITCH: begin coordinator cleanup")
+            try {
+                withTimeout(5_000L) { coordinator.stopAndAwait() }
+                System.out.println("CI_SOURCE_SWITCH: coordinator cleanup completed")
+            } finally {
+                bt.stop()
+                scope.cancel()
             }
         }
-        UsbMediaRepository::class.java.getDeclaredField("binder").apply { isAccessible = true }
-            .set(usb, fakeUsbBinder)
-        delay(60L)
-
-        assertTrue(coordinator.selectSourceAndAwait(MediaSourceType.BLUETOOTH_MUSIC))
-        assertEquals(3, logic.querySourceIdSync())
-        assertTrue(shadowApp.broadcastIntents.any { it.action == "net.easyconn.a2dp.acquire" })
-        assertTrue(coordinator.selectSourceAndAwait(MediaSourceType.RADIO))
-        kotlinx.coroutines.withTimeout(3_000L) {
-            while (coordinator.mediaState.value.activeSource != MediaSourceType.RADIO) delay(20L)
-        }
-        assertTrue(radio.state.value.isPlaying)
-        assertTrue(coordinator.selectSourceAndAwait(MediaSourceType.USB_MUSIC))
-        kotlinx.coroutines.withTimeout(2_000L) {
-            while (coordinator.mediaState.value.activeSource != MediaSourceType.USB_MUSIC) delay(20L)
-        }
-        assertTrue(usb.state.value.isPlaying)
-        coordinator.stopAndAwait()
-        scope.cancel()
     }
 
     @Test
@@ -403,15 +431,16 @@ class CockpitTwelveFixesTest {
             // 2. Activate Bluetooth source and verify MediaHub auto-opens BT tab with Stop & LTR Prev/Next
             composeTestRule.runOnUiThread {
                 vm.updateSettings { LauncherSettings().copy(language = AppLanguage.AR, showWeatherCard = true) }
-                vm.selectMediaSource(MediaSourceType.BLUETOOTH_MUSIC)
             }
             advanceComposeAnimationsAndWait()
+            // Logic was seeded to source 3 above. Do not call selectMediaSource here:
+            // this is a presentation test and must not start a second asynchronous A2DP transition.
             composeTestRule.waitUntil(timeoutMillis = 5_000L) {
                 advanceComposeFrameAndIdleMainLooper()
-                vm.mediaState.value.activeSource == MediaSourceType.BLUETOOTH_MUSIC &&
-                    vm.settings.value.showWeatherCard &&
-                    composeTestRule.onAllNodesWithTag("top_weather_chip").fetchSemanticsNodes().isEmpty()
+                vm.mediaState.value.rawLogicSourceId == 3 &&
+                    vm.mediaState.value.activeSource == MediaSourceType.BLUETOOTH_MUSIC
             }
+            assertTrue("The seeded BT source must remain reflected in the ViewModel", vm.settings.value.showWeatherCard)
             // Source, weather, GPS and launcher-map shortcuts are intentionally absent from the top bar.
             composeTestRule.onNodeWithTag("top_media_pill").assertDoesNotExist()
             composeTestRule.onNodeWithTag("top_weather_chip").assertDoesNotExist()

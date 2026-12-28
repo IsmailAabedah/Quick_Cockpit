@@ -1089,3 +1089,9 @@ Compose text-field values and the `EditableText` semantics property expose the l
 - Keep Bluetooth-to-local-USB handoff predicate assertions in `UsbLocalPlaybackPolicyTest`, where the current two-input policy contract is exercised. Do not retain stale copies in the unrelated transition-gate test after the policy API changes.
 - When a policy signature changes, update or remove every old call site. Do not expand production APIs solely to satisfy obsolete test arguments; verify that the policy-owner tests still cover the intended states.
 
+## 2026-12-28 — Bound and isolate source-transition integration tests
+
+- A Robolectric test that exercises Bluetooth, Radio and USB source selection must put the complete coordinator lifecycle in `try/finally`; always stop the coordinator and cancel its scope even when an assertion fails.
+- Bound each awaited source selection and teardown separately. A fake A2DP broadcast alone does not prove Logic source 3 was read back; log the fake Binder acknowledgement and report which individual transition exceeded its limit instead of letting the full Gradle step expire.
+- A Compose test that only verifies the active Bluetooth UI must seed the Logic source and wait for the rendered state. It must not call the real coordinator source-selection API and accidentally turn a presentation test into a second asynchronous hardware transition.
+- Keep the Compose clock frozen while the dashboard's infinite media-cover animation is composed; wait for the finite source transition independently from the UI's other assertions.

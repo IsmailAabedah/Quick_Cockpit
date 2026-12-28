@@ -682,16 +682,20 @@ class UsbLocalPlaybackController(
      * 1.2 seconds after source acquisition. A delayed factory focus-resume breaks the window.
      */
     private suspend fun awaitOwnership(shouldContinue: () -> Boolean): Boolean {
-        val deadline = System.currentTimeMillis() + 3_500L
-        var stableSince = 0L
-        while (System.currentTimeMillis() < deadline) {
+        // Source/focus/factory agreement is a safety window, not a wall-clock timestamp.
+        // System.nanoTime remains monotonic if the device clock is adjusted during takeover.
+        val startedAtNanos = System.nanoTime()
+        val timeoutNanos = 3_500_000_000L
+        val stableForNanos = 1_200_000_000L
+        var stableSinceNanos: Long? = null
+        while (System.nanoTime() - startedAtNanos < timeoutNanos) {
             if (!shouldContinue()) return false
-            val now = System.currentTimeMillis()
+            val nowNanos = System.nanoTime()
             if (confirmOwnership()) {
-                if (stableSince == 0L) stableSince = now
-                if (now - stableSince >= 1_200L) return shouldContinue()
+                val stableSince = stableSinceNanos ?: nowNanos.also { stableSinceNanos = it }
+                if (nowNanos - stableSince >= stableForNanos) return shouldContinue()
             } else {
-                stableSince = 0L
+                stableSinceNanos = null
             }
             delay(100L)
         }

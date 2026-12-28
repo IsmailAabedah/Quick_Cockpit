@@ -1141,3 +1141,10 @@ Compose text-field values and the `EditableText` semantics property expose the l
 - Add a regression assertion that `viewModel.getApplication() === activity.application`, and assert the ViewModel's app-scoped StateFlow is the exact StateFlow from that Application's repository/coordinator. Do not compensate by fetching repositories from whichever Application a stale ViewModel happens to hold.
 - Verified incident on PR #254: #1397 proved the coordinator published Logic source -1 while the ViewModel still read 4096; #1399 proved Activity and ViewModel Application identity differed; #1400 showed the two targeted MediaHub/MediaCard tests passing after the fixture used the ViewModel-owned graph, while two other direct-ViewModelProvider tests still failed. The permanent Activity factory correction covers all consumers rather than special-casing individual tests.
 - This is an AndroidViewModel dependency-graph isolation issue in the Robolectric test process, not a vehicle-source routing, Bluetooth, OEM USB, CAN or physical head-unit failure.
+
+
+## 2026-12-28 — Use monotonic clocks for media ownership and confirmation windows
+- Any elapsed-time timeout or stability window that suspends with `delay()` must use a monotonic source such as `System.nanoTime()`; never use `System.currentTimeMillis()`, which can jump after wall-clock/NTP changes.
+- Apply this to both sides of the local USB takeover: OEM factory-player PAUSE must remain freshly observed as stopped for its full stability interval, and Logic source 15/focus/factory-stop agreement must remain continuously valid for the complete ownership interval. Reset the stability start whenever a fresh observation contradicts the required state.
+- Keep wall-clock timestamps only for user-facing dates, persisted event times or diagnostics—not for measuring elapsed durations. Keep the OEM command/readback sequence and fail-closed checks unchanged.
+- Regression coverage should exercise a non-zero minimum-observation and stable-stop interval, not only the zero-duration fast path.

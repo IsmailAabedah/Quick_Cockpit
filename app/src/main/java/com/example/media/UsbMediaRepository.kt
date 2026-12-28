@@ -803,23 +803,31 @@ class UsbMediaRepository(
     ): Boolean = commandMutex.withLock {
         val service = binder?.takeIf { it.isBinderAlive } ?: return@withLock false
         if (!shouldContinue() || !transactSimpleSync(service, TX_PAUSE)) return@withLock false
-        val startedAt = System.currentTimeMillis()
-        val deadline = startedAt + timeoutMs
-        var lastPauseAt = startedAt
-        var stoppedSince = 0L
-        while (System.currentTimeMillis() < deadline) {
+        // This loop suspends between fresh Binder observations. Measure elapsed time with
+        // a monotonic clock so wall-clock/NTP adjustments cannot shorten the factory-stop window.
+        val startedAtNanos = System.nanoTime()
+        val timeoutNanos = java.util.concurrent.TimeUnit.MILLISECONDS.toNanos(timeoutMs.coerceAtLeast(0L))
+        val minimumObservationNanos = java.util.concurrent.TimeUnit.MILLISECONDS.toNanos(
+            minimumObservationMs.coerceAtLeast(0L)
+        )
+        val stableForNanos = java.util.concurrent.TimeUnit.MILLISECONDS.toNanos(stableForMs.coerceAtLeast(0L))
+        var lastPauseAtNanos = startedAtNanos
+        var stoppedSinceNanos: Long? = null
+        while (System.nanoTime() - startedAtNanos < timeoutNanos) {
             if (!shouldContinue() || binder !== service || !service.isBinderAlive) return@withLock false
             val playing = transactBoolean(service, TX_IS_PLAYING) ?: return@withLock false
-            val now = System.currentTimeMillis()
+            val nowNanos = System.nanoTime()
             if (playing) {
-                stoppedSince = 0L
-                if (reissuePauseOnRestart && now - lastPauseAt >= 300L) {
+                stoppedSinceNanos = null
+                if (reissuePauseOnRestart && nowNanos - lastPauseAtNanos >= 300_000_000L) {
                     if (!transactSimpleSync(service, TX_PAUSE)) return@withLock false
-                    lastPauseAt = now
+                    lastPauseAtNanos = nowNanos
                 }
             } else {
-                if (stoppedSince == 0L) stoppedSince = now
-                if (now - startedAt >= minimumObservationMs && now - stoppedSince >= stableForMs) {
+                val stoppedSince = stoppedSinceNanos ?: nowNanos.also { stoppedSinceNanos = it }
+                if (nowNanos - startedAtNanos >= minimumObservationNanos &&
+                    nowNanos - stoppedSince >= stableForNanos
+                ) {
                     val previousUserPause = userExplicitlyPaused
                     val previousPlayAt = lastConfirmedPlayingAtMs
                     val previousPauseAt = lastServicePausedAtMs

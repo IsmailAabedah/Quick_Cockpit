@@ -137,3 +137,9 @@ Evidence:
 Permanent correction: `MainActivity.defaultViewModelProviderFactory` now lazily creates `ViewModelProvider.AndroidViewModelFactory(application)` for that Activity. The existing `CockpitViewModel` constructor accepts only `Application` and does not use `SavedStateHandle`, so this preserves its required construction contract without relying on the global singleton. All tests that resolve this ViewModel through either the Activity delegate or `ViewModelProvider(activity)` assert Application identity. A dedicated regression verifies ViewModel instance reuse and identity of the coordinator's StateFlow.
 
 No production media routing, Bluetooth acquisition, OEM USB command sequence, Logic source/focus safety gate, CAN mapping or local player ownership behavior is changed by this correction. Physical head-unit acceptance remains separate from Robolectric/CI evidence.
+
+
+## Monotonic timing for OEM pause and source-15 ownership — 2026-12-28
+The final code review found two elapsed-time safety windows in the local USB path still measured with `System.currentTimeMillis()` while suspending with coroutine `delay()`: the OEM factory-player pause confirmation and the 1.2-second Logic source-15 ownership confirmation. Wall-clock corrections can move forward and make either window appear stable before its required real elapsed duration has passed.
+
+Both windows now use `System.nanoTime()` for their timeout, minimum-observation, reissue and stability calculations. Wall-clock timestamps retained for persisted/diagnostic state remain unchanged. The USB repository pause-state test now exercises a non-zero stable/minimum-observation interval in addition to its immediate-confirmation cases. This is a narrow source-ownership safety correction; it does not change the OEM Binder transactions, source IDs, focus rules, call/reverse interlocks or media commands.

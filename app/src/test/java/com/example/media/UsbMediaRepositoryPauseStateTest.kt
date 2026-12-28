@@ -65,6 +65,15 @@ class UsbMediaRepositoryPauseStateTest {
             playing = true
             assertTrue(
                 repository.pauseAndConfirmForLocalPlayback(
+                    stableForMs = 80L,
+                    minimumObservationMs = 80L,
+                    timeoutMs = 900L
+                )
+            )
+
+            playing = true
+            assertTrue(
+                repository.pauseAndConfirmForLocalPlayback(
                     stableForMs = 0L,
                     markUserExplicitlyPausedOnSuccess = true
                 )

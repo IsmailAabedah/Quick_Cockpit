@@ -248,6 +248,7 @@ class MediaSourceCoordinator(
             val usb = usbMediaRepository.state.value
             val radio = radioRepository.state.value
             val previous = pausedMusicSource ?: lastStickyMusicSource
+            var factoryUsbSourceActivated = false
             if (previous != null && isLogicSourceEligibleForFactoryUsbRecovery(logicSource) &&
                 (previous != MediaSourceType.USB_MUSIC || usb.usbMounted)
             ) {
@@ -261,17 +262,22 @@ class MediaSourceCoordinator(
                         radioRepository.refreshAfterSourceSwitch()
                         if (pausedWasPlaying && !radio.isPlaying) radioRepository.togglePlayPauseAndAwait(true)
                     }
-                    MediaSourceType.USB_MUSIC -> if (!usbMediaRepository.setMusicSourceAndAwait()) return@withLock
+                    MediaSourceType.USB_MUSIC -> {
+                        if (!usbMediaRepository.setMusicSourceAndAwait()) return@withLock
+                        factoryUsbSourceActivated = true
+                    }
                     else -> Unit
                 }
             }
-            recoverUsbPlaybackIfDroppedLocked()
+            recoverUsbPlaybackIfDroppedLocked(factoryUsbSourceAlreadySelected = factoryUsbSourceActivated)
         }
     }
     private suspend fun recoverUsbPlaybackIfDropped() {
         sourceTransitionGate.withLock { recoverUsbPlaybackIfDroppedLocked() }
     }
-    private suspend fun recoverUsbPlaybackIfDroppedLocked() {
+    private suspend fun recoverUsbPlaybackIfDroppedLocked(
+        factoryUsbSourceAlreadySelected: Boolean = false
+    ) {
         if (usbLocalPlaybackController?.state?.value?.ownsLogicSource == true) return
         val sourceId = logicRepository.querySourceIdSync() ?: return
         if (systemStateRepository.state.value.btCallPhase == BtCallPhase.OUTGOING_OR_ACTIVE || logicRepository.state.value.thirdSourceId == 13)
@@ -285,10 +291,21 @@ class MediaSourceCoordinator(
         val sourceIsIdle = sourceId in setOf(1, 4096, -1, 4099) && !radio.isPlaying && !(sourceId == 3 || bt.isPlaying)
         if (shouldResume && usb.usbMounted && sourceIsIdle && !usb.isPlaying) {
             if (sourceId != 1 && !setLogicSourceIdAndAwait(1)) return
-            if (!usbMediaRepository.setMusicSourceAndAwait()) return
+            if (!factoryUsbSourceAlreadySelected && !usbMediaRepository.setMusicSourceAndAwait()) return
             usbMediaRepository.playAndAwait()
         }
     }
+    private suspend fun pauseBluetoothForSourceHandoffIfControllable(): Boolean {
+        val bluetooth = bluetoothRepository.state.value
+        if (!bluetooth.isPlaying) return true
+        if (!bluetooth.btControlProbeComplete || !bluetooth.btControlAvailable) {
+            // Unknown/unavailable serial control must not prevent switching the actual Logic source.
+            // The acknowledged Logic source change below owns the audio-route handoff.
+            return true
+        }
+        return bluetoothRepository.sendMusicCommandAndAwait(BluetoothMusicCommand.PAUSE)
+    }
+
     private suspend fun setLogicSourceIdAndAwait(sourceId: Int): Boolean {
         if (logicRepository.querySourceIdSync() == sourceId) return true
         if (logicRepository.setSourceIdSync(sourceId)) return true
@@ -304,8 +321,7 @@ class MediaSourceCoordinator(
             val leaving = _mediaState.value.activeSource != MediaSourceType.USB_MUSIC
             if (leaving && radioRepository.state.value.isPlaying && !radioRepository.togglePlayPauseAndAwait(false))
                 return@selectTrackAndAwait false
-            if (leaving && bluetoothRepository.state.value.isPlaying &&
-                !bluetoothRepository.sendMusicCommandAndAwait(BluetoothMusicCommand.PAUSE)) return@selectTrackAndAwait false
+            if (leaving && !pauseBluetoothForSourceHandoffIfControllable()) return@selectTrackAndAwait false
             val current = _mediaState.value.activeSource
             if (((current == MediaSourceType.THIRD_PARTY || current == MediaSourceType.VIDEO) ||
                 runCatching { audioManager?.isMusicActive == true }.getOrDefault(false)) &&
@@ -386,8 +402,7 @@ class MediaSourceCoordinator(
             local.playQueueAndAwait(queue, selectedIndex) {
                 if (radioRepository.state.value.isPlaying && !radioRepository.togglePlayPauseAndAwait(false))
                     return@playQueueAndAwait false
-                if (bluetoothRepository.state.value.isPlaying &&
-                    !bluetoothRepository.sendMusicCommandAndAwait(BluetoothMusicCommand.PAUSE)) return@playQueueAndAwait false
+                if (!pauseBluetoothForSourceHandoffIfControllable()) return@playQueueAndAwait false
                 val current = _mediaState.value.activeSource
                 if ((current == MediaSourceType.THIRD_PARTY || current == MediaSourceType.VIDEO ||
                     runCatching { audioManager?.isMusicActive == true }.getOrDefault(false)) &&
@@ -595,8 +610,7 @@ class MediaSourceCoordinator(
             !radioRepository.togglePlayPauseAndAwait(false)) return abortTransition()
         if (target != MediaSourceType.BLUETOOTH_MUSIC &&
             previous == MediaSourceType.BLUETOOTH_MUSIC &&
-            bluetoothRepository.state.value.isPlaying &&
-            !bluetoothRepository.sendMusicCommandAndAwait(BluetoothMusicCommand.PAUSE)
+            !pauseBluetoothForSourceHandoffIfControllable()
         ) return abortTransition()
         if (target == MediaSourceType.RADIO || target == MediaSourceType.USB_MUSIC ||
             target == MediaSourceType.BLUETOOTH_MUSIC || target == MediaSourceType.AUX

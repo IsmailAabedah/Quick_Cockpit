@@ -30,3 +30,6 @@ The #1381 follow-up run reached Kotlin compilation and found that the controller
 ## Test harness follow-up — 2026-12-28
 
 The first CI run after enforcing awaited source transitions exposed two integration tests that had no Logic Binder or radio/USB command acknowledgements. Their previous optimistic-source assertions were not exercising the newly required hardware read-back. The tests now inject a minimal Logic Binder implementing the real `getSourceId`/`setSourceId` transaction shape, and the source-switch test supplies acknowledging radio and factory USB fakes. Production transitions remain fail-closed when the real source command cannot be confirmed; no safety check was relaxed to make the tests pass.
+
+
+The #1383 run exposed that a Bluetooth source marked as playing could block switching to Radio/USB when direct serial control had not been confirmed available. That must not trap the user on Bluetooth: the direct PAUSE is now awaited only when its capability probe has positively passed; otherwise the subsequent acknowledged Logic source change remains the authoritative handoff. The resume recovery path also avoids sending the same factory USB source command twice when its initial source restore already succeeded.

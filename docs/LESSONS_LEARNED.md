@@ -1052,3 +1052,7 @@ Compose text-field values and the `EditableText` semantics property expose the l
 - Keep coroutine-test utilities compatible with the version already pinned by the project. When a new test only needs deterministic FIFO delivery, use an available dispatcher such as `Dispatchers.Unconfined` rather than adding or assuming a newer test API.
 - A serialized focus-event consumer must isolate a failed callback and continue processing later events, while rethrowing `CancellationException` so normal scope shutdown still works.
 - When leaving the Bluetooth music source, use the owner repository's allow-listed PAUSE command and wait for its serial write before dispatching the new source; a generic Android media key alone is not an equivalent acknowledgement.
+
+
+- Do not block a Logic source transition merely because Bluetooth playback is reported active when the direct serial-control capability has not been confirmed. Await the owner PAUSE only when its capability probe passed; the acknowledged Logic source change is still the authoritative routing handoff.
+- Activity-resume recovery should issue the factory USB source command once. Pass the confirmed selection into the common auto-resume path rather than repeating the same Binder command.

@@ -91,6 +91,45 @@ class BluetoothPlaybackStatePolicyTest {
     }
 
     @Test
+    fun authoritativeStoppedObservationMustBeNewerThanPauseAndMustNotBeAssumed() {
+        fun confirmed(
+            kind: BluetoothPlaybackStatePolicy.SignalSource,
+            known: Boolean = true,
+            assumed: Boolean = false,
+            playing: Boolean = false,
+            ageMs: Long = 100L,
+            revision: Long = 8L,
+            before: Long = 7L
+        ) = BluetoothPlaybackStatePolicy.isFreshAuthoritativeStoppedObservation(
+            source = kind,
+            playbackStateKnown = known,
+            playbackStateAssumed = assumed,
+            isPlaying = playing,
+            observationAgeMs = ageMs,
+            observationRevision = revision,
+            revisionBeforePause = before
+        )
+
+        assertFalse(confirmed(BluetoothPlaybackStatePolicy.SignalSource.COMMAND_ASSUMED))
+        assertFalse(
+            confirmed(
+                BluetoothPlaybackStatePolicy.SignalSource.MEDIA_SESSION,
+                revision = 7L,
+                before = 7L
+            )
+        )
+        assertFalse(confirmed(BluetoothPlaybackStatePolicy.SignalSource.MEDIA_SESSION, playing = true))
+        assertFalse(confirmed(BluetoothPlaybackStatePolicy.SignalSource.MEDIA_SESSION, ageMs = 4_501L))
+        assertFalse(confirmed(BluetoothPlaybackStatePolicy.SignalSource.MEDIA_SESSION, ageMs = -1L))
+        assertFalse(confirmed(BluetoothPlaybackStatePolicy.SignalSource.AUDIO_MANAGER))
+        assertFalse(confirmed(BluetoothPlaybackStatePolicy.SignalSource.UNKNOWN))
+        assertFalse(confirmed(BluetoothPlaybackStatePolicy.SignalSource.VENDOR_BROADCAST, assumed = true))
+        assertFalse(confirmed(BluetoothPlaybackStatePolicy.SignalSource.MEDIA_SESSION, known = false))
+        assertTrue(confirmed(BluetoothPlaybackStatePolicy.SignalSource.MEDIA_SESSION))
+        assertTrue(confirmed(BluetoothPlaybackStatePolicy.SignalSource.VENDOR_BROADCAST))
+    }
+
+    @Test
     fun fallbackSourceIsScopedToKnownBluetoothLogicIds() {
         assertTrue(BluetoothPlaybackStatePolicy.isBluetoothLogicSource(3))
         assertTrue(BluetoothPlaybackStatePolicy.isBluetoothLogicSource(4099))

@@ -328,32 +328,38 @@ class MediaSourceCoordinator(
     }
 
     private suspend fun pauseBluetoothForSourceHandoffIfControllable(
-        requireKnownStoppedWhenUncontrollable: Boolean = false,
+        requireAuthoritativeStoppedForLocalUsb: Boolean = false,
         shouldContinue: () -> Boolean = { true }
     ): Boolean {
         if (!shouldContinue()) return false
         val sourceId = logicRepository.querySourceIdSync()
-        val state = bluetoothRepository.state.value
         val bluetoothSourceActive = sourceId == 3 || sourceId == 4099 ||
             _mediaState.value.activeSource == MediaSourceType.BLUETOOTH_MUSIC
+        if (!bluetoothSourceActive) return true
 
-        if (state.isPlaying && state.btControlProbeComplete && state.btControlAvailable) {
-            val pauseConfirmed = bluetoothRepository.sendMusicCommandAndAwait(
-                BluetoothMusicCommand.PAUSE,
-                shouldContinue = shouldContinue
-            )
-            if (!shouldContinue()) return false
-            if (!requireKnownStoppedWhenUncontrollable) return pauseConfirmed
-            val observed = bluetoothRepository.state.value
-            return canHandOffBluetoothToLocalUsb(
-                bluetoothSourceActive, observed.playbackStateKnown, observed.playbackStateAssumed,
-                observed.isPlaying, pauseConfirmed
-            )
+        val state = bluetoothRepository.state.value
+        if (!requireAuthoritativeStoppedForLocalUsb) {
+            if (state.isPlaying && state.btControlProbeComplete && state.btControlAvailable) {
+                return bluetoothRepository.sendMusicCommandAndAwait(
+                    BluetoothMusicCommand.PAUSE,
+                    shouldContinue = shouldContinue
+                ) && shouldContinue()
+            }
+            // Normal source handoffs remain governed by Logic's acknowledged source transition.
+            return true
         }
-        if (!requireKnownStoppedWhenUncontrollable) return true
+
+        // A previous authoritative PAUSED/STOPPED observation is sufficient only while fresh.
+        if (bluetoothRepository.hasFreshAuthoritativeStoppedPlayback()) return true
+        if (!state.btControlProbeComplete || !state.btControlAvailable) return false
+
+        // A serial-write acknowledgement is not playback confirmation. Wait for a newer,
+        // non-assumed MediaSession/vendor stopped observation before taking source 15.
+        if (!bluetoothRepository.pauseAndAwaitAuthoritativeStopped(shouldContinue)) return false
+        if (!shouldContinue()) return false
         return canHandOffBluetoothToLocalUsb(
-            bluetoothSourceActive, state.playbackStateKnown, state.playbackStateAssumed,
-            state.isPlaying, pauseConfirmed = false
+            bluetoothSourceActive = true,
+            authoritativeStopped = bluetoothRepository.hasFreshAuthoritativeStoppedPlayback()
         )
     }
 
@@ -493,7 +499,7 @@ class MediaSourceCoordinator(
                 if (radioRepository.state.value.isPlaying && !radioRepository.togglePlayPauseAndAwait(false))
                     return@playQueueAndAwait false
                 if (!pauseBluetoothForSourceHandoffIfControllable(
-                        requireKnownStoppedWhenUncontrollable = true,
+                        requireAuthoritativeStoppedForLocalUsb = true,
                         shouldContinue = { sourceIntentCounter.isCurrent(intent) }
                     )
                 ) return@playQueueAndAwait false

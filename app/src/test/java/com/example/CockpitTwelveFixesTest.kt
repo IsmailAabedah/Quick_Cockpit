@@ -384,6 +384,17 @@ class CockpitTwelveFixesTest {
         pauseComposeClockForContinuousAnimations()
         val vm = ViewModelProvider(composeTestRule.activity)[CockpitViewModel::class.java]
 
+        // This is a MediaHub/UI test, not a hardware A2DP integration test. Give Logic a
+        // deterministic source-3 readback so the real coordinator can take its already-acquired
+        // path instead of waiting for the OEM Bluetooth app's broadcast in Robolectric.
+        val app = composeTestRule.activity.application as QuickCockpitApplication
+        val logic = app.logicRepository
+        val binderField = logic.javaClass.getDeclaredField("logicBinder").apply { isAccessible = true }
+        val previousBinder = binderField.get(logic)
+        val previousSource = logic.state.value.sourceId
+        installFakeLogicSourceBinder(logic)
+        logic.handleEvent("onSourceChanged", "3", previousSource.toString())
+
         try {
             // 1. Measure TopStatusStrip baseline height
             val baseTopBarRect = composeTestRule.onNodeWithTag("top_status_strip").getBoundsInRoot()
@@ -492,14 +503,19 @@ class CockpitTwelveFixesTest {
             )
 
         } finally {
-            composeTestRule.runOnUiThread {
-                vm.updateSettings { LauncherSettings() }
-            }
-            composeTestRule.waitUntil(timeoutMillis = 5_000L) {
-                advanceComposeFrameAndIdleMainLooper()
-                vm.settings.value.topBarShowSettings &&
-                    vm.settings.value.topBarShowClock &&
-                    vm.settings.value.topBarShowMediaPill
+            try {
+                composeTestRule.runOnUiThread {
+                    vm.updateSettings { LauncherSettings() }
+                }
+                composeTestRule.waitUntil(timeoutMillis = 5_000L) {
+                    advanceComposeFrameAndIdleMainLooper()
+                    vm.settings.value.topBarShowSettings &&
+                        vm.settings.value.topBarShowClock &&
+                        vm.settings.value.topBarShowMediaPill
+                }
+            } finally {
+                logic.handleEvent("onSourceChanged", previousSource.toString(), "3")
+                binderField.set(logic, previousBinder)
             }
         }
     }

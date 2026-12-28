@@ -48,3 +48,9 @@ A review of the exact PR head found that two USB navigation delegates had been r
 The follow-up also makes factory track selection report confirmed success, aborts obsolete traversal when its USB navigation session or source intent changes, separates transition PAUSE from the explicit insertion-autoplay override, requires live Logic source-3 confirmation before Bluetooth music writes, holds the source handoff until an already-queued serial write completes, invalidates stale resume recovery, and makes MediaPlayer/file cleanup non-cancellable.
 
 No CAN decoding, MCU mappings, GOC serial allowlist/wire format, or /dev/goc_serial write protocol was changed.
+
+
+A final race review tightened Bluetooth-to-local-USB handoff: a serial PAUSE acknowledgement updates an assumed state, not proof of silence. The coordinator now holds the source gate until a newer, recent, non-assumed MediaSession/vendor stopped observation arrives; it aborts the local takeover when no authoritative acknowledgement is available.
+
+
+CI/test follow-up: the MediaHub presentation test now installs a deterministic fake Logic Binder with source 3, so it validates the Compose state without depending on the absent OEM A2DP broadcast in Robolectric. The fake Binder/source is restored in a nested finally block. The Android unit-test step timeout is 15 minutes because the previous run was terminated at its 8-minute step limit before the full suite completed.

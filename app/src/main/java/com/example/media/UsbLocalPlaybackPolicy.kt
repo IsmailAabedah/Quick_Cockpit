@@ -109,15 +109,8 @@ internal fun shouldRollbackUsbLocalSourceReservation(
         currentSourceId == 15 &&
         hasUsbLocalFocus == true
 
-/** Local USB must not treat an unknown Bluetooth state as proof that the stream is silent. */
+/** Local USB requires a recent, authoritative stopped observation when Bluetooth owns the source. */
 internal fun canHandOffBluetoothToLocalUsb(
     bluetoothSourceActive: Boolean,
-    playbackStateKnown: Boolean,
-    playbackStateAssumed: Boolean,
-    isPlaying: Boolean,
-    pauseConfirmed: Boolean
-): Boolean {
-    if (!bluetoothSourceActive) return true
-    if (!playbackStateKnown || playbackStateAssumed) return false
-    return if (isPlaying) pauseConfirmed else true
-}
+    authoritativeStopped: Boolean
+): Boolean = !bluetoothSourceActive || authoritativeStopped

@@ -1076,3 +1076,10 @@ Compose text-field values and the `EditableText` semantics property expose the l
 - Bluetooth serial commands require a fresh live Logic source-3 read after A2DP acquisition. Never substitute a cached snapshot for a failed final live read. Once a serial write is queued under the shared source gate, wait for completion before releasing that gate, even if the initiating coroutine is cancelled.
 - Activity-resume recovery is delayed source work. Carry its intent generation through both recovery passes so a newer explicit source request invalidates stale auto-resume.
 - MediaPlayer teardown is resource cleanup, not best-effort UI work. Complete release and file-descriptor closure in a non-cancellable player-thread section before releasing source ownership and focus.
+
+
+- Bluetooth-to-local-USB takeover is stricter than a normal Logic source handoff: a successful serial PAUSE write only produces an assumed UI state. Require a new MediaSession or vendor-broadcast PAUSED/STOPPED observation after the write, within the freshness window; never accept COMMAND_ASSUMED, stale pre-command state, AudioManager-only fallback, or a still-playing state.
+
+
+- A Compose-only MediaHub test must not depend on the OEM A2DP broadcast or a live Logic service. Install the test Logic Binder, seed the already-acquired Bluetooth source, and restore the prior binder/source in a nested finally block so cleanup runs even when UI assertions fail.
+- CI unit-test timeout must allow the complete Robolectric/Compose suite on a cold hosted runner to finish. Keep a finite timeout, but set it based on observed runtime rather than cutting the test task off before the report is complete.

@@ -20,6 +20,22 @@ class UsbLocalPlaybackPolicyTest {
         assertFalse(isUsbLocalPlaybackOwnershipConfirmed(15, true, true, false))
     }
     @Test
+    fun bluetoothHandoffRequiresARecentAuthoritativeStoppedObservation() {
+        assertTrue(canHandOffBluetoothToLocalUsb(
+            bluetoothSourceActive = false,
+            authoritativeStopped = false
+        ))
+        assertTrue(canHandOffBluetoothToLocalUsb(
+            bluetoothSourceActive = true,
+            authoritativeStopped = true
+        ))
+        assertFalse(canHandOffBluetoothToLocalUsb(
+            bluetoothSourceActive = true,
+            authoritativeStopped = false
+        ))
+    }
+
+    @Test
     fun callAndReverseStatesBlockLocalPlayback() {
         assertTrue(isUsbPlaybackAllowedDuringVehicleState(callActive = false, inReverse = false))
         assertFalse(isUsbPlaybackAllowedDuringVehicleState(callActive = false, inReverse = null))

@@ -16,10 +16,11 @@ import android.os.Looper
 import android.os.SystemClock
 import android.system.Os
 import android.system.OsConstants
+import android.view.KeyEvent
 import java.io.FileDescriptor
 import java.nio.charset.StandardCharsets
 import java.util.concurrent.Executors
-import android.view.KeyEvent
+import java.util.concurrent.atomic.AtomicLong
 import androidx.core.content.ContextCompat
 import com.example.model.AdapterHealth
 import com.example.model.BluetoothConnectionStatus
@@ -161,8 +162,11 @@ class BluetoothRepository(
     private var mediaSessionManager: MediaSessionManager? = null
     private var mediaSessionListenerRegistered = false
     private var activeBtController: MediaController? = null
+    @Volatile
     private var playbackSignalSource = BluetoothPlaybackStatePolicy.SignalSource.UNKNOWN
+    @Volatile
     private var playbackSignalAtElapsedMs = 0L
+    private val playbackObservationRevision = AtomicLong(0L)
     private var audioFallbackProgress = BluetoothPlaybackStatePolicy.SampleProgress()
 
     private val activeSessionsListener =
@@ -609,6 +613,20 @@ class BluetoothRepository(
             playbackStateKnown = true,
             playbackStateAssumed = assumed
         )
+        playbackObservationRevision.incrementAndGet()
+    }
+
+    /** True only for a recent, non-assumed stopped state from MediaSession or the vendor. */
+    fun hasFreshAuthoritativeStoppedPlayback(): Boolean {
+        val snapshot = _state.value
+        val observationAgeMs = SystemClock.elapsedRealtime() - playbackSignalAtElapsedMs
+        return BluetoothPlaybackStatePolicy.isAuthoritativeStoppedObservation(
+            source = playbackSignalSource,
+            playbackStateKnown = snapshot.playbackStateKnown,
+            playbackStateAssumed = snapshot.playbackStateAssumed,
+            isPlaying = snapshot.isPlaying,
+            observationAgeMs = observationAgeMs
+        )
     }
 
     private fun applyVendorPlaybackState(playing: Boolean) {
@@ -1054,7 +1072,8 @@ class BluetoothRepository(
     /** Wait for A2DP acquisition and the allow-listed serial write to finish. */
     suspend fun sendMusicCommandAndAwait(
         command: BluetoothMusicCommand,
-        shouldContinue: () -> Boolean = { true }
+        shouldContinue: () -> Boolean = { true },
+        onCommandSent: (() -> Unit)? = null
     ): Boolean {
         val current = _state.value
         if (!current.btControlProbeComplete || !current.btControlAvailable) return false
@@ -1070,6 +1089,7 @@ class BluetoothRepository(
                 command.wireCommand,
                 onSuccess = {
                     applyAssumedCommandState(command)
+                    onCommandSent?.invoke()
                     diagnostics.log("BluetoothRepository", "INFO", "Bluetooth command sent: " + command.name)
                 },
                 onResult = { sent -> completion.complete(sent) }
@@ -1083,6 +1103,51 @@ class BluetoothRepository(
             diagnostics.log("BluetoothRepository", "WARN", "Awaited BT command failed: " + (failure.message ?: "unknown"))
             false
         }
+    }
+
+    /**
+     * PAUSE is not enough for a local USB takeover: COMMAND_ASSUMED only records that the serial
+     * write was accepted. Wait for a newer authoritative MediaSession/vendor stopped observation.
+     */
+    suspend fun pauseAndAwaitAuthoritativeStopped(
+        shouldContinue: () -> Boolean = { true },
+        timeoutMs: Long = 2_200L
+    ): Boolean {
+        if (!shouldContinue()) return false
+        val revisionAfterWrite = AtomicLong(-1L)
+        val sent = sendMusicCommandAndAwait(
+            command = BluetoothMusicCommand.PAUSE,
+            shouldContinue = shouldContinue,
+            onCommandSent = { revisionAfterWrite.set(playbackObservationRevision.get()) }
+        )
+        if (!sent || !shouldContinue()) return false
+        val baseline = revisionAfterWrite.get()
+        if (baseline < 0L) return false
+
+        val deadline = SystemClock.elapsedRealtime() + timeoutMs.coerceAtLeast(0L)
+        while (SystemClock.elapsedRealtime() <= deadline) {
+            if (!shouldContinue()) return false
+            val snapshot = _state.value
+            val revision = playbackObservationRevision.get()
+            val observationAgeMs = SystemClock.elapsedRealtime() - playbackSignalAtElapsedMs
+            if (BluetoothPlaybackStatePolicy.isFreshAuthoritativeStoppedObservation(
+                    source = playbackSignalSource,
+                    playbackStateKnown = snapshot.playbackStateKnown,
+                    playbackStateAssumed = snapshot.playbackStateAssumed,
+                    isPlaying = snapshot.isPlaying,
+                    observationAgeMs = observationAgeMs,
+                    observationRevision = revision,
+                    revisionBeforePause = baseline
+                )
+            ) return true
+            delay(50L)
+        }
+        diagnostics.log(
+            "BluetoothRepository",
+            "WARN",
+            "Local USB handoff aborted: no fresh authoritative stopped Bluetooth observation after PAUSE"
+        )
+        return false
     }
 
     /** Queue one of the owner's explicitly approved telephone commands. */

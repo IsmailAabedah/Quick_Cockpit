@@ -70,6 +70,39 @@ internal object BluetoothPlaybackStatePolicy {
         )
     }
 
+    fun isAuthoritativeStoppedObservation(
+        source: SignalSource,
+        playbackStateKnown: Boolean,
+        playbackStateAssumed: Boolean,
+        isPlaying: Boolean,
+        observationAgeMs: Long,
+        maxAgeMs: Long = AUTHORITATIVE_SIGNAL_GRACE_MS
+    ): Boolean {
+        val authoritativeSource = source == SignalSource.MEDIA_SESSION ||
+            source == SignalSource.VENDOR_BROADCAST
+        return authoritativeSource && playbackStateKnown && !playbackStateAssumed &&
+            !isPlaying && observationAgeMs in 0L..maxAgeMs
+    }
+
+    fun isFreshAuthoritativeStoppedObservation(
+        source: SignalSource,
+        playbackStateKnown: Boolean,
+        playbackStateAssumed: Boolean,
+        isPlaying: Boolean,
+        observationAgeMs: Long,
+        observationRevision: Long,
+        revisionBeforePause: Long,
+        maxAgeMs: Long = AUTHORITATIVE_SIGNAL_GRACE_MS
+    ): Boolean = observationRevision > revisionBeforePause &&
+        isAuthoritativeStoppedObservation(
+            source = source,
+            playbackStateKnown = playbackStateKnown,
+            playbackStateAssumed = playbackStateAssumed,
+            isPlaying = isPlaying,
+            observationAgeMs = observationAgeMs,
+            maxAgeMs = maxAgeMs
+        )
+
     fun canUseAudioManagerFallback(
         source: SignalSource,
         lastSignalAtElapsedMs: Long,

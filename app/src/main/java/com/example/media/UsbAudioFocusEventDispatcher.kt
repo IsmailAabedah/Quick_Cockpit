@@ -1,5 +1,6 @@
 package com.example.media
 
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.channels.Channel
@@ -12,9 +13,22 @@ import kotlinx.coroutines.launch
 internal class UsbAudioFocusEventDispatcher(
     scope: CoroutineScope,
     dispatcher: CoroutineDispatcher,
+    private val onFailure: (Throwable) -> Unit = {},
     private val handle: suspend (Int) -> Unit
 ) {
     private val events = Channel<Int>(Channel.UNLIMITED)
-    init { scope.launch(dispatcher) { for (event in events) handle(event) } }
+    init {
+        scope.launch(dispatcher) {
+            for (event in events) {
+                try {
+                    handle(event)
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (failure: Throwable) {
+                    onFailure(failure)
+                }
+            }
+        }
+    }
     fun dispatch(change: Int) { events.trySend(change) }
 }

@@ -593,6 +593,11 @@ class MediaSourceCoordinator(
         if (target != MediaSourceType.RADIO &&
             (previous == MediaSourceType.RADIO || radioRepository.state.value.isPlaying) &&
             !radioRepository.togglePlayPauseAndAwait(false)) return abortTransition()
+        if (target != MediaSourceType.BLUETOOTH_MUSIC &&
+            previous == MediaSourceType.BLUETOOTH_MUSIC &&
+            bluetoothRepository.state.value.isPlaying &&
+            !bluetoothRepository.sendMusicCommandAndAwait(BluetoothMusicCommand.PAUSE)
+        ) return abortTransition()
         if (target == MediaSourceType.RADIO || target == MediaSourceType.USB_MUSIC ||
             target == MediaSourceType.BLUETOOTH_MUSIC || target == MediaSourceType.AUX
         ) {

@@ -18,3 +18,7 @@ The first post-hardening CI run passed unit tests but failed Android Lint on two
 The follow-up routes focus callbacks through a FIFO event consumer; makes OEM USB, Radio and Bluetooth source operations await their command/handshake completion; puts Activity-resume recovery under the shared gate; and makes external-audio focus acquisition suspendable. Language-specific notification channel IDs ensure channel labels track the selected language if it changes after initial creation.
 
 No CAN decoder, vehicle signal mapping, `/dev/goc_serial` allowlist, radio preset-navigation or generic Bluetooth transport implementation was intentionally changed. Exact CI and physical-device results will be appended after validation.
+
+The first follow-up CI attempt (#1380, head f32c188830849e19d77156171370801524c16c02) stopped at unit-test compilation because the installed kotlinx-coroutines-test version does not expose `StandardTestDispatcher`. The FIFO test now uses the already available `Dispatchers.Unconfined` and no unavailable test-dispatcher helpers. The focus-event actor also isolates a failed callback while preserving coroutine cancellation, so one unexpected event failure cannot permanently stop later gain/loss processing.
+
+A further review found that general source changes away from active Bluetooth music should issue and await the OEM Bluetooth PAUSE command, rather than relying only on Android's generic media-pause event. This is now part of the same source-transition gate.

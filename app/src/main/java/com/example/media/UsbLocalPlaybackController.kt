@@ -89,7 +89,17 @@ class UsbLocalPlaybackController(
     private var consecutiveDecodeFailures = 0
     private var queueMode = UsbLocalQueueMode.REPEAT_ALL
 
-    private val focusEventDispatcher = UsbAudioFocusEventDispatcher(scope, ioDispatcher) { change ->
+    private val focusEventDispatcher = UsbAudioFocusEventDispatcher(
+        scope = scope,
+        dispatcher = ioDispatcher,
+        onFailure = { failure ->
+            diagnostics.log(
+                "UsbLocalPlaybackController",
+                "ERROR",
+                "Audio focus event failed: ${failure.message ?: failure.javaClass.simpleName}"
+            )
+        }
+    ) { change ->
         handleAudioFocusChange(change)
     }
     private val focusListener = AudioManager.OnAudioFocusChangeListener { change ->

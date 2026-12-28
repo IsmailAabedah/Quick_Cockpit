@@ -1048,3 +1048,7 @@ Compose text-field values and the `EditableText` semantics property expose the l
 - Activity-resume recovery is a source transition too. It must use the same gate as local USB acquisition; checking local ownership before the gate is not atomic exclusion.
 - Android audio-focus callbacks should be delivered through one FIFO consumer. Independent launches on a multi-threaded dispatcher can let GAIN overtake an earlier transient LOSS.
 - Regression coverage should preserve FIFO focus events and hold the gate until awaited outgoing-source commands complete. Command acknowledgements do not prove physical OEM focus arbitration.
+
+- Keep coroutine-test utilities compatible with the version already pinned by the project. When a new test only needs deterministic FIFO delivery, use an available dispatcher such as `Dispatchers.Unconfined` rather than adding or assuming a newer test API.
+- A serialized focus-event consumer must isolate a failed callback and continue processing later events, while rethrowing `CancellationException` so normal scope shutdown still works.
+- When leaving the Bluetooth music source, use the owner repository's allow-listed PAUSE command and wait for its serial write before dispatching the new source; a generic Android media key alone is not an equivalent acknowledgement.

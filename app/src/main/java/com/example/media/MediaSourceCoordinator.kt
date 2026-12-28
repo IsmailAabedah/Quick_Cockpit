@@ -17,6 +17,7 @@ import com.example.vehicle.LogicRepository
 import com.example.vehicle.McuRepository
 import com.example.vehicle.SystemStateRepository
 import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -79,7 +80,11 @@ class MediaSourceCoordinator(
         bluetoothRepository.start()
         radioRepository.start()
 
-        scope.launch {
+        // State aggregation is not UI work. Keep the long-lived repository collector on the
+        // injected IO dispatcher, and subscribe to every hot StateFlow before start() returns.
+        // This prevents source callbacks arriving during startup from waiting behind the UI frame
+        // loop and keeps MediaState publication independent of Compose animation scheduling.
+        scope.launch(ioDispatcher, start = CoroutineStart.UNDISPATCHED) {
             combine(
                 logicRepository.state,
                 mcuRepository.mcuSourceId,

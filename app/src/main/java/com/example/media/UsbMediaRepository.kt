@@ -371,13 +371,33 @@ class UsbMediaRepository(
     }
 
     fun setMusicSource() = sendSimpleCommand(TX_SET_MUSIC_SOURCE)
+    suspend fun setMusicSourceAndAwait(): Boolean = sendSimpleCommandAndAwait(TX_SET_MUSIC_SOURCE)
+    suspend fun playAndAwait(): Boolean {
+        userExplicitlyPaused = false
+        lastConfirmedPlayingAtMs = System.currentTimeMillis()
+        return sendSimpleCommandAndAwait(TX_PLAY)
+    }
+    suspend fun pauseAndAwait(): Boolean {
+        userExplicitlyPaused = true
+        lastConfirmedPlayingAtMs = 0L
+        lastServicePausedAtMs = 0L
+        return sendSimpleCommandAndAwait(TX_PAUSE)
+    }
 
     fun selectTrack(requestedTrack: UsbTrackItem, onEnsureUsbSource: () -> Unit = {}) {
         trackSeekJob?.cancel()
-        trackSeekJob = scope.launch(ioDispatcher) { commandMutex.withLock { selectTrackLocked(requestedTrack, onEnsureUsbSource) } }
+        trackSeekJob = scope.launch(ioDispatcher) {
+            commandMutex.withLock { selectTrackLocked(requestedTrack) { onEnsureUsbSource(); true } }
+        }
     }
-
-    private suspend fun selectTrackLocked(requestedTrack: UsbTrackItem, onEnsureUsbSource: () -> Unit) {
+    suspend fun selectTrackAndAwait(requestedTrack: UsbTrackItem, onEnsureUsbSource: suspend () -> Boolean = { true }) {
+        trackSeekJob?.cancel()
+        commandMutex.withLock { selectTrackLocked(requestedTrack, onEnsureUsbSource) }
+    }
+    private suspend fun selectTrackLocked(
+        requestedTrack: UsbTrackItem,
+        onEnsureUsbSource: suspend () -> Boolean
+    ) {
         val b = binder?.takeIf { it.isBinderAlive } ?: run {
             diagnostics.log("UsbMediaRepository", "WARN", "Track selection skipped: service unavailable")
             return
@@ -431,7 +451,10 @@ class UsbMediaRepository(
         when (plan) {
             UsbTrackSelectionPlan.AlreadyCurrent -> {
                 userExplicitlyPaused = false
-                onEnsureUsbSource()
+                if (!onEnsureUsbSource()) {
+                    diagnostics.log("UsbMediaRepository", "WARN", "Track selection cancelled: source handoff was not confirmed")
+                    return
+                }
                 if (!transactSimpleSync(b, TX_SET_MUSIC_SOURCE)) return
                 delay(120L)
                 queryCurrentSnapshotLocked(b)
@@ -445,7 +468,10 @@ class UsbMediaRepository(
 
             is UsbTrackSelectionPlan.Navigate -> {
                 userExplicitlyPaused = false
-                onEnsureUsbSource()
+                if (!onEnsureUsbSource()) {
+                    diagnostics.log("UsbMediaRepository", "WARN", "Track selection cancelled: source handoff was not confirmed")
+                    return
+                }
                 if (!transactSimpleSync(b, TX_SET_MUSIC_SOURCE)) return
                 delay(120L)
                 queryCurrentSnapshotLocked(b)
@@ -626,13 +652,13 @@ class UsbMediaRepository(
         }.getOrDefault(emptyMap())
     }
 
-    private fun sendSimpleCommand(txCode: Int) {
-        scope.launch(ioDispatcher) {
-            commandMutex.withLock {
-                val b = binder?.takeIf { it.isBinderAlive } ?: return@withLock
-                sendCommandAndRefreshLocked(b, txCode)
-            }
-        }
+    private fun sendSimpleCommand(txCode: Int) { scope.launch(ioDispatcher) { sendSimpleCommandAndAwait(txCode) } }
+    private suspend fun sendSimpleCommandAndAwait(txCode: Int): Boolean = commandMutex.withLock {
+        val service = binder?.takeIf { it.isBinderAlive } ?: return@withLock false
+        if (!transactSimpleSync(service, txCode)) return@withLock false
+        delay(150L)
+        queryCurrentSnapshotLocked(service)
+        true
     }
     fun queryCurrentSnapshot() {
         scope.launch(ioDispatcher) { commandMutex.withLock { binder?.takeIf { it.isBinderAlive }?.let(::queryCurrentSnapshotLocked) } }

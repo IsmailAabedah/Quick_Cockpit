@@ -31,6 +31,7 @@ import com.example.vehicle.LogicRepository
 import com.example.vehicle.SystemStateRepository
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
@@ -44,6 +45,7 @@ import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.coroutines.resume
 
 
@@ -808,12 +810,10 @@ class BluetoothRepository(
     }
 
     fun acquireA2dpSource(retryFailedAttempt: Boolean = false) {
-        scope.launch(ioDispatcher) {
-            commandMutex.withLock {
-                ensureBtSourceWithHandshake(retryFailedAttempt)
-            }
-        }
+        scope.launch(ioDispatcher) { commandMutex.withLock { ensureBtSourceWithHandshake(retryFailedAttempt) } }
     }
+    suspend fun acquireA2dpSourceAndAwait(retryFailedAttempt: Boolean = false): Int? =
+        commandMutex.withLock { ensureBtSourceWithHandshake(retryFailedAttempt) }
 
     private fun findActiveBtController(): MediaController? {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.LOLLIPOP) return null
@@ -1032,6 +1032,31 @@ class BluetoothRepository(
         return true
     }
 
+    /** Wait for A2DP acquisition and the allow-listed serial write to finish. */
+    suspend fun sendMusicCommandAndAwait(command: BluetoothMusicCommand): Boolean {
+        val current = _state.value
+        if (!current.btControlProbeComplete || !current.btControlAvailable) return false
+        if (!PhoneNumberPolicy.isAllowedWireCommand(command.wireCommand)) return false
+        if (!reserveSerialButton("MUSIC_" + command.button.name)) return false
+        return try {
+            commandMutex.withLock { ensureBtSourceWithHandshake() }
+            val completion = CompletableDeferred<Boolean>()
+            val queued = enqueueReservedSerialCommand(
+                command.wireCommand,
+                onSuccess = {
+                    applyAssumedCommandState(command)
+                    diagnostics.log("BluetoothRepository", "INFO", "Bluetooth command sent: " + command.name)
+                },
+                onResult = { sent -> completion.complete(sent) }
+            )
+            if (!queued) return false
+            withTimeoutOrNull(5_000L) { completion.await() } ?: false
+        } catch (failure: Throwable) {
+            diagnostics.log("BluetoothRepository", "WARN", "Awaited BT command failed: " + (failure.message ?: "unknown"))
+            false
+        }
+    }
+
     /** Queue one of the owner's explicitly approved telephone commands. */
     fun sendPhoneCommand(command: PhoneSerialCommand): Boolean {
         if (!isPhoneCurrentlyConnected()) return false
@@ -1083,7 +1108,8 @@ class BluetoothRepository(
     /** Must be called only after allowlist validation and button debounce have succeeded. */
     private fun enqueueReservedSerialCommand(
         commandLine: String,
-        onSuccess: (() -> Unit)? = null
+        onSuccess: (() -> Unit)? = null,
+        onResult: ((Boolean) -> Unit)? = null
     ): Boolean {
         if (!PhoneNumberPolicy.isAllowedWireCommand(commandLine)) return false
         return try {
@@ -1095,22 +1121,25 @@ class BluetoothRepository(
                         Thread.sleep(waitMs)
                     } catch (_: InterruptedException) {
                         Thread.currentThread().interrupt()
+                        onResult?.invoke(false)
                         return@execute
                     }
                 }
 
                 val sent = writeSerialCommand(commandLine)
                 lastSerialCommandAtMs = SystemClock.elapsedRealtime()
-                if (sent) {
-                    onSuccess?.invoke()
-                } else {
-                    disableDirectSerialControls("Serial write failed")
-                    diagnostics.log(
-                        "BluetoothRepository",
-                        "WARN",
-                        "Direct serial access failed; phone and Bluetooth direct controls disabled"
-                    )
-                }
+                try {
+                    if (sent) {
+                        onSuccess?.invoke()
+                    } else {
+                        disableDirectSerialControls("Serial write failed")
+                        diagnostics.log(
+                            "BluetoothRepository",
+                            "WARN",
+                            "Direct serial access failed; phone and Bluetooth direct controls disabled"
+                        )
+                    }
+                } finally { onResult?.invoke(sent) }
             }
             true
         } catch (_: Throwable) {

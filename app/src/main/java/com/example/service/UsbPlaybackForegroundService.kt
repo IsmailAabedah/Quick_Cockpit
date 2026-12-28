@@ -32,10 +32,10 @@ class UsbPlaybackForegroundService : Service() {
             ?.let { runCatching { AppLanguage.valueOf(it) }.getOrNull() }
             ?: AppLanguage.EN
         val appLanguageContext = localizedContext(language)
-        ensureChannel(appLanguageContext)
+        ensureChannel(appLanguageContext, language)
         startForeground(
             NOTIFICATION_ID,
-            buildNotification(intent?.action == ACTION_PAUSED, appLanguageContext)
+            buildNotification(intent?.action == ACTION_PAUSED, appLanguageContext, language)
         )
         return START_NOT_STICKY
     }
@@ -54,12 +54,12 @@ class UsbPlaybackForegroundService : Service() {
         return createConfigurationContext(configuration)
     }
 
-    private fun ensureChannel(appLanguageContext: Context) {
+    private fun ensureChannel(appLanguageContext: Context, language: AppLanguage) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
         val manager = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         manager.createNotificationChannel(
             NotificationChannel(
-                CHANNEL_ID,
+                channelId(language),
                 appLanguageContext.getString(R.string.usb_playback_channel_name),
                 NotificationManager.IMPORTANCE_LOW
             ).apply {
@@ -70,8 +70,8 @@ class UsbPlaybackForegroundService : Service() {
         )
     }
 
-    private fun buildNotification(paused: Boolean, appLanguageContext: Context) =
-        NotificationCompat.Builder(this, CHANNEL_ID)
+    private fun buildNotification(paused: Boolean, appLanguageContext: Context, language: AppLanguage) =
+        NotificationCompat.Builder(this, channelId(language))
             .setSmallIcon(R.mipmap.ic_launcher)
             .setContentTitle(appLanguageContext.getString(R.string.app_name))
             .setContentText(
@@ -99,6 +99,7 @@ class UsbPlaybackForegroundService : Service() {
 
     companion object {
         private const val CHANNEL_ID = "quick_cockpit_usb_playback"
+        private fun channelId(language: AppLanguage): String = CHANNEL_ID + "_" + language.name.lowercase(java.util.Locale.ROOT)
         private const val NOTIFICATION_ID = 1501
         private const val ACTION_PAUSED = "com.example.action.USB_PLAYBACK_PAUSED"
         private const val ACTION_STOP = "com.example.action.USB_PLAYBACK_STOP"

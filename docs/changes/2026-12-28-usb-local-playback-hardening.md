@@ -9,3 +9,12 @@ This change finalizes the isolated USB player without changing the factory Bluet
 - The compact-layout regression test measures inner USB browser/player controls against their cards and the route viewport, and exercises folder/all actions while Radio is active.
 
 Automated CI cannot prove acoustic ducking, CPU wake behavior or proprietary factory focus arbitration on the API 25 head unit. Those remain device checks before merge.
+
+
+## Follow-up review — 2026-12-28
+
+The first post-hardening CI run passed unit tests but failed Android Lint on two misleading-indentation reports in the USB controller and source coordinator. Review also identified that Activity-resume recovery and several outgoing-source commands could continue after the shared transition mutex had been released, and that independently launched audio-focus callbacks could be handled out of order.
+
+The follow-up routes focus callbacks through a FIFO event consumer; makes OEM USB, Radio and Bluetooth source operations await their command/handshake completion; puts Activity-resume recovery under the shared gate; and makes external-audio focus acquisition suspendable. Language-specific notification channel IDs ensure channel labels track the selected language if it changes after initial creation.
+
+No CAN decoder, vehicle signal mapping, `/dev/goc_serial` allowlist, radio preset-navigation or generic Bluetooth transport implementation was intentionally changed. Exact CI and physical-device results will be appended after validation.

@@ -1040,3 +1040,11 @@ Compose text-field values and the `EditableText` semantics property expose the l
 - USB page transport controls are disabled until a verified local source-15 session exists and call only local-player actions. Never present Radio metadata as local USB metadata. Expose the local queue for preview and selection.
 - Preserve desired playback state through MediaPlayer preparation and transient AudioFocus changes. User Pause during preparation must prevent onPrepared from starting. Avoid repeating full factory PAUSE stability waits on every track inside an already-verified local session. Decode errors should skip within a bounded queue traversal while preserving the user's pause/play intent.
 - Regression tests cover recursive folder selection, prepared playback intent, local transport routing isolation, and the guard's default insertion window / cancellation behavior. Physical testing is still required for exact OEM autoplay/focus timing and audible source exclusivity.
+
+
+## 2026-12-28 — Preserve source-transition and audio-focus callback ordering
+
+- A source-transition mutex does not serialize a hardware operation launched asynchronously and returned immediately. Source selection, factory USB play/pause/track selection, radio playback, A2DP acquisition and Bluetooth serial transport need suspendable completion paths when called from a shared transition.
+- Activity-resume recovery is a source transition too. It must use the same gate as local USB acquisition; checking local ownership before the gate is not atomic exclusion.
+- Android audio-focus callbacks should be delivered through one FIFO consumer. Independent launches on a multi-threaded dispatcher can let GAIN overtake an earlier transient LOSS.
+- Regression coverage should preserve FIFO focus events and hold the gate until awaited outgoing-source commands complete. Command acknowledgements do not prove physical OEM focus arbitration.

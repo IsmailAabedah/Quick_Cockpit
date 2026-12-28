@@ -512,18 +512,14 @@ class RadioRepository(
         )
     }
 
-    fun togglePlayPause(play: Boolean) {
-        scope.launch(ioDispatcher) {
-            commandMutex.withLock {
-                val accepted = mcuRepository.sendRadioCommand(
-                    McuRepository.DOMAIN_RADIO,
-                    JSONObject().put("RADIO_PLAYSTATE", if (play) 0 else 1)
-                )
-                if (accepted) {
-                    delay(350L)
-                    mcuRepository.readDomain1Radio()
-                }
-            }
-        }
+    fun togglePlayPause(play: Boolean) { scope.launch(ioDispatcher) { togglePlayPauseAndAwait(play) } }
+    suspend fun togglePlayPauseAndAwait(play: Boolean): Boolean = commandMutex.withLock {
+        val accepted = mcuRepository.sendRadioCommand(McuRepository.DOMAIN_RADIO,
+            JSONObject().put("RADIO_PLAYSTATE", if (play) 0 else 1))
+        if (accepted) { delay(350L); mcuRepository.readDomain1Radio()?.let(::updateFromSnapshot) }
+        accepted
+    }
+    suspend fun refreshAfterSourceSwitch() {
+        commandMutex.withLock { delay(350L); mcuRepository.readDomain1Radio()?.let(::updateFromSnapshot) }
     }
 }

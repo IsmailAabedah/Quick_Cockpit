@@ -336,7 +336,10 @@ class UsbLocalPlaybackController(
                 }
                 val reserved = logicRepository.setSourceIdSync(15)
                 if (!reserved) {
-                    rollbackSource15ReservationIfOurs(previousSourceIdForRollback)
+                    // setSourceIdSync did not confirm this request acquired source 15.
+                    // Do not release an unverified reservation: another OEM client may have
+                    // changed the source concurrently after our read-back failed.
+                    Log.w("QuickCockpitUsbPlayback", "Logic did not confirm source-15 reservation; leaving unverified source state untouched")
                     abortLocalHandoff("logic_ownership_not_confirmed", releaseLogicSource = false)
                     return@withLock
                 }

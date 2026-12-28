@@ -9,6 +9,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -16,10 +17,49 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import java.nio.file.Files
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [25])
 class UsbMediaRepositoryPauseStateTest {
+    @Test
+    fun localPlaybackReadinessWaitsForBothTheFactoryBinderAndMountedVolume() = runBlocking {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
+        val repository = UsbMediaRepository(context, DiagnosticCenter(), scope, Dispatchers.Unconfined)
+        val root = Files.createTempDirectory("usb-ready-").toFile()
+        try {
+            val stateField = UsbMediaRepository::class.java.getDeclaredField("_state").apply {
+                isAccessible = true
+            }
+            @Suppress("UNCHECKED_CAST")
+            val state = stateField.get(repository) as MutableStateFlow<UsbMediaRepository.UsbState>
+            state.value = UsbMediaRepository.UsbState(
+                serviceBound = true,
+                mountPaths = listOf(root.absolutePath)
+            )
+
+            // A readable volume and visible songs are not enough without the OEM AIDL Binder.
+            assertFalse(repository.awaitLocalPlaybackReady(timeoutMs = 40L))
+
+            UsbMediaRepository::class.java.getDeclaredField("binder").apply {
+                isAccessible = true
+            }.set(repository, Binder())
+            assertTrue(repository.awaitLocalPlaybackReady(timeoutMs = 100L))
+
+            // The Binder alone is not enough when service binding or volume state is lost.
+            state.value = UsbMediaRepository.UsbState(
+                serviceBound = false,
+                mountPaths = listOf(root.absolutePath)
+            )
+            assertFalse(repository.awaitLocalPlaybackReady(timeoutMs = 40L))
+        } finally {
+            repository.stopAndAwait()
+            root.deleteRecursively()
+            scope.cancel()
+        }
+    }
+
     @Test
     fun sourceHandoffPausePreservesExplicitIntentAndInsertionGuardCommitsOnlyAfterConfirmation() = runBlocking {
         val context = ApplicationProvider.getApplicationContext<Context>()

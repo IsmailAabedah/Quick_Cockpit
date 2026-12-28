@@ -77,3 +77,15 @@ The failed run completed 669 unit tests and exposed four test failures. The foll
 - The MediaCard and MediaHub Compose tests now seed the acquired Bluetooth source through the coordinator with A2DP acquisition disabled. These are presentation tests and must not depend on the OEM broadcast. The MediaCard test also restores its previous settings and Logic Binder/source in `finally`.
 
 The four failures were: the two Compose BT presentation tests, the Radio→USB→BT source-transition test blocked in the factory PLAY confirmation loop, and the vehicle test racing a fire-and-forget USB selection against PAUSE. The Bluetooth-to-local-USB gate still requires a fresh authoritative stopped observation; no stale snapshot, assumed serial command, focus shortcut, CAN mapping, or factory protocol was relaxed.
+
+
+## Compose fixture follow-up — run #1391 — 2026-12-28
+
+Run #1391 passed the USB clock fix, the awaited track-selection/pause regression, and the radio/USB/Bluetooth source-transition test. Two Compose presentation tests still timed out. This established that the earlier coordinator call was not sufficient evidence that the app's main-thread StateFlow collector had consumed the injected Logic event. The fixtures now:
+- install the fake Binder and emit both neutral third-source state (4096) and Bluetooth source 3 on the Android main/UI thread;
+- avoid calling the coordinator merely to manufacture a UI presentation state;
+- await completion of the Settings ViewModel job and the actual Logic + MediaState + LauncherSettings values;
+- attach diagnostic state to any remaining timeout; and
+- restore the previous settings, Logic source, third-source and Binder in nested `finally` blocks.
+
+No production source-routing or handoff behavior was relaxed. The source-transition test and both vehicle/USB tests passed in #1391; this follow-up is limited to deterministic Compose test setup and cleanup.

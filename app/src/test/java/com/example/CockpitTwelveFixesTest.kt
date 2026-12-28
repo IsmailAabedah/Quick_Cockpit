@@ -374,38 +374,43 @@ class CockpitTwelveFixesTest {
         val binderField = logic.javaClass.getDeclaredField("logicBinder").apply { isAccessible = true }
         val previousBinder = binderField.get(logic)
         val previousSource = logic.state.value.sourceId
+        val previousThirdSource = logic.state.value.thirdSourceId
         val previousSettings = vm.settings.value
-        installFakeLogicSourceBinder(logic)
-        logic.handleEvent("onSourceChanged", "3", previousSource.toString())
-
         try {
-            composeTestRule.runOnUiThread {
+            val settingsJob = composeTestRule.runOnUiThread {
+                installFakeLogicSourceBinder(logic)
+                logic.handleEvent("onThirdSourceChanged", "4096", previousThirdSource.toString())
+                logic.handleEvent("onSourceChanged", "3", previousSource.toString())
                 vm.updateSettings { it.copy(language = AppLanguage.AR, showMediaCard = true) }
             }
-            val selected = runBlocking {
-                withTimeout(3_000L) {
-                    app.mediaCoordinator.selectSourceAndAwait(
-                        MediaSourceType.BLUETOOTH_MUSIC,
-                        triggerBtAcquire = false
-                    )
+            try {
+                composeTestRule.waitUntil(timeoutMillis = 5_000L) {
+                    advanceComposeFrameAndIdleMainLooper()
+                    settingsJob.isCompleted &&
+                        vm.settings.value.language == AppLanguage.AR &&
+                        vm.settings.value.showMediaCard &&
+                        logic.state.value.sourceId == 3 &&
+                        logic.state.value.thirdSourceId == 4096 &&
+                        vm.mediaState.value.rawLogicSourceId == 3 &&
+                        vm.mediaState.value.activeSource == MediaSourceType.BLUETOOTH_MUSIC &&
+                        composeTestRule.onAllNodesWithTag("media_card").fetchSemanticsNodes().isNotEmpty()
                 }
-            }
-            assertTrue("The UI fixture must seed an already-acquired Bluetooth source", selected)
-
-            composeTestRule.waitUntil(timeoutMillis = 5_000L) {
-                advanceComposeFrameAndIdleMainLooper()
-                vm.settings.value.language == AppLanguage.AR &&
-                    vm.settings.value.showMediaCard &&
-                    vm.mediaState.value.rawLogicSourceId == 3 &&
-                    vm.mediaState.value.activeSource == MediaSourceType.BLUETOOTH_MUSIC &&
-                    composeTestRule.onAllNodesWithTag("media_card").fetchSemanticsNodes().isNotEmpty()
+            } catch (failure: Throwable) {
+                throw AssertionError(
+                    "MediaCard fixture did not settle: logicSource=${logic.state.value.sourceId}, " +
+                        "thirdSource=${logic.state.value.thirdSourceId}, rawSource=${vm.mediaState.value.rawLogicSourceId}, " +
+                        "activeSource=${vm.mediaState.value.activeSource}, language=${vm.settings.value.language}, " +
+                        "showMediaCard=${vm.settings.value.showMediaCard}, route=${vm.currentRoute.value}",
+                    failure
+                )
             }
 
             DashboardLayoutType.entries.forEach { layout ->
-                composeTestRule.runOnUiThread { vm.applyDashboardLayout(layout) }
+                val layoutJob = composeTestRule.runOnUiThread { vm.applyDashboardLayout(layout) }
                 composeTestRule.waitUntil(timeoutMillis = 5_000L) {
                     advanceComposeFrameAndIdleMainLooper()
-                    vm.settings.value.layout == layout &&
+                    layoutJob.isCompleted &&
+                        vm.settings.value.layout == layout &&
                         composeTestRule.onAllNodesWithTag("media_card").fetchSemanticsNodes().isNotEmpty()
                 }
                 advanceComposeAnimationsAndWait()
@@ -422,20 +427,25 @@ class CockpitTwelveFixesTest {
                 // Strictly LTR physical order: |< left of Play, Play left of >| even in Arabic RTL
                 assertTrue("Prev button should be left of Next on $layout", prevBounds.left < nextBounds.left)
                 assertTrue("Prev button should be left of Play on $layout", prevBounds.left < playBounds.left)
-                // Zero top/bottom clipping inside MediaCard
                 assertTrue("Play button top clipped on $layout", playBounds.top >= cardBounds.top)
                 assertTrue("Play button bottom clipped on $layout", playBounds.bottom <= cardBounds.bottom + 1.dp)
             }
         } finally {
-            val restoreSettingsJob = composeTestRule.runOnUiThread {
-                vm.updateSettings { previousSettings }
+            try {
+                val restoreSettingsJob = composeTestRule.runOnUiThread {
+                    vm.updateSettings { previousSettings }
+                }
+                composeTestRule.waitUntil(timeoutMillis = 5_000L) {
+                    advanceComposeFrameAndIdleMainLooper()
+                    restoreSettingsJob.isCompleted && vm.settings.value == previousSettings
+                }
+            } finally {
+                composeTestRule.runOnUiThread {
+                    logic.handleEvent("onThirdSourceChanged", previousThirdSource.toString(), "4096")
+                    logic.handleEvent("onSourceChanged", previousSource.toString(), "3")
+                    binderField.set(logic, previousBinder)
+                }
             }
-            composeTestRule.waitUntil(timeoutMillis = 5_000L) {
-                advanceComposeFrameAndIdleMainLooper()
-                restoreSettingsJob.isCompleted && vm.settings.value == previousSettings
-            }
-            logic.handleEvent("onSourceChanged", previousSource.toString(), "3")
-            binderField.set(logic, previousBinder)
         }
     }
 
@@ -452,36 +462,41 @@ class CockpitTwelveFixesTest {
         val binderField = logic.javaClass.getDeclaredField("logicBinder").apply { isAccessible = true }
         val previousBinder = binderField.get(logic)
         val previousSource = logic.state.value.sourceId
+        val previousThirdSource = logic.state.value.thirdSourceId
         installFakeLogicSourceBinder(logic)
-        logic.handleEvent("onSourceChanged", "3", previousSource.toString())
 
         try {
-            val selected = runBlocking {
-                withTimeout(3_000L) {
-                    app.mediaCoordinator.selectSourceAndAwait(
-                        MediaSourceType.BLUETOOTH_MUSIC,
-                        triggerBtAcquire = false
-                    )
-                }
-            }
-            assertTrue("The MediaHub presentation fixture must use an already-acquired Bluetooth source", selected)
-
-            // 1. Measure TopStatusStrip baseline height
-            val baseTopBarRect = composeTestRule.onNodeWithTag("top_status_strip").getBoundsInRoot()
-            val baseTopBarHeight = baseTopBarRect.bottom - baseTopBarRect.top
-
-            // 2. Activate Bluetooth source and verify MediaHub auto-opens BT tab with Stop & LTR Prev/Next
-            composeTestRule.runOnUiThread {
+            val settingsJob = composeTestRule.runOnUiThread {
+                logic.handleEvent("onThirdSourceChanged", "4096", previousThirdSource.toString())
+                logic.handleEvent("onSourceChanged", "3", previousSource.toString())
                 vm.updateSettings { LauncherSettings().copy(language = AppLanguage.AR, showWeatherCard = true) }
             }
+
+            // 1. Measure TopStatusStrip baseline height after the fixture has been installed.
+            val baseTopBarRect = composeTestRule.onNodeWithTag("top_status_strip").assertIsDisplayed().getBoundsInRoot()
+            val baseTopBarHeight = baseTopBarRect.bottom - baseTopBarRect.top
+
+            // 2. Verify the fake Logic source and setting write are visible in the ViewModel.
             advanceComposeAnimationsAndWait()
-            // Logic was seeded to source 3 above. Do not call selectMediaSource here:
-            // this is a presentation test and must not start a second asynchronous A2DP transition.
-            composeTestRule.waitUntil(timeoutMillis = 5_000L) {
-                advanceComposeFrameAndIdleMainLooper()
-                vm.mediaState.value.rawLogicSourceId == 3 &&
-                    vm.mediaState.value.activeSource == MediaSourceType.BLUETOOTH_MUSIC &&
-                    vm.settings.value.showWeatherCard
+            try {
+                composeTestRule.waitUntil(timeoutMillis = 5_000L) {
+                    advanceComposeFrameAndIdleMainLooper()
+                    settingsJob.isCompleted &&
+                        logic.state.value.sourceId == 3 &&
+                        logic.state.value.thirdSourceId == 4096 &&
+                        vm.mediaState.value.rawLogicSourceId == 3 &&
+                        vm.mediaState.value.activeSource == MediaSourceType.BLUETOOTH_MUSIC &&
+                        vm.settings.value.language == AppLanguage.AR &&
+                        vm.settings.value.showWeatherCard
+                }
+            } catch (failure: Throwable) {
+                throw AssertionError(
+                    "MediaHub fixture did not settle: logicSource=${logic.state.value.sourceId}, " +
+                        "thirdSource=${logic.state.value.thirdSourceId}, rawSource=${vm.mediaState.value.rawLogicSourceId}, " +
+                        "activeSource=${vm.mediaState.value.activeSource}, language=${vm.settings.value.language}, " +
+                        "showWeatherCard=${vm.settings.value.showWeatherCard}",
+                    failure
+                )
             }
             assertTrue("The seeded BT source must remain reflected in the ViewModel", vm.settings.value.showWeatherCard)
             // Source, weather, GPS and launcher-map shortcuts are intentionally absent from the top bar.
@@ -586,8 +601,11 @@ class CockpitTwelveFixesTest {
                         vm.settings.value.topBarShowMediaPill
                 }
             } finally {
-                logic.handleEvent("onSourceChanged", previousSource.toString(), "3")
-                binderField.set(logic, previousBinder)
+                composeTestRule.runOnUiThread {
+                    logic.handleEvent("onThirdSourceChanged", previousThirdSource.toString(), "4096")
+                    logic.handleEvent("onSourceChanged", previousSource.toString(), "3")
+                    binderField.set(logic, previousBinder)
+                }
             }
         }
     }

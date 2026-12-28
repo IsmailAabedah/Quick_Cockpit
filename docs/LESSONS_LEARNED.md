@@ -1105,3 +1105,11 @@ Compose text-field values and the `EditableText` semantics property expose the l
 - Integration tests must await source-gated operations before issuing another command. Never combine a fire-and-forget USB track selection with a fixed sleep and then issue PAUSE; expose/use the coordinator's suspend-and-await path so the source gate and Binder command mutex are known to be released.
 - Compose tests for an already-acquired Bluetooth presentation must seed Logic source 3 and use `selectSourceAndAwait(BLUETOOTH_MUSIC, triggerBtAcquire = false)`; do not ask Robolectric to reproduce the factory A2DP broadcast. Restore the previous settings and Logic Binder/source in `finally`.
 - Test explicit Pause through `pauseByUserAndAwait()` when the assertion depends on confirmed factory stopped readback. A fire-and-forget `pause()` is intentionally asynchronous and must not be treated as a completion signal.
+
+
+## 2026-12-28 — Compose fixture state must be seeded on the consumer dispatcher
+
+- A repository StateFlow mutation made from the Robolectric test worker is not proof that a UI-scoped collector has consumed the new value. For application repositories using `Dispatchers.Main.immediate`, seed test-only Logic events on the Android main/UI thread, then wait until both the repository and the consuming ViewModel state reflect the fixture.
+- When a Compose test changes settings through a ViewModel method that returns a `Job`, await job completion as well as the StateFlow value. A rendered-node check must not be the only evidence that the backing settings and source snapshots have settled.
+- UI presentation tests must not invoke source-selection transitions merely to manufacture presentation state. Seed the source snapshot directly, disable hardware/A2DP dependencies, and preserve/restore both source and third-source state plus the fake Binder even if assertions or settings restoration fail.
+- On timeout, include the actual Logic source, third-source, ViewModel raw/active source, settings values, and route in the assertion so the next report identifies the unsatisfied condition instead of only returning a generic ComposeTimeoutException.

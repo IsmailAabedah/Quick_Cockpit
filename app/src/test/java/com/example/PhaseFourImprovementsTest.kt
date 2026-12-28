@@ -38,6 +38,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
@@ -224,6 +225,7 @@ class PhaseFourImprovementsTest {
 
         // Switch vehicle to PARKED_READY: both factory visual players must unlock
         val vm = androidx.lifecycle.ViewModelProvider(composeTestRule.activity)[CockpitViewModel::class.java]
+        assertSame(composeTestRule.activity.application, vm.getApplication())
         composeTestRule.runOnUiThread {
             vm.applySimulationPreset(SimulationPreset.PARKED_READY)
         }

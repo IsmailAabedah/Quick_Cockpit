@@ -52,6 +52,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -97,6 +98,18 @@ class MainActivity : ComponentActivity() {
         const val EXTRA_OPEN_MAINTENANCE = "com.example.extra.OPEN_MAINTENANCE"
         const val EXTRA_MAINTENANCE_ITEM_ID = "com.example.extra.MAINTENANCE_ITEM_ID"
         const val EXTRA_NOTIFICATION_EVENT_KEY = "com.example.extra.NOTIFICATION_EVENT_KEY"
+    }
+
+    // SavedStateViewModelFactory delegates AndroidViewModel creation to the process-wide
+    // AndroidViewModelFactory.getInstance(application) singleton. Robolectric can create a new
+    // Application for each Activity while that singleton survives in the test process, causing
+    // a later Activity's ViewModel to retain an earlier Application and its repository graph.
+    // CockpitViewModel has no SavedStateHandle dependency, so bind its factory directly to this
+    // Activity's Application instead of using the global singleton.
+    override val defaultViewModelProviderFactory: ViewModelProvider.Factory by lazy(
+        LazyThreadSafetyMode.NONE
+    ) {
+        ViewModelProvider.AndroidViewModelFactory(application)
     }
 
     private val viewModel: CockpitViewModel by viewModels()

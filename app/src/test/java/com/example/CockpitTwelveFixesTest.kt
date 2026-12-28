@@ -24,6 +24,7 @@ import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.unit.dp
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.room.Room
+import androidx.lifecycle.ViewModelProvider
 import androidx.test.core.app.ApplicationProvider
 import com.example.alerts.ArabicAudioClip
 import com.example.alerts.ArabicAudioManager
@@ -59,6 +60,7 @@ import java.io.File
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Before
@@ -78,6 +80,18 @@ import kotlin.math.abs
 class CockpitTwelveFixesTest {
     @get:Rule
     val composeTestRule = createAndroidComposeRule<MainActivity>()
+
+    @Test
+    fun activityViewModelFactoryUsesTheCurrentActivityApplicationGraph() {
+        val activity = composeTestRule.activity
+        val app = activity.application as QuickCockpitApplication
+        val first = ViewModelProvider(activity)[CockpitViewModel::class.java]
+        val second = ViewModelProvider(activity)[CockpitViewModel::class.java]
+
+        assertSame("AndroidViewModel must receive this Activity's Application", app, first.getApplication())
+        assertSame("The Activity must retain one ViewModel instance", first, second)
+        assertSame("The ViewModel must observe this Application's coordinator state", app.mediaCoordinator.mediaState, first.mediaState)
+    }
 
     @Test
     fun brightnessLockPersistsAndReEnforcesTargetOnExternalChange() {
@@ -368,7 +382,7 @@ class CockpitTwelveFixesTest {
     fun mediaCardNeverClipsAndKeepsLtrTransportOrderAcrossAllSixLayoutsInRtl() {
         pauseComposeClockForContinuousAnimations()
         val vm = activeActivityViewModel()
-        val app = vm.getApplication<QuickCockpitApplication>()
+        val app = composeTestRule.activity.application as QuickCockpitApplication
         val logic = app.logicRepository
         val binderField = logic.javaClass.getDeclaredField("logicBinder").apply { isAccessible = true }
         val previousBinder = binderField.get(logic)
@@ -455,7 +469,7 @@ class CockpitTwelveFixesTest {
         // This is a MediaHub/UI test, not a hardware A2DP integration test. Install the
         // test Binder, force a real neutral -> Bluetooth Logic edge, and wait for the app's
         // MediaState collector to consume both snapshots before checking the presentation.
-        val app = vm.getApplication<QuickCockpitApplication>()
+        val app = composeTestRule.activity.application as QuickCockpitApplication
         val logic = app.logicRepository
         val binderField = logic.javaClass.getDeclaredField("logicBinder").apply { isAccessible = true }
         val previousBinder = binderField.get(logic)
@@ -813,25 +827,14 @@ class CockpitTwelveFixesTest {
     }
 
     /**
-     * Use the exact ViewModel held by MainActivity. Constructing a separate provider in a
-     * Robolectric Compose test can resolve a different AndroidViewModel/Application instance,
-     * making the test observe a stale app-scoped StateFlow instead of the one rendered by UI.
+     * Resolve through MainActivity's own per-Activity factory and assert that the ViewModel
+     * is backed by the same Application instance attached to the rendered Activity.
      */
     private fun activeActivityViewModel(): CockpitViewModel {
         val activity = composeTestRule.activity
-        val getter = MainActivity::class.java.declaredMethods.firstOrNull {
-            it.name == "getViewModel" && it.parameterCount == 0
-        }
-        if (getter != null) {
-            getter.isAccessible = true
-            return getter.invoke(activity) as CockpitViewModel
-        }
-
-        val delegateField = MainActivity::class.java.getDeclaredField("viewModel\$delegate").apply {
-            isAccessible = true
-        }
-        val delegate = delegateField.get(activity) as Lazy<*>
-        return delegate.value as CockpitViewModel
+        val viewModel = ViewModelProvider(activity)[CockpitViewModel::class.java]
+        assertSame(activity.application, viewModel.getApplication())
+        return viewModel
     }
 
     /**
@@ -843,14 +846,11 @@ class CockpitTwelveFixesTest {
         logic: LogicRepository,
         vm: CockpitViewModel
     ) {
-        val app = vm.getApplication<QuickCockpitApplication>()
+        val app = composeTestRule.activity.application as QuickCockpitApplication
         val coordinator = app.mediaCoordinator
-        check(vm === activeActivityViewModel()) {
-            "The fixture must use the ViewModel currently rendered by MainActivity"
-        }
-        check(vm.mediaState === coordinator.mediaState) {
-            "ViewModel.mediaState is not the application MediaSourceCoordinator state"
-        }
+        assertSame(app, vm.getApplication())
+        assertSame(vm, activeActivityViewModel())
+        assertSame(coordinator.mediaState, vm.mediaState)
         var neutralSourceId = MediaSourceType.NONE.logicSourceId
         composeTestRule.runOnUiThread {
             installFakeLogicSourceBinder(logic)

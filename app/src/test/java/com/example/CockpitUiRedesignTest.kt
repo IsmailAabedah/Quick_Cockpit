@@ -57,6 +57,7 @@ import com.example.ui.screens.selectDashboardAlert
 import com.example.ui.strings.LocalizedStrings
 import com.example.vehicle.SimulationPreset
 import org.junit.Assert.assertTrue
+import org.junit.Assert.assertSame
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -536,6 +537,7 @@ class CockpitUiRedesignTest {
     fun tpmsWarningDoesNotOverlayVehiclePreviewAcrossAllThemes() {
         composeTestRule.waitForIdle()
         val vm = ViewModelProvider(composeTestRule.activity)[CockpitViewModel::class.java]
+        assertSame(composeTestRule.activity.application, vm.getApplication())
 
         // Ensure normal tire pressures
         composeTestRule.runOnUiThread {
@@ -600,6 +602,7 @@ class CockpitUiRedesignTest {
         // Freeze the Compose clock before synchronization and advance only finite UI frames.
         pauseComposeClockForContinuousAnimations()
         val vm = ViewModelProvider(composeTestRule.activity)[CockpitViewModel::class.java]
+        assertSame(composeTestRule.activity.application, vm.getApplication())
         composeTestRule.runOnUiThread {
             vm.updateSettings {
                 it.copy(

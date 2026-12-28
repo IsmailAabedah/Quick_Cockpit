@@ -25,6 +25,7 @@ import com.example.model.AppLanguage
 import com.example.model.LauncherSettings
 import com.example.model.ThemePalette
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -342,6 +343,7 @@ class TripMaintenanceThemeIntegrationTest {
     @Test
     fun tripFuelMaintenanceAndTpmsSurfacesRenderAcrossAllThemes() {
         val viewModel = ViewModelProvider(composeTestRule.activity)[CockpitViewModel::class.java]
+        assertSame(composeTestRule.activity.application, viewModel.getApplication())
         val defaultSettings = LauncherSettings()
 
         try {

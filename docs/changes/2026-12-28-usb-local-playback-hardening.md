@@ -122,3 +122,18 @@ Corrective fixture:
 - Restore the original Logic Binder and source after each test as before.
 
 The unsuccessful dispatcher and coordinator-lifecycle experiments were reverted. Production `MediaSourceCoordinator`, source routing, Bluetooth acquisition, factory USB handoff and `QuickCockpitApplication` startup remain unchanged by this final correction. This is a Robolectric test-fixture isolation fix, not a production audio-source behavior change.
+
+## Final root cause and correction — PR #254 runs #1397–#1400 — 2026-12-28
+The earlier diagnosis based on StateFlow equality and test-state leakage described a real fixture hazard, but it was not the complete cause of the persistent stale state.
+
+AndroidX's `SavedStateViewModelFactory` delegates AndroidViewModel construction to `AndroidViewModelFactory.getInstance(application)`. That API returns a singleton. The Robolectric suite creates distinct `Application` instances for Activity tests in the same test process; a previously initialized singleton factory could consequently supply an earlier Application to a later Activity's `CockpitViewModel`. The ViewModel then exposed repositories and StateFlows from a different dependency graph than the Activity actually hosted.
+
+Evidence:
+- #1397: the coordinator collector was active and had both aggregated and published Logic source -1, while the ViewModel state being asserted remained 4096.
+- #1398: the ViewModel obtained through MainActivity still exposed a different `mediaState` object from the coordinator obtained through `activity.application`.
+- #1399: the test explicitly confirmed `viewModel.getApplication() !== activity.application`.
+- #1400: resolving the graph from the ViewModel made the two original MediaHub/MediaCard tests pass, but TPMS and Phase Four tests that used direct `ViewModelProvider(activity)` still timed out. This proved that changing individual fixtures was not a complete fix.
+
+Permanent correction: `MainActivity.defaultViewModelProviderFactory` now lazily creates `ViewModelProvider.AndroidViewModelFactory(application)` for that Activity. The existing `CockpitViewModel` constructor accepts only `Application` and does not use `SavedStateHandle`, so this preserves its required construction contract without relying on the global singleton. All tests that resolve this ViewModel through either the Activity delegate or `ViewModelProvider(activity)` assert Application identity. A dedicated regression verifies ViewModel instance reuse and identity of the coordinator's StateFlow.
+
+No production media routing, Bluetooth acquisition, OEM USB command sequence, Logic source/focus safety gate, CAN mapping or local player ownership behavior is changed by this correction. Physical head-unit acceptance remains separate from Robolectric/CI evidence.

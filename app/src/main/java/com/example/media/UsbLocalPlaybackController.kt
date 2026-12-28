@@ -9,6 +9,7 @@ import android.os.Build
 import android.os.Handler
 import android.os.HandlerThread
 import android.os.PowerManager
+import android.util.Log
 import androidx.core.content.ContextCompat
 import com.example.model.AppLanguage
 import com.example.model.UsbTrackItem
@@ -93,10 +94,10 @@ class UsbLocalPlaybackController(
         scope = scope,
         dispatcher = ioDispatcher,
         onFailure = { failure ->
-            diagnostics.log(
-                "UsbLocalPlaybackController",
-                "ERROR",
-                "Audio focus event failed: ${failure.message ?: failure.javaClass.simpleName}"
+            Log.e(
+                "QuickCockpitUsbPlayback",
+                "Audio focus event failed",
+                failure
             )
         }
     ) { change ->

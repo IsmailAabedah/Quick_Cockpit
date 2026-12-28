@@ -22,3 +22,6 @@ No CAN decoder, vehicle signal mapping, `/dev/goc_serial` allowlist, radio prese
 The first follow-up CI attempt (#1380, head f32c188830849e19d77156171370801524c16c02) stopped at unit-test compilation because the installed kotlinx-coroutines-test version does not expose `StandardTestDispatcher`. The FIFO test now uses the already available `Dispatchers.Unconfined` and no unavailable test-dispatcher helpers. The focus-event actor also isolates a failed callback while preserving coroutine cancellation, so one unexpected event failure cannot permanently stop later gain/loss processing.
 
 A further review found that general source changes away from active Bluetooth music should issue and await the OEM Bluetooth PAUSE command, rather than relying only on Android's generic media-pause event. This is now part of the same source-transition gate.
+
+
+The #1381 follow-up run reached Kotlin compilation and found that the controller does not expose the diagnostics logger used by the new callback. The callback now reports through Android Log instead. The test is a synchronous JUnit test with a dedicated Unconfined coroutine scope that is explicitly cancelled, avoiding a long-lived actor child keeping a `runTest` scope alive; a second test verifies that an exception in one focus event does not stop processing the next.

@@ -6,11 +6,13 @@ import android.app.PendingIntent
 import android.app.Service
 import android.content.Context
 import android.content.Intent
+import android.content.res.Configuration
 import android.os.Build
 import android.os.IBinder
 import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
 import com.example.MainActivity
+import com.example.model.AppLanguage
 import com.example.R
 
 /**
@@ -26,34 +28,58 @@ class UsbPlaybackForegroundService : Service() {
             stopSelf(startId)
             return START_NOT_STICKY
         }
-        ensureChannel()
-        startForeground(NOTIFICATION_ID, buildNotification(intent?.action == ACTION_PAUSED))
+        val language = intent?.getStringExtra(EXTRA_LANGUAGE)
+            ?.let { runCatching { AppLanguage.valueOf(it) }.getOrNull() }
+            ?: AppLanguage.EN
+        val appLanguageContext = localizedContext(language)
+        ensureChannel(appLanguageContext)
+        startForeground(
+            NOTIFICATION_ID,
+            buildNotification(intent?.action == ACTION_PAUSED, appLanguageContext)
+        )
         return START_NOT_STICKY
     }
 
-    private fun ensureChannel() {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
-        val manager = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-        if (manager.getNotificationChannel(CHANNEL_ID) == null) {
-            manager.createNotificationChannel(
-                NotificationChannel(
-                    CHANNEL_ID,
-                    "USB music playback",
-                    NotificationManager.IMPORTANCE_LOW
-                ).apply {
-                    description = "Quick Cockpit USB music playback status"
-                    setSound(null, null)
-                    enableVibration(false)
-                }
-            )
+    private fun localizedContext(language: AppLanguage): Context {
+        val locale = when (language) {
+            AppLanguage.AR -> java.util.Locale("ar")
+            AppLanguage.FA -> java.util.Locale("fa")
+            AppLanguage.EN -> java.util.Locale("en")
         }
+        @Suppress("DEPRECATION")
+        val configuration = Configuration(resources.configuration).apply {
+            this.locale = locale
+            setLayoutDirection(locale)
+        }
+        return createConfigurationContext(configuration)
     }
 
-    private fun buildNotification(paused: Boolean) =
+    private fun ensureChannel(appLanguageContext: Context) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
+        val manager = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        manager.createNotificationChannel(
+            NotificationChannel(
+                CHANNEL_ID,
+                appLanguageContext.getString(R.string.usb_playback_channel_name),
+                NotificationManager.IMPORTANCE_LOW
+            ).apply {
+                description = appLanguageContext.getString(R.string.usb_playback_channel_description)
+                setSound(null, null)
+                enableVibration(false)
+            }
+        )
+    }
+
+    private fun buildNotification(paused: Boolean, appLanguageContext: Context) =
         NotificationCompat.Builder(this, CHANNEL_ID)
             .setSmallIcon(R.mipmap.ic_launcher)
-            .setContentTitle(getString(R.string.app_name))
-            .setContentText(if (paused) "USB music paused" else "USB music playing")
+            .setContentTitle(appLanguageContext.getString(R.string.app_name))
+            .setContentText(
+                appLanguageContext.getString(
+                    if (paused) R.string.usb_playback_notification_paused
+                    else R.string.usb_playback_notification_playing
+                )
+            )
             .setCategory(NotificationCompat.CATEGORY_TRANSPORT)
             .setPriority(NotificationCompat.PRIORITY_LOW)
             .setOnlyAlertOnce(true)
@@ -76,19 +102,21 @@ class UsbPlaybackForegroundService : Service() {
         private const val NOTIFICATION_ID = 1501
         private const val ACTION_PAUSED = "com.example.action.USB_PLAYBACK_PAUSED"
         private const val ACTION_STOP = "com.example.action.USB_PLAYBACK_STOP"
+        private const val EXTRA_LANGUAGE = "com.example.extra.USB_PLAYBACK_LANGUAGE"
 
-        fun start(context: Context) = dispatch(context, null)
+        fun start(context: Context, language: AppLanguage = AppLanguage.EN) = dispatch(context, null, language)
 
-        fun update(context: Context, isPlaying: Boolean) =
-            dispatch(context, if (isPlaying) null else ACTION_PAUSED)
+        fun update(context: Context, isPlaying: Boolean, language: AppLanguage = AppLanguage.EN) =
+            dispatch(context, if (isPlaying) null else ACTION_PAUSED, language)
 
         fun stop(context: Context) {
             runCatching { context.stopService(Intent(context, UsbPlaybackForegroundService::class.java)) }
         }
 
-        private fun dispatch(context: Context, action: String?) {
+        private fun dispatch(context: Context, action: String?, language: AppLanguage? = null) {
             val intent = Intent(context, UsbPlaybackForegroundService::class.java)
             if (action != null) intent.action = action
+            if (language != null) intent.putExtra(EXTRA_LANGUAGE, language.name)
             runCatching {
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                     ContextCompat.startForegroundService(context, intent)

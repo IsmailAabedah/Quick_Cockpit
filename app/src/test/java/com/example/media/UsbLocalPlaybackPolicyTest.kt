@@ -61,6 +61,16 @@ class UsbLocalPlaybackPolicyTest {
     }
 
     @Test
+    fun transientDuckOnlyAppliesToOwnedPlaybackThatIsNotFullyFocusBlocked() {
+        assertTrue(shouldDuckUsbPlayback(true, true, false))
+        assertFalse(shouldDuckUsbPlayback(false, true, false))
+        assertFalse(shouldDuckUsbPlayback(true, false, false))
+        assertFalse(shouldDuckUsbPlayback(true, true, true))
+        assertEquals(0.20f, usbLocalPlaybackFocusVolume(true), 0f)
+        assertEquals(1.0f, usbLocalPlaybackFocusVolume(false), 0f)
+    }
+
+    @Test
     fun source15CanOnlyBeClaimedFromAKnownDifferentSource() {
         assertTrue(canClaimUsbLocalPlaybackSource(previousSourceId = 1, alreadyLocalOwner = false))
         assertTrue(canClaimUsbLocalPlaybackSource(previousSourceId = 3, alreadyLocalOwner = false))

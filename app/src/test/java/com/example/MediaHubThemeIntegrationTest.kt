@@ -793,10 +793,88 @@ class MediaHubThemeIntegrationTest {
             composeTestRule.onNodeWithTag("radio_save_favorite_button").assertIsDisplayed()
             composeTestRule.onNodeWithTag("radio_aps_scan_button").assertIsDisplayed()
 
+            val usbTracks = listOf(
+                com.example.model.UsbTrackItem(
+                    99L,
+                    "/usb/Music/one.mp3",
+                    "one.mp3",
+                    "/usb/Music",
+                    "USB test song",
+                    "Artist",
+                    "Album"
+                )
+            )
+            val usbActions = mutableListOf<String>()
+            renderMediaHub(
+                settings = settings,
+                viewportHeight = 240.dp,
+                usbQueueActions = usbActions,
+                mediaStateOverride = MediaState(
+                    activeSource = MediaSourceType.RADIO,
+                    isPlaying = true,
+                    title = "Radio title must stay outside USB",
+                    usbMounted = true,
+                    usbLocalLibraryReady = true,
+                    usbLocalTracks = usbTracks,
+                    updatedAtMs = 3L
+                )
+            )
+            composeTestRule.waitForIdle()
             composeTestRule.onNodeWithTag("media_tab_usb").performClick()
             composeTestRule.waitForIdle()
             composeTestRule.onNodeWithTag("usb_file_browser_panel").assertIsDisplayed()
             composeTestRule.onNodeWithTag("usb_player_panel").assertIsDisplayed()
+
+            val usbViewport = composeTestRule.onNodeWithTag("media_hub_test_viewport")
+                .fetchSemanticsNode().boundsInRoot
+            val usbContent = composeTestRule.onNodeWithTag("media_content_viewport")
+                .fetchSemanticsNode().boundsInRoot
+            val browser = composeTestRule.onNodeWithTag("usb_file_browser_panel")
+                .fetchSemanticsNode().boundsInRoot
+            val player = composeTestRule.onNodeWithTag("usb_player_panel")
+                .fetchSemanticsNode().boundsInRoot
+
+            fun assertUsbControlInside(tag: String, panel: androidx.compose.ui.geometry.Rect) {
+                val bounds = composeTestRule.onNodeWithTag(tag).fetchSemanticsNode().boundsInRoot
+                assertTrue(
+                    "$tag must remain inside its USB card and the alert-compressed viewport for $palette: $bounds",
+                    bounds.width > 0f && bounds.height > 0f &&
+                        bounds.left >= panel.left - 1f && bounds.right <= panel.right + 1f &&
+                        bounds.top >= panel.top - 1f && bounds.bottom <= panel.bottom + 1f &&
+                        bounds.left >= usbContent.left - 1f && bounds.right <= usbContent.right + 1f &&
+                        bounds.top >= usbContent.top - 1f && bounds.bottom <= usbContent.bottom + 1f &&
+                        bounds.bottom <= usbViewport.bottom + 1f
+                )
+            }
+
+            listOf(
+                "usb_search_field",
+                "usb_folder_filters",
+                "usb_folder_actions",
+                "usb_refresh_library_button",
+                "usb_track_list",
+                "usb_play_all_button"
+            ).forEach { assertUsbControlInside(it, browser) }
+            listOf(
+                "usb_open_factory_button",
+                "usb_queue_mode",
+                "usb_track_summary",
+                "usb_play_pause_button"
+            ).forEach { assertUsbControlInside(it, player) }
+
+            composeTestRule.onNodeWithTag("usb_refresh_library_button").assertIsEnabled()
+            composeTestRule.onNodeWithTag("usb_folder_1").performClick()
+            composeTestRule.waitForIdle()
+            composeTestRule.onNodeWithTag("usb_play_folder_button").assertIsEnabled()
+            assertUsbControlInside("usb_play_folder_button", browser)
+            composeTestRule.onNodeWithTag("usb_play_folder_button").performClick()
+            composeTestRule.onNodeWithTag("usb_play_all_button").assertIsEnabled().performClick()
+            composeTestRule.onNodeWithTag("usb_play_pause_button").assertIsNotEnabled()
+            assertEquals(
+                "Compact USB actions remain callable without routing transport to Radio",
+                listOf("folder:/usb/Music", "all"),
+                usbActions
+            )
             assertTrue(
                 "The redundant USB AUDIO subheading must be removed for $palette",
                 composeTestRule.onAllNodesWithText("USB AUDIO").fetchSemanticsNodes().isEmpty()

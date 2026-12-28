@@ -1453,7 +1453,7 @@ private fun UsbTab(
                                 BasicTextField(
                                     value = searchQuery,
                                     onValueChange = { searchQuery = it },
-                                    modifier = Modifier.fillMaxWidth(),
+                                    modifier = Modifier.fillMaxWidth().testTag("usb_search_field"),
                                     singleLine = true,
                                     textStyle = MaterialTheme.typography.bodySmall.copy(
                                         color = MaterialTheme.colorScheme.onSurface
@@ -1477,7 +1477,7 @@ private fun UsbTab(
 
                         if (folderPaths.isNotEmpty()) {
                             LazyRow(
-                                modifier = Modifier.fillMaxWidth(),
+                                modifier = Modifier.fillMaxWidth().testTag("usb_folder_filters"),
                                 horizontalArrangement = Arrangement.spacedBy(6.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
@@ -1507,7 +1507,7 @@ private fun UsbTab(
                         }
                         if (browseTracks.isNotEmpty()) {
                             Row(
-                                modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                                modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).testTag("usb_folder_actions"),
                                 horizontalArrangement = Arrangement.spacedBy(6.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
@@ -1774,7 +1774,8 @@ private fun UsbTab(
                                     MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.56f),
                                     MaterialTheme.shapes.large
                                 )
-                                .padding(if (metrics.isCompactHeadUnit) 9.dp else 12.dp),
+                                .padding(if (metrics.isCompactHeadUnit) 9.dp else 12.dp)
+                                .testTag("usb_track_summary"),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(10.dp)
                         ) {

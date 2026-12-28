@@ -28,6 +28,7 @@ import com.example.data.TpmsHistoryRepository
 import com.example.data.WeatherRepository
 import com.example.media.BluetoothRepository
 import com.example.media.MediaSourceCoordinator
+import com.example.media.MediaSourceTransitionGate
 import com.example.media.PhoneIntegrationRepository
 import com.example.media.RadioRepository
 import com.example.media.UsbMediaRepository
@@ -121,6 +122,7 @@ class QuickCockpitApplication : Application() {
     }
 
     val usbMediaRepository by lazy { UsbMediaRepository(this, diagnostics, appScope) }
+    internal val mediaSourceTransitionGate by lazy { MediaSourceTransitionGate() }
     internal val usbLocalLibraryRepository by lazy {
         UsbLocalLibraryRepository(
             factoryUsbRepository = usbMediaRepository,
@@ -138,7 +140,9 @@ class QuickCockpitApplication : Application() {
                 broker.btCallPhase == com.example.model.BtCallPhase.OUTGOING_OR_ACTIVE ||
                     logicRepository.state.value.thirdSourceId == 13
             },
-            isInReverse = { logicRepository.queryInReverseSync() }
+            isInReverse = { logicRepository.queryInReverseSync() },
+            languageProvider = { settingsRepository.settingsState.value.language },
+            sourceTransitionGate = mediaSourceTransitionGate
         )
     }
     val bluetoothRepository by lazy { BluetoothRepository(this, logicRepository, diagnostics, appScope, systemStateRepository = systemStateRepository) }
@@ -162,7 +166,8 @@ class QuickCockpitApplication : Application() {
             scope = appScope,
             context = this,
             usbLocalPlaybackController = usbLocalPlaybackController,
-            usbLocalLibraryRepository = usbLocalLibraryRepository
+            usbLocalLibraryRepository = usbLocalLibraryRepository,
+            sourceTransitionGate = mediaSourceTransitionGate
         )
     }
 

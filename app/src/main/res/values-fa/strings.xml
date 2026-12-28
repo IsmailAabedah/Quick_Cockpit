@@ -2,4 +2,8 @@
 <resources>
     <string name="app_name">کوئیک کاکپیت</string>
     <string name="accessibility_service_description">میانبرهای بازگشت و خانه را فراهم می‌کند. پس از درخواست جست‌وجو، عبارت را در برنامه نشان یا بلد انتخاب‌شده وارد می‌کند. عناصر برنامه را فقط برای همین عملیات می‌خواند و محتوای برنامه‌های دیگر را نگه نمی‌دارد.</string>
+    <string name="usb_playback_channel_name">پخش موسیقی USB</string>
+    <string name="usb_playback_channel_description">وضعیت پخش موسیقی از حافظه USB در کوئیک کاکپیت</string>
+    <string name="usb_playback_notification_playing">در حال پخش از USB</string>
+    <string name="usb_playback_notification_paused">موسیقی USB مکث شده است</string>
 </resources>

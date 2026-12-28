@@ -8,7 +8,9 @@ import android.media.MediaPlayer
 import android.os.Build
 import android.os.Handler
 import android.os.HandlerThread
+import android.os.PowerManager
 import androidx.core.content.ContextCompat
+import com.example.model.AppLanguage
 import com.example.model.UsbTrackItem
 import com.example.service.UsbPlaybackForegroundService
 import com.example.vehicle.LogicRepository
@@ -62,7 +64,9 @@ class UsbLocalPlaybackController(
     private val scope: CoroutineScope,
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
     private val isCallActive: () -> Boolean = { false },
-    private val isInReverse: () -> Boolean? = { null }
+    private val isInReverse: () -> Boolean? = { null },
+    private val languageProvider: () -> AppLanguage = { AppLanguage.EN },
+    private val sourceTransitionGate: MediaSourceTransitionGate = MediaSourceTransitionGate()
 ) {
     private val appContext = context.applicationContext
     private val audioManager = appContext.getSystemService(Context.AUDIO_SERVICE) as AudioManager
@@ -80,6 +84,7 @@ class UsbLocalPlaybackController(
     private var resumeAfterFocusGain = false
     private var desiredPlayback = false
     private var focusBlocked = false
+    private var duckedByFocus = false
     private var playerPrepared = false
     private var consecutiveDecodeFailures = 0
     private var queueMode = UsbLocalQueueMode.REPEAT_ALL
@@ -90,26 +95,48 @@ class UsbLocalPlaybackController(
                 when (change) {
                     AudioManager.AUDIOFOCUS_LOSS -> {
                         desiredPlayback = false
-                        focusBlocked = false
-                        resumeAfterFocusGain = false
                         stopPlayerLocked(clearState = true, stopForeground = true, releaseLogicSource = true)
                     }
                     AudioManager.AUDIOFOCUS_LOSS_TRANSIENT -> {
-                        if (_state.value.ownsLogicSource && desiredPlayback) {
+                        duckedByFocus = false
+                        applyFocusVolumeLocked()
+                        if (_state.value.ownsLogicSource) {
                             focusBlocked = true
-                            resumeAfterFocusGain = true
-                            val active = player
-                            if (active != null && playerPrepared && readPlayerIsPlaying(active)) {
-                                runCatching { withContext(playerDispatcher) { active.pause() } }
+                            if (desiredPlayback) {
+                                resumeAfterFocusGain = true
+                                val active = player
+                                if (active != null && playerPrepared && readPlayerIsPlaying(active)) {
+                                    runCatching { withContext(playerDispatcher) { active.pause() } }
+                                }
+                                _state.value = _state.value.copy(isPlaying = false, wantsPlayback = true)
+                                UsbPlaybackForegroundService.update(
+                                    appContext,
+                                    isPlaying = false,
+                                    language = languageProvider()
+                                )
+                            } else {
+                                resumeAfterFocusGain = false
                             }
-                            _state.value = _state.value.copy(isPlaying = false, wantsPlayback = true)
-                            UsbPlaybackForegroundService.update(appContext, isPlaying = false)
+                        }
+                    }
+                    AudioManager.AUDIOFOCUS_LOSS_TRANSIENT_CAN_DUCK -> {
+                        if (shouldDuckUsbPlayback(
+                                ownsLocalSession = _state.value.ownsLogicSource,
+                                wantsPlayback = desiredPlayback,
+                                focusBlocked = focusBlocked
+                            )
+                        ) {
+                            duckedByFocus = true
+                            applyFocusVolumeLocked()
                         }
                     }
                     AudioManager.AUDIOFOCUS_GAIN -> {
-                        if (resumeAfterFocusGain && _state.value.ownsLogicSource) {
-                            resumeAfterFocusGain = false
-                            focusBlocked = false
+                        val shouldResume = resumeAfterFocusGain && _state.value.ownsLogicSource
+                        resumeAfterFocusGain = false
+                        focusBlocked = false
+                        duckedByFocus = false
+                        applyFocusVolumeLocked()
+                        if (shouldResume) {
                             val active = player
                             if (!confirmOwnership()) {
                                 stopPlayerLocked(clearState = true, stopForeground = true, releaseLogicSource = true)
@@ -117,7 +144,11 @@ class UsbLocalPlaybackController(
                                 try {
                                     withContext(playerDispatcher) { active.start() }
                                     _state.value = _state.value.copy(isPlaying = true, wantsPlayback = true)
-                                    UsbPlaybackForegroundService.update(appContext, isPlaying = true)
+                                    UsbPlaybackForegroundService.update(
+                                        appContext,
+                                        isPlaying = true,
+                                        language = languageProvider()
+                                    )
                                 } catch (_: Throwable) {
                                     stopPlayerLocked(clearState = true, stopForeground = true, releaseLogicSource = true)
                                     publishError("media_start_failed")
@@ -143,7 +174,48 @@ class UsbLocalPlaybackController(
         beforeTakeover: suspend () -> Unit = {}
     ) {
         scope.launch(ioDispatcher) {
-            commandMutex.withLock {
+            sourceTransitionGate.withLock {
+                playQueueAndAwait(
+                    requestedQueue = requestedQueue,
+                    requestedIndex = requestedIndex,
+                    resetFailureCount = resetFailureCount,
+                    startPlayback = startPlayback,
+                    requireExistingOwner = false,
+                    beforeTakeover = beforeTakeover
+                )
+            }
+        }
+    }
+
+    private fun playQueueForExistingOwner(
+        requestedQueue: List<UsbTrackItem>,
+        requestedIndex: Int,
+        resetFailureCount: Boolean = true,
+        startPlayback: Boolean = true
+    ) {
+        scope.launch(ioDispatcher) {
+            sourceTransitionGate.withLock {
+                playQueueAndAwait(
+                    requestedQueue = requestedQueue,
+                    requestedIndex = requestedIndex,
+                    resetFailureCount = resetFailureCount,
+                    startPlayback = startPlayback,
+                    requireExistingOwner = true
+                )
+            }
+        }
+    }
+
+    internal suspend fun playQueueAndAwait(
+        requestedQueue: List<UsbTrackItem>,
+        requestedIndex: Int,
+        resetFailureCount: Boolean = true,
+        startPlayback: Boolean = true,
+        requireExistingOwner: Boolean = false,
+        beforeTakeover: suspend () -> Unit = {}
+    ) {
+        commandMutex.withLock {
+            if (requireExistingOwner && !_state.value.ownsLogicSource) return@withLock
                 if (resetFailureCount) consecutiveDecodeFailures = 0
                 if (!hasStoragePermission()) {
                     publishError("permission_required")
@@ -240,7 +312,7 @@ class UsbLocalPlaybackController(
 
                 stopPlayerLocked(clearState = false, stopForeground = false, releaseLogicSource = false)
                 desiredPlayback = startPlayback
-                focusBlocked = false
+                if (focusBlocked) resumeAfterFocusGain = startPlayback
                 playerPrepared = false
                 val current = canonicalQueue[selectedIndex]
                 _state.value = UsbLocalPlaybackState(
@@ -255,13 +327,16 @@ class UsbLocalPlaybackController(
                 )
                 startOwnershipMonitorLocked()
                 try {
-                    UsbPlaybackForegroundService.start(appContext)
+                    UsbPlaybackForegroundService.start(appContext, languageProvider())
                     val opened = withContext(playerDispatcher) {
                         val stream = FileInputStream(File(current.path))
                         fileInput = stream
                         val mediaPlayer = MediaPlayer()
                         player = mediaPlayer
+                        mediaPlayer.setWakeMode(appContext, PowerManager.PARTIAL_WAKE_LOCK)
                         mediaPlayer.setAudioStreamType(AudioManager.STREAM_MUSIC)
+                        val initialVolume = usbLocalPlaybackFocusVolume(duckedByFocus)
+                        mediaPlayer.setVolume(initialVolume, initialVolume)
                         mediaPlayer.setOnPreparedListener { prepared ->
                             scope.launch(ioDispatcher) {
                                 commandMutex.withLock {
@@ -287,7 +362,7 @@ class UsbLocalPlaybackController(
                                             durationMs = duration,
                                             error = null
                                         )
-                                        UsbPlaybackForegroundService.update(appContext, isPlaying = shouldStart)
+                                        UsbPlaybackForegroundService.update(appContext, isPlaying = shouldStart, language = languageProvider())
                                     } catch (_: Throwable) {
                                         stopPlayerLocked(clearState = true, stopForeground = true, releaseLogicSource = true)
                                         publishError("media_start_failed")
@@ -314,7 +389,6 @@ class UsbLocalPlaybackController(
                 } catch (_: Throwable) {
                     handleMediaPlayerError(player)
                 }
-            }
         }
     }
 
@@ -326,10 +400,11 @@ class UsbLocalPlaybackController(
                     desiredPlayback = !desiredPlayback
                     if (!desiredPlayback) {
                         resumeAfterFocusGain = false
-                        focusBlocked = false
+                    } else if (focusBlocked) {
+                        resumeAfterFocusGain = true
                     }
                     _state.value = _state.value.copy(isPlaying = false, wantsPlayback = desiredPlayback)
-                    UsbPlaybackForegroundService.update(appContext, isPlaying = false)
+                    UsbPlaybackForegroundService.update(appContext, isPlaying = false, language = languageProvider())
                     return@withLock
                 }
                 val active = player ?: return@withLock
@@ -338,9 +413,8 @@ class UsbLocalPlaybackController(
                         withContext(playerDispatcher) { active.pause() }
                         desiredPlayback = false
                         resumeAfterFocusGain = false
-                        focusBlocked = false
                         _state.value = _state.value.copy(isPlaying = false, wantsPlayback = false)
-                        UsbPlaybackForegroundService.update(appContext, isPlaying = false)
+                        UsbPlaybackForegroundService.update(appContext, isPlaying = false, language = languageProvider())
                     } catch (_: Throwable) {
                         stopPlayerLocked(clearState = true, stopForeground = true, releaseLogicSource = true)
                         publishError("media_pause_failed")
@@ -357,6 +431,16 @@ class UsbLocalPlaybackController(
             commandMutex.withLock {
                 if (!_state.value.ownsLogicSource) return@withLock
                 desiredPlayback = true
+                if (focusBlocked) {
+                    resumeAfterFocusGain = true
+                    _state.value = _state.value.copy(isPlaying = false, wantsPlayback = true)
+                    UsbPlaybackForegroundService.update(
+                        appContext,
+                        isPlaying = false,
+                        language = languageProvider()
+                    )
+                    return@withLock
+                }
                 if (_state.value.isPreparing) {
                     _state.value = _state.value.copy(wantsPlayback = true)
                     return@withLock
@@ -372,14 +456,13 @@ class UsbLocalPlaybackController(
             commandMutex.withLock {
                 desiredPlayback = false
                 resumeAfterFocusGain = false
-                focusBlocked = false
                 val active = player
                 if (active != null && playerPrepared && readPlayerIsPlaying(active)) {
                     runCatching { withContext(playerDispatcher) { active.pause() } }
                 }
                 if (_state.value.ownsLogicSource) {
                     _state.value = _state.value.copy(isPlaying = false, wantsPlayback = false)
-                    UsbPlaybackForegroundService.update(appContext, isPlaying = false)
+                    UsbPlaybackForegroundService.update(appContext, isPlaying = false, language = languageProvider())
                 }
             }
         }
@@ -409,7 +492,17 @@ class UsbLocalPlaybackController(
     }
 
     private suspend fun startPreparedTrackLocked(active: MediaPlayer) {
-        if (focusBlocked) return
+        if (focusBlocked) {
+            desiredPlayback = true
+            resumeAfterFocusGain = true
+            _state.value = _state.value.copy(isPlaying = false, wantsPlayback = true)
+            UsbPlaybackForegroundService.update(
+                appContext,
+                isPlaying = false,
+                language = languageProvider()
+            )
+            return
+        }
         if (!confirmOwnership()) {
             stopPlayerLocked(clearState = true, stopForeground = true, releaseLogicSource = true)
             return
@@ -428,7 +521,7 @@ class UsbLocalPlaybackController(
                 wantsPlayback = true,
                 error = null
             )
-            UsbPlaybackForegroundService.update(appContext, isPlaying = true)
+            UsbPlaybackForegroundService.update(appContext, isPlaying = true, language = languageProvider())
         } catch (_: Throwable) {
             stopPlayerLocked(clearState = true, stopForeground = true, releaseLogicSource = true)
             publishError("media_start_failed")
@@ -463,7 +556,12 @@ class UsbLocalPlaybackController(
                         error = "track_skipped_unsupported"
                     )
                     delay(120L)
-                    playQueue(snapshot.queue, nextIndex, resetFailureCount = false, startPlayback = resumeAfterSkip)
+                    playQueueForExistingOwner(
+                        snapshot.queue,
+                        nextIndex,
+                        resetFailureCount = false,
+                        startPlayback = resumeAfterSkip
+                    )
                 } else {
                     stopPlayerLocked(clearState = true, stopForeground = true, releaseLogicSource = true)
                     publishError("no_playable_tracks")
@@ -493,7 +591,7 @@ class UsbLocalPlaybackController(
                                 wantsPlayback = false,
                                 positionMs = _state.value.durationMs
                             )
-                            UsbPlaybackForegroundService.update(appContext, isPlaying = false)
+                            UsbPlaybackForegroundService.update(appContext, isPlaying = false, language = languageProvider())
                         }
                     }
                 }
@@ -518,7 +616,7 @@ class UsbLocalPlaybackController(
                     }
                     desiredPlayback = true
                     _state.value = _state.value.copy(isPlaying = true, wantsPlayback = true, positionMs = 0L, error = null)
-                    UsbPlaybackForegroundService.update(appContext, isPlaying = true)
+                    UsbPlaybackForegroundService.update(appContext, isPlaying = true, language = languageProvider())
                 } catch (_: Throwable) {
                     stopPlayerLocked(clearState = true, stopForeground = true, releaseLogicSource = true)
                     publishError("media_restart_failed")
@@ -561,7 +659,7 @@ class UsbLocalPlaybackController(
                 kotlin.random.Random.nextInt(snapshot.queue.size - 1)
             } else 0
         ) ?: return
-        playQueue(snapshot.queue, nextIndex)
+        playQueueForExistingOwner(snapshot.queue, nextIndex)
     }
 
     /**
@@ -618,6 +716,14 @@ class UsbLocalPlaybackController(
         @Suppress("DEPRECATION")
         audioManager.abandonAudioFocus(focusListener)
         audioFocusHeld = false
+    }
+
+    private suspend fun applyFocusVolumeLocked() {
+        val active = player ?: return
+        val volume = usbLocalPlaybackFocusVolume(duckedByFocus)
+        runCatching {
+            withContext(playerDispatcher) { active.setVolume(volume, volume) }
+        }
     }
 
     private fun startOwnershipMonitorLocked() {
@@ -726,11 +832,12 @@ class UsbLocalPlaybackController(
                 fileInput = null
             }
         }
-        resumeAfterFocusGain = false
         desiredPlayback = false
-        focusBlocked = false
         playerPrepared = false
         if (stopForeground) {
+            resumeAfterFocusGain = false
+            focusBlocked = false
+            duckedByFocus = false
             releaseAudioFocus()
             UsbPlaybackForegroundService.stop(appContext)
         }
@@ -768,6 +875,9 @@ class UsbLocalPlaybackController(
                 releaseLogicSource = releaseLogicSource
             )
         } else {
+            resumeAfterFocusGain = false
+            focusBlocked = false
+            duckedByFocus = false
             releaseAudioFocus()
             UsbPlaybackForegroundService.stop(appContext)
             if (releaseLogicSource && logicRepository.querySourceIdSync() == 15) {

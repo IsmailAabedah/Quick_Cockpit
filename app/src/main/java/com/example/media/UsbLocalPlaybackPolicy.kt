@@ -78,6 +78,16 @@ internal fun shouldStopAfterUsbQueueCompletion(
 internal fun shouldStartPreparedUsbTrack(desiredPlayback: Boolean, focusBlocked: Boolean): Boolean =
     desiredPlayback && !focusBlocked
 
+internal fun shouldDuckUsbPlayback(
+    ownsLocalSession: Boolean,
+    wantsPlayback: Boolean,
+    focusBlocked: Boolean
+): Boolean = ownsLocalSession && wantsPlayback && !focusBlocked
+
+/** MediaPlayer volume is linear; 0.20 yields to navigation prompts while keeping music audible. */
+internal fun usbLocalPlaybackFocusVolume(duckedByFocus: Boolean): Float =
+    if (duckedByFocus) 0.20f else 1.0f
+
 /**
  * A non-local source-15 session must not be adopted by Quick Cockpit from the numeric source ID
  * alone. The local controller may continue an already established ownership session.

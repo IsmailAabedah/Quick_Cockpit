@@ -143,3 +143,18 @@ No production media routing, Bluetooth acquisition, OEM USB command sequence, Lo
 The final code review found two elapsed-time safety windows in the local USB path still measured with `System.currentTimeMillis()` while suspending with coroutine `delay()`: the OEM factory-player pause confirmation and the 1.2-second Logic source-15 ownership confirmation. Wall-clock corrections can move forward and make either window appear stable before its required real elapsed duration has passed.
 
 Both windows now use `System.nanoTime()` for their timeout, minimum-observation, reissue and stability calculations. Wall-clock timestamps retained for persisted/diagnostic state remain unchanged. The USB repository pause-state test now exercises a non-zero stable/minimum-observation interval in addition to its immediate-confirmation cases. This is a narrow source-ownership safety correction; it does not change the OEM Binder transactions, source IDs, focus rules, call/reverse interlocks or media commands.
+
+
+## Physical head-unit finding and corrective follow-up — 2026-12-28
+
+The owner tested the unmerged PR head on the target head unit. The filesystem-backed scan successfully populated the USB track list, but selecting a track displayed the generic safe-start failure and no audio started. This separates basic mount/file discovery from the later OEM/Logic/audio-focus takeover.
+
+The review found that the visible library can finish scanning before the asynchronous OEM USB Binder connection is ready. The old controller rejected the tap immediately when serviceBound was still false, even though the independent scanner had already published rows. The controller now waits briefly for both a live OEM Binder and a readable mounted USB root, and reports which prerequisite remained unavailable on timeout.
+
+The local takeover now reissues the OEM PAUSE when the factory player is observed to restart during the confirmation window. It still requires fresh stable stopped read-back and remains fail-closed if the Binder response is missing, the player cannot be stopped, or the request is superseded.
+
+The previous generic UI message hid whether a failure came from OEM readiness, volume state, factory pause, Logic ownership, Bluetooth/Radio handoff or Android audio focus. These failure states now have separate Arabic/Persian/English messages. The coordinator no longer silently discards a local-play request before the controller can publish its call/reverse safety error.
+
+The source-15 compensation path was tightened: when this request changed a known previous source to 15 but ownership confirmation then failed, the failed reservation is synchronously rolled back while 15 remains current. A confirmed local session releases its own still-current source reservation synchronously on shutdown.
+
+Automated regression coverage models an OEM focus-callback restart and source-15 rollback. These changes do not alter CAN decoding, MCU mappings, the Bluetooth serial allowlist/wire format, factory USB AIDL descriptor/transaction IDs, radio tuning or USB path containment. The exact new PR-head CI result and any further physical acceptance result must be recorded separately; no physical retest is claimed by this change.

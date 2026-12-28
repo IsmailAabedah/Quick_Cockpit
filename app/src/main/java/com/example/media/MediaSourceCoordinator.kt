@@ -496,27 +496,26 @@ class MediaSourceCoordinator(
                 queue.getOrNull(selectedIndex)?.let { selectFactoryUsbTrackNow(it, intent) }
                 return@withLock
             }
-            val logic = logicRepository.state.value
-            if (logic.thirdSourceId == 13 || systemStateRepository.state.value.btCallPhase == BtCallPhase.OUTGOING_OR_ACTIVE) return@withLock
             local.playQueueAndAwait(
                 queue,
                 selectedIndex,
                 shouldContinue = { sourceIntentCounter.isCurrent(intent) }
             ) {
-                if (!sourceIntentCounter.isCurrent(intent)) return@playQueueAndAwait false
-                if (radioRepository.state.value.isPlaying && !radioRepository.togglePlayPauseAndAwait(false))
-                    return@playQueueAndAwait false
+                if (!sourceIntentCounter.isCurrent(intent)) return@playQueueAndAwait "request_superseded"
+                if (radioRepository.state.value.isPlaying && !radioRepository.togglePlayPauseAndAwait(false)) {
+                    return@playQueueAndAwait "radio_pause_unconfirmed"
+                }
                 if (!pauseBluetoothForSourceHandoffIfControllable(
                         requireAuthoritativeStoppedForLocalUsb = true,
                         shouldContinue = { sourceIntentCounter.isCurrent(intent) }
                     )
-                ) return@playQueueAndAwait false
+                ) return@playQueueAndAwait "bluetooth_handoff_unconfirmed"
                 val current = _mediaState.value.activeSource
                 if ((current == MediaSourceType.THIRD_PARTY || current == MediaSourceType.VIDEO ||
                     runCatching { audioManager?.isMusicActive == true }.getOrDefault(false)) &&
                     !silenceCompetingAndroidApps(sendPauseKey = true)
-                ) return@playQueueAndAwait false
-                sourceIntentCounter.isCurrent(intent)
+                ) return@playQueueAndAwait "competing_audio_focus_unavailable"
+                if (sourceIntentCounter.isCurrent(intent)) null else "request_superseded"
             }
         }
     }

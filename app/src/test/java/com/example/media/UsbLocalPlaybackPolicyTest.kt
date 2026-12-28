@@ -107,6 +107,15 @@ class UsbLocalPlaybackPolicyTest {
     }
 
     @Test
+    fun failedLocalSourceReservationCanBeRolledBackWhenFocusWasNeverConfirmed() {
+        assertTrue(shouldRollbackUsbLocalSourceReservation(previousSourceId = 1, currentSourceId = 15))
+        assertTrue(shouldRollbackUsbLocalSourceReservation(previousSourceId = 3, currentSourceId = 15))
+        assertFalse(shouldRollbackUsbLocalSourceReservation(previousSourceId = 15, currentSourceId = 15))
+        assertFalse(shouldRollbackUsbLocalSourceReservation(previousSourceId = null, currentSourceId = 15))
+        assertFalse(shouldRollbackUsbLocalSourceReservation(previousSourceId = 1, currentSourceId = 3))
+    }
+
+    @Test
     fun canonicalFileMustRemainInsideTheMountedUsbRoot() {
         val root = Files.createTempDirectory("usb-root-").toFile()
         try {

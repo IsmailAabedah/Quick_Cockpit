@@ -1963,6 +1963,76 @@ private fun UsbTab(
                                         AppLanguage.EN -> "Playback is blocked during a call or while reversing."
                                         AppLanguage.FA -> "پخش هنگام تماس یا دنده عقب متوقف است."
                                     }
+                                    "factory_service_unavailable" -> when (lang) {
+                                        AppLanguage.AR -> "لم يكتمل الاتصال بخدمة USB في المصنع؛ انتظر لحظات ثم أعد المحاولة."
+                                        AppLanguage.EN -> "The factory USB service is not ready yet. Wait briefly and retry."
+                                        AppLanguage.FA -> "اتصال سرویس USB کارخانه هنوز آماده نیست؛ کمی صبر کنید و دوباره تلاش کنید."
+                                    }
+                                    "usb_volume_unavailable" -> when (lang) {
+                                        AppLanguage.AR -> "الفلاشة غير مركّبة أو لم تعد ملفاتها متاحة."
+                                        AppLanguage.EN -> "The USB drive is not mounted or its files are unavailable."
+                                        AppLanguage.FA -> "فلش نصب نیست یا فایل‌های آن در دسترس نیستند."
+                                    }
+                                    "factory_player_not_safely_paused" -> when (lang) {
+                                        AppLanguage.AR -> "لم يؤكد مشغّل المصنع التوقف؛ لم نبدأ الصوت المحلي منعاً لتداخل التشغيل."
+                                        AppLanguage.EN -> "The factory player did not confirm Pause; local playback was blocked."
+                                        AppLanguage.FA -> "توقف پخش‌کننده کارخانه تأیید نشد؛ پخش محلی آغاز نشد."
+                                    }
+                                    "selected_track_unavailable" -> when (lang) {
+                                        AppLanguage.AR -> "تعذّر الوصول إلى ملف الأغنية على الفلاشة؛ حدّث مكتبة USB."
+                                        AppLanguage.EN -> "The selected USB file is no longer readable. Refresh the library."
+                                        AppLanguage.FA -> "فایل انتخاب‌شده USB قابل خواندن نیست؛ کتابخانه را تازه‌سازی کنید."
+                                    }
+                                    "logic_service_unavailable" -> when (lang) {
+                                        AppLanguage.AR -> "خدمة إدارة مصادر الصوت في السيارة غير متاحة."
+                                        AppLanguage.EN -> "The vehicle audio-source service is unavailable."
+                                        AppLanguage.FA -> "سرویس مدیریت منبع صدای خودرو در دسترس نیست."
+                                    }
+                                    "logic_source_15_already_owned" -> when (lang) {
+                                        AppLanguage.AR -> "مصدر الصوت المحلي محجوز من جلسة أخرى؛ لم نبدأ التشغيل."
+                                        AppLanguage.EN -> "The local audio source is owned by another session; playback was not started."
+                                        AppLanguage.FA -> "منبع صدای محلی در اختیار نشست دیگری است؛ پخش آغاز نشد."
+                                    }
+                                    "logic_ownership_not_confirmed" -> when (lang) {
+                                        AppLanguage.AR -> "لم تؤكد وحدة السيارة منح مشغّل USB المحلي أولوية الصوت."
+                                        AppLanguage.EN -> "The vehicle did not confirm audio ownership for the local USB player."
+                                        AppLanguage.FA -> "مالکیت صدا برای پخش‌کننده محلی USB تأیید نشد."
+                                    }
+                                    "audio_focus_or_factory_conflict" -> when (lang) {
+                                        AppLanguage.AR -> "تعذّر الحصول على التركيز الصوتي؛ لم نبدأ مشغّل USB المحلي."
+                                        AppLanguage.EN -> "Audio focus could not be acquired; local USB playback was not started."
+                                        AppLanguage.FA -> "تمرکز صدا دریافت نشد؛ پخش‌کننده محلی USB آغاز نشد."
+                                    }
+                                    "bluetooth_handoff_unconfirmed" -> when (lang) {
+                                        AppLanguage.AR -> "لم نتأكد من توقف صوت البلوتوث؛ أوقفنا انتقال USB."
+                                        AppLanguage.EN -> "Bluetooth playback could not be confirmed stopped; USB takeover was blocked."
+                                        AppLanguage.FA -> "توقف صدای بلوتوث تأیید نشد؛ انتقال USB متوقف شد."
+                                    }
+                                    "radio_pause_unconfirmed" -> when (lang) {
+                                        AppLanguage.AR -> "لم نتأكد من إيقاف الراديو؛ أوقفنا انتقال USB."
+                                        AppLanguage.EN -> "Radio could not be confirmed paused; USB takeover was blocked."
+                                        AppLanguage.FA -> "توقف رادیو تأیید نشد؛ انتقال USB متوقف شد."
+                                    }
+                                    "competing_audio_focus_unavailable" -> when (lang) {
+                                        AppLanguage.AR -> "تطبيق آخر ما زال يستخدم الصوت؛ لم نبدأ مشغّل USB."
+                                        AppLanguage.EN -> "Another app still owns audio; local USB playback was not started."
+                                        AppLanguage.FA -> "برنامه دیگری هنوز از صدا استفاده می‌کند؛ پخش USB آغاز نشد."
+                                    }
+                                    "request_superseded" -> when (lang) {
+                                        AppLanguage.AR -> "تغيّر مصدر الصوت أثناء الطلب؛ أعد اختيار الأغنية."
+                                        AppLanguage.EN -> "The audio source changed during the request. Select the track again."
+                                        AppLanguage.FA -> "منبع صدا هنگام درخواست تغییر کرد؛ آهنگ را دوباره انتخاب کنید."
+                                    }
+                                    "audio_ownership_lost" -> when (lang) {
+                                        AppLanguage.AR -> "فُقدت ملكية مصدر الصوت؛ أوقفنا التشغيل المحلي."
+                                        AppLanguage.EN -> "Audio ownership was lost; local playback was stopped."
+                                        AppLanguage.FA -> "مالکیت صدا از دست رفت؛ پخش محلی متوقف شد."
+                                    }
+                                    "media_start_failed" -> when (lang) {
+                                        AppLanguage.AR -> "تعذّر على مشغّل Android فك ترميز هذا الملف."
+                                        AppLanguage.EN -> "Android could not decode or start this audio file."
+                                        AppLanguage.FA -> "اندروید نتوانست این فایل صوتی را رمزگشایی یا اجرا کند."
+                                    }
                                     else -> when (lang) {
                                         AppLanguage.AR -> "تعذّر بدء التشغيل الآمن؛ لم نشغّل مشغّل المصنع."
                                         AppLanguage.EN -> "Safe playback could not start; the factory player was not started."

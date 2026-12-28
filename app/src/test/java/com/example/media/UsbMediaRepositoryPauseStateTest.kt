@@ -28,6 +28,8 @@ class UsbMediaRepositoryPauseStateTest {
 
         var playing = true
         var pauseAccepted = true
+        var pauseCommands = 0
+        var simulateFactoryAutoRestart = false
         val factoryBinder = object : Binder() {
             override fun onTransact(code: Int, data: Parcel, reply: Parcel?, flags: Int): Boolean {
                 data.enforceInterface(UsbMediaRepository.IFACE)
@@ -39,7 +41,9 @@ class UsbMediaRepositoryPauseStateTest {
                     }
                     UsbMediaRepository.TX_PAUSE -> {
                         if (!pauseAccepted) return false
-                        playing = false
+                        pauseCommands += 1
+                        // Model an OEM focus callback restarting playback once after PAUSE.
+                        playing = simulateFactoryAutoRestart && pauseCommands == 1
                         reply?.writeNoException()
                         return true
                     }
@@ -84,6 +88,19 @@ class UsbMediaRepositoryPauseStateTest {
             assertTrue(repository.pauseAndConfirmForLocalPlayback(stableForMs = 0L))
             assertTrue(repository.userExplicitlyPaused)
 
+            playing = true
+            simulateFactoryAutoRestart = true
+            pauseCommands = 0
+            assertTrue(
+                repository.pauseAndConfirmForLocalPlayback(
+                    stableForMs = 0L,
+                    timeoutMs = 1_400L,
+                    reissuePauseOnRestart = true
+                )
+            )
+            assertTrue("The restarted factory player must receive another PAUSE", pauseCommands >= 2)
+
+            simulateFactoryAutoRestart = false
             repository.clearStaleMetadata()
             playing = true
             pauseAccepted = false

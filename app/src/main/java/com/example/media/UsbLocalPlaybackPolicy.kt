@@ -98,16 +98,14 @@ internal fun canClaimUsbLocalPlaybackSource(
 ): Boolean = alreadyLocalOwner || (previousSourceId != null && previousSourceId != 15)
 
 
-/** Roll back source 15 only when this operation introduced it and Logic confirms our focus. */
+/** Roll back a source-15 reservation requested by this transaction while it is still current. */
 internal fun shouldRollbackUsbLocalSourceReservation(
     previousSourceId: Int?,
-    currentSourceId: Int?,
-    hasUsbLocalFocus: Boolean?
+    currentSourceId: Int?
 ): Boolean =
     previousSourceId != null &&
         previousSourceId != 15 &&
-        currentSourceId == 15 &&
-        hasUsbLocalFocus == true
+        currentSourceId == 15
 
 /** Local USB requires a recent, authoritative stopped observation when Bluetooth owns the source. */
 internal fun canHandOffBluetoothToLocalUsb(

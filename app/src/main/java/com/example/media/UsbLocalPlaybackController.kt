@@ -187,7 +187,7 @@ class UsbLocalPlaybackController(
                     resetFailureCount = resetFailureCount,
                     startPlayback = startPlayback,
                     requireExistingOwner = false,
-                    beforeTakeover = { beforeTakeover(); true }
+                    beforeTakeover = { beforeTakeover(); null }
                 )
             }
         }
@@ -219,7 +219,7 @@ class UsbLocalPlaybackController(
         startPlayback: Boolean = true,
         requireExistingOwner: Boolean = false,
         shouldContinue: () -> Boolean = { true },
-        beforeTakeover: suspend () -> Boolean = { true }
+        beforeTakeover: suspend () -> String? = { null }
     ) {
         commandMutex.withLock {
             if (requireExistingOwner && !_state.value.ownsLogicSource) {
@@ -232,9 +232,25 @@ class UsbLocalPlaybackController(
                 return@withLock
             }
 
+            if (!factoryUsbRepository.awaitLocalPlaybackReady()) {
+                val readiness = factoryUsbRepository.state.value
+                val error = if (readiness.mountPaths.isEmpty()) {
+                    "usb_volume_unavailable"
+                } else {
+                    "factory_service_unavailable"
+                }
+                Log.w(
+                    "QuickCockpitUsbPlayback",
+                    "Local USB start blocked by readiness gate: error=$error, serviceBound=${readiness.serviceBound}, mounts=${readiness.mountPaths.size}"
+                )
+                publishError(error)
+                return@withLock
+            }
             val usb = factoryUsbRepository.state.value
             if (!usb.serviceBound || usb.mountPaths.isEmpty()) {
-                publishError("usb_service_or_mount_unavailable")
+                val error = if (usb.mountPaths.isEmpty()) "usb_volume_unavailable" else "factory_service_unavailable"
+                Log.w("QuickCockpitUsbPlayback", "Local USB prerequisites changed before takeover: $error")
+                publishError(error)
                 return@withLock
             }
 
@@ -283,45 +299,65 @@ class UsbLocalPlaybackController(
                     return@withLock
                 }
             } else if (!factoryUsbRepository.pauseAndConfirmForLocalPlayback(
+                    reissuePauseOnRestart = true,
                     shouldContinue = shouldContinue
                 )
             ) {
+                Log.w("QuickCockpitUsbPlayback", "Local USB takeover stopped: OEM factory player did not remain paused")
                 publishError("factory_player_not_safely_paused")
                 return@withLock
             }
 
             // Source 15 is requested explicitly only on the initial handoff. Track changes
             // within an already verified session retain the same source reservation.
+            var previousSourceIdForRollback: Int? = null
+            var sourceReservationConfirmed = false
             if (!wasLocalOwner) {
                 val previousSourceId = logicRepository.querySourceIdSync()
+                previousSourceIdForRollback = previousSourceId
                 if (!canClaimUsbLocalPlaybackSource(previousSourceId, alreadyLocalOwner = false)) {
-                    publishError(
-                        if (previousSourceId == 15) "logic_source_15_already_owned"
-                        else "logic_service_unavailable"
-                    )
+                    val error = if (previousSourceId == 15) "logic_source_15_already_owned" else "logic_service_unavailable"
+                    Log.w("QuickCockpitUsbPlayback", "Local USB source reservation rejected: previousSource=$previousSourceId")
+                    publishError(error)
                     return@withLock
                 }
                 // The chosen file and factory USB pause have both been verified. Only now
                 // silence competing launcher audio, immediately before requesting source 15.
-                if (!shouldContinue() || !beforeTakeover() || !shouldContinue()) {
-                    publishError("audio_focus_or_factory_conflict")
+                val takeoverError = if (!shouldContinue()) {
+                    "request_superseded"
+                } else {
+                    beforeTakeover()
+                }
+                if (takeoverError != null || !shouldContinue()) {
+                    val error = takeoverError ?: "request_superseded"
+                    Log.w("QuickCockpitUsbPlayback", "Local USB takeover preflight failed: $error")
+                    publishError(error)
                     return@withLock
                 }
                 val reserved = logicRepository.setSourceIdSync(15)
                 if (!reserved) {
-                    rollbackSource15ReservationIfOurs(previousSourceId)
+                    rollbackSource15ReservationIfOurs(previousSourceIdForRollback)
                     abortLocalHandoff("logic_ownership_not_confirmed", releaseLogicSource = false)
                     return@withLock
                 }
+                sourceReservationConfirmed = true
                 if (!shouldContinue() || !awaitOwnership(shouldContinue)) {
-                    rollbackSource15ReservationIfOurs(previousSourceId)
+                    rollbackSource15ReservationIfOurs(previousSourceIdForRollback)
+                    sourceReservationConfirmed = false
                     abortLocalHandoff("logic_ownership_not_confirmed", releaseLogicSource = false)
                     return@withLock
                 }
             }
 
             if (!shouldContinue() || (!audioFocusHeld && !requestAudioFocus()) || !confirmOwnership() || !shouldContinue()) {
-                abortLocalHandoff("audio_focus_or_factory_conflict", releaseLogicSource = true)
+                if (sourceReservationConfirmed) {
+                    rollbackSource15ReservationIfOurs(previousSourceIdForRollback)
+                    sourceReservationConfirmed = false
+                }
+                abortLocalHandoff(
+                    if (!shouldContinue()) "request_superseded" else "audio_focus_or_factory_conflict",
+                    releaseLogicSource = wasLocalOwner
+                )
                 return@withLock
             }
 
@@ -910,8 +946,7 @@ class UsbLocalPlaybackController(
 
     private fun rollbackSource15ReservationIfOurs(previousSourceId: Int?) {
         val currentSourceId = logicRepository.querySourceIdSync()
-        val focus = if (currentSourceId == 15) logicRepository.queryHasFocusByIdSync(15) else null
-        if (shouldRollbackUsbLocalSourceReservation(previousSourceId, currentSourceId, focus)) {
+        if (shouldRollbackUsbLocalSourceReservation(previousSourceId, currentSourceId)) {
             if (!logicRepository.releaseSourceIdSync(15)) {
                 Log.w("QuickCockpitUsbPlayback", "Could not synchronously roll back failed source-15 reservation")
             }
@@ -919,13 +954,13 @@ class UsbLocalPlaybackController(
     }
 
     private fun releaseLogicSourceIfStillCurrent() {
-        if (
-            logicRepository.querySourceIdSync() == 15 &&
-            logicRepository.queryHasFocusByIdSync(15) == true
-        ) {
-            // This method runs on the controller's IO dispatcher. Complete the release before
-            // the coordinator sends a new source command; an async release could arrive late.
-            logicRepository.releaseSourceIdSync(15)
+        if (logicRepository.querySourceIdSync() == 15) {
+            // This method is called only after this controller established local ownership.
+            // Do not require focus to remain true: it must also clean up when focus was lost
+            // immediately before shutdown. The source-ID read-back protects a newer selection.
+            if (!logicRepository.releaseSourceIdSync(15)) {
+                Log.w("QuickCockpitUsbPlayback", "Could not synchronously release our source-15 ownership")
+            }
         }
     }
 

@@ -273,6 +273,40 @@ class UsbMediaRepository(
         refreshMountAndLibrary()
     }
 
+    /**
+     * Wait until both the OEM USB Binder and a readable mounted USB root are ready.
+     * The local library scans independently of the factory AIDL, so rows can appear before
+     * onServiceConnected() has supplied the factory Binder.
+     */
+    suspend fun awaitLocalPlaybackReady(timeoutMs: Long = 4_000L): Boolean {
+        val startedAtNanos = System.nanoTime()
+        val timeoutNanos = java.util.concurrent.TimeUnit.MILLISECONDS.toNanos(timeoutMs.coerceAtLeast(0L))
+        var nextRefreshAtNanos = 0L
+        while (System.nanoTime() - startedAtNanos < timeoutNanos) {
+            val snapshot = _state.value
+            val service = binder?.takeIf { it.isBinderAlive }
+            val hasMountedRoot = snapshot.mountPaths.any { path ->
+                val root = File(path)
+                root.isDirectory && root.canRead()
+            }
+            if (snapshot.serviceBound && service != null && hasMountedRoot) return true
+            val nowNanos = System.nanoTime()
+            if (!hasMountedRoot && nowNanos >= nextRefreshAtNanos) {
+                refreshMountAndLibrary()
+                nextRefreshAtNanos = nowNanos + 500_000_000L
+            }
+            delay(100L)
+        }
+        val snapshot = _state.value
+        val serviceAlive = binder?.isBinderAlive == true
+        diagnostics.log(
+            "UsbMediaRepository",
+            "WARN",
+            "Local USB readiness timed out: serviceBound=${snapshot.serviceBound}, binderAlive=$serviceAlive, mountCount=${snapshot.mountPaths.size}"
+        )
+        return false
+    }
+
     fun stop() {
         scope.launch(ioDispatcher) { stopAndAwait() }
     }
@@ -801,8 +835,18 @@ class UsbMediaRepository(
         markUserExplicitlyPausedOnSuccess: Boolean = false,
         shouldContinue: () -> Boolean = { true }
     ): Boolean = commandMutex.withLock {
-        val service = binder?.takeIf { it.isBinderAlive } ?: return@withLock false
-        if (!shouldContinue() || !transactSimpleSync(service, TX_PAUSE)) return@withLock false
+        val service = binder?.takeIf { it.isBinderAlive } ?: run {
+            diagnostics.log("UsbMediaRepository", "WARN", "Local USB handoff aborted: OEM USB Binder is unavailable")
+            return@withLock false
+        }
+        if (!shouldContinue()) {
+            diagnostics.log("UsbMediaRepository", "WARN", "Local USB handoff aborted: request was superseded before OEM PAUSE")
+            return@withLock false
+        }
+        if (!transactSimpleSync(service, TX_PAUSE)) {
+            diagnostics.log("UsbMediaRepository", "WARN", "Local USB handoff aborted: OEM PAUSE transaction was rejected")
+            return@withLock false
+        }
         // This loop suspends between fresh Binder observations. Measure elapsed time with
         // a monotonic clock so wall-clock/NTP adjustments cannot shorten the factory-stop window.
         val startedAtNanos = System.nanoTime()
@@ -815,12 +859,18 @@ class UsbMediaRepository(
         var stoppedSinceNanos: Long? = null
         while (System.nanoTime() - startedAtNanos < timeoutNanos) {
             if (!shouldContinue() || binder !== service || !service.isBinderAlive) return@withLock false
-            val playing = transactBoolean(service, TX_IS_PLAYING) ?: return@withLock false
+            val playing = transactBoolean(service, TX_IS_PLAYING) ?: run {
+                diagnostics.log("UsbMediaRepository", "WARN", "Local USB handoff aborted: OEM isPlaying read-back is unavailable")
+                return@withLock false
+            }
             val nowNanos = System.nanoTime()
             if (playing) {
                 stoppedSinceNanos = null
                 if (reissuePauseOnRestart && nowNanos - lastPauseAtNanos >= 300_000_000L) {
-                    if (!transactSimpleSync(service, TX_PAUSE)) return@withLock false
+                    if (!transactSimpleSync(service, TX_PAUSE)) {
+                        diagnostics.log("UsbMediaRepository", "WARN", "Local USB handoff aborted: OEM player restarted and repeated PAUSE was rejected")
+                        return@withLock false
+                    }
                     lastPauseAtNanos = nowNanos
                 }
             } else {
@@ -846,6 +896,7 @@ class UsbMediaRepository(
             }
             delay(100L)
         }
+        diagnostics.log("UsbMediaRepository", "WARN", "Local USB handoff timed out: OEM player did not remain stopped for the required stability window")
         false
     }
 

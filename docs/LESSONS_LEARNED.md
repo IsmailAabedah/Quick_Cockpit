@@ -1127,3 +1127,10 @@ Compose text-field values and the `EditableText` semantics property expose the l
 - Never mutate the application-wide Logic source in a UI test unless the test owns and restores that state. Static Settings-page tests must not change media source as an unrelated precondition.
 - For source-presentation tests, install the fake Binder on the main thread, move to a neutral Logic source that differs from the current value, wait until `MediaState.rawLogicSourceId` and the third-source snapshot confirm that edge, then move to Bluetooth source 3 and wait for `MediaState.activeSource`. This tests the real StateFlow/Coordinator/ViewModel pipeline without a hardware A2DP operation.
 - Each intermediate source transition must be observed before issuing the next one. Sending neutral and target values back-to-back can be conflated by StateFlow and does not prove that the consumer saw the neutral edge.
+
+
+## 2026-12-28 — Bound Compose tests around active MediaCard animation
+
+- A full-screen Dashboard can keep an intentional infinite MediaCard cover transition composed while the current route/settings are being tested. Calling `ComposeTestRule.waitForIdle()` from such a test can wait forever; a larger Gradle timeout only hides the non-terminating synchronization.
+- In tests that keep the real MainActivity Dashboard composed, freeze `mainClock.autoAdvance` before the first idle wait, advance finite animation windows explicitly, and briefly drain the Android main looper. Inside `waitUntil`, advance a Compose frame before reading StateFlow/semantics state.
+- Give the affected integration test a finite JUnit timeout as a final diagnostic guard, but keep the actual state and node assertions as the success condition.

@@ -1067,3 +1067,12 @@ Compose text-field values and the `EditableText` semantics property expose the l
 - Route all Bluetooth music actions, including mute and route tests, through `MediaSourceCoordinator`; no UI or Logic media callback may trigger A2DP outside the shared gate.
 - Teardown order is local MediaPlayer stop, source/focus release, OEM listener unregister, then service unbind.
 - Integration tests crossing BT/Radio boundaries model the OEM Logic callback and RadioInfo readback and await completion; fixed 120ms sleeps are invalid for a 3-second A2DP handshake.
+
+## 2026-12-28 — Keep the media coordinator API and awaited operations complete
+
+- CockpitViewModel consumes the public MediaSourceCoordinator API. Compare all app.mediaCoordinator call sites against public methods after each coordinator rewrite; keep small USB navigation-folder/session delegates and a coordinator-level regression test.
+- Factory track selection must return whether the requested item and playback state were actually confirmed. Re-check source-intent and USB browser-session generations during long NEXT/PREV traversals.
+- A factory PAUSE used for source handoff is not an explicit user Pause. Preserve the prior explicit-pause flag and resume timestamps; only the USB insertion autoplay guard commits explicit pause, and only after stable fresh stopped readback.
+- Bluetooth serial commands require a fresh live Logic source-3 read after A2DP acquisition. Never substitute a cached snapshot for a failed final live read. Once a serial write is queued under the shared source gate, wait for completion before releasing that gate, even if the initiating coroutine is cancelled.
+- Activity-resume recovery is delayed source work. Carry its intent generation through both recovery passes so a newer explicit source request invalidates stale auto-resume.
+- MediaPlayer teardown is resource cleanup, not best-effort UI work. Complete release and file-descriptor closure in a non-cancellable player-thread section before releasing source ownership and focus.

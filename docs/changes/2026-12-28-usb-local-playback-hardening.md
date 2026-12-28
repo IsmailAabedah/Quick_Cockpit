@@ -40,3 +40,11 @@ The #1383 run exposed that a Bluetooth source marked as playing could block swit
 The full review found and addressed additional lifecycle and concurrency gaps beyond the original CI failure: synchronous ownership-aware rollback for failed source-15 reservation; stable factory USB pause/play readback that preserves explicit user intent; stable MCU Radio PLAYSTATE readback; strict known-stopped Bluetooth observation for local source-15 acquisition; intent generations for slow USB scans; coordinator routing for every Bluetooth music control; and ordered local-player/service shutdown.
 
 The A2DP and Radio integration fixtures model the OEM Logic source callback and RadioInfo readback and await the completed transition rather than sleeping for an assumed 120 ms. These automated fixtures validate protocol contracts, not physical proprietary head-unit behavior.
+
+## Follow-up review — integration and lifecycle corrections
+
+A review of the exact PR head found that two USB navigation delegates had been removed from MediaSourceCoordinator while CockpitViewModel still called them. Restored both delegates and added a coordinator-level regression assertion.
+
+The follow-up also makes factory track selection report confirmed success, aborts obsolete traversal when its USB navigation session or source intent changes, separates transition PAUSE from the explicit insertion-autoplay override, requires live Logic source-3 confirmation before Bluetooth music writes, holds the source handoff until an already-queued serial write completes, invalidates stale resume recovery, and makes MediaPlayer/file cleanup non-cancellable.
+
+No CAN decoding, MCU mappings, GOC serial allowlist/wire format, or /dev/goc_serial write protocol was changed.

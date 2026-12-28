@@ -189,6 +189,15 @@ class CockpitTwelveFixesTest {
         val coordinator = MediaSourceCoordinator(logic, mcu, sys, usb, bt, radio, scope, ctx)
 
         coordinator.start()
+
+        // Keep the public coordinator API consumed by CockpitViewModel covered by this test.
+        coordinator.setUsbNavigationFolder("/storage/udisk2/Music")
+        val navigationPathField = UsbMediaRepository::class.java
+            .getDeclaredField("navigationFolderPath").apply { isAccessible = true }
+        assertEquals("/storage/udisk2/Music", navigationPathField.get(usb))
+        coordinator.clearUsbNavigationSession()
+        assertEquals(null, navigationPathField.get(usb))
+
         val fakeUsbBinder = object : android.os.Binder() {
             private var playing = false
             override fun onTransact(

@@ -32,6 +32,7 @@ import com.example.vehicle.SystemStateRepository
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -757,8 +758,10 @@ class BluetoothRepository(
      * in the same source session; media-button commands retain the existing one-shot guard.
      */
     private suspend fun ensureBtSourceWithHandshake(
-        retryFailedAttempt: Boolean = false
+        retryFailedAttempt: Boolean = false,
+        shouldContinue: () -> Boolean = { true }
     ): Int? = withContext(ioDispatcher) {
+        if (!shouldContinue()) return@withContext null
         val current = logicRepository.querySourceIdSync() ?: return@withContext null
         when (val decision = a2dpAcquireGate.begin(current, retryFailedAttempt)) {
             BluetoothA2dpAcquireGate.Decision.AlreadyAcquired -> {
@@ -782,12 +785,15 @@ class BluetoothRepository(
                     try {
                         requestA2dpAcquire()
                         diagnostics.log("BluetoothRepository", "INFO", "Sent one-shot net.easyconn.a2dp.acquire (prevSource=$current)")
+                    } catch (cancelled: CancellationException) {
+                        throw cancelled
                     } catch (t: Throwable) {
                         diagnostics.log("BluetoothRepository", "WARN", "Failed sending net.easyconn.a2dp.acquire: ${t.message}")
                     }
 
                     repeat(HANDSHAKE_MAX_POLLS) { step ->
                         delay(HANDSHAKE_POLL_INTERVAL_MS)
+                        if (!shouldContinue()) return@withContext null
                         val polled = logicRepository.querySourceIdSync() ?: return@withContext null
                         if (polled == 3) {
                             confirmed = true
@@ -796,7 +802,9 @@ class BluetoothRepository(
                         }
                     }
 
-                    val finalSrc = logicRepository.querySourceIdSync() ?: logicRepository.state.value.sourceId
+                    if (!shouldContinue()) return@withContext null
+                    // Never use a cached StateFlow value as a substitute for a failed live read.
+                    val finalSrc = logicRepository.querySourceIdSync() ?: return@withContext null
                     confirmed = finalSrc == 3
                     if (confirmed) {
                         diagnostics.log("BluetoothRepository", "INFO", "Logic source became 3 at the end of the A2DP handshake")
@@ -815,8 +823,12 @@ class BluetoothRepository(
     fun acquireA2dpSource(retryFailedAttempt: Boolean = false) {
         scope.launch(ioDispatcher) { commandMutex.withLock { ensureBtSourceWithHandshake(retryFailedAttempt) } }
     }
-    suspend fun acquireA2dpSourceAndAwait(retryFailedAttempt: Boolean = false): Int? =
-        commandMutex.withLock { ensureBtSourceWithHandshake(retryFailedAttempt) }
+    suspend fun acquireA2dpSourceAndAwait(
+        retryFailedAttempt: Boolean = false,
+        shouldContinue: () -> Boolean = { true }
+    ): Int? = commandMutex.withLock {
+        ensureBtSourceWithHandshake(retryFailedAttempt, shouldContinue)
+    }
 
     private fun findActiveBtController(): MediaController? {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.LOLLIPOP) return null
@@ -1016,8 +1028,10 @@ class BluetoothRepository(
 
         scope.launch(ioDispatcher) {
             try {
-                commandMutex.withLock {
-                    ensureBtSourceWithHandshake()
+                val acquiredSource = commandMutex.withLock { ensureBtSourceWithHandshake() }
+                if (acquiredSource != 3 || logicRepository.querySourceIdSync() != 3) {
+                    diagnostics.log("BluetoothRepository", "WARN", "Bluetooth music command skipped: Logic source 3 was not confirmed")
+                    return@launch
                 }
                 enqueueReservedSerialCommand(command.wireCommand) {
                     applyAssumedCommandState(command)
@@ -1027,6 +1041,8 @@ class BluetoothRepository(
                         "Bluetooth music serial command sent: ${command.name}"
                     )
                 }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
             } catch (t: Throwable) {
                 disableDirectSerialControls("Bluetooth music command queue failed")
                 diagnostics.log("BluetoothRepository", "WARN", "Bluetooth music command queue failed: ${t.message}")
@@ -1036,14 +1052,19 @@ class BluetoothRepository(
     }
 
     /** Wait for A2DP acquisition and the allow-listed serial write to finish. */
-    suspend fun sendMusicCommandAndAwait(command: BluetoothMusicCommand): Boolean {
+    suspend fun sendMusicCommandAndAwait(
+        command: BluetoothMusicCommand,
+        shouldContinue: () -> Boolean = { true }
+    ): Boolean {
         val current = _state.value
         if (!current.btControlProbeComplete || !current.btControlAvailable) return false
         if (!PhoneNumberPolicy.isAllowedWireCommand(command.wireCommand)) return false
-        if (!reserveSerialButton("MUSIC_" + command.button.name)) return false
+        if (!shouldContinue() || !reserveSerialButton("MUSIC_" + command.button.name)) return false
         return try {
-            val acquiredSource = commandMutex.withLock { ensureBtSourceWithHandshake() }
-            if (acquiredSource != 3) return false
+            val acquiredSource = commandMutex.withLock {
+                ensureBtSourceWithHandshake(shouldContinue = shouldContinue)
+            }
+            if (acquiredSource != 3 || !shouldContinue() || logicRepository.querySourceIdSync() != 3) return false
             val completion = CompletableDeferred<Boolean>()
             val queued = enqueueReservedSerialCommand(
                 command.wireCommand,
@@ -1054,7 +1075,8 @@ class BluetoothRepository(
                 onResult = { sent -> completion.complete(sent) }
             )
             if (!queued) return false
-            completion.await()
+            // Keep the source gate until the serial worker reports completion, even on cancellation.
+            withContext(NonCancellable) { completion.await() }
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (failure: Throwable) {

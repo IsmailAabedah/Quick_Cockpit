@@ -19,6 +19,7 @@ import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.android.asCoroutineDispatcher
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -281,7 +282,10 @@ class UsbLocalPlaybackController(
                     abortLocalHandoff("factory_player_not_safely_paused", releaseLogicSource = true)
                     return@withLock
                 }
-            } else if (!factoryUsbRepository.pauseAndConfirmForLocalPlayback()) {
+            } else if (!factoryUsbRepository.pauseAndConfirmForLocalPlayback(
+                    shouldContinue = shouldContinue
+                )
+            ) {
                 publishError("factory_player_not_safely_paused")
                 return@withLock
             }
@@ -818,7 +822,9 @@ class UsbLocalPlaybackController(
     private suspend fun closeFileInput() {
         val input = fileInput
         fileInput = null
-        runCatching { withContext(playerDispatcher) { input?.close() } }
+        withContext(NonCancellable + playerDispatcher) {
+            runCatching { input?.close() }
+        }
     }
 
     private suspend fun stopPlayerLocked(
@@ -830,19 +836,18 @@ class UsbLocalPlaybackController(
         ownershipMonitor = null
         val old = player
         player = null
-        runCatching {
-            withContext(playerDispatcher) {
-                if (old != null) {
-                    runCatching { old.setOnPreparedListener(null) }
-                    runCatching { old.setOnCompletionListener(null) }
-                    runCatching { old.setOnErrorListener(null) }
-                    runCatching { if (old.isPlaying) old.stop() }
-                    runCatching { old.reset() }
-                    runCatching { old.release() }
-                }
-                fileInput?.close()
-                fileInput = null
+        withContext(NonCancellable + playerDispatcher) {
+            if (old != null) {
+                runCatching { old.setOnPreparedListener(null) }
+                runCatching { old.setOnCompletionListener(null) }
+                runCatching { old.setOnErrorListener(null) }
+                runCatching { if (old.isPlaying) old.stop() }
+                runCatching { old.reset() }
+                runCatching { old.release() }
             }
+            val input = fileInput
+            fileInput = null
+            runCatching { input?.close() }
         }
         desiredPlayback = false
         playerPrepared = false

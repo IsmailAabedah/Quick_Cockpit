@@ -1107,8 +1107,10 @@ class VehicleLogicAndMcuTest {
         // The single-drive queue and target metadata are valid, but the factory mode is private
         // and may be RANDOM. Reject before SET_SOURCE or speculative NEXT/PREV commands.
         txLog.clear()
-        coordinator.selectUsbTrack(tracks[4])
-        kotlinx.coroutines.delay(350L)
+        assertFalse(
+            "Unknown factory play mode must reject an unverified track traversal",
+            withTimeout(3_000L) { coordinator.selectUsbTrackAndAwait(tracks[4]) }
+        )
         assertEquals(0, currentIndex)
         assertEquals("Track Zero", usb.state.value.title)
         assertFalse(txLog.contains(UsbMediaRepository.TX_SET_MUSIC_SOURCE))
@@ -1129,10 +1131,11 @@ class VehicleLogicAndMcuTest {
         assertTrue(txLog.contains(UsbMediaRepository.TX_PLAY))
 
         // Explicit user pause MUST NOT be overridden on resume
-        usb.pause()
-        withTimeout(2_000L) {
-            while (playing) delay(10L)
-        }
+        assertTrue(
+            "The factory service must confirm an explicit user Pause before it is recorded",
+            usb.pauseByUserAndAwait()
+        )
+        assertFalse("The confirmed factory Pause must stop playback", playing)
         assertTrue("An explicit Pause must remain recorded as user intent", usb.userExplicitlyPaused)
 
         // A stale Binder snapshot may still report the pre-pause state. It must not clear

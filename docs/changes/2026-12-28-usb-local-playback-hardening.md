@@ -66,3 +66,14 @@ This change narrows and bounds the test harness; it does not weaken production s
 
 
 The Compose follow-up also preserves the asynchronous settings persistence boundary: the presentation test waits for `showWeatherCard` to become true in the ViewModel StateFlow before asserting the top-bar treatment, rather than assuming a Compose frame implies DataStore completion.
+
+
+## CI root-cause follow-up — run #1390 failures — 2026-12-28
+
+The failed run completed 669 unit tests and exposed four test failures. The follow-up review traced them to three concrete harness issues and corrected them without relaxing production handoff safety:
+
+- Factory playback confirmation measured stability and timeout using Android `SystemClock.elapsedRealtime()` while suspending with coroutine `delay()`. Under Robolectric those clocks can progress independently. The polling loop now uses `System.nanoTime()`, keeping stable-state confirmation monotonic and bounded on both device and JVM.
+- A vehicle integration test launched factory USB track selection asynchronously, slept for 350 ms, then attempted PAUSE. It now awaits the coordinator-level selection result, and uses `pauseByUserAndAwait()` to assert an authoritative stopped state rather than assuming an async command has completed.
+- The MediaCard and MediaHub Compose tests now seed the acquired Bluetooth source through the coordinator with A2DP acquisition disabled. These are presentation tests and must not depend on the OEM broadcast. The MediaCard test also restores its previous settings and Logic Binder/source in `finally`.
+
+The four failures were: the two Compose BT presentation tests, the Radio→USB→BT source-transition test blocked in the factory PLAY confirmation loop, and the vehicle test racing a fire-and-forget USB selection against PAUSE. The Bluetooth-to-local-USB gate still requires a fresh authoritative stopped observation; no stale snapshot, assumed serial command, focus shortcut, CAN mapping, or factory protocol was relaxed.

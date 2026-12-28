@@ -1097,3 +1097,11 @@ Compose text-field values and the `EditableText` semantics property expose the l
 - Keep the Compose clock frozen while the dashboard's infinite media-cover animation is composed; wait for the finite source transition independently from the UI's other assertions.
 
 - A Compose integration test that calls `CockpitViewModel.updateSettings()` must wait for the relevant `settings` StateFlow value as well as the unrelated UI/source state before asserting the saved preference. Compose idleness alone does not await a ViewModel coroutine running on IO/DataStore.
+
+
+## 2026-12-28 — Keep factory USB confirmation and its tests on one monotonic timeline
+
+- A coroutine loop paced by `delay()` must measure elapsed time with a monotonic JVM clock such as `System.nanoTime()`; Robolectric's shadow `SystemClock.elapsedRealtime()` does not necessarily advance with DefaultExecutor delays. Do not hide this mismatch by extending the timeout or weakening stable-state confirmation.
+- Integration tests must await source-gated operations before issuing another command. Never combine a fire-and-forget USB track selection with a fixed sleep and then issue PAUSE; expose/use the coordinator's suspend-and-await path so the source gate and Binder command mutex are known to be released.
+- Compose tests for an already-acquired Bluetooth presentation must seed Logic source 3 and use `selectSourceAndAwait(BLUETOOTH_MUSIC, triggerBtAcquire = false)`; do not ask Robolectric to reproduce the factory A2DP broadcast. Restore the previous settings and Logic Binder/source in `finally`.
+- Test explicit Pause through `pauseByUserAndAwait()` when the assertion depends on confirmed factory stopped readback. A fire-and-forget `pause()` is intentionally asynchronous and must not be treated as a completion signal.

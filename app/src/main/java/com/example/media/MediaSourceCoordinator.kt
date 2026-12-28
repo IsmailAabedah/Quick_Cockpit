@@ -371,12 +371,20 @@ class MediaSourceCoordinator(
     }
     fun selectUsbTrack(track: UsbTrackItem) {
         val intent = sourceIntentCounter.beginIntent()
-        scope.launch(ioDispatcher) {
-            sourceTransitionGate.withLock {
-                if (sourceIntentCounter.isCurrent(intent)) selectFactoryUsbTrackNow(track, intent)
-            }
-        }
+        scope.launch(ioDispatcher) { selectUsbTrackWithIntent(track, intent) }
     }
+
+    internal suspend fun selectUsbTrackAndAwait(track: UsbTrackItem): Boolean {
+        val intent = sourceIntentCounter.beginIntent()
+        return selectUsbTrackWithIntent(track, intent)
+    }
+
+    private suspend fun selectUsbTrackWithIntent(track: UsbTrackItem, intent: Long): Boolean =
+        sourceTransitionGate.withLock {
+            if (!sourceIntentCounter.isCurrent(intent)) false
+            else selectFactoryUsbTrackNow(track, intent)
+        }
+
     /** Caller already holds sourceTransitionGate. */
     private suspend fun selectFactoryUsbTrackNow(track: UsbTrackItem, intent: Long? = null): Boolean {
         val shouldContinue = { intent == null || sourceIntentCounter.isCurrent(intent) }

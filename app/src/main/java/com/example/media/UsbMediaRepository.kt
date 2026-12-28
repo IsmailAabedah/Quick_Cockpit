@@ -13,7 +13,6 @@ import android.os.Binder
 import android.os.Build
 import android.os.IBinder
 import android.os.Parcel
-import android.os.SystemClock
 import android.os.Environment
 import android.os.storage.StorageManager
 import androidx.core.content.ContextCompat
@@ -873,23 +872,28 @@ class UsbMediaRepository(
         reissueIntervalMs: Long = 300L,
         shouldContinue: () -> Boolean = { true }
     ): Boolean {
-        val startedAt = SystemClock.elapsedRealtime()
-        val deadline = startedAt + timeoutMs
-        var stableSince = 0L
-        var lastReissueAt = startedAt
-        while (SystemClock.elapsedRealtime() < deadline) {
+        // This loop advances with kotlinx.coroutines.delay(), so its clock must advance
+        // independently of Android's/Robolectric's shadow SystemClock.
+        val startedAtNanos = System.nanoTime()
+        val timeoutNanos = timeoutMs * 1_000_000L
+        val stableForNanos = stableForMs * 1_000_000L
+        val reissueIntervalNanos = reissueIntervalMs * 1_000_000L
+        var stableSinceNanos: Long? = null
+        var lastReissueAtNanos = startedAtNanos
+
+        while (System.nanoTime() - startedAtNanos < timeoutNanos) {
             if (!shouldContinue() || binder !== service || !service.isBinderAlive) return false
             val observed = transactBoolean(service, TX_IS_PLAYING) ?: return false
-            val now = SystemClock.elapsedRealtime()
+            val nowNanos = System.nanoTime()
             queryCurrentSnapshotLocked(service)
             if (observed == wantPlaying) {
-                if (stableSince == 0L) stableSince = now
-                if (now - stableSince >= stableForMs) return true
+                val stableSince = stableSinceNanos ?: nowNanos.also { stableSinceNanos = it }
+                if (nowNanos - stableSince >= stableForNanos) return true
             } else {
-                stableSince = 0L
-                if (reissueCommand != null && now - lastReissueAt >= reissueIntervalMs) {
+                stableSinceNanos = null
+                if (reissueCommand != null && nowNanos - lastReissueAtNanos >= reissueIntervalNanos) {
                     if (!transactSimpleSync(service, reissueCommand)) return false
-                    lastReissueAt = now
+                    lastReissueAtNanos = nowNanos
                 }
             }
             delay(100L)

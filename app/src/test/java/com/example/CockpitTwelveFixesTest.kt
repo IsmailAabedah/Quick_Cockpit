@@ -369,41 +369,73 @@ class CockpitTwelveFixesTest {
     fun mediaCardNeverClipsAndKeepsLtrTransportOrderAcrossAllSixLayoutsInRtl() {
         pauseComposeClockForContinuousAnimations()
         val vm = ViewModelProvider(composeTestRule.activity)[CockpitViewModel::class.java]
+        val app = composeTestRule.activity.application as QuickCockpitApplication
+        val logic = app.logicRepository
+        val binderField = logic.javaClass.getDeclaredField("logicBinder").apply { isAccessible = true }
+        val previousBinder = binderField.get(logic)
+        val previousSource = logic.state.value.sourceId
+        val previousSettings = vm.settings.value
+        installFakeLogicSourceBinder(logic)
+        logic.handleEvent("onSourceChanged", "3", previousSource.toString())
 
-        composeTestRule.runOnUiThread {
-            vm.updateSettings { it.copy(language = AppLanguage.AR, showMediaCard = true) }
-            vm.selectMediaSource(MediaSourceType.BLUETOOTH_MUSIC)
-        }
-        composeTestRule.waitUntil(timeoutMillis = 5_000L) {
-            advanceComposeFrameAndIdleMainLooper()
-            vm.mediaState.value.activeSource == MediaSourceType.BLUETOOTH_MUSIC &&
-                composeTestRule.onAllNodesWithTag("media_card").fetchSemanticsNodes().isNotEmpty()
-        }
+        try {
+            composeTestRule.runOnUiThread {
+                vm.updateSettings { it.copy(language = AppLanguage.AR, showMediaCard = true) }
+            }
+            val selected = runBlocking {
+                withTimeout(3_000L) {
+                    app.mediaCoordinator.selectSourceAndAwait(
+                        MediaSourceType.BLUETOOTH_MUSIC,
+                        triggerBtAcquire = false
+                    )
+                }
+            }
+            assertTrue("The UI fixture must seed an already-acquired Bluetooth source", selected)
 
-        DashboardLayoutType.entries.forEach { layout ->
-            composeTestRule.runOnUiThread { vm.applyDashboardLayout(layout) }
             composeTestRule.waitUntil(timeoutMillis = 5_000L) {
                 advanceComposeFrameAndIdleMainLooper()
-                vm.settings.value.layout == layout &&
+                vm.settings.value.language == AppLanguage.AR &&
+                    vm.settings.value.showMediaCard &&
+                    vm.mediaState.value.rawLogicSourceId == 3 &&
+                    vm.mediaState.value.activeSource == MediaSourceType.BLUETOOTH_MUSIC &&
                     composeTestRule.onAllNodesWithTag("media_card").fetchSemanticsNodes().isNotEmpty()
             }
-            advanceComposeAnimationsAndWait()
 
-            assertTrue(
-                "Bluetooth home card must not show a redundant Stop button on $layout",
-                composeTestRule.onAllNodesWithTag("media_stop_button").fetchSemanticsNodes().isEmpty()
-            )
-            val cardBounds = composeTestRule.onNodeWithTag("media_card").assertIsDisplayed().getBoundsInRoot()
-            val prevBounds = composeTestRule.onNodeWithTag("media_prev_button").assertIsDisplayed().getBoundsInRoot()
-            val playBounds = composeTestRule.onNodeWithTag("media_play_pause_button").assertIsDisplayed().getBoundsInRoot()
-            val nextBounds = composeTestRule.onNodeWithTag("media_next_button").assertIsDisplayed().getBoundsInRoot()
+            DashboardLayoutType.entries.forEach { layout ->
+                composeTestRule.runOnUiThread { vm.applyDashboardLayout(layout) }
+                composeTestRule.waitUntil(timeoutMillis = 5_000L) {
+                    advanceComposeFrameAndIdleMainLooper()
+                    vm.settings.value.layout == layout &&
+                        composeTestRule.onAllNodesWithTag("media_card").fetchSemanticsNodes().isNotEmpty()
+                }
+                advanceComposeAnimationsAndWait()
 
-            // Strictly LTR physical order: |< left of Play, Play left of >| even in Arabic RTL
-            assertTrue("Prev button should be left of Next on $layout", prevBounds.left < nextBounds.left)
-            assertTrue("Prev button should be left of Play on $layout", prevBounds.left < playBounds.left)
-            // Zero top/bottom clipping inside MediaCard
-            assertTrue("Play button top clipped on $layout", playBounds.top >= cardBounds.top)
-            assertTrue("Play button bottom clipped on $layout", playBounds.bottom <= cardBounds.bottom + 1.dp)
+                assertTrue(
+                    "Bluetooth home card must not show a redundant Stop button on $layout",
+                    composeTestRule.onAllNodesWithTag("media_stop_button").fetchSemanticsNodes().isEmpty()
+                )
+                val cardBounds = composeTestRule.onNodeWithTag("media_card").assertIsDisplayed().getBoundsInRoot()
+                val prevBounds = composeTestRule.onNodeWithTag("media_prev_button").assertIsDisplayed().getBoundsInRoot()
+                val playBounds = composeTestRule.onNodeWithTag("media_play_pause_button").assertIsDisplayed().getBoundsInRoot()
+                val nextBounds = composeTestRule.onNodeWithTag("media_next_button").assertIsDisplayed().getBoundsInRoot()
+
+                // Strictly LTR physical order: |< left of Play, Play left of >| even in Arabic RTL
+                assertTrue("Prev button should be left of Next on $layout", prevBounds.left < nextBounds.left)
+                assertTrue("Prev button should be left of Play on $layout", prevBounds.left < playBounds.left)
+                // Zero top/bottom clipping inside MediaCard
+                assertTrue("Play button top clipped on $layout", playBounds.top >= cardBounds.top)
+                assertTrue("Play button bottom clipped on $layout", playBounds.bottom <= cardBounds.bottom + 1.dp)
+            }
+        } finally {
+            val restoreSettingsJob = composeTestRule.runOnUiThread {
+                vm.updateSettings { previousSettings }
+            }
+            composeTestRule.waitUntil(timeoutMillis = 5_000L) {
+                advanceComposeFrameAndIdleMainLooper()
+                restoreSettingsJob.isCompleted && vm.settings.value == previousSettings
+            }
+            logic.handleEvent("onSourceChanged", previousSource.toString(), "3")
+            binderField.set(logic, previousBinder)
         }
     }
 
@@ -424,6 +456,16 @@ class CockpitTwelveFixesTest {
         logic.handleEvent("onSourceChanged", "3", previousSource.toString())
 
         try {
+            val selected = runBlocking {
+                withTimeout(3_000L) {
+                    app.mediaCoordinator.selectSourceAndAwait(
+                        MediaSourceType.BLUETOOTH_MUSIC,
+                        triggerBtAcquire = false
+                    )
+                }
+            }
+            assertTrue("The MediaHub presentation fixture must use an already-acquired Bluetooth source", selected)
+
             // 1. Measure TopStatusStrip baseline height
             val baseTopBarRect = composeTestRule.onNodeWithTag("top_status_strip").getBoundsInRoot()
             val baseTopBarHeight = baseTopBarRect.bottom - baseTopBarRect.top

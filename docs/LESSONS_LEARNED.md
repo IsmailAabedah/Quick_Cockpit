@@ -1,5 +1,16 @@
 # Lessons Learned
 
+
+## 2026-12-30 — Preserve explicit Media Hub tab intent during source handoff
+
+- The Media Hub's active-source-following Compose effect must not overwrite a tab the user has just selected. During a legitimate handoff, `MediaState.activeSource` may continue to report the previous route while the new route is still acquiring Logic focus and audio ownership; blindly following it causes a visible tab bounce even when the source coordinator is behaving correctly.
+- Keep the requested tab pending until both the raw Logic source read-back and the resolved media owner confirm the destination. Require source 15 plus `usbLocalPlaybackActive` for local USB; Logic source 1 is only the temporary factory USB bridge and is not proof that the local player owns audio. When leaving local USB, do not release the selected destination tab until the local lease is no longer active and the resolved active source agrees.
+- After confirmation, clear the pending tab and resume automatic following of external source changes. A failed or superseded request should leave the requested page visible so its current status/error can be inspected instead of unexpectedly ejecting the user back to the previous tab.
+- Apply the same request-vs-observation policy to Radio, Bluetooth and AUX tab selection, not just USB. Video remains a view-only tab and does not trigger an audio-source request.
+- Regression tests cover Bluetooth → USB across the factory source-1 bridge, USB source-15 ownership confirmation, USB → Bluetooth while the local lease is being released, and ordinary Radio/AUX requests. This is UI reconciliation only: do not change serial commands, A2DP, factory Binder transactions, Logic ownership, source-transition locks, Android audio focus, CAN or media playback timing.
+- Automated policy tests and the final Build Android APK gate do not replace testing on the Android 7.1.2 head unit; confirm the actual visible tab remains on USB throughout the takeover and that audio still starts only after the existing ownership handshake succeeds.
+
+
 ## 2026-12-26 — Keep inline metadata dividers contrast-safe in both polarities
 
 - Do not reuse the subdued `outlineVariant` + horizontal `separatorAlpha` combination for compact vertical metadata dividers. In light themes, a pale outline variant multiplied by a low alpha can disappear on real automotive displays.

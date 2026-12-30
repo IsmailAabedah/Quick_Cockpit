@@ -246,9 +246,9 @@ class TripMaintenanceThemeIntegrationTest {
         dateNode.assertTextContains(
             com.example.ui.theme.NumeralFormatter.formatDate(
                 System.currentTimeMillis(),
-                settings.calendarType,
-                settings.language,
-                settings.numeralStyle
+                com.example.model.CalendarType.GREGORIAN,
+                AppLanguage.AR,
+                com.example.model.NumeralStyle.WESTERN
             )
         )
         composeTestRule.onAllNodesWithTag("fuel_entry_note").assertCountEquals(0)

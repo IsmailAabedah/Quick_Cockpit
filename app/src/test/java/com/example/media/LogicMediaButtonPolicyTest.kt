@@ -21,10 +21,19 @@ class LogicMediaButtonPolicyTest {
         assertEquals(LogicMediaButtonAction.PAUSE, resolveLogicMediaButtonAction(127))
     }
 
-    @Test fun rewindFastForwardStopAndUnknownCodesAreNotMisroutedAsTransport() {
+    @Test fun radioSpecificObservedCodesMapToStationNextAndPreviousOnlyForRadio() {
+        // The vehicle's Domain 2 capture records (113, 0) for NEXT and (114, 0) for PREVIOUS.
+        assertEquals(LogicMediaButtonAction.NEXT, resolveLogicMediaButtonAction(113, radioSourceActive = true))
+        assertEquals(LogicMediaButtonAction.PREVIOUS, resolveLogicMediaButtonAction(114, radioSourceActive = true))
+
+        // The same vendor values must not become track transport commands for USB/Bluetooth.
+        assertEquals(LogicMediaButtonAction.IGNORE, resolveLogicMediaButtonAction(113, radioSourceActive = false))
+        assertEquals(LogicMediaButtonAction.IGNORE, resolveLogicMediaButtonAction(114, radioSourceActive = false))
+
+        // Android FF/RW are not the radio's observed Logic callback values.
+        assertEquals(LogicMediaButtonAction.IGNORE, resolveLogicMediaButtonAction(89, radioSourceActive = true))
+        assertEquals(LogicMediaButtonAction.IGNORE, resolveLogicMediaButtonAction(90, radioSourceActive = true))
         assertEquals(LogicMediaButtonAction.IGNORE, resolveLogicMediaButtonAction(86))
-        assertEquals(LogicMediaButtonAction.IGNORE, resolveLogicMediaButtonAction(89))
-        assertEquals(LogicMediaButtonAction.IGNORE, resolveLogicMediaButtonAction(90))
         assertEquals(LogicMediaButtonAction.IGNORE, resolveLogicMediaButtonAction(999))
     }
 

@@ -126,6 +126,9 @@ class UsbLocalPlaybackPolicyTest {
         assertFalse(isUsbLocalTakeoverSourceStillExpected(0, 3))
         assertFalse(isUsbLocalTakeoverSourceStillExpected(3, 0))
         assertFalse(isUsbLocalTakeoverSourceStillExpected(4099, 1))
+        assertFalse(isUsbLocalTakeoverSourceStillExpected(3, 1))
+        assertTrue(isUsbLocalTakeoverSourceStillExpected(3, 1, allowConfirmedBluetoothUsbBridge = true))
+        assertTrue(isUsbLocalTakeoverSourceStillExpected(4099, 1, allowConfirmedBluetoothUsbBridge = true))
         assertFalse(isUsbLocalTakeoverSourceStillExpected(null, 1))
         assertFalse(isUsbLocalTakeoverSourceStillExpected(15, 15))
     }
@@ -188,6 +191,15 @@ class UsbLocalPlaybackPolicyTest {
         assertFalse(shouldReassertFactoryUsbPauseDuringLocalOwnershipWait(15, null, true, true))
         assertFalse(shouldReassertFactoryUsbPauseDuringLocalOwnershipWait(15, false, false, true))
         assertFalse(shouldReassertFactoryUsbPauseDuringLocalOwnershipWait(15, false, true, false))
+    }
+
+    @Test
+    fun resumePositionIsClampedToValidTrackBounds() {
+        assertEquals(42_000L, resolveUsbResumePosition(42_000L, 60_000L))
+        assertEquals(59_500L, resolveUsbResumePosition(70_000L, 60_000L))
+        assertEquals(0L, resolveUsbResumePosition(-50L, 60_000L))
+        assertEquals(2_000L, resolveUsbResumePosition(2_000L, 0L))
+        assertEquals(0L, resolveUsbResumePosition(5_000L, 300L))
     }
 
     @Test

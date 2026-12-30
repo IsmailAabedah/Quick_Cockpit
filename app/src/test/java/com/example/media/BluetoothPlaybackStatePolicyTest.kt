@@ -15,6 +15,36 @@ import org.robolectric.annotation.Config
 class BluetoothPlaybackStatePolicyTest {
 
     @Test
+    fun authoritativeStopArrivingBeforeSerialWriteCompletionStillQualifiesForPauseHandoff() {
+        val revisionBeforePause = 40L
+        val callbackDuringSerialCompletion = 41L
+        assertTrue(BluetoothPlaybackStatePolicy.isFreshAuthoritativeStoppedObservation(
+            source = BluetoothPlaybackStatePolicy.SignalSource.MEDIA_SESSION,
+            playbackStateKnown = true,
+            playbackStateAssumed = false,
+            isPlaying = false,
+            observationAgeMs = 50L,
+            observationRevision = callbackDuringSerialCompletion,
+            revisionBeforePause = revisionBeforePause
+        ))
+        assertFalse(BluetoothPlaybackStatePolicy.isFreshAuthoritativeStoppedObservation(
+            source = BluetoothPlaybackStatePolicy.SignalSource.MEDIA_SESSION,
+            playbackStateKnown = true,
+            playbackStateAssumed = false,
+            isPlaying = false,
+            observationAgeMs = 50L,
+            observationRevision = callbackDuringSerialCompletion,
+            revisionBeforePause = callbackDuringSerialCompletion
+        ))
+    }
+
+    @Test
+    fun bluetoothSourceSelectionUsesIdempotentPlayCommandRatherThanToggle() {
+        assertEquals("AT#MS", BluetoothMusicCommand.PLAY.wireCommand)
+        assertEquals("AT#MA", BluetoothMusicCommand.TOGGLE_PLAY_PAUSE.wireCommand)
+    }
+
+    @Test
     fun mediaSessionTransitionsDistinguishPlayingPausedAndStopped() {
         assertEquals(true, BluetoothPlaybackStatePolicy.mediaSessionPlaying(PlaybackState.STATE_PLAYING))
         assertEquals(true, BluetoothPlaybackStatePolicy.mediaSessionPlaying(PlaybackState.STATE_FAST_FORWARDING))

@@ -423,8 +423,10 @@ The four-theme design language is documented in [COCKPIT_DESIGN_SYSTEM.md](COCKP
 
 - UsbLocalLibraryRepository scans the canonical mounted USB roots independently of ZhongHong's audio ContentProvider. It handles multiple roots, recursive folders, duplicate filenames on different drives, symlink/path-boundary safety and cancellation when a mount changes. It uses the OEM provider only to enrich matching files with title/artist/album/UUID.
 - UsbLocalPlaybackController owns a separate Android MediaPlayer on a dedicated HandlerThread, an independent visible-folder queue, progress state and source-15 ownership checks. The controller remains application-scoped when the Media Hub page is left.
+- A confirmed source change suspends, rather than deletes, the local queue: capture the live position and play intent, release MediaPlayer/file descriptors and Android focus, and retain the selected track, queue, index and progress in the application-scoped state. Returning to USB revalidates the mounted file, reacquires source 15 and seeks a newly prepared player to the saved position. A first-time USB tab visit remains browse-only.
 - UsbPlaybackForegroundService keeps the launcher process in a media-playback foreground state for the app-owned player. It is private and does not bind to or control factory services.
 - MediaSourceCoordinator maps local track metadata and progress into MediaState only while the controller's verified ownership flag is true. Local owner callbacks receive Logic media buttons 85/79, 87/88, 126 and 127. Factory source-1 navigation is preserved when the local owner is false.
+- On a Bluetooth-to-local-USB handoff, first require a fresh authoritative post-PAUSE stop observation. If the OEM Bluetooth stack does not publish one, use the established Logic source 1 as a bridge only after source-ID read-back, source-1 focus confirmation and a stable factory USB stopped read-back; only then reserve source 15. Do not treat serial-write acceptance or assumed Bluetooth playback state as stop proof.
 - The local file index is exposed through MediaState.usbLocalTracks and rendered in the existing two-panel USB page. CockpitPageViewport geometry shrinks under the global vehicle-alert banner; the USB panels apply tighter spacing/artwork when the resulting height becomes ultra-compact.
 - The independent scan does not prove target USB mount paths, media formats, OEM pause behavior or exclusive Logic focus on every head-unit build. Physical head-unit verification remains a separate acceptance gate.
 
@@ -444,7 +446,8 @@ The four-theme design language is documented in [COCKPIT_DESIGN_SYSTEM.md](COCKP
 
 - `MediaSourceIntentCounter` invalidates stale USB scans when a newer source/playback action arrives.
 - All Bluetooth music actions (including mute and route tests) are coordinator-owned and serialized before A2DP/serial work.
-- Local USB source-15 acquisition fails closed when Bluetooth is the active Logic source and its playback state is unknown or a confirmed PAUSE cannot be completed.
+- Local USB source-15 acquisition first waits for an authoritative Bluetooth STOPPED observation after PAUSE. If that telemetry is missing, a tightly scoped fallback can bridge through Logic source 1 only after source-1 focus and factory USB stopped-state read-backs are both confirmed; source 15 is never taken on the basis of a serial acknowledgement or assumed state.
+- Selecting Bluetooth from the Media Hub sends the idempotent OEM PLAY command (AT#MS) after the A2DP source handshake when the verified serial-control capability is available; it must not use TOGGLE_PLAY_PAUSE for automatic page-entry playback.
 - Factory USB and Radio source transitions require fresh stable playback readback; transition pause does not overwrite explicit user-pause intent.
 - `MediaSourceCoordinator.stopAndAwait()` releases local MediaPlayer/source/focus before OEM USB listener unregistration and service unbind.
 

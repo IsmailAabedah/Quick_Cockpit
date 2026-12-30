@@ -1,0 +1,34 @@
+# USB and Bluetooth source handoff, autoplay and resume — 2026-12-30
+
+## Reported on-device behavior
+
+The local USB player started correctly from the Media Hub. After changing the source to Bluetooth and then choosing USB again, the local player rejected the takeover with the message that Bluetooth had not been confirmed stopped. Switching to Radio and then back to USB allowed the selected USB track to play. The user also requested automatic Bluetooth playback on opening the Bluetooth music source, and preservation of the USB track/queue/progress when changing source or page.
+
+## Root causes found
+
+1. BluetoothRepository.pauseAndAwaitAuthoritativeStopped() captured the playback-observation revision in the serial command's completion callback. The OEM MediaSession/vendor STOPPED callback can arrive between the PAUSE write and that completion callback. In that race, the baseline advanced past the valid callback, so the coordinator waited for another callback and timed out.
+2. When an authoritative stop observation was genuinely unavailable, the coordinator failed closed immediately. The Radio detour worked because it selected another confirmed Logic source before the later USB attempt. A verified factory-USB source-1 bridge can perform that route transfer directly without treating an assumed Bluetooth state as proof.
+3. A successful source-15 release called stopPlayerLocked(clearState = true), deleting the current track, queue and progress. This was source-handoff teardown, not page disposal; the application-scoped controller itself remained alive.
+4. Bluetooth source acquisition only selected A2DP/Logic source 3; it did not send a PLAY command, so opening the Bluetooth music tab could leave a connected player paused.
+
+## Changes
+
+- Capture the Bluetooth playback revision before dispatching PAUSE. A fresh authoritative STOPPED event received during serial-write completion remains eligible; old/stale observations still do not satisfy the gate.
+- When strict Bluetooth stop confirmation times out, move Logic to existing factory USB source 1, require a source-1 read-back and confirmed source-1 focus, then require a stable factory USB isPlaying == false Binder observation. Only after those independent checks can the local controller continue to source 15. If any check fails, the local player does not start.
+- On confirmed source handoff, save the exact current MediaPlayer position and previous play intent. Release MediaPlayer, file descriptor, foreground playback service and Android audio focus, but retain the selected track, queue, queue index, mode and progress as a suspended session.
+- When USB is explicitly selected again, revalidate the selected file against mounted USB roots, reacquire the source-15 ownership checks, rebuild the local player, seek to the saved position and resume only if playback was active before the handoff. An explicit user-paused session remains paused. USB insertion / first-time browsing does not start a new session.
+- After an explicit Bluetooth source selection and successful A2DP acquisition, send the verified idempotent PLAY command (AT#MS) when the direct serial-control capability is available. Do not use the toggle command, which could pause a track already playing.
+- Keep page-navigation behavior application-scoped; leaving the Media Hub page does not reset the session.
+
+## Regression coverage added
+
+- Bluetooth authoritative STOPPED observations that arrive before serial-write completion remain newer than the pre-PAUSE baseline; equality with the baseline remains rejected.
+- Bluetooth automatic source-entry uses AT#MS, distinct from the toggle command AT#MA.
+- Bluetooth-to-source-1 takeover is rejected by default and allowed only when the coordinator confirms the bridge; both prior Logic source 3 and 4099 are covered.
+- Resume-position clamping covers negative, in-range, beyond-duration and short-duration inputs.
+
+## Safety boundaries and remaining acceptance
+
+The local player still requires the normal source-15 ownership, Android audio focus, mounted-file validation, call/reverse interlocks and a confirmed factory USB pause. No CAN mapping, telephone serial command, navigation ducking command, or factory Bluetooth observation source was changed. A failed source/focus/factory-stop read-back remains fail-closed.
+
+The repository checks and Robolectric suite must pass on the final commit. Physical acceptance on the target Android 7.1.2 head unit is still required for the Bluetooth pause callback timing, Logic source-1 focus transfer, factory USB restart suppression, Bluetooth AT#MS autoplay and resume position accuracy after a real source switch.

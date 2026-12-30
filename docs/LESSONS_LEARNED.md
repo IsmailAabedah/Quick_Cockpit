@@ -392,11 +392,12 @@ This file records verified implementation lessons that should shape future maint
 - On compact landscape screens, keep folder navigation and long lists in a weighted scroll region while the filename editor and commit actions remain fixed. Keep the editor in the same Compose subtree during IME resize, and test the actual compressed viewport rather than assuming a source-level maxHeight is enough.
 - A Robolectric filesystem test proves path and archive logic, not the head unit's mount table or USB write policy. Physical validation must separately test internal storage, each USB socket, disconnect/reconnect, permissions, the keyboard and rendered Arabic RTL.
 
-## 2026-12-30 — Keep Android rewind/fast-forward aliases scoped to Radio steering
+## 2026-12-30 — Use the captured Radio-specific Logic key codes, not guessed Android aliases
 
-- Do not globally map Android key codes 89/90 to NEXT/PREVIOUS: factory media handling treats them as REWIND/FAST_FORWARD and USB/Bluetooth must continue to ignore them.
-- The original coordinator accepted 89/90 as previous/next, while the later Logic policy removed them entirely. If the head unit emits these codes for its radio steering seek buttons, a source-independent ignore rule silently drops Radio presses even though 87/88 still work for other sources.
-- Resolve Radio ownership from the live Logic/optimistic source policy at callback time, then map 90 to next station and 89 to previous station only for Radio. Keep 89/90 ignored for USB/Bluetooth and preserve 87/88 handling for every existing source. Regression tests must assert both Radio-enabled and non-Radio-disabled cases.
+- Do not infer Radio steering key codes from old coordinator branches or Android keycode names. The vehicle's ZhongHong Domain 2 field capture records `(113, 0)` for Radio NEXT and `(114, 0)` for Radio PREVIOUS; USB/Bluetooth captures use `(87, sourceId)` and `(88, sourceId)`.
+- Map 113 to Radio NEXT and 114 to Radio PREVIOUS only when the live Logic/optimistic source policy confirms Radio. Keep 87/88 unchanged for generic media sources; leave 89/90 (Android REWIND/FAST_FORWARD) ignored rather than repurposing them.
+- The vehicle also exposes an MCU Domain 4 hard-key callback, but the factory already executes ordinary NEXT/PREV on the active source. Do not issue a second station action from that channel as well as the Logic media-button callback, or the tuner may skip twice.
+- Regression tests must cover the observed 113/114 Radio values and prove they remain ignored when Radio is not the active source.
 
 ## 2026-12-26 — Make steering-wheel Radio navigation callback-time and read-back verified
 

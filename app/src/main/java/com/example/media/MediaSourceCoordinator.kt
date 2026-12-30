@@ -94,10 +94,17 @@ class MediaSourceCoordinator(
                     _optimisticSource,
                     localPlaybackState,
                     combine(localLibraryState, selectedUsbFolderPathState) { library, selectedFolderPath ->
-                        library to selectedFolderPath
+                        UsbLibraryFolderSnapshot(library, selectedFolderPath)
                     }
-                ) { bt, rad, opt, local, (library, selectedFolderPath) ->
-                    AudioSourceSnapshot(bt, rad, opt, local, library, selectedFolderPath)
+                ) { bt, rad, opt, local, libraryAndFolder ->
+                    AudioSourceSnapshot(
+                        bt,
+                        rad,
+                        opt,
+                        local,
+                        libraryAndFolder.library,
+                        libraryAndFolder.selectedFolderPath
+                    )
                 }
             ) { logic, mcuSrc, broker, usb, (bt, rad, opt, local, library, selectedFolderPath) ->
                 if (lastObservedLogicSourceId != null && lastObservedLogicSourceId != logic.sourceId && opt != null) {
@@ -633,6 +640,9 @@ class MediaSourceCoordinator(
     }
 
     fun playAllUsbTracks() {
+        // "All tracks" is an explicit change of the shared queue scope, not only a one-shot
+        // queue override. Dashboard Next/Previous must follow this same choice.
+        setUsbNavigationFolder(null)
         val intent = sourceIntentCounter.beginIntent()
         scope.launch(ioDispatcher) {
             val tracks = usbLocalLibraryRepository?.refreshAndAwait()?.tracks.orEmpty()
@@ -641,17 +651,20 @@ class MediaSourceCoordinator(
     }
 
     fun playUsbFolder(folderPath: String) {
-        val intent = sourceIntentCounter.beginIntent()
         val root = normalizeUsbTrackPath(folderPath)
         if (root.isBlank()) return
+        setUsbNavigationFolder(root)
+        val intent = sourceIntentCounter.beginIntent()
         scope.launch(ioDispatcher) {
             val tracks = usbLocalLibraryRepository?.refreshAndAwait()?.tracks.orEmpty()
             if (!sourceIntentCounter.isCurrent(intent)) return@launch
-            val folderTracks = tracks.filter { track ->
-                val parent = normalizeUsbTrackPath(resolveUsbTrackFolderPath(track))
-                parent == root || parent.startsWith(root.trimEnd('/') + "/")
+            val queueScope = resolveUsbQueueScope(tracks, root)
+            if (queueScope.selectedFolderPath != root) {
+                setUsbNavigationFolder(queueScope.selectedFolderPath)
             }
-            if (folderTracks.isNotEmpty()) startLocalUsbQueue(folderTracks, 0, intent)
+            if (queueScope.tracks.isNotEmpty()) {
+                startLocalUsbQueue(queueScope.tracks, 0, intent)
+            }
         }
     }
 
@@ -1540,6 +1553,11 @@ class MediaSourceCoordinator(
     private data class LocalUsbTakeoverPreparation(
         val errorCode: String?,
         val bluetoothUsbBridgeConfirmed: Boolean = false
+    )
+
+    private data class UsbLibraryFolderSnapshot(
+        val library: UsbLocalLibraryState,
+        val selectedFolderPath: String?
     )
 
     private data class AudioSourceSnapshot(

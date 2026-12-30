@@ -51,9 +51,9 @@ internal object FuelLogEntryPolicy {
     ): FuelOdometerOrderIssue? {
         if (!odometerKm.isFinite() || !toleranceKm.isFinite() || toleranceKm < 0.0) return null
 
-        val chronological = logs.sortedWith(
-            compareBy<FuelLogEntity> { it.timestampMs }.thenBy { it.id }
-        )
+        val chronological = logs
+            .filter { it.timestampMs > 0L && it.odometerKm.isFinite() && it.odometerKm >= 0.0 }
+            .sortedWith(compareBy<FuelLogEntity> { it.timestampMs }.thenBy { it.id })
         val previous = chronological.lastOrNull { it.timestampMs <= timestampMs }
         if (previous != null && odometerKm + toleranceKm < previous.odometerKm) {
             return FuelOdometerOrderIssue.LOWER_THAN_PREVIOUS_ENTRY

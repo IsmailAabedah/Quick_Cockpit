@@ -54,4 +54,21 @@ class MediaSourceTransitionGateTest {
         assertFalse(shouldRollbackUsbLocalSourceReservation(1, 3))
     }
 
+    @Test
+    fun readingTheCurrentIntentDoesNotInvalidateAnInFlightSourceRequest() {
+        val intents = MediaSourceIntentCounter()
+        val usbSelection = intents.beginIntent()
+        assertEquals(usbSelection, intents.currentIntent())
+        assertTrue(intents.isCurrent(usbSelection))
+
+        val transportIntent = intents.currentIntent()
+        assertEquals(usbSelection, transportIntent)
+        assertTrue(intents.isCurrent(transportIntent))
+
+        val newerBluetoothSelection = intents.beginIntent()
+        assertFalse(intents.isCurrent(transportIntent))
+        assertTrue(intents.isCurrent(newerBluetoothSelection))
+    }
+
+
 }

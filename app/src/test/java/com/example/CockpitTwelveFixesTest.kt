@@ -211,8 +211,23 @@ class CockpitTwelveFixesTest {
             val navigationPathField = UsbMediaRepository::class.java
                 .getDeclaredField("navigationFolderPath").apply { isAccessible = true }
             assertEquals("/storage/udisk2/Music", navigationPathField.get(usb))
+            withTimeout(1_000L) {
+                while (coordinator.mediaState.value.usbSelectedFolderPath != "/storage/udisk2/Music") {
+                    delay(10L)
+                }
+            }
             coordinator.clearUsbNavigationSession()
             assertEquals(null, navigationPathField.get(usb))
+            // Disposing the Media Hub clears only the OEM browser's transient navigation
+            // session. The launcher-owned folder remains available to Dashboard transport.
+            assertEquals("/storage/udisk2/Music", coordinator.mediaState.value.usbSelectedFolderPath)
+            // The explicit Play All command clears the app-owned folder scope so Dashboard
+            // NEXT/PREV subsequently use the complete USB library as well.
+            coordinator.playAllUsbTracks()
+            assertEquals(null, navigationPathField.get(usb))
+            withTimeout(1_000L) {
+                while (coordinator.mediaState.value.usbSelectedFolderPath != null) delay(10L)
+            }
 
             val fakeUsbBinder = object : android.os.Binder() {
                 private var playing = false

@@ -194,7 +194,13 @@ fun MediaHubScreen(
     // Keep an explicit user tab request visible while Logic/MediaState still reports the
     // previous source or an intermediate factory bridge during source acquisition.
     var pendingRequestedTab by remember(forceUsbMediaTab) { mutableStateOf<Int?>(null) }
-    var selectedUsbFolderPath by remember { mutableStateOf<String?>(null) }
+    // Mirror the application-scoped folder choice; the local state keeps chip interaction immediate.
+    var selectedUsbFolderPath by remember { mutableStateOf(mediaState.usbSelectedFolderPath) }
+    LaunchedEffect(mediaState.usbSelectedFolderPath) {
+        if (selectedUsbFolderPath != mediaState.usbSelectedFolderPath) {
+            selectedUsbFolderPath = mediaState.usbSelectedFolderPath
+        }
+    }
     var entrySourceApplied by remember(forceUsbMediaTab) {
         mutableStateOf(false)
     }
@@ -1240,13 +1246,16 @@ private fun UsbTab(
     val folderPaths = remember(browseTracks) {
         buildUsbFolderOptions(browseTracks)
     }
-    // Folder choice survives source-tab changes while this Media Hub remains mounted.
+    // The selected folder itself is app-scoped in MediaSourceCoordinator. This disposable
+    // OEM navigation session only cancels any in-flight factory-list selection.
     DisposableEffect(Unit) {
         onDispose { onClearNavigationSession() }
     }
 
     fun selectFolder(folderPath: String?) {
         onSelectedFolderPathChange(folderPath)
+        // Publish the queue scope immediately; dashboard transport shares this app-owned value.
+        onSetNavigationFolder(folderPath)
     }
 
     LaunchedEffect(browseTracks, selectedFolderPath, mediaState.usbLocalLibraryReady) {

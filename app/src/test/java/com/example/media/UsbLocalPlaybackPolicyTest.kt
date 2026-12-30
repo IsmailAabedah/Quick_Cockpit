@@ -288,5 +288,42 @@ class UsbLocalPlaybackPolicyTest {
         }
     }
 
+
+    @Test
+    fun dashboardAndMediaHubShareTheSameFolderScopedQueueAndClearMissingFolderSelections() {
+        val tracks = listOf(
+            UsbTrackItem(1L, "/usb/one.mp3", "one.mp3", "/usb", "One", "", ""),
+            UsbTrackItem(2L, "/usb/Jazz/two.mp3", "two.mp3", "/usb/Jazz", "Two", "", ""),
+            UsbTrackItem(3L, "/usb/Rock/three.mp3", "three.mp3", "/usb/Rock", "Three", "", ""),
+            UsbTrackItem(4L, "/usb/Rock/Live/four.mp3", "four.mp3", "/usb/Rock/Live", "Four", "", "")
+        )
+
+        val all = resolveUsbQueueScope(tracks, null)
+        assertEquals(null, all.selectedFolderPath)
+        assertEquals(listOf(1L, 2L, 3L, 4L), all.tracks.map { it.id })
+
+        val selectedFolder = resolveUsbQueueScope(tracks, "/usb/Rock/")
+        assertEquals("/usb/Rock", selectedFolder.selectedFolderPath)
+        assertEquals(listOf(3L, 4L), selectedFolder.tracks.map { it.id })
+
+        val missingFolder = resolveUsbQueueScope(tracks, "/usb/Removed")
+        assertEquals(null, missingFolder.selectedFolderPath)
+        assertEquals(listOf(1L, 2L, 3L, 4L), missingFolder.tracks.map { it.id })
+    }
+
+    @Test
+    fun previousAndNextStayInsideTheSelectedFolderEvenWhenCurrentSongIsOutsideIt() {
+        assertEquals(1, resolveUsbQueueStepIndex(3, 0, UsbLocalQueueMode.ORDER, 1))
+        assertEquals(1, resolveUsbQueueStepIndex(3, 2, UsbLocalQueueMode.ORDER, -1))
+
+        // The current song is not in the selected folder: enter at its first/last item.
+        assertEquals(0, resolveUsbQueueStepIndex(3, -1, UsbLocalQueueMode.ORDER, 1))
+        assertEquals(2, resolveUsbQueueStepIndex(3, -1, UsbLocalQueueMode.ORDER, -1))
+        assertEquals(1, resolveUsbQueueStepIndex(3, -1, UsbLocalQueueMode.SHUFFLE, 1, randomCandidate = 1))
+        assertEquals(0, resolveUsbQueueStepIndex(1, -1, UsbLocalQueueMode.ORDER, -1))
+        assertEquals(null, resolveUsbQueueStepIndex(0, -1, UsbLocalQueueMode.ORDER, 1))
+    }
+
+
 }
 

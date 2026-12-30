@@ -139,7 +139,9 @@ data class MediaState(
     val usbLocalQueueMode: String = "REPEAT_ALL",
     val usbLocalTracks: List<UsbTrackItem> = emptyList(),
     val usbLocalLibraryReady: Boolean = false,
-    val usbLocalLibraryScanning: Boolean = false
+    val usbLocalLibraryScanning: Boolean = false,
+    /** App-scoped browser selection; retained when MediaHub is removed from composition. */
+    val usbSelectedFolderPath: String? = null
 )
 
 data class McuAudioSettings(

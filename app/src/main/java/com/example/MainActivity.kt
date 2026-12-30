@@ -56,6 +56,7 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.example.model.MediaSourceType
 import com.example.model.BtCallPhase
 import com.example.model.DataProviderMode
 import com.example.ui.feedback.LauncherFeedbackHost
@@ -265,6 +266,7 @@ fun CockpitRoot(viewModel: CockpitViewModel) {
         hasUsbStoragePermission = granted
         if (granted) {
             when (pendingUsbLibraryAction) {
+                "dashboard" -> viewModel.selectMediaSource(MediaSourceType.USB_MUSIC)
                 "open" -> viewModel.openUsbPage(pendingUsbFolderPath)
                 "folder" -> pendingUsbFolderPath?.let(viewModel::playUsbFolder)
                 "all" -> viewModel.playAllUsbTracks()
@@ -638,7 +640,17 @@ fun CockpitRoot(viewModel: CockpitViewModel) {
                                             loadAppIcon = { pkg, act -> viewModel.loadAppIconBitmap(pkg, act) },
                                             onApplyPreview = { viewModel.applyDashboardLayout(it) },
                                             onCancelPreview = { viewModel.previewDashboardLayout(null) },
-                                            onSelectMediaSource = { viewModel.selectMediaSource(it) },
+                                            onSelectMediaSource = { source ->
+                                                if (source == MediaSourceType.USB_MUSIC && !hasUsbStoragePermission) {
+                                                    pendingUsbLibraryAction = "dashboard"
+                                                    usbStoragePermissionLauncher.launch(
+                                                        if (android.os.Build.VERSION.SDK_INT >= 33) Manifest.permission.READ_MEDIA_AUDIO
+                                                        else Manifest.permission.READ_EXTERNAL_STORAGE
+                                                    )
+                                                } else {
+                                                    viewModel.selectMediaSource(source)
+                                                }
+                                            },
                                             onPlayPause = { viewModel.mediaPlayPause() },
                                             onNext = { viewModel.dashboardMediaNext() },
                                             onPrev = { viewModel.dashboardMediaPrev() },

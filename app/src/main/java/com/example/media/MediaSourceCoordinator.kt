@@ -55,6 +55,9 @@ class MediaSourceCoordinator(
         usbLocalPlaybackController?.state ?: MutableStateFlow(UsbLocalPlaybackState())
     private val localLibraryState: StateFlow<UsbLocalLibraryState> =
         usbLocalLibraryRepository?.state ?: MutableStateFlow(UsbLocalLibraryState())
+    // Separate from UsbMediaRepository's short-lived factory navigation session. This selection
+    // belongs to the launcher and must survive leaving the Media Hub composition.
+    private val selectedUsbFolderPathState = MutableStateFlow<String?>(null)
 
     private val _optimisticSource = MutableStateFlow<Pair<MediaSourceType, Long>?>(null)
     private var optimisticTimeoutJob: Job? = null
@@ -90,11 +93,20 @@ class MediaSourceCoordinator(
                     radioRepository.state,
                     _optimisticSource,
                     localPlaybackState,
-                    localLibraryState
-                ) { bt, rad, opt, local, library ->
-                    AudioSourceSnapshot(bt, rad, opt, local, library)
+                    combine(localLibraryState, selectedUsbFolderPathState) { library, selectedFolderPath ->
+                        UsbLibraryFolderSnapshot(library, selectedFolderPath)
+                    }
+                ) { bt, rad, opt, local, libraryAndFolder ->
+                    AudioSourceSnapshot(
+                        bt,
+                        rad,
+                        opt,
+                        local,
+                        libraryAndFolder.library,
+                        libraryAndFolder.selectedFolderPath
+                    )
                 }
-            ) { logic, mcuSrc, broker, usb, (bt, rad, opt, local, library) ->
+            ) { logic, mcuSrc, broker, usb, (bt, rad, opt, local, library, selectedFolderPath) ->
                 if (lastObservedLogicSourceId != null && lastObservedLogicSourceId != logic.sourceId && opt != null) {
                     val observedSource = MediaSourceType.fromLogicId(logic.sourceId)
                     val changedToConcreteSource = observedSource != MediaSourceType.NONE &&
@@ -184,6 +196,7 @@ class MediaSourceCoordinator(
                     usbLocalTracks = library.tracks,
                     usbLocalLibraryReady = library.isReady,
                     usbLocalLibraryScanning = library.isScanning,
+                    usbSelectedFolderPath = selectedFolderPath,
                     btDeviceName = "",
                     btControlAvailable = bt.btControlAvailable,
                     btControlProbeComplete = bt.btControlProbeComplete,
@@ -522,15 +535,90 @@ class MediaSourceCoordinator(
         }
     }
 
+    /**
+     * The dashboard USB chip is an explicit Play/Resume request for the app-owned local player,
+     * not a request to activate the OEM factory source-1 playlist. Reuse an existing session
+     * (including a paused one) before choosing the first track of the selected folder/All tracks.
+     */
+    fun selectUsbFromDashboard() {
+        val intent = sourceIntentCounter.beginIntent()
+        scope.launch(ioDispatcher) {
+            val local = usbLocalPlaybackController ?: return@launch
+            val needsLibrary = !local.hasLocalSourceReservation && !local.hasSuspendedSession
+            val scannedTracks = if (needsLibrary) {
+                usbLocalLibraryRepository?.refreshAndAwait()?.tracks.orEmpty()
+            } else {
+                null
+            }
+            if (!sourceIntentCounter.isCurrent(intent)) return@launch
+
+            sourceTransitionGate.withLock {
+                if (!sourceIntentCounter.isCurrent(intent) ||
+                    isVehiclePlaybackInterlocked(failClosedOnUnknownReverse = true)
+                ) return@withLock
+
+                var snapshot = local.state.value
+                if (local.hasLocalSourceReservation && snapshot.ownsLogicSource) {
+                    // Idempotent: if already playing this does not restart the decoder; if paused
+                    // it resumes the same MediaPlayer at its freshly captured position.
+                    if (local.playAndAwait()) return@withLock
+                    snapshot = local.state.value
+                }
+
+                if (!local.hasLocalSourceReservation && local.hasSuspendedSession &&
+                    snapshot.queue.isNotEmpty() && snapshot.currentIndex in snapshot.queue.indices
+                ) {
+                    startLocalUsbQueueLocked(
+                        queue = snapshot.queue,
+                        selectedIndex = snapshot.currentIndex,
+                        intent = intent,
+                        startPlayback = true,
+                        resumePositionMs = snapshot.positionMs
+                    )
+                    return@withLock
+                }
+
+                val tracks = scannedTracks
+                    ?: usbLocalLibraryRepository?.refreshAndAwait()?.tracks.orEmpty()
+                if (!sourceIntentCounter.isCurrent(intent)) return@withLock
+                val queueScope = resolveUsbQueueScope(tracks, selectedUsbFolderPathState.value)
+                if (queueScope.selectedFolderPath != selectedUsbFolderPathState.value) {
+                    setUsbNavigationFolder(queueScope.selectedFolderPath)
+                }
+                if (queueScope.tracks.isEmpty()) return@withLock
+
+                val canResumeCurrentTrack = snapshot.currentTrack != null &&
+                    snapshot.queue.isNotEmpty() &&
+                    snapshot.currentIndex in snapshot.queue.indices &&
+                    (local.hasLocalSourceReservation || local.hasSuspendedSession)
+                startLocalUsbQueueLocked(
+                    queue = if (canResumeCurrentTrack) snapshot.queue else queueScope.tracks,
+                    selectedIndex = if (canResumeCurrentTrack) snapshot.currentIndex else 0,
+                    intent = intent,
+                    startPlayback = true,
+                    resumePositionMs = if (canResumeCurrentTrack) snapshot.positionMs else 0L,
+                    requireExistingOwner = local.hasLocalSourceReservation
+                )
+            }
+        }
+    }
+
     fun refreshUsbLibrary() {
         usbLocalLibraryRepository?.refresh()
     }
 
-    /** Keep the browser's folder-session lifecycle routed through the source coordinator API. */
+    /**
+     * Persist the browser's selected folder at application scope for dashboard transport too.
+     * The factory repository keeps a separate short-lived session used only while browsing its
+     * own playlist; disposing that browser must not erase this launcher-owned choice.
+     */
     fun setUsbNavigationFolder(folderPath: String?) {
-        usbMediaRepository.setNavigationFolder(folderPath)
+        val normalized = folderPath?.let(::normalizeUsbTrackPath)?.takeIf { it.isNotBlank() }
+        selectedUsbFolderPathState.value = normalized
+        usbMediaRepository.setNavigationFolder(normalized)
     }
 
+    /** Cancel only the OEM browser's transient track-selection session; keep the folder choice. */
     fun clearUsbNavigationSession() {
         usbMediaRepository.clearNavigationSession()
     }
@@ -552,6 +640,9 @@ class MediaSourceCoordinator(
     }
 
     fun playAllUsbTracks() {
+        // "All tracks" is an explicit change of the shared queue scope, not only a one-shot
+        // queue override. Dashboard Next/Previous must follow this same choice.
+        setUsbNavigationFolder(null)
         val intent = sourceIntentCounter.beginIntent()
         scope.launch(ioDispatcher) {
             val tracks = usbLocalLibraryRepository?.refreshAndAwait()?.tracks.orEmpty()
@@ -560,23 +651,101 @@ class MediaSourceCoordinator(
     }
 
     fun playUsbFolder(folderPath: String) {
-        val intent = sourceIntentCounter.beginIntent()
         val root = normalizeUsbTrackPath(folderPath)
         if (root.isBlank()) return
+        setUsbNavigationFolder(root)
+        val intent = sourceIntentCounter.beginIntent()
         scope.launch(ioDispatcher) {
             val tracks = usbLocalLibraryRepository?.refreshAndAwait()?.tracks.orEmpty()
             if (!sourceIntentCounter.isCurrent(intent)) return@launch
-            val folderTracks = tracks.filter { track ->
-                val parent = normalizeUsbTrackPath(resolveUsbTrackFolderPath(track))
-                parent == root || parent.startsWith(root.trimEnd('/') + "/")
+            val queueScope = resolveUsbQueueScope(tracks, root)
+            if (queueScope.selectedFolderPath != root) {
+                setUsbNavigationFolder(queueScope.selectedFolderPath)
             }
-            if (folderTracks.isNotEmpty()) startLocalUsbQueue(folderTracks, 0, intent)
+            if (queueScope.tracks.isNotEmpty()) {
+                startLocalUsbQueue(queueScope.tracks, 0, intent)
+            }
         }
     }
 
     fun toggleUsbLocalPlayback() = usbLocalPlaybackController?.togglePlayPause() ?: Unit
-    fun nextUsbLocalTrack() = usbLocalPlaybackController?.next() ?: Unit
-    fun previousUsbLocalTrack() = usbLocalPlaybackController?.previous() ?: Unit
+    fun nextUsbLocalTrack() = stepUsbLocalQueue(forward = true)
+    fun previousUsbLocalTrack() = stepUsbLocalQueue(forward = false)
+
+    /**
+     * Dashboard and Media Hub use one current-library queue resolver. A selected folder scopes
+     * both directions; with All tracks selected, the exact same operation uses the full index.
+     */
+    private fun stepUsbLocalQueue(forward: Boolean) {
+        // Observe, but do not replace, the current source intent. This lets a NEXT/PREV press
+        // made during Dashboard USB acquisition run after that acquisition completes, while a
+        // genuinely newer source selection still invalidates this transport operation.
+        val intent = sourceIntentCounter.currentIntent()
+        scope.launch(ioDispatcher) {
+            val local = usbLocalPlaybackController ?: return@launch
+            val library = localLibraryState.value
+            val tracks = if (library.isReady && !library.isScanning) {
+                library.tracks
+            } else {
+                usbLocalLibraryRepository?.refreshAndAwait()?.tracks.orEmpty()
+            }
+            if (!sourceIntentCounter.isCurrent(intent)) return@launch
+
+            sourceTransitionGate.withLock {
+                if (!sourceIntentCounter.isCurrent(intent) ||
+                    !local.hasLocalSourceReservation ||
+                    !local.state.value.ownsLogicSource ||
+                    isVehiclePlaybackInterlocked(failClosedOnUnknownReverse = true)
+                ) return@withLock
+
+                val snapshot = local.state.value
+                val selectedFolder = selectedUsbFolderPathState.value
+                val queueScope = resolveUsbQueueScope(tracks, selectedFolder)
+                if (queueScope.selectedFolderPath != selectedFolder) {
+                    // A USB replacement can invalidate a prior folder; normalize the app-wide
+                    // selection to All tracks so the Dashboard and Media Hub stay in agreement.
+                    setUsbNavigationFolder(queueScope.selectedFolderPath)
+                }
+                val queue = queueScope.tracks
+                if (queue.isEmpty()) return@withLock
+
+                val currentPath = snapshot.currentTrack?.path?.let(::normalizeUsbTrackPath).orEmpty()
+                val currentIndex = if (currentPath.isBlank()) -1 else {
+                    queue.indexOfFirst { normalizeUsbTrackPath(it.path) == currentPath }
+                }.let { if (it < 0) -1 else it }
+                val delta = if (forward) 1 else -1
+                val randomCandidate = if (snapshot.queueMode == UsbLocalQueueMode.SHUFFLE && queue.size > 1) {
+                    if (currentIndex < 0) {
+                        kotlin.random.Random.nextInt(queue.size)
+                    } else {
+                        kotlin.random.Random.nextInt(queue.size - 1)
+                    }
+                } else {
+                    0
+                }
+                val targetIndex = resolveUsbQueueStepIndex(
+                    queueSize = queue.size,
+                    currentIndex = currentIndex,
+                    mode = snapshot.queueMode,
+                    delta = delta,
+                    randomCandidate = randomCandidate
+                ) ?: return@withLock
+
+                local.playQueueAndAwait(
+                    requestedQueue = queue,
+                    requestedIndex = targetIndex,
+                    startPlayback = true,
+                    requireExistingOwner = true,
+                    shouldContinue = {
+                        sourceIntentCounter.isCurrent(intent) &&
+                            local.hasLocalSourceReservation &&
+                            logicRepository.querySourceIdSync() == 15 &&
+                            !isVehiclePlaybackInterlocked(failClosedOnUnknownReverse = true)
+                    }
+                )
+            }
+        }
+    }
 
     private suspend fun startLocalUsbQueue(
         queue: List<UsbTrackItem>,
@@ -602,7 +771,8 @@ class MediaSourceCoordinator(
         selectedIndex: Int,
         intent: Long,
         startPlayback: Boolean,
-        resumePositionMs: Long
+        resumePositionMs: Long,
+        requireExistingOwner: Boolean = false
     ) {
         if (queue.isEmpty() || selectedIndex !in queue.indices || !sourceIntentCounter.isCurrent(intent)) return
         val local = usbLocalPlaybackController
@@ -615,6 +785,7 @@ class MediaSourceCoordinator(
             requestedQueue = queue,
             requestedIndex = selectedIndex,
             startPlayback = startPlayback,
+            requireExistingOwner = requireExistingOwner,
             shouldContinue = { sourceIntentCounter.isCurrent(intent) },
             resumePositionMs = resumePositionMs,
             allowBluetoothUsbBridge = { bluetoothUsbBridgeConfirmed }
@@ -820,10 +991,8 @@ class MediaSourceCoordinator(
     private fun stepFromSteeringWheel(forward: Boolean) {
         val local = usbLocalPlaybackController
         if (shouldBlockFactoryUsbFallbackWhileLocalLeaseExists(local?.hasLocalSourceReservation == true)) {
-            local?.let {
-                if (it.state.value.ownsLogicSource) {
-                    if (forward) it.next() else it.previous()
-                }
+            if (local?.state?.value?.ownsLogicSource == true) {
+                stepUsbLocalQueue(forward)
             }
             return
         }
@@ -1206,7 +1375,7 @@ class MediaSourceCoordinator(
     fun nextCurrent() {
         val local = usbLocalPlaybackController
         if (shouldBlockFactoryUsbFallbackWhileLocalLeaseExists(local?.hasLocalSourceReservation == true)) {
-            local?.let { if (it.state.value.ownsLogicSource) it.next() }
+            if (local?.state?.value?.ownsLogicSource == true) stepUsbLocalQueue(forward = true)
             return
         }
         when (_mediaState.value.activeSource) {
@@ -1220,7 +1389,7 @@ class MediaSourceCoordinator(
     fun prevCurrent() {
         val local = usbLocalPlaybackController
         if (shouldBlockFactoryUsbFallbackWhileLocalLeaseExists(local?.hasLocalSourceReservation == true)) {
-            local?.let { if (it.state.value.ownsLogicSource) it.previous() }
+            if (local?.state?.value?.ownsLogicSource == true) stepUsbLocalQueue(forward = false)
             return
         }
         when (_mediaState.value.activeSource) {
@@ -1389,12 +1558,18 @@ class MediaSourceCoordinator(
         val bluetoothUsbBridgeConfirmed: Boolean = false
     )
 
+    private data class UsbLibraryFolderSnapshot(
+        val library: UsbLocalLibraryState,
+        val selectedFolderPath: String?
+    )
+
     private data class AudioSourceSnapshot(
         val bluetooth: BluetoothRepository.BtState,
         val radio: RadioState,
         val optimisticSource: Pair<MediaSourceType, Long>?,
         val localPlayback: UsbLocalPlaybackState,
-        val localLibrary: UsbLocalLibraryState
+        val localLibrary: UsbLocalLibraryState,
+        val selectedUsbFolderPath: String?
     )
     private data class Quad(val a: String, val b: String, val c: String, val d: Boolean)
 }

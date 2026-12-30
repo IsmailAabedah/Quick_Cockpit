@@ -642,11 +642,11 @@ class UsbLocalPlaybackController(
                 val active = player ?: return@withLock
                 if (readPlayerIsPlaying(active)) {
                     try {
-                        withContext(playerDispatcher) { active.pause() }
                         desiredPlayback = false
                         resumeAfterFocusGain = false
-                        _state.value = _state.value.copy(isPlaying = false, wantsPlayback = false)
-                        UsbPlaybackForegroundService.update(appContext, isPlaying = false, language = languageProvider())
+                        // Capture the real MediaPlayer position before publishing Pause. A
+                        // repository/UI snapshot may lag behind by several monitor intervals.
+                        pauseOwnedPlayerLocked(wantsPlayback = false)
                     } catch (_: Throwable) {
                         stopPlayerLocked(clearState = true, stopForeground = true, releaseLogicSource = true)
                         publishError("media_pause_failed")
@@ -659,33 +659,48 @@ class UsbLocalPlaybackController(
     }
 
     fun play() {
-        scope.launch(ioDispatcher) {
-            commandMutex.withLock {
-                if (!_state.value.ownsLogicSource || !localSource15Reservation) return@withLock
-                desiredPlayback = true
-                if (_state.value.isPreparing) {
-                    _state.value = _state.value.copy(wantsPlayback = true)
-                    return@withLock
-                }
-                val active = player ?: return@withLock
-                startPreparedTrackLocked(active)
-            }
+        scope.launch(ioDispatcher) { playAndAwait() }
+    }
+
+    /**
+     * Idempotently resumes the current local track without reopening it. Used by the dashboard
+     * USB source chip so a paused Media Hub session continues at the exact saved position.
+     */
+    internal suspend fun playAndAwait(): Boolean = commandMutex.withLock {
+        if (!_state.value.ownsLogicSource || !localSource15Reservation) return@withLock false
+
+        desiredPlayback = true
+        if (_state.value.isPreparing) {
+            _state.value = _state.value.copy(wantsPlayback = true)
+            if (focusBlocked) resumeAfterFocusGain = true
+            return@withLock true
         }
+
+        val active = player ?: return@withLock false
+        if (!playerPrepared) return@withLock false
+        if (readPlayerIsPlaying(active)) {
+            _state.value = _state.value.copy(
+                isPlaying = true,
+                wantsPlayback = true,
+                hasAudioFocus = audioFocusHeld
+            )
+            UsbPlaybackForegroundService.update(appContext, isPlaying = true, language = languageProvider())
+            return@withLock true
+        }
+
+        startPreparedTrackLocked(active)
+        _state.value.wantsPlayback
     }
 
     fun pause() {
         scope.launch(ioDispatcher) {
             commandMutex.withLock {
+                if (!_state.value.ownsLogicSource && !localSource15Reservation) return@withLock
                 desiredPlayback = false
                 resumeAfterFocusGain = false
-                val active = player
-                if (active != null && playerPrepared && readPlayerIsPlaying(active)) {
-                    runCatching { withContext(playerDispatcher) { active.pause() } }
-                }
-                if (_state.value.ownsLogicSource) {
-                    _state.value = _state.value.copy(isPlaying = false, wantsPlayback = false)
-                    UsbPlaybackForegroundService.update(appContext, isPlaying = false, language = languageProvider())
-                }
+                // This captures currentPosition on the player's thread before either page can
+                // dispose/recreate its UI or another source can suspend the local session.
+                pauseOwnedPlayerLocked(wantsPlayback = false)
             }
         }
     }

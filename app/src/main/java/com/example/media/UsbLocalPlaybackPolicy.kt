@@ -75,6 +75,32 @@ internal fun resolveUsbQueueIndex(
     return (currentIndex + delta + queueSize) % queueSize
 }
 
+/**
+ * Resolve a dashboard/transport step inside the currently selected USB scope. If the current
+ * song is outside a newly selected folder, Next enters at its first track and Previous at its
+ * last track instead of escaping back into the old queue.
+ */
+internal fun resolveUsbQueueStepIndex(
+    queueSize: Int,
+    currentIndex: Int,
+    mode: UsbLocalQueueMode,
+    delta: Int,
+    randomCandidate: Int = 0
+): Int? {
+    if (queueSize <= 0) return null
+    if (currentIndex == -1) {
+        if (queueSize == 1) return 0
+        return if (mode == UsbLocalQueueMode.SHUFFLE) {
+            randomCandidate.coerceIn(0, queueSize - 1)
+        } else if (delta >= 0) {
+            0
+        } else {
+            queueSize - 1
+        }
+    }
+    return resolveUsbQueueIndex(queueSize, currentIndex, mode, delta, randomCandidate)
+}
+
 /** Order mode ends naturally at its last item; the other modes continue/repeat. */
 internal fun shouldStopAfterUsbQueueCompletion(
     mode: UsbLocalQueueMode,
@@ -183,21 +209,37 @@ internal fun resolveUsbPageOpenAction(
     else -> UsbPageOpenAction.PLAY_ALL_TRACKS
 }
 
-/** The default page queue is the complete mounted library; a selected folder includes descendants. */
-internal fun resolveUsbPageOpenQueue(
+internal data class UsbQueueScope(
+    val selectedFolderPath: String?,
+    val tracks: List<UsbTrackItem>
+)
+
+/**
+ * The browser, dashboard transport and page-entry autoplay must resolve the same queue scope.
+ * A missing folder on a replaced USB drive is normalized back to All tracks.
+ */
+internal fun resolveUsbQueueScope(
     tracks: List<UsbTrackItem>,
     selectedFolderPath: String?
-): List<UsbTrackItem> {
+): UsbQueueScope {
     val root = selectedFolderPath?.let(::normalizeUsbTrackPath)?.takeIf { it.isNotBlank() }
-        ?: return tracks
+        ?: return UsbQueueScope(null, tracks)
     val folderTracks = tracks.filter { track ->
         val parent = normalizeUsbTrackPath(resolveUsbTrackFolderPath(track))
         parent == root || parent.startsWith(root.trimEnd('/') + "/")
     }
-    // A remembered folder may disappear when a different USB stick is mounted. Treat that
-    // stale selection as "All tracks" instead of leaving the automatic page entry silent.
-    return folderTracks.ifEmpty { tracks }
+    return if (folderTracks.isEmpty()) {
+        UsbQueueScope(null, tracks)
+    } else {
+        UsbQueueScope(root, folderTracks)
+    }
 }
+
+/** The default page queue is the complete mounted library; a selected folder includes descendants. */
+internal fun resolveUsbPageOpenQueue(
+    tracks: List<UsbTrackItem>,
+    selectedFolderPath: String?
+): List<UsbTrackItem> = resolveUsbQueueScope(tracks, selectedFolderPath).tracks
 
 /** Resume at the saved position, but avoid starting a decoder at its exact end boundary. */
 internal fun resolveUsbResumePosition(positionMs: Long, durationMs: Long): Long {

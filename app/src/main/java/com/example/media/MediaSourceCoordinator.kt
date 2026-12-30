@@ -898,9 +898,22 @@ class MediaSourceCoordinator(
     }
 
     fun onLogicMediaButton(event: LogicRepository.LogicMediaButtonEvent) {
-        when (resolveLogicMediaButtonAction(event.keyCode)) {
-            LogicMediaButtonAction.NEXT -> stepFromSteeringWheel(forward = true)
-            LogicMediaButtonAction.PREVIOUS -> stepFromSteeringWheel(forward = false)
+        val radioRouteConfirmed = when (event.keyCode) {
+            KeyEvent.KEYCODE_MEDIA_NEXT,
+            KeyEvent.KEYCODE_MEDIA_PREVIOUS,
+            KeyEvent.KEYCODE_MEDIA_FAST_FORWARD,
+            KeyEvent.KEYCODE_MEDIA_REWIND -> shouldUseRadioPresetsForSteeringNow()
+            else -> false
+        }
+        when (resolveLogicMediaButtonAction(event.keyCode, radioRouteConfirmed)) {
+            LogicMediaButtonAction.NEXT -> stepFromSteeringWheel(
+                forward = true,
+                radioRouteConfirmed = radioRouteConfirmed
+            )
+            LogicMediaButtonAction.PREVIOUS -> stepFromSteeringWheel(
+                forward = false,
+                radioRouteConfirmed = radioRouteConfirmed
+            )
             LogicMediaButtonAction.PLAY_PAUSE -> toggleCurrentForLogicEvent()
             LogicMediaButtonAction.PLAY -> playCurrent()
             LogicMediaButtonAction.PAUSE -> pauseCurrent()
@@ -988,19 +1001,20 @@ class MediaSourceCoordinator(
      * the vendor "extra" field whose source-ID meaning is unverified. Only Radio receives the
      * saved-preset behavior; non-radio sources keep the original generic transport calls.
      */
-    private fun stepFromSteeringWheel(forward: Boolean) {
+    /**
+     * Resolve Radio ownership once for this callback so the 89/90 compatibility mapping and
+     * the subsequent station command use the same source decision.
+     */
+    private fun shouldUseRadioPresetsForSteeringNow(): Boolean {
         val local = usbLocalPlaybackController
         if (shouldBlockFactoryUsbFallbackWhileLocalLeaseExists(local?.hasLocalSourceReservation == true)) {
-            if (local?.state?.value?.ownsLogicSource == true) {
-                stepUsbLocalQueue(forward)
-            }
-            return
+            return false
         }
         val logic = logicRepository.state.value
         val optimistic = _optimisticSource.value
         val callActive = logic.thirdSourceId == 13 ||
             systemStateRepository.state.value.btCallPhase == BtCallPhase.OUTGOING_OR_ACTIVE
-        val useRadioPresets = RadioPresetNavigationPolicy.shouldUseRadioPresetsForSteering(
+        return RadioPresetNavigationPolicy.shouldUseRadioPresetsForSteering(
             logicSourceId = logic.sourceId,
             previousLogicSourceId = lastObservedLogicSourceId,
             resolvedSource = _mediaState.value.activeSource,
@@ -1010,6 +1024,20 @@ class MediaSourceCoordinator(
             nowMs = System.currentTimeMillis(),
             callActive = callActive
         )
+    }
+
+    private fun stepFromSteeringWheel(
+        forward: Boolean,
+        radioRouteConfirmed: Boolean? = null
+    ) {
+        val local = usbLocalPlaybackController
+        if (shouldBlockFactoryUsbFallbackWhileLocalLeaseExists(local?.hasLocalSourceReservation == true)) {
+            if (local?.state?.value?.ownsLogicSource == true) {
+                stepUsbLocalQueue(forward)
+            }
+            return
+        }
+        val useRadioPresets = radioRouteConfirmed ?: shouldUseRadioPresetsForSteeringNow()
 
         if (useRadioPresets) {
             radioRepository.stepToSavedPreset(forward)

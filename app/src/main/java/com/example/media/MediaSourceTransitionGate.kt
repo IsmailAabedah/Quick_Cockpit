@@ -25,5 +25,6 @@ class MediaSourceTransitionGate {
 internal class MediaSourceIntentCounter {
     private val sequence = AtomicLong(0L)
     fun beginIntent(): Long = sequence.incrementAndGet()
+    fun currentIntent(): Long = sequence.get()
     fun isCurrent(intent: Long): Boolean = sequence.get() == intent
 }

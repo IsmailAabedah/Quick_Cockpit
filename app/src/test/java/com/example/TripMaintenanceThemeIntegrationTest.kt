@@ -250,6 +250,11 @@ class TripMaintenanceThemeIntegrationTest {
         )
         dateNode.assertIsDisplayed().assertTextContains("التاريخ")
         dateNode.assertTextContains(todayDateText)
+        assertEquals(
+            1,
+            composeTestRule.onAllNodes(hasTestTag("fuel_entry_date") and hasClickAction())
+                .fetchSemanticsNodes().size
+        )
         composeTestRule.onAllNodesWithTag("fuel_entry_note").assertCountEquals(0)
 
         // Save a partial refill with Arabic/Persian keyboard digits.
@@ -277,6 +282,7 @@ class TripMaintenanceThemeIntegrationTest {
             )
         )
         assertTrue(partialLog.fullTank.not())
+        assertEquals("New entries no longer collect free-form notes", "", partialLog.note)
         composeTestRule.onNodeWithTag("fuel_log_type_icon_${partialLog.id}").assertIsDisplayed()
         assertFuelHistoryIconIsReadOnly(partialLog, savedRecords)
 

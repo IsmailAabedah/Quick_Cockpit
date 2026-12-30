@@ -1,5 +1,6 @@
 package com.example.media
 
+import com.example.model.UsbTrackItem
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -201,6 +202,44 @@ class UsbLocalPlaybackPolicyTest {
         assertFalse(isConfirmedBluetoothUsbBridge(1, false, false, true))
         assertFalse(isConfirmedBluetoothUsbBridge(1, false, true, false))
         assertFalse(isConfirmedBluetoothUsbBridge(3, false, true, true))
+    }
+
+    @Test
+    fun usbPageEntryPrioritizesCurrentAndSuspendedSessionsBeforeNewAutoplay() {
+        assertEquals(
+            UsbPageOpenAction.ALREADY_OWNED,
+            resolveUsbPageOpenAction(true, true, false, "/usb/Rock")
+        )
+        assertEquals(
+            UsbPageOpenAction.RETAIN_EXISTING_LEASE,
+            resolveUsbPageOpenAction(false, true, false, null)
+        )
+        assertEquals(
+            UsbPageOpenAction.RESUME_SUSPENDED_SESSION,
+            resolveUsbPageOpenAction(false, false, true, "/usb/Rock")
+        )
+    }
+
+    @Test
+    fun firstUsbPageEntryChoosesAllTracksOrTheSelectedFolder() {
+        assertEquals(
+            UsbPageOpenAction.PLAY_ALL_TRACKS,
+            resolveUsbPageOpenAction(false, false, false, null)
+        )
+        assertEquals(
+            UsbPageOpenAction.PLAY_SELECTED_FOLDER,
+            resolveUsbPageOpenAction(false, false, false, "/usb/Rock")
+        )
+        val tracks = listOf(
+            UsbTrackItem(1L, "/usb/one.mp3", "one.mp3", "/usb", "One", "", ""),
+            UsbTrackItem(2L, "/usb/Jazz/two.mp3", "two.mp3", "/usb/Jazz", "Two", "", ""),
+            UsbTrackItem(3L, "/usb/Rock/three.mp3", "three.mp3", "/usb/Rock", "Three", "", ""),
+            UsbTrackItem(4L, "/usb/Rock/Live/four.mp3", "four.mp3", "/usb/Rock/Live", "Four", "", "")
+        )
+
+        assertEquals(listOf(1L, 2L, 3L, 4L), resolveUsbPageOpenQueue(tracks, null).map { it.id })
+        assertEquals(listOf(3L, 4L), resolveUsbPageOpenQueue(tracks, "/usb/Rock").map { it.id })
+        assertTrue(resolveUsbPageOpenQueue(tracks, "/usb/Missing").isEmpty())
     }
 
     @Test

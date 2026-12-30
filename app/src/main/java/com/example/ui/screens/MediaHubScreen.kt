@@ -164,7 +164,7 @@ fun MediaHubScreen(
     onSelectUsbTrack: (UsbTrackItem, List<UsbTrackItem>) -> Unit = { _, _ -> },
     onPlayUsbFolder: (String) -> Unit = {},
     onPlayUsbAll: () -> Unit = {},
-    onResumeUsbLocalPlayback: () -> Unit = {},
+    onOpenUsbPage: (String?) -> Unit = {},
     onRefreshUsbLibrary: () -> Unit = {},
     onUsbLocalPlayPause: () -> Unit = {},
     onUsbLocalNext: () -> Unit = {},
@@ -202,8 +202,9 @@ fun MediaHubScreen(
     var selectedTab by remember(forceUsbMediaTab) {
         mutableIntStateOf(tabIndexForSource(initialSource) ?: 0)
     }
+    var selectedUsbFolderPath by remember { mutableStateOf<String?>(null) }
     var entrySourceApplied by remember(forceUsbMediaTab) {
-        mutableStateOf(forceUsbMediaTab)
+        mutableStateOf(false)
     }
     var audioPanelVisible by remember(forceUsbMediaTab) { mutableStateOf(false) }
     val lang = settings.language
@@ -212,13 +213,21 @@ fun MediaHubScreen(
     // so this safety-relevant navigation hit target remains 48 physical dp on the head unit.
     val audioToolbarTouchTarget = 48.dp / metrics.compactLayoutScale
 
-    LaunchedEffect(settings.autoDetectMediaSource, settings.preferredMediaSource, mediaState.activeSource, mediaState.updatedAtMs) {
-        val sourceSnapshotReady = !settings.autoDetectMediaSource || mediaState.updatedAtMs > 0L
+    LaunchedEffect(
+        settings.autoDetectMediaSource,
+        settings.preferredMediaSource,
+        mediaState.activeSource,
+        mediaState.updatedAtMs,
+        forceUsbMediaTab
+    ) {
+        val sourceSnapshotReady = forceUsbMediaTab ||
+            !settings.autoDetectMediaSource || mediaState.updatedAtMs > 0L
         if (!entrySourceApplied && sourceSnapshotReady) {
             val entrySource = resolveMediaHubEntrySource(
                 autoDetectMediaSource = settings.autoDetectMediaSource,
                 preferredMediaSource = settings.preferredMediaSource,
-                activeSource = mediaState.activeSource
+                activeSource = mediaState.activeSource,
+                forceUsbMediaTab = forceUsbMediaTab
             )
             selectedTab = tabIndexForSource(entrySource) ?: 0
             when (entrySource) {
@@ -229,16 +238,16 @@ fun MediaHubScreen(
                         entrySource == MediaSourceType.BLUETOOTH_MUSIC
                     ) onSelectSource(entrySource)
                 }
-                MediaSourceType.USB_MUSIC -> {
-                    if (mediaState.usbLocalTrackPath.isNotBlank()) onResumeUsbLocalPlayback()
-                }
+                MediaSourceType.USB_MUSIC -> onOpenUsbPage(selectedUsbFolderPath)
                 else -> Unit
             }
             entrySourceApplied = true
         }
     }
 
-    LaunchedEffect(mediaState.activeSource, entrySourceApplied) {
+    // Do not overwrite the entry tab with the old source snapshot just because the initial
+    // entry effect completed. Follow the actual source after it changes.
+    LaunchedEffect(mediaState.activeSource, forceUsbMediaTab) {
         if (entrySourceApplied && !forceUsbMediaTab) {
             tabIndexForSource(mediaState.activeSource)?.let { selectedTab = it }
         }
@@ -425,7 +434,7 @@ fun MediaHubScreen(
                             // A first visit is browse-only; a retained local queue resumes at its
                             // saved position. With no suspended queue this callback is a no-op.
                             selectedTab = 1
-                            onResumeUsbLocalPlayback()
+                            onOpenUsbPage(selectedUsbFolderPath)
                         },
                         compact = metrics.isCompactHeadUnit,
                         expanded = true,
@@ -554,6 +563,8 @@ fun MediaHubScreen(
                         onSeekPlayback = onSeekUsbPlayback,
                         usbStoragePermissionGranted = usbStoragePermissionGranted,
                         onRequestStoragePermission = onRequestUsbStoragePermission,
+                        selectedFolderPath = selectedUsbFolderPath,
+                        onSelectedFolderPathChange = { selectedUsbFolderPath = it },
                         onSetNavigationFolder = onSetUsbNavigationFolder,
                         onClearNavigationSession = onClearUsbNavigationSession
                     )
@@ -1180,6 +1191,8 @@ private fun UsbTab(
     onSeekPlayback: (Long) -> Unit,
     usbStoragePermissionGranted: Boolean,
     onRequestStoragePermission: () -> Unit,
+    selectedFolderPath: String?,
+    onSelectedFolderPathChange: (String?) -> Unit,
     onSetNavigationFolder: (String?) -> Unit,
     onClearNavigationSession: () -> Unit
 ) {
@@ -1208,21 +1221,24 @@ private fun UsbTab(
     val folderPaths = remember(browseTracks) {
         buildUsbFolderOptions(browseTracks)
     }
-    var selectedFolderPath by remember { mutableStateOf<String?>(null) }
-
-    // A chosen folder is scoped to this USB browser, not to the next Dashboard session.
+    // Folder choice survives source-tab changes while this Media Hub remains mounted.
     DisposableEffect(Unit) {
         onDispose { onClearNavigationSession() }
     }
 
     fun selectFolder(folderPath: String?) {
-        selectedFolderPath = folderPath
-        onSetNavigationFolder(folderPath)
+        onSelectedFolderPathChange(folderPath)
     }
 
-    LaunchedEffect(browseTracks, selectedFolderPath) {
+    LaunchedEffect(browseTracks, selectedFolderPath, mediaState.usbLocalLibraryReady) {
+        if (!mediaState.usbLocalLibraryReady) {
+            onSetNavigationFolder(selectedFolderPath)
+            return@LaunchedEffect
+        }
         val validFolderPath = selectedFolderPath?.takeIf { it in folderPaths }
-        if (validFolderPath != selectedFolderPath) selectedFolderPath = validFolderPath
+        if (validFolderPath != selectedFolderPath) {
+            onSelectedFolderPathChange(validFolderPath)
+        }
         onSetNavigationFolder(validFolderPath)
     }
 
@@ -1249,10 +1265,22 @@ private fun UsbTab(
         AppLanguage.EN -> "USB root"
         AppLanguage.FA -> "ریشه USB"
     }
-    val chooseTrackLabel = when (lang) {
-        AppLanguage.AR -> "اختر أغنية لبدء التشغيل"
-        AppLanguage.EN -> "Select a song to start playback"
-        AppLanguage.FA -> "برای شروع، یک آهنگ انتخاب کنید"
+    val chooseTrackLabel = when {
+        mediaState.usbLocalLibraryScanning -> when (lang) {
+            AppLanguage.AR -> "جارٍ تجهيز قائمة USB..."
+            AppLanguage.EN -> "Preparing USB music..."
+            AppLanguage.FA -> "در حال آماده‌سازی موسیقی USB..."
+        }
+        mediaState.usbLocalLibraryReady && mediaState.usbLocalTracks.isEmpty() -> when (lang) {
+            AppLanguage.AR -> "لا توجد ملفات صوتية قابلة للتشغيل"
+            AppLanguage.EN -> "No playable USB audio files found"
+            AppLanguage.FA -> "فایل صوتی قابل پخشی در USB پیدا نشد"
+        }
+        else -> when (lang) {
+            AppLanguage.AR -> "سيبدأ تشغيل الموسيقى تلقائياً"
+            AppLanguage.EN -> "Music will start automatically"
+            AppLanguage.FA -> "پخش موسیقی به‌صورت خودکار آغاز می‌شود"
+        }
     }
     val playFolderLabel = when (lang) {
         AppLanguage.AR -> "تشغيل المجلد"

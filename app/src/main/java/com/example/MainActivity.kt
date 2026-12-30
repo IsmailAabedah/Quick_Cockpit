@@ -265,6 +265,7 @@ fun CockpitRoot(viewModel: CockpitViewModel) {
         hasUsbStoragePermission = granted
         if (granted) {
             when (pendingUsbLibraryAction) {
+                "open" -> viewModel.openUsbPage(pendingUsbFolderPath)
                 "folder" -> pendingUsbFolderPath?.let(viewModel::playUsbFolder)
                 "all" -> viewModel.playAllUsbTracks()
                 "refresh" -> viewModel.refreshUsbLibrary()
@@ -755,7 +756,18 @@ fun CockpitRoot(viewModel: CockpitViewModel) {
                                             )
                                         }
                                     },
-                                    onResumeUsbLocalPlayback = { viewModel.resumeUsbLocalPlayback() },
+                                    onOpenUsbPage = { folderPath ->
+                                        if (hasUsbStoragePermission) {
+                                            viewModel.openUsbPage(folderPath)
+                                        } else {
+                                            pendingUsbLibraryAction = "open"
+                                            pendingUsbFolderPath = folderPath
+                                            usbStoragePermissionLauncher.launch(
+                                                if (android.os.Build.VERSION.SDK_INT >= 33) Manifest.permission.READ_MEDIA_AUDIO
+                                                else Manifest.permission.READ_EXTERNAL_STORAGE
+                                            )
+                                        }
+                                    },
                                     onRefreshUsbLibrary = {
                                         if (hasUsbStoragePermission) viewModel.refreshUsbLibrary()
                                         else {

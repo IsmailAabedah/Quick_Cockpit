@@ -456,9 +456,72 @@ class MediaSourceCoordinator(
     }
 
     /**
-     * A USB row tap explicitly starts the local folder-scoped queue. Opening the page or tab
-     * remains browse-only and never acquires factory or local playback ownership.
+     * Opening the USB page explicitly requests local playback. A live local owner is left
+     * untouched; a suspended session resumes at its saved position; otherwise start the first
+     * track of the selected folder or the full mounted library when no folder is selected.
      */
+    fun openUsbPage(selectedFolderPath: String?) {
+        val intent = sourceIntentCounter.beginIntent()
+        scope.launch(ioDispatcher) {
+            val local = usbLocalPlaybackController ?: return@launch
+            val initial = local.state.value
+            val initialAction = resolveUsbPageOpenAction(
+                ownsLocalSource = initial.ownsLogicSource,
+                hasLocalSourceReservation = local.hasLocalSourceReservation,
+                hasSuspendedSession = local.hasSuspendedSession,
+                selectedFolderPath = selectedFolderPath
+            )
+            val scannedTracks = when (initialAction) {
+                UsbPageOpenAction.PLAY_SELECTED_FOLDER,
+                UsbPageOpenAction.PLAY_ALL_TRACKS ->
+                    usbLocalLibraryRepository?.refreshAndAwait()?.tracks.orEmpty()
+                else -> null
+            }
+            if (!sourceIntentCounter.isCurrent(intent)) return@launch
+
+            sourceTransitionGate.withLock {
+                if (!sourceIntentCounter.isCurrent(intent)) return@withLock
+                val snapshot = local.state.value
+                when (resolveUsbPageOpenAction(
+                    ownsLocalSource = snapshot.ownsLogicSource,
+                    hasLocalSourceReservation = local.hasLocalSourceReservation,
+                    hasSuspendedSession = local.hasSuspendedSession,
+                    selectedFolderPath = selectedFolderPath
+                )) {
+                    UsbPageOpenAction.ALREADY_OWNED,
+                    UsbPageOpenAction.RETAIN_EXISTING_LEASE -> Unit
+
+                    UsbPageOpenAction.RESUME_SUSPENDED_SESSION -> {
+                        startLocalUsbQueueLocked(
+                            queue = snapshot.queue,
+                            selectedIndex = snapshot.currentIndex,
+                            intent = intent,
+                            startPlayback = snapshot.wantsPlayback,
+                            resumePositionMs = snapshot.positionMs
+                        )
+                    }
+
+                    UsbPageOpenAction.PLAY_SELECTED_FOLDER,
+                    UsbPageOpenAction.PLAY_ALL_TRACKS -> {
+                        val tracks = scannedTracks
+                            ?: usbLocalLibraryRepository?.refreshAndAwait()?.tracks.orEmpty()
+                        if (!sourceIntentCounter.isCurrent(intent)) return@withLock
+                        val queue = resolveUsbPageOpenQueue(tracks, selectedFolderPath)
+                        if (queue.isNotEmpty()) {
+                            startLocalUsbQueueLocked(
+                                queue = queue,
+                                selectedIndex = 0,
+                                intent = intent,
+                                startPlayback = true,
+                                resumePositionMs = 0L
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+
     fun refreshUsbLibrary() {
         usbLocalLibraryRepository?.refresh()
     }
@@ -586,10 +649,9 @@ class MediaSourceCoordinator(
                 shouldContinue = shouldContinue
             )
         ) {
-            val priorBluetoothSourceId = logicRepository.querySourceIdSync()
-            if (priorBluetoothSourceId !in setOf(3, 4099)) {
-                return LocalUsbTakeoverPreparation("bluetooth_handoff_unconfirmed")
-            }
+            val confirmedPriorBluetoothSourceId = logicRepository.querySourceIdSync()
+                ?.takeIf { it == 3 || it == 4099 }
+                ?: return LocalUsbTakeoverPreparation("bluetooth_handoff_unconfirmed")
             if (!shouldContinue() || !setLogicSourceIdAndAwait(1)) {
                 return LocalUsbTakeoverPreparation("bluetooth_handoff_unconfirmed")
             }
@@ -621,7 +683,7 @@ class MediaSourceCoordinator(
             }
             val bridgeConfirmed = isConfirmedBluetoothUsbBridge(
                 currentSourceId = logicRepository.querySourceIdSync(),
-                bluetoothSourceHasFocus = logicRepository.queryHasFocusByIdSync(priorBluetoothSourceId),
+                bluetoothSourceHasFocus = logicRepository.queryHasFocusByIdSync(confirmedPriorBluetoothSourceId),
                 usbSourceHasFocus = logicRepository.queryHasFocusByIdSync(1),
                 factoryPlaybackStopped = usbMediaRepository.isFactoryPlaybackStoppedForLocal()
             )
@@ -645,7 +707,7 @@ class MediaSourceCoordinator(
         )
     }
 
-    /** Resume a retained USB queue only when one exists; a first visit remains browse-only. */
+    /** Resume only a retained USB queue; new page entries use openUsbPage(). */
     fun resumeUsbLocalPlayback() {
         val intent = sourceIntentCounter.beginIntent()
         scope.launch(ioDispatcher) {

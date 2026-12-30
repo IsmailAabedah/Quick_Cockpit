@@ -1,5 +1,6 @@
 package com.example.media
 
+import com.example.model.UsbTrackItem
 import java.io.File
 
 /**
@@ -160,6 +161,40 @@ internal fun isConfirmedBluetoothUsbBridge(
         bluetoothSourceHasFocus == false &&
         usbSourceHasFocus == true &&
         factoryPlaybackStopped == true
+
+internal enum class UsbPageOpenAction {
+    ALREADY_OWNED,
+    RETAIN_EXISTING_LEASE,
+    RESUME_SUSPENDED_SESSION,
+    PLAY_SELECTED_FOLDER,
+    PLAY_ALL_TRACKS
+}
+
+internal fun resolveUsbPageOpenAction(
+    ownsLocalSource: Boolean,
+    hasLocalSourceReservation: Boolean,
+    hasSuspendedSession: Boolean,
+    selectedFolderPath: String?
+): UsbPageOpenAction = when {
+    ownsLocalSource -> UsbPageOpenAction.ALREADY_OWNED
+    hasLocalSourceReservation -> UsbPageOpenAction.RETAIN_EXISTING_LEASE
+    hasSuspendedSession -> UsbPageOpenAction.RESUME_SUSPENDED_SESSION
+    !selectedFolderPath.isNullOrBlank() -> UsbPageOpenAction.PLAY_SELECTED_FOLDER
+    else -> UsbPageOpenAction.PLAY_ALL_TRACKS
+}
+
+/** The default page queue is the complete mounted library; a selected folder includes descendants. */
+internal fun resolveUsbPageOpenQueue(
+    tracks: List<UsbTrackItem>,
+    selectedFolderPath: String?
+): List<UsbTrackItem> {
+    val root = selectedFolderPath?.let(::normalizeUsbTrackPath)?.takeIf { it.isNotBlank() }
+        ?: return tracks
+    return tracks.filter { track ->
+        val parent = normalizeUsbTrackPath(resolveUsbTrackFolderPath(track))
+        parent == root || parent.startsWith(root.trimEnd('/') + "/")
+    }
+}
 
 /** Resume at the saved position, but avoid starting a decoder at its exact end boundary. */
 internal fun resolveUsbResumePosition(positionMs: Long, durationMs: Long): Long {

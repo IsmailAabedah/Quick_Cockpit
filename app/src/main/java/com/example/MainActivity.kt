@@ -755,6 +755,7 @@ fun CockpitRoot(viewModel: CockpitViewModel) {
                                             )
                                         }
                                     },
+                                    onResumeUsbLocalPlayback = { viewModel.resumeUsbLocalPlayback() },
                                     onRefreshUsbLibrary = {
                                         if (hasUsbStoragePermission) viewModel.refreshUsbLibrary()
                                         else {

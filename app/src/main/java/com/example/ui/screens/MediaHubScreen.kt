@@ -164,6 +164,7 @@ fun MediaHubScreen(
     onSelectUsbTrack: (UsbTrackItem, List<UsbTrackItem>) -> Unit = { _, _ -> },
     onPlayUsbFolder: (String) -> Unit = {},
     onPlayUsbAll: () -> Unit = {},
+    onResumeUsbLocalPlayback: () -> Unit = {},
     onRefreshUsbLibrary: () -> Unit = {},
     onUsbLocalPlayPause: () -> Unit = {},
     onUsbLocalNext: () -> Unit = {},
@@ -224,9 +225,13 @@ fun MediaHubScreen(
                 MediaSourceType.RADIO,
                 MediaSourceType.BLUETOOTH_MUSIC,
                 MediaSourceType.AUX -> {
-                    if (mediaState.activeSource != entrySource) onSelectSource(entrySource)
+                    if (mediaState.activeSource != entrySource ||
+                        entrySource == MediaSourceType.BLUETOOTH_MUSIC
+                    ) onSelectSource(entrySource)
                 }
-                MediaSourceType.USB_MUSIC -> Unit
+                MediaSourceType.USB_MUSIC -> {
+                    if (mediaState.usbLocalTrackPath.isNotBlank()) onResumeUsbLocalPlayback()
+                }
                 else -> Unit
             }
             entrySourceApplied = true
@@ -417,8 +422,10 @@ fun MediaHubScreen(
                         label = usbTabLabel,
                         selected = selectedTab == 1,
                         onClick = {
-                            // Opening the USB tab is browsing only; a track tap requests playback.
+                            // A first visit is browse-only; a retained local queue resumes at its
+                            // saved position. With no suspended queue this callback is a no-op.
                             selectedTab = 1
+                            onResumeUsbLocalPlayback()
                         },
                         compact = metrics.isCompactHeadUnit,
                         expanded = true,
@@ -1351,17 +1358,20 @@ private fun UsbTab(
             AppLanguage.FA -> "تکرار همه"
         }
     }
-    val localPlaybackActive = mediaState.usbLocalPlaybackActive && mediaState.usbLocalTrackPath.isNotBlank()
+    val localCurrentTrack = mediaState.usbLocalQueueTracks.getOrNull(mediaState.usbLocalQueueIndex)
+    val localSessionAvailable = mediaState.usbLocalTrackPath.isNotBlank() &&
+        localCurrentTrack != null
+    val localPlaybackActive = mediaState.usbLocalPlaybackActive && localSessionAvailable
     val factoryUsbActive = !localPlaybackActive && mediaState.activeSource == MediaSourceType.USB_MUSIC
     val localIsPlaying = localPlaybackActive && mediaState.isPlaying
     val factoryIsPlaying = factoryUsbActive && mediaState.isPlaying
     val currentTitle = when {
-        localPlaybackActive -> mediaState.title.ifBlank { chooseTrackLabel }
+        localSessionAvailable -> localCurrentTrack?.title?.ifBlank { localCurrentTrack.name } ?: chooseTrackLabel
         factoryUsbActive -> mediaState.title.ifBlank { chooseTrackLabel }
         else -> chooseTrackLabel
     }
     val currentSubtitle = when {
-        localPlaybackActive -> mediaState.artist.ifBlank { mediaState.album }
+        localSessionAvailable -> localCurrentTrack?.artist?.ifBlank { localCurrentTrack.album }.orEmpty()
         factoryUsbActive -> mediaState.artist.ifBlank { mediaState.album }
         else -> ""
     }
@@ -1596,7 +1606,7 @@ private fun UsbTab(
                                     val fileName = track.title.ifBlank {
                                         track.name.substringBeforeLast('.').ifBlank { track.name }
                                     }
-                                    val isCurrent = localPlaybackActive &&
+                                    val isCurrent = localSessionAvailable &&
                                         activeTrackPath == track.path.replace('\\', '/').trimEnd('/')
                                     Row(
                                         modifier = Modifier
@@ -1663,7 +1673,7 @@ private fun UsbTab(
                 CockpitGlassCard(
                     modifier = Modifier.weight(0.94f).fillMaxHeight().testTag("usb_player_panel"),
                     accentColor = primary,
-                    highlighted = localPlaybackActive || factoryUsbActive,
+                    highlighted = localSessionAvailable || factoryUsbActive,
                     contentPadding = when {
                         ultraCompact -> 5.dp
                         metrics.isCompactHeadUnit -> 7.dp
@@ -1748,7 +1758,7 @@ private fun UsbTab(
                             }
                             CockpitFilterChip(
                                 label = queueModeLabel,
-                                selected = mediaState.usbLocalPlaybackActive,
+                                selected = localSessionAvailable,
                                 onClick = onCycleQueueMode,
                                 compact = true,
                                 modifier = Modifier.testTag("usb_queue_mode")
@@ -1850,7 +1860,7 @@ private fun UsbTab(
                                 }
                                 Text(
                                     text = when {
-                                        !localPlaybackActive && !factoryUsbActive -> chooseTrackLabel
+                                        !localSessionAvailable && !factoryUsbActive -> chooseTrackLabel
                                         mediaState.usbLocalPlaybackPreparing -> when (lang) {
                                             AppLanguage.AR -> if (mediaState.usbLocalWantsPlayback) "جارٍ تجهيز الملف..." else "تجهيز الملف متوقف مؤقتاً"
                                             AppLanguage.EN -> if (mediaState.usbLocalWantsPlayback) "Preparing track..." else "Preparing · paused"
@@ -1869,7 +1879,7 @@ private fun UsbTab(
                             }
                         }
 
-                        if (mediaState.usbLocalPlaybackActive && mediaState.usbLocalDurationMs > 0L) {
+                        if (localSessionAvailable && mediaState.usbLocalDurationMs > 0L) {
                             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                                 val liveProgress = (
                                     mediaState.usbLocalPositionMs.toFloat() /

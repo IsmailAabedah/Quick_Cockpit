@@ -587,9 +587,9 @@ class MediaSourceCoordinator(
             )
         ) {
             val priorBluetoothSourceId = logicRepository.querySourceIdSync()
-            if (priorBluetoothSourceId !in setOf(3, 4099)) {
-                return LocalUsbTakeoverPreparation("bluetooth_handoff_unconfirmed")
-            }
+            val confirmedPriorBluetoothSourceId = priorBluetoothSourceId
+                ?.takeIf { it == 3 || it == 4099 }
+                ?: return LocalUsbTakeoverPreparation("bluetooth_handoff_unconfirmed")
             if (!shouldContinue() || !setLogicSourceIdAndAwait(1)) {
                 return LocalUsbTakeoverPreparation("bluetooth_handoff_unconfirmed")
             }
@@ -619,7 +619,7 @@ class MediaSourceCoordinator(
             }
             val bridgeConfirmed = isConfirmedBluetoothUsbBridge(
                 currentSourceId = logicRepository.querySourceIdSync(),
-                bluetoothSourceHasFocus = logicRepository.queryHasFocusByIdSync(priorBluetoothSourceId),
+                bluetoothSourceHasFocus = logicRepository.queryHasFocusByIdSync(confirmedPriorBluetoothSourceId),
                 usbSourceHasFocus = logicRepository.queryHasFocusByIdSync(1),
                 factoryPlaybackStopped = usbMediaRepository.isFactoryPlaybackStoppedForLocal()
             )

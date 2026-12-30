@@ -11,12 +11,22 @@ internal enum class LogicMediaButtonAction {
 
 /**
  * Key meanings verified against the factory MediaCtrlManager.
- * Codes 89/90 are rewind/fast-forward, not track skips; the exported USB AIDL has no matching
- * operations, so they are ignored rather than aliased to NEXT/PREVIOUS. Key 86 is a no-op.
+ * Codes 89/90 are rewind/fast-forward, not track skips, so they remain ignored for USB/Bluetooth.
+ * The Radio tuner has no track timeline; when Radio owns the source, map these two keys to the
+ * equivalent previous/next station operation. Key 86 remains a no-op.
  */
-internal fun resolveLogicMediaButtonAction(keyCode: Int): LogicMediaButtonAction = when (keyCode) {
+internal fun resolveLogicMediaButtonAction(
+    keyCode: Int,
+    radioSourceActive: Boolean = false
+): LogicMediaButtonAction = when (keyCode) {
     KeyEvent.KEYCODE_MEDIA_NEXT, 87 -> LogicMediaButtonAction.NEXT
     KeyEvent.KEYCODE_MEDIA_PREVIOUS, 88 -> LogicMediaButtonAction.PREVIOUS
+    // ZhongHong may report the radio seek keys as Android FF/RW (90/89).
+    // Interpret them as station NEXT/PREVIOUS only while Radio owns the source.
+    KeyEvent.KEYCODE_MEDIA_FAST_FORWARD ->
+        if (radioSourceActive) LogicMediaButtonAction.NEXT else LogicMediaButtonAction.IGNORE
+    KeyEvent.KEYCODE_MEDIA_REWIND ->
+        if (radioSourceActive) LogicMediaButtonAction.PREVIOUS else LogicMediaButtonAction.IGNORE
     KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE, KeyEvent.KEYCODE_HEADSETHOOK -> LogicMediaButtonAction.PLAY_PAUSE
     KeyEvent.KEYCODE_MEDIA_PLAY -> LogicMediaButtonAction.PLAY
     KeyEvent.KEYCODE_MEDIA_PAUSE -> LogicMediaButtonAction.PAUSE

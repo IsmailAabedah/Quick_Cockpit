@@ -1114,15 +1114,16 @@ class BluetoothRepository(
         timeoutMs: Long = 2_200L
     ): Boolean {
         if (!shouldContinue()) return false
-        val revisionAfterWrite = AtomicLong(-1L)
+        // Capture before queuing PAUSE. A MediaSession/vendor STOPPED callback can arrive while
+        // the serial worker is still completing the write; capturing in onCommandSent would move
+        // the baseline past that callback and incorrectly time out a successful pause.
+        val revisionBeforePause = playbackObservationRevision.get()
         val sent = sendMusicCommandAndAwait(
             command = BluetoothMusicCommand.PAUSE,
-            shouldContinue = shouldContinue,
-            onCommandSent = { revisionAfterWrite.set(playbackObservationRevision.get()) }
+            shouldContinue = shouldContinue
         )
         if (!sent || !shouldContinue()) return false
-        val baseline = revisionAfterWrite.get()
-        if (baseline < 0L) return false
+        val baseline = revisionBeforePause
 
         val deadline = SystemClock.elapsedRealtime() + timeoutMs.coerceAtLeast(0L)
         while (SystemClock.elapsedRealtime() <= deadline) {

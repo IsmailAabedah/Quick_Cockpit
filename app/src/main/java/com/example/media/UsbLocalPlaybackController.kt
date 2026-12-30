@@ -77,6 +77,12 @@ class UsbLocalPlaybackController(
     private val _state = MutableStateFlow(UsbLocalPlaybackState())
     val state: StateFlow<UsbLocalPlaybackState> = _state.asStateFlow()
     internal val hasLocalSourceReservation: Boolean get() = localSource15Reservation
+    internal val hasSuspendedSession: Boolean
+        get() = !localSource15Reservation &&
+            !_state.value.ownsLogicSource &&
+            _state.value.currentTrack != null &&
+            _state.value.queue.isNotEmpty() &&
+            _state.value.currentIndex in _state.value.queue.indices
 
     private val playerThread = HandlerThread("QuickCockpitUsbPlayer").apply { start() }
     private val playerDispatcher = Handler(playerThread.looper).asCoroutineDispatcher()
@@ -171,6 +177,14 @@ class UsbLocalPlaybackController(
 
     private suspend fun pauseOwnedPlayerLocked(wantsPlayback: Boolean) {
         val active = player
+        val position = if (active != null && playerPrepared) {
+            withContext(playerDispatcher) {
+                runCatching { active.currentPosition.toLong() }
+                    .getOrDefault(_state.value.positionMs)
+            }
+        } else {
+            _state.value.positionMs
+        }
         if (active != null && playerPrepared && readPlayerIsPlaying(active)) {
             runCatching { withContext(playerDispatcher) { active.pause() } }
         }
@@ -178,7 +192,8 @@ class UsbLocalPlaybackController(
             isPlaying = false,
             isPreparing = _state.value.isPreparing && active != null,
             hasAudioFocus = audioFocusHeld,
-            wantsPlayback = wantsPlayback
+            wantsPlayback = wantsPlayback,
+            positionMs = position
         )
         if (localSource15Reservation) {
             UsbPlaybackForegroundService.update(appContext, isPlaying = false, language = languageProvider())
@@ -278,6 +293,8 @@ class UsbLocalPlaybackController(
         startPlayback: Boolean = true,
         requireExistingOwner: Boolean = false,
         shouldContinue: () -> Boolean = { true },
+        resumePositionMs: Long = 0L,
+        allowBluetoothUsbBridge: () -> Boolean = { false },
         beforeTakeover: suspend () -> String? = { null }
     ) {
         commandMutex.withLock {
@@ -432,7 +449,12 @@ class UsbLocalPlaybackController(
                 }
 
                 val sourceAfterPreflight = logicRepository.querySourceIdSync()
-                if (!isUsbLocalTakeoverSourceStillExpected(previousSourceId, sourceAfterPreflight)) {
+                if (!isUsbLocalTakeoverSourceStillExpected(
+                        previousSourceId,
+                        sourceAfterPreflight,
+                        allowConfirmedBluetoothUsbBridge = allowBluetoothUsbBridge()
+                    )
+                ) {
                     Log.w(
                         "QuickCockpitUsbPlayback",
                         "Local USB takeover cancelled: Logic source changed during preflight (before=$previousSourceId after=$sourceAfterPreflight)"
@@ -505,6 +527,7 @@ class UsbLocalPlaybackController(
                 currentTrack = current,
                 queue = canonicalQueue,
                 currentIndex = selectedIndex,
+                positionMs = resolveUsbResumePosition(resumePositionMs, 0L),
                 queueMode = queueMode,
                 hasAudioFocus = audioFocusHeld
             )
@@ -529,6 +552,14 @@ class UsbLocalPlaybackController(
                                 val duration = withContext(playerDispatcher) {
                                     runCatching { prepared.duration.toLong() }.getOrDefault(0L)
                                 }
+                                val resumePosition = resolveUsbResumePosition(resumePositionMs, duration)
+                                if (resumePosition > 0L) {
+                                    runCatching {
+                                        withContext(playerDispatcher) {
+                                            prepared.seekTo(resumePosition.toInt())
+                                        }
+                                    }
+                                }
                                 if (!isUsbPlaybackAllowedDuringVehicleState(isCallActive(), isInReverse()) ||
                                     !confirmLogicSource15Ownership() ||
                                     (!audioFocusHeld && !requestAudioFocus())
@@ -541,7 +572,7 @@ class UsbLocalPlaybackController(
                                         isPreparing = false,
                                         isPlaying = false,
                                         wantsPlayback = desiredPlayback,
-                                        positionMs = 0L,
+                                        positionMs = resumePosition,
                                         durationMs = duration
                                     )
                                     pauseFactoryWhileLocalSourceSelected(
@@ -560,7 +591,7 @@ class UsbLocalPlaybackController(
                                         isPreparing = false,
                                         isPlaying = shouldStart,
                                         wantsPlayback = desiredPlayback,
-                                        positionMs = 0L,
+                                        positionMs = resumePosition,
                                         durationMs = duration,
                                         error = null
                                     )
@@ -842,7 +873,19 @@ class UsbLocalPlaybackController(
 
     suspend fun stopForSourceSwitchAndAwait(releaseLogicSource: Boolean = false): Boolean {
         return commandMutex.withLock {
-            if (!localSource15Reservation) return@withLock false
+            if (!localSource15Reservation) {
+                if (releaseLogicSource && (_state.value.currentTrack != null || player != null)) {
+                    handoffInProgress = false
+                    handoffResumePlayback = false
+                    stopPlayerLocked(
+                        clearState = true,
+                        stopForeground = true,
+                        releaseLogicSource = false
+                    )
+                    return@withLock true
+                }
+                return@withLock false
+            }
 
             val currentSource = logicRepository.querySourceIdSync()
             handoffResumePlayback = _state.value.ownsLogicSource &&
@@ -902,18 +945,28 @@ class UsbLocalPlaybackController(
     suspend fun completeSourceHandoffAfterDestinationSelected(destinationSourceId: Int): Boolean {
         return commandMutex.withLock {
             if (!localSource15Reservation) return@withLock true
-            val completed = tryReleaseInactiveSource15(destinationSourceId)
+            val completed = tryReleaseInactiveSource15(destinationSourceId, preserveSession = true)
             if (!completed) {
-                // Leave source 15 paused and monitored. Never resume the local player over a
-                // destination whose focus is already active.
+                // The destination may be selected before its focus callback is observable.
+                // Keep the last track, queue, and position as a suspended session while the
+                // source-15 monitor waits for a confirmed destination; never resume over it.
+                val resumeOnReturn = handoffResumePlayback
                 handoffInProgress = false
+                handoffResumePlayback = false
                 desiredPlayback = false
                 resumeAfterFocusGain = false
-                if (_state.value.ownsLogicSource) {
+                if (_state.value.ownsLogicSource || player != null) {
                     stopPlayerLocked(
-                        clearState = true,
+                        clearState = false,
                         stopForeground = true,
                         releaseLogicSource = false
+                    )
+                    _state.value = _state.value.copy(
+                        ownsLogicSource = false,
+                        hasAudioFocus = false,
+                        isPreparing = false,
+                        isPlaying = false,
+                        wantsPlayback = resumeOnReturn
                     )
                 }
                 if (localSource15Reservation) startOwnershipMonitorLocked()
@@ -1134,7 +1187,10 @@ class UsbLocalPlaybackController(
         isUsbPlaybackAllowedDuringVehicleState(isCallActive(), isInReverse()) &&
             confirmLogicSource15Ownership()
 
-    private suspend fun tryReleaseInactiveSource15(destinationSourceId: Int): Boolean {
+    private suspend fun tryReleaseInactiveSource15(
+        destinationSourceId: Int,
+        preserveSession: Boolean = false
+    ): Boolean {
         val current = logicRepository.querySourceIdSync()
         val focus = logicRepository.queryHasFocusByIdSync(destinationSourceId)
         if (!isUsbPlaybackAllowedDuringVehicleState(isCallActive(), isInReverse()) ||
@@ -1145,6 +1201,19 @@ class UsbLocalPlaybackController(
                 destinationSourceId = destinationSourceId
             )
         ) return false
+
+        val resumeOnReturn = if (handoffInProgress) {
+            handoffResumePlayback
+        } else {
+            desiredPlayback || _state.value.wantsPlayback
+        }
+        val canPreserveSession = preserveSession &&
+            _state.value.currentTrack != null &&
+            _state.value.queue.isNotEmpty() &&
+            _state.value.currentIndex in _state.value.queue.indices
+        if (canPreserveSession && _state.value.ownsLogicSource) {
+            pauseOwnedPlayerLocked(wantsPlayback = resumeOnReturn)
+        }
 
         if (!logicRepository.releaseSourceIdSync(15)) {
             Log.w("QuickCockpitUsbPlayback", "Could not remove the inactive source-15 entry after destination selection")
@@ -1169,7 +1238,24 @@ class UsbLocalPlaybackController(
             return false
         }
 
-        stopPlayerLocked(clearState = true, stopForeground = true, releaseLogicSource = false)
+        // A source change suspends the queue rather than deleting it. The player and file
+        // descriptor are released; the saved position is reopened on the next explicit USB
+        // selection, so a removed/replaced flash drive is revalidated before playback.
+        stopPlayerLocked(
+            clearState = !canPreserveSession,
+            stopForeground = true,
+            releaseLogicSource = false
+        )
+        if (canPreserveSession) {
+            _state.value = _state.value.copy(
+                ownsLogicSource = false,
+                hasAudioFocus = false,
+                isPreparing = false,
+                isPlaying = false,
+                wantsPlayback = resumeOnReturn,
+                error = null
+            )
+        }
         return true
     }
 
@@ -1229,7 +1315,10 @@ class UsbLocalPlaybackController(
                         ) {
                             // Another concrete source has won. It is now safe to remove our
                             // inactive source-15 entry; never send USB PAUSE to this new source.
-                            tryReleaseInactiveSource15(logicSource)
+                            if (_state.value.ownsLogicSource) {
+                                pauseOwnedPlayerLocked(wantsPlayback = desiredPlayback || _state.value.wantsPlayback)
+                            }
+                            tryReleaseInactiveSource15(logicSource, preserveSession = true)
                         } else if (_state.value.ownsLogicSource) {
                             // Source 13 is the call path; 14/idle/unknown states are not a
                             // completed media handoff. Keep the source-15 lease for restoration.

@@ -139,11 +139,22 @@ internal fun shouldReassertFactoryUsbPauseDuringLocalOwnershipWait(
  */
 internal fun isUsbLocalTakeoverSourceStillExpected(
     previousSourceId: Int?,
-    currentSourceId: Int?
+    currentSourceId: Int?,
+    allowConfirmedBluetoothUsbBridge: Boolean = false
 ): Boolean = when (previousSourceId) {
     null, 15 -> false
-    4099 -> currentSourceId == 4099 || currentSourceId == 3
+    4099 -> currentSourceId == 4099 || currentSourceId == 3 ||
+        (allowConfirmedBluetoothUsbBridge && currentSourceId == 1)
+    3 -> currentSourceId == 3 ||
+        (allowConfirmedBluetoothUsbBridge && currentSourceId == 1)
     else -> currentSourceId == previousSourceId
+}
+
+/** Resume at the saved position, but avoid starting a decoder at its exact end boundary. */
+internal fun resolveUsbResumePosition(positionMs: Long, durationMs: Long): Long {
+    val position = positionMs.coerceAtLeast(0L)
+    if (durationMs <= 0L) return position
+    return position.coerceAtMost((durationMs - 500L).coerceAtLeast(0L))
 }
 
 /** Logic source 15 is removed only after a different destination is already selected. */

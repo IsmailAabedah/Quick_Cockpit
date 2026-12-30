@@ -1,5 +1,8 @@
 package com.example.ui.screens
 
+import android.app.DatePickerDialog
+import java.util.Calendar
+
 import com.example.ui.touch.touchFeedbackClickable
 
 import com.example.ui.touch.rememberTouchFeedbackInteractionSource
@@ -37,6 +40,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Build
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.LocalGasStation
 import androidx.compose.material.icons.filled.Route
 import androidx.compose.material.icons.filled.Timer
@@ -62,6 +66,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -77,6 +82,7 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -86,6 +92,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.NotificationNavigationTarget
 import com.example.data.FuelLogEntity
+import com.example.data.FuelLogEntryPolicy
+import com.example.data.FuelOdometerOrderIssue
 import com.example.data.FuelAnalyticsCalculator
 import com.example.data.FuelConsumptionReading
 import com.example.data.MaintenanceEntity
@@ -143,7 +151,7 @@ fun TripAndMaintenanceScreen(
     onCancelZeroToHundred: () -> Unit,
     onClearTrips: () -> Unit,
     onDeleteTrip: (Long) -> Unit,
-    onAddFuelLog: (Double, Double?, Double, Boolean, String) -> Unit,
+    onAddFuelLog: (Double, Double?, Double, Boolean, Long) -> Unit,
     onDeleteFuelLog: (Long) -> Unit,
     onUpdateMaintenance: (MaintenanceEntity) -> Unit,
     onToggleMaintenanceNotifications: (MaintenanceEntity) -> Unit,
@@ -669,6 +677,7 @@ private fun FuelLogTab(
 ) {
     val lang = settings.language
     val metrics = LocalCockpitMetrics.current
+    val context = LocalContext.current
     var selectedPane by rememberSaveable { mutableIntStateOf(0) } // 0=history, 1=analytics
     var showAddForm by rememberSaveable { mutableStateOf(false) }
     var litersText by rememberSaveable { mutableStateOf("") }
@@ -678,7 +687,7 @@ private fun FuelLogTab(
     }
     var fullTank by rememberSaveable { mutableStateOf(false) }
     var fuelFormError by rememberSaveable { mutableStateOf<String?>(null) }
-    var noteText by rememberSaveable { mutableStateOf("") }
+    var refillDateMs by rememberSaveable { mutableLongStateOf(System.currentTimeMillis()) }
     var selectedPeriod by rememberSaveable { mutableIntStateOf(0) }
     var pendingFuelDeleteId by rememberSaveable { mutableStateOf<Long?>(null) }
 
@@ -702,6 +711,12 @@ private fun FuelLogTab(
         FuelAnalyticsCalculator.summarize(fuelLogs, periodDays)
     }
     val formattedCount = NumeralFormatter.formatDigits(fuelLogs.size.toString(), settings.numeralStyle)
+    val refillDateText = NumeralFormatter.formatDate(
+        refillDateMs,
+        settings.calendarType,
+        settings.language,
+        settings.numeralStyle
+    )
 
     val litersLabel = when (lang) {
         AppLanguage.AR -> "الكمية (لتر)"
@@ -718,10 +733,15 @@ private fun FuelLogTab(
         AppLanguage.EN -> "Cost"
         AppLanguage.FA -> "هزینه"
     }
-    val noteLabel = when (lang) {
-        AppLanguage.AR -> "ملاحظة (اختياري)"
-        AppLanguage.EN -> "Note (optional)"
-        AppLanguage.FA -> "یادداشت (اختیاری)"
+    val dateLabel = when (lang) {
+        AppLanguage.AR -> "التاريخ"
+        AppLanguage.EN -> "Date"
+        AppLanguage.FA -> "تاریخ"
+    }
+    val datePickerTitle = when (lang) {
+        AppLanguage.AR -> "تاريخ التعبئة"
+        AppLanguage.EN -> "Refill date"
+        AppLanguage.FA -> "تاریخ سوخت‌گیری"
     }
     val fullLabel = when (lang) {
         AppLanguage.AR -> "تعبئة كاملة"
@@ -889,6 +909,7 @@ private fun FuelLogTab(
                 } else {
                     Button(
                         onClick = {
+                            refillDateMs = System.currentTimeMillis()
                             showAddForm = true
                             fuelFormError = null
                         },
@@ -933,9 +954,9 @@ private fun FuelLogTab(
                         if (!tightFuelViewport) {
                             Text(
                                 text = when (lang) {
-                                    AppLanguage.AR -> "يُحفظ تاريخ ووقت التعبئة تلقائياً."
-                                    AppLanguage.EN -> "Refill date and time are saved automatically."
-                                    AppLanguage.FA -> "تاریخ و زمان سوخت‌گیری خودکار ذخیره می‌شود."
+                                    AppLanguage.AR -> "التاريخ الحالي محدد تلقائياً؛ اضغط عليه لتغييره عند تسجيل تعبئة سابقة."
+                                    AppLanguage.EN -> "Today is selected by default. Tap the date to record an earlier refill."
+                                    AppLanguage.FA -> "تاریخ امروز به‌طور پیش‌فرض انتخاب شده است؛ برای ثبت سوخت‌گیری قبلی آن را تغییر دهید."
                                 },
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -978,13 +999,52 @@ private fun FuelLogTab(
                                 fieldTag = "fuel_entry_cost",
                                 modifier = Modifier.weight(1f)
                             )
-                            CompactFuelField(
-                                value = noteText,
-                                onValueChange = { noteText = it },
-                                hint = noteLabel,
-                                fieldTag = "fuel_entry_note",
-                                modifier = Modifier.weight(1f)
-                            )
+                            OutlinedButton(
+                                onClick = {
+                                    val selected = Calendar.getInstance().apply { timeInMillis = refillDateMs }
+                                    val todayEnd = Calendar.getInstance().apply {
+                                        set(Calendar.HOUR_OF_DAY, 23)
+                                        set(Calendar.MINUTE, 59)
+                                        set(Calendar.SECOND, 59)
+                                        set(Calendar.MILLISECOND, 999)
+                                    }.timeInMillis
+                                    DatePickerDialog(
+                                        context,
+                                        { _, year, month, dayOfMonth ->
+                                            refillDateMs = FuelLogEntryPolicy.withSelectedLocalDate(
+                                                timestampMs = refillDateMs,
+                                                year = year,
+                                                monthZeroBased = month,
+                                                dayOfMonth = dayOfMonth
+                                            )
+                                            fuelFormError = null
+                                        },
+                                        selected.get(Calendar.YEAR),
+                                        selected.get(Calendar.MONTH),
+                                        selected.get(Calendar.DAY_OF_MONTH)
+                                    ).apply {
+                                        setTitle(datePickerTitle)
+                                        datePicker.calendarViewShown = false
+                                        datePicker.spinnersShown = true
+                                        datePicker.maxDate = todayEnd
+                                    }.show()
+                                },
+                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .height(if (metrics.isCompactHeadUnit) 36.dp else 42.dp)
+                                    .testTag("fuel_entry_date"),
+                                interactionSource = rememberTouchFeedbackInteractionSource()
+                            ) {
+                                Icon(Icons.Filled.DateRange, null, Modifier.size(15.dp))
+                                Spacer(Modifier.width(4.dp))
+                                Text(
+                                    text = "$dateLabel: $refillDateText",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
                         }
 
                         Row(
@@ -1018,7 +1078,9 @@ private fun FuelLogTab(
                                     val liters = NumeralFormatter.parseInputDouble(litersText)
                                     val odometer = NumeralFormatter.parseInputDouble(odoText)
                                     val cost = NumeralFormatter.parseInputDouble(costText)
-                                    val latestOdo = sortedFuelLogs.firstOrNull()?.odometerKm
+                                    val odometerOrderIssue = odometer?.takeIf { it.isFinite() && it >= 0.0 }?.let {
+                                        FuelLogEntryPolicy.odometerOrderIssue(fuelLogs, refillDateMs, it)
+                                    }
                                     val error = when {
                                         liters == null || !liters.isFinite() || liters <= 0.0 ->
                                             when (lang) {
@@ -1038,11 +1100,17 @@ private fun FuelLogTab(
                                                 AppLanguage.EN -> "Enter a valid odometer reading."
                                                 AppLanguage.FA -> "عدد کیلومتر معتبر وارد کنید."
                                             }
-                                        latestOdo != null && odometer + 0.5 < latestOdo ->
+                                        odometerOrderIssue == FuelOdometerOrderIssue.LOWER_THAN_PREVIOUS_ENTRY ->
                                             when (lang) {
-                                                AppLanguage.AR -> "قراءة العداد أقل من آخر سجل وقود؛ تحقق من الرقم."
-                                                AppLanguage.EN -> "Odometer is lower than the latest fuel entry. Check it."
-                                                AppLanguage.FA -> "عدد کیلومتر از آخرین ثبت سوخت کمتر است؛ بررسی کنید."
+                                                AppLanguage.AR -> "قراءة العداد أقل من سجل التعبئة السابق زمنياً. تحقق من التاريخ والقراءة."
+                                                AppLanguage.EN -> "Odometer is below the previous refill for this date. Check the date and reading."
+                                                AppLanguage.FA -> "عدد کیلومتر از ثبت قبلی کمتر است؛ تاریخ و عدد را بررسی کنید."
+                                            }
+                                        odometerOrderIssue == FuelOdometerOrderIssue.HIGHER_THAN_NEXT_ENTRY ->
+                                            when (lang) {
+                                                AppLanguage.AR -> "قراءة العداد أعلى من سجل التعبئة اللاحق زمنياً. تحقق من التاريخ والقراءة."
+                                                AppLanguage.EN -> "Odometer is above the next refill for this date. Check the date and reading."
+                                                AppLanguage.FA -> "عدد کیلومتر از ثبت بعدی بیشتر است؛ تاریخ و عدد را بررسی کنید."
                                             }
                                         costText.isNotBlank() && (cost == null || !cost.isFinite() || cost < 0.0) ->
                                             when (lang) {
@@ -1056,10 +1124,10 @@ private fun FuelLogTab(
                                     if (error != null) {
                                         fuelFormError = error
                                     } else {
-                                        onAddFuelLog(liters!!, cost, odometer!!, fullTank, noteText.trim())
+                                        onAddFuelLog(liters!!, cost, odometer!!, fullTank, refillDateMs)
                                         litersText = ""
                                         costText = ""
-                                        noteText = ""
+                                        refillDateMs = System.currentTimeMillis()
                                         fullTank = false
                                         fuelFormError = null
                                         showAddForm = false
@@ -1443,11 +1511,6 @@ private fun FuelLogHistoryCard(
         settings.language,
         settings.numeralStyle
     )
-    val timeText = NumeralFormatter.formatTime(
-        log.timestampMs,
-        settings.use24HourClock,
-        settings.numeralStyle
-    )
     val litersValue = NumeralFormatter.formatDigits(
         String.format(Locale.US, "%.1f", log.liters),
         settings.numeralStyle
@@ -1510,13 +1573,13 @@ private fun FuelLogHistoryCard(
                     color = if (log.fullTank) semantic.good else MaterialTheme.colorScheme.secondary
                 )
             }
-            CockpitInlineDataRow(
-                items = listOf(dateText, timeText),
+            Text(
+                text = dateText,
                 modifier = Modifier.fillMaxWidth(),
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                separatorHeight = 9.dp,
-                itemGap = 5.dp
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
             )
             CockpitInlineDataRow(
                 items = buildList {

@@ -1,6 +1,17 @@
 # Lessons Learned
 
 
+## 2026-12-30 — Keep Dashboard and Media Hub USB playback on one local owner and queue
+
+- The Dashboard MediaCard USB chip must not use the generic factory source-selection path. That path selects OEM Logic source 1 and starts the factory player, while the Media Hub USB page is backed by the app-owned local MediaPlayer/source-15 session. Route the dashboard chip to an explicit local Play/Resume operation and keep the existing card layout untouched.
+- Reuse a live local session idempotently: an already-playing song must not restart; a paused song must resume from the same MediaPlayer position. If the session was suspended by another source, reopen the same track and seek to the saved position. On first use, start the first track in the selected folder or the full library.
+- Make the selected folder app-scoped. The Media Hub's Compose state is destroyed when the user navigates away; don't use that composable lifetime as the source of truth. The factory repository's transient navigation session is separate and may be cleared on disposal without clearing the launcher-selected folder. Publish the selection in MediaState so the browser can restore the chip.
+- Dashboard and Media Hub local Next/Previous must use one resolver over the latest mounted filesystem index. If the current track is in the selected folder, move within that folder. If it isn't, enter the selected scope at its first/last track according to direction. No selection means All tracks; a folder missing from a replacement USB stick must reset to All tracks. Explicit Play All clears the selected folder; Play Folder sets it.
+- Pause must capture MediaPlayer.currentPosition on the dedicated player thread at the moment Pause completes. A periodic StateFlow progress sample can lag and is not adequate as the durable resume position. Keep the controller, Logic source-15 ownership, OEM stable-pause gate, Android audio-focus checks and call/reverse interlocks as the only playback owner/safety path.
+- Regression coverage must protect the same folder normalization/descendant scope for both pages, the out-of-folder directional entry rule, and persistence of the selected folder after the Media Hub clears its transient OEM navigation session. Physical head-unit verification must still confirm A2DP/factory handoff and exact resume timing; tests do not prove that OEM callback timing.
+
+
+
 ## 2026-12-30 — Preserve explicit Media Hub tab intent during source handoff
 
 - The Media Hub's active-source-following Compose effect must not overwrite a tab the user has just selected. During a legitimate handoff, `MediaState.activeSource` may continue to report the previous route while the new route is still acquiring Logic focus and audio ownership; blindly following it causes a visible tab bounce even when the source coordinator is behaving correctly.

@@ -1559,6 +1559,27 @@ class UsbLocalPlaybackController(
         }
         if (logicRepository.releaseSourceIdSync(15)) {
             localSource15Reservation = false
+            // The Bluetooth fallback temporarily routed through factory USB (source 1).
+            // Releasing our failed source-15 reservation can restore that route and wake the
+            // OEM player, so re-confirm PAUSE only after source 1 is again the focused owner.
+            if (previousSourceId == 1 &&
+                logicRepository.querySourceIdSync() == 1 &&
+                logicRepository.queryHasFocusByIdSync(1) == true
+            ) {
+                val factoryStopped = factoryUsbRepository.pauseAndConfirmForLocalPlayback(
+                    stableForMs = 300L,
+                    minimumObservationMs = 300L,
+                    timeoutMs = 1_200L,
+                    reissuePauseOnRestart = true,
+                    shouldContinue = {
+                        logicRepository.querySourceIdSync() == 1 &&
+                            logicRepository.queryHasFocusByIdSync(1) == true
+                    }
+                )
+                if (!factoryStopped) {
+                    Log.w("QuickCockpitUsbPlayback", "Factory USB resumed after failed local takeover and could not be re-paused")
+                }
+            }
         } else {
             Log.w("QuickCockpitUsbPlayback", "Could not synchronously roll back source-15 reservation")
         }

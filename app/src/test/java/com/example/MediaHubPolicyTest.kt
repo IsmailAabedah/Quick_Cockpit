@@ -15,6 +15,7 @@ import com.example.ui.screens.filterUsbTracksByFolder
 import com.example.ui.screens.resolveUsbTrackTapAction
 import com.example.media.resolveUsbTrackFolderPath
 import com.example.ui.screens.resolveMediaHubEntrySource
+import com.example.ui.screens.reconcileMediaHubTabSelection
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -202,5 +203,131 @@ class MediaHubPolicyTest {
     }
 
 
+
+
+    @Test
+    fun usbTabRemainsSelectedAcrossBluetoothAndFactoryUsbBridgeUntilLocalOwnershipIsConfirmed() {
+        val whileBluetoothIsStillCurrent = reconcileMediaHubTabSelection(
+            currentSelectedTab = 1,
+            pendingRequestedTab = 1,
+            activeSource = MediaSourceType.BLUETOOTH_MUSIC,
+            rawLogicSourceId = 3,
+            usbLocalPlaybackActive = false
+        )
+        assertEquals(1, whileBluetoothIsStillCurrent.selectedTab)
+        assertEquals(1, whileBluetoothIsStillCurrent.pendingRequestedTab)
+
+        // Source 1 is the OEM USB bridge, not confirmation that local source 15 owns audio.
+        val whileFactoryBridgeIsCurrent = reconcileMediaHubTabSelection(
+            currentSelectedTab = 1,
+            pendingRequestedTab = 1,
+            activeSource = MediaSourceType.USB_MUSIC,
+            rawLogicSourceId = 1,
+            usbLocalPlaybackActive = false
+        )
+        assertEquals(1, whileFactoryBridgeIsCurrent.selectedTab)
+        assertEquals(1, whileFactoryBridgeIsCurrent.pendingRequestedTab)
+
+        val afterLocalOwnerIsConfirmed = reconcileMediaHubTabSelection(
+            currentSelectedTab = 1,
+            pendingRequestedTab = 1,
+            activeSource = MediaSourceType.USB_MUSIC,
+            rawLogicSourceId = 15,
+            usbLocalPlaybackActive = true
+        )
+        assertEquals(1, afterLocalOwnerIsConfirmed.selectedTab)
+        assertEquals(null, afterLocalOwnerIsConfirmed.pendingRequestedTab)
+    }
+
+    @Test
+    fun usbTabRequestIsNotReleasedByBluetoothReadbackWhileLocalOwnerIsTearingDown() {
+        val sourceChangedBeforeLocalLeaseRelease = reconcileMediaHubTabSelection(
+            currentSelectedTab = 1,
+            pendingRequestedTab = 1,
+            activeSource = MediaSourceType.USB_MUSIC,
+            rawLogicSourceId = 3,
+            usbLocalPlaybackActive = true
+        )
+        assertEquals(1, sourceChangedBeforeLocalLeaseRelease.selectedTab)
+        assertEquals(1, sourceChangedBeforeLocalLeaseRelease.pendingRequestedTab)
+    }
+
+    @Test
+    fun bluetoothTabRequestWaitsForBluetoothToOwnTheRouteAndForLocalUsbToRelease() {
+        val whileUsbStillOwnsPlayer = reconcileMediaHubTabSelection(
+            currentSelectedTab = 2,
+            pendingRequestedTab = 2,
+            activeSource = MediaSourceType.USB_MUSIC,
+            rawLogicSourceId = 3,
+            usbLocalPlaybackActive = true
+        )
+        assertEquals(2, whileUsbStillOwnsPlayer.selectedTab)
+        assertEquals(2, whileUsbStillOwnsPlayer.pendingRequestedTab)
+
+        val whileOldUsbSnapshotRemains = reconcileMediaHubTabSelection(
+            currentSelectedTab = 2,
+            pendingRequestedTab = 2,
+            activeSource = MediaSourceType.USB_MUSIC,
+            rawLogicSourceId = 3,
+            usbLocalPlaybackActive = false
+        )
+        assertEquals(2, whileOldUsbSnapshotRemains.selectedTab)
+        assertEquals(2, whileOldUsbSnapshotRemains.pendingRequestedTab)
+
+        val confirmedBluetooth = reconcileMediaHubTabSelection(
+            currentSelectedTab = 2,
+            pendingRequestedTab = 2,
+            activeSource = MediaSourceType.BLUETOOTH_MUSIC,
+            rawLogicSourceId = 4099,
+            usbLocalPlaybackActive = false
+        )
+        assertEquals(2, confirmedBluetooth.selectedTab)
+        assertEquals(null, confirmedBluetooth.pendingRequestedTab)
+    }
+
+    @Test
+    fun radioAndAuxRequestsDoNotFollowThePreviousBluetoothSnapshot() {
+        val radio = reconcileMediaHubTabSelection(
+            currentSelectedTab = 0,
+            pendingRequestedTab = 0,
+            activeSource = MediaSourceType.BLUETOOTH_MUSIC,
+            rawLogicSourceId = 3,
+            usbLocalPlaybackActive = false
+        )
+        assertEquals(0, radio.selectedTab)
+        assertEquals(0, radio.pendingRequestedTab)
+
+        val aux = reconcileMediaHubTabSelection(
+            currentSelectedTab = 3,
+            pendingRequestedTab = 3,
+            activeSource = MediaSourceType.BLUETOOTH_MUSIC,
+            rawLogicSourceId = 3,
+            usbLocalPlaybackActive = false
+        )
+        assertEquals(3, aux.selectedTab)
+        assertEquals(3, aux.pendingRequestedTab)
+    }
+
+    @Test
+    fun mediaHubResumesFollowingConfirmedExternalSourceAfterRequestCompletes() {
+        val followingBluetooth = reconcileMediaHubTabSelection(
+            currentSelectedTab = 1,
+            pendingRequestedTab = null,
+            activeSource = MediaSourceType.BLUETOOTH_MUSIC,
+            rawLogicSourceId = 3,
+            usbLocalPlaybackActive = false
+        )
+        assertEquals(2, followingBluetooth.selectedTab)
+        assertEquals(null, followingBluetooth.pendingRequestedTab)
+
+        val noSupportedSourceKeepsCurrentTab = reconcileMediaHubTabSelection(
+            currentSelectedTab = 4,
+            pendingRequestedTab = null,
+            activeSource = MediaSourceType.NONE,
+            rawLogicSourceId = 4096,
+            usbLocalPlaybackActive = false
+        )
+        assertEquals(4, noSupportedSourceKeepsCurrentTab.selectedTab)
+    }
 
 }

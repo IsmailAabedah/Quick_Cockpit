@@ -672,7 +672,7 @@ private fun FuelLogTab(
     fuelLogs: List<FuelLogEntity>,
     settings: LauncherSettings,
     strings: CockpitStrings,
-    onAddFuelLog: (Double, Double?, Double, Boolean, String) -> Unit,
+    onAddFuelLog: (Double, Double?, Double, Boolean, Long) -> Unit,
     onDeleteFuelLog: (Long) -> Unit
 ) {
     val lang = settings.language

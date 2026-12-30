@@ -596,9 +596,11 @@ class MediaSourceCoordinator(
             var bridgeSourceSelected = false
             for (attempt in 0 until 8) {
                 if (!shouldContinue()) return LocalUsbTakeoverPreparation("request_superseded")
-                if (logicRepository.querySourceIdSync() == 1 &&
-                    logicRepository.queryHasFocusByIdSync(1) == true
-                ) {
+                val currentSource = logicRepository.querySourceIdSync()
+                val usbHasFocus = logicRepository.queryHasFocusByIdSync(1)
+                val bluetoothHasFocus =
+                    logicRepository.queryHasFocusByIdSync(confirmedPriorBluetoothSourceId)
+                if (currentSource == 1 && usbHasFocus == true && bluetoothHasFocus == false) {
                     bridgeSourceSelected = true
                     break
                 }

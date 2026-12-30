@@ -46,3 +46,13 @@ A static review of the previous handoff branch also found and fixed an undefined
 The local player still requires the normal source-15 ownership, Android audio focus, mounted-file validation, call/reverse interlocks and a confirmed factory USB pause. No CAN mapping, telephone serial command, navigation ducking command, or factory Bluetooth observation source was changed. A failed source/focus/factory-stop read-back remains fail-closed.
 
 The new and existing regression tests plus the Android Lint / APK gate must pass on the final PR head before merge. Physical acceptance on the target Android 7.1.2 head unit is still required for the Bluetooth pause callback timing, Logic source-1 focus transfer, factory USB restart suppression, Bluetooth AT#MS autoplay, USB first-entry autoplay and resume-position accuracy after real source switches.
+
+## Pre-merge CI validation setup — 2026-12-30
+
+PR #255 was retargeted from the stacked PR #254 feature branch to `main` so the repository's existing **Build Android APK** gate can validate the complete resulting tree before any merge. This is intentionally one validation run on the existing PR, not a duplicate PR or a second parallel workflow.
+
+Because PR #255 was stacked on PR #254, the diff against `main` includes both PR #254's isolated USB player and PR #255's Bluetooth/source-handoff, session-resume and page-entry autoplay changes. The review/build artifact therefore represents the combined tree. PR #254 remains open and unmerged; no code has been merged.
+
+The first base-branch edit did not start Actions because the current workflow listens for PR open/synchronize/reopen events, not base-branch edits. A single documentation update on this same PR branch is being used to produce the required synchronize event. The PR already includes application/test files, so the existing docs-only path exclusions do not suppress the full gate.
+
+Acceptance remains pending until the workflow completes successfully on the resulting exact head SHA, including unit tests, Android Lint, debug APK generation and artifact upload. This CI result does not replace physical head-unit testing.

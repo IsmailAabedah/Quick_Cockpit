@@ -124,17 +124,6 @@ internal fun resolveUsbTrackTapAction(isCurrentTrack: Boolean): UsbTrackTapActio
     if (isCurrentTrack) UsbTrackTapAction.ACTIVATE_CURRENT
     else UsbTrackTapAction.DIRECT_SELECTION_UNAVAILABLE
 
-private fun tabIndexForSource(source: MediaSourceType): Int? = when (source) {
-    MediaSourceType.RADIO -> 0
-    MediaSourceType.USB_MUSIC -> 1
-    MediaSourceType.BLUETOOTH_MUSIC,
-    MediaSourceType.PHONE_LINK,
-    MediaSourceType.BT_CALL -> 2
-    MediaSourceType.AUX -> 3
-    MediaSourceType.VIDEO -> 4
-    else -> null
-}
-
 @Composable
 fun MediaHubScreen(
     mediaState: MediaState,
@@ -202,6 +191,9 @@ fun MediaHubScreen(
     var selectedTab by remember(forceUsbMediaTab) {
         mutableIntStateOf(tabIndexForSource(initialSource) ?: 0)
     }
+    // Keep an explicit user tab request visible while Logic/MediaState still reports the
+    // previous source or an intermediate factory bridge during source acquisition.
+    var pendingRequestedTab by remember(forceUsbMediaTab) { mutableStateOf<Int?>(null) }
     var selectedUsbFolderPath by remember { mutableStateOf<String?>(null) }
     var entrySourceApplied by remember(forceUsbMediaTab) {
         mutableStateOf(false)
@@ -229,7 +221,15 @@ fun MediaHubScreen(
                 activeSource = mediaState.activeSource,
                 forceUsbMediaTab = forceUsbMediaTab
             )
-            selectedTab = tabIndexForSource(entrySource) ?: 0
+            val entryTab = tabIndexForSource(entrySource)
+            selectedTab = entryTab ?: 0
+            pendingRequestedTab = when (entrySource) {
+                MediaSourceType.RADIO,
+                MediaSourceType.USB_MUSIC,
+                MediaSourceType.BLUETOOTH_MUSIC,
+                MediaSourceType.AUX -> entryTab
+                else -> null
+            }
             when (entrySource) {
                 MediaSourceType.RADIO,
                 MediaSourceType.BLUETOOTH_MUSIC,
@@ -245,11 +245,26 @@ fun MediaHubScreen(
         }
     }
 
-    // Do not overwrite the entry tab with the old source snapshot just because the initial
-    // entry effect completed. Follow the actual source after it changes.
-    LaunchedEffect(mediaState.activeSource, forceUsbMediaTab) {
+    // A user-selected tab wins over stale/intermediate source observations. Release the
+    // request only after both Logic and the composed media owner confirm the destination.
+    LaunchedEffect(
+        mediaState.activeSource,
+        mediaState.rawLogicSourceId,
+        mediaState.usbLocalPlaybackActive,
+        forceUsbMediaTab,
+        pendingRequestedTab,
+        entrySourceApplied
+    ) {
         if (entrySourceApplied && !forceUsbMediaTab) {
-            tabIndexForSource(mediaState.activeSource)?.let { selectedTab = it }
+            val selection = reconcileMediaHubTabSelection(
+                currentSelectedTab = selectedTab,
+                pendingRequestedTab = pendingRequestedTab,
+                activeSource = mediaState.activeSource,
+                rawLogicSourceId = mediaState.rawLogicSourceId,
+                usbLocalPlaybackActive = mediaState.usbLocalPlaybackActive
+            )
+            selectedTab = selection.selectedTab
+            pendingRequestedTab = selection.pendingRequestedTab
         }
     }
 
@@ -415,6 +430,7 @@ fun MediaHubScreen(
                         selected = selectedTab == 0,
                         onClick = {
                             selectedTab = 0
+                            pendingRequestedTab = 0
                             onSelectSource(MediaSourceType.RADIO)
                         },
                         compact = metrics.isCompactHeadUnit,
@@ -434,6 +450,7 @@ fun MediaHubScreen(
                             // Opening USB starts the selected folder or All tracks, unless a
                             // previously suspended local session must be resumed first.
                             selectedTab = 1
+                            pendingRequestedTab = 1
                             onOpenUsbPage(selectedUsbFolderPath)
                         },
                         compact = metrics.isCompactHeadUnit,
@@ -451,6 +468,7 @@ fun MediaHubScreen(
                         selected = selectedTab == 2,
                         onClick = {
                             selectedTab = 2
+                            pendingRequestedTab = 2
                             onSelectSource(MediaSourceType.BLUETOOTH_MUSIC)
                         },
                         compact = metrics.isCompactHeadUnit,
@@ -468,6 +486,7 @@ fun MediaHubScreen(
                         selected = selectedTab == 3,
                         onClick = {
                             selectedTab = 3
+                            pendingRequestedTab = 3
                             onSelectSource(MediaSourceType.AUX)
                         },
                         compact = metrics.isCompactHeadUnit,

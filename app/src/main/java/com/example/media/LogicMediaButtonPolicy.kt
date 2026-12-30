@@ -10,10 +10,12 @@ internal enum class LogicMediaButtonAction {
 }
 
 /**
- * Key meanings verified against the factory MediaCtrlManager.
- * Codes 89/90 are rewind/fast-forward, not track skips, so they remain ignored for USB/Bluetooth.
- * The Radio tuner has no track timeline; when Radio owns the source, map these two keys to the
- * equivalent previous/next station operation. Key 86 remains a no-op.
+ * Key meanings verified against the factory source and the vehicle's Domain 2 callback capture.
+ *
+ * USB/Bluetooth use standard 87=NEXT and 88=PREVIOUS. In Radio, the head unit reports the same
+ * physical steering buttons as vendor key codes 113=NEXT and 114=PREVIOUS. Those two values are
+ * handled only while the live source policy confirms Radio. Codes 89/90 are FF/RW and stay ignored.
+ * Key 86 remains a no-op in this launcher transport path.
  */
 internal fun resolveLogicMediaButtonAction(
     keyCode: Int,
@@ -21,12 +23,8 @@ internal fun resolveLogicMediaButtonAction(
 ): LogicMediaButtonAction = when (keyCode) {
     KeyEvent.KEYCODE_MEDIA_NEXT, 87 -> LogicMediaButtonAction.NEXT
     KeyEvent.KEYCODE_MEDIA_PREVIOUS, 88 -> LogicMediaButtonAction.PREVIOUS
-    // ZhongHong may report the radio seek keys as Android FF/RW (90/89).
-    // Interpret them as station NEXT/PREVIOUS only while Radio owns the source.
-    KeyEvent.KEYCODE_MEDIA_FAST_FORWARD ->
-        if (radioSourceActive) LogicMediaButtonAction.NEXT else LogicMediaButtonAction.IGNORE
-    KeyEvent.KEYCODE_MEDIA_REWIND ->
-        if (radioSourceActive) LogicMediaButtonAction.PREVIOUS else LogicMediaButtonAction.IGNORE
+    113 -> if (radioSourceActive) LogicMediaButtonAction.NEXT else LogicMediaButtonAction.IGNORE
+    114 -> if (radioSourceActive) LogicMediaButtonAction.PREVIOUS else LogicMediaButtonAction.IGNORE
     KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE, KeyEvent.KEYCODE_HEADSETHOOK -> LogicMediaButtonAction.PLAY_PAUSE
     KeyEvent.KEYCODE_MEDIA_PLAY -> LogicMediaButtonAction.PLAY
     KeyEvent.KEYCODE_MEDIA_PAUSE -> LogicMediaButtonAction.PAUSE

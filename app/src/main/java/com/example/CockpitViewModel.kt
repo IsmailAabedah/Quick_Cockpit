@@ -641,7 +641,11 @@ class CockpitViewModel(application: Application) : AndroidViewModel(application)
 
     // Media & Radio controls
     fun selectMediaSource(source: MediaSourceType) {
-        app.mediaCoordinator.selectSource(source)
+        if (source == MediaSourceType.USB_MUSIC) {
+            app.mediaCoordinator.selectUsbFromDashboard()
+        } else {
+            app.mediaCoordinator.selectSource(source)
+        }
     }
 
     fun selectUsbTrack(track: UsbTrackItem) {

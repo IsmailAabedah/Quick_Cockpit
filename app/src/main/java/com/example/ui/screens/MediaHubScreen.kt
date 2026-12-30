@@ -172,7 +172,7 @@ fun MediaHubScreen(
     onCycleUsbQueueMode: () -> Unit = {},
     onSeekUsbPlayback: (Long) -> Unit = {},
     usbStoragePermissionGranted: Boolean = true,
-    onRequestUsbStoragePermission: () -> Unit = {},
+    onRequestUsbStoragePermission: (String?) -> Unit = {},
     onSetUsbNavigationFolder: (String?) -> Unit,
     onClearUsbNavigationSession: () -> Unit,
     onOpenFactoryBtMusic: () -> Unit,
@@ -562,7 +562,7 @@ fun MediaHubScreen(
                         onCycleQueueMode = onCycleUsbQueueMode,
                         onSeekPlayback = onSeekUsbPlayback,
                         usbStoragePermissionGranted = usbStoragePermissionGranted,
-                        onRequestStoragePermission = onRequestUsbStoragePermission,
+                        onRequestStoragePermission = { onRequestUsbStoragePermission(selectedUsbFolderPath) },
                         selectedFolderPath = selectedUsbFolderPath,
                         onSelectedFolderPathChange = { selectedUsbFolderPath = it },
                         onSetNavigationFolder = onSetUsbNavigationFolder,
@@ -1190,7 +1190,7 @@ private fun UsbTab(
     onCycleQueueMode: () -> Unit,
     onSeekPlayback: (Long) -> Unit,
     usbStoragePermissionGranted: Boolean,
-    onRequestStoragePermission: () -> Unit,
+    onRequestStoragePermission: (String?) -> Unit,
     selectedFolderPath: String?,
     onSelectedFolderPathChange: (String?) -> Unit,
     onSetNavigationFolder: (String?) -> Unit,
@@ -1605,7 +1605,7 @@ private fun UsbTab(
                                         !usbStoragePermissionGranted
                                     ) {
                                         Button(
-                                            onClick = onRequestStoragePermission,
+                                            onClick = { onRequestStoragePermission(selectedFolderPath) },
                                             contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp)
                                         ) {
                                             Text(

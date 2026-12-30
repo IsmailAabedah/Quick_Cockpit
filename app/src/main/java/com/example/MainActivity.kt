@@ -784,7 +784,9 @@ fun CockpitRoot(viewModel: CockpitViewModel) {
                                     onCycleUsbQueueMode = { viewModel.cycleUsbQueueMode() },
                                     onSeekUsbPlayback = { viewModel.seekUsbPlayback(it) },
                                     usbStoragePermissionGranted = hasUsbStoragePermission,
-                                    onRequestUsbStoragePermission = {
+                                    onRequestUsbStoragePermission = { folderPath ->
+                                        pendingUsbLibraryAction = "open"
+                                        pendingUsbFolderPath = folderPath
                                         usbStoragePermissionLauncher.launch(
                                             if (android.os.Build.VERSION.SDK_INT >= 33) Manifest.permission.READ_MEDIA_AUDIO
                                             else Manifest.permission.READ_EXTERNAL_STORAGE

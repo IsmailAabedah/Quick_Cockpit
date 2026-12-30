@@ -221,7 +221,10 @@ class CockpitTwelveFixesTest {
             // Disposing the Media Hub clears only the OEM browser's transient navigation
             // session. The launcher-owned folder remains available to Dashboard transport.
             assertEquals("/storage/udisk2/Music", coordinator.mediaState.value.usbSelectedFolderPath)
-            coordinator.setUsbNavigationFolder(null)
+            // The explicit Play All command clears the app-owned folder scope so Dashboard
+            // NEXT/PREV subsequently use the complete USB library as well.
+            coordinator.playAllUsbTracks()
+            assertEquals(null, navigationPathField.get(usb))
             withTimeout(1_000L) {
                 while (coordinator.mediaState.value.usbSelectedFolderPath != null) delay(10L)
             }

@@ -21,10 +21,20 @@ class LogicMediaButtonPolicyTest {
         assertEquals(LogicMediaButtonAction.PAUSE, resolveLogicMediaButtonAction(127))
     }
 
-    @Test fun rewindFastForwardStopAndUnknownCodesAreNotMisroutedAsTransport() {
-        assertEquals(LogicMediaButtonAction.IGNORE, resolveLogicMediaButtonAction(86))
+    @Test fun rewindAndFastForwardAreRadioOnlyStationNavigationAliases() {
+        assertEquals(
+            LogicMediaButtonAction.PREVIOUS,
+            resolveLogicMediaButtonAction(KeyEvent.KEYCODE_MEDIA_REWIND, radioSourceActive = true)
+        )
+        assertEquals(
+            LogicMediaButtonAction.NEXT,
+            resolveLogicMediaButtonAction(KeyEvent.KEYCODE_MEDIA_FAST_FORWARD, radioSourceActive = true)
+        )
         assertEquals(LogicMediaButtonAction.IGNORE, resolveLogicMediaButtonAction(89))
         assertEquals(LogicMediaButtonAction.IGNORE, resolveLogicMediaButtonAction(90))
+        assertEquals(LogicMediaButtonAction.IGNORE, resolveLogicMediaButtonAction(89, radioSourceActive = false))
+        assertEquals(LogicMediaButtonAction.IGNORE, resolveLogicMediaButtonAction(90, radioSourceActive = false))
+        assertEquals(LogicMediaButtonAction.IGNORE, resolveLogicMediaButtonAction(86))
         assertEquals(LogicMediaButtonAction.IGNORE, resolveLogicMediaButtonAction(999))
     }
 

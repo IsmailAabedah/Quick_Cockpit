@@ -695,6 +695,7 @@ class UsbLocalPlaybackController(
     fun pause() {
         scope.launch(ioDispatcher) {
             commandMutex.withLock {
+                if (!_state.value.ownsLogicSource && !localSource15Reservation) return@withLock
                 desiredPlayback = false
                 resumeAfterFocusGain = false
                 // This captures currentPosition on the player's thread before either page can

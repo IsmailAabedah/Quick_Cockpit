@@ -294,17 +294,19 @@ class TripRepository(
         cost: Double?,
         odometerKm: Double,
         fullTank: Boolean,
-        note: String
+        refillDateMs: Long
     ): Boolean = archiveRestoreMutex.withLock {
-        if (archiveRestoreInProgress) return@withLock false
+        if (archiveRestoreInProgress || refillDateMs <= 0L) return@withLock false
         fuelLogDao.insert(
             FuelLogEntity(
-                timestampMs = System.currentTimeMillis(),
+                timestampMs = refillDateMs,
                 liters = liters,
                 cost = cost,
                 odometerKm = odometerKm,
                 fullTank = fullTank,
-                note = note
+                // Retain the legacy column for existing database/backup compatibility;
+                // new fuel entries no longer collect free-form notes.
+                note = ""
             )
         ) > 0L
     }

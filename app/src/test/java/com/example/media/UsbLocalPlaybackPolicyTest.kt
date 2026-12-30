@@ -194,6 +194,16 @@ class UsbLocalPlaybackPolicyTest {
     }
 
     @Test
+    fun bluetoothUsbBridgeRequiresBothExclusiveFocusReadbacksAndFactoryStop() {
+        assertTrue(isConfirmedBluetoothUsbBridge(1, false, true, true))
+        assertFalse(isConfirmedBluetoothUsbBridge(1, true, true, true))
+        assertFalse(isConfirmedBluetoothUsbBridge(1, null, true, true))
+        assertFalse(isConfirmedBluetoothUsbBridge(1, false, false, true))
+        assertFalse(isConfirmedBluetoothUsbBridge(1, false, true, false))
+        assertFalse(isConfirmedBluetoothUsbBridge(3, false, true, true))
+    }
+
+    @Test
     fun resumePositionIsClampedToValidTrackBounds() {
         assertEquals(42_000L, resolveUsbResumePosition(42_000L, 60_000L))
         assertEquals(59_500L, resolveUsbResumePosition(70_000L, 60_000L))

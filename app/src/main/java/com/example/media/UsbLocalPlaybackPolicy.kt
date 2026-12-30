@@ -150,6 +150,17 @@ internal fun isUsbLocalTakeoverSourceStillExpected(
     else -> currentSourceId == previousSourceId
 }
 
+internal fun isConfirmedBluetoothUsbBridge(
+    currentSourceId: Int?,
+    bluetoothSourceHasFocus: Boolean?,
+    usbSourceHasFocus: Boolean?,
+    factoryPlaybackStopped: Boolean?
+): Boolean =
+    currentSourceId == 1 &&
+        bluetoothSourceHasFocus == false &&
+        usbSourceHasFocus == true &&
+        factoryPlaybackStopped == true
+
 /** Resume at the saved position, but avoid starting a decoder at its exact end boundary. */
 internal fun resolveUsbResumePosition(positionMs: Long, durationMs: Long): Long {
     val position = positionMs.coerceAtLeast(0L)

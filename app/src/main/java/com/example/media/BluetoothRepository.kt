@@ -1106,6 +1106,36 @@ class BluetoothRepository(
     }
 
     /**
+     * After a deliberate Bluetooth source selection, wait briefly for the startup serial-port
+     * probe before issuing the idempotent PLAY command. Do not substitute Android media keys or
+     * pretend that an unavailable direct-control route started playback.
+     */
+    suspend fun playAfterSourceSelection(
+        shouldContinue: () -> Boolean = { true },
+        readinessTimeoutMs: Long = 1_800L
+    ): Boolean {
+        val deadline = SystemClock.elapsedRealtime() + readinessTimeoutMs.coerceAtLeast(0L)
+        while (SystemClock.elapsedRealtime() <= deadline) {
+            if (!shouldContinue()) return false
+            val current = _state.value
+            if (current.btControlProbeComplete) {
+                if (!current.btControlAvailable) return false
+                return sendMusicCommandAndAwait(
+                    command = BluetoothMusicCommand.PLAY,
+                    shouldContinue = shouldContinue
+                )
+            }
+            delay(50L)
+        }
+        diagnostics.log(
+            "BluetoothRepository",
+            "WARN",
+            "Bluetooth autoplay skipped: direct serial-control readiness probe did not finish"
+        )
+        return false
+    }
+
+    /**
      * PAUSE is not enough for a local USB takeover: COMMAND_ASSUMED only records that the serial
      * write was accepted. Wait for a newer authoritative MediaSession/vendor stopped observation.
      */

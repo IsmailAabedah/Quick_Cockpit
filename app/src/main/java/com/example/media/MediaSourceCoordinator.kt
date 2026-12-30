@@ -586,21 +586,25 @@ class MediaSourceCoordinator(
                 shouldContinue = shouldContinue
             )
         ) {
+            val priorBluetoothSourceId = logicRepository.querySourceIdSync()
+            if (priorBluetoothSourceId !in setOf(3, 4099)) {
+                return LocalUsbTakeoverPreparation("bluetooth_handoff_unconfirmed")
+            }
             if (!shouldContinue() || !setLogicSourceIdAndAwait(1)) {
                 return LocalUsbTakeoverPreparation("bluetooth_handoff_unconfirmed")
             }
-            var factoryUsbOwnsFocus = false
+            var bridgeSourceSelected = false
             for (attempt in 0 until 8) {
                 if (!shouldContinue()) return LocalUsbTakeoverPreparation("request_superseded")
                 if (logicRepository.querySourceIdSync() == 1 &&
                     logicRepository.queryHasFocusByIdSync(1) == true
                 ) {
-                    factoryUsbOwnsFocus = true
+                    bridgeSourceSelected = true
                     break
                 }
                 delay(100L)
             }
-            if (!factoryUsbOwnsFocus) {
+            if (!bridgeSourceSelected) {
                 return LocalUsbTakeoverPreparation("bluetooth_handoff_unconfirmed")
             }
             if (!usbMediaRepository.pauseAndConfirmForLocalPlayback(
@@ -612,6 +616,15 @@ class MediaSourceCoordinator(
                 )
             ) {
                 return LocalUsbTakeoverPreparation("factory_player_not_safely_paused")
+            }
+            val bridgeConfirmed = isConfirmedBluetoothUsbBridge(
+                currentSourceId = logicRepository.querySourceIdSync(),
+                bluetoothSourceHasFocus = logicRepository.queryHasFocusByIdSync(priorBluetoothSourceId),
+                usbSourceHasFocus = logicRepository.queryHasFocusByIdSync(1),
+                factoryPlaybackStopped = usbMediaRepository.isFactoryPlaybackStoppedForLocal()
+            )
+            if (!bridgeConfirmed) {
+                return LocalUsbTakeoverPreparation("bluetooth_handoff_unconfirmed")
             }
             bluetoothUsbBridgeConfirmed = true
         }
@@ -1020,15 +1033,11 @@ class MediaSourceCoordinator(
                 ) return abortTransition()
                 if (!shouldContinue()) return abortTransition()
                 if (ensureBluetoothPlayback) {
-                    val bluetooth = bluetoothRepository.state.value
                     // PLAY is idempotent; unlike TOGGLE_PLAY_PAUSE it cannot pause a song that
-                    // is already playing. Use the verified OEM serial command path only.
-                    if (bluetooth.btControlProbeComplete && bluetooth.btControlAvailable) {
-                        bluetoothRepository.sendMusicCommandAndAwait(
-                            BluetoothMusicCommand.PLAY,
-                            shouldContinue = shouldContinue
-                        )
-                    }
+                    // is already playing. Wait for the one-time serial-port readiness probe.
+                    bluetoothRepository.playAfterSourceSelection(
+                        shouldContinue = shouldContinue
+                    )
                 }
             }
             MediaSourceType.AUX -> if (!setLogicSourceIdAndAwait(11)) return abortTransition()

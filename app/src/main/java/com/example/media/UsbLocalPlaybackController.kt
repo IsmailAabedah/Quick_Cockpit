@@ -179,14 +179,13 @@ class UsbLocalPlaybackController(
         val active = player
         val position = if (active != null && playerPrepared) {
             withContext(playerDispatcher) {
-                runCatching { active.currentPosition.toLong() }
-                    .getOrDefault(_state.value.positionMs)
+                runCatching {
+                    if (active.isPlaying) active.pause()
+                    active.currentPosition.toLong()
+                }.getOrDefault(_state.value.positionMs)
             }
         } else {
             _state.value.positionMs
-        }
-        if (active != null && playerPrepared && readPlayerIsPlaying(active)) {
-            runCatching { withContext(playerDispatcher) { active.pause() } }
         }
         _state.value = _state.value.copy(
             isPlaying = false,

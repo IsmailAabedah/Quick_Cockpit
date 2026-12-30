@@ -102,15 +102,15 @@ class TripMaintenanceThemeIntegrationTest {
                             onCancelZeroToHundred = {},
                             onClearTrips = {},
                             onDeleteTrip = {},
-                            onAddFuelLog = { liters, cost, odometer, fullTank, note ->
+                            onAddFuelLog = { liters, cost, odometer, fullTank, refillDateMs ->
                                 val record = com.example.data.FuelLogEntity(
                                     id = nextId,
-                                    timestampMs = System.currentTimeMillis() + nextId,
+                                    timestampMs = refillDateMs,
                                     liters = liters,
                                     cost = cost,
                                     odometerKm = odometer,
                                     fullTank = fullTank,
-                                    note = note
+                                    note = ""
                                 )
                                 nextId += 1L
                                 fuelLogsState.value = fuelLogsState.value + record
@@ -239,6 +239,36 @@ class TripMaintenanceThemeIntegrationTest {
         composeTestRule.onNodeWithTag("tab_fuel").performClick()
         composeTestRule.onNodeWithTag("open_fuel_entry_form").performClick()
 
+        // The former free-form note field is replaced by a compact date control. Today is
+        // preselected, and the control stays within the same compact field row.
+        val dateNode = composeTestRule.onNodeWithTag("fuel_entry_date")
+        val todayDateText = com.example.ui.theme.NumeralFormatter.formatDate(
+            System.currentTimeMillis(),
+            com.example.model.CalendarType.GREGORIAN,
+            AppLanguage.AR,
+            com.example.model.NumeralStyle.WESTERN
+        )
+        dateNode.assertIsDisplayed()
+        // Compose may include Unicode bidi controls around Arabic text in merged semantics.
+        // Compare the visible label/date after removing those formatting-only characters.
+        val displayedDateText = dateNode.fetchSemanticsNode()
+            .config[SemanticsProperties.Text]
+            .joinToString(separator = "") { it.text }
+            .filterNot {
+                it == '\u200E' || it == '\u200F' ||
+                    it == '\u202A' || it == '\u202B' || it == '\u202C' ||
+                    it == '\u202D' || it == '\u202E' ||
+                    it == '\u2066' || it == '\u2067' || it == '\u2068' || it == '\u2069'
+            }
+        assertTrue("The date control must display its label", displayedDateText.contains("التاريخ"))
+        assertTrue("The date control must default to today's date", displayedDateText.contains(todayDateText))
+        assertEquals(
+            1,
+            composeTestRule.onAllNodes(hasTestTag("fuel_entry_date") and hasClickAction())
+                .fetchSemanticsNodes().size
+        )
+        composeTestRule.onAllNodesWithTag("fuel_entry_note").assertCountEquals(0)
+
         // Save a partial refill with Arabic/Persian keyboard digits.
         composeTestRule.onNodeWithTag("fuel_entry_liters").performTextInput("۱۲٫۵")
         composeTestRule.onNodeWithTag("fuel_entry_liters").assertTextContains("۱۲٫۵")
@@ -254,7 +284,17 @@ class TripMaintenanceThemeIntegrationTest {
         assertEquals(12.5, partialLog.liters, 0.001)
         assertEquals(45_000.0, partialLog.odometerKm, 0.001)
         assertEquals(1_250.0, partialLog.cost!!, 0.001)
+        assertEquals(
+            todayDateText,
+            com.example.ui.theme.NumeralFormatter.formatDate(
+                partialLog.timestampMs,
+                com.example.model.CalendarType.GREGORIAN,
+                AppLanguage.AR,
+                com.example.model.NumeralStyle.WESTERN
+            )
+        )
         assertTrue(partialLog.fullTank.not())
+        assertEquals("New entries no longer collect free-form notes", "", partialLog.note)
         composeTestRule.onNodeWithTag("fuel_log_type_icon_${partialLog.id}").assertIsDisplayed()
         assertFuelHistoryIconIsReadOnly(partialLog, savedRecords)
 

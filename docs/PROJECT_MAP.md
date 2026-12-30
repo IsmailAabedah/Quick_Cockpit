@@ -289,14 +289,16 @@ CanRepository + LogicRepository + McuRepository + SystemStateRepository
 - `CockpitViewModel` re-evaluates reminders when the selected live odometer's integer kilometre changes, on an hourly calendar-time check, on resume, and after schedule/service/history mutations. `MaintenanceRepository` coalesces rapid evaluations and reconciles the Android notification payload without repeatedly alerting for every single kilometre.
 - Factory maintenance values in `Settings.System` remain a separate external source, but now receive the same selected, freshness-checked odometer that the user-owned maintenance ledger uses.
 
-### Fuel log classification and history display
+### Fuel log classification, refill date and history display
 
-- FuelLogTab captures the refill type when a new entry is created. The fullTank flag is false by default (partial refill); the “Full tank” checkbox sets it before the save callback is invoked.
-- CockpitViewModel.addFuelLog passes the chosen flag to TripRepository.addFuelLog, which persists it on FuelLogEntity. Keep this creation/save path as the owner of the classification.
+- FuelLogTab captures the refill type and selected refill date when a new entry is created. The fullTank flag is false by default (partial refill); the “Full tank” checkbox sets it before the save callback is invoked.
+- The refill date control defaults to the current local date and opens a compact spinner-style platform DatePickerDialog (calendar grid hidden) so it does not resize/reflow the compact page. Future dates are disabled. The selected date is stored in the existing FuelLogEntity.timestampMs field; the history row displays the date only because the form does not collect a refill time.
+- CockpitViewModel.addFuelLog passes the chosen flag and timestamp to TripRepository.addFuelLog. The repository writes the supplied timestamp and leaves the legacy note column empty for new records; do not remove or rename the Room column because existing data/backups may contain notes.
+- FuelLogEntryPolicy preserves the local time component while replacing the calendar date and validates a backdated odometer against the chronologically adjacent readings, rather than rejecting every reading lower than the newest log.
 - FuelLogHistoryCard presents the stored state in two ways: an explicit localized status pill (fullLabel / partialLabel) and the passive FuelFillStatusIcon, whose tank fill level reflects the same fullTank value. The icon has no click action; deleting a row remains a separate explicit action.
 - Do not reintroduce a history-row toggle for this status. A correction workflow, if required later, should be an explicit edit action with a clear resulting-state confirmation, not a status indicator that silently changes analytics input.
-- FuelAnalyticsCalculator treats full-tank markers as meaningful boundaries: consecutive full entries define measured full-to-full intervals (including intervening refills), while uninterrupted partial-only runs can produce clearly estimated readings. Do not change these calculations during a presentation-only adjustment.
-- TripMaintenanceThemeIntegrationTest.fuelEntrySavesBothClassificationsAndHistoryIconsRemainReadOnly exercises both entry-form choices and verifies that each history icon is passive and retains its state after touch on API 25 and API 36. Its deterministic screen fixture uses an in-memory callback; it is UI behavior coverage, not a Room persistence test.
+- FuelAnalyticsCalculator treats full-tank markers as meaningful boundaries: consecutive full entries define measured full-to-full intervals (including intervening refills), while uninterrupted partial-only runs can produce clearly estimated readings. Do not change these calculations when changing entry dates.
+- TripMaintenanceThemeIntegrationTest.fuelEntrySavesBothClassificationsAndHistoryIconsRemainReadOnly exercises both entry-form choices, verifies that the current date control replaces the old note input, and confirms each history icon remains passive. Its deterministic screen fixture uses an in-memory callback; it is UI behavior coverage, not a Room persistence test.
 
 ### Persistence and backup
 

@@ -75,6 +75,34 @@ class TripRepositoryLifecycleTest {
     }
 
     @Test
+    fun fuelLogPersistsTheSelectedRefillDateAndKeepsLegacyNoteEmpty() = runBlocking {
+        val refillDateMs = java.util.Calendar.getInstance().apply {
+            add(java.util.Calendar.DAY_OF_MONTH, -3)
+            set(java.util.Calendar.HOUR_OF_DAY, 14)
+            set(java.util.Calendar.MINUTE, 25)
+            set(java.util.Calendar.SECOND, 0)
+            set(java.util.Calendar.MILLISECOND, 0)
+        }.timeInMillis
+
+        assertTrue(
+            repository.addFuelLog(
+                liters = 12.5,
+                cost = 1_250.0,
+                odometerKm = 45_000.0,
+                fullTank = false,
+                refillDateMs = refillDateMs
+            )
+        )
+
+        val stored = database.fuelLogDao().observeAll().first().single()
+        assertEquals(refillDateMs, stored.timestampMs)
+        assertEquals(12.5, stored.liters, 0.001)
+        assertEquals(45_000.0, stored.odometerKm, 0.001)
+        assertFalse(stored.fullTank)
+        assertEquals("", stored.note)
+    }
+
+    @Test
     fun liveIgnitionAutomaticallyStartsTheFirstTrip() = runBlocking {
         publishPower(PowerMode.IGNITION_ON)
 

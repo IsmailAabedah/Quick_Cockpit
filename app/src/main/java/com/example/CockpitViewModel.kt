@@ -1618,10 +1618,10 @@ class CockpitViewModel(application: Application) : AndroidViewModel(application)
         } else emitFeedback(LauncherFeedbackMessage.TRIP_DELETE_FAILED, LauncherFeedbackKind.WARNING)
     }
 
-    fun addFuelLog(liters: Double, cost: Double?, odoKm: Double, fullTank: Boolean, note: String) {
+    fun addFuelLog(liters: Double, cost: Double?, odoKm: Double, fullTank: Boolean, refillDateMs: Long) {
         viewModelScope.launch(Dispatchers.IO) {
             val saved = executeSafely("FuelLogs", "Add fuel entry", LauncherFeedbackMessage.FUEL_ACTION_FAILED) {
-                app.tripRepository.addFuelLog(liters, cost, odoKm, fullTank, note)
+                app.tripRepository.addFuelLog(liters, cost, odoKm, fullTank, refillDateMs)
             } ?: return@launch
             if (saved) {
                 scheduleBackupAfterMutationSafely()

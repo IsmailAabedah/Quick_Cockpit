@@ -248,8 +248,20 @@ class TripMaintenanceThemeIntegrationTest {
             AppLanguage.AR,
             com.example.model.NumeralStyle.WESTERN
         )
-        dateNode.assertIsDisplayed().assertTextContains("التاريخ")
-        dateNode.assertTextContains(todayDateText)
+        dateNode.assertIsDisplayed()
+        // Compose may include Unicode bidi controls around Arabic text in merged semantics.
+        // Compare the visible label/date after removing those formatting-only characters.
+        val displayedDateText = dateNode.fetchSemanticsNode()
+            .config[SemanticsProperties.Text]
+            .joinToString(separator = "") { it.text }
+            .filterNot {
+                it == '\u200E' || it == '\u200F' ||
+                    it == '\u202A' || it == '\u202B' || it == '\u202C' ||
+                    it == '\u202D' || it == '\u202E' ||
+                    it == '\u2066' || it == '\u2067' || it == '\u2068' || it == '\u2069'
+            }
+        assertTrue("The date control must display its label", displayedDateText.contains("التاريخ"))
+        assertTrue("The date control must default to today's date", displayedDateText.contains(todayDateText))
         assertEquals(
             1,
             composeTestRule.onAllNodes(hasTestTag("fuel_entry_date") and hasClickAction())

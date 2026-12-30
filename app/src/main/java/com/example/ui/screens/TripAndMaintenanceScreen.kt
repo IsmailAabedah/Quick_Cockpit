@@ -84,6 +84,7 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -1010,7 +1011,7 @@ private fun FuelLogTab(
                                         MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f),
                                         MaterialTheme.shapes.small
                                     )
-                                    .touchFeedbackClickable {
+                                    .touchFeedbackClickable(role = Role.Button) {
                                         val selected = Calendar.getInstance().apply { timeInMillis = refillDateMs }
                                         val todayEnd = Calendar.getInstance().apply {
                                             set(Calendar.HOUR_OF_DAY, 23)

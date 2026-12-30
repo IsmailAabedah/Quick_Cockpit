@@ -677,7 +677,6 @@ class MediaSourceCoordinator(
      * both directions; with All tracks selected, the exact same operation uses the full index.
      */
     private fun stepUsbLocalQueue(forward: Boolean) {
-        val intent = sourceIntentCounter.beginIntent()
         scope.launch(ioDispatcher) {
             val local = usbLocalPlaybackController ?: return@launch
             val library = localLibraryState.value
@@ -686,14 +685,17 @@ class MediaSourceCoordinator(
             } else {
                 usbLocalLibraryRepository?.refreshAndAwait()?.tracks.orEmpty()
             }
-            if (!sourceIntentCounter.isCurrent(intent)) return@launch
 
             sourceTransitionGate.withLock {
-                if (!sourceIntentCounter.isCurrent(intent) ||
-                    !local.hasLocalSourceReservation ||
+                // Do not invalidate an in-flight USB acquisition just because the user pressed
+                // NEXT/PREV while the library or source-15 handoff was still preparing. Wait for
+                // the owner transaction to finish, then verify the live local owner under the
+                // same gate before assigning a fresh transport intent.
+                if (!local.hasLocalSourceReservation ||
                     !local.state.value.ownsLogicSource ||
                     isVehiclePlaybackInterlocked(failClosedOnUnknownReverse = true)
                 ) return@withLock
+                val intent = sourceIntentCounter.beginIntent()
 
                 val snapshot = local.state.value
                 val selectedFolder = selectedUsbFolderPathState.value

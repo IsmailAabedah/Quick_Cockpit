@@ -515,35 +515,136 @@ class MediaSourceCoordinator(
     fun nextUsbLocalTrack() = usbLocalPlaybackController?.next() ?: Unit
     fun previousUsbLocalTrack() = usbLocalPlaybackController?.previous() ?: Unit
 
-    private suspend fun startLocalUsbQueue(queue: List<UsbTrackItem>, selectedIndex: Int, intent: Long) {
+    private suspend fun startLocalUsbQueue(
+        queue: List<UsbTrackItem>,
+        selectedIndex: Int,
+        intent: Long,
+        startPlayback: Boolean = true,
+        resumePositionMs: Long = 0L
+    ) {
         if (queue.isEmpty() || selectedIndex !in queue.indices || !sourceIntentCounter.isCurrent(intent)) return
         sourceTransitionGate.withLock {
-            if (!sourceIntentCounter.isCurrent(intent)) return@withLock
-            val local = usbLocalPlaybackController
-            if (local == null) {
-                queue.getOrNull(selectedIndex)?.let { selectFactoryUsbTrackNow(it, intent) }
-                return@withLock
+            startLocalUsbQueueLocked(
+                queue = queue,
+                selectedIndex = selectedIndex,
+                intent = intent,
+                startPlayback = startPlayback,
+                resumePositionMs = resumePositionMs
+            )
+        }
+    }
+
+    private suspend fun startLocalUsbQueueLocked(
+        queue: List<UsbTrackItem>,
+        selectedIndex: Int,
+        intent: Long,
+        startPlayback: Boolean,
+        resumePositionMs: Long
+    ) {
+        if (queue.isEmpty() || selectedIndex !in queue.indices || !sourceIntentCounter.isCurrent(intent)) return
+        val local = usbLocalPlaybackController
+        if (local == null) {
+            queue.getOrNull(selectedIndex)?.let { selectFactoryUsbTrackNow(it, intent) }
+            return
+        }
+        var bluetoothUsbBridgeConfirmed = false
+        local.playQueueAndAwait(
+            requestedQueue = queue,
+            requestedIndex = selectedIndex,
+            startPlayback = startPlayback,
+            shouldContinue = { sourceIntentCounter.isCurrent(intent) },
+            resumePositionMs = resumePositionMs,
+            allowBluetoothUsbBridge = { bluetoothUsbBridgeConfirmed }
+        ) {
+            val preparation = prepareLocalUsbTakeover(intent)
+            bluetoothUsbBridgeConfirmed = preparation.bluetoothUsbBridgeConfirmed
+            preparation.errorCode
+        }
+    }
+
+    /**
+     * First try the authoritative Bluetooth STOPPED read-back. If the OEM does not publish a
+     * post-PAUSE observation, move Logic to the already-supported factory USB source (1), verify
+     * that source owns focus, and prove its player stopped before taking local source 15.
+     * This is a real source handoff, not an assumed Bluetooth state or a generic media-key guess.
+     */
+    private suspend fun prepareLocalUsbTakeover(intent: Long): LocalUsbTakeoverPreparation {
+        val shouldContinue = { sourceIntentCounter.isCurrent(intent) }
+        if (!shouldContinue()) return LocalUsbTakeoverPreparation("request_superseded")
+        if (isVehiclePlaybackInterlocked(failClosedOnUnknownReverse = true)) {
+            return LocalUsbTakeoverPreparation("playback_blocked_by_call_or_reverse")
+        }
+        if (radioRepository.state.value.isPlaying &&
+            !radioRepository.togglePlayPauseAndAwait(false)
+        ) {
+            return LocalUsbTakeoverPreparation("radio_pause_unconfirmed")
+        }
+
+        var bluetoothUsbBridgeConfirmed = false
+        if (!pauseBluetoothForSourceHandoffIfControllable(
+                requireAuthoritativeStoppedForLocalUsb = true,
+                shouldContinue = shouldContinue
+            )
+        ) {
+            if (!shouldContinue() || !setLogicSourceIdAndAwait(1)) {
+                return LocalUsbTakeoverPreparation("bluetooth_handoff_unconfirmed")
             }
-            local.playQueueAndAwait(
-                queue,
-                selectedIndex,
-                shouldContinue = { sourceIntentCounter.isCurrent(intent) }
-            ) {
-                if (!sourceIntentCounter.isCurrent(intent)) return@playQueueAndAwait "request_superseded"
-                if (radioRepository.state.value.isPlaying && !radioRepository.togglePlayPauseAndAwait(false)) {
-                    return@playQueueAndAwait "radio_pause_unconfirmed"
+            var factoryUsbOwnsFocus = false
+            for (attempt in 0 until 8) {
+                if (!shouldContinue()) return LocalUsbTakeoverPreparation("request_superseded")
+                if (logicRepository.querySourceIdSync() == 1 &&
+                    logicRepository.queryHasFocusByIdSync(1) == true
+                ) {
+                    factoryUsbOwnsFocus = true
+                    break
                 }
-                if (!pauseBluetoothForSourceHandoffIfControllable(
-                        requireAuthoritativeStoppedForLocalUsb = true,
-                        shouldContinue = { sourceIntentCounter.isCurrent(intent) }
-                    )
-                ) return@playQueueAndAwait "bluetooth_handoff_unconfirmed"
-                val current = _mediaState.value.activeSource
-                if ((current == MediaSourceType.THIRD_PARTY || current == MediaSourceType.VIDEO ||
-                    runCatching { audioManager?.isMusicActive == true }.getOrDefault(false)) &&
-                    !silenceCompetingAndroidApps(sendPauseKey = true)
-                ) return@playQueueAndAwait "competing_audio_focus_unavailable"
-                if (sourceIntentCounter.isCurrent(intent)) null else "request_superseded"
+                delay(100L)
+            }
+            if (!factoryUsbOwnsFocus) {
+                return LocalUsbTakeoverPreparation("bluetooth_handoff_unconfirmed")
+            }
+            if (!usbMediaRepository.pauseAndConfirmForLocalPlayback(
+                    stableForMs = 350L,
+                    minimumObservationMs = 350L,
+                    timeoutMs = 1_800L,
+                    reissuePauseOnRestart = true,
+                    shouldContinue = shouldContinue
+                )
+            ) {
+                return LocalUsbTakeoverPreparation("factory_player_not_safely_paused")
+            }
+            bluetoothUsbBridgeConfirmed = true
+        }
+
+        val current = _mediaState.value.activeSource
+        if (!bluetoothUsbBridgeConfirmed &&
+            (current == MediaSourceType.THIRD_PARTY || current == MediaSourceType.VIDEO ||
+                runCatching { audioManager?.isMusicActive == true }.getOrDefault(false)) &&
+            !silenceCompetingAndroidApps(sendPauseKey = true)
+        ) {
+            return LocalUsbTakeoverPreparation("competing_audio_focus_unavailable")
+        }
+        return LocalUsbTakeoverPreparation(
+            errorCode = null,
+            bluetoothUsbBridgeConfirmed = bluetoothUsbBridgeConfirmed
+        )
+    }
+
+    /** Resume a retained USB queue only when one exists; a first visit remains browse-only. */
+    fun resumeUsbLocalPlayback() {
+        val intent = sourceIntentCounter.beginIntent()
+        scope.launch(ioDispatcher) {
+            sourceTransitionGate.withLock {
+                val local = usbLocalPlaybackController ?: return@withLock
+                if (!sourceIntentCounter.isCurrent(intent) || !local.hasSuspendedSession) return@withLock
+                val snapshot = local.state.value
+                startLocalUsbQueueLocked(
+                    queue = snapshot.queue,
+                    selectedIndex = snapshot.currentIndex,
+                    intent = intent,
+                    startPlayback = snapshot.wantsPlayback,
+                    resumePositionMs = snapshot.positionMs
+                )
             }
         }
     }
@@ -809,6 +910,20 @@ class MediaSourceCoordinator(
         sourceTransitionGate.withLock {
             if (!sourceIntentCounter.isCurrent(intent)) return@withLock false
             val local = usbLocalPlaybackController
+            if (target == MediaSourceType.USB_MUSIC && local != null &&
+                local.hasLocalSourceReservation && local.state.value.ownsLogicSource
+            ) return@withLock true
+            if (target == MediaSourceType.USB_MUSIC && local != null && local.hasSuspendedSession) {
+                val snapshot = local.state.value
+                startLocalUsbQueueLocked(
+                    queue = snapshot.queue,
+                    selectedIndex = snapshot.currentIndex,
+                    intent = intent,
+                    startPlayback = snapshot.wantsPlayback,
+                    resumePositionMs = snapshot.positionMs
+                )
+                return@withLock local.state.value.ownsLogicSource
+            }
             val hasLocalLease = target != MediaSourceType.USB_MUSIC &&
                 local?.hasLocalSourceReservation == true
             if (isVehiclePlaybackInterlocked(failClosedOnUnknownReverse = hasLocalLease ||
@@ -835,7 +950,11 @@ class MediaSourceCoordinator(
                 return@withLock false
             }
 
-            val selected = selectSourceNow(target, triggerBtAcquire) {
+            val selected = selectSourceNow(
+                target = target,
+                triggerBtAcquire = triggerBtAcquire,
+                ensureBluetoothPlayback = target == MediaSourceType.BLUETOOTH_MUSIC
+            ) {
                 sourceIntentCounter.isCurrent(intent) &&
                     !isVehiclePlaybackInterlocked(failClosedOnUnknownReverse = hasLocalLease)
             }
@@ -851,6 +970,7 @@ class MediaSourceCoordinator(
     private suspend fun selectSourceNow(
         target: MediaSourceType,
         triggerBtAcquire: Boolean,
+        ensureBluetoothPlayback: Boolean = false,
         shouldContinue: () -> Boolean = { true }
     ): Boolean {
         if (!shouldContinue()) return false
@@ -899,6 +1019,17 @@ class MediaSourceCoordinator(
                     ) != 3
                 ) return abortTransition()
                 if (!shouldContinue()) return abortTransition()
+                if (ensureBluetoothPlayback) {
+                    val bluetooth = bluetoothRepository.state.value
+                    // PLAY is idempotent; unlike TOGGLE_PLAY_PAUSE it cannot pause a song that
+                    // is already playing. Use the verified OEM serial command path only.
+                    if (bluetooth.btControlProbeComplete && bluetooth.btControlAvailable) {
+                        bluetoothRepository.sendMusicCommandAndAwait(
+                            BluetoothMusicCommand.PLAY,
+                            shouldContinue = shouldContinue
+                        )
+                    }
+                }
             }
             MediaSourceType.AUX -> if (!setLogicSourceIdAndAwait(11)) return abortTransition()
             MediaSourceType.PHONE_LINK -> if (!setLogicSourceIdAndAwait(12)) return abortTransition()
@@ -1147,6 +1278,11 @@ class MediaSourceCoordinator(
             bluetoothRepository.stop()
         }
     }
+
+    private data class LocalUsbTakeoverPreparation(
+        val errorCode: String?,
+        val bluetoothUsbBridgeConfirmed: Boolean = false
+    )
 
     private data class AudioSourceSnapshot(
         val bluetooth: BluetoothRepository.BtState,

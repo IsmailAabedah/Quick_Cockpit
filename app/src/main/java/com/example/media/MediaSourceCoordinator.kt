@@ -1072,8 +1072,27 @@ class MediaSourceCoordinator(
         if (target == MediaSourceType.RADIO || target == MediaSourceType.USB_MUSIC ||
             target == MediaSourceType.BLUETOOTH_MUSIC || target == MediaSourceType.AUX
         ) {
-            if ((previous == MediaSourceType.THIRD_PARTY || previous == MediaSourceType.VIDEO ||
-                runCatching { audioManager?.isMusicActive == true }.getOrDefault(false)) &&
+            // AudioManager.isMusicActive is global and also reports the Bluetooth stream itself.
+            // Do not classify the destination Bluetooth route as a competing third-party player.
+            val liveLogicSourceId = if (target == MediaSourceType.BLUETOOTH_MUSIC) {
+                logicRepository.querySourceIdSync()
+            } else {
+                null
+            }
+            val bluetoothTargetAlreadySelected =
+                BluetoothTransportSourcePolicy.isBluetoothTargetAlreadySelected(
+                    target = target,
+                    previous = previous,
+                    logicSourceId = liveLogicSourceId
+                )
+            val competingAudioActive = !bluetoothTargetAlreadySelected &&
+                runCatching { audioManager?.isMusicActive == true }.getOrDefault(false)
+            if (BluetoothTransportSourcePolicy.requiresCompetingAppSilence(
+                    target = target,
+                    previous = previous,
+                    bluetoothTargetAlreadySelected = bluetoothTargetAlreadySelected,
+                    audioManagerMusicActive = competingAudioActive
+                ) &&
                 !silenceCompetingAndroidApps(sendPauseKey = target != MediaSourceType.BLUETOOTH_MUSIC)
             ) return abortTransition()
         }
@@ -1240,9 +1259,22 @@ class MediaSourceCoordinator(
                     return@withLock
                 }
 
-                val selected = selectSourceNow(MediaSourceType.BLUETOOTH_MUSIC, triggerBtAcquire = true) {
-                    sourceIntentCounter.isCurrent(intent) &&
-                        !isVehiclePlaybackInterlocked(failClosedOnUnknownReverse = hasLocalLease)
+                // A normal transport tap is not a request to re-select Bluetooth. When
+                // Logic already confirms source 3, repeating the source-selection preamble can
+                // steal and immediately abandon audio focus from the very Bluetooth player we
+                // are trying to control. The repository still verifies source 3 before writing.
+                val canDispatchOnCurrentBluetoothSource =
+                    BluetoothTransportSourcePolicy.canDispatchDirectly(
+                        logicSourceId = logicRepository.querySourceIdSync(),
+                        hasLocalUsbLease = hasLocalLease
+                    )
+                val selected = if (canDispatchOnCurrentBluetoothSource) {
+                    true
+                } else {
+                    selectSourceNow(MediaSourceType.BLUETOOTH_MUSIC, triggerBtAcquire = true) {
+                        sourceIntentCounter.isCurrent(intent) &&
+                            !isVehiclePlaybackInterlocked(failClosedOnUnknownReverse = hasLocalLease)
+                    }
                 }
                 if (hasLocalLease) {
                     val completed = local?.let {

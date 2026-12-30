@@ -431,8 +431,8 @@ fun MediaHubScreen(
                         label = usbTabLabel,
                         selected = selectedTab == 1,
                         onClick = {
-                            // A first visit is browse-only; a retained local queue resumes at its
-                            // saved position. With no suspended queue this callback is a no-op.
+                            // Opening USB starts the selected folder or All tracks, unless a
+                            // previously suspended local session must be resumed first.
                             selectedTab = 1
                             onOpenUsbPage(selectedUsbFolderPath)
                         },

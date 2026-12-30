@@ -901,8 +901,8 @@ class MediaSourceCoordinator(
         val radioRouteConfirmed = when (event.keyCode) {
             KeyEvent.KEYCODE_MEDIA_NEXT,
             KeyEvent.KEYCODE_MEDIA_PREVIOUS,
-            KeyEvent.KEYCODE_MEDIA_FAST_FORWARD,
-            KeyEvent.KEYCODE_MEDIA_REWIND -> shouldUseRadioPresetsForSteeringNow()
+            113,
+            114 -> shouldUseRadioPresetsForSteeringNow()
             else -> false
         }
         when (resolveLogicMediaButtonAction(event.keyCode, radioRouteConfirmed)) {

@@ -999,51 +999,69 @@ private fun FuelLogTab(
                                 fieldTag = "fuel_entry_cost",
                                 modifier = Modifier.weight(1f)
                             )
-                            OutlinedButton(
-                                onClick = {
-                                    val selected = Calendar.getInstance().apply { timeInMillis = refillDateMs }
-                                    val todayEnd = Calendar.getInstance().apply {
-                                        set(Calendar.HOUR_OF_DAY, 23)
-                                        set(Calendar.MINUTE, 59)
-                                        set(Calendar.SECOND, 59)
-                                        set(Calendar.MILLISECOND, 999)
-                                    }.timeInMillis
-                                    DatePickerDialog(
-                                        context,
-                                        { _, year, month, dayOfMonth ->
-                                            refillDateMs = FuelLogEntryPolicy.withSelectedLocalDate(
-                                                timestampMs = refillDateMs,
-                                                year = year,
-                                                monthZeroBased = month,
-                                                dayOfMonth = dayOfMonth
-                                            )
-                                            fuelFormError = null
-                                        },
-                                        selected.get(Calendar.YEAR),
-                                        selected.get(Calendar.MONTH),
-                                        selected.get(Calendar.DAY_OF_MONTH)
-                                    ).apply {
-                                        setTitle(datePickerTitle)
-                                        datePicker.calendarViewShown = false
-                                        datePicker.spinnersShown = true
-                                        datePicker.maxDate = todayEnd
-                                    }.show()
-                                },
-                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
+                            Box(
                                 modifier = Modifier
                                     .weight(1f)
                                     .height(if (metrics.isCompactHeadUnit) 36.dp else 42.dp)
+                                    .clip(MaterialTheme.shapes.small)
+                                    .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f))
+                                    .border(
+                                        1.dp,
+                                        MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f),
+                                        MaterialTheme.shapes.small
+                                    )
+                                    .touchFeedbackClickable {
+                                        val selected = Calendar.getInstance().apply { timeInMillis = refillDateMs }
+                                        val todayEnd = Calendar.getInstance().apply {
+                                            set(Calendar.HOUR_OF_DAY, 23)
+                                            set(Calendar.MINUTE, 59)
+                                            set(Calendar.SECOND, 59)
+                                            set(Calendar.MILLISECOND, 999)
+                                        }.timeInMillis
+                                        DatePickerDialog(
+                                            context,
+                                            { _, year, month, dayOfMonth ->
+                                                refillDateMs = FuelLogEntryPolicy.withSelectedLocalDate(
+                                                    timestampMs = refillDateMs,
+                                                    year = year,
+                                                    monthZeroBased = month,
+                                                    dayOfMonth = dayOfMonth
+                                                )
+                                                fuelFormError = null
+                                            },
+                                            selected.get(Calendar.YEAR),
+                                            selected.get(Calendar.MONTH),
+                                            selected.get(Calendar.DAY_OF_MONTH)
+                                        ).apply {
+                                            setTitle(datePickerTitle)
+                                            datePicker.calendarViewShown = false
+                                            datePicker.spinnersShown = true
+                                            datePicker.maxDate = todayEnd
+                                        }.show()
+                                    }
+                                    .padding(horizontal = 10.dp)
                                     .testTag("fuel_entry_date"),
-                                interactionSource = rememberTouchFeedbackInteractionSource()
+                                contentAlignment = Alignment.CenterStart
                             ) {
-                                Icon(Icons.Filled.DateRange, null, Modifier.size(15.dp))
-                                Spacer(Modifier.width(4.dp))
-                                Text(
-                                    text = "$dateLabel: $refillDateText",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(5.dp)
+                                ) {
+                                    Icon(
+                                        Icons.Filled.DateRange,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.size(15.dp)
+                                    )
+                                    Text(
+                                        text = "$dateLabel: $refillDateText",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurface,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
                             }
                         }
 

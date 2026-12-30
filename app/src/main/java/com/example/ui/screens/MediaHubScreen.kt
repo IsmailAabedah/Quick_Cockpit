@@ -1254,6 +1254,8 @@ private fun UsbTab(
 
     fun selectFolder(folderPath: String?) {
         onSelectedFolderPathChange(folderPath)
+        // Publish the queue scope immediately; dashboard transport shares this app-owned value.
+        onSetNavigationFolder(folderPath)
     }
 
     LaunchedEffect(browseTracks, selectedFolderPath, mediaState.usbLocalLibraryReady) {
